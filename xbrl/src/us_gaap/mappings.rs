@@ -257,7 +257,13 @@ pub const REQUIRED_CONCEPTS: &[ConceptDefinition] = &[
         IncomeStatementConcept::Revenue.element(),
         // The two `RevenueFromContractWithCustomer` concepts are parts, next to
         // `RevenueNotFromContractWithCustomer`. `PART_CONCEPTS` holds them.
-        &["Revenues", "SalesRevenueNet"],
+        // `RevenuesNetOfInterestExpense` is the net revenue of a bank. A bank reports it in place
+        // of `Revenues`, for example in its 10-Qs.
+        &[
+            "Revenues",
+            "SalesRevenueNet",
+            "RevenuesNetOfInterestExpense",
+        ],
         REVENUE_RULE,
         true,
     ),

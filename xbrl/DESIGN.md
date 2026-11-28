@@ -885,8 +885,8 @@ filings before 2018 and the cash of banks follow [ADR 0049](../docs/adr/0049-con
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
-> The code applies the line total. It does not apply `RevenuesNetOfInterestExpense` in the alias
-> list or the new parts: a utility before 2018 and a producer before 2018 with no total get no
+> The code applies `RevenuesNetOfInterestExpense` in the alias list and the line total. It does not
+> apply the new parts: a utility before 2018 and a producer before 2018 with no total get no
 > `Revenue`.
 
 Some filers report their own revenue lines and no concept of the alias list or the parts. The
@@ -912,9 +912,9 @@ Some filers report their own revenue lines and no concept of the alias list or t
   both lines gets their sum as `Revenue`, with no finding.
 - The line total runs with the parts, on each set of dimensions, so a bank segment gets a
   `Computed` value (see "Resolution of a Segment Value").
-- `core/period/q4-from-fy@1` can subtract a line total of the nine months from a `Revenues` of the
-  year, as for `JPMorgan Chase` 2025. The fourth quarter is then `Computed`. It is right only if
-  the `Revenues` of the year is net revenue.
+- `core/period/q4-from-fy@1` can subtract the nine months, from `RevenuesNetOfInterestExpense` or
+  the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
+  is right only if the `Revenues` of the year is net revenue.
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`. A filer that reports a goods or services line next
   to a new part gets the goods or services line, because the new parts are not own other parts of
