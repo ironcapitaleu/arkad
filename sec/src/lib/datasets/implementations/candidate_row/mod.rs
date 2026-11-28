@@ -8,15 +8,14 @@ use std::sync::Arc;
 
 use arrow::array::{
     ArrayRef, BooleanArray, Date32Array, Decimal128Array, Int32Array, ListArray, RecordBatch,
-    StringArray, StructArray, TimestampMillisecondArray, UInt8Array, UInt16Array,
+    StringArray, TimestampMillisecondArray, UInt8Array, UInt16Array,
 };
-use arrow::datatypes::{DataType, Field, FieldRef, Fields, Schema, SchemaRef};
+use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
 use bigdecimal::BigDecimal;
 use xbrl::core::candidate::{Candidate, CandidateValue};
-use xbrl::core::concept::{ConceptName, NamespaceFamily};
 use xbrl::core::confidence::Confidence;
 use xbrl::core::elements::CanonicalElementKind;
-use xbrl::core::fact::{Decimals, FactKey, FilingSource, TaxonomyVersion};
+use xbrl::core::fact::{Decimals, FilingSource};
 use xbrl::core::filing::{EntityId, FilingId};
 use xbrl::core::invalid_value::InvalidValue;
 use xbrl::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
@@ -25,11 +24,11 @@ use xbrl::core::scope::Scope;
 use xbrl::core::unit::Unit;
 
 use crate::datasets::columns::{
-    BatchColumns, confidence_from_name, date_from_days, date32, decimal128_array, decimals_arrays,
-    decimals_from_columns, dimensions_array, dimensions_at, dimensions_item, failed_batch,
-    item_range, list_array, nullable, number_from_decimal128, period_from_columns, timestamp_array,
-    timestamp_from_milliseconds, timestamp_type, unexpected_value, utf8_or_null, write_decimals,
-    write_dimensions,
+    BatchColumns, FactKeyColumns, confidence_from_name, date_from_days, date32, decimal128_array,
+    decimals_arrays, decimals_from_columns, dimensions_array, dimensions_at, dimensions_item,
+    fact_key_item, fact_keys_array, failed_batch, item_range, nullable, number_from_decimal128,
+    period_from_columns, timestamp_array, timestamp_from_milliseconds, timestamp_type,
+    unexpected_value, write_decimals, write_dimensions, write_fact_key,
 };
 use crate::datasets::constants::{DECIMAL_PRECISION, DECIMAL_SCALE};
 use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns};
@@ -99,7 +98,10 @@ impl ArrowRow for CandidateRow {
             text(|candidate| Some(candidate.rule.to_string())),
             text(|candidate| Some(candidate.release.id.to_string())),
             text(|candidate| Some(candidate.release.checksum.to_string())),
-            inputs_array(rows)?,
+            fact_keys_array(
+                Self::DATASET,
+                candidates().map(|candidate| candidate.inputs.as_slice()),
+            )?,
             text(|candidate| candidate.scope.map(|scope| scope.to_string())),
             text(|candidate| Some(candidate.source.filing.to_string())),
             Arc::new(Date32Array::from_iter_values(
@@ -251,7 +253,7 @@ fn schema_v1() -> SchemaRef {
         text("rule", false),
         text("release_id", false),
         text("release_checksum", false),
-        Field::new("inputs", DataType::List(input_item()), false),
+        Field::new("inputs", DataType::List(fact_key_item()), false),
         text("scope", true),
         text("filing_id", false),
         date("filed", false),
@@ -263,76 +265,6 @@ fn schema_v1() -> SchemaRef {
     ];
     fields.extend(RunColumns::fields());
     Arc::new(Schema::new(fields))
-}
-
-/// Returns the item field of the `inputs` column: a struct of the fields of a value key.
-fn input_item() -> FieldRef {
-    let text = |name: &str, nullable: bool| Field::new(name, DataType::Utf8, nullable);
-    let key = Fields::from(vec![
-        text("filing_id", false),
-        text("concept_family", false),
-        text("concept_name", false),
-        text("taxonomy_version", true),
-        Field::new("period_end", DataType::Date32, false),
-        Field::new("quarters", DataType::UInt16, false),
-        text("unit", true),
-        Field::new("dimensions", DataType::List(dimensions_item()), false),
-        Field::new("copy_rank", DataType::UInt16, false),
-    ]);
-    Arc::new(Field::new_list_field(DataType::Struct(key), false))
-}
-
-/// Returns the `inputs` array: per row, the value keys of the as-is facts of the candidate.
-fn inputs_array(rows: &[CandidateRow]) -> Result<ArrayRef, ArrowRowError> {
-    let keys = || rows.iter().flat_map(|row| &row.candidate.inputs);
-    let text = |value: fn(&FactKey) -> Option<String>| -> ArrayRef {
-        Arc::new(StringArray::from_iter(keys().map(value)))
-    };
-    let item = input_item();
-    let DataType::Struct(fields) = item.data_type() else {
-        unreachable!("Given the item field of `inputs`, a struct of the fields of a value key")
-    };
-    let key_columns: Vec<ArrayRef> = vec![
-        text(|key| Some(key.filing.to_string())),
-        text(|key| Some(key.concept.family().to_string())),
-        text(|key| Some(key.concept.local_name().to_owned())),
-        text(|key| key.taxonomy_version.as_ref().map(ToString::to_string)),
-        Arc::new(Date32Array::from_iter_values(
-            keys().map(|key| date32(key.period_end)),
-        )),
-        Arc::new(UInt16Array::from_iter_values(
-            keys().map(|key| key.quarters),
-        )),
-        text(|key| key.unit.as_ref().map(ToString::to_string)),
-        dimensions_array(keys().map(|key| &key.dimensions)),
-        Arc::new(UInt16Array::from_iter_values(
-            keys().map(|key| key.copy_rank),
-        )),
-    ];
-    let items = StructArray::try_new(Fields::clone(fields), key_columns, None)
-        .map_err(|error| failed_batch(CandidateRow::DATASET, &error))?;
-    let lengths = rows.iter().map(|row| row.candidate.inputs.len()).collect();
-    Ok(list_array(item, lengths, Arc::new(items)))
-}
-
-/// Appends a value key as a struct of its nine fields.
-fn write_fact_key(byte_form: &mut ByteForm, key: &FactKey) {
-    byte_form
-        .struct_(9)
-        .utf8(&key.filing.to_string())
-        .utf8(key.concept.family().as_str())
-        .utf8(key.concept.local_name());
-    utf8_or_null(
-        byte_form,
-        key.taxonomy_version.as_ref().map(TaxonomyVersion::as_str),
-    );
-    byte_form.date(key.period_end).integer(key.quarters);
-    utf8_or_null(
-        byte_form,
-        key.unit.as_ref().map(ToString::to_string).as_deref(),
-    );
-    write_dimensions(byte_form, &key.dimensions);
-    byte_form.integer(key.copy_rank);
 }
 
 /// Returns the value, the decimals, and the confidence of a candidate, or `None` if it is
@@ -503,89 +435,19 @@ impl<'a> CandidateColumns<'a> {
     }
 }
 
-/// The arrays of the fields of the value keys in the `inputs` column of one batch.
-///
-/// Each array holds the keys of every row. The offsets of `inputs` give the keys of one row.
-struct FactKeyColumns<'a> {
-    filing_ids: &'a StringArray,
-    concept_families: &'a StringArray,
-    concept_names: &'a StringArray,
-    taxonomy_versions: &'a StringArray,
-    period_ends: &'a Date32Array,
-    quarters: &'a UInt16Array,
-    units: &'a StringArray,
-    dimensions: &'a ListArray,
-    copy_ranks: &'a UInt16Array,
-}
-
-impl<'a> FactKeyColumns<'a> {
-    /// Takes the arrays of the fields of `inputs` from a batch that passed the schema check.
-    fn new(columns: &BatchColumns<'a>) -> Result<Self, ArrowRowError> {
-        let field = |name| columns.item_field("inputs", name);
-        Ok(Self {
-            filing_ids: field("filing_id")?,
-            concept_families: field("concept_family")?,
-            concept_names: field("concept_name")?,
-            taxonomy_versions: field("taxonomy_version")?,
-            period_ends: columns.item_field("inputs", "period_end")?,
-            quarters: columns.item_field("inputs", "quarters")?,
-            units: field("unit")?,
-            dimensions: columns.item_field("inputs", "dimensions")?,
-            copy_ranks: columns.item_field("inputs", "copy_rank")?,
-        })
-    }
-
-    /// Reads the value key at index `item` of the keys, a key of the row `row`.
-    ///
-    /// An error names the column `inputs` and the row.
-    fn key(
-        &self,
-        dataset: &'static str,
-        row: usize,
-        item: usize,
-    ) -> Result<FactKey, ArrowRowError> {
-        let invalid = |source| ArrowRowError::InvalidColumnValue {
-            dataset,
-            column: "inputs",
-            row,
-            source,
-        };
-        Ok(FactKey {
-            filing: FilingId::from_str(self.filing_ids.value(item)).map_err(invalid)?,
-            concept: ConceptName::new(
-                NamespaceFamily::new(self.concept_families.value(item)).map_err(invalid)?,
-                self.concept_names.value(item),
-            )
-            .map_err(invalid)?,
-            taxonomy_version: nullable(self.taxonomy_versions, item)
-                .map(TaxonomyVersion::new)
-                .transpose()
-                .map_err(invalid)?,
-            period_end: date_from_days(self.period_ends.value(item))
-                .map_err(|reason| unexpected_value(dataset, "inputs", row, reason))?,
-            quarters: self.quarters.value(item),
-            unit: nullable(self.units, item)
-                .map(Unit::from_str)
-                .transpose()
-                .map_err(invalid)?,
-            dimensions: dimensions_at(self.dimensions, item).map_err(invalid)?,
-            copy_rank: self.copy_ranks.value(item),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::fmt::Debug;
 
-    use arrow::array::Array;
+    use arrow::array::{Array, StructArray};
     use bigdecimal::BigDecimal;
     use jiff::Timestamp;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
+    use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::IncomeStatementConcept;
-    use xbrl::core::fact::{Decimals, Dimensions};
+    use xbrl::core::fact::{Decimals, Dimensions, FactKey, TaxonomyVersion};
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
@@ -744,9 +606,13 @@ mod tests {
         key_columns[index] = field;
         let keys = StructArray::try_new(keys.fields().clone(), key_columns, None)
             .expect("Given a field of the same type and length, the struct should always build");
-        let inputs =
-            ListArray::try_new(input_item(), inputs.offsets().clone(), Arc::new(keys), None)
-                .expect("Given the offsets of the same list, the list should always build");
+        let inputs = ListArray::try_new(
+            fact_key_item(),
+            inputs.offsets().clone(),
+            Arc::new(keys),
+            None,
+        )
+        .expect("Given the offsets of the same list, the list should always build");
         batch_with("inputs", Arc::new(inputs))
     }
 
