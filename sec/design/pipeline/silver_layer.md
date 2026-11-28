@@ -120,7 +120,7 @@ store holds today.
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, or `MissingRequired` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
-| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` | A small job per release |
+| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | A small job per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
@@ -280,6 +280,7 @@ bucket, by their statistics.
 | `scope` | `utf8`, nullable | `StandardizedFact::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, null for the full scope of the concept |
 | `change` | `utf8` | `new`, `changed`, or `removed` against the current value of the key |
 | `computed_at` | `timestamp[ms, +00:00]` | The start time of the series run that computed the row |
+| `entity_bucket` | `uint8` | 0 to 63, see `silver_writer_and_jobs.md`, "Entity Buckets" |
 | Run columns | `transform_version`, `execution_id`, `loaded_at` | |
 
 `concept` holds the name of the innermost variant of `CanonicalElementKind`, from
@@ -300,6 +301,11 @@ another start ([`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#durations-under-46-day
 its row with the latest `computed_at`, unless that row has `change` = `removed`. A read of the
 consolidated values takes the rows with empty `dimensions`. Silver stores no line of the segment
 reconciliation.
+
+Inside a `standardized_facts` part, rows sort by `entity_bucket`, then by the key of the row. The
+writer starts a new row group at each change of `entity_bucket`, so a series task reads only the
+row groups of its buckets
+([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)).
 
 ### `findings`
 
@@ -341,10 +347,23 @@ read of the report takes the rows with `step = series`, and the rows of `Undecla
 
 ### `taxonomy_elements`
 
-One row per release and element: `release_id`, `release_checksum`, `concept_family`,
-`concept_name`, `label`, `data_type`, `balance`, `period_type`, and `retired_in` (nullable, for
-the retired elements of option C in
-[`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#releases-over-time)). One file per release.
+One row per release and element: the elements of `Taxonomy::elements()`, and the removed
+elements of `RemovedElements::removed_elements()`, the retired elements of option C in
+[`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#releases-over-time). One file per release.
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `release_id`, `release_checksum` | `utf8`, `utf8` | The release that the job writes, for example `us-gaap/2026` |
+| `concept_family`, `concept_name` | `utf8`, `utf8` | `ElementReference::concept` |
+| `label`, `data_type` | `utf8`, `utf8` | `ElementReference` |
+| `balance` | `utf8`, nullable | `debit` or `credit`. Null for an element that is not monetary |
+| `period_type` | `utf8` | `instant` or `duration` |
+| `defined_in` | `utf8`, nullable | `ElementReference::release` of a removed element: the last release that defines it, and the source of its label. Null for an element of the release |
+| `retired_in` | `utf8`, nullable | `RemovedElement::deprecated_in`: the release of the deprecation date in the label. Null for an element of the release and for a label that names no date |
+| Run columns | `transform_version`, `execution_id`, `loaded_at` | |
+
+A removed element always has `defined_in`. A read tells a removed element from an element of the
+release by `defined_in`, not by `retired_in`, because 480 removed labels name no date.
 
 ### `unit_manifests`
 
@@ -459,7 +478,7 @@ gs://<silver-bucket>/unit_manifests/execution=<execution_id>/task=<n>-<attempt>.
   `name=value` folder as a column by default, and Polars, pyarrow, and BigQuery do so with Hive
   partitioning on. A folder label `unit` overwrote the `unit` column of every row in a DuckDB read
   (measured). A schema test of the silver writer checks this rule.
-- Inside a file, except in `candidates`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
+- Inside a file, except in `candidates` and `standardized_facts`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
   rows, so a read of one filing skips the other row groups by their statistics.
 
 ### Rules of a Write
