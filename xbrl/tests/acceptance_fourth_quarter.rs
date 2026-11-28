@@ -27,10 +27,10 @@ use xbrl::tests::fixtures::sample_fact::date;
 /// The names of the concepts the test lists, in the order of the derived facts.
 const CONCEPTS: [&str; 3] = ["Revenue", "NetIncome", "OperatingCashFlow"];
 
-/// The confidence and the rule of a derived fourth quarter whose inputs come from tiers 1 and 2.
+/// The confidence and the rule of a derived fourth quarter whose inputs are `Exact` or `Synonym`.
 const Q4_RULE: &str = "Derived core/period/q4-from-fy@1";
 
-/// The confidence and the rule of a derived fourth quarter with an input from a line total.
+/// The confidence and the rule of a derived fourth quarter with a `Computed` input.
 const Q4_RULE_FROM_LINE_TOTAL: &str = "Computed core/period/q4-from-fy@1";
 
 /// The concept, the period, the value, and the confidence with the rule of a derived fact.

@@ -6,8 +6,8 @@
 //!
 //! - Amazon gives no value on a business-segment axis for fiscal year 2014. Its values with
 //!   dimensions lie on the geography, product, and consolidation items axes.
-//! - Regions Financial reports no revenue total, and reports net interest income only without
-//!   dimensions. So revenue has no segment value for fiscal year 2021. Its Notes rows still put
+//! - Regions Financial reports no revenue total, and reports net interest income with no
+//!   dimensions only. So revenue has no segment value for fiscal year 2021. Its Notes rows still put
 //!   goodwill, income, and tax on `BusinessSegments`.
 //!
 //! ## External Dependencies
