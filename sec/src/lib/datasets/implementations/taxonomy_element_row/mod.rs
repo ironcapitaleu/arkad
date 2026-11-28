@@ -24,7 +24,8 @@ use crate::shared::row_digest::{ByteForm, DigestRow};
 ///
 /// The column `defined_in` holds `element.release` if it differs from `release.id`, and null
 /// otherwise. So an element of the release has a null `defined_in`, and a removed element names
-/// the last release that defines it.
+/// the last release that defines it. [`TaxonomyElementRow::from_batch`] rejects a `defined_in`
+/// equal to `release_id`, because a write never gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaxonomyElementRow {
     /// The release that the job writes, for example `us-gaap/2026`.
@@ -245,6 +246,14 @@ impl<'a> ElementColumns<'a> {
             )
             .map_err(invalid("concept_name"))?,
             release: match nullable(self.defined_in, row) {
+                Some(text) if text == release.id.as_str() => {
+                    return Err(unexpected_value(
+                        self.dataset,
+                        "defined_in",
+                        row,
+                        "equal to the release of the row".to_owned(),
+                    ));
+                }
                 Some(text) => release_id("defined_in", text)?,
                 None => release.id.clone(),
             },
@@ -368,6 +377,17 @@ mod tests {
             .expect("Given a column of the same type, the batch should always build")
     }
 
+    /// Returns the column that the error of reading the batch names.
+    fn failing_column(batch: &RecordBatch) -> Option<&'static str> {
+        match TaxonomyElementRow::from_batch(batch, 1) {
+            Err(
+                ArrowRowError::UnexpectedColumnValue { column, .. }
+                | ArrowRowError::InvalidColumnValue { column, .. },
+            ) => Some(column),
+            _ => None,
+        }
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_taxonomy_element_row() {
@@ -425,7 +445,8 @@ mod tests {
 
     #[test]
     fn should_fail_when_the_schema_version_is_unknown() {
-        let batch = TaxonomyElementRow::to_batch(&sample_rows())
+        let rows = sample_rows();
+        let batch = TaxonomyElementRow::to_batch(&rows)
             .expect("Given rows whose values fit their columns, the batch should always build");
 
         let expected_result = Err(ArrowRowError::UnknownSchemaVersion {
@@ -493,10 +514,7 @@ mod tests {
 
         let expected_result = Some("retired_in");
 
-        let result = match TaxonomyElementRow::from_batch(&batch, 1) {
-            Err(ArrowRowError::InvalidColumnValue { column, .. }) => Some(column),
-            _ => None,
-        };
+        let result = failing_column(&batch);
 
         assert_eq!(result, expected_result);
     }
@@ -534,6 +552,58 @@ mod tests {
         });
 
         let result = TaxonomyElementRow::from_batch(&batch, 1);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_defined_in_equals_the_release_of_the_row() {
+        let batch = batch_with(
+            "defined_in",
+            Arc::new(StringArray::from(vec!["us-gaap/2026"])),
+        );
+
+        let expected_result = Err(ArrowRowError::UnexpectedColumnValue {
+            dataset: "taxonomy_elements",
+            column: "defined_in",
+            row: 0,
+            reason: "equal to the release of the row".to_owned(),
+        });
+
+        let result = TaxonomyElementRow::from_batch(&batch, 1);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_defined_in_is_empty() {
+        let batch = batch_with("defined_in", Arc::new(StringArray::from(vec![""])));
+
+        let expected_result = Some("defined_in");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_release_checksum_is_not_hex() {
+        let batch = batch_with("release_checksum", Arc::new(StringArray::from(vec!["abc"])));
+
+        let expected_result = Some("release_checksum");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_concept_family_is_empty() {
+        let batch = batch_with("concept_family", Arc::new(StringArray::from(vec![""])));
+
+        let expected_result = Some("concept_family");
+
+        let result = failing_column(&batch);
 
         assert_eq!(result, expected_result);
     }
