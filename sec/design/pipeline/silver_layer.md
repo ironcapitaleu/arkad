@@ -120,7 +120,7 @@ store holds today.
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, or `MissingRequired` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
-| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` | A small job per release |
+| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | A small job per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
@@ -341,10 +341,23 @@ read of the report takes the rows with `step = series`, and the rows of `Undecla
 
 ### `taxonomy_elements`
 
-One row per release and element: `release_id`, `release_checksum`, `concept_family`,
-`concept_name`, `label`, `data_type`, `balance`, `period_type`, and `retired_in` (nullable, for
-the retired elements of option C in
-[`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#releases-over-time)). One file per release.
+One row per release and element: the elements of `Taxonomy::elements()`, and the removed
+elements of `RemovedElements::removed_elements()`, the retired elements of option C in
+[`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#releases-over-time). One file per release.
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `release_id`, `release_checksum` | `utf8`, `utf8` | The release that the job writes, for example `us-gaap/2026` |
+| `concept_family`, `concept_name` | `utf8`, `utf8` | `ElementReference::concept` |
+| `label`, `data_type` | `utf8`, `utf8` | `ElementReference` |
+| `balance` | `utf8`, nullable | `debit` or `credit`. Null for an element that is not monetary |
+| `period_type` | `utf8` | `instant` or `duration` |
+| `defined_in` | `utf8`, nullable | `ElementReference::release` of a removed element: the last release that defines it, and the source of its label. Null for an element of the release |
+| `retired_in` | `utf8`, nullable | `RemovedElement::deprecated_in`: the release of the deprecation date in the label. Null for an element of the release and for a label that names no date |
+| Run columns | `transform_version`, `execution_id`, `loaded_at` | |
+
+A removed element always has `defined_in`. A read tells a removed element from an element of the
+release by `defined_in`, not by `retired_in`, because 480 removed labels name no date.
 
 ### `unit_manifests`
 

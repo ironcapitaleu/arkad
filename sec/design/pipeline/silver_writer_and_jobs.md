@@ -165,11 +165,11 @@ pub trait PartOrder {
 - `PartOrder` is a separate trait too. It gives the row group key and the sort key of a row in a
   part, both as `ByteForm` bytes. A part sorts by the row group key, then by the sort key, and
   starts a new row group where the row group key changes. `candidates` has `entity_bucket` as its
-  row group key, and sorts by its row key. `as_is_facts` and `filings` sort by the row key, and
-  `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
+  row group key, and sorts by its row key. `as_is_facts`, `filings`, and `taxonomy_elements` sort
+  by the row key, and `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
   `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
   `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, and `findings` have no row group key.
+  `as_is_facts`, `filings`, `findings`, and `taxonomy_elements` have no row group key.
 
 ### Schema Tests
 
