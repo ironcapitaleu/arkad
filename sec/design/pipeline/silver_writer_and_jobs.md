@@ -166,11 +166,12 @@ pub trait PartOrder {
   part, both as `ByteForm` bytes. A part sorts by the row group key, then by the sort key, and
   starts a new row group where the row group key changes. `candidates` and `standardized_facts`
   have `entity_bucket` as their row group key, and sort by their row key
-  ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts` and `filings` sort by the row key, and
-  `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
+  ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
+  `filings`, and `taxonomy_elements` sort by the row key, and `findings` sorts by the digest
+  group, then the row key. The sort keys of `as_is_facts`,
   `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
   `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, and `findings` have no row group key.
+  `as_is_facts`, `filings`, `findings`, and `taxonomy_elements` have no row group key.
 
 ### Schema Tests
 
