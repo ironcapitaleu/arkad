@@ -1,4 +1,4 @@
-# ADR 0058: An `entity_bucket` Column in `standardized_facts`
+# ADR 0059: An `entity_bucket` Column in `standardized_facts`
 
 | Field | Value |
 | ----- | ----- |

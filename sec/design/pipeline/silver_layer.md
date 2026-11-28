@@ -305,7 +305,7 @@ reconciliation.
 Inside a `standardized_facts` part, rows sort by `entity_bucket`, then by the key of the row. The
 writer starts a new row group at each change of `entity_bucket`, so a series task reads only the
 row groups of its buckets
-([ADR 0058](../../../docs/adr/0058-entity-bucket-in-standardized-facts.md)).
+([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)).
 
 ### `findings`
 
