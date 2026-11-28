@@ -78,10 +78,6 @@ missing_required_tests! {
     should_list_the_missing_required_concepts_for_evergy_10_k_2025_fy: "0001711269-26-000017" => [],
     should_list_the_missing_required_concepts_for_exxonmobil_10_k_2013_fy: "0000034088-14-000012" => [],
     should_list_the_missing_required_concepts_for_exxonmobil_10_k_2025_fy: "0000034088-26-000045" => [],
-    should_list_the_missing_required_concepts_for_regions_financial_10_k_2013_fy: "0001281761-14-000009" => [
-        "Revenue",
-    ],
-    should_list_the_missing_required_concepts_for_regions_financial_10_k_2025_fy: "0001281761-26-000019" => [
-        "Revenue",
-    ],
+    should_list_the_missing_required_concepts_for_regions_financial_10_k_2013_fy: "0001281761-14-000009" => [],
+    should_list_the_missing_required_concepts_for_regions_financial_10_k_2025_fy: "0001281761-26-000019" => [],
 }

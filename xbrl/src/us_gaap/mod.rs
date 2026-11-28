@@ -1448,6 +1448,7 @@ mod tests {
             concepts: vec![
                 concept("us-gaap", "Revenues"),
                 concept("us-gaap", "SalesRevenueNet"),
+                concept("us-gaap", "RevenuesNetOfInterestExpense"),
             ],
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/revenue@1"),
@@ -1507,7 +1508,13 @@ mod tests {
                     concept("us-gaap", "DirectPremiumsEarned"),
                 ],
             }),
-            line_total: None,
+            line_total: Some(LineTotal {
+                rule: rule("us-gaap/total/revenue@1"),
+                lines: vec![
+                    concept("us-gaap", "InterestIncomeExpenseNet"),
+                    concept("us-gaap", "NoninterestIncome"),
+                ],
+            }),
             scopes: Vec::new(),
         });
 
@@ -1515,6 +1522,28 @@ mod tests {
             .aliases()
             .iter()
             .find(|aliases| aliases.element == IncomeStatementConcept::Revenue.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_attach_net_interest_income_and_noninterest_income_as_the_line_total_of_revenue_when_created()
+     {
+        let us_gaap = UsGaap::new();
+
+        let expected_result = Some(&LineTotal {
+            rule: rule("us-gaap/total/revenue@1"),
+            lines: vec![
+                concept("us-gaap", "InterestIncomeExpenseNet"),
+                concept("us-gaap", "NoninterestIncome"),
+            ],
+        });
+
+        let result = us_gaap
+            .aliases()
+            .iter()
+            .find(|aliases| aliases.element == IncomeStatementConcept::Revenue.element())
+            .and_then(|aliases| aliases.line_total.as_ref());
 
         assert_eq!(result, expected_result);
     }
@@ -2367,6 +2396,26 @@ mod tests {
         let result = us_gaap.aliases().iter().find(|aliases| {
             aliases.element == IncomeStatementConcept::ComprehensiveIncome.element()
         });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_synonym_with_revenue_rule_id_when_the_filing_reports_only_revenues_net_of_interest_expense()
+     {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000019617-25-000421", date(2025, 5, 1));
+        let facts = vec![fact(&filing, "RevenuesNetOfInterestExpense", "45310000000")];
+
+        let expected_result = vec![(
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/alias/revenue@1"),
+            Some(Confidence::Synonym),
+        )];
+
+        let result = resolve(&facts, &registry);
 
         assert_eq!(result, expected_result);
     }

@@ -6,11 +6,11 @@
 //! revenue, net income, and operating cash flow. Each value equals the fiscal year less the nine
 //! months of the third 10-Q in the rows of the filings.
 //!
-//! The rule derives no fourth quarter that the series already holds or that has no nine-month
-//! value:
+//! `JPMorgan Chase` reports its nine-month revenue in its 10-Q only as
+//! `RevenuesNetOfInterestExpense`, an alias of `Revenue`.
 //!
-//! - `JPMorgan Chase` reports no nine-month revenue total in its 10-Q.
-//! - Simon Property reports the fourth quarter of revenue and net income in its 10-K.
+//! The rule derives no fourth quarter that the series already holds: Simon Property reports the
+//! fourth quarter of revenue and net income in its 10-K.
 //!
 //! ## External Dependencies
 //!
@@ -126,9 +126,10 @@ fourth_quarter_tests! {
         ("NetIncome", "2025-10-01 to 2025-12-31", 6_609_000_000_i64),
         ("OperatingCashFlow", "2025-10-01 to 2025-12-31", 12_679_000_000_i64),
     ],
-    should_derive_no_fourth_quarter_of_revenue_for_jpmorgan_chase_2025:
+    should_derive_the_fourth_quarter_for_jpmorgan_chase_2025:
         ["0001628280-26-008131", "0000019617-25-000421", "0000019617-25-000615", "0001628280-25-048859"],
         date(2025, 12, 31) => [
+        ("Revenue", "2025-10-01 to 2025-12-31", 45_798_000_000_i64),
         ("NetIncome", "2025-10-01 to 2025-12-31", 13_025_000_000_i64),
         ("OperatingCashFlow", "2025-10-01 to 2025-12-31", 119_724_000_000_i64),
     ],

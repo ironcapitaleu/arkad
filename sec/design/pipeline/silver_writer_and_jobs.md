@@ -164,9 +164,11 @@ pub trait PartOrder {
   fixture rows of the golden test.
 - `PartOrder` is a separate trait too. It gives the row group key and the sort key of a row in a
   part, both as `ByteForm` bytes. A part sorts by the row group key, then by the sort key, and
-  starts a new row group where the row group key changes. `candidates` has `entity_bucket` as its
-  row group key, and sorts by its row key. `as_is_facts`, `filings`, and `taxonomy_elements` sort
-  by the row key, and `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
+  starts a new row group where the row group key changes. `candidates` and `standardized_facts`
+  have `entity_bucket` as their row group key, and sort by their row key
+  ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
+  `filings`, and `taxonomy_elements` sort by the row key, and `findings` sorts by the digest
+  group, then the row key. The sort keys of `as_is_facts`,
   `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
   `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
   `as_is_facts`, `filings`, `findings`, and `taxonomy_elements` have no row group key.
@@ -199,9 +201,10 @@ rules of the contract in this form:
    `<dataset>/source=<source>/unit_key=<key>/<digest16>-v<version>/<execution_id>-<attempt>/part-<n>.parquet`
    through `WriteRepository::persist`. The series datasets leave out `source=`. Each part:
    - sorts its rows by `filing_id`, then by the value key, or by `entity_bucket`, then
-     `filing_id` for `candidates`. A finding with no filing sorts by its entity.
-   - has row groups of about 100,000 rows. `candidates` starts a new row group at each change of
-     `entity_bucket`.
+     `filing_id` for `candidates`, or by `entity_bucket`, then the entity for
+     `standardized_facts`. A finding with no filing sorts by its entity.
+   - has row groups of about 100,000 rows. `candidates` and `standardized_facts` start a new row
+     group at each change of `entity_bucket`.
    - uses zstd at level 3.
    - holds the footer entries `dataset`, `schema_version`, `unit_key`, and `transform_version`,
      through `WriterProperties::set_key_value_metadata`.
@@ -320,7 +323,7 @@ The series step is a super-state per set of buckets, run once per task:
 | `WriteSeriesUnit` | The rows to write | The `unit_manifests` row of the unit |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
-  of the buckets of the task. It reads `filings` and the `Conflict` rows with a column projection, and keeps the
+  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads `filings` and the `Conflict` rows with a column projection, and keeps the
   rows of the entities of the task.
 - `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130

@@ -27,6 +27,10 @@ use crate::datasets::constants::{DECIMAL_LIMIT, DECIMAL_PRECISION, DECIMAL_SCALE
 use crate::datasets::{ArrowRow, ArrowRowError, UTC_TIME_ZONE, schema_text};
 use crate::shared::row_digest::ByteForm;
 
+mod fact_keys;
+
+pub use fact_keys::{FactKeyColumns, fact_key_item, fact_keys_array, write_fact_key};
+
 /// The date that `date32` counts its days from.
 const UNIX_EPOCH: Date = date(1970, 1, 1);
 
