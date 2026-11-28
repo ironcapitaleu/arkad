@@ -13,7 +13,7 @@
 //!
 //! - The filing reports a cash flow total of continuing operations next to a flow of discontinued
 //!   operations other than zero, as Air Products does for 2013. The flow blocks the part.
-//! - The filer is a bank, a utility, or an energy company, and reports its own revenue lines.
+//! - The filer is a utility or an energy company, and reports its own revenue lines.
 //! - The filing reports revenue with an extension concept of the filer.
 //! - The filing reports no total, as KKR reports no revenue and no change in cash for 2013.
 //!
@@ -841,7 +841,7 @@ roll_up_tests! {
         "Liabilities: Exact us-gaap/alias/liabilities@1 101628000000.0000",
         "Equity: Synonym us-gaap/part/equity@1 15768000000.0000",
         "LiabilitiesAndEquity: Exact us-gaap/alias/liabilities-and-equity@1 117396000000.0000",
-        "Revenue: open",
+        "Revenue: Computed us-gaap/total/revenue@1 5281000000.0000",
         "NetIncome: Derived core/roll-up/net-income-attribution@1 1122000000.0000",
         "NetIncomeAttributableToParent: Exact us-gaap/alias/net-income-attributable-to-parent@1 1122000000.0000",
         "OperatingCashFlow: Exact us-gaap/alias/operating-cash-flow@1 3799000000.0000",
@@ -854,7 +854,7 @@ roll_up_tests! {
         "Liabilities: Exact us-gaap/alias/liabilities@1 144612000000.0000",
         "Equity: Synonym us-gaap/part/equity@1 18326000000.0000",
         "LiabilitiesAndEquity: Exact us-gaap/alias/liabilities-and-equity@1 162938000000.0000",
-        "Revenue: open",
+        "Revenue: Computed us-gaap/total/revenue@1 6438000000.0000",
         "NetIncome: Derived core/roll-up/net-income-attribution@1 2521000000.0000",
         "NetIncomeAttributableToParent: Exact us-gaap/alias/net-income-attributable-to-parent@1 2521000000.0000",
         "OperatingCashFlow: Exact us-gaap/alias/operating-cash-flow@1 3030000000.0000",
@@ -867,7 +867,7 @@ roll_up_tests! {
         "Liabilities: Exact us-gaap/alias/liabilities@1 139711000000.0000",
         "Equity: Exact us-gaap/alias/equity@1 19103000000.0000",
         "LiabilitiesAndEquity: Exact us-gaap/alias/liabilities-and-equity@1 158814000000.0000",
-        "Revenue: open",
+        "Revenue: Computed us-gaap/total/revenue@1 7526000000.0000",
         "NetIncome: Exact us-gaap/alias/net-income@1 2156000000.0000",
         "NetIncomeAttributableToParent: Exact us-gaap/alias/net-income-attributable-to-parent@1 2156000000.0000",
         "OperatingCashFlow: Exact us-gaap/alias/operating-cash-flow@1 2181000000.0000",

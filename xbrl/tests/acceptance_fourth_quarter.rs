@@ -6,11 +6,11 @@
 //! revenue, net income, and operating cash flow. Each value equals the fiscal year less the nine
 //! months of the third 10-Q in the rows of the filings.
 //!
-//! The rule derives no fourth quarter that the series already holds or that has no nine-month
-//! value:
+//! `JPMorgan Chase` reports no nine-month revenue total in its 10-Q. The line total of `Revenue`
+//! gives the nine months, so its fourth quarter of revenue is `Computed`.
 //!
-//! - `JPMorgan Chase` reports no nine-month revenue total in its 10-Q.
-//! - Simon Property reports the fourth quarter of revenue and net income in its 10-K.
+//! The rule derives no fourth quarter that the series already holds: Simon Property reports the
+//! fourth quarter of revenue and net income in its 10-K.
 //!
 //! ## External Dependencies
 //!
@@ -27,8 +27,11 @@ use xbrl::tests::fixtures::sample_fact::date;
 /// The names of the concepts the test lists, in the order of the derived facts.
 const CONCEPTS: [&str; 3] = ["Revenue", "NetIncome", "OperatingCashFlow"];
 
-/// The confidence and the rule of every derived fourth quarter.
+/// The confidence and the rule of a derived fourth quarter whose inputs are `Exact` or `Synonym`.
 const Q4_RULE: &str = "Derived core/period/q4-from-fy@1";
+
+/// The confidence and the rule of a derived fourth quarter with a `Computed` input.
+const Q4_RULE_FROM_LINE_TOTAL: &str = "Computed core/period/q4-from-fy@1";
 
 /// The concept, the period, the value, and the confidence with the rule of a derived fact.
 type Summary = (&'static str, String, BigDecimal, String);
@@ -50,12 +53,22 @@ fn fourth_quarters(derived: &[StandardizedFact], year_end: Date) -> Vec<Summary>
         .collect()
 }
 
+/// Gives the confidence and the rule of a row: `$rule` if the row names one, else [`Q4_RULE`].
+macro_rules! q4_rule {
+    () => {
+        Q4_RULE
+    };
+    ($rule:expr) => {
+        $rule
+    };
+}
+
 /// Writes one test per company. Each lists the fourth quarters that end at the end of fiscal year
 /// 2025.
 macro_rules! fourth_quarter_tests {
     ($(
         $name:ident: [$($accession:literal),+], $year_end:expr => [
-            $(($concept:literal, $period:literal, $value:literal),)*
+            $(($concept:literal, $period:literal, $value:literal $(, $rule:expr)?),)*
         ],
     )+) => {
         $(
@@ -65,7 +78,7 @@ macro_rules! fourth_quarter_tests {
                 let year_end: Date = $year_end;
 
                 let expected_result: Vec<Summary> = vec![
-                    $(($concept, $period.to_string(), BigDecimal::from($value), Q4_RULE.to_string()),)*
+                    $(($concept, $period.to_string(), BigDecimal::from($value), q4_rule!($($rule)?).to_string()),)*
                 ];
 
                 let result = fourth_quarters(&derive_q4(&series), year_end);
@@ -126,9 +139,10 @@ fourth_quarter_tests! {
         ("NetIncome", "2025-10-01 to 2025-12-31", 6_609_000_000_i64),
         ("OperatingCashFlow", "2025-10-01 to 2025-12-31", 12_679_000_000_i64),
     ],
-    should_derive_no_fourth_quarter_of_revenue_for_jpmorgan_chase_2025:
+    should_derive_the_fourth_quarter_for_jpmorgan_chase_2025:
         ["0001628280-26-008131", "0000019617-25-000421", "0000019617-25-000615", "0001628280-25-048859"],
         date(2025, 12, 31) => [
+        ("Revenue", "2025-10-01 to 2025-12-31", 45_798_000_000_i64, Q4_RULE_FROM_LINE_TOTAL),
         ("NetIncome", "2025-10-01 to 2025-12-31", 13_025_000_000_i64),
         ("OperatingCashFlow", "2025-10-01 to 2025-12-31", 119_724_000_000_i64),
     ],

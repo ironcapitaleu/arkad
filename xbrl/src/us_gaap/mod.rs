@@ -1507,7 +1507,13 @@ mod tests {
                     concept("us-gaap", "DirectPremiumsEarned"),
                 ],
             }),
-            line_total: None,
+            line_total: Some(LineTotal {
+                rule: rule("us-gaap/total/revenue@1"),
+                lines: vec![
+                    concept("us-gaap", "InterestIncomeExpenseNet"),
+                    concept("us-gaap", "NoninterestIncome"),
+                ],
+            }),
             scopes: Vec::new(),
         });
 
@@ -1515,6 +1521,28 @@ mod tests {
             .aliases()
             .iter()
             .find(|aliases| aliases.element == IncomeStatementConcept::Revenue.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_attach_net_interest_income_and_noninterest_income_as_the_line_total_of_revenue_when_created()
+     {
+        let us_gaap = UsGaap::new();
+
+        let expected_result = Some(&LineTotal {
+            rule: rule("us-gaap/total/revenue@1"),
+            lines: vec![
+                concept("us-gaap", "InterestIncomeExpenseNet"),
+                concept("us-gaap", "NoninterestIncome"),
+            ],
+        });
+
+        let result = us_gaap
+            .aliases()
+            .iter()
+            .find(|aliases| aliases.element == IncomeStatementConcept::Revenue.element())
+            .and_then(|aliases| aliases.line_total.as_ref());
 
         assert_eq!(result, expected_result);
     }
