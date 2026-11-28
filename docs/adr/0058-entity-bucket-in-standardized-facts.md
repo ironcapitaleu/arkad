@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-555 comment `d2d49743`](https://linear.app/state-machine/issue/STA-555#comment-d2d49743), accessed 2026-11-28) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-555 comment `d2d49743`](https://linear.app/state-machine/issue/STA-555#comment-d2d49743), accessed 2026-11-28), and confirmed with the consequence on stored format on 2026-11-28 ([STA-555 comment `b7d37610`](https://linear.app/state-machine/issue/STA-555#comment-b7d37610), accessed 2026-11-28) |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-555](https://linear.app/state-machine/issue/STA-555), accessed 2026-11-28 |
