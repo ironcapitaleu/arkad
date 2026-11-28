@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-623 comment `d4bcbe6b`](https://linear.app/state-machine/issue/STA-623#comment-d4bcbe6b), accessed 2026-11-28) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-623 comment `d4bcbe6b`](https://linear.app/state-machine/issue/STA-623#comment-d4bcbe6b), accessed 2026-11-28). [Amendment 1](#amendment-1-the-lines-below-the-other-new-parts) of 2026-11-28: accepted by the project owner on 2026-11-28 ([STA-627 comment `8c86eacc`](https://linear.app/state-machine/issue/STA-627#comment-8c86eacc), accessed 2026-11-28). |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-623](https://linear.app/state-machine/issue/STA-623), accessed 2026-11-28 |
@@ -90,6 +90,60 @@ the plug-in, the type `ConceptAliases`, and the confidence of a sum of reported 
    report as `Revenues`.
 7. **Revenue that a filer reports only with its own concepts stays open.** APA 2025 and KKR 2013
    get no `Revenue`.
+
+## Amendment 1: The Lines Below the Other New Parts
+
+> **Proposed and accepted by the project owner on 2026-11-28.** It widens the own other parts of decision 5. It keeps the parts, their
+> order, and decisions 1 to 4, 6, and 7.
+
+### Why
+
+Decision 5 gives each new part its siblings as own other parts. A concept below a sibling does not
+count. So a combined utility and producer can get one line alone as `Revenue`, with no finding:
+
+- `GasDomesticRegulatedRevenue` = 2,400 and `OilAndGasRevenue` = 40, with no `UtilityRevenue`. The
+  gas line is below `UtilityRevenue`, a sibling of `OilAndGasRevenue`. So `Revenue` is 40.
+- `UtilityRevenue` = 2,400 and `ExplorationAndProductionRevenue` = 40, with no `OilAndGasRevenue`.
+  So `Revenue` is 2,400.
+
+The review of [ironcapitaleu/arkad#709](https://github.com/ironcapitaleu/arkad/pull/709) (accessed
+2026-11-28) named the gap.
+
+### Decision
+
+1. **Each concept below another new part is an own other part.** The own other parts of
+   `UtilityRevenue` and `ElectricUtilityRevenue` also hold the 16 concepts below `OilAndGasRevenue`.
+   The own other parts of `OilAndGasRevenue` also hold the 10 concepts below `UtilityRevenue`. The
+   concepts come from the trees of 2013 and 2017.
+2. **The concepts below a sibling that is no new part do not count.** The gap above needs only the
+   lines of the other new parts.
+
+### Options Considered
+
+Measured on 2026-11-28 on the branch of ironcapitaleu/arkad#709, from `00f8edb`, with each option
+in `mappings.rs`.
+
+| Option | The two filings above | A1 to A4 lines that change |
+| ------ | --------------------- | -------------------------- |
+| **A. Every concept below the other new parts (chosen)** | open, open | 0 |
+| B. Only the direct children of the other new parts | open, open. A grandchild such as `ElectricDomesticRegulatedRevenue` next to `OilAndGasRevenue` gives 40 | 0 |
+| C. No change | 40, 2,400 | 0 |
+
+No fixture filing reports a utility line and an oil and gas line in one period, so A1 to A4 do not
+tell the options apart. Option A blocks each line of the other kind of filer. Option B leaves the
+grandchildren of `UtilityRevenue` out. Option C keeps the low value.
+
+### Consequences of the Amendment
+
+- A1 to A4 do not change.
+- The own other parts of the new parts hold 26 more concepts. Each is in the table of removed
+  elements.
+- `ExplorationAndProductionRevenue` stays no part. It is an own other part of the two utility parts.
+- Not covered: a concept below a sibling that is no new part, such as a concept below
+  `RevenueMineralSales`. It does not block a new part.
+- Not covered: a filer that reports a sibling for the year only, and a new part for each quarter.
+  Each quarter gets the part as `Revenue`, with no finding. APA 2013 reports
+  `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter. The year stays open.
 
 ## Options Considered
 

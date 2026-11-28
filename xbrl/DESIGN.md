@@ -924,6 +924,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
   subset of revenue: `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
   `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and
   `PhaseInPlanAmountOfCapitalizedCostsRecovered`.
+- Each concept below another new part is also an own other part: the 16 concepts below
+  `OilAndGasRevenue` for the two utility parts, and the 10 concepts below `UtilityRevenue` for
+  `OilAndGasRevenue` ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md),
+  Amendment 1). So a utility line next to an oil and gas line gives no `Revenue`.
 - `ExplorationAndProductionRevenue` is no part. It sits below `OilAndGasRevenue`.
 - **Known gap.** A filer that reports a sibling for the year only, and a new part for each
   quarter, gets the part as the `Revenue` of each quarter, with no finding. APA 2013 reports
