@@ -280,6 +280,7 @@ bucket, by their statistics.
 | `scope` | `utf8`, nullable | `StandardizedFact::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, null for the full scope of the concept |
 | `change` | `utf8` | `new`, `changed`, or `removed` against the current value of the key |
 | `computed_at` | `timestamp[ms, +00:00]` | The start time of the series run that computed the row |
+| `entity_bucket` | `uint8` | 0 to 63, see `silver_writer_and_jobs.md`, "Entity Buckets" |
 | Run columns | `transform_version`, `execution_id`, `loaded_at` | |
 
 `concept` holds the name of the innermost variant of `CanonicalElementKind`, from
@@ -300,6 +301,11 @@ another start ([`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#durations-under-46-day
 its row with the latest `computed_at`, unless that row has `change` = `removed`. A read of the
 consolidated values takes the rows with empty `dimensions`. Silver stores no line of the segment
 reconciliation.
+
+Inside a `standardized_facts` part, rows sort by `entity_bucket`, then by the key of the row. The
+writer starts a new row group at each change of `entity_bucket`, so a series task reads only the
+row groups of its buckets
+([ADR 0058](../../../docs/adr/0058-entity-bucket-in-standardized-facts.md)).
 
 ### `findings`
 
@@ -459,7 +465,7 @@ gs://<silver-bucket>/unit_manifests/execution=<execution_id>/task=<n>-<attempt>.
   `name=value` folder as a column by default, and Polars, pyarrow, and BigQuery do so with Hive
   partitioning on. A folder label `unit` overwrote the `unit` column of every row in a DuckDB read
   (measured). A schema test of the silver writer checks this rule.
-- Inside a file, except in `candidates`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
+- Inside a file, except in `candidates` and `standardized_facts`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
   rows, so a read of one filing skips the other row groups by their statistics.
 
 ### Rules of a Write
