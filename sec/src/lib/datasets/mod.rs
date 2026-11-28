@@ -13,8 +13,8 @@
 //! - [`traits`]: The [`ArrowRow`] contract of a row type, and the [`PartOrder`] of its rows in a
 //!   part.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
-//!   [`StandardizedFactRow`],
-//!   [`FilingRow`], [`FindingRow`], and [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
+//!   [`FilingRow`], [`FindingRow`], [`StandardizedFactRow`], and [`UnitManifestRow`], and their
+//!   [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`part_writer`]: [`write_part()`] and the [`PartLocation`] of a part.
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].

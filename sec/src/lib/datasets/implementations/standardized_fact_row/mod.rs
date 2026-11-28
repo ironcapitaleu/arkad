@@ -150,7 +150,7 @@ impl ArrowRow for StandardizedFactRow {
     }
 }
 
-/// Groups by `entity_bucket`, then sorts by the entity and the key of the row. Each
+/// Groups by `entity_bucket`, then sorts by the row key, which starts with the entity. Each
 /// `entity_bucket` starts a new row group.
 impl PartOrder for StandardizedFactRow {
     fn write_sort_key(&self, byte_form: &mut ByteForm) {
@@ -413,9 +413,6 @@ mod tests {
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
 
-    /// The bucket of the entity `http://www.sec.gov/CIK:0000320193`.
-    const BUCKET: u8 = 60;
-
     const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
     /// A value key of `us-gaap:Revenues`, with every field set.
@@ -654,19 +651,13 @@ mod tests {
 
     #[test]
     fn should_fail_when_the_entity_bucket_differs_from_the_bucket_of_the_entity() {
-        let batch = batch_with(
-            "entity_bucket",
-            Arc::new(UInt8Array::from(vec![BUCKET + 1])),
-        );
+        let batch = batch_with("entity_bucket", Arc::new(UInt8Array::from(vec![61_u8])));
 
         let expected_result = Err(ArrowRowError::UnexpectedColumnValue {
             dataset: "standardized_facts",
             column: "entity_bucket",
             row: 0,
-            reason: format!(
-                "'{}' differs from the bucket '{BUCKET}' of the entity",
-                BUCKET + 1
-            ),
+            reason: "'61' differs from the bucket '60' of the entity".to_owned(),
         });
 
         let result = StandardizedFactRow::from_batch(&batch, 1);
@@ -707,7 +698,7 @@ mod tests {
     }
 
     #[test]
-    fn should_return_the_change_of_each_text_of_the_change_column() {
+    fn should_return_the_change_of_each_text_for_the_change_column() {
         let texts = ["new", "changed", "removed"];
 
         let expected_result = [
@@ -742,7 +733,7 @@ mod tests {
     }
 
     #[test]
-    fn should_write_the_entity_as_the_digest_group() {
+    fn should_write_the_entity_as_the_digest_group_for_a_standardized_fact_row() {
         let row = sample_rows().remove(0);
 
         // entity_scheme | entity_id
@@ -819,7 +810,8 @@ mod tests {
     }
 
     #[test]
-    fn should_write_every_column_but_the_run_ids_and_computed_at_in_schema_order_as_the_row() {
+    fn should_write_every_column_but_the_run_ids_and_computed_at_in_schema_order_for_a_standardized_fact_row()
+     {
         let row = sample_rows().remove(2);
 
         // entity_scheme | entity_id | concept | period_end | period_start null | quarters 0 |
@@ -864,7 +856,7 @@ mod tests {
     }
 
     #[test]
-    fn should_write_the_bucket_of_the_entity_as_the_row_group_key() {
+    fn should_write_the_bucket_of_the_entity_as_the_row_group_key_for_a_standardized_fact_row() {
         let row = sample_rows().remove(0);
 
         // marker 01 | length 00000002 | text 60

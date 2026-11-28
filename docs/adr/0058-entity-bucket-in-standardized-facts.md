@@ -35,13 +35,13 @@ schema of every stored version. So a column added later costs a second schema ve
 
 ## Options Considered
 
-Not measured. The size of the series output is the estimate of the design, about 0.3 GB for a
-base.
+Not measured. No series output exists yet, so the size of a base and the time of a read are
+unknown. The table compares what each task of a base run of `n` tasks reads.
 
 | Option | Read of one task of a base run | Schema |
 | ------ | ------------------------------ | ------ |
-| **A (chosen): `entity_bucket` column, row group key** | The row groups of its buckets, about 1/64 of the parts with 64 tasks | One more column. The reader filter works as it does for `candidates` |
-| B: no row group key, sort by entity | Every part whole, about 0.3 GB per task and about 19 GB over 64 tasks (estimate) | The design columns. A later change needs schema version 2 |
+| **A (chosen): `entity_bucket` column, row group key** | The footer of every part, then only the row groups of its buckets: about `1/n` of the rows | One more column. The reader filter works as it does for `candidates` |
+| B: no row group key, sort by entity | Every part whole: all rows, so a base run reads the series output `n` times | The design columns. A later change needs schema version 2 |
 
 - A reuses the filter and the row group rule of `candidates`, so the reader needs no new code.
 - B reads every series row once per task. A later move to A costs a second schema version.
@@ -52,5 +52,22 @@ base.
 - Each row holds one more byte before compression. All rows of a row group hold one bucket, so
   Parquet encodes the column as one run per row group.
 - The bucket enters the byte form of the row, so `content_digest` covers it, as for `candidates`.
-- `taxonomy_elements` and `findings` keep no bucket. The bucket of `findings` stays an open point
-  of the design.
+- The hash and the count of `entity_bucket` become part of the stored format of
+  `standardized_facts`. The dataset keeps every series run, and a read rejects a row whose bucket
+  differs from the bucket of its entity. So a change of the hash or of the count of 64 needs a new
+  `SCHEMA_VERSION`.
+- `taxonomy_elements` keeps no bucket.
+
+## Open Questions
+
+- The size of the series output and the time of a series read. The first base run measures both.
+- Whether `findings` gets an `entity_bucket` column too. The project owner decides.
+
+## Sources
+
+- `RowFilter::EntityBuckets` in `sec/src/lib/datasets/unit_reader/row_filter.rs` at commit
+  `564b18c`: it skips a row group by the minimum and maximum of the column `entity_bucket`.
+- `entity_bucket` and `ENTITY_BUCKET_COUNT` in `sec/src/lib/shared/entity_bucket/mod.rs` at commit
+  `564b18c`: `xxh3_64` with seed 0 over the entity, modulo 64.
+- `CandidateRow` in `sec/src/lib/datasets/implementations/candidate_row/mod.rs` at commit
+  `564b18c`: the `entity_bucket` column and the row group key of `candidates`.
