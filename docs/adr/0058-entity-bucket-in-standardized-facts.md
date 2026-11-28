@@ -53,9 +53,10 @@ unknown. The table compares what each task of a base run of `n` tasks reads.
   Parquet encodes the column as one run per row group.
 - The bucket enters the byte form of the row, so `content_digest` covers it, as for `candidates`.
 - The hash and the count of `entity_bucket` become part of the stored format of
-  `standardized_facts`. The dataset keeps every series run, and a read rejects a row whose bucket
-  differs from the bucket of its entity. So a change of the hash or of the count of 64 needs a new
-  `SCHEMA_VERSION`.
+  `standardized_facts`. The dataset keeps every series run. A read of any schema version rejects a
+  row whose bucket differs from the bucket of its entity, and the reader filter picks row groups by
+  the stored bucket. So a change of the hash or of the count of 64 needs a rewrite of every stored
+  part.
 - `taxonomy_elements` keeps no bucket.
 
 ## Open Questions
