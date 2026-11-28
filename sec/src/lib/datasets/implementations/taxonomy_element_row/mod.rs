@@ -25,7 +25,7 @@ use crate::shared::row_digest::{ByteForm, DigestRow};
 /// The column `defined_in` holds `element.release` if it differs from `release.id`, and null
 /// otherwise. So an element of the release has a null `defined_in`, and a removed element names
 /// the last release that defines it. [`TaxonomyElementRow::from_batch`] rejects a `defined_in`
-/// equal to `release_id`, because a write never gives it.
+/// equal to `release_id`, because [`TaxonomyElementRow::to_batch`] never writes that value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaxonomyElementRow {
     /// The release that the job writes, for example `us-gaap/2026`.
