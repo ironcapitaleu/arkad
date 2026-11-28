@@ -927,8 +927,24 @@ pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-inc
 /// given concepts first. Then it holds the siblings that `UtilityRevenue` and `OilAndGasRevenue`
 /// share below `SalesRevenueNet`, and the siblings of `SalesRevenueNet` below `Revenues`. The
 /// marker `below_oil_and_gas_revenue` adds each concept below `OilAndGasRevenue` after the given
-/// concepts. The concepts come from the calculation trees of 2013 and 2017.
+/// concepts, and the marker `below_utility_revenue` adds each concept below `UtilityRevenue`. The
+/// concepts come from the calculation trees of 2013 and 2017.
 macro_rules! revenue_line_siblings {
+    [below_utility_revenue $(, $own:literal)*] => {
+        revenue_line_siblings![
+            $($own,)*
+            "CompetitiveEnergyRevenue",
+            "ElectricBundledRevenue",
+            "ElectricDomesticRegulatedRevenue",
+            "ElectricUtilityRevenue",
+            "ElectricWorldwideUnregulatedRevenue",
+            "ElectricalDistributionRevenue",
+            "ElectricalGenerationRevenue",
+            "ElectricalTransmissionAndDistributionRevenue",
+            "ElectricalTransmissionRevenue",
+            "GasDomesticRegulatedRevenue"
+        ]
+    };
     [below_oil_and_gas_revenue $(, $own:literal)*] => {
         revenue_line_siblings![
             $($own,)*
@@ -1052,7 +1068,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // `OilAndGasRevenue`. Their own other parts are their siblings, and the siblings of each
     // concept between them and `Revenues`, in the calculation trees of 2013 and 2017. Each concept
     // below another new part also counts, so a utility line blocks the oil and gas line, and the
-    // reverse. Of the siblings below `UtilityRevenue`, only `GasDomesticRegulatedRevenue` exists.
+    // reverse. Of the siblings of `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue`
+    // exists.
     // Left out, because filers also report them outside revenue or as a subset of revenue:
     // `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
     // `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and
@@ -1076,19 +1093,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         ),
         (
             "OilAndGasRevenue",
-            revenue_line_siblings![
-                "UtilityRevenue",
-                "CompetitiveEnergyRevenue",
-                "ElectricBundledRevenue",
-                "ElectricDomesticRegulatedRevenue",
-                "ElectricUtilityRevenue",
-                "ElectricWorldwideUnregulatedRevenue",
-                "ElectricalDistributionRevenue",
-                "ElectricalGenerationRevenue",
-                "ElectricalTransmissionAndDistributionRevenue",
-                "ElectricalTransmissionRevenue",
-                "GasDomesticRegulatedRevenue"
-            ],
+            revenue_line_siblings![below_utility_revenue, "UtilityRevenue"],
         ),
     ]),
     PartDefinition::new(

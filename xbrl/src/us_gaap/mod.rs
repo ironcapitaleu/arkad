@@ -4442,12 +4442,7 @@ mod tests {
             confidence: Confidence::Synonym,
         }];
 
-        let result: Vec<CandidateValue> = resolve_aliases(&more_precise(&facts), &registry)
-            .candidates
-            .into_iter()
-            .filter(|candidate| candidate.concept == IncomeStatementConcept::Revenue.element())
-            .map(|candidate| candidate.value)
-            .collect();
+        let result = concept_values(&facts, &registry, IncomeStatementConcept::Revenue.element());
 
         assert_eq!(result, expected_result);
     }

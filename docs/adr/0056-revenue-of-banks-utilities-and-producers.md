@@ -141,9 +141,10 @@ grandchildren of `UtilityRevenue` out. Option C keeps the low value.
 - `ExplorationAndProductionRevenue` stays no part. It is an own other part of the two utility parts.
 - Not covered: a concept below a sibling that is no new part, such as a concept below
   `RevenueMineralSales`. It does not block a new part.
-- Not covered: a filer that reports a sibling for the year only, and a new part for each quarter.
-  Each quarter gets the part as `Revenue`, with no finding. APA 2013 reports
-  `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter. The year stays open.
+- Unchanged by the amendment, and not covered: a filer that reports a sibling for the year only,
+  and a new part for each quarter. Each quarter gets the part as `Revenue`, with no finding. APA
+  2013 reports `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter. The
+  year stays open.
 
 ## Options Considered
 
