@@ -1724,9 +1724,9 @@ file fails at run time).
 
 - `us_gaap/mappings.rs` names no release. Its tags are picked by hand from filings. An alias list
   bridges renames across releases, so it does not come from one release. The unit test
-  `should_find_reference_data_for_every_alias_and_part_except_the_removed_ones_when_created`
+  `should_find_reference_data_for_every_alias_part_and_line_except_the_removed_ones_when_created`
   names each tag that the 2026 schema does not define, such as `SalesRevenueNet`. The unit test
-  `should_find_removed_element_for_every_alias_and_part_that_the_release_lacks` checks that the
+  `should_find_removed_element_for_every_alias_part_and_line_that_the_release_lacks` checks that the
   table of removed elements holds each of them (see "Releases Over Time").
 - `us_gaap/taxonomy.rs` holds the generated tables of the 2026 release (see "Taxonomy Data in
   Code").
