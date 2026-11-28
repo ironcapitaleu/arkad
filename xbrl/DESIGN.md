@@ -918,8 +918,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
   to a new part gets the goods or services line, because the new parts are not own other parts of
   the goods and services lines.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
-  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings below
-  `UtilityRevenue`, only `GasDomesticRegulatedRevenue` exists, an own other part of
+  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings of
+  `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue` exists. It is an own other part of
   `ElectricUtilityRevenue`. Left out, because filers also report them outside revenue or as a
   subset of revenue: `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
   `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and
