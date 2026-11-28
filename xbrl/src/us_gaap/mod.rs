@@ -10,6 +10,8 @@
 //! ## Modules
 //!
 //! - [`mappings`]: The alias lists of the standard concepts.
+//! - [`removed`]: The generated table of the elements that earlier releases define and the
+//!   release does not.
 //! - [`table`]: The row types of the generated tables.
 //! - [`taxonomy`]: The generated tables of the release: calculation arcs and element data.
 //! - [`generator`]: Writes [`taxonomy`] from the vendored FASB files. Only with the `generator`
@@ -27,8 +29,9 @@ use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::reference::{
-    CalculationArc, CalculationTree, ConceptAliases, ElementReference, PartAliases,
+    CalculationArc, CalculationTree, ConceptAliases, ElementReference, LineTotal, PartAliases,
 };
+use crate::core::taxonomy::removed::{RemovedElement, RemovedElements};
 use crate::core::taxonomy::segment::{
     MemberRole, ReconciliationRole, SegmentAxes, SegmentAxis, SegmentAxisKind,
 };
@@ -37,6 +40,10 @@ use crate::core::taxonomy::segment::{
 #[cfg(any(doc, feature = "generator"))]
 pub mod generator;
 pub mod mappings;
+// The generator writes this file. rustfmt must not reflow it, so a run of the generator gives the
+// checked-in bytes.
+#[rustfmt::skip]
+pub mod removed;
 pub mod table;
 // The generator writes this file. rustfmt must not reflow it, so a run of the generator gives the
 // checked-in bytes.
@@ -209,7 +216,8 @@ const FAMILIES: &[FamilySpec] = &[
 /// [`mappings::REQUIRED_CONCEPTS`] and [`mappings::OPTIONAL_CONCEPTS`], in that order.
 /// [`Taxonomy::elements`] holds the elements of the `us-gaap`, `srt`, and `dei` 2026 schemas,
 /// including the ones a schema marks as deprecated. It holds no element that an earlier release
-/// removed, such as `SalesRevenueNet`.
+/// removed, such as `SalesRevenueNet`. [`RemovedElements::removed_elements`] holds those, the
+/// elements of the `us-gaap` schemas 2012 to 2025 that the 2026 schema does not define.
 ///
 /// # Examples
 ///
@@ -232,6 +240,7 @@ pub struct UsGaap {
     aliases: Vec<ConceptAliases>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
+    removed_elements: Vec<RemovedElement>,
 }
 
 impl UsGaap {
@@ -260,20 +269,15 @@ impl UsGaap {
                 checksum,
             },
             families: FAMILIES.iter().map(declaration).collect(),
-            aliases: mappings::REQUIRED_CONCEPTS
-                .iter()
-                .chain(mappings::OPTIONAL_CONCEPTS)
-                .map(|definition| {
-                    let parts = mappings::PART_CONCEPTS
-                        .iter()
-                        .find(|parts| parts.canonical_element() == definition.canonical_element());
-                    concept_aliases(definition, parts, &calculation_tree)
-                })
-                .collect(),
+            aliases: alias_lists(mappings::LINE_TOTAL_CONCEPTS, &calculation_tree),
             calculation_tree,
             elements: taxonomy::ELEMENTS
                 .iter()
                 .map(|row| element_reference(row, &release_id))
+                .collect(),
+            removed_elements: removed::REMOVED_ELEMENTS
+                .iter()
+                .map(removed_element)
                 .collect(),
         }
     }
@@ -340,6 +344,29 @@ impl Taxonomy for UsGaap {
     }
 }
 
+impl RemovedElements for UsGaap {
+    /// Finds the element by a binary search, because the generator sorts the elements by name.
+    fn removed_element(&self, concept: &ConceptName) -> Option<&RemovedElement> {
+        if concept.family().as_str() != US_GAAP_FAMILY {
+            return None;
+        }
+        self.removed_elements
+            .binary_search_by(|element| {
+                element
+                    .reference
+                    .concept
+                    .local_name()
+                    .cmp(concept.local_name())
+            })
+            .ok()
+            .map(|index| &self.removed_elements[index])
+    }
+
+    fn removed_elements(&self) -> &[RemovedElement] {
+        &self.removed_elements
+    }
+}
+
 impl SegmentAxes for UsGaap {
     fn segment_axes(&self) -> &[SegmentAxis] {
         SEGMENT_AXES
@@ -376,12 +403,37 @@ fn declaration(spec: &FamilySpec) -> FamilyDeclaration {
         .expect("Given a declaration of the plug-in, the creation should always succeed")
 }
 
-/// Returns the alias list of one definition of [`mappings`], with the parts of `part_definition`.
+/// Returns one alias list per definition of [`mappings::REQUIRED_CONCEPTS`] and
+/// [`mappings::OPTIONAL_CONCEPTS`], each with its parts of [`mappings::PART_CONCEPTS`] and its line
+/// total of `line_totals`.
+fn alias_lists(
+    line_totals: &[mappings::LineTotalDefinition],
+    tree: &CalculationTree,
+) -> Vec<ConceptAliases> {
+    mappings::REQUIRED_CONCEPTS
+        .iter()
+        .chain(mappings::OPTIONAL_CONCEPTS)
+        .map(|definition| {
+            let element = definition.canonical_element();
+            let parts = mappings::PART_CONCEPTS
+                .iter()
+                .find(|parts| parts.canonical_element() == element);
+            let line_total = line_totals
+                .iter()
+                .find(|total| total.canonical_element() == element);
+            concept_aliases(definition, parts, line_total, tree)
+        })
+        .collect()
+}
+
+/// Returns the alias list of one definition of [`mappings`], with the parts of `part_definition`
+/// and the lines of `line_total_definition`.
 ///
 /// The scopes hold the scopes of the definition, then the scopes of the parts.
 fn concept_aliases(
     definition: &mappings::ConceptDefinition,
     part_definition: Option<&mappings::PartDefinition>,
+    line_total_definition: Option<&mappings::LineTotalDefinition>,
     tree: &CalculationTree,
 ) -> ConceptAliases {
     ConceptAliases {
@@ -394,6 +446,7 @@ fn concept_aliases(
             .map(|name| concept(US_GAAP_FAMILY, name))
             .collect(),
         parts: part_definition.map(|parts| part_aliases(parts, tree)),
+        line_total: line_total_definition.map(line_total),
         scopes: definition
             .scopes()
             .iter()
@@ -441,6 +494,19 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
     }
 }
 
+/// Returns the line total of one definition of [`mappings::LINE_TOTAL_CONCEPTS`].
+fn line_total(definition: &mappings::LineTotalDefinition) -> LineTotal {
+    LineTotal {
+        rule: RuleId::from_str(definition.total_rule())
+            .expect("Given a rule ID of the definitions, the parse should always succeed"),
+        lines: definition
+            .lines()
+            .iter()
+            .map(|name| concept(US_GAAP_FAMILY, name))
+            .collect(),
+    }
+}
+
 /// Returns each concept below `root` in `tree`, in every role, in name order.
 fn below(root: &ConceptName, tree: &CalculationTree) -> BTreeSet<ConceptName> {
     let mut found = BTreeSet::new();
@@ -475,6 +541,25 @@ fn element_reference(row: &table::ElementRow, release: &TaxonomyReleaseId) -> El
         data_type: row.data_type.to_string(),
         balance: row.balance,
         period_type: row.period_type,
+    }
+}
+
+/// Returns the removed element of one row of the table of removed elements.
+fn removed_element(row: &table::RemovedElementRow) -> RemovedElement {
+    let release = |id: &str| {
+        TaxonomyReleaseId::new(id)
+            .expect("Given a release ID of the generated table, the creation should always succeed")
+    };
+    RemovedElement {
+        reference: ElementReference {
+            concept: concept(US_GAAP_FAMILY, row.name),
+            release: release(row.last_release),
+            label: row.label.to_string(),
+            data_type: row.data_type.to_string(),
+            balance: row.balance,
+            period_type: row.period_type,
+        },
+        deprecated_in: row.deprecated_in.map(release),
     }
 }
 
@@ -1029,7 +1114,34 @@ mod tests {
     }
 
     #[test]
-    fn should_find_reference_data_for_every_alias_and_part_except_the_removed_ones_when_created() {
+    fn should_find_removed_element_for_every_alias_part_and_line_that_the_release_lacks() {
+        let us_gaap = UsGaap::new();
+
+        let expected_result: Vec<ConceptName> = Vec::new();
+
+        let result: Vec<ConceptName> = us_gaap
+            .aliases()
+            .iter()
+            .flat_map(|aliases| {
+                let parts = aliases.parts.iter().flat_map(|parts| {
+                    let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
+                    parts.parts.iter().chain(&parts.other_parts).chain(own)
+                });
+                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                aliases.concepts.iter().chain(parts).chain(lines)
+            })
+            .filter(|concept| {
+                us_gaap.element(concept).is_none() && us_gaap.removed_element(concept).is_none()
+            })
+            .cloned()
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_reference_data_for_every_alias_part_and_line_except_the_removed_ones_when_created()
+     {
         let us_gaap = UsGaap::new();
 
         // The 2026 release does not hold these concepts. The EPS concept and the two revenue parts
@@ -1048,7 +1160,6 @@ mod tests {
                 "us-gaap",
                 "EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations",
             ),
-            concept("us-gaap", "IncomeLossFromOperations"),
             concept("us-gaap", "SalesRevenueGoodsNet"),
             concept("us-gaap", "SalesRevenueGoodsNet"),
             concept("us-gaap", "SalesRevenueNet"),
@@ -1064,7 +1175,8 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                aliases.concepts.iter().chain(parts)
+                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| us_gaap.element(concept).is_none())
             .cloned()
@@ -1135,6 +1247,58 @@ mod tests {
         let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
 
         let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_attach_each_line_total_to_the_alias_list_of_its_standard_concept_for_a_table_of_line_totals()
+     {
+        let line_totals = [mappings::LineTotalDefinition::new(
+            IncomeStatementConcept::Revenue.element(),
+            &["InterestIncomeExpenseNet", "NoninterestIncome"],
+            "us-gaap/total/revenue@1",
+        )];
+        let tree = CalculationTree::default();
+
+        let expected_result = vec![(
+            IncomeStatementConcept::Revenue.element(),
+            LineTotal {
+                rule: RuleId::from_str("us-gaap/total/revenue@1")
+                    .expect("Given a hardcoded rule ID, the parse should always succeed"),
+                lines: vec![
+                    concept("us-gaap", "InterestIncomeExpenseNet"),
+                    concept("us-gaap", "NoninterestIncome"),
+                ],
+            },
+        )];
+
+        let result: Vec<(CanonicalElementKind, LineTotal)> = alias_lists(&line_totals, &tree)
+            .into_iter()
+            .filter_map(|aliases| Some((aliases.element, aliases.line_total?)))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_rule_and_the_us_gaap_lines_for_a_line_total_definition() {
+        let definition = mappings::LineTotalDefinition::new(
+            IncomeStatementConcept::Revenue.element(),
+            &["InterestIncomeExpenseNet", "NoninterestIncome"],
+            "us-gaap/total/revenue@1",
+        );
+
+        let expected_result = LineTotal {
+            rule: RuleId::from_str("us-gaap/total/revenue@1")
+                .expect("Given a hardcoded rule ID, the parse should always succeed"),
+            lines: vec![
+                concept("us-gaap", "InterestIncomeExpenseNet"),
+                concept("us-gaap", "NoninterestIncome"),
+            ],
+        };
+
+        let result = line_total(&definition);
 
         assert_eq!(result, expected_result);
     }
@@ -1269,7 +1433,7 @@ mod tests {
             ),
         ];
 
-        let result = concept_aliases(&definition, Some(&parts), &tree).scopes;
+        let result = concept_aliases(&definition, Some(&parts), None, &tree).scopes;
 
         assert_eq!(result, expected_result);
     }
@@ -1343,6 +1507,7 @@ mod tests {
                     concept("us-gaap", "DirectPremiumsEarned"),
                 ],
             }),
+            line_total: None,
             scopes: Vec::new(),
         });
 
@@ -1423,6 +1588,7 @@ mod tests {
                     ),
                 ],
             }),
+            line_total: None,
             scopes: Vec::new(),
         });
 
@@ -1465,6 +1631,7 @@ mod tests {
                     concept("us-gaap", "OtherMinorityInterests"),
                 ],
             }),
+            line_total: None,
             scopes: Vec::new(),
         });
 
@@ -1981,6 +2148,7 @@ mod tests {
                     ),
                 ],
             }),
+            line_total: None,
             scopes: Vec::new(),
         });
 
@@ -2192,6 +2360,7 @@ mod tests {
                     ),
                 ],
             }),
+            line_total: None,
             scopes: Vec::new(),
         });
 
@@ -4754,6 +4923,70 @@ mod tests {
         let expected_result = None;
 
         let result = us_gaap.element(&removed);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_6628_rows_for_the_removed_elements() {
+        let us_gaap = UsGaap::new();
+
+        let expected_result = 6_628;
+
+        let result = us_gaap.removed_elements().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_data_of_release_2020_when_removed_concept_is_sales_revenue_net() {
+        let us_gaap = UsGaap::new();
+        let removed = concept("us-gaap", "SalesRevenueNet");
+
+        let expected_result =
+            Some(RemovedElement {
+                reference: ElementReference {
+                    concept: concept("us-gaap", "SalesRevenueNet"),
+                    release: TaxonomyReleaseId::new("us-gaap/2020").expect(
+                        "Given a valid hardcoded release ID, the creation should always succeed",
+                    ),
+                    label: "Revenue, Net (Deprecated 2018-01-31)".to_string(),
+                    data_type: "xbrli:monetaryItemType".to_string(),
+                    balance: Some(Balance::Credit),
+                    period_type: PeriodType::Duration,
+                },
+                deprecated_in: Some(TaxonomyReleaseId::new("us-gaap/2018").expect(
+                    "Given a valid hardcoded release ID, the creation should always succeed",
+                )),
+            });
+
+        let result = us_gaap.removed_element(&removed).cloned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_removed_elements_sorted_by_name_without_repeats_for_the_binary_search() {
+        let names: Vec<&str> = removed::REMOVED_ELEMENTS
+            .iter()
+            .map(|row| row.name)
+            .collect();
+
+        let expected_result = true;
+
+        let result = names.windows(2).all(|pair| pair[0] < pair[1]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_removed_element_when_release_defines_the_concept() {
+        let us_gaap = UsGaap::new();
+        let defined = concept("us-gaap", "Revenues");
+
+        let expected_result = None;
+
+        let result = us_gaap.removed_element(&defined);
 
         assert_eq!(result, expected_result);
     }
