@@ -1144,12 +1144,15 @@ mod tests {
      {
         let us_gaap = UsGaap::new();
 
-        // The 2026 release does not hold these concepts. The EPS concept and the two revenue parts
-        // are in two lists each.
+        // The 2026 release does not hold these concepts. A concept in two lists appears once.
         let expected_result = vec![
+            concept("us-gaap", "AdmissionsRevenue"),
+            concept("us-gaap", "AdvertisingRevenue"),
+            concept("us-gaap", "CargoAndFreightRevenue"),
             concept("us-gaap", "CashAndCashEquivalentsPeriodIncreaseDecrease"),
             concept("us-gaap", "CashPeriodIncreaseDecrease"),
-            concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
+            concept("us-gaap", "ClearingFeesRevenue"),
+            concept("us-gaap", "ConstructionMaterialsRevenue"),
             concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
             concept("us-gaap", "EffectOfExchangeRateOnCashAndCashEquivalents"),
             concept(
@@ -1160,11 +1163,39 @@ mod tests {
                 "us-gaap",
                 "EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations",
             ),
-            concept("us-gaap", "SalesRevenueGoodsNet"),
+            concept("us-gaap", "ElectricUtilityRevenue"),
+            concept("us-gaap", "FinancialServicesRevenue"),
+            concept("us-gaap", "FranchisorRevenue"),
+            concept("us-gaap", "GasDomesticRegulatedRevenue"),
+            concept("us-gaap", "HealthCareOrganizationRevenue"),
+            concept("us-gaap", "LicensesRevenue"),
+            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+            concept("us-gaap", "OilAndGasRevenue"),
+            concept("us-gaap", "OtherSalesRevenueNet"),
+            concept("us-gaap", "PassengerRevenue"),
+            concept("us-gaap", "RealEstateRevenueNet"),
+            concept("us-gaap", "RecyclingRevenue"),
+            concept("us-gaap", "ReimbursementRevenue"),
+            concept(
+                "us-gaap",
+                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+            ),
+            concept("us-gaap", "RevenueFromGrants"),
+            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+            concept("us-gaap", "RevenueMineralSales"),
+            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+            concept("us-gaap", "RevenueSteamProductsAndServices"),
+            concept("us-gaap", "RoyaltyRevenue"),
+            concept("us-gaap", "SalesOfOilAndGasProspects"),
+            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
             concept("us-gaap", "SalesRevenueGoodsNet"),
             concept("us-gaap", "SalesRevenueNet"),
             concept("us-gaap", "SalesRevenueServicesNet"),
-            concept("us-gaap", "SalesRevenueServicesNet"),
+            concept("us-gaap", "SecondaryProcessingRevenue"),
+            concept("us-gaap", "SubscriptionRevenue"),
+            concept("us-gaap", "TimberRevenue"),
+            concept("us-gaap", "UtilityRevenue"),
+            concept("us-gaap", "VehicleTollRevenue"),
         ];
 
         let mut result: Vec<ConceptName> = us_gaap
@@ -1182,6 +1213,7 @@ mod tests {
             .cloned()
             .collect();
         result.sort_by(|left, right| left.local_name().cmp(right.local_name()));
+        result.dedup();
 
         assert_eq!(result, expected_result);
     }
@@ -1193,6 +1225,8 @@ mod tests {
         let expected_result = vec![
             concept("us-gaap", "SalesRevenueGoodsNet"),
             concept("us-gaap", "SalesRevenueServicesNet"),
+            concept("us-gaap", "UtilityRevenue"),
+            concept("us-gaap", "OilAndGasRevenue"),
             concept(
                 "us-gaap",
                 "TemporaryEquityCarryingAmountAttributableToParent",
@@ -1242,6 +1276,44 @@ mod tests {
                 "RevenueNotFromContractWithCustomerExcludingInterestIncome",
                 "80000000",
             ),
+        ];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_revenue_when_a_producer_reports_oil_and_gas_revenue_next_to_other_sales_revenue()
+     {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0001193125-14-077668", date(2014, 2, 27));
+        let facts = vec![
+            fact(&filing, "OilAndGasRevenue", "16000000000"),
+            fact(&filing, "OtherSalesRevenueNet", "51000000"),
+        ];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_revenue_when_a_utility_reports_electric_revenue_next_to_regulated_gas_revenue()
+     {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0001143068-14-000021", date(2014, 2, 27));
+        let facts = vec![
+            fact(&filing, "ElectricUtilityRevenue", "2400000000"),
+            fact(&filing, "GasDomesticRegulatedRevenue", "40000000"),
         ];
 
         let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
@@ -1438,6 +1510,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out the whole alias list of `Revenue` with its own other parts, so the
+    // reader sees each list without a run of the code.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_revenue_concepts_and_parts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
@@ -1463,6 +1538,9 @@ mod tests {
                     ),
                     concept("us-gaap", "SalesRevenueGoodsNet"),
                     concept("us-gaap", "SalesRevenueServicesNet"),
+                    concept("us-gaap", "UtilityRevenue"),
+                    concept("us-gaap", "ElectricUtilityRevenue"),
+                    concept("us-gaap", "OilAndGasRevenue"),
                 ],
                 own_other_parts: vec![
                     (
@@ -1472,6 +1550,136 @@ mod tests {
                     (
                         concept("us-gaap", "SalesRevenueServicesNet"),
                         vec![concept("us-gaap", "SalesRevenueGoodsNet")],
+                    ),
+                    (
+                        concept("us-gaap", "UtilityRevenue"),
+                        vec![
+                            concept("us-gaap", "OilAndGasRevenue"),
+                            concept("us-gaap", "AdmissionsRevenue"),
+                            concept("us-gaap", "AdvertisingRevenue"),
+                            concept("us-gaap", "CargoAndFreightRevenue"),
+                            concept("us-gaap", "ClearingFeesRevenue"),
+                            concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchisorRevenue"),
+                            concept("us-gaap", "HealthCareOrganizationRevenue"),
+                            concept("us-gaap", "LicensesRevenue"),
+                            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+                            concept("us-gaap", "OperatingLeasesIncomeStatementLeaseRevenue"),
+                            concept("us-gaap", "OtherSalesRevenueNet"),
+                            concept("us-gaap", "PassengerRevenue"),
+                            concept("us-gaap", "RealEstateRevenueNet"),
+                            concept("us-gaap", "RecyclingRevenue"),
+                            concept("us-gaap", "ReimbursementRevenue"),
+                            concept(
+                                "us-gaap",
+                                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+                            ),
+                            concept("us-gaap", "RevenueFromGrants"),
+                            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+                            concept("us-gaap", "RevenueMineralSales"),
+                            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+                            concept("us-gaap", "RevenueSteamProductsAndServices"),
+                            concept("us-gaap", "RoyaltyRevenue"),
+                            concept("us-gaap", "SalesOfOilAndGasProspects"),
+                            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
+                            concept("us-gaap", "SalesRevenueGoodsNet"),
+                            concept("us-gaap", "SalesRevenueServicesNet"),
+                            concept("us-gaap", "SecondaryProcessingRevenue"),
+                            concept("us-gaap", "SubscriptionRevenue"),
+                            concept("us-gaap", "TimberRevenue"),
+                            concept("us-gaap", "VehicleTollRevenue"),
+                            concept("us-gaap", "FinancialServicesRevenue"),
+                            concept("us-gaap", "InvestmentBankingRevenue"),
+                            concept("us-gaap", "MarketDataRevenue"),
+                            concept("us-gaap", "UnderwritingIncomeLoss"),
+                        ],
+                    ),
+                    (
+                        concept("us-gaap", "ElectricUtilityRevenue"),
+                        vec![
+                            concept("us-gaap", "GasDomesticRegulatedRevenue"),
+                            concept("us-gaap", "OilAndGasRevenue"),
+                            concept("us-gaap", "AdmissionsRevenue"),
+                            concept("us-gaap", "AdvertisingRevenue"),
+                            concept("us-gaap", "CargoAndFreightRevenue"),
+                            concept("us-gaap", "ClearingFeesRevenue"),
+                            concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchisorRevenue"),
+                            concept("us-gaap", "HealthCareOrganizationRevenue"),
+                            concept("us-gaap", "LicensesRevenue"),
+                            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+                            concept("us-gaap", "OperatingLeasesIncomeStatementLeaseRevenue"),
+                            concept("us-gaap", "OtherSalesRevenueNet"),
+                            concept("us-gaap", "PassengerRevenue"),
+                            concept("us-gaap", "RealEstateRevenueNet"),
+                            concept("us-gaap", "RecyclingRevenue"),
+                            concept("us-gaap", "ReimbursementRevenue"),
+                            concept(
+                                "us-gaap",
+                                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+                            ),
+                            concept("us-gaap", "RevenueFromGrants"),
+                            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+                            concept("us-gaap", "RevenueMineralSales"),
+                            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+                            concept("us-gaap", "RevenueSteamProductsAndServices"),
+                            concept("us-gaap", "RoyaltyRevenue"),
+                            concept("us-gaap", "SalesOfOilAndGasProspects"),
+                            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
+                            concept("us-gaap", "SalesRevenueGoodsNet"),
+                            concept("us-gaap", "SalesRevenueServicesNet"),
+                            concept("us-gaap", "SecondaryProcessingRevenue"),
+                            concept("us-gaap", "SubscriptionRevenue"),
+                            concept("us-gaap", "TimberRevenue"),
+                            concept("us-gaap", "VehicleTollRevenue"),
+                            concept("us-gaap", "FinancialServicesRevenue"),
+                            concept("us-gaap", "InvestmentBankingRevenue"),
+                            concept("us-gaap", "MarketDataRevenue"),
+                            concept("us-gaap", "UnderwritingIncomeLoss"),
+                        ],
+                    ),
+                    (
+                        concept("us-gaap", "OilAndGasRevenue"),
+                        vec![
+                            concept("us-gaap", "UtilityRevenue"),
+                            concept("us-gaap", "AdmissionsRevenue"),
+                            concept("us-gaap", "AdvertisingRevenue"),
+                            concept("us-gaap", "CargoAndFreightRevenue"),
+                            concept("us-gaap", "ClearingFeesRevenue"),
+                            concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchisorRevenue"),
+                            concept("us-gaap", "HealthCareOrganizationRevenue"),
+                            concept("us-gaap", "LicensesRevenue"),
+                            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+                            concept("us-gaap", "OperatingLeasesIncomeStatementLeaseRevenue"),
+                            concept("us-gaap", "OtherSalesRevenueNet"),
+                            concept("us-gaap", "PassengerRevenue"),
+                            concept("us-gaap", "RealEstateRevenueNet"),
+                            concept("us-gaap", "RecyclingRevenue"),
+                            concept("us-gaap", "ReimbursementRevenue"),
+                            concept(
+                                "us-gaap",
+                                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+                            ),
+                            concept("us-gaap", "RevenueFromGrants"),
+                            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+                            concept("us-gaap", "RevenueMineralSales"),
+                            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+                            concept("us-gaap", "RevenueSteamProductsAndServices"),
+                            concept("us-gaap", "RoyaltyRevenue"),
+                            concept("us-gaap", "SalesOfOilAndGasProspects"),
+                            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
+                            concept("us-gaap", "SalesRevenueGoodsNet"),
+                            concept("us-gaap", "SalesRevenueServicesNet"),
+                            concept("us-gaap", "SecondaryProcessingRevenue"),
+                            concept("us-gaap", "SubscriptionRevenue"),
+                            concept("us-gaap", "TimberRevenue"),
+                            concept("us-gaap", "VehicleTollRevenue"),
+                            concept("us-gaap", "FinancialServicesRevenue"),
+                            concept("us-gaap", "InvestmentBankingRevenue"),
+                            concept("us-gaap", "MarketDataRevenue"),
+                            concept("us-gaap", "UnderwritingIncomeLoss"),
+                        ],
                     ),
                 ],
                 other_part_totals: vec![],

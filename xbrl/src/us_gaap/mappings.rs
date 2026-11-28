@@ -923,6 +923,52 @@ pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-compr
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
 
+/// Builds the own other parts of a revenue line of a utility or a producer: the given concepts,
+/// then the siblings that `UtilityRevenue` and `OilAndGasRevenue` share below `SalesRevenueNet`,
+/// then the siblings of `SalesRevenueNet` below `Revenues`, in the calculation trees of 2013 and
+/// 2017.
+macro_rules! revenue_line_siblings {
+    [$($own:literal),*] => {
+        &[
+            $($own,)*
+            "AdmissionsRevenue",
+            "AdvertisingRevenue",
+            "CargoAndFreightRevenue",
+            "ClearingFeesRevenue",
+            "ConstructionMaterialsRevenue",
+            "FranchisorRevenue",
+            "HealthCareOrganizationRevenue",
+            "LicensesRevenue",
+            "MembershipDuesRevenueOnGoing",
+            "OperatingLeasesIncomeStatementLeaseRevenue",
+            "OtherSalesRevenueNet",
+            "PassengerRevenue",
+            "RealEstateRevenueNet",
+            "RecyclingRevenue",
+            "ReimbursementRevenue",
+            "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+            "RevenueFromGrants",
+            "RevenueFromLeasedAndOwnedHotels",
+            "RevenueMineralSales",
+            "RevenueOtherManufacturedProducts",
+            "RevenueSteamProductsAndServices",
+            "RoyaltyRevenue",
+            "SalesOfOilAndGasProspects",
+            "SalesRevenueFromEnergyCommoditiesAndServices",
+            "SalesRevenueGoodsNet",
+            "SalesRevenueServicesNet",
+            "SecondaryProcessingRevenue",
+            "SubscriptionRevenue",
+            "TimberRevenue",
+            "VehicleTollRevenue",
+            "FinancialServicesRevenue",
+            "InvestmentBankingRevenue",
+            "MarketDataRevenue",
+            "UnderwritingIncomeLoss",
+        ]
+    };
+}
+
 /// The parts of the standard concepts. Each element has an alias list in [`REQUIRED_CONCEPTS`] or
 /// [`OPTIONAL_CONCEPTS`].
 ///
@@ -942,6 +988,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "RevenueFromContractWithCustomerIncludingAssessedTax",
             "SalesRevenueGoodsNet",
             "SalesRevenueServicesNet",
+            "UtilityRevenue",
+            "ElectricUtilityRevenue",
+            "OilAndGasRevenue",
         ],
         // The 2026 release does not hold `SalesRevenueGoodsNet` and `SalesRevenueServicesNet`.
         // Each is an own other part of the other, so neither blocks the contract revenue parts.
@@ -977,9 +1026,27 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["OperatingLeaseLeaseIncome", "PremiumsEarnedNet"],
         REVENUE_PART_RULE,
     )
+    // The 2026 release does not hold `UtilityRevenue`, `ElectricUtilityRevenue`, and
+    // `OilAndGasRevenue`. Their own other parts are their siblings, and the siblings of each
+    // concept between them and `Revenues`, in the calculation trees of 2013 and 2017. Of the
+    // siblings below `UtilityRevenue`, only `GasDomesticRegulatedRevenue` exists. Left out,
+    // because filers also report them outside revenue or as a subset of revenue: `OtherIncome`,
+    // `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`, `RevenueFromRelatedParties`,
+    // `ShippingAndHandlingRevenue`, and `PhaseInPlanAmountOfCapitalizedCostsRecovered`.
+    // `NetInvestmentIncome`, `RevenuesExcludingInterestAndDividends`, and
+    // `SaleOfTrustAssetsToPayExpenses` are other parts of all parts, so no own list holds them.
+    // Known gap: a filer that reports a sibling for the year only, and a new part for each
+    // quarter, gets the part as the `Revenue` of each quarter with no finding. APA 2013 reports
+    // `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter.
     .with_own_other_parts(&[
         ("SalesRevenueGoodsNet", &["SalesRevenueServicesNet"]),
         ("SalesRevenueServicesNet", &["SalesRevenueGoodsNet"]),
+        ("UtilityRevenue", revenue_line_siblings!["OilAndGasRevenue"]),
+        (
+            "ElectricUtilityRevenue",
+            revenue_line_siblings!["GasDomesticRegulatedRevenue", "OilAndGasRevenue"],
+        ),
+        ("OilAndGasRevenue", revenue_line_siblings!["UtilityRevenue"]),
     ]),
     PartDefinition::new(
         IncomeStatementConcept::NetIncome.element(),

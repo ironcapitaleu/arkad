@@ -3,7 +3,8 @@
 //! Runs [`standardize_series`] with the required concepts of the US GAAP plug-in on each fixture
 //! 10-K of A2 (`acceptance_open_roll_ups.rs`), and lists its `MissingRequired` findings. Each
 //! finding names a roll-up that A2 lists as open. No filing tags one of these roll-ups for any
-//! period, so each reason is `Untagged`.
+//! period, so each reason is `Untagged`. A roll-up that A2 lists as open has no finding if a rule
+//! gives it a value in another period. The part rule gives APA a quarterly `Revenue` for 2013.
 //!
 //! ## External Dependencies
 //!
@@ -58,9 +59,7 @@ macro_rules! missing_required_tests {
 
 missing_required_tests! {
     should_list_the_missing_required_concepts_for_general_mills_10_k_2013_fy: "0001193125-13-282371" => [],
-    should_list_the_missing_required_concepts_for_apa_10_k_2013_fy: "0001193125-14-077668" => [
-        "Revenue",
-    ],
+    should_list_the_missing_required_concepts_for_apa_10_k_2013_fy: "0001193125-14-077668" => [],
     should_list_the_missing_required_concepts_for_apa_10_k_2025_fy: "0001841666-26-000015" => [
         "Revenue",
     ],
@@ -72,9 +71,7 @@ missing_required_tests! {
     should_list_the_missing_required_concepts_for_jpmorgan_chase_10_k_2025_fy: "0001628280-26-008131" => [],
     should_list_the_missing_required_concepts_for_simon_property_10_k_2013_fy: "0001047469-14-001416" => [],
     should_list_the_missing_required_concepts_for_simon_property_10_k_2025_fy: "0001104659-26-019419" => [],
-    should_list_the_missing_required_concepts_for_evergy_10_k_2013_fy: "0001143068-14-000021" => [
-        "Revenue",
-    ],
+    should_list_the_missing_required_concepts_for_evergy_10_k_2013_fy: "0001143068-14-000021" => [],
     should_list_the_missing_required_concepts_for_evergy_10_k_2025_fy: "0001711269-26-000017" => [],
     should_list_the_missing_required_concepts_for_exxonmobil_10_k_2013_fy: "0000034088-14-000012" => [],
     should_list_the_missing_required_concepts_for_exxonmobil_10_k_2025_fy: "0000034088-26-000045" => [],
