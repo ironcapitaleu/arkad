@@ -1376,6 +1376,17 @@ impl LineTotalDefinition {
     }
 }
 
+/// The ID of the line total rule of [`IncomeStatementConcept::Revenue`].
+pub const REVENUE_TOTAL_RULE: &str = "us-gaap/total/revenue@1";
+
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
-pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[];
+pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[LineTotalDefinition::new(
+    IncomeStatementConcept::Revenue.element(),
+    // The net revenue of a bank with no total: net interest income plus noninterest income,
+    // before the provision for credit losses. `InterestRevenueExpenseNet` is no line, because it
+    // also holds the interest outside operations. Source: `xbrl/DESIGN.md`, "Revenue of Banks,
+    // Utilities, and Producers".
+    &["InterestIncomeExpenseNet", "NoninterestIncome"],
+    REVENUE_TOTAL_RULE,
+)];

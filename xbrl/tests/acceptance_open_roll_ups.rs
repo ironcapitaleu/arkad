@@ -11,7 +11,8 @@
 //!   in 2025. KKR reports no revenue total and no change in cash in 2013.
 //! - The 2013 rows of `JPMorgan Chase`, Simon Property, and `ExxonMobil` carry `Revenues`, and the alias
 //!   resolves it. Evergy reports `ElectricUtilityRevenue` in 2013, and `Revenues` in 2025. Regions
-//!   Financial reports interest income and noninterest income, and no revenue total.
+//!   Financial reports net interest income and noninterest income, and no revenue total. The line
+//!   total of `Revenue` adds the two.
 //!
 //! ## External Dependencies
 //!
@@ -86,12 +87,8 @@ open_roll_up_tests! {
     should_list_the_open_roll_ups_for_evergy_10_k_2025_fy: "0001711269-26-000017" => [],
     should_list_the_open_roll_ups_for_exxonmobil_10_k_2013_fy: "0000034088-14-000012" => [],
     should_list_the_open_roll_ups_for_exxonmobil_10_k_2025_fy: "0000034088-26-000045" => [],
-    should_list_the_open_roll_ups_for_regions_financial_10_k_2013_fy: "0001281761-14-000009" => [
-        "Revenue",
-    ],
-    should_list_the_open_roll_ups_for_regions_financial_10_k_2025_fy: "0001281761-26-000019" => [
-        "Revenue",
-    ],
+    should_list_the_open_roll_ups_for_regions_financial_10_k_2013_fy: "0001281761-14-000009" => [],
+    should_list_the_open_roll_ups_for_regions_financial_10_k_2025_fy: "0001281761-26-000019" => [],
 }
 
 #[test]

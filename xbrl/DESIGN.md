@@ -885,9 +885,8 @@ filings before 2018 and the cash of banks follow [ADR 0049](../docs/adr/0049-con
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
-> The code has the line total rule, but `LINE_TOTAL_CONCEPTS` holds no line total. The code does not
-> apply the other rules: a bank, a utility before 2018, and a producer before 2018 with no total get
-> no `Revenue`.
+> The code applies the line total. It does not apply the new parts: a utility before 2018 and a
+> producer before 2018 with no total get no `Revenue`.
 
 Some filers report their own revenue lines and no concept of the alias list or the parts. The
 `Revenue` of each kind of filer comes from one rule:
