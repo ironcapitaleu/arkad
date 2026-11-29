@@ -439,8 +439,8 @@ the code:
   rest of the plan step, at most 10 minutes, and the start of the worker step. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
-  `LeaseLost` if the lease names another plan, or if less than one task timeout plus 1 minute
-  remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
+  `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
+  plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
   the expiry. The minute covers clock skew between the task and the next plan step.
 - The workflow deletes the lease after the worker step, with the generation that `acquire` returned.
 
@@ -551,7 +551,7 @@ the carry-over, just before it takes the lease.
 
 `sec::jobs::transform::run_task` runs one task of the worker step:
 
-1. It reads the lease through `LeaseRepository::current`, and fails with `LeaseLost` if the lease
+1. It reads the lease through `LeaseRepository::current`, and fails with `LostLease` if the lease
    does not cover the task. See [One Writer per Unit Key](#one-writer-per-unit-key).
 2. It reads unit `i` of the plan.
 3. If the done object of the unit exists, the task ends and does no work.

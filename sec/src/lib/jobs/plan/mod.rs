@@ -211,8 +211,7 @@ where
 
 /// Writes the done object of the unit, which [`done_key`] names, with no bytes.
 ///
-/// A worker task calls it after rule 4 of a write, or after a skip by rule 2. If the done object
-/// exists, the result counts as recorded, and the function returns `Ok`.
+/// If the done object exists, the result counts as recorded, and the function returns `Ok`.
 ///
 /// # Errors
 ///

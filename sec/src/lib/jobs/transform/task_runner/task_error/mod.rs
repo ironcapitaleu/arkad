@@ -1,7 +1,7 @@
 //! # Task Error
 //!
 //! Provides [`TaskError`], the error of a worker task that did not record its unit, and
-//! [`LeaseLostReason`], why the lease does not cover the task.
+//! [`LostLeaseReason`], why the lease does not cover the task.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -18,15 +18,15 @@ use crate::jobs::plan::{PlanError, PlanId};
 pub enum TaskError<E> {
     /// The lease of the job kind does not cover the task, so the task writes nothing.
     #[error(
-        "[LeaseLost] The lease of '{kind}' does not cover the plan '{plan_id}', Reason: '{reason}'"
+        "[LostLease] The lease of '{kind}' does not cover the plan '{plan_id}', Reason: '{reason}'"
     )]
-    LeaseLost {
+    LostLease {
         /// The job kind of the task.
         kind: JobKind,
         /// The plan of the task.
         plan_id: PlanId,
         /// Why the lease does not cover the task.
-        reason: LeaseLostReason,
+        reason: LostLeaseReason,
     },
 
     /// The task fails to read the lease.
@@ -61,15 +61,19 @@ pub enum TaskError<E> {
     },
 
     /// The work neither wrote nor skipped the unit.
-    ///
-    /// Passes through: prints the inner error as it is, because this layer adds no fact.
-    #[error(transparent)]
-    FailedUnitWork(E),
+    #[error("[FailedUnitWork] Failed to write the unit '{unit_key}', Caused by: {source}")]
+    FailedUnitWork {
+        /// The key of the unit.
+        unit_key: String,
+        /// The error of the work.
+        #[source]
+        source: E,
+    },
 }
 
 /// Why the lease of a job kind does not cover a worker task.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum LeaseLostReason {
+pub enum LostLeaseReason {
     /// The store holds no lease of the job kind.
     MissingLease,
     /// The lease names another plan.
@@ -84,14 +88,14 @@ pub enum LeaseLostReason {
     },
 }
 
-impl Display for LeaseLostReason {
+impl Display for LostLeaseReason {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingLease => write!(f, "no lease is stored"),
             Self::OtherPlan { plan_id } => write!(f, "the lease names the plan {plan_id}"),
             Self::NearExpiry { expires_at } => write!(
                 f,
-                "the lease expires at {expires_at}, before one task timeout plus 1 minute"
+                "the lease expires at {expires_at}, less than one task timeout plus 1 minute from now"
             ),
         }
     }
@@ -111,17 +115,17 @@ mod tests {
 
     #[test]
     fn should_name_the_plan_of_the_lease_when_the_lease_names_another_plan() {
-        let error: TaskError<PlanError> = TaskError::LeaseLost {
+        let error: TaskError<PlanError> = TaskError::LostLease {
             kind: JobKind::new("transform-notes")
                 .expect("Given a valid hardcoded job kind, the creation should always succeed"),
             plan_id: PlanId::new("2026-11-29T111500.250Z")
                 .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
-            reason: LeaseLostReason::OtherPlan {
+            reason: LostLeaseReason::OtherPlan {
                 plan_id: "2026-11-30T080000.000Z".to_owned(),
             },
         };
 
-        let expected_result = "[LeaseLost] The lease of 'transform-notes' does not cover the plan '2026-11-29T111500.250Z', Reason: 'the lease names the plan 2026-11-30T080000.000Z'";
+        let expected_result = "[LostLease] The lease of 'transform-notes' does not cover the plan '2026-11-29T111500.250Z', Reason: 'the lease names the plan 2026-11-30T080000.000Z'";
 
         let result = error.to_string();
 
@@ -130,12 +134,11 @@ mod tests {
 
     #[test]
     fn should_name_the_expiry_when_the_lease_expires_too_soon() {
-        let reason = LeaseLostReason::NearExpiry {
+        let reason = LostLeaseReason::NearExpiry {
             expires_at: Timestamp::UNIX_EPOCH,
         };
 
-        let expected_result =
-            "the lease expires at 1970-01-01T00:00:00Z, before one task timeout plus 1 minute";
+        let expected_result = "the lease expires at 1970-01-01T00:00:00Z, less than one task timeout plus 1 minute from now";
 
         let result = reason.to_string();
 

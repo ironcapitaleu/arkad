@@ -6,7 +6,7 @@
 //!
 //! ## Modules
 //!
-//! - [`task_error`]: The [`TaskError`] of a task and the [`LeaseLostReason`].
+//! - [`task_error`]: The [`TaskError`] of a task and the [`LostLeaseReason`].
 //! - [`constants`]: The margin a task keeps before the expiry of its lease.
 
 use jiff::{SignedDuration, Timestamp};
@@ -22,7 +22,7 @@ use crate::jobs::transform::{TransformPlan, UnitOutcome, UnitWork};
 pub mod constants;
 pub mod task_error;
 
-pub use task_error::{LeaseLostReason, TaskError};
+pub use task_error::{LostLeaseReason, TaskError};
 
 /// What a worker task knows about itself before it starts: its job kind, its plan, its index,
 /// and the task timeout of its step.
@@ -62,7 +62,7 @@ pub enum TaskOutcome {
 /// # Errors
 ///
 /// Returns:
-/// - [`TaskError::LeaseLost`] if the store holds no lease of the job kind, the lease names
+/// - [`TaskError::LostLease`] if the store holds no lease of the job kind, the lease names
 ///   another plan, or less than one task timeout plus 1 minute remains before its expiry. The
 ///   task then writes nothing.
 /// - [`TaskError::FailedLeaseRead`] if the lease repository fails.
@@ -109,7 +109,10 @@ where
     let outcome = work
         .write_unit(&unit)
         .await
-        .map_err(TaskError::FailedUnitWork)?;
+        .map_err(|source| TaskError::FailedUnitWork {
+            unit_key: unit.unit_key.clone(),
+            source,
+        })?;
     record_unit_done(store, &task.kind, task.plan_id, &unit.unit_key)
         .await
         .map_err(TaskError::FailedPlanStorage)?;
@@ -121,7 +124,7 @@ where
 ///
 /// # Errors
 ///
-/// Returns [`TaskError::LeaseLost`] if the lease does not cover the task, or
+/// Returns [`TaskError::LostLease`] if the lease does not cover the task, or
 /// [`TaskError::FailedLeaseRead`] if the lease repository fails.
 async fn check_lease<L, E>(leases: &L, task: &TaskSpec, now: Timestamp) -> Result<(), TaskError<E>>
 where
@@ -132,9 +135,9 @@ where
         .await
         .map_err(TaskError::FailedLeaseRead)?;
     let reason = match lease {
-        None => LeaseLostReason::MissingLease,
-        Some((lease, _)) if lease.plan_id != task.plan_id.to_string() => {
-            LeaseLostReason::OtherPlan {
+        None => LostLeaseReason::MissingLease,
+        Some((lease, _)) if PlanId::new(&lease.plan_id).ok() != Some(task.plan_id) => {
+            LostLeaseReason::OtherPlan {
                 plan_id: lease.plan_id,
             }
         }
@@ -145,13 +148,13 @@ where
                 .and_then(|duration| now.checked_add(duration).ok());
             match deadline {
                 Some(deadline) if lease.expires_at >= deadline => return Ok(()),
-                _ => LeaseLostReason::NearExpiry {
+                _ => LostLeaseReason::NearExpiry {
                     expires_at: lease.expires_at,
                 },
             }
         }
     };
-    Err(TaskError::LeaseLost {
+    Err(TaskError::LostLease {
         kind: task.kind.clone(),
         plan_id: task.plan_id,
         reason,
@@ -209,7 +212,7 @@ mod tests {
     }
 
     struct Stores {
-        _leases_root: TempDir,
+        leases_root: TempDir,
         _store_root: TempDir,
         leases: FilesystemLeaseRepository,
         store: WriteOnceFilesystemRepository,
@@ -246,7 +249,7 @@ mod tests {
         let stores = Stores {
             leases: FilesystemLeaseRepository::new(leases_root.path()),
             store: WriteOnceFilesystemRepository::new(store_root.path()),
-            _leases_root: leases_root,
+            leases_root,
             _store_root: store_root,
         };
         let plan = TransformPlan {
@@ -308,10 +311,10 @@ mod tests {
         let work = CountingWork::new(Ok(UnitOutcome::Written));
         let task = task(1);
 
-        let expected_result = Err(TaskError::LeaseLost {
+        let expected_result = Err(TaskError::LostLease {
             kind: transform_notes(),
             plan_id: plan_id(),
-            reason: LeaseLostReason::OtherPlan {
+            reason: LostLeaseReason::OtherPlan {
                 plan_id: "2026-11-30T080000.000Z".to_owned(),
             },
         });
@@ -327,10 +330,10 @@ mod tests {
         let work = CountingWork::new(Ok(UnitOutcome::Written));
         let task = task(1);
 
-        let expected_result = Err(TaskError::LeaseLost {
+        let expected_result = Err(TaskError::LostLease {
             kind: transform_notes(),
             plan_id: plan_id(),
-            reason: LeaseLostReason::MissingLease,
+            reason: LostLeaseReason::MissingLease,
         });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
@@ -346,10 +349,10 @@ mod tests {
         let work = CountingWork::new(Ok(UnitOutcome::Written));
         let task = task(1);
 
-        let expected_result = Err(TaskError::LeaseLost {
+        let expected_result = Err(TaskError::LostLease {
             kind: transform_notes(),
             plan_id: plan_id(),
-            reason: LeaseLostReason::NearExpiry { expires_at },
+            reason: LostLeaseReason::NearExpiry { expires_at },
         });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
@@ -368,6 +371,80 @@ mod tests {
         let expected_result = Ok(TaskOutcome::Finished(UnitOutcome::Written));
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_lost_lease_when_only_the_clock_skew_margin_is_missing() {
+        let stores = stores().await;
+        let now = Timestamp::UNIX_EPOCH;
+        let expires_at = now + SignedDuration::from_secs(60 * 60 + 59);
+        take_lease(&stores, &plan_id().to_string(), expires_at).await;
+        let task = task(1);
+
+        let expected_result: Result<(), TaskError<FailedTestUnit>> = Err(TaskError::LostLease {
+            kind: transform_notes(),
+            plan_id: plan_id(),
+            reason: LostLeaseReason::NearExpiry { expires_at },
+        });
+
+        let result = check_lease(&stores.leases, &task, now).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_accept_the_lease_when_exactly_one_task_timeout_plus_1_minute_remains() {
+        let stores = stores().await;
+        let now = Timestamp::UNIX_EPOCH;
+        let expires_at = now + SignedDuration::from_mins(61);
+        take_lease(&stores, &plan_id().to_string(), expires_at).await;
+        let task = task(1);
+
+        let expected_result: Result<(), TaskError<FailedTestUnit>> = Ok(());
+
+        let result = check_lease(&stores.leases, &task, now).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_lost_lease_when_the_lease_of_the_plan_expired() {
+        let stores = stores().await;
+        let now = Timestamp::UNIX_EPOCH + SignedDuration::from_hours(2);
+        let expires_at = Timestamp::UNIX_EPOCH;
+        take_lease(&stores, &plan_id().to_string(), expires_at).await;
+        let task = task(1);
+
+        let expected_result: Result<(), TaskError<FailedTestUnit>> = Err(TaskError::LostLease {
+            kind: transform_notes(),
+            plan_id: plan_id(),
+            reason: LostLeaseReason::NearExpiry { expires_at },
+        });
+
+        let result = check_lease(&stores.leases, &task, now).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_lease_read_when_the_lease_file_is_no_lease() {
+        let stores = stores().await;
+        let directory = stores.leases_root.path().join("leases/transform-notes");
+        std::fs::create_dir_all(&directory)
+            .expect("Given a temp directory, creating a folder in it should always succeed");
+        std::fs::write(directory.join("1"), b"not a lease")
+            .expect("Given a new folder, writing a file in it should always succeed");
+        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let task = task(1);
+
+        let expected_result = true;
+
+        let result = matches!(
+            run_task(&stores.leases, &stores.store, &work, &task).await,
+            Err(TaskError::FailedLeaseRead(_))
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -452,7 +529,10 @@ mod tests {
         let work = CountingWork::new(Err(FailedTestUnit));
         let task = task(1);
 
-        let expected_result = Err(TaskError::FailedUnitWork(FailedTestUnit));
+        let expected_result = Err(TaskError::FailedUnitWork {
+            unit_key: "2024q1".to_owned(),
+            source: FailedTestUnit,
+        });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
 

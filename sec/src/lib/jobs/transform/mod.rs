@@ -28,6 +28,6 @@ pub use implementations::{Listing, RawStoreListing};
 pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
 pub use raw_document_source_error::RawDocumentSourceError;
-pub use task_runner::{LeaseLostReason, TaskError, TaskOutcome, TaskSpec, run_task};
+pub use task_runner::{LostLeaseReason, TaskError, TaskOutcome, TaskSpec, run_task};
 pub use traits::{RawDocumentSource, Taken, UnitOutcome, UnitWork};
 pub use transform_plan::{PlannedUnit, TransformPlan};
