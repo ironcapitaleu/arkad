@@ -534,6 +534,32 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_left_input_when_a_filing_leaves_the_middle_of_the_inputs() {
+        let submissions = InputDocument::new(
+            DocumentKey::new("sec/submissions/CIK0001048911.json")
+                .expect("Given a hardcoded valid relative path, the key should always build"),
+            Sha256Digest::of(SUBMISSIONS),
+        );
+        let first = InputDocument::new(instance_key(&filing(0)), Sha256Digest::of(b"first"));
+        let before = vec![
+            first.clone(),
+            InputDocument::new(instance_key(&filing(1)), Sha256Digest::of(b"left")),
+            submissions.clone(),
+        ];
+        let after = vec![first, submissions];
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 3,
+            inputs_after: 2,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
+        });
+
+        let result = check_inputs(&before, &after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_accept_the_inputs_when_both_reads_find_the_same_documents() {
         let before = vec![InputDocument::new(
             instance_key(&filing(0)),
