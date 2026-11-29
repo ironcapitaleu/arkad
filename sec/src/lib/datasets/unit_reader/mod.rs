@@ -31,7 +31,7 @@ use crate::datasets::{ArrowRow, SourceKind, UnitManifestRow, UnitReadError};
 
 pub mod constants;
 #[cfg(test)]
-mod fixtures;
+pub(crate) mod fixtures;
 pub mod row_filter;
 pub mod row_reader;
 
