@@ -30,8 +30,7 @@ use crate::implementations::states::extract::store_daily_index::{
 use crate::implementations::states::extract::store_notes_archive::NOTES_KEY_PREFIX;
 use crate::jobs::transform::{RawDocumentRef, RawDocumentSource, RawDocumentSourceError, Taken};
 use crate::shared::filing_documents_ref::{FilingDocumentsRef, instance_key, labels_key};
-use crate::shared::filing_ref::{FilingRef, select_filings};
-use crate::shared::form_index_row::parse_form_index;
+use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
 use crate::shared::index_date::listing::index_date_of_file_name;
 use crate::shared::notes_archive_ref::NotesArchiveRef;
 use crate::shared::notes_period::NotesPeriod;
@@ -147,13 +146,12 @@ impl RawStoreListing {
         let Some(index) = index else {
             return Ok(Vec::new());
         };
-        let rows = parse_form_index(&String::from_utf8_lossy(index.bytes())).map_err(|source| {
+        parse_selected_filings(index.bytes()).map_err(|source| {
             RawDocumentSourceError::InvalidDailyIndex {
                 key: key_text(&key),
                 source,
             }
-        })?;
-        Ok(select_filings(&rows))
+        })
     }
 
     /// Returns the reference of `filing` if the store holds its instance, or `None`.
