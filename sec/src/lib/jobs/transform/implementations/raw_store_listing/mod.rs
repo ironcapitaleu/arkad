@@ -261,38 +261,25 @@ fn listing_error(folder: &str, source: storage::ReadError) -> RawDocumentSourceE
 
 #[cfg(test)]
 mod tests {
-
     use std::fmt::Write;
     use std::path::Path;
 
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-
     use tempfile::TempDir;
 
     use super::*;
     use crate::implementations::states::extract::store_notes_archive::notes_key;
     use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
-    use crate::tests::fixtures::sample_raw_store::store_raw_file;
-
     use crate::shared::form::{Form, ParsedForm};
-
-    use crate::shared::raw_source::{RawFileSource, RawXbrlLabels};
+    use crate::shared::raw_source::RawXbrlLabels;
+    use crate::tests::fixtures::sample_raw_store::store_raw_file;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_raw_store_listing() {
         implements_auto_traits::<RawStoreListing>();
-    }
-
-    /// Stores `bytes` under `key` as a raw document of the source `S`.
-    async fn store<S: RawFileSource + Send + Sync + 'static>(
-        root: &Path,
-        key: DocumentKey,
-        bytes: &[u8],
-    ) {
-        store_raw_file::<S>(root, key, bytes).await;
     }
 
     /// Returns the 10-K of the CIK 3545 with the accession number `0000003545-26-0000NN`.
@@ -320,7 +307,7 @@ mod tests {
             )
             .expect("Given a write into a String, the write should always succeed");
         }
-        store::<RawDailyIndex>(root, daily_index_key(day), text.as_bytes()).await;
+        store_raw_file::<RawDailyIndex>(root, daily_index_key(day), text.as_bytes()).await;
     }
 
     /// Stores the daily index and the instance of one filing for each day.
@@ -328,7 +315,7 @@ mod tests {
         for (number, day) in (1..).zip(days) {
             let filing = filing(number, *day);
             store_daily_index(root, *day, &[&filing]).await;
-            store::<RawXbrlInstance>(root, instance_key(&filing), b"<xbrl/>").await;
+            store_raw_file::<RawXbrlInstance>(root, instance_key(&filing), b"<xbrl/>").await;
         }
     }
 
@@ -397,8 +384,8 @@ mod tests {
         let day = date(2026, 11, 27);
         let (stored, missing) = (filing(1, day), filing(2, day));
         store_daily_index(root.path(), day, &[&stored, &missing]).await;
-        store::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
-        store::<RawXbrlLabels>(root.path(), labels_key(&stored), b"<link/>").await;
+        store_raw_file::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
+        store_raw_file::<RawXbrlLabels>(root.path(), labels_key(&stored), b"<link/>").await;
         let listing = RawStoreListing::new(root.path(), Listing::FilingWindow { last_day: day });
 
         let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
@@ -422,7 +409,7 @@ mod tests {
         let day = date(2026, 11, 27);
         let stored = filing(1, day);
         store_daily_index(root.path(), day, &[&stored]).await;
-        store::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
+        store_raw_file::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
         let listing = RawStoreListing::new(root.path(), Listing::FilingWindow { last_day: day });
 
         let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
@@ -446,7 +433,7 @@ mod tests {
         for period in ["2024q1", "2025_10"] {
             let period = NotesPeriod::new(period)
                 .expect("Given a hardcoded published period, parsing should always succeed");
-            store::<RawNotesArchive>(root.path(), notes_key(period), b"PK").await;
+            store_raw_file::<RawNotesArchive>(root.path(), notes_key(period), b"PK").await;
         }
         let listing = Listing::NotesFiles;
 

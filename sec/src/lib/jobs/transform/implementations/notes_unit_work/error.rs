@@ -18,14 +18,10 @@ use crate::shared::notes_period::NotesPeriodError;
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum NotesUnitError {
     /// The unit key names no Notes period.
-    #[error("[InvalidUnitKey] Unit key '{unit_key}' names no Notes period, Caused by: {source}")]
-    InvalidUnitKey {
-        /// The unit key.
-        unit_key: String,
-        /// The error of the period.
-        #[source]
-        source: NotesPeriodError,
-    },
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    InvalidUnitKey(NotesPeriodError),
 
     /// The raw store fails to read the Notes file.
     #[error("[FailedNotesFileRead] Failed to read the Notes file '{key}', Caused by: {source}")]
