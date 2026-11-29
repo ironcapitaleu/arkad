@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-602 comment `e6c1cc4e`](https://linear.app/state-machine/issue/STA-602#comment-e6c1cc4e), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-602 comment `e6c1cc4e`](https://linear.app/state-machine/issue/STA-602#comment-e6c1cc4e), accessed 2026-11-29). Amendment 1: Accepted by the project owner on 2026-11-29 ([STA-602 comment `85f8cbfa`](https://linear.app/state-machine/issue/STA-602#comment-85f8cbfa), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-602](https://linear.app/state-machine/issue/STA-602), accessed 2026-11-29 |
@@ -62,6 +62,30 @@ Data that read it.
    | `reason` | `FiscalYearChange`, or null |
    | `filing_id` | Null |
 
+## Amendment 1: The Fiscal Year in Decision 4
+
+Date: 2026-11-29.
+
+**Reason.** Decision 4 says that the computed end lies "in the same fiscal year as the report".
+`Filing::fiscal_year` holds the fiscal year focus of the cover page, and filers label that year in
+different ways. So an implementer can read the rule in two ways, and the two can pick different
+ends.
+
+**Decision.** In decision 4, the fiscal year comes from the calendar, not from
+`Filing::fiscal_year`:
+
+- The computed end lies after the fiscal year end of the calendar before the period of report, and
+  no later than the next fiscal year end of the calendar.
+- If no next fiscal year end exists, the latest period of report is the limit.
+- A computed end that another quarterly report already covers is not free. The report takes no
+  end then, and adds an end of its own.
+
+**Consequences.**
+
+- The rule reads only the periods of report and the fiscal periods of the filings.
+- A filer that labels its fiscal year by the calendar year of the start gets the same ends as
+  every other filer.
+
 ## Options Considered
 
 Measured on 2026-11-29 with the rules of decisions 1 to 4 in a Python script, on the filings of
@@ -91,7 +115,7 @@ with the periodic reports filed from 2009-01-01. The script takes the period of 
 | Option | Findings on 41 CIKs | Supermicro | Costco |
 | ------ | ------------------- | ---------- | ------ |
 | 7-day window only | 49 | 4 | 37 |
-| **7-day window, then the fiscal period (chosen)** | 6 | 4 | 0 |
+| **7-day window, then the fiscal period (chosen)**, measured with the proxy: the nearest free quarter end within 45 days | 6 | 4 | 0 |
 
 - Costco closes 12, 12, 12, and 16-week quarters. Its 10-Qs end 5 to 27 days before the computed
   ends, which step 3 months from the fiscal year end. With the 7-day window only, a computed end
@@ -115,13 +139,15 @@ period, so a reader tells an annual report from a quarterly report without the l
 
 ## Consequences
 
-- Supermicro gets a `MissingReport` for 2018-06-30 `FY`, in the fixture set and in the full set of
-  its filings, and the gap check still reports no gap for that year.
+- Supermicro gets a `MissingReport` for 2018-06-30 `FY` from its 10-Ks of fiscal years 2017 and
+  2019 in the fixture set, and from the full set of its filings. The gap check still reports no
+  gap for that year. The fixture set holds only four 10-Ks of Supermicro, so all four together
+  give a finding for each fiscal year between them that has no 10-K in the set.
 - A missing report and a missing value of the same period give a `MissingReport` and a `Gap` for
   each concept. The two findings have different kinds, so they do not merge.
 - The calendar ends at the latest period of report. Before the first fiscal year end, it holds only
-  the periods of report of quarterly reports. So the check flags no report before the first report
-  and none after the latest one. An IPO, a delisting, and a report not yet due give no finding.
+  the periods of report of quarterly reports. So a report due before the first report or after
+  the latest report gives no finding. An IPO, a delisting, and a report not yet due give no finding.
 - A report due after the latest period of report gives no finding until a later report arrives.
   If a filer files its `Q1` 10-Q before its 10-K, the 10-K gives a finding until it arrives.
 - A report that EDGAR holds but that silver lacks gives a finding too. The check reads the filings
