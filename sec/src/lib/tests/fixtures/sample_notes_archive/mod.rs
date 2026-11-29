@@ -242,6 +242,31 @@ pub const SAMPLE_HEADERS: [(&str, &str); 8] = [
 pub const SAMPLE_DIM_TSV: &str =
     "dimhash\tsegments\tsegt\n0x00000000\t\t0\n0x1a2b3c4d\t\"Axis=A\tB;\"\t0\n";
 
+/// Builds a table with the header and one line per row. Each row gives the text of some columns
+/// by name. The other columns of the row are empty.
+///
+/// # Panics
+///
+/// Panics if a row names a column that the header lacks.
+#[must_use]
+pub fn sample_tsv(header: &str, rows: &[&[(&str, &str)]]) -> String {
+    let columns: Vec<&str> = header.split('\t').collect();
+    let mut table = format!("{header}\n");
+    for row in rows {
+        let mut fields = vec![""; columns.len()];
+        for (name, text) in *row {
+            let position = columns
+                .iter()
+                .position(|column| column == name)
+                .expect("Given a column of the header, the position should always exist");
+            fields[position] = text;
+        }
+        table.push_str(&fields.join("\t"));
+        table.push('\n');
+    }
+    table
+}
+
 /// Builds the CSVW metadata member with the columns of each header, and `dimh` as the first
 /// column of `dim.tsv`, as the SEC writes it.
 #[must_use]

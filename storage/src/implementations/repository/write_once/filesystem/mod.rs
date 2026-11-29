@@ -43,15 +43,18 @@ use std::task::{Context, Poll, ready};
 use async_trait::async_trait;
 use futures_core::stream::{BoxStream, Stream};
 use tokio::fs;
-use tokio::io::AsyncWriteExt;
 
 use super::{Blob, ListedBlob};
 use crate::error::{BackendError, ReadError, WriteError};
 use crate::implementations::repository::filesystem::implementations::key_walk::{
     KeyFiles, WalkedKey, key_text, walk_keys,
 };
+use crate::implementations::repository::filesystem::implementations::temporary_file::{
+    is_temporary_file_name, remove_temporary_file, write_temporary_file,
+};
 use crate::implementations::repository::filesystem::{
-    DocumentKey, FailedFilesystemOperation, FilesystemOperation, KeyPrefix, check_root,
+    DocumentKey, FailedFilesystemOperation, FailedFilesystemOperationReason, FilesystemOperation,
+    KeyPrefix, check_root,
 };
 use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository};
 
@@ -62,14 +65,13 @@ use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository}
 /// nothing. The repository writes no metadata file next to a blob. `get` reads a whole blob, and
 /// [`ListRepository`] lists the blobs under a [`KeyPrefix`].
 ///
-/// A reader that opens the file during the write reads only part of the bytes. A caller that
-/// must not expose a partial blob publishes its key only after `persist` returns. `persist` syncs
-/// the file but not its directory, so a crash of the machine can lose a blob that `persist`
-/// reported as written. Tests and local runs use this backend.
+/// A file appears at a key only with all its bytes. A hidden file whose name ends in `.tmp` is a
+/// temporary file of a write: a listing skips it, and `persist` and `get` reject a key with such a
+/// name. `persist` syncs the file but not its directory, so a crash of the machine can lose a blob
+/// that `persist` reported as written. Tests and local runs use this backend.
 ///
-/// If the process ends during a write, the partial file stays, and each later write of the key
-/// fails with [`WriteError::ConflictingWrite`]. A caller that retries a write uses a new key, so
-/// the retry never meets that file.
+/// If the process ends during a write, its temporary file stays, and no file appears at the key.
+/// A later write of the key succeeds.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WriteOnceFilesystemRepository {
     root: PathBuf,
@@ -94,61 +96,31 @@ impl WriteOnceFilesystemRepository {
         self.root.join(key.as_path())
     }
 
-    /// Creates the file of the blob, writes its bytes, and syncs them.
-    ///
-    /// Returns `Ok(false)` if a file exists at the path. If the write fails after the file was
-    /// created, it removes the file.
+    /// Writes the blob in the order that `persist` names. Returns `Ok(false)` if a file exists at
+    /// the path.
     async fn create_blob(&self, blob: &Blob) -> Result<bool, FailedFilesystemOperation> {
         check_root(&self.root).await?;
+        self.check_key(&blob.key)?;
         let path = self.blob_path(&blob.key);
-        let io_error = |operation| {
-            let path = path.clone();
-            move |error: io::Error| FailedFilesystemOperation::from_io(operation, path, &error)
-        };
         if let Some(directory) = path.parent() {
-            fs::create_dir_all(directory)
-                .await
-                .map_err(io_error(FilesystemOperation::CreateDirectory))?;
+            fs::create_dir_all(directory).await.map_err(|error| {
+                FailedFilesystemOperation::from_io(
+                    FilesystemOperation::CreateDirectory,
+                    &path,
+                    &error,
+                )
+            })?;
         }
-        let mut file = match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .await
-        {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                // A directory or a symlink at the path also fails with `AlreadyExists`, but neither is
-                // a blob.
-                return match fs::symlink_metadata(&path).await {
-                    Ok(metadata) if metadata.is_file() => Ok(false),
-                    _ => Err(io_error(FilesystemOperation::CreateFile)(error)),
-                };
-            }
-            Err(error) => return Err(io_error(FilesystemOperation::CreateFile)(error)),
-        };
-        let written = async {
-            file.write_all(&blob.bytes)
-                .await
-                .map_err(io_error(FilesystemOperation::Write))?;
-            file.sync_all()
-                .await
-                .map_err(io_error(FilesystemOperation::Sync))
-        }
-        .await;
-        if written.is_err() {
-            // The file holds a part of the bytes. Removing it lets a retry create it again. If the
-            // removal fails, the write error still names the cause. No test covers this branch:
-            // a write to a created file fails only on a full disk or an I/O error, and a unit test
-            // can cause neither.
-            let _ = fs::remove_file(&path).await;
-        }
-        written.map(|()| true)
+        let temporary = write_temporary_file(&path, &blob.bytes).await?;
+        let linked = link_blob(&temporary, &path).await;
+        remove_temporary_file(&temporary).await;
+        linked
     }
 
     /// Reads the whole blob a key names, or `None` if no file exists at its path.
     async fn read_blob(&self, key: DocumentKey) -> Result<Option<Blob>, FailedFilesystemOperation> {
         check_root(&self.root).await?;
+        self.check_key(&key)?;
         let path = self.blob_path(&key);
         match fs::read(&path).await {
             Ok(bytes) => Ok(Some(Blob::new(key, bytes))),
@@ -161,8 +133,26 @@ impl WriteOnceFilesystemRepository {
         }
     }
 
+    /// Checks that the file name of the key is not the name of a temporary file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FailedFilesystemOperation`] with
+    /// [`FailedFilesystemOperationReason::InvalidKeyName`] if the file name is hidden and ends in
+    /// `.tmp`.
+    fn check_key(&self, key: &DocumentKey) -> Result<(), FailedFilesystemOperation> {
+        let file_name = key.as_path().file_name().and_then(|name| name.to_str());
+        if file_name.is_some_and(is_temporary_file_name) {
+            return Err(FailedFilesystemOperation::new(
+                FailedFilesystemOperationReason::InvalidKeyName,
+                self.blob_path(key),
+            ));
+        }
+        Ok(())
+    }
+
     /// Returns the size of the blob a walked key names, or `None` if the file disappeared after
-    /// the walk, as the file of a failed write does.
+    /// the walk.
     async fn list_blob(&self, walked: WalkedKey) -> Option<Result<ListedBlob, ReadError>> {
         let path = self.blob_path(&walked.key);
         match fs::metadata(&path).await {
@@ -186,13 +176,17 @@ impl WriteRepository for WriteOnceFilesystemRepository {
 
     /// Writes the blob if no blob exists at its key.
     ///
+    /// It writes and syncs the bytes to a hidden temporary file in the directory of the key, links
+    /// the file to the key, and removes the temporary file. The link fails if a file exists at the
+    /// key. So the key shows the blob only after all its bytes are synced.
+    ///
     /// # Errors
     ///
     /// Returns:
     /// - [`WriteError::ConflictingWrite`] if a blob exists at the key. The write changes nothing.
     /// - [`WriteError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does not
-    ///   exist or is not a directory, a directory sits at the key, or the filesystem cannot create,
-    ///   write, or sync the file.
+    ///   exist or is not a directory, the key has the name of a temporary file, a directory sits at
+    ///   the key, or the filesystem cannot create, write, sync, or link the file.
     async fn persist(&self, record: Blob) -> Result<(), WriteError> {
         match self.create_blob(&record).await {
             Ok(true) => Ok(()),
@@ -215,7 +209,8 @@ impl ReadRepository for WriteOnceFilesystemRepository {
     /// # Errors
     ///
     /// Returns [`ReadError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does
-    /// not exist or is not a directory, or the filesystem cannot read the file.
+    /// not exist or is not a directory, the key has the name of a temporary file, or the filesystem
+    /// cannot read the file.
     async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
         self.read_blob(key).await.map_err(read_error)
     }
@@ -322,19 +317,47 @@ impl<T> Stream for WalkedBlobs<'_, T> {
     }
 }
 
+/// Links the temporary file to the path of the blob, only if no file exists at the path.
+///
+/// Returns `Ok(false)` if a file exists at the path.
+async fn link_blob(temporary: &Path, path: &Path) -> Result<bool, FailedFilesystemOperation> {
+    let error = match fs::hard_link(temporary, path).await {
+        Ok(()) => return Ok(true),
+        Err(error) => error,
+    };
+    if error.kind() == io::ErrorKind::AlreadyExists {
+        // A directory or a symlink at the path also fails with `AlreadyExists`, but neither is a
+        // blob.
+        if let Ok(metadata) = fs::symlink_metadata(path).await
+            && metadata.is_file()
+        {
+            return Ok(false);
+        }
+    }
+    Err(FailedFilesystemOperation::from_io(
+        FilesystemOperation::Link,
+        path,
+        &error,
+    ))
+}
+
 fn read_error(error: FailedFilesystemOperation) -> ReadError {
     ReadError::Backend(BackendError::from(error))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
     use super::*;
-    use crate::implementations::repository::filesystem::FailedFilesystemOperationReason;
     use crate::tests::fixtures::fake_list_repository::collect;
     use crate::traits::repository::{ReadListRepository, ReadWriteRepository};
+
+    /// A blob size whose write takes many steps of the async file, so a reader can watch it.
+    const LARGE_BLOB_SIZE: usize = 64 * 1024 * 1024;
 
     fn temporary_root() -> TempDir {
         TempDir::new().expect(
@@ -349,6 +372,16 @@ mod tests {
 
     fn blob(path: &str, bytes: &'static [u8]) -> Blob {
         Blob::new(key(path), bytes)
+    }
+
+    /// Leaves what a write leaves if it stops during its copy: a hidden temporary file beside the
+    /// key, and no file at the key.
+    fn leave_stopped_write(root: &TempDir) {
+        let directory = root.path().join("notes");
+        std::fs::create_dir_all(&directory)
+            .expect("Given a writable temp root, creating a directory in it should always succeed");
+        std::fs::write(directory.join(".part-0.parquet.4242.0.tmp"), b"PA")
+            .expect("Given an existing directory, writing a file in it should always succeed");
     }
 
     async fn store_with(root: &TempDir, blobs: Vec<Blob>) -> WriteOnceFilesystemRepository {
@@ -474,7 +507,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_a_create_file_error_when_a_directory_sits_at_the_key() {
+    async fn should_return_a_link_error_when_a_directory_sits_at_the_key() {
         let root = temporary_root();
         let store = store_with(&root, vec![blob("notes/a/x.parquet", b"X")]).await;
         let record = blob("notes/a", b"A");
@@ -482,7 +515,7 @@ mod tests {
 
         let expected_result = Err(WriteError::Backend(BackendError::from(
             FailedFilesystemOperation::from_io(
-                FilesystemOperation::CreateFile,
+                FilesystemOperation::Link,
                 &path,
                 &io::Error::from(io::ErrorKind::AlreadyExists),
             ),
@@ -571,6 +604,180 @@ mod tests {
         ];
 
         let result = collect(store.list(prefix)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_temporary_file_of_a_stopped_write_when_listing_keys() {
+        let root = temporary_root();
+        let store = store_with(&root, vec![blob("notes/part-1.parquet", b"PAR1")]).await;
+        leave_stopped_write(&root);
+        let prefix = KeyPrefix::root();
+
+        let expected_result = vec![Ok(key("notes/part-1.parquet"))];
+
+        let result = collect(store.list_keys(prefix)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_temporary_file_of_a_stopped_write_when_listing_entries() {
+        let root = temporary_root();
+        let store = store_with(&root, vec![blob("notes/part-1.parquet", b"PAR1")]).await;
+        leave_stopped_write(&root);
+        let prefix = KeyPrefix::root();
+
+        let expected_result = vec![Ok(ListedBlob {
+            key: key("notes/part-1.parquet"),
+            size_in_bytes: 4,
+        })];
+
+        let result = collect(store.list(prefix)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_only_the_temporary_file_of_a_stopped_write_exists() {
+        let root = temporary_root();
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        leave_stopped_write(&root);
+        let key = key("notes/part-0.parquet");
+
+        let expected_result = None;
+
+        let result = store
+            .get(key)
+            .await
+            .expect("Given an existing root, the read of an absent key should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_blob_when_the_temporary_file_of_a_stopped_write_sits_beside_the_key()
+    {
+        let root = temporary_root();
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        leave_stopped_write(&root);
+        let record = blob("notes/part-0.parquet", b"PAR1");
+
+        let expected_result = Ok(());
+
+        let result = store.persist(record).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_leave_only_the_first_blob_when_a_second_write_of_the_key_fails() {
+        let root = temporary_root();
+        let store = store_with(&root, vec![blob("notes/part-0.parquet", b"PAR1")]).await;
+        let _conflict = store.persist(blob("notes/part-0.parquet", b"OTHER")).await;
+
+        let expected_result = vec!["part-0.parquet".to_owned()];
+
+        let result: Vec<String> = std::fs::read_dir(root.path().join("notes"))
+            .expect("Given a directory the store created, it should always be listable")
+            .map(|entry| {
+                entry
+                    .expect("Given a listable directory, each entry should always be readable")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_show_all_bytes_of_the_blob_when_a_reader_first_sees_the_key() {
+        let root = temporary_root();
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        let record = Blob::new(key("notes/part-0.parquet"), vec![0_u8; LARGE_BLOB_SIZE]);
+        let path = root.path().join("notes/part-0.parquet");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let reader = std::thread::spawn(move || {
+            loop {
+                if let Ok(metadata) = std::fs::metadata(&path) {
+                    return Some(metadata.len());
+                }
+                if Instant::now() > deadline {
+                    return None;
+                }
+                std::thread::yield_now();
+            }
+        });
+
+        let expected_result = Some(67_108_864);
+
+        store
+            .persist(record)
+            .await
+            .expect("Given an empty root, the first write of a key should always succeed");
+        let result = reader
+            .join()
+            .expect("Given a reader that only reads metadata, its thread should never panic");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_key_name_when_persisting_a_key_with_the_name_of_a_temporary_file()
+     {
+        let root = temporary_root();
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        let record = blob("notes/.part-0.parquet.4242.0.tmp", b"PAR1");
+        let path = root.path().join("notes/.part-0.parquet.4242.0.tmp");
+
+        let expected_result = Err(WriteError::Backend(BackendError::from(
+            FailedFilesystemOperation::new(FailedFilesystemOperationReason::InvalidKeyName, &path),
+        )));
+
+        let result = store.persist(record).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_key_name_when_reading_a_key_with_the_name_of_a_temporary_file() {
+        let root = temporary_root();
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        leave_stopped_write(&root);
+        let key = key("notes/.part-0.parquet.4242.0.tmp");
+        let path = root.path().join("notes/.part-0.parquet.4242.0.tmp");
+
+        let expected_result = Err(ReadError::Backend(BackendError::from(
+            FailedFilesystemOperation::new(FailedFilesystemOperationReason::InvalidKeyName, &path),
+        )));
+
+        let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn should_return_a_link_error_when_a_symlink_sits_at_the_key() {
+        let root = temporary_root();
+        let store = store_with(&root, vec![blob("notes/target.parquet", b"T")]).await;
+        let path = root.path().join("notes/part-0.parquet");
+        std::os::unix::fs::symlink(root.path().join("notes/target.parquet"), &path)
+            .expect("Given an existing directory, creating a symlink in it should always succeed");
+        let record = blob("notes/part-0.parquet", b"PAR1");
+
+        let expected_result = Err(WriteError::Backend(BackendError::from(
+            FailedFilesystemOperation::from_io(
+                FilesystemOperation::Link,
+                &path,
+                &io::Error::from(io::ErrorKind::AlreadyExists),
+            ),
+        )));
+
+        let result = store.persist(record).await;
 
         assert_eq!(result, expected_result);
     }

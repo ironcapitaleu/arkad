@@ -13,6 +13,8 @@
 //!   [`KeyPrefix`](crate::implementations::repository::filesystem::KeyPrefix).
 //! - `list_repository`: Implements [`ListRepository`](crate::ListRepository).
 //! - `read_repository`: Implements [`ReadRepository`](crate::ReadRepository).
+//! - `temporary_file`: The hidden temporary file that a write fills before it moves the file to its
+//!   key.
 //! - `write_repository`: Implements [`WriteRepository`](crate::WriteRepository).
 //!
 //! [`FilesystemRepository`]: crate::implementations::repository::filesystem::FilesystemRepository
@@ -22,4 +24,5 @@ pub mod constants;
 pub(crate) mod key_walk;
 mod list_repository;
 mod read_repository;
+pub(crate) mod temporary_file;
 mod write_repository;
