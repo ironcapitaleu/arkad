@@ -10,6 +10,7 @@ use std::hash::{Hash, Hasher};
 
 use jiff::Timestamp;
 use state_maschine::prelude::StateData as SMStateData;
+use storage::implementations::repository::filesystem::InputDocument;
 use xbrl::adapter::edgar::notes::NotesFiling;
 use xbrl::core::filing::IndustryCode;
 
@@ -106,8 +107,8 @@ pub struct InstanceFilingInput {
 pub struct StoredIndustry {
     /// The industry code, for example `sic:3571`.
     pub code: IndustryCode,
-    /// The stored `submissions` file.
-    pub source: SourceDocument,
+    /// The key and the SHA-256 of the stored `submissions` file.
+    pub source: InputDocument,
     /// When extract fetched the `submissions` file.
     pub retrieved_at: Timestamp,
 }

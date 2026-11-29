@@ -60,6 +60,10 @@ pub enum StreamEnd {
         /// The `sub` rows the reader dropped, under [`DropReason::FormNotSelected`], for the
         /// `filings` dataset.
         filings: SourceCounts,
+        /// Every row of `num.tsv`, the rows the reader sent and the rows it dropped.
+        num_rows: u64,
+        /// Every row of `txt.tsv`, the rows the reader sent and the rows it dropped.
+        txt_rows: u64,
     },
     /// The reader stopped at the first row out of order. The filings it sent before stay in the
     /// channel, and the unit needs the bucket split.
@@ -214,6 +218,7 @@ impl Join<'_> {
     fn run(mut self, sender: &SyncSender<SplitFiling>) -> Result<StreamEnd, NotesReaderError> {
         let mut subs = self.maps.selected().peekable();
         let mut dropped = BTreeMap::new();
+        let (mut num_rows, mut txt_rows) = (0, 0);
         loop {
             if let Some(row) = self.nums.fill()? {
                 return Ok(StreamEnd::Stopped(row));
@@ -236,10 +241,14 @@ impl Join<'_> {
                         DropReason::FormNotSelected,
                         self.maps.not_selected_sub_rows(),
                     )])),
+                    num_rows,
+                    txt_rows,
                 });
             };
             let num = self.nums.take(&adsh);
             let txt = self.txts.take(&adsh);
+            num_rows += num.len() as u64;
+            txt_rows += txt.len() as u64;
             if let Some(sub) = subs.next_if(|sub| sub.adsh == adsh) {
                 let input = NotesFilingInput {
                     rows: self.maps.filing(sub, num, txt),
@@ -386,6 +395,8 @@ mod tests {
                 DropReason::FormNotSelected,
                 1,
             )])),
+            num_rows: 4,
+            txt_rows: 1,
         });
 
         let (_, result) = stream(&archive);

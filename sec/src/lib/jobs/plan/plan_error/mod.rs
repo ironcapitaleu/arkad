@@ -1,14 +1,14 @@
 //! # Plan Error
 //!
-//! Provides [`PlanError`], the error when a job cannot write, read, or find a plan, or cannot
-//! compute the expiry of its lease.
+//! Provides [`PlanError`], the error when a job cannot write, read, or find a plan or a done
+//! object, or cannot compute the expiry of its lease.
 
 use storage::implementations::repository::filesystem::InvalidDocumentKey;
 use storage::{ReadError, WriteError};
 use thiserror::Error;
 
-/// Error of a plan that a job did not write, read, or find, or of a lease expiry it did not
-/// compute.
+/// Error of a plan or a done object that a job did not write, read, or find, or of a lease expiry
+/// it did not compute.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PlanError {
@@ -76,6 +76,17 @@ pub enum PlanError {
         /// The error of the store.
         #[source]
         source: ReadError,
+    },
+
+    /// The store rejects the write of the done object of a unit for another reason than an
+    /// existing done object.
+    #[error("[FailedDoneObjectWrite] Failed to write the done object '{key}', Caused by: {source}")]
+    FailedDoneObjectWrite {
+        /// The key of the done object.
+        key: String,
+        /// The error of the store.
+        #[source]
+        source: WriteError,
     },
 
     /// The task timeout is zero or negative, so the lease would end before the tasks do.
