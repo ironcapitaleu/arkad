@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed on 2026-11-29. The project owner chose the option in the session of 2026-11-29 and confirms the ADR |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-635 comment `8f28c5ec`](https://linear.app/state-machine/issue/STA-635#comment-8f28c5ec), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | Follow-up of [STA-635](https://linear.app/state-machine/issue/STA-635), accessed 2026-11-29 |
