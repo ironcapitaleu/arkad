@@ -43,7 +43,7 @@ pub mod constants;
 /// What a [`RawStoreListing`] hands out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Listing {
-    /// Each stored Notes file. This is every stored document of the Notes path.
+    /// Each stored Notes file.
     NotesFiles,
     /// Each filing of the [`FILING_WINDOW_DAYS`] filed dates that end on `last_day`, whose
     /// instance the store holds.
@@ -105,7 +105,8 @@ impl RawStoreListing {
         Ok(references)
     }
 
-    /// Returns the filed date of each stored daily index, in key order.
+    /// Returns the filed date of each stored daily index, in key order. Skips a file whose name
+    /// is not `form.YYYYMMDD.idx`, as the extract job stores only daily indexes there.
     async fn stored_days(&self) -> Result<Vec<Date>, RawDocumentSourceError> {
         let mut keys = self.daily_indexes.list_keys(prefix(DAILY_INDEX_KEY_PREFIX));
         let mut days = Vec::new();
@@ -447,6 +448,30 @@ mod tests {
         let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
             filing(1, day),
             true,
+        ))];
+
+        let result = listing
+            .take()
+            .await
+            .expect("Given a readable store of valid documents, the take should always succeed")
+            .references;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_clear_the_label_flag_when_the_store_holds_no_label_file() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let day = date(2026, 11, 27);
+        let stored = filing(1, day);
+        store_daily_index(root.path(), day, &[&stored]).await;
+        store::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
+        let listing = RawStoreListing::new(root.path(), Listing::FilingWindow { last_day: day });
+
+        let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
+            filing(1, day),
+            false,
         ))];
 
         let result = listing

@@ -476,7 +476,8 @@ for each Notes file, and a `FilingDocumentsRef` for each filing. The workflow on
 
 The port has two methods. `take` returns the references and a receipt. `acknowledge` takes the
 receipt back after the plan step wrote its plan. Each backend sets its receipt: the IDs of the
-queue messages, the position of the write log, or nothing for the listing.
+queue messages, the position of the write log, or nothing for the listing
+([ADR 0068](../../../docs/adr/0068-raw-document-source-receipt.md)).
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |

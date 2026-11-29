@@ -149,8 +149,8 @@ impl LeaseTerms {
     ///
     /// # Errors
     ///
-    /// Returns [`PlanError::InvalidLeaseExpiry`] if the expiry is out of the range of a
-    /// [`Timestamp`].
+    /// Returns [`PlanError::InvalidTaskTimeout`] if the task timeout is zero or negative, or
+    /// [`PlanError::InvalidLeaseExpiry`] if the expiry is out of the range of a [`Timestamp`].
     ///
     /// # Examples
     ///
@@ -176,6 +176,11 @@ impl LeaseTerms {
     /// assert_eq!(result, expected_result);
     /// ```
     pub fn expires_at(&self, acquired_at: Timestamp, units: usize) -> Result<Timestamp, PlanError> {
+        if !self.task_timeout.is_positive() {
+            return Err(PlanError::InvalidTaskTimeout {
+                timeout: self.task_timeout.to_string(),
+            });
+        }
         let waves = i32::try_from(units.div_ceil(self.parallel_tasks.get())).ok();
         let attempts = i32::try_from(self.attempts_per_task.get()).ok();
         waves
@@ -192,6 +197,7 @@ impl LeaseTerms {
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use storage::WriteError;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use tempfile::TempDir;
 
@@ -270,6 +276,44 @@ mod tests {
         let expected_result: Result<Option<Vec<String>>, PlanError> = Ok(None);
 
         let result = read_plan(&store, &transform_notes(), sample_plan_id()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_plan_write_when_the_plan_exists() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        write_plan(&store, &transform_notes(), sample_plan_id(), &["2024q1"])
+            .await
+            .expect("Given an empty store, the write of the plan should always succeed");
+        let second_plan = ["2024q2"];
+
+        let expected_result = Err(PlanError::FailedPlanWrite {
+            key: "plans/transform-notes/2026-11-29T111500.250Z.json".to_owned(),
+            source: WriteError::conflicting_write(
+                "Blob 'plans/transform-notes/2026-11-29T111500.250Z.json' exists",
+            ),
+        });
+
+        let result = write_plan(&store, &transform_notes(), sample_plan_id(), &second_plan).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_task_timeout_when_the_task_timeout_is_negative() {
+        let terms = LeaseTerms {
+            task_timeout: SignedDuration::from_hours(-1),
+            ..sample_terms()
+        };
+
+        let expected_result = Err(PlanError::InvalidTaskTimeout {
+            timeout: "-PT1H".to_owned(),
+        });
+
+        let result = terms.expires_at(Timestamp::UNIX_EPOCH, 80);
 
         assert_eq!(result, expected_result);
     }

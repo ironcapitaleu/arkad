@@ -127,6 +127,19 @@ mod tests {
     }
 
     #[test]
+    fn should_print_three_zero_digits_when_the_plan_is_at_a_whole_second() {
+        let planned_at: Timestamp = "2026-11-29T11:15:00Z"
+            .parse()
+            .expect("A hardcoded RFC 3339 time should always parse");
+
+        let expected_result = "2026-11-29T111500.000Z";
+
+        let result = PlanId::at(planned_at).to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_invalid_plan_id_when_the_text_has_six_fraction_digits() {
         let text = "2026-11-29T111500.250000Z";
 

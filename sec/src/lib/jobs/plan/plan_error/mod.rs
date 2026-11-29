@@ -46,6 +46,13 @@ pub enum PlanError {
         reason: String,
     },
 
+    /// The task timeout is zero or negative, so the lease would end before the tasks do.
+    #[error("[InvalidTaskTimeout] Task timeout '{timeout}' is not positive")]
+    InvalidTaskTimeout {
+        /// The task timeout, for example `-PT1H`.
+        timeout: String,
+    },
+
     /// The lease of a plan of this many units ends after the last time a timestamp can hold.
     #[error("[InvalidLeaseExpiry] The lease expiry of {units} units is out of range")]
     InvalidLeaseExpiry {
