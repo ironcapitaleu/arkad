@@ -26,7 +26,7 @@ use crate::datasets::{
     ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
     UnitManifestRow, current_units, read_entities, series_units,
 };
-use crate::jobs::plan::{LeaseTerms, PlanId, read_plan, write_plan};
+use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
 use crate::shared::transform_version::TRANSFORM_VERSION;
 
@@ -61,8 +61,11 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///    once.
 /// 5. It decides the mode, the entities, the task count, and the unit keys through
 ///    [`series_plan`](crate::datasets::series_plan). `operator_asks_for_base` forces a base run.
-/// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give, and then
-///    writes the plan.
+/// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give from the
+///    clock read of step 1. The reads of steps 2 to 4 come before the lease, because the expiry
+///    depends on the task count.
+/// 7. It checks that the control store holds no plan at or after the new plan ID, and then writes
+///    the plan.
 ///
 /// # Errors
 ///
@@ -70,13 +73,15 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 /// - [`SeriesPlanStepError::FailedUnitRead`] if the step does not read the `unit_manifests` rows,
 ///   or the entities of a unit.
 /// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
-///   latest run that counts, or to write the new plan. After a failed write, the lease stays held
+///   latest run that counts, to list the plans, or to write the new plan. After a failed write, the lease stays held
 ///   until it expires.
 /// - [`SeriesPlanStepError::MissingCountedPlan`] if the control store holds no plan of the latest
 ///   run that counts.
 /// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
 /// - [`SeriesPlanStepError::FailedLeaseAcquisition`] if another plan holds the lease, or the lease
 ///   repository fails. The step then writes no plan.
+/// - [`SeriesPlanStepError::StaleSeriesPlan`] if another run stored a plan after the clock read of
+///   the step. The step then writes no plan, and the error holds the generation of the lease.
 pub async fn plan_series<C, D, L>(
     control: &C,
     data: &D,
@@ -86,7 +91,9 @@ pub async fn plan_series<C, D, L>(
     operator_asks_for_base: bool,
 ) -> Result<WrittenSeriesPlan, SeriesPlanStepError>
 where
-    C: ReadRepository<Key = DocumentKey, Record = Blob> + WriteRepository<Record = Blob>,
+    C: ReadRepository<Key = DocumentKey, Record = Blob>
+        + WriteRepository<Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
     D: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
     L: LeaseRepository,
@@ -146,6 +153,17 @@ where
         .acquire(kind, &plan_id.to_string(), expires_at)
         .await
         .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
+    // Another run can plan, run, and free the lease between the reads and the acquire.
+    let latest = latest_plan_id(control, kind)
+        .await
+        .map_err(SeriesPlanStepError::FailedPlanStorage)?;
+    if let Some(latest) = latest.filter(|latest| *latest >= plan_id) {
+        return Err(SeriesPlanStepError::StaleSeriesPlan {
+            plan_id,
+            latest,
+            generation,
+        });
+    }
     write_plan(control, kind, plan_id, &plan)
         .await
         .map_err(SeriesPlanStepError::FailedPlanStorage)?;
@@ -266,6 +284,7 @@ mod tests {
 
     use jiff::SignedDuration;
     use pretty_assertions::assert_eq;
+    use storage::LeaseError;
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use tempfile::TempDir;
@@ -432,13 +451,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_give_new_unit_keys_when_a_base_follows_a_failed_base() {
+        let stores = stores();
+        // A base run of two tasks that wrote one unit does not count.
+        let failed = UnitManifestRow {
+            dataset: StandardizedFactRow::DATASET.to_owned(),
+            ..series_unit(UnitKind::SeriesBase, "base-t0", 91, COUNTED_AT, 2)
+        };
+        write_units(&stores.data, 0, 0, vec![failed], "2026-11-02T01:00:00Z").await;
+        let plan = planned(&stores).await;
+
+        let expected_result = Some("t0");
+
+        let prefix = format!("base-{}-", plan.plan_id);
+        let result = plan.unit_keys[0].strip_prefix(&prefix);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_name_the_plan_by_its_computed_at() {
         let stores = stores();
         let plan = planned(&stores).await;
 
+        // Deviation: the step reads the system clock, so the expected time comes from the plan.
         let expected_result = plan.computed_at;
 
         let result = plan.plan_id.planned_at();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_series_plan_when_a_later_plan_is_stored() {
+        let stores = stores();
+        let later = PlanId::at(Timestamp::now() + SignedDuration::from_hours(1));
+        write_plan(&stores.control, &series(), later, &"a plan of another run")
+            .await
+            .expect("Given an empty control store, the write of the plan should always succeed");
+
+        let expected_result = Some(later);
+
+        let result = match run(&stores).await {
+            Err(SeriesPlanStepError::StaleSeriesPlan { latest, .. }) => Some(latest),
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }
@@ -452,11 +509,19 @@ mod tests {
             .acquire(&series(), "2026-11-29T080000.000Z", held_until)
             .await
             .expect("Given a job kind without a lease, the acquire should always succeed");
-        let _ = run(&stores).await;
+        let step = run(&stores).await;
 
-        let expected_result = Ok(None);
+        let expected_result = (true, Ok(None));
 
-        let result = latest_plan_id(&stores.control, &series()).await;
+        let result = (
+            matches!(
+                step,
+                Err(SeriesPlanStepError::FailedLeaseAcquisition(
+                    LeaseError::LeaseHeld { .. }
+                ))
+            ),
+            latest_plan_id(&stores.control, &series()).await,
+        );
 
         assert_eq!(result, expected_result);
     }

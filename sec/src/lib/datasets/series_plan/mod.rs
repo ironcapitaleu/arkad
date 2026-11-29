@@ -245,21 +245,15 @@ mod tests {
     use std::collections::BTreeSet;
 
     use pretty_assertions::assert_eq;
-    use xbrl::core::filing::EntityId;
 
     use super::{
         SeriesMode, UnitEntities, delta_entities, plan_id, run_tasks, series_mode, unit_keys,
     };
-    use crate::datasets::fixtures::PARSE;
     use crate::datasets::implementations::UnitKind;
-    use crate::datasets::unit_reader::fixtures::{series_unit, time};
+    use crate::datasets::unit_reader::fixtures::{cik, series_unit, time};
     use crate::datasets::{CurrentUnits, UnitManifestRow};
 
     const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
-
-    fn cik(id: &str) -> EntityId {
-        EntityId::new("http://www.sec.gov/CIK", id).expect(PARSE)
-    }
 
     fn unit(file: &str, ids: &[&str]) -> UnitEntities {
         UnitEntities {

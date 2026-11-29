@@ -18,6 +18,7 @@ use tempfile::TempDir;
 use uuid::Uuid;
 use xbrl::core::filing::EntityId;
 
+use super::entity_reader::{ENTITY_ID, ENTITY_SCHEME};
 use crate::datasets::implementations::{UnitFile, UnitKind};
 use crate::datasets::{
     ArrowRow, ArrowRowError, PartLocation, PartOrder, SourceKind, TaskAttempt, TaskLocation,
@@ -335,8 +336,8 @@ pub fn cik(id: &str) -> EntityId {
 /// per ID.
 pub fn entity_part(ids: &[&str]) -> Bytes {
     let schema = Arc::new(Schema::new(vec![
-        Field::new("entity_scheme", DataType::Utf8, false),
-        Field::new("entity_id", DataType::Utf8, false),
+        Field::new(ENTITY_SCHEME, DataType::Utf8, false),
+        Field::new(ENTITY_ID, DataType::Utf8, false),
         Field::new("concept", DataType::Utf8, false),
     ]));
     let batch = RecordBatch::try_new(

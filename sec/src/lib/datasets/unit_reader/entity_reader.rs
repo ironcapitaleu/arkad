@@ -19,10 +19,10 @@ use crate::datasets::UnitReadError;
 use crate::datasets::implementations::UnitFile;
 
 /// The column of the scheme of an entity.
-const ENTITY_SCHEME: &str = "entity_scheme";
+pub(super) const ENTITY_SCHEME: &str = "entity_scheme";
 
 /// The column of the ID of an entity within its scheme.
-const ENTITY_ID: &str = "entity_id";
+pub(super) const ENTITY_ID: &str = "entity_id";
 
 /// Returns the entities of the rows of the parts in `files`.
 ///
