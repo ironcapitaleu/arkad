@@ -2479,9 +2479,16 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   the check steps forward up to the latest period of report. The step is 3 months if the last annual
   report is a `10-K` or `10-KT` and the entity filed any quarterly report, otherwise 12 months.
   Before the first fiscal year end, only the quarterly reports give expected ends. The period of
-  report of a quarterly report replaces an expected end within 7 days of it, or adds one. The fiscal
-  period that the report names replaces the computed one. So a filing that never came still leaves
-  an expected period.
+  report of a quarterly report replaces an expected end within 7 days of it. The fiscal period
+  that the report names replaces the computed one. So a filing that never came still leaves an
+  expected period. Without an end within 7 days, a report with the fiscal period `Q1`, `Q2`, or
+  `Q3` replaces the computed end of that fiscal period, as "Fiscal period of a quarterly report"
+  in "Missing Report Check" says. So a filer with 12, 12, 12, and 16-week quarters gets no gap at
+  a computed end that its report misses by more than 7 days
+  ([ADR 0067](../docs/adr/0067-missing-report-finding.md)). If no such end is free, the report adds
+  an end of its own. The reports with an end within 7 days go first, then the others in the order
+  of their periods of report. The search uses the expected fiscal year ends, so a fiscal year
+  without an annual report still bounds it.
 - **Length.** `Finding::Gap` names the length of the expected period in `quarters`, as in the
   value key. A Q4 value and a fiscal year value share `period_end`, so the length is part of the
   key.
@@ -2515,7 +2522,8 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
 ### Missing Report Check
 
 > **Status:** decided in [ADR 0067](../docs/adr/0067-missing-report-finding.md).
-> `check_chronology` applies none of the rules of this section.
+> `check_chronology` applies the rule "Fiscal period of a quarterly report" and none of the other
+> rules of this section.
 
 The gap check reads values, so a later report that repeats a year as a comparative hides a missing
 report. The missing report check reads the filings. It runs in `check_chronology` on the expected
