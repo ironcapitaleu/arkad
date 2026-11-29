@@ -4,6 +4,8 @@
 //!
 //! ## Modules
 //!
+//! - `fake_access_token_source`: An access token source of the GCS client that gives a fixed
+//!   answer. Only the feature `gcs` compiles it.
 //! - [`fake_account_plan_repository`]: A fake
 //!   [`AccountPlanRepository`](crate::AccountPlanRepository) that holds the plan of each
 //!   subscribed account.
@@ -33,6 +35,8 @@
 //! - [`sample_document`]: A document type that exists only for tests, and fixed metadata of it.
 //! - [`ticker`]: A future that counts how often the task polls it while another future runs.
 
+#[cfg(feature = "gcs")]
+pub mod fake_access_token_source;
 pub mod fake_account_plan_repository;
 pub mod fake_api_key_repository;
 pub mod fake_entity_resolver;

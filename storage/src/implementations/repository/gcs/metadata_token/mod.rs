@@ -6,14 +6,17 @@
 //! ## Usage
 //!
 //! ```rust,no_run
-//! use storage::implementations::repository::gcs::{GcsEndpoints, MetadataToken};
+//! use storage::implementations::repository::gcs::constants::METADATA_SERVER_URL;
+//! use storage::implementations::repository::gcs::{AccessTokenSource, MetadataToken, Url};
 //!
 //! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() {
-//! let token = MetadataToken::new(&GcsEndpoints::google().metadata)
-//!     .expect("Given the metadata URL of Google Cloud, the token URL should always form");
+//! let metadata_url = Url::parse(METADATA_SERVER_URL)
+//!     .expect("Given the hardcoded metadata server URL, the parse should always succeed");
+//! let token = MetadataToken::new(&metadata_url)
+//!     .expect("Given the metadata server URL, the token URL should always form");
 //! let _access_token = token
-//!     .get()
+//!     .access_token()
 //!     .await
 //!     .expect("Given a run on Cloud Run, the metadata server should always give a token");
 //! # }
@@ -23,9 +26,11 @@ use std::fmt;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use async_trait::async_trait;
 use reqwest::{Client, Url};
 use serde::Deserialize;
 
+use super::access_token_source::AccessTokenSource;
 use super::constants::{
     CONNECT_TIMEOUT, METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE, METADATA_TOKEN_PATH,
     READ_TIMEOUT, TOKEN_REFRESH_MARGIN,
@@ -92,29 +97,6 @@ impl MetadataToken {
         })
     }
 
-    /// Returns the access token, and fetches a new one if the kept token is absent or about to
-    /// expire.
-    ///
-    /// # Errors
-    ///
-    /// Returns:
-    /// - [`BackendError::UnreachableStorage`] if the request to the metadata server fails.
-    /// - [`BackendError::UnauthorizedAccess`] if the metadata server answers with a status other
-    ///   than 200, or with a body that holds no token.
-    pub async fn get(&self) -> Result<String, BackendError> {
-        if let Some(value) = self.kept_value(Instant::now()) {
-            return Ok(value);
-        }
-        let fetched_at = Instant::now();
-        let answer = self.fetch().await?;
-        let lifetime = Duration::from_secs(answer.expires_in);
-        *self.lock() = Some(KeptToken {
-            value: answer.access_token.clone(),
-            refresh_at: fetched_at + lifetime.saturating_sub(TOKEN_REFRESH_MARGIN),
-        });
-        Ok(answer.access_token)
-    }
-
     /// Returns the kept token if it exists and `now` is before its refresh time.
     fn kept_value(&self, now: Instant) -> Option<String> {
         self.lock()
@@ -164,6 +146,32 @@ impl MetadataToken {
     }
 }
 
+#[async_trait]
+impl AccessTokenSource for MetadataToken {
+    /// Returns the kept token, or fetches a new one if none is kept or the kept one is about to
+    /// expire.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`BackendError::UnreachableStorage`] if the request to the metadata server fails.
+    /// - [`BackendError::UnauthorizedAccess`] if the metadata server answers with a status other
+    ///   than 200, or with a body that holds no token.
+    async fn access_token(&self) -> Result<String, BackendError> {
+        if let Some(value) = self.kept_value(Instant::now()) {
+            return Ok(value);
+        }
+        let fetched_at = Instant::now();
+        let answer = self.fetch().await?;
+        let lifetime = Duration::from_secs(answer.expires_in);
+        *self.lock() = Some(KeptToken {
+            value: answer.access_token.clone(),
+            refresh_at: fetched_at + lifetime.saturating_sub(TOKEN_REFRESH_MARGIN),
+        });
+        Ok(answer.access_token)
+    }
+}
+
 impl fmt::Debug for MetadataToken {
     /// Prints the URL and whether a token is kept, never the token.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -202,7 +210,7 @@ mod tests {
 
         let expected_result = Ok("fake-token".to_owned());
 
-        let result = token.get().await;
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
@@ -214,7 +222,7 @@ mod tests {
 
         let expected_result = Some("Google".to_owned());
 
-        let _token = token.get().await;
+        let _token = token.access_token().await;
         let result = server.requests()[0].header("metadata-flavor");
 
         assert_eq!(result, expected_result);
@@ -228,7 +236,7 @@ mod tests {
         let expected_result =
             "GET /computeMetadata/v1/instance/service-accounts/default/token HTTP/1.1";
 
-        let _token = token.get().await;
+        let _token = token.access_token().await;
         let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
@@ -241,8 +249,8 @@ mod tests {
 
         let expected_result = 1;
 
-        let _first = token.get().await;
-        let _second = token.get().await;
+        let _first = token.access_token().await;
+        let _second = token.access_token().await;
         let result = server.requests().len();
 
         assert_eq!(result, expected_result);
@@ -257,8 +265,8 @@ mod tests {
 
         let expected_result = 2;
 
-        let _first = token.get().await;
-        let _second = token.get().await;
+        let _first = token.access_token().await;
+        let _second = token.access_token().await;
         let result = server.requests().len();
 
         assert_eq!(result, expected_result);
@@ -275,8 +283,8 @@ mod tests {
 
         let expected_result = Ok("new-token".to_owned());
 
-        let _first = token.get().await;
-        let result = token.get().await;
+        let _first = token.access_token().await;
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
@@ -290,7 +298,7 @@ mod tests {
             "Metadata server answered status 404 to the token request",
         ));
 
-        let result = token.get().await;
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
@@ -304,7 +312,7 @@ mod tests {
             "Metadata server answered with no valid token: missing field `access_token` at line 1 column 2",
         ));
 
-        let result = token.get().await;
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
@@ -319,7 +327,7 @@ mod tests {
             server.url()
         );
 
-        let _token = token.get().await;
+        let _token = token.access_token().await;
         let result = format!("{token:?}");
 
         assert_eq!(result, expected_result);

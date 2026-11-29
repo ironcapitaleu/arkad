@@ -6,13 +6,24 @@
 //! ## Usage
 //!
 //! ```rust,no_run
+//! use std::sync::Arc;
+//!
 //! use bytes::Bytes;
-//! use storage::implementations::repository::gcs::{GcsClient, GcsEndpoints, UploadOutcome};
+//! use storage::implementations::repository::gcs::constants::{
+//!     GCS_STORAGE_URL, METADATA_SERVER_URL,
+//! };
+//! use storage::implementations::repository::gcs::{GcsClient, MetadataToken, UploadOutcome, Url};
 //!
 //! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() {
-//! let client = GcsClient::new("example-bucket", &GcsEndpoints::google())
-//!     .expect("Given the endpoints of Google Cloud, the client should always build");
+//! let metadata_url = Url::parse(METADATA_SERVER_URL)
+//!     .expect("Given the hardcoded metadata server URL, the parse should always succeed");
+//! let token_source = MetadataToken::new(&metadata_url)
+//!     .expect("Given the metadata server URL, the token URL should always form");
+//! let storage_url = Url::parse(GCS_STORAGE_URL)
+//!     .expect("Given the hardcoded GCS base URL, the parse should always succeed");
+//! let client = GcsClient::new("example-bucket", storage_url, Arc::new(token_source))
+//!     .expect("Given the GCS base URL, the client should always build");
 //! let bytes = Bytes::from_static(b"PAR1");
 //!
 //! let outcome = client
@@ -24,45 +35,18 @@
 //! # }
 //! ```
 
+use std::fmt;
+use std::sync::Arc;
+
 use bytes::Bytes;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
 
-use super::constants::{
-    CONNECT_TIMEOUT, GCS_STORAGE_URL, HASH_HEADER, MAX_ERROR_BODY_CHARACTERS, METADATA_SERVER_URL,
-    READ_TIMEOUT,
-};
+use super::access_token_source::AccessTokenSource;
+use super::constants::{CONNECT_TIMEOUT, HASH_HEADER, MAX_ERROR_BODY_CHARACTERS, READ_TIMEOUT};
 use super::error_text;
-use super::metadata_token::MetadataToken;
 use crate::error::BackendError;
 use crate::shared::Crc32c;
-
-/// The base URLs of the two servers a [`GcsClient`] talks to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GcsEndpoints {
-    /// The base URL of the GCS JSON API.
-    pub storage: Url,
-    /// The base URL of the metadata server that gives the access token.
-    pub metadata: Url,
-}
-
-impl GcsEndpoints {
-    /// Returns the endpoints of Google Cloud: the GCS JSON API and the metadata server of Cloud
-    /// Run.
-    ///
-    /// # Panics
-    ///
-    /// Never panics: both base URLs are constants that parse.
-    #[must_use]
-    pub fn google() -> Self {
-        Self {
-            storage: Url::parse(GCS_STORAGE_URL)
-                .expect("Given the hardcoded GCS base URL, the parse should always succeed"),
-            metadata: Url::parse(METADATA_SERVER_URL)
-                .expect("Given the hardcoded metadata server URL, the parse should always succeed"),
-        }
-    }
-}
 
 /// What an upload with a generation precondition did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,29 +80,31 @@ pub struct ObjectPage {
 
 /// Uploads, downloads, and lists the objects of one bucket through the GCS JSON API.
 ///
-/// Each request carries the access token that the metadata server gives. The client keeps the
-/// token until shortly before it expires. TLS goes through `rustls`. The client retries no
-/// request.
-#[derive(Debug)]
+/// Each request carries the access token that its [`AccessTokenSource`] gives. The code that
+/// builds the client chooses the source. TLS goes through `rustls`. The client retries no request.
 pub struct GcsClient {
     http: Client,
     storage_url: Url,
     bucket: String,
-    token: MetadataToken,
+    token_source: Arc<dyn AccessTokenSource>,
 }
 
 impl GcsClient {
-    /// Creates a [`GcsClient`] for the bucket, which talks to the endpoints.
+    /// Creates a [`GcsClient`] for the bucket, which sends its requests to the GCS JSON API at the
+    /// storage URL, with the tokens of the source.
     ///
     /// # Errors
     ///
-    /// Returns [`BackendError::FailedOperation`] if the storage URL cannot take a path, if the
-    /// metadata URL forms no token URL, or if the HTTP client cannot start its TLS backend.
-    pub fn new(bucket: impl Into<String>, endpoints: &GcsEndpoints) -> Result<Self, BackendError> {
-        if endpoints.storage.cannot_be_a_base() {
+    /// Returns [`BackendError::FailedOperation`] if the storage URL cannot take a path, or if the
+    /// HTTP client cannot start its TLS backend.
+    pub fn new(
+        bucket: impl Into<String>,
+        storage_url: Url,
+        token_source: Arc<dyn AccessTokenSource>,
+    ) -> Result<Self, BackendError> {
+        if storage_url.cannot_be_a_base() {
             return Err(BackendError::failed_operation(format!(
-                "Storage URL '{}' cannot take a path",
-                endpoints.storage
+                "Storage URL '{storage_url}' cannot take a path"
             )));
         }
         let http = Client::builder()
@@ -133,9 +119,9 @@ impl GcsClient {
             })?;
         Ok(Self {
             http,
-            storage_url: endpoints.storage.clone(),
+            storage_url,
             bucket: bucket.into(),
-            token: MetadataToken::new(&endpoints.metadata)?,
+            token_source,
         })
     }
 
@@ -149,8 +135,8 @@ impl GcsClient {
     ///
     /// Returns:
     /// - [`BackendError::UnreachableStorage`] if a request fails before an answer arrives.
-    /// - [`BackendError::UnauthorizedAccess`] if the client gets no token, or GCS answers 401 or
-    ///   403.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
     /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 412, or an
     ///   answer of 200 names no generation.
     pub async fn upload(
@@ -189,8 +175,8 @@ impl GcsClient {
     ///
     /// Returns:
     /// - [`BackendError::UnreachableStorage`] if a request fails before the whole answer arrives.
-    /// - [`BackendError::UnauthorizedAccess`] if the client gets no token, or GCS answers 401 or
-    ///   403.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
     /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 404.
     pub async fn download(&self, name: &str) -> Result<Option<Bytes>, BackendError> {
         let action = format!("the download of object '{name}'");
@@ -214,8 +200,8 @@ impl GcsClient {
     ///
     /// Returns:
     /// - [`BackendError::UnreachableStorage`] if a request fails before the whole answer arrives.
-    /// - [`BackendError::UnauthorizedAccess`] if the client gets no token, or GCS answers 401 or
-    ///   403.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
     /// - [`BackendError::FailedOperation`] if GCS answers another status than 200, or with a body
     ///   that is no listing.
     pub async fn list_page(
@@ -271,7 +257,7 @@ impl GcsClient {
         request: RequestBuilder,
         action: &str,
     ) -> Result<(StatusCode, Bytes), BackendError> {
-        let token = self.token.get().await?;
+        let token = self.token_source.access_token().await?;
         let unreachable = |error: reqwest::Error| {
             BackendError::unreachable_storage(format!(
                 "Failed to complete {action} in bucket '{}': {}",
@@ -333,6 +319,16 @@ impl GcsClient {
     }
 }
 
+impl fmt::Debug for GcsClient {
+    /// Prints the storage URL and the bucket. The token source holds no field to print.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GcsClient")
+            .field("storage_url", &self.storage_url.as_str())
+            .field("bucket", &self.bucket)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The fields of an upload answer that the client reads.
 #[derive(Deserialize)]
 struct UploadedObject {
@@ -360,23 +356,23 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::tests::fixtures::fake_access_token_source::FakeAccessTokenSource;
     use crate::tests::fixtures::fake_gcs_server::{FakeGcsServer, answer};
 
-    const TOKEN_ANSWER: &str = r#"{"access_token":"fake-token","expires_in":3599}"#;
     const NAME: &str = "notes/part-0.parquet";
 
-    /// Starts a server that first answers the token request, then answers with `storage_answer`.
+    /// Starts a server that answers one request with `storage_answer`.
     async fn server_with(storage_answer: Vec<u8>) -> FakeGcsServer {
-        FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER), storage_answer]).await
+        FakeGcsServer::start(vec![storage_answer]).await
+    }
+
+    fn client_with(server: &FakeGcsServer, token_source: FakeAccessTokenSource) -> GcsClient {
+        GcsClient::new("fake-bucket", server.url(), Arc::new(token_source))
+            .expect("Given the URL of a local server, the client should always build")
     }
 
     fn client_of(server: &FakeGcsServer) -> GcsClient {
-        let endpoints = GcsEndpoints {
-            storage: server.url(),
-            metadata: server.url(),
-        };
-        GcsClient::new("fake-bucket", &endpoints)
-            .expect("Given the URLs of a local server, the client should always build")
+        client_with(server, FakeAccessTokenSource::valid())
     }
 
     fn created_answer() -> Vec<u8> {
@@ -405,7 +401,7 @@ mod tests {
         let expected_result = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=notes%2Fpart-0.parquet&ifGenerationMatch=0 HTTP/1.1";
 
         let _outcome = client.upload(NAME, bytes, 0).await;
-        let result = server.requests()[1].request_line().to_owned();
+        let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
     }
@@ -419,7 +415,7 @@ mod tests {
         let expected_result = Some("crc32c=4waSgw==".to_owned());
 
         let _outcome = client.upload(NAME, bytes, 0).await;
-        let result = server.requests()[1].header("x-goog-hash");
+        let result = server.requests()[0].header("x-goog-hash");
 
         assert_eq!(result, expected_result);
     }
@@ -433,13 +429,13 @@ mod tests {
         let expected_result = b"123456789".to_vec();
 
         let _outcome = client.upload(NAME, bytes, 0).await;
-        let result = server.requests()[1].body.clone();
+        let result = server.requests()[0].body.clone();
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_send_the_token_of_the_metadata_server_when_uploading() {
+    async fn should_send_the_token_of_the_token_source_when_uploading() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
         let bytes = crc32c_check_input();
@@ -447,7 +443,7 @@ mod tests {
         let expected_result = Some("Bearer fake-token".to_owned());
 
         let _outcome = client.upload(NAME, bytes, 0).await;
-        let result = server.requests()[1].header("authorization");
+        let result = server.requests()[0].header("authorization");
 
         assert_eq!(result, expected_result);
     }
@@ -524,8 +520,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_return_the_error_of_the_token_source_when_it_gives_no_token() {
+        let server = server_with(created_answer()).await;
+        let token_error = BackendError::unauthorized_access("No token");
+        let client = client_with(&server, FakeAccessTokenSource::failing(token_error));
+        let bytes = crc32c_check_input();
+
+        let expected_result = Err(BackendError::unauthorized_access("No token"));
+
+        let result = client.upload(NAME, bytes, 0).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_return_unreachable_storage_when_the_server_closed_before_the_upload() {
-        let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
+        let server = FakeGcsServer::start(vec![]).await;
         let client = client_of(&server);
         let bytes = crc32c_check_input();
 
@@ -560,7 +570,7 @@ mod tests {
             "GET /storage/v1/b/fake-bucket/o/notes%2Fpart-0.parquet?alt=media HTTP/1.1";
 
         let _bytes = client.download(NAME).await;
-        let result = server.requests()[1].request_line().to_owned();
+        let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
     }
@@ -616,7 +626,7 @@ mod tests {
         let _page = client
             .list_page(prefix, Some("notes/a"), Some("page-2"))
             .await;
-        let result = server.requests()[1].request_line().to_owned();
+        let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
     }
@@ -711,17 +721,15 @@ mod tests {
 
     #[test]
     fn should_return_failed_operation_when_the_storage_url_cannot_take_a_path() {
-        let endpoints = GcsEndpoints {
-            storage: Url::parse("mailto:storage@example.com")
-                .expect("Given a hardcoded mailto URL, the parse should always succeed"),
-            metadata: GcsEndpoints::google().metadata,
-        };
+        let storage_url = Url::parse("mailto:storage@example.com")
+            .expect("Given a hardcoded mailto URL, the parse should always succeed");
+        let token_source = Arc::new(FakeAccessTokenSource::valid());
 
         let expected_result = BackendError::failed_operation(
             "Storage URL 'mailto:storage@example.com' cannot take a path",
         );
 
-        let result = GcsClient::new("fake-bucket", &endpoints)
+        let result = GcsClient::new("fake-bucket", storage_url, token_source)
             .expect_err("A storage URL without a path should always fail");
 
         assert_eq!(result, expected_result);
