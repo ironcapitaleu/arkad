@@ -4,7 +4,8 @@
 //! [`run_tasks()`], [`unit_keys()`], and [`plan_id()`].
 //!
 //! Each decision is a function of values that the plan step reads. The functions read no store and
-//! no environment variable, so the plan step only reads, decides, and writes.
+//! no environment variable, so the plan step only reads, decides, and writes. The plan itself is
+//! [`SeriesPlan`](crate::jobs::series::SeriesPlan).
 //!
 //! ## Modules
 //!

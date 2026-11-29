@@ -93,14 +93,12 @@ impl Display for PlanId {
     }
 }
 
-/// Writes the text of [`Display`].
 impl Serialize for PlanId {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
 }
 
-/// Reads the text that [`PlanId::new`] accepts.
 impl<'de> Deserialize<'de> for PlanId {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;

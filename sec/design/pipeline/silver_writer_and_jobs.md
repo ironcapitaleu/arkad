@@ -243,8 +243,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   latest `written_at`. A run counts when each unit has a `computed_at` and a `run_tasks` equal to
   the count of its unit keys. If two base runs share the newest `computed_at`, the run with the
   larger `execution_id` wins. If no `series_base` run counts, the call returns no unit.
-- `read_entities(files)` reads the parts the same way, checks them the same way, and decodes only
-  the columns `entity_scheme` and `entity_id`. It returns the set of entities.
+- `read_entities(files)` reads each part whole, checks its size and CRC32C against its entry, and
+  decodes only the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
@@ -350,7 +350,8 @@ The plan step of a series run takes the lease `series`, reads `unit_manifests`, 
 | `inputs` | The current `candidates` and `filings` units, and the units of the current series rows. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
 | `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
-`sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field.
+`sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
+fails with `InvalidSeriesPlan` if `unit_keys` does not hold `run_tasks` keys.
 `sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `delta_entities`,
 `run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
 it read and the entities of each `candidates` unit.

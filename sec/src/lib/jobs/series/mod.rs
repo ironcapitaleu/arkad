@@ -5,8 +5,9 @@
 //!
 //! ## Modules
 //!
-//! - [`series_plan`]: The [`SeriesPlan`] of one run, with its [`InputUnit`] and [`PlannedEntity`].
+//! - [`series_plan`]: The [`SeriesPlan`] of one run, with its [`InputUnit`] and [`PlannedEntity`],
+//!   and the [`InvalidSeriesPlan`] of its decode.
 
 pub mod series_plan;
 
-pub use series_plan::{InputUnit, PlannedEntity, SeriesPlan};
+pub use series_plan::{InputUnit, InvalidSeriesPlan, PlannedEntity, SeriesPlan};

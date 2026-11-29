@@ -192,12 +192,36 @@ mod tests {
     #[tokio::test]
     async fn should_return_failed_part_decoding_when_a_part_lacks_the_entity_columns() {
         let (_directory, store) = store();
+        // The part holds only the column `filing_id`.
         let files =
             vec![stored_part(&store, "candidates/part-0.parquet", part_without_buckets()).await];
 
         let expected_result = Err(UnitReadError::FailedPartDecoding {
             path: "candidates/part-0.parquet".to_owned(),
             reason: "no text column 'entity_scheme'".to_owned(),
+        });
+
+        let result = read_entities(&store, &files).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_part_decoding_when_a_part_holds_an_entity_id_with_whitespace() {
+        let (_directory, store) = store();
+        let files = vec![
+            stored_part(
+                &store,
+                "candidates/part-0.parquet",
+                entity_part(&["0000 01"]),
+            )
+            .await,
+        ];
+
+        let expected_result = Err(UnitReadError::FailedPartDecoding {
+            path: "candidates/part-0.parquet".to_owned(),
+            reason: "[InvalidValue] Invalid 'EntityId', Reason: 'The value holds whitespace', Input: '0000 01'"
+                .to_owned(),
         });
 
         let result = read_entities(&store, &files).await;

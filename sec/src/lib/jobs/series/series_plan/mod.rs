@@ -1,7 +1,8 @@
 //! # Series Plan
 //!
 //! Provides [`SeriesPlan`], the plan of one series run, [`InputUnit`], one unit that the run
-//! reads, and [`PlannedEntity`], one entity that the run computes.
+//! reads, [`PlannedEntity`], one entity that the run computes, and [`InvalidSeriesPlan`], the error
+//! when the JSON of a plan holds another count of unit keys than of tasks.
 //!
 //! The plan step stores the plan as JSON under `plans/series/<plan id>.json`, through
 //! [`write_plan`](crate::jobs::plan::write_plan). Every task of the run reads the plan, and no
@@ -9,6 +10,7 @@
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::{UnitFile, UnitKind};
@@ -19,8 +21,10 @@ use crate::shared::plan_id::PlanId;
 
 /// The plan of one series run.
 ///
-/// The JSON form has one key per field, with the field name.
+/// The JSON form has one key per field, with the field name. A decode fails with
+/// [`InvalidSeriesPlan`] if `unit_keys` does not hold `run_tasks` keys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "SeriesPlanFields")]
 pub struct SeriesPlan {
     /// The ID of the run. It names the time of `computed_at`.
     pub plan_id: PlanId,
@@ -39,6 +43,52 @@ pub struct SeriesPlan {
     pub inputs: Vec<InputUnit>,
     /// The entities that the run computes.
     pub entities: Vec<PlannedEntity>,
+}
+
+/// The fields of the JSON of a [`SeriesPlan`], before the check of the count of unit keys.
+#[derive(Deserialize)]
+struct SeriesPlanFields {
+    plan_id: PlanId,
+    computed_at: Timestamp,
+    mode: SeriesMode,
+    run_tasks: u16,
+    unit_keys: Vec<String>,
+    transform_version: u32,
+    inputs: Vec<InputUnit>,
+    entities: Vec<PlannedEntity>,
+}
+
+impl TryFrom<SeriesPlanFields> for SeriesPlan {
+    type Error = InvalidSeriesPlan;
+
+    fn try_from(fields: SeriesPlanFields) -> Result<Self, Self::Error> {
+        if fields.unit_keys.len() != usize::from(fields.run_tasks) {
+            return Err(InvalidSeriesPlan {
+                unit_keys: fields.unit_keys.len(),
+                run_tasks: fields.run_tasks,
+            });
+        }
+        Ok(Self {
+            plan_id: fields.plan_id,
+            computed_at: fields.computed_at,
+            mode: fields.mode,
+            run_tasks: fields.run_tasks,
+            unit_keys: fields.unit_keys,
+            transform_version: fields.transform_version,
+            inputs: fields.inputs,
+            entities: fields.entities,
+        })
+    }
+}
+
+/// Error when the JSON of a plan holds another count of unit keys than of tasks.
+#[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[error("[InvalidSeriesPlan] Plan holds {unit_keys} unit keys for {run_tasks} tasks")]
+pub struct InvalidSeriesPlan {
+    /// The count of unit keys of the plan.
+    pub unit_keys: usize,
+    /// The task count of the plan.
+    pub run_tasks: u16,
 }
 
 /// One unit that a series run reads: the fields of its `unit_manifests` row that a read of its
@@ -168,6 +218,25 @@ mod tests {
 
         let result: SeriesPlan = serde_json::from_slice(&json)
             .expect("Given the JSON of a plan, the decoding should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_reject_the_json_when_the_plan_holds_fewer_unit_keys_than_tasks() {
+        let mut fields = serde_json::to_value(base_plan()).expect(
+            "Given a plan of texts, numbers, and times, the encoding should always succeed",
+        );
+        fields["unit_keys"] = serde_json::json!(["base-t0"]);
+
+        let expected_result = true;
+
+        // `serde_json` appends the line and column after the message, so the test checks the start.
+        let result = serde_json::from_value::<SeriesPlan>(fields).is_err_and(|error| {
+            error
+                .to_string()
+                .starts_with("[InvalidSeriesPlan] Plan holds 1 unit keys for 2 tasks")
+        });
 
         assert_eq!(result, expected_result);
     }
