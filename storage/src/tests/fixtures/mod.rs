@@ -11,6 +11,8 @@
 //!   keeps its keys in memory.
 //! - [`fake_entity_resolver`]: A fake [`EntityResolver`](crate::EntityResolver) that holds dated
 //!   company identifier rows.
+//! - `fake_gcs_server`: A local HTTP server that answers in order and records each request, for
+//!   the tests of the GCS client. Only the feature `gcs` compiles it.
 //! - [`fake_listing_resolver`]: A fake [`ListingResolver`](crate::ListingResolver) that holds
 //!   dated listing identifier rows.
 //! - [`fake_lease_repository`]: A fake [`LeaseRepository`](crate::LeaseRepository) that keeps its
@@ -34,6 +36,8 @@
 pub mod fake_account_plan_repository;
 pub mod fake_api_key_repository;
 pub mod fake_entity_resolver;
+#[cfg(feature = "gcs")]
+pub mod fake_gcs_server;
 pub mod fake_lease_repository;
 pub mod fake_list_repository;
 pub mod fake_listing_resolver;

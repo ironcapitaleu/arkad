@@ -46,10 +46,16 @@ jobs:
       run: cargo doc --no-deps --document-private-items --workspace
       env:
         RUSTDOCFLAGS: "-D warnings"
+    - name: Documentation Check of the GCS Client
+      run: cargo doc --no-deps --document-private-items -p storage --features gcs
+      env:
+        RUSTDOCFLAGS: "-D warnings"
     - name: Linting
       run: cargo clippy --workspace --all-targets --all-features -- -D warnings
     - name: Unit Tests
       run: cargo test --lib
+    - name: Unit Tests of the GCS Client
+      run: cargo test -p storage --lib --features gcs gcs
     - name: Binary Unit Tests
       run: cargo test --bins --features tracing-logging
     - name: Documentation Tests
