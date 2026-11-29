@@ -9,15 +9,13 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: State metadata such as [`STATE_NAME`], and the parts of the document key.
+//! - [`constants`]: State metadata such as [`STATE_NAME`].
 //! - [`data`]: The [`StoreSubmissionsOutput`] data type.
 //!
 //! ## See Also
 //!
 //! - [`crate::implementations::states::extract::store_sec_response`]: The generic store state.
 //! - [`crate::shared::raw_document`]: The [`RawDocument`] type the state writes.
-
-use storage::implementations::repository::filesystem::DocumentKey;
 
 use crate::implementations::states::extract::store_sec_response::{
     StoreSecResponse, StoreSecResponseContext, StoreSecResponseInput,
@@ -28,19 +26,20 @@ use crate::shared::raw_source::RawSubmissions;
 use crate::shared::request::implementations::sec_request::{StoredAs, Submissions};
 use crate::shared::response::implementations::sec_response::SecResponse;
 use crate::shared::run_fields::RunFields;
+use crate::shared::stored_submissions::submissions_key;
 use crate::shared::url::Url;
 use crate::shared::user_agent::UserAgent;
 
 pub mod constants;
 pub mod data;
 
-pub use constants::{STATE_NAME, SUBMISSIONS_KEY_PREFIX, SUBMISSIONS_KEY_SUFFIX};
+pub use constants::STATE_NAME;
 pub use data::StoreSubmissionsOutput;
 
 /// The [`StoreSecResponse`] state of the [`Submissions`] kind.
 ///
 /// It writes one [`RawDocument<RawSubmissions>`] under the key
-/// `sec/submissions/CIK##########.json` and outputs that [`DocumentKey`].
+/// `sec/submissions/CIK##########.json`, the key of [`submissions_key`], and outputs that key.
 pub type StoreSubmissions<R> = StoreSecResponse<Submissions, R>;
 
 /// The input of [`StoreSubmissions`].
@@ -70,14 +69,6 @@ impl StoredAs for Submissions {
     }
 }
 
-/// Returns the key `sec/submissions/CIK##########.json` of the `submissions` JSON of a company.
-fn submissions_key(cik: &Cik) -> DocumentKey {
-    DocumentKey::new(format!(
-        "{SUBMISSIONS_KEY_PREFIX}{cik}{SUBMISSIONS_KEY_SUFFIX}"
-    ))
-    .expect("Given a CIK of 10 digits, the relative key path should always be valid")
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -87,7 +78,7 @@ mod tests {
     use serde::Serialize;
     use state_maschine::prelude::State as SMState;
     use storage::implementations::repository::filesystem::{
-        Document, FilesystemRepository, IngestionMode, InputDocument, ReadWrite,
+        Document, DocumentKey, FilesystemRepository, IngestionMode, InputDocument, ReadWrite,
     };
     use storage::{Sha256Digest, WriteError};
     use uuid::Uuid;
