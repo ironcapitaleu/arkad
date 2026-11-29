@@ -12,8 +12,8 @@
 //! - [`edgar_exchange_code`]: Provides [`mic_of`](edgar_exchange_code::mic_of), the map from an EDGAR exchange code to the MIC of the exchange it names.
 //! - [`entity_bucket`]: Provides [`entity_bucket`](entity_bucket::entity_bucket), the bucket of an entity in the rows of `candidates`, and the bucket count.
 //! - [`filing_context`]: Provides [`FilingContext`](filing_context::FilingContext), the context of every state of the filing machine, and [`RegistryHandle`](filing_context::RegistryHandle), the taxonomy registry inside it.
-//! - [`filing_documents`]: Provides [`FilingDocuments`](filing_documents::FilingDocuments), the XBRL instance and the label file of one filing, picked from its folder index.
 //! - [`filing_day_reader`]: Provides [`read_filing_day`](filing_day_reader::read_filing_day), which reads the stored documents of one filed date and sends one filing at a time to a channel.
+//! - [`filing_documents`]: Provides [`FilingDocuments`](filing_documents::FilingDocuments), the XBRL instance and the label file of one filing, picked from its folder index.
 //! - [`filing_documents_ref`]: Provides [`FilingDocumentsRef`](filing_documents_ref::FilingDocumentsRef), the filing and the keys of its stored XBRL instance and label file.
 //! - [`filing_input`]: Provides [`FilingInput`](filing_input::FilingInput), the input of the filing machine for one Notes filing or one instance filing.
 //! - [`filing_ref`]: Provides [`FilingRef`](filing_ref::FilingRef), which names one filing to fetch.

@@ -24,12 +24,11 @@ use crate::implementations::states::extract::store_daily_index::daily_index_key;
 use crate::shared::cik::Cik;
 use crate::shared::filing_documents_ref::instance_key;
 use crate::shared::filing_input::{InstanceFilingInput, StoredIndustry};
-use crate::shared::filing_ref::{FilingRef, select_filings};
-use crate::shared::form_index_row::parse_form_index;
+use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance};
 use crate::shared::source_document::SourceDocument;
-use crate::shared::stored_submissions::{industry_code, submissions_key};
+use crate::shared::stored_submissions::{StoredSubmissionsError, industry_code, submissions_key};
 
 pub mod filing_day_reader_error;
 
@@ -47,9 +46,11 @@ pub struct FilingDayEnd {
 /// selected filing to `sender`, in the order of the daily index.
 ///
 /// A filing whose instance the store does not hold is not part of the day. If the store holds no
-/// `submissions` file for the CIK, or the file has no SIC, `industry` is `None`.
+/// `submissions` file for the CIK, or its SIC is missing, empty, or breaks a rule of an industry
+/// code, `industry` is `None`.
 ///
-/// A send blocks while the channel is full, so the caller runs the reader on a thread of its own.
+/// The function blocks its thread on each send while the channel is full. Run it with `block_on`
+/// on a thread of its own, never as a task of the runtime that runs the receiver.
 ///
 /// # Errors
 ///
@@ -57,7 +58,7 @@ pub struct FilingDayEnd {
 /// or a SHA-256 that differs from the metadata. Returns
 /// [`FilingDayReaderError::MissingDailyIndex`] if the store holds no daily index for the date,
 /// [`FilingDayReaderError::InvalidDailyIndex`] if the daily index does not parse,
-/// [`FilingDayReaderError::InvalidSubmissions`] if the SIC of a `submissions` file cannot be read,
+/// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file is not JSON,
 /// and [`FilingDayReaderError::ClosedChannel`] if the receiver of `sender` is gone.
 pub async fn read_filing_day<D, I, S>(
     date: Date,
@@ -119,17 +120,16 @@ where
             key: display_key(&key),
         }
     })?;
-    let rows = parse_form_index(&String::from_utf8_lossy(index.bytes())).map_err(|source| {
+    parse_selected_filings(index.bytes()).map_err(|source| {
         FilingDayReaderError::InvalidDailyIndex {
             key: display_key(&key),
             source,
         }
-    })?;
-    Ok(select_filings(&rows))
+    })
 }
 
 /// Reads the stored `submissions` file of `cik`, adds it to `inputs`, and returns its SIC. Returns
-/// `None` if the store holds no file for the CIK, or if the file has no SIC.
+/// `None` if the store holds no file for the CIK, or if the file has no valid SIC.
 async fn read_industry<S>(
     submissions: &S,
     cik: &Cik,
@@ -144,12 +144,16 @@ where
     };
     let source = input_document(&document);
     inputs.insert(source.clone());
-    let code = industry_code(document.bytes()).map_err(|source| {
-        FilingDayReaderError::InvalidSubmissions {
-            key: display_key(&key),
-            source,
+    let code = match industry_code(document.bytes()) {
+        Ok(code) => code,
+        Err(StoredSubmissionsError::InvalidIndustryCode(_)) => None,
+        Err(source) => {
+            return Err(FilingDayReaderError::InvalidSubmissions {
+                key: display_key(&key),
+                source,
+            });
         }
-    })?;
+    };
     Ok(code.map(|code| StoredIndustry {
         code,
         source,
@@ -197,7 +201,7 @@ mod tests {
     use storage::implementations::repository::filesystem::{
         DocumentMetadata, IngestionMode, MediaType, Producer,
     };
-    use storage::{ReadError, Sha256Digest};
+    use storage::{BackendError, ReadError, Sha256Digest};
     use uuid::Uuid;
     use xbrl::core::filing::IndustryCode;
 
@@ -336,7 +340,9 @@ mod tests {
         Result<FilingDayEnd, FilingDayReaderError>,
         Vec<InstanceFilingInput>,
     ) {
-        let (sender, receiver) = sync_channel(8);
+        // The reader returns before the test drains the channel, so the channel holds every
+        // filing of the sample day.
+        let (sender, receiver) = sync_channel(64);
         let result = read_filing_day(
             DAY,
             &stores.daily_indexes,
@@ -476,15 +482,64 @@ mod tests {
     #[tokio::test]
     async fn should_fail_the_day_when_the_read_of_an_instance_fails() {
         let mut stores = sample_stores();
-        stores.instances =
-            FakeStore::failing(BERKSHIRE_KEY, ReadError::missing_record(BERKSHIRE_KEY));
+        let error = ReadError::Backend(BackendError::failed_operation("read timed out"));
+        stores.instances = FakeStore::failing(BERKSHIRE_KEY, error.clone());
 
         let expected_result = Err(FilingDayReaderError::FailedDocumentRead {
             key: BERKSHIRE_KEY.to_owned(),
-            source: ReadError::missing_record(BERKSHIRE_KEY),
+            source: error,
         });
 
         let (result, _) = run(&stores).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_the_day_when_the_read_of_a_submissions_file_fails() {
+        let mut stores = sample_stores();
+        let error = ReadError::Backend(BackendError::failed_operation("read timed out"));
+        stores.submissions = FakeStore::failing(APPLE_SUBMISSIONS_KEY, error.clone());
+
+        let expected_result = Err(FilingDayReaderError::FailedDocumentRead {
+            key: APPLE_SUBMISSIONS_KEY.to_owned(),
+            source: error,
+        });
+
+        let (result, _) = run(&stores).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_a_submissions_file_in_the_inputs_when_its_sic_is_empty() {
+        let mut stores = sample_stores();
+        stores.submissions = FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, br#"{"sic":""}"#)]);
+
+        let expected_result = true;
+
+        let (result, _) = run(&stores).await;
+        let result = result
+            .expect("Given a sample day whose documents all parse, the read should always succeed")
+            .inputs
+            .contains(&InputDocument::new(
+                key(APPLE_SUBMISSIONS_KEY),
+                Sha256Digest::of(br#"{"sic":""}"#),
+            ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_industry_when_the_sic_breaks_a_rule_of_an_industry_code() {
+        let mut stores = sample_stores();
+        stores.submissions = FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, br#"{"sic":"35 71"}"#)]);
+
+        let expected_result = vec![None, None, None];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<Option<StoredIndustry>> =
+            sent.into_iter().map(|input| input.industry).collect();
 
         assert_eq!(result, expected_result);
     }
