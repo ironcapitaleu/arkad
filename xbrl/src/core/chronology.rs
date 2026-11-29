@@ -76,8 +76,10 @@ pub struct Chronology {
 /// year ends.
 ///
 /// - A **gap** is an expected period between the first and the last filled period, with no value
-///   that ends within 7 days of it. A value of any length fills it. A blocked value gives the
-///   reason [`GapReason::Conflict`]. Otherwise a gap in the 12 months after the last report
+///   that ends within 7 days of it. A short duration, one of 0 quarters, fills only an expected
+///   period of 0 quarters, such as a `10-KT` within 45 days of the previous fiscal year end. A
+///   value of any other length fills it. A blocked value gives the reason [`GapReason::Conflict`],
+///   a blocked short duration only to an expected period of 0 quarters. Otherwise a gap in the 12 months after the last report
 ///   period under an old fiscal year end gives the reason [`GapReason::FiscalYearChange`]. A gap
 ///   names the length of its expected period in quarters, or 0 if no value of the timeline is a
 ///   duration.
@@ -141,6 +143,7 @@ impl Timeline {
             concept: self.concept,
             period_end,
             quarters,
+            period_start: None,
             unit: self.unit.clone(),
             dimensions: self.dimensions.clone(),
         }
@@ -148,11 +151,14 @@ impl Timeline {
 }
 
 /// The period ends of one timeline: of the values, with their length in quarters, and of the
-/// blocked keys.
+/// blocked keys. The ends of short durations, which fill only an expected period of 0 quarters,
+/// stay apart.
 #[derive(Debug, Default)]
 struct Ends {
     reported: BTreeSet<(Date, u16)>,
+    reported_short: BTreeSet<Date>,
     blocked: BTreeSet<Date>,
+    blocked_short: BTreeSet<Date>,
     /// Whether a value of the timeline is a duration.
     has_duration: bool,
 }
@@ -166,7 +172,11 @@ fn timelines(series: &Series) -> BTreeMap<Timeline, Ends> {
     {
         let key = fact.series_key();
         let ends = timelines.entry(Timeline::of(&key)).or_default();
-        ends.reported.insert((key.period_end, key.quarters));
+        if key.period_start.is_some() {
+            ends.reported_short.insert(key.period_end);
+        } else {
+            ends.reported.insert((key.period_end, key.quarters));
+        }
         ends.has_duration |= matches!(fact.period, Period::Duration(_));
     }
     for key in series
@@ -175,7 +185,11 @@ fn timelines(series: &Series) -> BTreeMap<Timeline, Ends> {
         .filter(|key| key.dimensions.is_empty())
     {
         let ends = timelines.entry(Timeline::of(key)).or_default();
-        ends.blocked.insert(key.period_end);
+        if key.period_start.is_some() {
+            ends.blocked_short.insert(key.period_end);
+        } else {
+            ends.blocked.insert(key.period_end);
+        }
     }
     timelines
 }
@@ -185,7 +199,13 @@ fn gaps(timeline: &Timeline, ends: &Ends, calendar: &Calendar) -> Vec<Finding> {
     let filled = |expected: &&Expected| {
         ends.reported
             .iter()
-            .any(|(end, _)| is_near(*end, expected.end))
+            .map(|(end, _)| end)
+            .chain(
+                ends.reported_short
+                    .iter()
+                    .filter(|_| expected.quarters == 0),
+            )
+            .any(|end| is_near(*end, expected.end))
     };
     let (Some(first), Some(last)) = (
         expected.iter().position(filled),
@@ -208,7 +228,7 @@ fn gaps(timeline: &Timeline, ends: &Ends, calendar: &Calendar) -> Vec<Finding> {
             } else {
                 Period::Instant { end: expected.end }.quarters()
             },
-            reason: calendar.reason(expected.end, &ends.blocked),
+            reason: calendar.reason(expected, ends),
         })
         .collect()
 }
@@ -330,10 +350,17 @@ impl Calendar {
             .collect()
     }
 
-    /// Returns the reason of a gap at `end`. [`GapReason::Conflict`] wins over
-    /// [`GapReason::FiscalYearChange`].
-    fn reason(&self, end: Date, blocked: &BTreeSet<Date>) -> Option<GapReason> {
-        if blocked.iter().any(|blocked| is_near(*blocked, end)) {
+    /// Returns the reason of a gap at `expected`. A blocked short key gives
+    /// [`GapReason::Conflict`] only to an expected period of 0 quarters. [`GapReason::Conflict`]
+    /// wins over [`GapReason::FiscalYearChange`].
+    fn reason(&self, expected: &Expected, ends: &Ends) -> Option<GapReason> {
+        let end = expected.end;
+        if ends
+            .blocked
+            .iter()
+            .chain(ends.blocked_short.iter().filter(|_| expected.quarters == 0))
+            .any(|blocked| is_near(*blocked, end))
+        {
             return Some(GapReason::Conflict);
         }
         self.changes
@@ -350,6 +377,19 @@ pub(super) fn is_form(form: &Form, forms: &[&str]) -> bool {
         .strip_suffix(Form::AMENDMENT_SUFFIX)
         .unwrap_or(form.as_str());
     forms.contains(&base)
+}
+
+/// Returns `true` if a short duration, one of 0 quarters, fills the period of report
+/// `period_end` of the entity of `filings`: the period of report of a `10-KT` within 45 days of
+/// the previous fiscal year end. `filings` holds the filings of one entity.
+pub(super) fn takes_short_duration(filings: &[&Filing], period_end: Date) -> bool {
+    let previous = filings
+        .iter()
+        .filter(|filing| is_form(&filing.form, &ANNUAL_FORMS))
+        .filter_map(|filing| filing.period_of_report)
+        .filter(|year_end| *year_end < period_end)
+        .max();
+    year_length(filings, previous, period_end) == 0
 }
 
 /// Returns the length in quarters of the fiscal year that ends at `year_end`. A `10-KT` reports a
@@ -1102,13 +1142,93 @@ mod tests {
     }
 
     #[test]
-    fn should_give_gap_the_expected_length_when_every_duration_of_the_timeline_rounds_to_0() {
+    fn should_report_no_gap_when_every_duration_of_the_timeline_rounds_to_0() {
         let facts = vec![value(date(2023, 12, 30), 0), value(date(2024, 6, 29), 0)];
+        let filings = quarterly_filings();
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a value of the 29 days to `end`, a short duration of 0 quarters.
+    fn month(end: Date) -> StandardizedFact {
+        let period = Duration::from_dates(end - Span::new().days(29), end)
+            .expect("Given a start before the end, the creation should always succeed");
+        standardized(Period::Duration(period), "30")
+    }
+
+    #[test]
+    fn should_report_gap_when_only_a_month_ends_at_an_expected_quarter() {
+        let facts = vec![
+            value(date(2023, 9, 30), 4),
+            value(date(2023, 12, 30), 1),
+            month(date(2024, 3, 30)),
+            value(date(2024, 6, 29), 1),
+            value(date(2024, 9, 28), 4),
+        ];
         let filings = quarterly_filings();
 
         let expected_result = vec![gap(date(2024, 3, 30), "Q2", 1, None)];
 
         let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_reason_conflict_when_a_blocked_month_ends_at_an_expected_quarter() {
+        let facts = vec![
+            value(date(2023, 9, 30), 4),
+            value(date(2023, 12, 30), 1),
+            value(date(2024, 6, 29), 1),
+            value(date(2024, 9, 28), 4),
+        ];
+        let blocked = vec![month(date(2024, 3, 30)).series_key()];
+        let filings = quarterly_filings();
+
+        let expected_result = vec![gap(date(2024, 3, 30), "Q2", 1, None)];
+
+        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fill_a_transition_period_of_0_quarters_when_a_month_ends_at_the_10_kt() {
+        let facts = vec![
+            value(date(2022, 12, 31), 4),
+            month(date(2023, 1, 31)),
+            value(date(2023, 4, 30), 1),
+        ];
+        let filings = vec![
+            filing("10-K", date(2022, 12, 31), "0131"),
+            filing("10-KT", date(2023, 1, 31), "0131"),
+            filing("10-Q", date(2023, 4, 30), "0131"),
+        ];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_reason_conflict_when_a_blocked_month_ends_at_a_10_kt_of_0_quarters() {
+        let facts = vec![value(date(2022, 12, 31), 4), value(date(2023, 4, 30), 1)];
+        let blocked = vec![month(date(2023, 1, 31)).series_key()];
+        let filings = vec![
+            filing("10-K", date(2022, 12, 31), "0131"),
+            filing("10-KT", date(2023, 1, 31), "0131"),
+            filing("10-Q", date(2023, 4, 30), "0131"),
+        ];
+
+        let expected_result = vec![gap(date(2023, 1, 31), "FY", 0, Some(GapReason::Conflict))];
+
+        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }

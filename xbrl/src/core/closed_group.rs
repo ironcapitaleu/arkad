@@ -64,7 +64,8 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// The group derives nothing for a period if a member is blocked by a dedup conflict, has values in
 /// two units, or has another unit than the other members. It also derives nothing if two facts
 /// that [`Statement`](super::statement::Statement) counts in the group have different exact
-/// starts, such as a quarter and a 4-month stub. A member with no value counts as the members of
+/// starts, such as a quarter and a 4-month stub, or if a counted concept has two values, such as
+/// two short durations of one end. A member with no value counts as the members of
 /// the group that makes it, so the group derives nothing even if its own inputs share one start.
 /// The group also derives nothing if two members with a value differ in scope, such as a
 /// `NetChangeInCash` with no scope and an `ExchangeRateEffect` with `ExcludesRestrictedCash`.
@@ -208,8 +209,9 @@ pub(super) fn signed(sign: Weight, value: &BigDecimal) -> BigDecimal {
     }
 }
 
-/// The period of a value without dimensions. The slot leaves out the concept and the unit. Each
-/// member of a group has one value per slot.
+/// The period of a value without dimensions: the end and the length in quarters, not the exact
+/// start. The slot leaves out the concept and the unit. A concept can hold two values in one slot,
+/// such as two short durations of one end.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Slot {
     entity: EntityId,
@@ -286,7 +288,12 @@ impl KnownValues {
             Some([fact]) => Some(fact),
             _ => None,
         };
-        if mixed_starts(*group, value_of).is_some() || mixed_scopes(*group, value_of).is_some() {
+        let facts_of = |concept| {
+            values
+                .get(&concept)
+                .map_or_else(Vec::new, |facts| facts.iter().collect())
+        };
+        if mixed_starts(*group, facts_of).is_some() || mixed_scopes(*group, value_of).is_some() {
             return None;
         }
         let blocked = self.blocked.get(slot);
@@ -740,6 +747,28 @@ mod tests {
                 "-1",
             )),
             value(CashFlowConcept::NetChangeInCash.element(), quarter(), "137"),
+        ]);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[]));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_a_member_holds_two_short_durations_of_one_end() {
+        let month = since(date(2026, 9, 1));
+        let facts = series(vec![
+            value(CashFlowConcept::OperatingCashFlow.element(), month, "390"),
+            value(CashFlowConcept::InvestingCashFlow.element(), month, "-138"),
+            value(CashFlowConcept::FinancingCashFlow.element(), month, "-52"),
+            value(
+                CashFlowConcept::FinancingCashFlow.element(),
+                since(date(2026, 9, 16)),
+                "-114",
+            ),
+            value(CashFlowConcept::ExchangeRateEffect.element(), month, "-1"),
         ]);
 
         let expected_result: Vec<Summary> = Vec::new();

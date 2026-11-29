@@ -13,6 +13,9 @@
 //! Both parsers give each duration its exact start: the instance from `startDate`, Notes from
 //! `durp`. So the two ranks of each key are two facts, and no key is a conflict.
 //!
+//! June of 2025 and of 2026 lasts 30 days, so it is a short duration of 0 quarters. Its series key
+//! holds its exact start.
+//!
 //! The tests that resolve use [`UsGaap`] and its alias lists. They check revenue, and the count of
 //! standardized facts per standard concept.
 //!
@@ -37,6 +40,7 @@ use xbrl::core::elements::{
 use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
 use xbrl::core::finding::Finding;
 use xbrl::core::rule::RuleId;
+use xbrl::core::standardized::StandardizedFact;
 use xbrl::core::taxonomy::registry::{Plugin, Registry};
 use xbrl::tests::fixtures::data::instance::parse_instance_fixture;
 use xbrl::tests::fixtures::data::notes::parse_notes_fixture;
@@ -577,6 +581,81 @@ fn should_give_the_cash_at_the_start_and_the_end_of_both_periods_when_the_dedup_
         .map(|fact| (fact.period.end(), fact.value))
         .collect();
     result.sort();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The concept, exact start, exact end, and length in quarters of a series key.
+type ShortKey = (CanonicalElementKind, Option<Date>, Date, u16);
+
+/// Runs the dedup rules on `facts`, and returns the series key of each standardized fact whose
+/// series key holds a start.
+fn short_keys(facts: &[AsIsFact]) -> Vec<ShortKey> {
+    newest_filing(&candidates_of(facts).candidates)
+        .facts
+        .iter()
+        .map(StandardizedFact::series_key)
+        .filter(|key| key.period_start.is_some())
+        .map(|key| (key.concept, key.period_start, key.period_end, key.quarters))
+        .collect()
+}
+
+/// Returns the series key of `concept` for June of `year`: from 1 June to 30 June, 0 quarters.
+const fn june(concept: CanonicalElementKind, year: i16) -> ShortKey {
+    (concept, Some(date(year, 6, 1)), date(year, 6, 30), 0)
+}
+
+/// The series keys of the 18 short durations of the fixture filing: June 2025 and June 2026 for 9
+/// standard concepts. Each holds its exact start.
+fn expected_short_keys() -> Vec<ShortKey> {
+    vec![
+        june(IncomeStatementConcept::Revenue.element(), 2025),
+        june(IncomeStatementConcept::Revenue.element(), 2026),
+        june(IncomeStatementConcept::OperatingIncome.element(), 2025),
+        june(IncomeStatementConcept::OperatingIncome.element(), 2026),
+        june(IncomeStatementConcept::PretaxIncome.element(), 2025),
+        june(IncomeStatementConcept::PretaxIncome.element(), 2026),
+        june(IncomeStatementConcept::IncomeTaxExpense.element(), 2025),
+        june(IncomeStatementConcept::IncomeTaxExpense.element(), 2026),
+        june(IncomeStatementConcept::NetIncome.element(), 2025),
+        june(IncomeStatementConcept::NetIncome.element(), 2026),
+        june(
+            IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+            2025,
+        ),
+        june(
+            IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+            2026,
+        ),
+        june(CashFlowConcept::DepreciationAmortization.element(), 2025),
+        june(CashFlowConcept::DepreciationAmortization.element(), 2026),
+        june(PerShareConcept::EarningsPerShareBasic.element(), 2025),
+        june(PerShareConcept::EarningsPerShareBasic.element(), 2026),
+        june(PerShareConcept::EarningsPerShareDiluted.element(), 2025),
+        june(PerShareConcept::EarningsPerShareDiluted.element(), 2026),
+    ]
+}
+
+#[test]
+fn should_key_each_of_the_18_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_notes_facts()
+ {
+    let facts = parse_notes_fixture().facts;
+
+    let expected_result = expected_short_keys();
+
+    let result = short_keys(&facts);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_key_each_of_the_18_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_instance_facts()
+ {
+    let facts = parse_instance_fixture().facts;
+
+    let expected_result = expected_short_keys();
+
+    let result = short_keys(&facts);
 
     assert_eq!(result, expected_result);
 }
