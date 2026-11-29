@@ -137,10 +137,13 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::shared::cik::Cik;
+    use crate::shared::stored_submissions::submissions_key;
 
     fn sample_key(cik: &str) -> DocumentKey {
-        DocumentKey::new(format!("sec/submissions/CIK{cik}.json"))
-            .expect("Given a relative path with no special components, the key should always build")
+        submissions_key(
+            &Cik::new(cik).expect("Given a hardcoded valid CIK, parsing should always succeed"),
+        )
     }
 
     #[test]
