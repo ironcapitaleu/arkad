@@ -4,6 +4,9 @@
 //!
 //! ## Modules
 //!
+//! - [`fake_account_plan_repository`]: A fake
+//!   [`AccountPlanRepository`](crate::AccountPlanRepository) that holds the plan of each
+//!   subscribed account.
 //! - [`fake_entity_resolver`]: A fake [`EntityResolver`](crate::EntityResolver) that holds dated
 //!   company identifier rows.
 //! - [`fake_listing_resolver`]: A fake [`ListingResolver`](crate::ListingResolver) that holds
@@ -12,6 +15,8 @@
 //!   leases in memory.
 //! - [`fake_list_repository`]: A fake that lists and reads its seeded entries, in byte order of
 //!   the key text.
+//! - [`fake_quota_store`]: A fake [`QuotaStore`](crate::QuotaStore) that counts in memory, and
+//!   the clock that sets its time.
 //! - [`fake_read_repository`]: A fake [`ReadRepository`](crate::ReadRepository) initialized
 //!   with key-to-record entries.
 //! - [`fake_read_write_repository`]: A fake that implements both
@@ -24,10 +29,12 @@
 //! - [`sample_document`]: A document type that exists only for tests, and fixed metadata of it.
 //! - [`ticker`]: A future that counts how often the task polls it while another future runs.
 
+pub mod fake_account_plan_repository;
 pub mod fake_entity_resolver;
 pub mod fake_lease_repository;
 pub mod fake_list_repository;
 pub mod fake_listing_resolver;
+pub mod fake_quota_store;
 pub mod fake_read_repository;
 pub mod fake_read_write_repository;
 pub mod fake_write_repository;

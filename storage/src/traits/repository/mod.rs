@@ -1,7 +1,7 @@
 //! # Repository
 //!
-//! Provides the traits through which code reads and writes records, lists documents, and takes
-//! the lease of a job kind.
+//! Provides the traits through which code reads and writes records, lists documents, takes the
+//! lease of a job kind, counts calls against a quota, and reads the plan of an account.
 //!
 //! [`ReadRepository`] gives a caller [`get`](ReadRepository::get) and nothing else.
 //! [`WriteRepository`] gives it [`persist`](WriteRepository::persist) and nothing else. A caller
@@ -11,11 +11,15 @@
 //! [`list`](ListRepository::list), and no read by key.
 //! [`LeaseRepository`] gives it [`acquire`](LeaseRepository::acquire) and
 //! [`current`](LeaseRepository::current) for the lease of a job kind.
+//! [`QuotaStore`] adds [`consume`](QuotaStore::consume) to the read of the daily usage.
+//! [`AccountPlanRepository`] names a read of the plan of an account that never returns `None`.
 //!
 //! ## Modules
 //!
+//! - [`account_plan_repository`]: [`AccountPlanRepository`] — reads the plan of an account.
 //! - [`lease_repository`]: [`LeaseRepository`] — takes and reads the lease of a job kind.
 //! - [`list_repository`]: [`ListRepository`] — lists the documents a store holds.
+//! - [`quota_store`]: [`QuotaStore`] — counts calls against the daily and the per-minute limit.
 //! - [`read_repository`]: [`ReadRepository`] — reads a record by key.
 //! - [`read_list_repository`]: [`ReadListRepository`] — names a store that reads and lists with
 //!   one key type.
@@ -34,15 +38,19 @@
 //! }
 //! ```
 
+pub mod account_plan_repository;
 pub mod lease_repository;
 pub mod list_repository;
+pub mod quota_store;
 pub mod read_list_repository;
 pub mod read_repository;
 pub mod read_write_repository;
 pub mod write_repository;
 
+pub use account_plan_repository::AccountPlanRepository;
 pub use lease_repository::LeaseRepository;
 pub use list_repository::ListRepository;
+pub use quota_store::QuotaStore;
 pub use read_list_repository::ReadListRepository;
 pub use read_repository::ReadRepository;
 pub use read_write_repository::ReadWriteRepository;
