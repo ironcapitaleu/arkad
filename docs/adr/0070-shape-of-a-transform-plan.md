@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -51,6 +51,35 @@ no plan, and returns no plan. The binary ends the workflow without a worker step
 - Every stored plan has at least one unit.
 - The latest plan stays the plan of the last run with units, so its unfinished units still carry
   over.
+
+## Amendment 2: A Failed Acknowledgement Runs the Worker Step
+
+Date: 2026-11-29.
+
+**Reason.** The plan step can write the plan and take the lease, and then the source rejects the
+acknowledgement of the take. The step then returns `FailedAcknowledgement` with the written plan
+and the generation of the lease. The binary must choose: run the worker step for that plan, or
+delete the lease and fail.
+
+**Decision.** The `transform` binary logs the failure as `warn` and ends the plan step with
+success. The workflow then runs the worker step of the written plan.
+
+**Options considered.**
+
+| Option | Work done in this run | Lease | Next run |
+| ------ | --------------------- | ----- | -------- |
+| **A (chosen): run the worker step** | The units of the plan | Held until the workflow deletes it, as on success | The source hands out the same references again. Rule 2 of a write skips each written unit |
+| B: delete the lease and fail | None | Deleted by the binary | Carries over every unit of the plan, because none has a done object |
+
+- A does the work the plan holds, and the lease covers it with the expiry of a normal run.
+- B gives the same end state one run later, and the run fails although the plan is valid.
+
+**Consequences.**
+
+- A failed acknowledgement does not fail the workflow. Only the `warn` event
+  `transform_plan_unacknowledged` shows it.
+- The next run plans the same keys again. Each unit that this run wrote is skipped by rule 2, so a
+  repeat costs the read of the raw files and the start of the writers.
 
 ## Options Considered
 

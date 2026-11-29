@@ -1,10 +1,11 @@
-# Container images for the binaries `backfill`, `daily_filings`, and `taxonomy_elements`, one image
-# per binary.
+# Container images for the binaries `backfill`, `daily_filings`, `taxonomy_elements`, and
+# `transform`, one image per binary.
 #
 # Build from the repository root, one target per image:
 #   docker build --target backfill -t arkad-backfill .
 #   docker build --target daily-filings -t arkad-daily-filings .
 #   docker build --target taxonomy-elements -t arkad-taxonomy-elements .
+#   docker build --target transform -t arkad-transform .
 #
 # The binaries are static musl binaries for x86_64, linked by zig through `cargo zigbuild`.
 # Every stage pins `linux/amd64`, so an arm64 host builds the same image as CI and Cloud Run.
@@ -34,7 +35,8 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
 WORKDIR /arkad
 COPY . .
 RUN cargo zigbuild --release --locked -p sec --features tracing-logging \
-        --bin backfill --bin daily_filings --bin taxonomy_elements --target x86_64-unknown-linux-musl
+        --bin backfill --bin daily_filings --bin taxonomy_elements --bin transform \
+        --target x86_64-unknown-linux-musl
 # An empty home directory to copy with its owner into the runtime stage.
 RUN mkdir -p /out/home/arkad
 # The distroless `passwd` and `group` plus the user and group `arkad` (10001), so `HOME` is
@@ -61,3 +63,7 @@ ENTRYPOINT ["/usr/local/bin/daily_filings"]
 FROM runtime AS taxonomy-elements
 COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/taxonomy_elements /usr/local/bin/taxonomy_elements
 ENTRYPOINT ["/usr/local/bin/taxonomy_elements"]
+
+FROM runtime AS transform
+COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/transform /usr/local/bin/transform
+ENTRYPOINT ["/usr/local/bin/transform"]

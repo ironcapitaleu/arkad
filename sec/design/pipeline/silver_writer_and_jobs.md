@@ -482,6 +482,16 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   the source, and the states read no environment variable.
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
   machine per filing and runs them on its threads. No machine forks or joins.
+- The binary `transform` runs `transform-notes`. Until the GCS backends exist, it reads and
+  writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
+  is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
+  `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
+- A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset, for the attempt of
+  its folder. Each task takes a new random `execution_id`, so each task writes its own list file
+  `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
+- The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
+  number of units. A run without units logs `transform_plan_empty`, and the workflow then ends
+  without a worker step.
 
 ### The Release Job
 
@@ -691,7 +701,7 @@ holds the measurement.
 | Bug, wrong output | A rule gives a wrong value and no error | Written | Not detected by the run | A fix gets a new `transform_version`. A replay of the as-is layer writes new units, and the next series run writes a base |
 | Bad silver unit in the series | A `candidates` unit cannot be read or has an unknown `schema_version` | The series unit of the task is not written | The task fails. The run never counts, and each later run fails the same way | An unknown `schema_version`: deploy a `series` binary that reads it. A unit that cannot be read: a replay with a new `transform_version`, because rule 2 skips a replay with the same digest and version |
 | Lease held | Another run of the job kind is in progress | Not started | The plan step fails before any write. The workflow stops. The references stay with their source | The next run of the workflow |
-| Acknowledgement failed | The source rejects the acknowledgement after the plan step wrote the plan | Not started | The plan step fails with `FailedAcknowledgement`, which holds the written plan and the lease generation. The binary can still run the worker step or delete the lease | The source hands out the same references again. A later run plans their keys again, and rule 2 skips each written unit |
+| Acknowledgement failed | The source rejects the acknowledgement after the plan step wrote the plan | Written by the worker step | `plan_transform` returns `FailedAcknowledgement`, which holds the written plan and the lease generation. The binary logs `transform_plan_unacknowledged` as `warn` and ends the plan step with success, so the worker step runs the plan ([ADR 0070, Amendment 2](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-2-a-failed-acknowledgement-runs-the-worker-step)) | The source hands out the same references again. A later run plans their keys again, and rule 2 skips each written unit |
 | Lease lost | A worker task finds another plan in the lease, or less than one task timeout plus 1 minute before its expiry | Not started | The task fails before any write | Cloud Run retries the task once, and it fails again |
 
 - [`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings", sets which filing the
