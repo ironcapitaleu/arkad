@@ -10,7 +10,8 @@ use xbrl::core::invalid_value::InvalidValue;
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StoredSubmissionsError {
-    /// The document does not parse as a JSON object or array with at most one `sic` field.
+    /// The document is not a JSON object with at most one `sic` field, or a JSON array with at most
+    /// one element.
     #[error("[InvalidSubmissionsJson] Failed to parse the submissions JSON, Reason: '{reason}'")]
     InvalidSubmissionsJson {
         /// The message of the JSON parser.
