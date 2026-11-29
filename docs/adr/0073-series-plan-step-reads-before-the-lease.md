@@ -60,8 +60,9 @@ retries a task once, so a task has 2 attempts.
 - A stale read costs one more plan step. The reads of the entities run again.
 - The check adds one listing of `plans/series/` and one read of the `unit_manifests` list files.
   It reads no Parquet part.
-- The check does not cover a run that changes no counted unit and writes no plan, for example a
-  run that fails before its first unit. Such a run changes nothing the plan reads.
+- A run that does not count can still write units, and these units decide the unit keys of a base
+  run. The step reads them after the check, under the lease, so no other series run writes them
+  then.
 
 ## Open Questions
 

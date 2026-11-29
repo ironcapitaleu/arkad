@@ -59,13 +59,16 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///    The plan ID of that plan is the `computed_at` of the run.
 /// 4. It reads the entities of each `candidates` unit of "now" and "then". A unit in both is read
 ///    once.
-/// 5. It decides the mode, the entities, the task count, and the unit keys through
+/// 5. It decides the mode, the entities, and the task count through
 ///    [`series_plan`](crate::datasets::series_plan). `operator_asks_for_base` forces a base run.
 /// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give from the
 ///    clock read of step 1. The reads of steps 2 to 4 come before the lease, because the expiry
 ///    depends on the task count.
 /// 7. It checks that the control store holds no plan at or after the new plan ID, and that the
-///    series runs that count are those of step 2. Then it writes the plan.
+///    series runs that count are those of step 2.
+/// 8. It reads the current series units, the units of runs that do not count included, and
+///    decides the unit keys. Under the lease no other series run writes units. Then it writes the
+///    plan.
 ///
 /// # Errors
 ///
@@ -73,8 +76,9 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 /// - [`SeriesPlanStepError::FailedUnitRead`] if the step fails to read the `unit_manifests` rows,
 ///   or the entities of a unit.
 /// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
-///   latest run that counts, to list the plans, or to write the new plan. After a failed write, the lease stays held
-///   until it expires.
+///   latest run that counts, to list the plans, or to write the new plan.
+///
+/// After `acquire`, every error leaves the lease held until it expires or the caller deletes it.
 /// - [`SeriesPlanStepError::MissingCountedPlan`] if the control store holds no plan of the latest
 ///   run that counts.
 /// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
@@ -124,6 +128,26 @@ where
         SeriesMode::Delta => delta.iter().collect(),
     };
     let run_tasks = run_tasks(mode, entities.len());
+
+    let expires_at = terms
+        .expires_at(computed_at, usize::from(run_tasks))
+        .map_err(SeriesPlanStepError::InvalidLeaseTerms)?;
+    let generation = leases
+        .acquire(kind, &plan_id.to_string(), expires_at)
+        .await
+        .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
+    // Another run can plan, run, and free the lease between the reads and the acquire.
+    let later_plan = latest_plan_id(control, kind)
+        .await
+        .map_err(SeriesPlanStepError::FailedPlanStorage)?
+        .is_some_and(|latest| latest >= plan_id);
+    if later_plan || counted_series_units(data).await? != counted {
+        return Err(SeriesPlanStepError::StaleSeriesPlan {
+            plan_id,
+            generation,
+        });
+    }
+
     let unit_keys = unit_keys(
         mode,
         &current_series_units(data).await?,
@@ -145,25 +169,6 @@ where
             .collect(),
         entities: entities.into_iter().map(PlannedEntity::from).collect(),
     };
-
-    let expires_at = terms
-        .expires_at(computed_at, usize::from(run_tasks))
-        .map_err(SeriesPlanStepError::InvalidLeaseTerms)?;
-    let generation = leases
-        .acquire(kind, &plan_id.to_string(), expires_at)
-        .await
-        .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
-    // Another run can plan, run, and free the lease between the reads and the acquire.
-    let later_plan = latest_plan_id(control, kind)
-        .await
-        .map_err(SeriesPlanStepError::FailedPlanStorage)?
-        .is_some_and(|latest| latest >= plan_id);
-    if later_plan || counted_series_units(data).await? != counted {
-        return Err(SeriesPlanStepError::StaleSeriesPlan {
-            plan_id,
-            generation,
-        });
-    }
     write_plan(control, kind, plan_id, &plan)
         .await
         .map_err(SeriesPlanStepError::FailedPlanStorage)?;
@@ -352,14 +357,26 @@ mod tests {
         unit
     }
 
-    /// Writes a `series_base` run of one task that counts, at [`COUNTED_AT`].
-    async fn write_counted_run(data: &WriteOnceFilesystemRepository) {
-        let unit = UnitManifestRow {
+    /// Returns the unit of a `series_base` run of one task at [`COUNTED_AT`]. The run counts.
+    fn counted_base() -> UnitManifestRow {
+        UnitManifestRow {
             dataset: StandardizedFactRow::DATASET.to_owned(),
             transform_version: TRANSFORM_VERSION,
             ..series_unit(UnitKind::SeriesBase, "base-t0", 90, COUNTED_AT, 1)
-        };
-        write_units(data, 0, 0, vec![unit], "2026-11-02T01:00:00Z").await;
+        }
+    }
+
+    /// Returns one unit of a `series_base` run of two tasks. The run does not count.
+    fn failed_base() -> UnitManifestRow {
+        UnitManifestRow {
+            dataset: StandardizedFactRow::DATASET.to_owned(),
+            ..series_unit(UnitKind::SeriesBase, "base-t0", 91, COUNTED_AT, 2)
+        }
+    }
+
+    /// Writes the run of [`counted_base`].
+    async fn write_counted_run(data: &WriteOnceFilesystemRepository) {
+        write_units(data, 0, 0, vec![counted_base()], "2026-11-02T01:00:00Z").await;
     }
 
     /// Writes the plan of the run of [`write_counted_run`], whose inputs are `candidates`.
@@ -453,12 +470,14 @@ mod tests {
     #[tokio::test]
     async fn should_give_new_unit_keys_when_a_base_follows_a_failed_base() {
         let stores = stores();
-        // A base run of two tasks that wrote one unit does not count.
-        let failed = UnitManifestRow {
-            dataset: StandardizedFactRow::DATASET.to_owned(),
-            ..series_unit(UnitKind::SeriesBase, "base-t0", 91, COUNTED_AT, 2)
-        };
-        write_units(&stores.data, 0, 0, vec![failed], "2026-11-02T01:00:00Z").await;
+        write_units(
+            &stores.data,
+            0,
+            0,
+            vec![failed_base()],
+            "2026-11-02T01:00:00Z",
+        )
+        .await;
         let plan = planned(&stores).await;
 
         let expected_result = Some("t0");
@@ -500,22 +519,24 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// A lease repository that writes a counted series run to the data store before each
-    /// acquire, as a run that finishes during the reads of the step does.
-    struct RunFinishesDuringReads<'a> {
+    /// A lease repository that writes `unit` to the data store before the acquire, as another
+    /// run that ends during the reads of the step does.
+    struct RunEndsDuringReads<'a> {
         data: &'a WriteOnceFilesystemRepository,
         leases: &'a FilesystemLeaseRepository,
+        unit: UnitManifestRow,
     }
 
     #[async_trait]
-    impl LeaseRepository for RunFinishesDuringReads<'_> {
+    impl LeaseRepository for RunEndsDuringReads<'_> {
         async fn acquire(
             &self,
             kind: &JobKind,
             plan_id: &str,
             expires_at: Timestamp,
         ) -> Result<LeaseGeneration, LeaseError> {
-            write_counted_run(self.data).await;
+            let unit = vec![self.unit.clone()];
+            write_units(self.data, 0, 0, unit, "2026-11-02T01:00:00Z").await;
             self.leases.acquire(kind, plan_id, expires_at).await
         }
 
@@ -530,9 +551,10 @@ mod tests {
     #[tokio::test]
     async fn should_return_stale_series_plan_when_a_run_finishes_during_the_reads() {
         let stores = stores();
-        let leases = RunFinishesDuringReads {
+        let leases = RunEndsDuringReads {
             data: &stores.data,
             leases: &stores.leases,
+            unit: counted_base(),
         };
 
         let expected_result = true;
@@ -575,6 +597,34 @@ mod tests {
             ),
             latest_plan_id(&stores.control, &series()).await,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_new_unit_keys_when_a_base_fails_during_the_reads() {
+        let stores = stores();
+        let leases = RunEndsDuringReads {
+            data: &stores.data,
+            leases: &stores.leases,
+            unit: failed_base(),
+        };
+        let plan = plan_series(
+            &stores.control,
+            &stores.data,
+            &leases,
+            &series(),
+            terms(),
+            false,
+        )
+        .await
+        .expect("Given a run that does not count, the step should always write a plan")
+        .plan;
+
+        let expected_result = Some("t0");
+
+        let prefix = format!("base-{}-", plan.plan_id);
+        let result = plan.unit_keys[0].strip_prefix(&prefix);
 
         assert_eq!(result, expected_result);
     }

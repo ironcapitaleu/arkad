@@ -366,7 +366,8 @@ another run can plan, run, and free the lease while the step reads. After `acqui
 lists the plans of `series` and reads the counted series units again. If a plan is at or after its
 plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
 no plan, and returns the generation of the lease
-([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The plan:
+([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
+the units that decide `unit_keys` after that check, under the lease. The plan:
 
 | Field | Meaning |
 | ----- | ------- |
