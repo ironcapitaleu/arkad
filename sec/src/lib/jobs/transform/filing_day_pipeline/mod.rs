@@ -209,14 +209,10 @@ fn table_rows(table: &str, rows: u64) -> TableRows {
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Write;
     use std::path::Path;
 
-    use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use storage::implementations::repository::filesystem::{
-        FilesystemRepository, IngestionMode, Read,
-    };
+    use storage::implementations::repository::filesystem::IngestionMode;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::shared::Sha256Digest;
     use tempfile::TempDir;
@@ -226,76 +222,16 @@ mod tests {
     use super::*;
     use crate::datasets::implementations::{UnitInput, UnitKind};
     use crate::datasets::{SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, WrittenUnit};
-    use crate::implementations::states::extract::store_daily_index::daily_index_key;
-    use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
     use crate::shared::filing_documents_ref::instance_key;
-    use crate::shared::filing_ref::FilingRef;
-    use crate::shared::form::{Form, ParsedForm};
     use crate::shared::stored_submissions::submissions_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
-    use crate::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
+    use crate::tests::fixtures::sample_filing_day::{
+        DAY, SUBMISSIONS, day_stores, filing, store_day,
+    };
 
-    const DAY: Date = date(2026, 10, 29);
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
-    const SUBMISSIONS: &[u8] = br#"{"cik":"1048911","sic":"4213"}"#;
-
-    type Stores = FilingDayStores<
-        FilesystemRepository<Read, RawDocument<RawDailyIndex>>,
-        FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
-        FilesystemRepository<Read, RawDocument<RawSubmissions>>,
-    >;
-
-    fn reader<S: crate::shared::raw_source::RawSource>(
-        root: &Path,
-    ) -> FilesystemRepository<Read, RawDocument<S>> {
-        FilesystemRepository::builder()
-            .reader()
-            .document_type::<RawDocument<S>>()
-            .root(root)
-            .build()
-    }
-
-    fn stores(root: &Path) -> Stores {
-        FilingDayStores {
-            daily_indexes: reader(root),
-            instances: reader(root),
-            submissions: reader(root),
-        }
-    }
-
-    /// Returns the 10-Q of the CIK 1048911 with the accession number `0001628280-26-0683NN`.
-    fn filing(number: usize) -> FilingRef {
-        FilingRef::new(
-            Cik::new("1048911")
-                .expect("Given a hardcoded valid CIK, parsing should always succeed"),
-            AccessionNumber::new(format!("0001628280-26-0683{number:02}")).expect(
-                "Given an accession number of the right shape, parsing should always succeed",
-            ),
-            ParsedForm::new(Form::TenQ, false),
-            DAY,
-        )
-    }
-
-    /// Stores a day of `count` 10-Q filings of the CIK 1048911, each with `instance` as its instance, an 8-K
-    /// that is not selected, and the `submissions` file of the CIK.
-    async fn store_day(root: &Path, count: usize, instance: &[u8]) {
-        let mut index = String::from("Form Type   Company Name\n---\n");
-        for number in 0..count {
-            writeln!(
-                index,
-                "10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-0683{number:02}.txt"
-            )
-            .expect("Given a String, a write should never fail");
-            store_raw_file::<RawXbrlInstance>(root, instance_key(&filing(number)), instance).await;
-        }
-        index.push_str("8-K              CARMAX INC                1170010     20261029    edgar/data/1170010/0001170010-26-000104.txt\n");
-        store_raw_file::<RawDailyIndex>(root, daily_index_key(DAY), index.as_bytes()).await;
-        let cik = Cik::new("1048911")
-            .expect("Given a hardcoded valid CIK, parsing should always succeed");
-        store_raw_document::<RawSubmissions>(root, submissions_key(&cik), SUBMISSIONS).await;
-    }
 
     fn spec() -> UnitSpec {
         UnitSpec {
@@ -338,8 +274,14 @@ mod tests {
         else {
             panic!("Given an empty store, the writer should not skip");
         };
-        let result =
-            write_filing_day(DAY, stores(root), us_gaap_context(), WORKERS, &mut writer).await;
+        let result = write_filing_day(
+            DAY,
+            day_stores(root),
+            us_gaap_context(),
+            WORKERS,
+            &mut writer,
+        )
+        .await;
         if result.is_err() {
             return (result, Vec::new());
         }
@@ -420,7 +362,7 @@ mod tests {
             InputDocument::new(submissions_key(&cik), Sha256Digest::of(SUBMISSIONS)),
         ];
 
-        let result = read_filing_day_inputs(DAY, stores(root.path()))
+        let result = read_filing_day_inputs(DAY, day_stores(root.path()))
             .await
             .expect("Given a stored day, the read of the inputs should always succeed");
 

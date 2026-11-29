@@ -13,6 +13,7 @@
 //! - [`sample_server`]: Local TCP servers that stop sending, close the connection, or send a gzip
 //!   body.
 //! - [`sample_filing_context`]: A filing context on the registry of the `xbrl` fixture filing.
+//! - [`sample_filing_day`]: One stored filed date in filesystem raw stores, and their readers.
 //! - [`sample_raw_store`]: [`store_raw_file`](sample_raw_store::store_raw_file), which stores a
 //!   file in a raw store under a temp root.
 //! - [`sample_source_document`]: The raw documents of one sample Notes file and one sample
@@ -36,6 +37,8 @@ pub mod sample_source_document;
 // not turn on the `test-fixtures` feature of `xbrl` that it reads.
 #[cfg(test)]
 pub mod sample_filing_context;
+#[cfg(test)]
+pub mod sample_filing_day;
 #[cfg(test)]
 pub mod sample_raw_store;
 
