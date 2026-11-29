@@ -1,7 +1,7 @@
 //! # Fixtures
 //!
-//! Provides the filing, the entity, the value keys, the standardized fact, and the rows of
-//! `standardized_facts` and `findings` that the tests of the row types and of the compare build on.
+//! Provides the filing, entity, value keys, standardized fact, and rows that the tests of the
+//! series row types and the compare share.
 
 use std::str::FromStr;
 

@@ -445,16 +445,15 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
-
     use xbrl::core::elements::IncomeStatementConcept;
     use xbrl::core::fact::{Decimals, Dimensions};
+    use xbrl::core::invalid_value::InvalidValueReason;
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
     use crate::datasets::fixtures::{PARSE, entity, filing, full_key, sparse_key};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
-    use xbrl::core::invalid_value::InvalidValueReason;
 
     /// A candidate of revenue for the fiscal year that ends on 2026-09-26.
     fn candidate(value: CandidateValue) -> Candidate {

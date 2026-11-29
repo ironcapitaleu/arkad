@@ -86,7 +86,6 @@ mod tests {
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::IncomeStatementConcept;
     use xbrl::core::fact::{Dimensions, FactKey};
-
     use xbrl::core::invalid_value::{InvalidValue, InvalidValueReason};
     use xbrl::core::unit::Unit;
 
