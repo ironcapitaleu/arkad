@@ -58,9 +58,9 @@ pub struct FilingDayEnd {
 /// or a SHA-256 that differs from the metadata. Returns
 /// [`FilingDayReaderError::MissingDailyIndex`] if the store holds no daily index for the date,
 /// [`FilingDayReaderError::InvalidDailyIndex`] if the daily index does not parse,
-/// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file does not parse as a JSON
-/// object or array with at most one `sic` field, and [`FilingDayReaderError::ClosedChannel`] if
-/// the receiver of `sender` is gone.
+/// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file is not a JSON object with
+/// at most one `sic` field, or a JSON array with at most one element. Returns
+/// [`FilingDayReaderError::ClosedChannel`] if the receiver of `sender` is gone.
 pub async fn read_filing_day<D, I, S>(
     date: Date,
     daily_indexes: &D,
