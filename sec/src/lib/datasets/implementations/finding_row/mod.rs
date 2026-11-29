@@ -704,7 +704,7 @@ mod tests {
     /// A row with two periods that end on 2026-06-30 with 0 quarters: the instant first, then the
     /// short duration from 2026-06-01. The kind does not matter to the row code.
     fn short_and_instant() -> FindingRow {
-        let mut row = finding(FindingKind::RollUpMismatch, FindingStep::Filing);
+        let mut row = finding_row(FindingKind::RollUpMismatch, FindingStep::Filing);
         row.concepts = vec!["Revenue".to_owned()];
         row.periods = vec![
             FindingPeriod {
