@@ -1,0 +1,50 @@
+//! # Stored Submissions Error
+//!
+//! Provides [`StoredSubmissionsError`], the error of a read of the SIC from a stored `submissions`
+//! document.
+
+use thiserror::Error;
+use xbrl::core::invalid_value::InvalidValue;
+
+/// Enum representing the reason why the SIC of a stored `submissions` document could not be read.
+#[non_exhaustive]
+#[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum StoredSubmissionsError {
+    /// The document is not a JSON object, or its `sic` field is not a string.
+    #[error("[InvalidSubmissionsJson] Failed to parse the submissions JSON, Reason: '{reason}'")]
+    InvalidSubmissionsJson {
+        /// The message of the JSON parser.
+        reason: String,
+    },
+
+    /// The `sic` field breaks a rule of an industry code. This layer adds no fact, so it prints
+    /// the error of the industry code.
+    #[error(transparent)]
+    InvalidIndustryCode(#[from] InvalidValue),
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    #[test]
+    const fn should_implement_auto_traits_for_stored_submissions_error() {
+        implements_auto_traits::<StoredSubmissionsError>();
+    }
+
+    #[test]
+    fn should_display_the_reason_when_the_json_does_not_parse() {
+        let error = StoredSubmissionsError::InvalidSubmissionsJson {
+            reason: "EOF while parsing an object at line 1 column 9".to_owned(),
+        };
+
+        let expected_result = "[InvalidSubmissionsJson] Failed to parse the submissions JSON, Reason: 'EOF while parsing an object at line 1 column 9'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+}
