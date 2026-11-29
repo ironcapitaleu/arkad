@@ -15,8 +15,8 @@ use storage::traits::repository::ListRepository;
 use thiserror::Error;
 
 use crate::implementations::states::extract::store_notes_archive::NOTES_KEY_PREFIX;
-use crate::shared::notes_period::constants::{FILE_NAME_MARKER, FIRST_YEAR};
-use crate::shared::notes_period::{InvalidNotesPeriodReason, NotesPeriod, NotesPeriodError};
+use crate::shared::notes_period::constants::FIRST_YEAR;
+use crate::shared::notes_period::{NotesPeriod, NotesPeriodError};
 
 /// Error indicating that the stored Notes files give no cut-over date.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -124,21 +124,12 @@ fn period_of(key: &DocumentKey) -> Result<NotesPeriod, MissingStoredCutOverDate>
         .file_name()
         .map(|name| name.to_string_lossy())
         .unwrap_or_default();
-    file_name
-        .split_once(FILE_NAME_MARKER)
-        .map_or_else(
-            || {
-                Err(NotesPeriodError::new(
-                    InvalidNotesPeriodReason::InvalidNotesPeriodFormat,
-                    file_name.as_ref(),
-                ))
-            },
-            |(period, _)| NotesPeriod::new(period),
-        )
-        .map_err(|source| MissingStoredCutOverDate::InvalidNotesKey {
+    NotesPeriod::from_file_name(&file_name).map_err(|source| {
+        MissingStoredCutOverDate::InvalidNotesKey {
             key: key.as_path().display().to_string(),
             source,
-        })
+        }
+    })
 }
 
 /// Returns the first quarter from [`FIRST_YEAR`] through the month of `newest` that `stored` does
@@ -181,6 +172,7 @@ mod tests {
     use storage::error::BackendError;
 
     use super::*;
+    use crate::shared::notes_period::InvalidNotesPeriodReason;
     use crate::shared::notes_period::Year;
 
     /// A store that lists its seeded keys under the directory of the filter, sorted by bytes.

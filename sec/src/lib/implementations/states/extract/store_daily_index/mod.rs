@@ -17,6 +17,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use serde::Serialize;
 use state_maschine::prelude::State as SMState;
 use storage::implementations::repository::filesystem::{Document, DocumentKey};
@@ -25,7 +26,6 @@ use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedDocumentWrite;
 use crate::shared::build_info::producer;
 use crate::shared::document_storage::FailedDocumentStorage;
-use crate::shared::index_date::IndexDate;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_repository::RawRepository;
 use crate::shared::raw_source::RawDailyIndex;
@@ -79,10 +79,16 @@ impl<R> StoreDailyIndex<R> {
 }
 
 /// Returns the key `sec/daily-index/form.YYYYMMDD.idx` of the daily index of a date.
-fn daily_index_key(date: IndexDate) -> DocumentKey {
+///
+/// # Panics
+///
+/// Never panics: the file name holds only digits, `form.`, and `.idx`, so the key path is always
+/// valid.
+#[must_use]
+pub fn daily_index_key(date: Date) -> DocumentKey {
     DocumentKey::new(format!(
         "{DAILY_INDEX_KEY_PREFIX}form.{}.idx",
-        date.basic_format()
+        date.strftime("%Y%m%d")
     ))
     .expect("Given a file name of digits without a path separator, the relative key path should always be valid")
 }
@@ -99,7 +105,7 @@ impl<R: RawRepository<RawDailyIndex>> State for StoreDailyIndex<R> {
             self.output = Some(StoreDailyIndexOutput::without_filings());
             return Ok(());
         };
-        let key = daily_index_key(self.input.index_date);
+        let key = daily_index_key(self.input.index_date.date());
         let document = RawDocument::<RawDailyIndex>::from_file(
             key.clone(),
             response,
@@ -211,6 +217,7 @@ mod tests {
     use crate::shared::content_type::ContentType;
     use crate::shared::document_storage::DocumentStorageErrorReason;
     use crate::shared::headers::Headers;
+    use crate::shared::index_date::IndexDate;
     use crate::shared::response::SecResponse as SecResponseTrait;
     use crate::shared::response::implementations::sec_response::{SecResponse, ZipBody};
     use crate::shared::status_code::StatusCode;
@@ -332,7 +339,7 @@ mod tests {
 
         let expected_result = sample_key();
 
-        let result = daily_index_key(date);
+        let result = daily_index_key(date.date());
 
         assert_eq!(result, expected_result);
     }
