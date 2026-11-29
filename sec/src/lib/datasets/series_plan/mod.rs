@@ -249,10 +249,10 @@ mod tests {
     use super::{
         SeriesMode, UnitEntities, delta_entities, plan_id, run_tasks, series_mode, unit_keys,
     };
-    use crate::datasets::CurrentUnits;
     use crate::datasets::fixtures::PARSE;
     use crate::datasets::implementations::UnitKind;
     use crate::datasets::unit_reader::fixtures::{series_unit, time};
+    use crate::datasets::{CurrentUnits, UnitManifestRow};
 
     const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
 
@@ -275,6 +275,17 @@ mod tests {
             unit("c", &["0000000003"]),
             unit("d", &["0000000004"]),
         ]
+    }
+
+    /// Returns the units of one run that counts, with one `series_base` unit of version 1.
+    fn one_base() -> Vec<UnitManifestRow> {
+        vec![series_unit(
+            UnitKind::SeriesBase,
+            "base-t0",
+            1,
+            COMPUTED_AT,
+            1,
+        )]
     }
 
     fn current(units: Vec<(UnitKind, &str)>) -> CurrentUnits {
@@ -332,13 +343,7 @@ mod tests {
 
     #[test]
     fn should_pick_base_when_the_delta_covers_more_than_half_of_the_entities() {
-        let series_units = vec![series_unit(
-            UnitKind::SeriesBase,
-            "base-t0",
-            1,
-            COMPUTED_AT,
-            1,
-        )];
+        let series_units = one_base();
         let now = four_units();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002"), cik("0000000003")]);
         let transform_version = 1;
@@ -352,13 +357,7 @@ mod tests {
 
     #[test]
     fn should_pick_base_when_the_operator_asks_for_a_base() {
-        let series_units = vec![series_unit(
-            UnitKind::SeriesBase,
-            "base-t0",
-            1,
-            COMPUTED_AT,
-            1,
-        )];
+        let series_units = one_base();
         let now = four_units();
         let delta = BTreeSet::new();
         let transform_version = 1;
@@ -372,13 +371,7 @@ mod tests {
 
     #[test]
     fn should_pick_delta_when_the_delta_covers_half_of_the_entities() {
-        let series_units = vec![series_unit(
-            UnitKind::SeriesBase,
-            "base-t0",
-            1,
-            COMPUTED_AT,
-            1,
-        )];
+        let series_units = one_base();
         let now = four_units();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002")]);
         let transform_version = 1;
@@ -415,13 +408,7 @@ mod tests {
 
     #[test]
     fn should_count_each_entity_once_when_it_is_in_many_units() {
-        let series_units = vec![series_unit(
-            UnitKind::SeriesBase,
-            "base-t0",
-            1,
-            COMPUTED_AT,
-            1,
-        )];
+        let series_units = one_base();
         let later_filings = vec![
             unit("e", &["0000000001"]),
             unit("f", &["0000000002"]),
