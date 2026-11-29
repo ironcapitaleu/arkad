@@ -155,6 +155,9 @@ pub enum FailedFilesystemOperationReason {
     },
     /// The key ends in the suffix of a metadata file, so it names the metadata file of another key.
     InvalidKeySuffix,
+    /// The file name of the key is hidden and ends in `.tmp`, so it names a temporary file of a
+    /// write.
+    InvalidKeyName,
     /// An I/O operation failed.
     FailedIo {
         /// The operation that failed.
@@ -206,6 +209,10 @@ impl fmt::Display for FailedFilesystemOperationReason {
             Self::InvalidKeySuffix => write!(
                 f,
                 "Key ends in '{METADATA_SUFFIX}', the suffix of a metadata file"
+            ),
+            Self::InvalidKeyName => write!(
+                f,
+                "Key names a hidden file that ends in '.tmp', the name of a temporary file"
             ),
             Self::FailedIo { operation, kind } => write!(f, "Failed to {operation}, {kind}"),
         }
@@ -488,6 +495,18 @@ mod tests {
         let reason = FailedFilesystemOperationReason::InvalidKeySuffix;
 
         let expected_result = "Key ends in '.meta.json', the suffix of a metadata file";
+
+        let result = reason.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_format_display_as_expected_when_the_key_name_is_invalid() {
+        let reason = FailedFilesystemOperationReason::InvalidKeyName;
+
+        let expected_result =
+            "Key names a hidden file that ends in '.tmp', the name of a temporary file";
 
         let result = reason.to_string();
 
