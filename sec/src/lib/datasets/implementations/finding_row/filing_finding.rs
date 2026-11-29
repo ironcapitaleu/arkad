@@ -88,24 +88,18 @@ mod tests {
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::IncomeStatementConcept;
     use xbrl::core::fact::{Dimensions, FactKey};
-    use xbrl::core::filing::FilingId;
     use xbrl::core::invalid_value::{InvalidValue, InvalidValueReason};
     use xbrl::core::unit::Unit;
 
     use super::*;
+    use crate::datasets::fixtures::{PARSE, filing};
     use crate::datasets::implementations::run_columns::sample_run_columns;
-
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
-
-    fn filing() -> FilingId {
-        FilingId::from_str("sec:0000320193-26-000001").expect(PARSE)
-    }
 
     fn entity() -> EntityId {
         EntityId::new("sec", "320193").expect(PARSE)
     }
 
-    /// The row of the filing of [`filing`] about [`entity`], with no optional column set.
+    /// The row of the filing `0000320193-26-000001` about [`entity`], with no optional column set.
     fn filing_row(kind: FindingKind) -> FindingRow {
         FindingRow {
             kind,
@@ -114,7 +108,7 @@ mod tests {
             periods: Vec::new(),
             subject: None,
             reason: None,
-            filing: Some(filing()),
+            filing: Some(filing("0000320193-26-000001")),
             confirmed_by: None,
             confidence: None,
             step: FindingStep::Filing,
@@ -126,7 +120,7 @@ mod tests {
         Finding::Conflict {
             entity: entity(),
             key: FactKey {
-                filing: filing(),
+                filing: filing("0000320193-26-000001"),
                 concept: ConceptName::new(
                     NamespaceFamily::new("us-gaap").expect(PARSE),
                     "Revenues",
@@ -147,7 +141,7 @@ mod tests {
     #[test]
     fn should_hold_the_family_as_subject_for_an_undeclared_family() {
         let finding = Finding::UndeclaredFamily {
-            filing: filing(),
+            filing: filing("0000320193-26-000001"),
             family: NamespaceFamily::new("xyz/2027").expect(PARSE),
         };
 
@@ -164,7 +158,7 @@ mod tests {
     #[test]
     fn should_hold_the_row_and_the_rule_name_for_an_unmapped_row() {
         let finding = Finding::UnmappedRow {
-            filing: filing(),
+            filing: filing("0000320193-26-000001"),
             row: "num.tsv Revenues us-gaap/2026 2026-09-30 1 USD 0x00000000 0".to_owned(),
             reason: InvalidValue::new(
                 "NumRow",
@@ -232,7 +226,7 @@ mod tests {
     fn should_return_none_for_a_finding_of_the_series_step() {
         let finding = Finding::MissingRequired {
             entity: entity(),
-            filing: filing(),
+            filing: filing("0000320193-26-000001"),
             concept: IncomeStatementConcept::Revenue.element(),
             period_end: date(2026, 9, 26),
             reason: None,
