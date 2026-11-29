@@ -779,7 +779,7 @@ mod tests {
         ]);
 
         // Only `net-income-attribution` derives. `net-change-in-cash` counts the children of the
-        // missing operating cash flow, and share-based compensation has two starts.
+        // unknown operating cash flow, and share-based compensation has two starts.
         let expected_result = vec![derived(
             IncomeStatementConcept::NetIncomeAttributableToParent.element(),
             147,
