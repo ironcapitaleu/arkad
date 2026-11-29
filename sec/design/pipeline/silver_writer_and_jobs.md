@@ -92,7 +92,7 @@ flowchart TB
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
-| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity` |
+| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity`, and `plan_series`, the plan step |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -358,7 +358,10 @@ The series step is a super-state per set of buckets, run once per task:
 
 ### The Series Plan
 
-The plan step of a series run takes the lease `series`, reads `unit_manifests`, and writes the plan:
+The plan step of a series run, `sec::jobs::series::plan_series`, reads the clock once. The time
+is the plan ID, the `computed_at` of the run, and the start of the lease. The step reads
+`unit_manifests` and the plan of the latest run that counts, takes the lease `series`, and writes
+the plan. It takes the lease after the reads, because the expiry depends on `run_tasks`. The plan:
 
 | Field | Meaning |
 | ----- | ------- |

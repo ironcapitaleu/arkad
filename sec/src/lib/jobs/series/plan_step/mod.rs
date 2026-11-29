@@ -1,0 +1,463 @@
+//! # Plan Step
+//!
+//! Provides [`plan_series`], the plan step of the series job. It reads the current units, decides
+//! the mode, the entities, and the tasks of the run, takes the lease, and writes the
+//! [`SeriesPlan`].
+//!
+//! ## Modules
+//!
+//! - [`plan_step_error`]: The [`SeriesPlanStepError`] of the step.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use jiff::Timestamp;
+use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
+use storage::implementations::repository::write_once::Blob;
+use storage::{
+    JobKind, LeaseGeneration, LeaseRepository, ListRepository, ReadRepository, WriteRepository,
+};
+use xbrl::core::filing::EntityId;
+
+use crate::datasets::implementations::UnitFile;
+use crate::datasets::series_plan::{
+    SeriesMode, UnitEntities, delta_entities, run_tasks, series_mode, unit_keys,
+};
+use crate::datasets::{
+    ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
+    UnitManifestRow, current_units, read_entities, series_units,
+};
+use crate::jobs::plan::{LeaseTerms, PlanId, read_plan, write_plan};
+use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
+use crate::shared::transform_version::TRANSFORM_VERSION;
+
+pub mod plan_step_error;
+
+pub use plan_step_error::SeriesPlanStepError;
+
+/// A plan that [`plan_series`] wrote, and the lease it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenSeriesPlan {
+    /// The generation of the lease, which the workflow needs to delete the lease.
+    pub generation: LeaseGeneration,
+    /// The written plan.
+    pub plan: SeriesPlan,
+}
+
+/// The entities of each unit that the step read, by the paths of the files of the unit.
+type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
+
+/// Writes the plan of one run of the series job `kind`.
+///
+/// `data` holds the datasets and their `unit_manifests`. `control` holds the plans, and `leases`
+/// the lease of `kind`. The step runs in this order:
+///
+/// 1. It reads the system clock once. The time is the plan ID, the `computed_at` of the run, and
+///    the start of the lease.
+/// 2. It reads the current `candidates` and `filings` units of both sources, and the units of the
+///    series runs that count.
+/// 3. "Then" is the `candidates` units in the `inputs` of the plan of the latest run that counts.
+///    The plan ID of that plan is the `computed_at` of the run.
+/// 4. It reads the entities of each `candidates` unit of "now" and "then". A unit in both is read
+///    once.
+/// 5. It decides the mode, the entities, the task count, and the unit keys through
+///    [`series_plan`](crate::datasets::series_plan). `operator_asks_for_base` forces a base run.
+/// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give, and then
+///    writes the plan.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`SeriesPlanStepError::FailedUnitRead`] if the step does not read the `unit_manifests` rows,
+///   or the entities of a unit.
+/// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
+///   latest run that counts, or to write the new plan. After a failed write, the lease stays held
+///   until it expires.
+/// - [`SeriesPlanStepError::MissingCountedPlan`] if the control store holds no plan of the latest
+///   run that counts.
+/// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
+/// - [`SeriesPlanStepError::FailedLeaseAcquisition`] if another plan holds the lease, or the lease
+///   repository fails. The step then writes no plan.
+pub async fn plan_series<C, D, L>(
+    control: &C,
+    data: &D,
+    leases: &L,
+    kind: &JobKind,
+    terms: LeaseTerms,
+    operator_asks_for_base: bool,
+) -> Result<WrittenSeriesPlan, SeriesPlanStepError>
+where
+    C: ReadRepository<Key = DocumentKey, Record = Blob> + WriteRepository<Record = Blob>,
+    D: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+    L: LeaseRepository,
+{
+    let plan_id = PlanId::at(Timestamp::now());
+    let computed_at = plan_id.planned_at();
+    let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
+    let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
+    let counted = counted_series_units(data).await?;
+    let then_inputs = then_candidates(control, kind, &counted).await?;
+
+    let mut read = EntitiesByFiles::new();
+    let now_files: Vec<&[UnitFile]> = candidates.iter().map(|unit| &unit.files[..]).collect();
+    let then_files: Vec<&[UnitFile]> = then_inputs.iter().map(|unit| &unit.files[..]).collect();
+    let now = unit_entities(data, &now_files, &mut read).await?;
+    let then = unit_entities(data, &then_files, &mut read).await?;
+
+    let delta = delta_entities(&now, &then);
+    let mode = series_mode(
+        &counted,
+        TRANSFORM_VERSION,
+        &delta,
+        &now,
+        operator_asks_for_base,
+    );
+    let entities: BTreeSet<&EntityId> = match mode {
+        SeriesMode::Base => now.iter().flat_map(|unit| &unit.entities).collect(),
+        SeriesMode::Delta => delta.iter().collect(),
+    };
+    let run_tasks = run_tasks(mode, entities.len());
+    let unit_keys = unit_keys(
+        mode,
+        &current_series_units(data).await?,
+        computed_at,
+        run_tasks,
+    );
+    let plan = SeriesPlan {
+        plan_id,
+        computed_at,
+        mode,
+        run_tasks,
+        unit_keys,
+        transform_version: TRANSFORM_VERSION,
+        inputs: candidates
+            .iter()
+            .chain(&filings)
+            .chain(&counted)
+            .map(InputUnit::from)
+            .collect(),
+        entities: entities.into_iter().map(PlannedEntity::from).collect(),
+    };
+
+    let expires_at = terms
+        .expires_at(computed_at, usize::from(run_tasks))
+        .map_err(SeriesPlanStepError::InvalidLeaseTerms)?;
+    let generation = leases
+        .acquire(kind, &plan_id.to_string(), expires_at)
+        .await
+        .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
+    write_plan(control, kind, plan_id, &plan)
+        .await
+        .map_err(SeriesPlanStepError::FailedPlanStorage)?;
+    Ok(WrittenSeriesPlan { generation, plan })
+}
+
+/// Returns the current units of the dataset, of the source Notes and then of the source instance.
+async fn current_of_both_sources<D>(
+    data: &D,
+    dataset: &str,
+) -> Result<Vec<UnitManifestRow>, SeriesPlanStepError>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let mut units = Vec::new();
+    for source in [SourceKind::Notes, SourceKind::Instance] {
+        let current = current_units(data, dataset, Some(source))
+            .await
+            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        units.extend(current.into_values());
+    }
+    Ok(units)
+}
+
+/// Returns the units of the series runs that count, of `standardized_facts` and then of
+/// `findings`.
+async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, SeriesPlanStepError>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let mut units = Vec::new();
+    for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
+        let counted = series_units(data, dataset)
+            .await
+            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        units.extend(counted);
+    }
+    Ok(units)
+}
+
+/// Returns the current units of `standardized_facts` and `findings`, the units of runs that do not
+/// count included.
+async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, SeriesPlanStepError>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let mut units = CurrentUnits::new();
+    for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
+        let current = current_units(data, dataset, None)
+            .await
+            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        units.extend(current);
+    }
+    Ok(units)
+}
+
+/// Returns the `candidates` units in the `inputs` of the plan of the latest run that counts, or no
+/// unit if no run counts.
+async fn then_candidates<C>(
+    control: &C,
+    kind: &JobKind,
+    counted: &[UnitManifestRow],
+) -> Result<Vec<InputUnit>, SeriesPlanStepError>
+where
+    C: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let Some(latest) = counted.iter().filter_map(|unit| unit.computed_at).max() else {
+        return Ok(Vec::new());
+    };
+    let plan_id = PlanId::at(latest);
+    let plan: SeriesPlan = read_plan(control, kind, plan_id)
+        .await
+        .map_err(SeriesPlanStepError::FailedPlanStorage)?
+        .ok_or(SeriesPlanStepError::MissingCountedPlan { plan_id })?;
+    Ok(plan
+        .inputs
+        .into_iter()
+        .filter(|unit| unit.dataset == CandidateRow::DATASET)
+        .collect())
+}
+
+/// Returns the entities of each unit, in the order of `units`. A unit whose files are in `read`
+/// takes its entities from there. The step reads every other unit and adds it to `read`.
+async fn unit_entities<D>(
+    data: &D,
+    units: &[&[UnitFile]],
+    read: &mut EntitiesByFiles,
+) -> Result<Vec<UnitEntities>, SeriesPlanStepError>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let mut entities = Vec::with_capacity(units.len());
+    for files in units {
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        let unit = if let Some(known) = read.get(&paths) {
+            known.clone()
+        } else {
+            let fresh = read_entities(data, files)
+                .await
+                .map_err(SeriesPlanStepError::FailedUnitRead)?;
+            read.insert(paths.clone(), fresh.clone());
+            fresh
+        };
+        entities.push(UnitEntities {
+            files: paths,
+            entities: unit,
+        });
+    }
+    Ok(entities)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::{NonZeroU32, NonZeroUsize};
+
+    use jiff::SignedDuration;
+    use pretty_assertions::assert_eq;
+    use storage::implementations::repository::lease::FilesystemLeaseRepository;
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::datasets::implementations::UnitKind;
+    use crate::datasets::unit_reader::fixtures::{
+        cik, entity_part, notes_unit, series_unit, stored_part, time, write_units,
+    };
+    use crate::jobs::plan::latest_plan_id;
+
+    /// The `computed_at` of the series run that counts in the tests.
+    const COUNTED_AT: &str = "2026-11-02T00:00:00Z";
+
+    struct Stores {
+        _control_root: TempDir,
+        _data_root: TempDir,
+        control: WriteOnceFilesystemRepository,
+        data: WriteOnceFilesystemRepository,
+        leases: FilesystemLeaseRepository,
+    }
+
+    fn stores() -> Stores {
+        let control_root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let data_root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        Stores {
+            control: WriteOnceFilesystemRepository::new(control_root.path()),
+            data: WriteOnceFilesystemRepository::new(data_root.path()),
+            leases: FilesystemLeaseRepository::new(control_root.path()),
+            _control_root: control_root,
+            _data_root: data_root,
+        }
+    }
+
+    fn series() -> JobKind {
+        JobKind::new("series")
+            .expect("Given a valid hardcoded job kind, the creation should always succeed")
+    }
+
+    fn terms() -> LeaseTerms {
+        LeaseTerms {
+            parallel_tasks: NonZeroUsize::new(64).expect("Given 64, the value is not zero"),
+            task_timeout: SignedDuration::from_hours(1),
+            attempts_per_task: NonZeroU32::new(2).expect("Given two, the value is not zero"),
+        }
+    }
+
+    /// Writes a `candidates` unit of the source Notes with one part that holds the entities of
+    /// `ids`, and returns its row. Each call needs its own `execution`.
+    async fn write_candidates(
+        data: &WriteOnceFilesystemRepository,
+        unit_key: &str,
+        execution: u128,
+        ids: &[&str],
+    ) -> UnitManifestRow {
+        let path = format!("candidates/{unit_key}/part-0.parquet");
+        let unit = UnitManifestRow {
+            dataset: CandidateRow::DATASET.to_owned(),
+            files: vec![stored_part(data, &path, entity_part(ids)).await],
+            ..notes_unit(unit_key, execution)
+        };
+        write_units(data, 0, 0, vec![unit.clone()], "2026-11-01T00:00:00Z").await;
+        unit
+    }
+
+    /// Writes a `series_base` run of one task that counts, at [`COUNTED_AT`].
+    async fn write_counted_run(data: &WriteOnceFilesystemRepository) {
+        let unit = UnitManifestRow {
+            dataset: StandardizedFactRow::DATASET.to_owned(),
+            transform_version: TRANSFORM_VERSION,
+            ..series_unit(UnitKind::SeriesBase, "base-t0", 90, COUNTED_AT, 1)
+        };
+        write_units(data, 0, 0, vec![unit], "2026-11-02T01:00:00Z").await;
+    }
+
+    /// Writes the plan of the run of [`write_counted_run`], whose inputs are `candidates`.
+    async fn write_counted_plan(
+        control: &WriteOnceFilesystemRepository,
+        candidates: &[UnitManifestRow],
+    ) {
+        let plan_id = PlanId::at(time(COUNTED_AT));
+        let plan = SeriesPlan {
+            plan_id,
+            computed_at: time(COUNTED_AT),
+            mode: SeriesMode::Base,
+            run_tasks: 1,
+            unit_keys: vec!["base-t0".to_owned()],
+            transform_version: TRANSFORM_VERSION,
+            inputs: candidates.iter().map(InputUnit::from).collect(),
+            entities: Vec::new(),
+        };
+        write_plan(control, &series(), plan_id, &plan)
+            .await
+            .expect("Given an empty control store, the write of the plan should always succeed");
+    }
+
+    async fn run(stores: &Stores) -> Result<WrittenSeriesPlan, SeriesPlanStepError> {
+        plan_series(
+            &stores.control,
+            &stores.data,
+            &stores.leases,
+            &series(),
+            terms(),
+            false,
+        )
+        .await
+    }
+
+    async fn planned(stores: &Stores) -> SeriesPlan {
+        run(stores)
+            .await
+            .expect("Given a free lease and readable stores, the step should always succeed")
+            .plan
+    }
+
+    #[tokio::test]
+    async fn should_store_a_base_plan_when_the_stores_are_empty() {
+        let stores = stores();
+        let plan_id = planned(&stores).await.plan_id;
+
+        let expected_result = Some((SeriesMode::Base, 64, Vec::new(), Vec::new()));
+
+        let result = read_plan::<_, SeriesPlan>(&stores.control, &series(), plan_id)
+            .await
+            .expect("Given a plan the step wrote, the read should always succeed")
+            .map(|plan| (plan.mode, plan.run_tasks, plan.inputs, plan.entities));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_plan_the_entities_of_a_new_unit_when_a_run_counts() {
+        let stores = stores();
+        let known = write_candidates(&stores.data, "2024q1", 1, &["0000000001"]).await;
+        write_counted_run(&stores.data).await;
+        write_counted_plan(&stores.control, &[known]).await;
+        write_candidates(&stores.data, "2024q2", 2, &["0000000002"]).await;
+
+        let expected_result = (
+            SeriesMode::Delta,
+            vec![PlannedEntity::from(&cik("0000000002"))],
+        );
+
+        let plan = planned(&stores).await;
+        let result = (plan.mode, plan.entities);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_counted_plan_when_a_run_counts_without_a_plan() {
+        let stores = stores();
+        write_counted_run(&stores.data).await;
+
+        let expected_result = Err(SeriesPlanStepError::MissingCountedPlan {
+            plan_id: PlanId::at(time(COUNTED_AT)),
+        });
+
+        let result = run(&stores).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_plan_by_its_computed_at() {
+        let stores = stores();
+        let plan = planned(&stores).await;
+
+        let expected_result = plan.computed_at;
+
+        let result = plan.plan_id.planned_at();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_no_plan_when_another_plan_holds_the_lease() {
+        let stores = stores();
+        let held_until = Timestamp::now() + SignedDuration::from_hours(1);
+        stores
+            .leases
+            .acquire(&series(), "2026-11-29T080000.000Z", held_until)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
+        let _ = run(&stores).await;
+
+        let expected_result = Ok(None);
+
+        let result = latest_plan_id(&stores.control, &series()).await;
+
+        assert_eq!(result, expected_result);
+    }
+}

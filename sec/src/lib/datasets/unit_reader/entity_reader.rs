@@ -91,75 +91,13 @@ fn text_column<'b>(batch: &'b RecordBatch, column: &str) -> Result<&'b StringArr
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
-    use arrow::datatypes::{DataType, Field, Schema};
-    use parquet::arrow::ArrowWriter;
     use pretty_assertions::assert_eq;
-    use storage::WriteRepository;
-    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::shared::Crc32c;
 
     use super::*;
-    use crate::datasets::unit_reader::fixtures::{part_without_buckets, store};
-
-    const CIK: &str = "http://www.sec.gov/CIK";
-
-    fn cik(id: &str) -> EntityId {
-        EntityId::new(CIK, id).expect(
-            "Given a hardcoded scheme and ID, the creation of an entity ID should always succeed",
-        )
-    }
-
-    /// Returns a Parquet file with the columns `entity_scheme`, `entity_id`, and `concept`, one
-    /// row per ID.
-    fn entity_part(ids: &[&str]) -> Bytes {
-        let schema = Arc::new(Schema::new(vec![
-            Field::new(ENTITY_SCHEME, DataType::Utf8, false),
-            Field::new(ENTITY_ID, DataType::Utf8, false),
-            Field::new("concept", DataType::Utf8, false),
-        ]));
-        let batch = RecordBatch::try_new(
-            schema.clone(),
-            vec![
-                Arc::new(StringArray::from(vec![CIK; ids.len()])),
-                Arc::new(StringArray::from(ids.to_vec())),
-                Arc::new(StringArray::from(vec!["Revenues"; ids.len()])),
-            ],
-        )
-        .expect("Given one array per field of the schema, the batch should always build");
-        let mut writer = ArrowWriter::try_new(Vec::new(), schema, None)
-            .expect("Given a schema, the writer should always build");
-        writer
-            .write(&batch)
-            .expect("Given a batch of the schema, the write should always succeed");
-        Bytes::from(
-            writer
-                .into_inner()
-                .expect("Given a written batch, the file should always close"),
-        )
-    }
-
-    /// Stores the bytes at the path, and returns the entry of the part.
-    async fn stored_part(
-        store: &WriteOnceFilesystemRepository,
-        path: &str,
-        bytes: Bytes,
-    ) -> UnitFile {
-        let file = UnitFile {
-            path: path.to_owned(),
-            bytes: bytes.len() as u64,
-            crc32c: Crc32c::of(&bytes),
-            row_count: 0,
-        };
-        let key = DocumentKey::new(path)
-            .expect("Given a hardcoded valid relative path, the key should always build");
-        store
-            .persist(Blob::new(key, bytes))
-            .await
-            .expect("Given a new path in an empty store, the write should always succeed");
-        file
-    }
+    use crate::datasets::unit_reader::fixtures::{
+        cik, entity_part, part_without_buckets, store, stored_part,
+    };
 
     #[tokio::test]
     async fn should_return_each_entity_once_when_two_parts_share_an_entity() {
