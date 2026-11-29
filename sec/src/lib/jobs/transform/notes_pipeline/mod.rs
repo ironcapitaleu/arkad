@@ -8,20 +8,19 @@
 //! - [`notes_pipeline_error`]: The [`NotesPipelineError`] of the threads.
 
 use std::num::NonZeroUsize;
-use std::panic;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::thread;
 
 use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
 use storage::implementations::repository::write_once::Blob;
 use storage::{ListRepository, ReadRepository, WriteRepository};
-use tokio::runtime::Builder;
 use tokio::sync::mpsc::{self, Sender};
 
 use crate::datasets::implementations::TableRows;
 use crate::datasets::{SourceRows, TransformUnitWriter};
-use crate::implementations::filing_machine::{FilingOutcome, run_filing};
+use crate::jobs::transform::filing_workers::{
+    WriteFailure, WriterMessage, join_threads, spawn_workers, write_outcomes,
+};
 use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_input::FilingInput;
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
@@ -34,22 +33,15 @@ pub mod notes_pipeline_error;
 
 pub use notes_pipeline_error::NotesPipelineError;
 
-/// One message of the channel from the filing workers and the reader to the writer.
-enum WriterMessage {
-    /// The outcome of the filing machine for one filing.
-    Filing(FilingOutcome),
-    /// The reader stopped at a row out of order. The writer drops the unit.
-    Restart(OutOfOrderRow),
-}
-
 /// Hands every selected filing of `archive` to `writer`, and returns the `source_rows` of the unit.
 ///
 /// The function runs these threads:
 ///
 /// 1. One reader thread reads the [`NotesMaps`] and runs [`stream_filings`], which reads `num.tsv` and `txt.tsv` on a thread
 ///    each, and sends one [`SplitFiling`] per filing to a channel of 2 × `workers`.
-/// 2. `workers` filing workers each take one filing at a time, run [`run_filing`] on it, and send
-///    the outcome to the writer, on a channel of 2 × `workers`.
+/// 2. `workers` filing workers each take one filing at a time, run
+///    [`run_filing`](crate::implementations::filing_machine::run_filing) on it, and send the
+///    outcome to the writer, on a channel of 2 × `workers`.
 /// 3. The writer, on the calling task, pushes the rows of each filing to `writer`.
 ///
 /// The reader thread returns the [`StreamEnd`]. Once the channel to the writer closes, the function
@@ -90,49 +82,26 @@ where
     let restart_sender = writer_sender.clone();
     let reader =
         thread::spawn(move || read_filings(&archive, &source, &filing_sender, &restart_sender));
-    let filing_receiver = Arc::new(Mutex::new(filing_receiver));
-    let filing_workers: Vec<JoinHandle<()>> = (0..workers.get())
-        .map(|_| {
-            let receiver = Arc::clone(&filing_receiver);
-            let sender = writer_sender.clone();
-            thread::spawn(move || run_worker(&receiver, &sender, context))
-        })
-        .collect();
-    // Only the workers hold the channels now, so the channels close when the workers end.
-    drop(filing_receiver);
+    let filing_workers = spawn_workers(
+        filing_receiver,
+        &writer_sender,
+        context,
+        workers,
+        |filing: SplitFiling| FilingInput::Notes(filing.input),
+    );
     drop(writer_sender);
-    let mut failure = None;
-    while let Some(message) = writer_receiver.recv().await {
-        failure = match message {
-            WriterMessage::Filing(FilingOutcome::Written(rows)) => writer
-                .push_filing(*rows)
-                .await
-                .err()
-                .map(NotesPipelineError::FailedUnitWrite),
-            WriterMessage::Filing(FilingOutcome::Rejected(rejected)) => {
-                Some(NotesPipelineError::RejectedFiling {
-                    filing: rejected.filing,
-                    source: rejected.error,
-                })
-            }
-            WriterMessage::Restart(row) => Some(unexpected_row_order(row)),
-        };
-        if failure.is_some() {
-            break;
-        }
-    }
-    // Once the channel to the writer closes, each worker ends after at most one filing. The reader
-    // ends at its next send, which comes with the next selected filing or at the end of the file.
-    // So the joins run off the executor.
+    let failure = write_outcomes(&mut writer_receiver, writer, |_| {})
+        .await
+        .map(|failure| match failure {
+            WriteFailure::FailedUnitWrite(error) => NotesPipelineError::FailedUnitWrite(error),
+            WriteFailure::RejectedFiling { filing, error } => NotesPipelineError::RejectedFiling {
+                filing,
+                source: error,
+            },
+            WriteFailure::Restart(row) => unexpected_row_order(row),
+        });
     drop(writer_receiver);
-    let end = tokio::task::spawn_blocking(move || {
-        for worker in filing_workers {
-            join(worker);
-        }
-        join(reader)
-    })
-    .await
-    .unwrap_or_else(|error| panic::resume_unwind(error.into_panic()));
+    let end = join_threads(filing_workers, reader).await;
     if let Some(error) = failure {
         return Err(error);
     }
@@ -184,42 +153,6 @@ fn read_filings(
         let _ = restart_sender.blocking_send(WriterMessage::Restart(row.clone()));
     }
     Ok((end, sub_rows))
-}
-
-/// Runs the filing machine on each filing of `receiver`, and sends each outcome to the writer.
-/// Ends when the reader closes its channel, or when the writer is gone.
-fn run_worker(
-    receiver: &Mutex<Receiver<SplitFiling>>,
-    sender: &Sender<WriterMessage>,
-    context: FilingContext,
-) {
-    // The filing machine does no I/O, so the runtime needs no driver.
-    let runtime = Builder::new_current_thread()
-        .build()
-        .expect("Given no I/O or time driver, building a current-thread runtime should succeed");
-    loop {
-        let next = receiver
-            .lock()
-            .expect("Given no worker panics while it holds the lock, the lock should never poison")
-            .recv();
-        let Ok(filing) = next else {
-            return;
-        };
-        let outcome = runtime.block_on(run_filing(FilingInput::Notes(filing.input), &context));
-        if sender
-            .blocking_send(WriterMessage::Filing(outcome))
-            .is_err()
-        {
-            return;
-        }
-    }
-}
-
-/// Joins a thread, and passes its panic on to the caller.
-fn join<T>(handle: JoinHandle<T>) -> T {
-    handle
-        .join()
-        .unwrap_or_else(|payload| panic::resume_unwind(payload))
 }
 
 /// Returns the `source_rows` entry of one table.

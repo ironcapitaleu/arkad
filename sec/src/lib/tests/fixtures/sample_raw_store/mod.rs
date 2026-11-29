@@ -1,7 +1,8 @@
 //! # Sample Raw Store
 //!
 //! Provides [`store_raw_file`] and [`store_raw_file_in_mode`], which store bytes in a raw store
-//! under a temp root, as the extract jobs store a file.
+//! under a temp root, as the extract jobs store a file, and [`store_raw_document`], which stores
+//! bytes of any raw source, such as a JSON `submissions` file.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -9,14 +10,15 @@ use std::path::Path;
 use jiff::Timestamp;
 use storage::WriteRepository;
 use storage::implementations::repository::filesystem::{
-    DocumentKey, FilesystemRepository, IngestionMode, Producer,
+    Document, DocumentKey, DocumentMetadata, FilesystemRepository, IngestionMode, MediaType,
+    Producer,
 };
 use uuid::Uuid;
 
 use crate::shared::content_type::ContentType;
 use crate::shared::headers::Headers;
-use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::RawFileSource;
+use crate::shared::raw_document::{RawDocument, RawDocumentMetadataContext};
+use crate::shared::raw_source::{RawFileSource, RawSource};
 use crate::shared::response::implementations::sec_response::{SecResponse, ZipBody};
 use crate::shared::run_fields::RunFields;
 use crate::shared::status_code::StatusCode;
@@ -86,6 +88,48 @@ pub async fn store_raw_file_in_mode<S: RawFileSource + Send + Sync + 'static>(
             &user_agent,
             run,
         ))
+        .await
+        .expect("Given a writable temporary root, the write should always succeed");
+}
+
+/// Stores `bytes` under `key` as a raw document of any source `S`, such as a JSON source.
+///
+/// The document is produced at the Unix epoch in the ingestion mode `Incremental`, with the
+/// request [`SAMPLE_REQUESTED_URL`].
+///
+/// # Panics
+///
+/// Panics if the store under `root` rejects the write.
+pub async fn store_raw_document<S: RawSource + Send + Sync + 'static>(
+    root: &Path,
+    key: DocumentKey,
+    bytes: &[u8],
+) {
+    let url: Url = SAMPLE_REQUESTED_URL
+        .parse()
+        .expect("A hardcoded valid URL string should always parse");
+    let metadata = DocumentMetadata::builder()
+        .document_type::<RawDocument<S>>()
+        .media_type(MediaType::octet_stream())
+        .content(bytes)
+        .produced_at(Timestamp::UNIX_EPOCH)
+        .run(Uuid::nil(), Producer::new("Sample", "0.1.0", "63c1f59"))
+        .ingestion_mode(IngestionMode::Incremental)
+        .context(RawDocumentMetadataContext {
+            requested_url: url.clone(),
+            final_url: url,
+            http_status: StatusCode::Ok,
+            user_agent: UserAgent::new("arkad contact@example.com")
+                .expect("A hardcoded SEC-format string should always validate"),
+            filing: None,
+        })
+        .build();
+    FilesystemRepository::builder()
+        .writer()
+        .document_type::<RawDocument<S>>()
+        .root(root)
+        .build()
+        .persist(RawDocument::<S>::from_parts(key, bytes.to_vec(), metadata))
         .await
         .expect("Given a writable temporary root, the write should always succeed");
 }
