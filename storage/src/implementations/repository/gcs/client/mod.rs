@@ -386,7 +386,7 @@ mod tests {
         )
     }
 
-    fn check_bytes() -> Bytes {
+    fn crc32c_check_input() -> Bytes {
         Bytes::from_static(b"123456789")
     }
 
@@ -400,7 +400,7 @@ mod tests {
     async fn should_send_if_generation_match_and_the_encoded_name_when_uploading() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=notes%2Fpart-0.parquet&ifGenerationMatch=0 HTTP/1.1";
 
@@ -414,7 +414,7 @@ mod tests {
     async fn should_send_the_crc32c_of_the_bytes_when_uploading() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Some("crc32c=4waSgw==".to_owned());
 
@@ -428,7 +428,7 @@ mod tests {
     async fn should_send_the_bytes_as_the_body_when_uploading() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = b"123456789".to_vec();
 
@@ -442,7 +442,7 @@ mod tests {
     async fn should_send_the_token_of_the_metadata_server_when_uploading() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Some("Bearer fake-token".to_owned());
 
@@ -456,7 +456,7 @@ mod tests {
     async fn should_return_the_generation_when_gcs_created_the_object() {
         let server = server_with(created_answer()).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Ok(UploadOutcome::Created { generation: 1700 });
 
@@ -469,7 +469,7 @@ mod tests {
     async fn should_return_precondition_failed_when_gcs_answers_412() {
         let server = server_with(answer(412, "{}")).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Ok(UploadOutcome::PreconditionFailed);
 
@@ -482,7 +482,7 @@ mod tests {
     async fn should_return_unauthorized_access_when_gcs_answers_403() {
         let server = server_with(answer(403, "denied")).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Err(BackendError::unauthorized_access(
             "GCS answered status 403 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body denied",
@@ -497,7 +497,7 @@ mod tests {
     async fn should_return_failed_operation_when_gcs_answers_400_to_a_damaged_upload() {
         let server = server_with(answer(400, "checksum mismatch")).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Err(BackendError::failed_operation(
             "GCS answered status 400 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body checksum mismatch",
@@ -512,7 +512,7 @@ mod tests {
     async fn should_return_failed_operation_when_the_generation_is_not_a_number() {
         let server = server_with(answer(200, r#"{"generation":"x"}"#)).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let expected_result = Err(BackendError::failed_operation(
             "GCS answered the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket' with 'x', which is not a number",
@@ -527,7 +527,7 @@ mod tests {
     async fn should_return_unreachable_storage_when_the_server_closed_before_the_upload() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
         let client = client_of(&server);
-        let bytes = check_bytes();
+        let bytes = crc32c_check_input();
 
         let result = client.upload(NAME, bytes, 0).await;
 
