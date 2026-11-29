@@ -12,7 +12,7 @@ mod json_log;
 mod storage_root;
 
 use std::env;
-use std::fmt::{self, Display, Formatter};
+use std::fmt::Display;
 use std::fs;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -48,32 +48,6 @@ use constants::{
 use json_log::init_logger;
 use settings::{JobStep, Variables, WorkTask};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
-
-/// The events of a run.
-#[derive(Clone, Copy)]
-enum TransformEvent {
-    StartupFailed,
-    PlanWritten,
-    PlanEmpty,
-    PlanUnacknowledged,
-    PlanFailed,
-    TaskFinished,
-    TaskFailed,
-}
-
-impl Display for TransformEvent {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::StartupFailed => "transform_startup_failed",
-            Self::PlanWritten => "transform_plan_written",
-            Self::PlanEmpty => "transform_plan_empty",
-            Self::PlanUnacknowledged => "transform_plan_unacknowledged",
-            Self::PlanFailed => "transform_plan_failed",
-            Self::TaskFinished => "transform_task_finished",
-            Self::TaskFailed => "transform_task_failed",
-        })
-    }
-}
 
 /// The roots of the three stores of a run.
 struct Roots {
@@ -140,7 +114,7 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
     match plan_transform(&source, &leases, &store, kind, terms).await {
         Ok(Some(written)) => {
             tracing::info!(
-                event = %TransformEvent::PlanWritten,
+                event = "transform_plan_written",
                 message = "Wrote the plan",
                 context = %plan_context(context, &written),
             );
@@ -148,7 +122,7 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
         }
         Ok(None) => {
             tracing::info!(
-                event = %TransformEvent::PlanEmpty,
+                event = "transform_plan_empty",
                 message = "The run has no unit, so the step wrote no plan and took no lease",
                 context = %context,
             );
@@ -156,7 +130,7 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
         }
         Err(PlanStepError::FailedAcknowledgement { written, source }) => {
             tracing::warn!(
-                event = %TransformEvent::PlanUnacknowledged,
+                event = "transform_plan_unacknowledged",
                 message = %source,
                 context = %plan_context(context, &written),
             );
@@ -164,7 +138,7 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
         }
         Err(error) => {
             tracing::error!(
-                event = %TransformEvent::PlanFailed,
+                event = "transform_plan_failed",
                 message = %error,
                 context = %context,
             );
@@ -229,7 +203,7 @@ async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid)
                 TaskOutcome::AlreadyRecorded => "An earlier attempt recorded the unit",
             };
             tracing::info!(
-                event = %TransformEvent::TaskFinished,
+                event = "transform_task_finished",
                 message = %message,
                 context = %context,
             );
@@ -237,7 +211,7 @@ async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid)
         }
         Err(error) => {
             tracing::error!(
-                event = %TransformEvent::TaskFailed,
+                event = "transform_task_failed",
                 message = %error,
                 context = %context,
             );
@@ -258,7 +232,7 @@ fn plan_context(mut context: Value, written: &WrittenPlan) -> Value {
 /// Logs a failed start and returns the failure.
 fn startup_failed(message: &dyn Display, context: &Value) -> ExitCode {
     tracing::error!(
-        event = %TransformEvent::StartupFailed,
+        event = "transform_startup_failed",
         message = %message,
         context = %context,
     );
