@@ -7,14 +7,14 @@ use std::num::{NonZeroU32, NonZeroUsize};
 
 use jiff::SignedDuration;
 
-/// The environment variable that names the job: `transform-notes` or `transform-days`.
+/// The environment variable that names the job: `transform-notes` or `transform-daily`.
 pub const JOB_KIND_ENV_VAR: &str = "ARKAD_JOB_KIND";
 
 /// The job kind that writes one unit per Notes file.
 pub const NOTES_JOB_KIND: &str = "transform-notes";
 
 /// The job kind that writes one unit per filed date.
-pub const DAYS_JOB_KIND: &str = "transform-days";
+pub const DAILY_JOB_KIND: &str = "transform-daily";
 
 /// The environment variable that names the step: `plan` or `work`.
 pub const JOB_STEP_ENV_VAR: &str = "ARKAD_JOB_STEP";
@@ -24,7 +24,7 @@ pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 
 /// The environment variable that names the units of the job: `all`, or unset.
 ///
-/// For `transform-days`, `all` takes every filing of every stored daily index, and a run with `all`
+/// For `transform-daily`, `all` takes every filing of every stored daily index, and a run with `all`
 /// writes its units in the ingestion mode `backfill`. Unset takes the filed dates of the window of
 /// `daily_filings`, in the mode `incremental`. Both steps read the variable, so the workflow passes
 /// the same value to both. The Notes listing hands out every stored Notes file,
@@ -56,10 +56,10 @@ pub const DEFAULT_CONTROL_ROOT: &str = "control";
 pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(10).expect("Given the literal ten, the value should never be zero");
 
-/// The number of tasks of the worker step of `transform-days` that run at once.
+/// The number of tasks of the worker step of `transform-daily` that run at once.
 ///
 /// The value is an estimate, not a measurement.
-pub const DAYS_PARALLEL_TASKS: NonZeroUsize =
+pub const DAILY_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 
 /// The time after which Cloud Run stops an attempt of a task.

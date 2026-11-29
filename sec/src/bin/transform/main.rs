@@ -65,7 +65,7 @@ struct Run {
     all_units: bool,
 }
 
-/// Runs the plan step or one task of the worker step of `transform-notes` or `transform-days`, as
+/// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///
 /// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
@@ -127,14 +127,14 @@ fn job_kind(job: TransformJob) -> JobKind {
 
 /// Returns what the plan step of `job` takes from the raw store.
 ///
-/// `transform-notes` takes every stored Notes file. `transform-days` takes every stored filing with
+/// `transform-notes` takes every stored Notes file. `transform-daily` takes every stored filing with
 /// `all_units`, and otherwise the filed dates of the window of `daily_filings`, which ends
 /// yesterday in New York at the time `now`.
 fn listing_of(job: TransformJob, all_units: bool, now: Timestamp) -> Listing {
     match job {
         TransformJob::Notes => Listing::NotesFiles,
-        TransformJob::Days if all_units => Listing::AllFilings,
-        TransformJob::Days => Listing::FilingWindow {
+        TransformJob::Daily if all_units => Listing::AllFilings,
+        TransformJob::Daily => Listing::FilingWindow {
             last_day: previous_day_in_new_york(now),
         },
     }
@@ -224,7 +224,7 @@ async fn work(
             };
             run_work(roots, job, all_units, task, execution_id, &work).await
         }
-        TransformJob::Days => {
+        TransformJob::Daily => {
             let work = FilingDayUnitWork {
                 stores: FilingDayStores {
                     daily_indexes: raw_reader(&roots.raw),
@@ -233,7 +233,7 @@ async fn work(
                 },
                 datasets: &datasets,
                 context,
-                ingestion_mode: days_ingestion_mode(all_units),
+                ingestion_mode: daily_ingestion_mode(all_units),
                 task_index: task.task_index,
                 attempt,
                 workers,
@@ -243,9 +243,9 @@ async fn work(
     }
 }
 
-/// Returns the ingestion mode of the units of `transform-days`: `backfill` with `all_units`, and
+/// Returns the ingestion mode of the units of `transform-daily`: `backfill` with `all_units`, and
 /// `incremental` otherwise.
-const fn days_ingestion_mode(all_units: bool) -> IngestionMode {
+const fn daily_ingestion_mode(all_units: bool) -> IngestionMode {
     if all_units {
         IngestionMode::Backfill
     } else {
@@ -360,20 +360,20 @@ mod tests {
     }
 
     #[test]
-    fn should_list_every_filing_when_the_days_job_takes_all_units() {
+    fn should_list_every_filing_when_the_daily_job_takes_all_units() {
         let now: Timestamp = NOW
             .parse()
             .expect("Given a hardcoded valid timestamp, parsing should always succeed");
 
         let expected_result = Listing::AllFilings;
 
-        let result = listing_of(TransformJob::Days, true, now);
+        let result = listing_of(TransformJob::Daily, true, now);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_end_the_window_yesterday_in_new_york_when_the_days_job_takes_the_window() {
+    fn should_end_the_window_yesterday_in_new_york_when_the_daily_job_takes_the_window() {
         // 03:00 UTC is 22:00 of the day before in New York, so yesterday there is 27 November.
         let now: Timestamp = NOW
             .parse()
@@ -383,29 +383,29 @@ mod tests {
             last_day: jiff::civil::date(2026, 11, 27),
         };
 
-        let result = listing_of(TransformJob::Days, false, now);
+        let result = listing_of(TransformJob::Daily, false, now);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_write_in_the_mode_backfill_when_the_days_job_takes_all_units() {
+    fn should_write_in_the_mode_backfill_when_the_daily_job_takes_all_units() {
         let all_units = true;
 
         let expected_result = IngestionMode::Backfill;
 
-        let result = days_ingestion_mode(all_units);
+        let result = daily_ingestion_mode(all_units);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_write_in_the_mode_incremental_when_the_days_job_takes_the_window() {
+    fn should_write_in_the_mode_incremental_when_the_daily_job_takes_the_window() {
         let all_units = false;
 
         let expected_result = IngestionMode::Incremental;
 
-        let result = days_ingestion_mode(all_units);
+        let result = daily_ingestion_mode(all_units);
 
         assert_eq!(result, expected_result);
     }

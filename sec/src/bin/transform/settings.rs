@@ -9,7 +9,7 @@ use std::fmt::{self, Display, Formatter};
 use sec::jobs::plan::{LeaseTerms, PlanId};
 
 use crate::constants::{
-    ATTEMPTS_PER_TASK, DAYS_JOB_KIND, DAYS_PARALLEL_TASKS, JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR,
+    ATTEMPTS_PER_TASK, DAILY_JOB_KIND, DAILY_PARALLEL_TASKS, JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR,
     NOTES_JOB_KIND, NOTES_PARALLEL_TASKS, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
 };
@@ -19,8 +19,8 @@ use crate::constants::{
 pub enum TransformJob {
     /// `transform-notes`: one unit per Notes file.
     Notes,
-    /// `transform-days`: one unit per filed date.
-    Days,
+    /// `transform-daily`: one unit per filed date.
+    Daily,
 }
 
 impl TransformJob {
@@ -33,7 +33,7 @@ impl TransformJob {
     pub fn from_variables(variables: &Variables) -> Result<Self, SettingError> {
         match required(JOB_KIND_ENV_VAR, variables.job_kind.as_ref())? {
             NOTES_JOB_KIND => Ok(Self::Notes),
-            DAYS_JOB_KIND => Ok(Self::Days),
+            DAILY_JOB_KIND => Ok(Self::Daily),
             value => Err(invalid(JOB_KIND_ENV_VAR, value)),
         }
     }
@@ -42,7 +42,7 @@ impl TransformJob {
     pub const fn kind(self) -> &'static str {
         match self {
             Self::Notes => NOTES_JOB_KIND,
-            Self::Days => DAYS_JOB_KIND,
+            Self::Daily => DAILY_JOB_KIND,
         }
     }
 
@@ -52,7 +52,7 @@ impl TransformJob {
         LeaseTerms {
             parallel_tasks: match self {
                 Self::Notes => NOTES_PARALLEL_TASKS,
-                Self::Days => DAYS_PARALLEL_TASKS,
+                Self::Daily => DAILY_PARALLEL_TASKS,
             },
             task_timeout: TASK_TIMEOUT,
             attempts_per_task: ATTEMPTS_PER_TASK,
@@ -439,10 +439,10 @@ mod tests {
     }
 
     #[test]
-    fn should_return_the_days_job_when_the_job_kind_is_transform_days() {
-        let variables = job_variables(Some("transform-days"));
+    fn should_return_the_daily_job_when_the_job_kind_is_transform_daily() {
+        let variables = job_variables(Some("transform-daily"));
 
-        let expected_result = Ok(TransformJob::Days);
+        let expected_result = Ok(TransformJob::Daily);
 
         let result = TransformJob::from_variables(&variables);
 
@@ -488,8 +488,8 @@ mod tests {
     }
 
     #[test]
-    fn should_run_four_tasks_at_once_for_the_days_job() {
-        let job = TransformJob::Days;
+    fn should_run_four_tasks_at_once_for_the_daily_job() {
+        let job = TransformJob::Daily;
 
         let expected_result = 4;
 
