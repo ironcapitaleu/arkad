@@ -1,7 +1,7 @@
 //! # Repository
 //!
-//! Provides the traits through which code reads and writes records, lists documents, and takes
-//! the lease of a job kind.
+//! Provides the traits through which code reads and writes records, lists documents, takes the
+//! lease of a job kind, and stores API keys.
 //!
 //! [`ReadRepository`] gives a caller [`get`](ReadRepository::get) and nothing else.
 //! [`WriteRepository`] gives it [`persist`](WriteRepository::persist) and nothing else. A caller
@@ -11,9 +11,12 @@
 //! [`list`](ListRepository::list), and no read by key.
 //! [`LeaseRepository`] gives it [`acquire`](LeaseRepository::acquire) and
 //! [`current`](LeaseRepository::current) for the lease of a job kind.
+//! [`ApiKeyRepository`] adds [`list_by_account`](ApiKeyRepository::list_by_account) and
+//! [`revoke`](ApiKeyRepository::revoke) to the read and the write of API keys.
 //!
 //! ## Modules
 //!
+//! - [`api_key_repository`]: [`ApiKeyRepository`] — creates, finds, lists, and revokes API keys.
 //! - [`lease_repository`]: [`LeaseRepository`] — takes and reads the lease of a job kind.
 //! - [`list_repository`]: [`ListRepository`] — lists the documents a store holds.
 //! - [`read_repository`]: [`ReadRepository`] — reads a record by key.
@@ -34,6 +37,7 @@
 //! }
 //! ```
 
+pub mod api_key_repository;
 pub mod lease_repository;
 pub mod list_repository;
 pub mod read_list_repository;
@@ -41,6 +45,7 @@ pub mod read_repository;
 pub mod read_write_repository;
 pub mod write_repository;
 
+pub use api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PER_ACCOUNT};
 pub use lease_repository::LeaseRepository;
 pub use list_repository::ListRepository;
 pub use read_list_repository::ReadListRepository;
