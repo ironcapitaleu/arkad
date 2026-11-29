@@ -583,6 +583,18 @@ unit key from the raw store, runs the threads of
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
+`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
+and reads the day twice ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)):
+
+1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
+   and each `submissions` file of the day. The writer starts with them. If the day skips by
+   rule 2, the work ends without a parse.
+2. `write_filing_day` writes the four units. If its reader finds other inputs than the first read,
+   the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
+
+The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
+each unit is the mode of the job, which the caller gives.
+
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
