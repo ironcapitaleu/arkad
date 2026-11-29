@@ -23,9 +23,9 @@ or a reverse merger. STA-491 asks for a bound that allows these values and still
 In this ADR, a **row** is a Notes `num` row of copy rank 0 (`iprx` 0) that is a duration, in a
 filing of the window below. A **confirmed** row meets the rule of confirmation of the check.
 Another filing reports the same entity, concept, unit, dimensions, and value. The Notes `coreg`
-counts as a dimension, as the legal entity axis. Its value ends on the same month and day, in a
-year at most 3 from the year of the period of report. It hits no signal. The rule does not compare
-the start.
+counts as a dimension, as the legal entity axis. The other value ends on the same month and day,
+in a year at most 3 from the year of the period of report. The other value hits no signal. The
+rule does not compare the start.
 
 The decision binds `core::suspicious_period` and `PeriodSignal`.
 
@@ -40,9 +40,9 @@ The decision binds `core::suspicious_period` and `PeriodSignal`.
 
 Measured on 2026-11-29 over the 24 Notes files `2023q1` to `2025q3` and `2025_10` to `2026_10`,
 filings of 2023-10-01 to 2026-10-30. The window holds 305,793 filings of 10,211 entities, the same
-counts as STA-477. The first filing of an entity is the earliest `filingDate` in `filings.recent`
-of its `CIK…json` and in every `CIK…-submissions-NNN.json` page of the SEC submissions bulk file of
-2026-11-29. The `sub` rows of the 24 files name 10,822 entities, and the bulk file has a first
+counts as STA-477. The first filing of an entity is its earliest `filingDate` in the SEC
+submissions bulk file of 2026-11-29. The program reads `filings.recent` of `CIK…json` and every
+`CIK…-submissions-NNN.json` page. The `sub` rows of the 24 files name 10,822 entities, and the bulk file has a first
 filing for each. 10,211 of them file in the window, and 9,968 have a `num` row in the 24 files. A
 scratch DuckDB program counts each bound. The typo column gives the rows of a random sample
 without dimensions that a reader judged to be typos.
