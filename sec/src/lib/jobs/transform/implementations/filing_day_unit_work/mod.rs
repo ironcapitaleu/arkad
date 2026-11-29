@@ -164,13 +164,22 @@ fn check_inputs(
     after: &[InputDocument],
 ) -> Result<(), FilingDayUnitError> {
     if before == after {
-        Ok(())
-    } else {
-        Err(FilingDayUnitError::UnexpectedInputChange {
-            inputs_before: before.len(),
-            inputs_after: after.len(),
-        })
+        return Ok(());
     }
+    let changed = before
+        .iter()
+        .zip(after)
+        .find(|(first, second)| first != second)
+        .map(|(first, _)| first)
+        .or_else(|| before.get(after.len()))
+        .or_else(|| after.get(before.len()));
+    Err(FilingDayUnitError::UnexpectedInputChange {
+        inputs_before: before.len(),
+        inputs_after: after.len(),
+        key: changed.map_or_else(String::new, |input| {
+            input.key().as_path().display().to_string()
+        }),
+    })
 }
 
 #[cfg(test)]
@@ -182,11 +191,19 @@ mod tests {
     use uuid::Uuid;
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use storage::ReadError;
+    use storage::implementations::repository::filesystem::{FilesystemRepository, Read};
+
     use super::*;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
     use crate::shared::filing_documents_ref::instance_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
-    use crate::tests::fixtures::sample_filing_day::{SUBMISSIONS, day_stores, filing, store_day};
+    use crate::tests::fixtures::sample_filing_day::{
+        DAY, DayStores, SUBMISSIONS, day_stores, filing, store_day,
+    };
 
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
@@ -210,6 +227,16 @@ mod tests {
         Roots {
             datasets: WriteOnceFilesystemRepository::new(dataset_root.path()),
             raw,
+            _dataset_root: dataset_root,
+        }
+    }
+
+    /// Returns roots whose raw store holds nothing.
+    fn empty_roots() -> Roots {
+        let dataset_root = temp_dir();
+        Roots {
+            datasets: WriteOnceFilesystemRepository::new(dataset_root.path()),
+            raw: temp_dir(),
             _dataset_root: dataset_root,
         }
     }
@@ -240,6 +267,30 @@ mod tests {
         }
     }
 
+    /// An instance store that serves the instances under `first` for the first `first_reads`
+    /// reads, and the instances under `second` after them.
+    #[derive(Clone)]
+    struct ChangingInstances {
+        first: FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
+        second: FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
+        reads: Arc<AtomicUsize>,
+        first_reads: usize,
+    }
+
+    #[async_trait]
+    impl ReadRepository for ChangingInstances {
+        type Record = RawDocument<RawXbrlInstance>;
+        type Key = DocumentKey;
+
+        async fn get(&self, key: DocumentKey) -> Result<Option<Self::Record>, ReadError> {
+            if self.reads.fetch_add(1, Ordering::SeqCst) < self.first_reads {
+                self.first.get(key).await
+            } else {
+                self.second.get(key).await
+            }
+        }
+    }
+
     fn unit(unit_key: &str) -> PlannedUnit {
         PlannedUnit {
             unit_key: unit_key.to_owned(),
@@ -250,7 +301,7 @@ mod tests {
     #[tokio::test]
     async fn should_write_the_unit_when_the_datasets_hold_no_unit_of_the_day() {
         let roots = roots().await;
-        let unit = unit("2026-10-29");
+        let unit = unit(&DAY.to_string());
 
         let expected_result = Ok(UnitOutcome::Written);
 
@@ -262,7 +313,7 @@ mod tests {
     #[tokio::test]
     async fn should_skip_the_unit_when_the_inputs_of_the_day_did_not_change() {
         let roots = roots().await;
-        let unit = unit("2026-10-29");
+        let unit = unit(&DAY.to_string());
         work(&roots)
             .write_unit(&unit)
             .await
@@ -278,7 +329,7 @@ mod tests {
     #[tokio::test]
     async fn should_write_the_day_again_when_a_late_filing_arrived() {
         let roots = roots().await;
-        let unit = unit("2026-10-29");
+        let unit = unit(&DAY.to_string());
         work(&roots)
             .write_unit(&unit)
             .await
@@ -302,7 +353,7 @@ mod tests {
     #[tokio::test]
     async fn should_name_the_instance_and_the_submissions_file_as_the_inputs_of_the_unit() {
         let roots = roots().await;
-        let unit = unit("2026-10-29");
+        let unit = unit(&DAY.to_string());
         work(&roots)
             .write_unit(&unit)
             .await
@@ -341,7 +392,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_return_invalid_unit_key_when_the_unit_key_names_no_filed_date() {
-        let roots = roots().await;
+        let roots = empty_roots();
         let unit = unit("2025q3");
 
         let expected_result = true;
@@ -351,6 +402,84 @@ mod tests {
             work(&roots).write_unit(&unit).await,
             Err(FilingDayUnitError::InvalidUnitKey { .. })
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_input_change_when_an_instance_changes_between_the_reads() {
+        let roots = roots().await;
+        let changed_root = temp_dir();
+        let changed_instance = format!("{INSTANCE_DOCUMENT}\n");
+        store_day(changed_root.path(), 1, changed_instance.as_bytes()).await;
+        let DayStores {
+            daily_indexes,
+            instances,
+            submissions,
+        } = day_stores(roots.raw.path());
+        let work = FilingDayUnitWork {
+            stores: FilingDayStores {
+                daily_indexes,
+                instances: ChangingInstances {
+                    first: instances,
+                    second: day_stores(changed_root.path()).instances,
+                    reads: Arc::new(AtomicUsize::new(0)),
+                    first_reads: 1,
+                },
+                submissions,
+            },
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+        };
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 2,
+            inputs_after: 2,
+            key: instance_key(&filing(0)).as_path().display().to_string(),
+        });
+
+        let result = work.write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_ingestion_mode_of_the_job_in_the_unit_row() {
+        let roots = roots().await;
+        let work = FilingDayUnitWork {
+            stores: day_stores(roots.raw.path()),
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Backfill,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+        };
+        work.write_unit(&unit(&DAY.to_string()))
+            .await
+            .expect("Given a stored day, the write should always succeed");
+
+        let expected_result = Some(IngestionMode::Backfill);
+
+        let units = current_units(
+            &roots.datasets,
+            AsIsFactRow::DATASET,
+            Some(SourceKind::Instance),
+        )
+        .await
+        .expect("Given a written list file, the read should always succeed");
+        let result = units.into_values().next().map(|unit| unit.ingestion_mode);
 
         assert_eq!(result, expected_result);
     }
@@ -369,6 +498,7 @@ mod tests {
         let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
             inputs_before: 1,
             inputs_after: 2,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
         });
 
         let result = check_inputs(&before, &after);

@@ -31,13 +31,15 @@ pub enum FilingDayUnitError {
     /// The stored documents of the day changed between the pass that read the inputs and the pass
     /// that wrote the unit, so the `input_digest` of the unit names other inputs.
     #[error(
-        "[UnexpectedInputChange] The inputs of the day changed between the two reads, from {inputs_before} to {inputs_after} documents"
+        "[UnexpectedInputChange] The inputs of the day changed between the two reads, from {inputs_before} to {inputs_after} documents, First changed key: '{key}'"
     )]
     UnexpectedInputChange {
         /// The number of inputs of the first read.
         inputs_before: usize,
         /// The number of inputs of the second read.
         inputs_after: usize,
+        /// The key of the first input that differs between the two reads.
+        key: String,
     },
 
     /// The writer does not start, finish, or record the units.
