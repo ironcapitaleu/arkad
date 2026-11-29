@@ -4,10 +4,12 @@
 //! the period of report of a filing as a [`Finding::MissingRequired`]. The check never removes or
 //! derives a value.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 
 use super::candidate::Candidate;
-use super::chronology::{ANNUAL_FORMS, QUARTERLY_FORMS, is_form};
+use super::chronology::{ANNUAL_FORMS, QUARTERLY_FORMS, is_form, takes_short_duration};
 use super::dedup::Series;
 use super::elements::CanonicalElementKind;
 use super::fact::Dimensions;
@@ -22,14 +24,16 @@ use super::standardized::StandardizedFact;
 /// The check reads only values without dimensions. It covers each filing that is an annual or a
 /// quarterly report, is no amendment, and has a period of report. A value of the series or of
 /// `added` fills the period if its entity and concept match and its end lies within 7 days of the
-/// period of report. A value of any length fills it, as in the gap check of
-/// [`check_chronology`](super::chronology::check_chronology). `added` holds the facts that later
+/// period of report. A short duration, one of 0 quarters, fills only the period of report of a
+/// `10-KT` within 45 days of the previous fiscal year end. A value of any other length fills it, as
+/// in the gap check of [`check_chronology`](super::chronology::check_chronology). `added` holds the facts that later
 /// rules give for the series, such as the values of Tier 3.
 ///
 /// The finding has a reason only if a rule can tell it:
 ///
 /// - [`MissingReason::Conflict`] if a blocked series key of the concept ends within 7 days of the
-///   period of report.
+///   period of report. A blocked key of a short duration counts only where a short duration fills
+///   the period.
 /// - Otherwise [`MissingReason::Untagged`] if `candidates` holds no candidate of the filing for the
 ///   concept, for any period.
 ///
@@ -42,11 +46,16 @@ pub fn check_required(
     filings: &[Filing],
     required: &[CanonicalElementKind],
 ) -> Vec<Finding> {
+    let mut by_entity: BTreeMap<&EntityId, Vec<&Filing>> = BTreeMap::new();
+    for filing in filings {
+        by_entity.entry(&filing.entity).or_default().push(filing);
+    }
     let mut findings = Vec::new();
     for filing in filings.iter().filter(|filing| is_checked(filing)) {
         let Some(period_end) = filing.period_of_report else {
             continue;
         };
+        let takes_short = takes_short_duration(&by_entity[&filing.entity], period_end);
         for &concept in required {
             let slot = Slot {
                 entity: &filing.entity,
@@ -54,20 +63,21 @@ pub fn check_required(
                 period_end,
             };
             let filled = series.facts.iter().chain(added).any(|fact| {
-                slot.holds(
-                    &fact.entity,
-                    fact.concept,
-                    &fact.dimensions,
-                    fact.period.end(),
-                )
+                (takes_short || fact.period.short_start().is_none())
+                    && slot.holds(
+                        &fact.entity,
+                        fact.concept,
+                        &fact.dimensions,
+                        fact.period.end(),
+                    )
             });
             if filled {
                 continue;
             }
-            let blocked = series
-                .blocked
-                .iter()
-                .any(|key| slot.holds(&key.entity, key.concept, &key.dimensions, key.period_end));
+            let blocked = series.blocked.iter().any(|key| {
+                (takes_short || key.period_start.is_none())
+                    && slot.holds(&key.entity, key.concept, &key.dimensions, key.period_end)
+            });
             let tagged = candidates.iter().any(|candidate| {
                 candidate.source.filing == filing.id
                     && candidate.concept == concept
@@ -195,6 +205,88 @@ mod tests {
         let required = [IncomeStatementConcept::Revenue.element()];
 
         let expected_result = vec![Some(MissingReason::Conflict)];
+
+        let result = reasons(&check_required(
+            &series,
+            &[],
+            &candidates,
+            &filings,
+            &required,
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the duration from `start` to `end`.
+    fn duration(start: Date, end: Date) -> Period {
+        Period::Duration(
+            Duration::from_dates(start, end)
+                .expect("Given a start before the end, the creation should always succeed"),
+        )
+    }
+
+    /// Returns the period of report of each finding in `findings`.
+    fn periods(findings: &[Finding]) -> Vec<Date> {
+        findings
+            .iter()
+            .filter_map(|finding| match finding {
+                Finding::MissingRequired { period_end, .. } => Some(*period_end),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_report_the_concept_when_only_a_short_duration_ends_at_the_period_of_a_10_q() {
+        let june = standardized(duration(date(2024, 6, 1), date(2024, 6, 29)), "30");
+        let series = Series {
+            facts: vec![june],
+            blocked: Vec::new(),
+        };
+        let filings = vec![filing("10-Q", date(2024, 6, 29), "0928")];
+        let required = [IncomeStatementConcept::Revenue.element()];
+
+        let expected_result = vec![date(2024, 6, 29)];
+
+        let result = periods(&check_required(&series, &[], &[], &filings, &required));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_finding_for_the_10_kt_when_a_short_duration_fills_a_10_kt_within_45_days_of_the_year_end()
+     {
+        let transition = standardized(duration(date(2023, 1, 1), date(2023, 1, 31)), "30");
+        let series = Series {
+            facts: vec![transition],
+            blocked: Vec::new(),
+        };
+        let filings = vec![
+            filing("10-K", date(2022, 12, 31), "1231"),
+            filing("10-KT", date(2023, 1, 31), "0131"),
+        ];
+        let required = [IncomeStatementConcept::Revenue.element()];
+
+        let expected_result = vec![date(2022, 12, 31)];
+
+        let result = periods(&check_required(&series, &[], &[], &filings, &required));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_reason_conflict_when_a_blocked_short_key_ends_at_the_period_of_a_10_q() {
+        let mut june = candidate(&source("2024-06-29-10-Q", date(2024, 7, 29)), "30");
+        june.period = duration(date(2024, 6, 1), date(2024, 6, 29));
+        let series = Series {
+            facts: Vec::new(),
+            blocked: vec![june.series_key()],
+        };
+        let candidates = vec![june];
+        let filings = vec![filing("10-Q", date(2024, 6, 29), "0928")];
+        let required = [IncomeStatementConcept::Revenue.element()];
+
+        let expected_result = vec![None];
 
         let result = reasons(&check_required(
             &series,

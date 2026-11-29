@@ -624,17 +624,23 @@ impl Tree {
 }
 
 /// Returns the concepts of the facts that the statement of `group` counts in it, if two of the
-/// facts have different exact starts. Returns `None` if the facts have at most one exact start.
+/// facts have different exact starts, or if a counted concept has two values with different exact
+/// starts. Returns `None` otherwise.
 ///
-/// `value_of` gives the fact of a concept in one period. The facts are the parent, then each
-/// member in the order of the table. A member with no value counts as the members of the group
-/// that makes it, as in [`Statement::build`].
+/// `facts_of` gives the facts of a concept in one period. The statement counts the first fact of
+/// each concept: the parent, then each member in the order of the table. A member with no value
+/// counts as the members of the group that makes it, as in [`Statement::build`].
 pub(crate) fn mixed_starts<'a>(
     group: Group,
-    value_of: impl Fn(CanonicalElementKind) -> Option<&'a StandardizedFact>,
+    facts_of: impl Fn(CanonicalElementKind) -> Vec<&'a StandardizedFact>,
 ) -> Option<Vec<CanonicalElementKind>> {
+    let value_of = |concept| facts_of(concept).first().copied();
     let counted = Tree::of(StatementKind::of_group(group.name)).counted(group, &value_of);
-    has_two_starts(&counted).then(|| counted.iter().map(|fact| fact.concept).collect())
+    let is_mixed = has_two_starts(&counted)
+        || counted
+            .iter()
+            .any(|fact| has_two_starts(&facts_of(fact.concept)));
+    is_mixed.then(|| counted.iter().map(|fact| fact.concept).collect())
 }
 
 /// Returns `true` if two of `facts` have different exact starts. An instant has no start.

@@ -3,3 +3,36 @@ rustdocflags = ["-D", "warnings"]
 
 [alias]
 test-pipeline-coverage = "test --test pipeline_coverage -- --ignored --nocapture --test-threads=1"
+# Local values for `cargo run -p api`, so a local run needs no variables on the command line. A
+# variable set in the shell wins over these. A deployment sets its own values, and a release binary
+# never reads this file. The plan limits are made up for local use: the real ones live in a secret.
+[env]
+PORT = "8080"
+SUPABASE_URL = "http://127.0.0.1:54321"
+PLAN_LIMITS = '''
+{
+  "login": { "daily_limit": 1000, "minute_limit": 30 },
+  "plans": {
+    "free": {
+      "api_access": true,
+      "api_key": { "daily_limit": 50, "minute_limit": 5, "depth": { "kind": "recent", "fiscal_years": 3 } },
+      "login": { "depth": { "kind": "recent", "fiscal_years": 3 } }
+    },
+    "screener_pro": {
+      "api_access": true,
+      "api_key": { "daily_limit": 50, "minute_limit": 5, "depth": { "kind": "recent", "fiscal_years": 3 } },
+      "login": { "depth": { "kind": "full" } }
+    },
+    "api_developer": {
+      "api_access": true,
+      "api_key": { "daily_limit": 5000, "minute_limit": 30, "depth": { "kind": "full" } },
+      "login": { "depth": { "kind": "recent", "fiscal_years": 3 } }
+    },
+    "api_business": {
+      "api_access": true,
+      "api_key": { "daily_limit": 50000, "minute_limit": 300, "depth": { "kind": "full" } },
+      "login": { "depth": { "kind": "full" } }
+    }
+  }
+}
+'''

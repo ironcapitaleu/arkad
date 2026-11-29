@@ -53,6 +53,16 @@ impl Period {
         }
     }
 
+    /// Returns the exact start of a short duration, one of 0 quarters, or `None` for an instant
+    /// and a duration of 1 quarter or more. The series key holds this start.
+    #[must_use]
+    pub const fn short_start(&self) -> Option<Date> {
+        match self {
+            Self::Duration(duration) if duration.quarters == 0 => Some(duration.start),
+            _ => None,
+        }
+    }
+
     /// Returns the period type: [`PeriodType::Instant`] or [`PeriodType::Duration`].
     #[must_use]
     pub const fn period_type(&self) -> PeriodType {

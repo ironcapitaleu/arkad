@@ -58,6 +58,7 @@ impl Candidate {
             concept: self.concept,
             period_end: self.period.end(),
             quarters: self.period.quarters(),
+            period_start: self.period.short_start(),
             unit: self.unit.clone(),
             dimensions: self.dimensions.clone(),
         }
@@ -83,8 +84,10 @@ pub enum CandidateValue {
 
 /// The key on which `core/dedup/newest-filing@1` matches candidates of different filings.
 ///
-/// The key holds the exact end and the length in quarters, not the exact start, as the value key
-/// does.
+/// The key holds the exact end and the length in quarters, as the value key does. It holds the
+/// exact start only for a short duration, one of 0 quarters. So a short duration never shares a
+/// series with an instant or with a short duration of another start, and a 52-53 week quarter of
+/// two filings stays one series.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct SeriesKey {
     /// The entity.
@@ -95,6 +98,9 @@ pub struct SeriesKey {
     pub period_end: Date,
     /// The length in quarters.
     pub quarters: u16,
+    /// The exact start of a short duration, or `None` for an instant and a duration of 1 quarter
+    /// or more.
+    pub period_start: Option<Date>,
     /// The unit.
     pub unit: Unit,
     /// The axis and member pairs.
@@ -103,7 +109,60 @@ pub struct SeriesKey {
 
 #[cfg(test)]
 mod tests {
+    use pretty_assertions::assert_eq;
+
     use super::*;
+    use crate::core::period::Duration;
+    use crate::tests::fixtures::sample_fact::{candidate, date, source};
+
+    /// Returns the start that the series key of a candidate for `period` holds.
+    fn start_of_series_key(period: Period) -> Option<Date> {
+        let mut candidate = candidate(&source("0000320193-24-000123", date(2024, 11, 1)), "100");
+        candidate.period = period;
+        candidate.series_key().period_start
+    }
+
+    fn duration(start: Date, end: Date) -> Period {
+        Period::Duration(
+            Duration::from_dates(start, end)
+                .expect("Given a start before the end, the creation should always succeed"),
+        )
+    }
+
+    #[test]
+    fn should_hold_the_exact_start_in_the_series_key_when_the_duration_has_0_quarters() {
+        let period = duration(date(2024, 9, 1), date(2024, 9, 28));
+
+        let expected_result = Some(date(2024, 9, 1));
+
+        let result = start_of_series_key(period);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_no_start_in_the_series_key_when_the_duration_has_1_quarter() {
+        let period = duration(date(2024, 6, 30), date(2024, 9, 28));
+
+        let expected_result = None;
+
+        let result = start_of_series_key(period);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_no_start_in_the_series_key_when_the_period_is_an_instant() {
+        let period = Period::Instant {
+            end: date(2024, 9, 28),
+        };
+
+        let expected_result = None;
+
+        let result = start_of_series_key(period);
+
+        assert_eq!(result, expected_result);
+    }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]

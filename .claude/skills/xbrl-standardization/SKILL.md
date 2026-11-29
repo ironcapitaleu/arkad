@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.7
+version: 0.3.8
 ---
 
 # XBRL Standardization
@@ -100,17 +100,18 @@ compute it.
 - `core/dedup/more-precise@1` picks one copy of a fact inside one filing. A rank with another
   exact start than rank 0, such as a 4-month stub next to a quarter, is another fact and gets no
   candidate. If the copies disagree, or a rank with another start lies nearer to a full quarter
-  than rank 0, it reports a `Conflict`. The conflict blocks the candidate of that filing only if tiers 1 and 2
+  than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
-  The newest filing wins, amendments included. A restatement replaces the older value and sets
+  The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
   `restated`.
 - `core::cadence_filter::keep_by_cadence` runs after tiers 1 and 2. A concept with the cadence
   `FiscalYearEnd`, such as a debt maturity bucket, keeps a candidate only at the period of report
   of a filing with the fiscal period `FY`.
 - `core::chronology::check_chronology` checks each series over time. It reports `Gap`, `Overlap`,
-  and `Restatement` findings and never fails. A timeline with the cadence `FiscalYearEnd` expects
+  and `Restatement` findings and never fails. A short duration fills only an expected period of 0
+  quarters. A timeline with the cadence `FiscalYearEnd` expects
   only the fiscal year ends.
 - The rules are in `xbrl/DESIGN.md`, "4) Dedup and Chronology". The fiscal periods and forms they
   read are in the `accounting` skill.

@@ -12,6 +12,7 @@
 //!   format, checksum, and digest.
 //! - [`concept_id`]: The `snake_case` identifier of a canonical concept.
 //! - [`confidence`]: The resolution tier that produced a fact.
+//! - [`depth`]: The [`Depth`](depth::Depth) of data that a plan gives one channel.
 //! - [`exact_decimal`]: An exact decimal number as a string.
 //! - [`fiscal_period`]: The fiscal period of a fact or a filing.
 //! - [`pascal_case`]: The [`PascalCase`](pascal_case::PascalCase) name and its conversion to
@@ -23,6 +24,7 @@ pub mod accession_number;
 pub mod api_key;
 pub mod concept_id;
 pub mod confidence;
+pub mod depth;
 pub mod exact_decimal;
 pub mod fiscal_period;
 pub mod pascal_case;
