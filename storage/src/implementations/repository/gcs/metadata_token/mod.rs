@@ -2,6 +2,22 @@
 //!
 //! Provides [`MetadataToken`], the access token of the default service account, which the
 //! metadata server of Cloud Run gives.
+//!
+//! ## Usage
+//!
+//! ```rust,no_run
+//! use storage::implementations::repository::gcs::{GcsEndpoints, MetadataToken};
+//!
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() {
+//! let token = MetadataToken::new(&GcsEndpoints::google().metadata)
+//!     .expect("Given the metadata URL of Google Cloud, the token URL should always form");
+//! let _access_token = token
+//!     .get()
+//!     .await
+//!     .expect("Given a run on Cloud Run, the metadata server should always give a token");
+//! # }
+//! ```
 
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
@@ -11,7 +27,8 @@ use reqwest::{Client, Url};
 use serde::Deserialize;
 
 use super::constants::{
-    METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE, METADATA_TOKEN_PATH, TOKEN_REFRESH_MARGIN,
+    CONNECT_TIMEOUT, METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE, METADATA_TOKEN_PATH,
+    READ_TIMEOUT, TOKEN_REFRESH_MARGIN,
 };
 use super::error_text;
 use crate::error::BackendError;
@@ -23,7 +40,10 @@ use crate::error::BackendError;
 /// returns the kept token, until fewer than 5 minutes of its lifetime remain. Then the next call
 /// fetches a new token. Two calls at the same time can both fetch. The later fetch replaces the
 /// kept token.
+///
+/// The token requests use no proxy, so a proxy variable of the environment never sees the token.
 pub struct MetadataToken {
+    http: Client,
     url: Url,
     kept: Mutex<Option<KeptToken>>,
 }
@@ -46,14 +66,27 @@ impl MetadataToken {
     ///
     /// # Errors
     ///
-    /// Returns [`BackendError::FailedOperation`] if the base URL and the token path form no URL.
+    /// Returns [`BackendError::FailedOperation`] if the base URL and the token path form no URL,
+    /// or if the HTTP client cannot start.
     pub fn new(metadata_url: &Url) -> Result<Self, BackendError> {
         let url = metadata_url.join(METADATA_TOKEN_PATH).map_err(|error| {
             BackendError::failed_operation(format!(
-                "Failed to form the token URL of metadata server '{metadata_url}', Reason: '{error}'"
+                "Failed to form the token URL of metadata server '{metadata_url}': {error}"
             ))
         })?;
+        let http = Client::builder()
+            .no_proxy()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
+            .build()
+            .map_err(|error| {
+                BackendError::failed_operation(format!(
+                    "Failed to build the HTTP client of the metadata server: {}",
+                    error_text(&error)
+                ))
+            })?;
         Ok(Self {
+            http,
             url,
             kept: Mutex::new(None),
         })
@@ -68,12 +101,12 @@ impl MetadataToken {
     /// - [`BackendError::UnreachableStorage`] if the request to the metadata server fails.
     /// - [`BackendError::UnauthorizedAccess`] if the metadata server answers with a status other
     ///   than 200, or with a body that holds no token.
-    pub async fn get(&self, http: &Client) -> Result<String, BackendError> {
+    pub async fn get(&self) -> Result<String, BackendError> {
         if let Some(value) = self.kept_value(Instant::now()) {
             return Ok(value);
         }
         let fetched_at = Instant::now();
-        let answer = self.fetch(http).await?;
+        let answer = self.fetch().await?;
         let lifetime = Duration::from_secs(answer.expires_in);
         *self.lock() = Some(KeptToken {
             value: answer.access_token.clone(),
@@ -91,22 +124,23 @@ impl MetadataToken {
     }
 
     /// Asks the metadata server for a new token.
-    async fn fetch(&self, http: &Client) -> Result<TokenAnswer, BackendError> {
-        let response = http
+    async fn fetch(&self) -> Result<TokenAnswer, BackendError> {
+        let response = self
+            .http
             .get(self.url.clone())
             .header(METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE)
             .send()
             .await
             .map_err(|error| {
                 BackendError::unreachable_storage(format!(
-                    "Failed to reach the metadata server for an access token, Reason: '{}'",
+                    "Failed to reach the metadata server for an access token: {}",
                     error_text(&error)
                 ))
             })?;
         let status = response.status();
         let body = response.bytes().await.map_err(|error| {
             BackendError::unreachable_storage(format!(
-                "Failed to read the token answer of the metadata server, Reason: '{}'",
+                "Failed to read the token answer of the metadata server: {}",
                 error_text(&error)
             ))
         })?;
@@ -118,7 +152,7 @@ impl MetadataToken {
         }
         serde_json::from_slice(&body).map_err(|error| {
             BackendError::unauthorized_access(format!(
-                "Metadata server answered with no valid token, Reason: '{error}'"
+                "Metadata server answered with no valid token: {error}"
             ))
         })
     }
@@ -136,7 +170,7 @@ impl fmt::Debug for MetadataToken {
         f.debug_struct("MetadataToken")
             .field("url", &self.url.as_str())
             .field("kept", &self.lock().is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -168,7 +202,7 @@ mod tests {
 
         let expected_result = Ok("fake-token".to_owned());
 
-        let result = token.get(&Client::new()).await;
+        let result = token.get().await;
 
         assert_eq!(result, expected_result);
     }
@@ -177,10 +211,10 @@ mod tests {
     async fn should_send_the_metadata_flavor_header_when_fetching_the_token() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
         let token = token_of(&server);
-        let _token = token.get(&Client::new()).await;
 
         let expected_result = Some("Google".to_owned());
 
+        let _token = token.get().await;
         let result = server.requests()[0].header("metadata-flavor");
 
         assert_eq!(result, expected_result);
@@ -190,11 +224,11 @@ mod tests {
     async fn should_ask_the_token_path_when_fetching_the_token() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
         let token = token_of(&server);
-        let _token = token.get(&Client::new()).await;
 
         let expected_result =
             "GET /computeMetadata/v1/instance/service-accounts/default/token HTTP/1.1";
 
+        let _token = token.get().await;
         let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
@@ -204,12 +238,11 @@ mod tests {
     async fn should_fetch_once_when_the_kept_token_has_not_expired() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
         let token = token_of(&server);
-        let http = Client::new();
-        let _first = token.get(&http).await;
-        let _second = token.get(&http).await;
 
         let expected_result = 1;
 
+        let _first = token.get().await;
+        let _second = token.get().await;
         let result = server.requests().len();
 
         assert_eq!(result, expected_result);
@@ -221,13 +254,29 @@ mod tests {
         let server =
             FakeGcsServer::start(vec![answer(200, short_answer), answer(200, short_answer)]).await;
         let token = token_of(&server);
-        let http = Client::new();
-        let _first = token.get(&http).await;
-        let _second = token.get(&http).await;
 
         let expected_result = 2;
 
+        let _first = token.get().await;
+        let _second = token.get().await;
         let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_new_token_when_the_kept_token_expires_within_the_refresh_margin() {
+        let server = FakeGcsServer::start(vec![
+            answer(200, r#"{"access_token":"old-token","expires_in":60}"#),
+            answer(200, r#"{"access_token":"new-token","expires_in":3599}"#),
+        ])
+        .await;
+        let token = token_of(&server);
+
+        let expected_result = Ok("new-token".to_owned());
+
+        let _first = token.get().await;
+        let result = token.get().await;
 
         assert_eq!(result, expected_result);
     }
@@ -241,7 +290,7 @@ mod tests {
             "Metadata server answered status 404 to the token request",
         ));
 
-        let result = token.get(&Client::new()).await;
+        let result = token.get().await;
 
         assert_eq!(result, expected_result);
     }
@@ -252,10 +301,10 @@ mod tests {
         let token = token_of(&server);
 
         let expected_result = Err(BackendError::unauthorized_access(
-            "Metadata server answered with no valid token, Reason: 'missing field `access_token` at line 1 column 2'",
+            "Metadata server answered with no valid token: missing field `access_token` at line 1 column 2",
         ));
 
-        let result = token.get(&Client::new()).await;
+        let result = token.get().await;
 
         assert_eq!(result, expected_result);
     }
@@ -264,13 +313,13 @@ mod tests {
     async fn should_print_no_token_when_formatting_for_debug() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
         let token = token_of(&server);
-        let _token = token.get(&Client::new()).await;
 
         let expected_result = format!(
-            "MetadataToken {{ url: \"{}computeMetadata/v1/instance/service-accounts/default/token\", kept: true }}",
+            "MetadataToken {{ url: \"{}computeMetadata/v1/instance/service-accounts/default/token\", kept: true, .. }}",
             server.url()
         );
 
+        let _token = token.get().await;
         let result = format!("{token:?}");
 
         assert_eq!(result, expected_result);

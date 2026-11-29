@@ -7,7 +7,7 @@ use std::time::Duration;
 /// The base URL of the GCS JSON API.
 pub const GCS_STORAGE_URL: &str = "https://storage.googleapis.com";
 
-/// The base URL of the metadata server of Cloud Run and Compute Engine.
+/// The base URL of the metadata server of Cloud Run.
 pub const METADATA_SERVER_URL: &str = "http://metadata.google.internal";
 
 /// The path of the access token of the default service account on the metadata server.
@@ -21,9 +21,6 @@ pub const METADATA_FLAVOR_VALUE: &str = "Google";
 
 /// The header that carries the CRC32C of an upload, as `crc32c=<base64>`.
 pub const HASH_HEADER: &str = "x-goog-hash";
-
-/// The header that carries the generation of a downloaded object.
-pub const GENERATION_HEADER: &str = "x-goog-generation";
 
 /// How long before its expiry the client fetches a new access token.
 pub const TOKEN_REFRESH_MARGIN: Duration = Duration::from_secs(300);

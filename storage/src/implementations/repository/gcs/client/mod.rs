@@ -2,6 +2,27 @@
 //!
 //! Provides [`GcsClient`], which uploads, downloads, and lists the objects of one bucket through
 //! the GCS JSON API.
+//!
+//! ## Usage
+//!
+//! ```rust,no_run
+//! use bytes::Bytes;
+//! use storage::implementations::repository::gcs::{GcsClient, GcsEndpoints, UploadOutcome};
+//!
+//! # #[tokio::main(flavor = "current_thread")]
+//! # async fn main() {
+//! let client = GcsClient::new("example-bucket", &GcsEndpoints::google())
+//!     .expect("Given the endpoints of Google Cloud, the client should always build");
+//! let bytes = Bytes::from_static(b"PAR1");
+//!
+//! let outcome = client
+//!     .upload("notes/part-0.parquet", bytes, 0)
+//!     .await
+//!     .expect("Given a run on Cloud Run with write access, the upload should always complete");
+//!
+//! assert!(matches!(outcome, UploadOutcome::Created { .. }));
+//! # }
+//! ```
 
 use bytes::Bytes;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
@@ -106,7 +127,7 @@ impl GcsClient {
             .build()
             .map_err(|error| {
                 BackendError::failed_operation(format!(
-                    "Failed to build the HTTP client, Reason: '{}'",
+                    "Failed to build the HTTP client: {}",
                     error_text(&error)
                 ))
             })?;
@@ -250,10 +271,10 @@ impl GcsClient {
         request: RequestBuilder,
         action: &str,
     ) -> Result<(StatusCode, Bytes), BackendError> {
-        let token = self.token.get(&self.http).await?;
+        let token = self.token.get().await?;
         let unreachable = |error: reqwest::Error| {
             BackendError::unreachable_storage(format!(
-                "Failed to complete {action} in bucket '{}', Reason: '{}'",
+                "Failed to complete {action} in bucket '{}': {}",
                 self.bucket,
                 error_text(&error)
             ))
@@ -295,7 +316,7 @@ impl GcsClient {
     ) -> Result<T, BackendError> {
         serde_json::from_slice(body).map_err(|error| {
             BackendError::failed_operation(format!(
-                "GCS answered {action} in bucket '{}' with invalid JSON, Reason: '{error}'",
+                "GCS answered {action} in bucket '{}' with invalid JSON: {error}",
                 self.bucket
             ))
         })
@@ -305,7 +326,7 @@ impl GcsClient {
     fn number(&self, text: &str, action: &str) -> Result<u64, BackendError> {
         text.parse().map_err(|_| {
             BackendError::failed_operation(format!(
-                "GCS answered {action} in bucket '{}' with '{text}', which is no number",
+                "GCS answered {action} in bucket '{}' with '{text}', which is not a number",
                 self.bucket
             ))
         })
@@ -342,6 +363,7 @@ mod tests {
     use crate::tests::fixtures::fake_gcs_server::{FakeGcsServer, answer};
 
     const TOKEN_ANSWER: &str = r#"{"access_token":"fake-token","expires_in":3599}"#;
+    const NAME: &str = "notes/part-0.parquet";
 
     /// Starts a server that first answers the token request, then answers with `storage_answer`.
     async fn server_with(storage_answer: Vec<u8>) -> FakeGcsServer {
@@ -364,10 +386,8 @@ mod tests {
         )
     }
 
-    async fn upload_to(server: &FakeGcsServer) -> Result<UploadOutcome, BackendError> {
-        client_of(server)
-            .upload("notes/part-0.parquet", Bytes::from_static(b"123456789"), 0)
-            .await
+    fn check_bytes() -> Bytes {
+        Bytes::from_static(b"123456789")
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -379,10 +399,12 @@ mod tests {
     #[tokio::test]
     async fn should_send_if_generation_match_and_the_encoded_name_when_uploading() {
         let server = server_with(created_answer()).await;
-        let _outcome = upload_to(&server).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=notes%2Fpart-0.parquet&ifGenerationMatch=0 HTTP/1.1";
 
+        let _outcome = client.upload(NAME, bytes, 0).await;
         let result = server.requests()[1].request_line().to_owned();
 
         assert_eq!(result, expected_result);
@@ -391,10 +413,12 @@ mod tests {
     #[tokio::test]
     async fn should_send_the_crc32c_of_the_bytes_when_uploading() {
         let server = server_with(created_answer()).await;
-        let _outcome = upload_to(&server).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Some("crc32c=4waSgw==".to_owned());
 
+        let _outcome = client.upload(NAME, bytes, 0).await;
         let result = server.requests()[1].header("x-goog-hash");
 
         assert_eq!(result, expected_result);
@@ -403,10 +427,12 @@ mod tests {
     #[tokio::test]
     async fn should_send_the_bytes_as_the_body_when_uploading() {
         let server = server_with(created_answer()).await;
-        let _outcome = upload_to(&server).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = b"123456789".to_vec();
 
+        let _outcome = client.upload(NAME, bytes, 0).await;
         let result = server.requests()[1].body.clone();
 
         assert_eq!(result, expected_result);
@@ -415,10 +441,12 @@ mod tests {
     #[tokio::test]
     async fn should_send_the_token_of_the_metadata_server_when_uploading() {
         let server = server_with(created_answer()).await;
-        let _outcome = upload_to(&server).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Some("Bearer fake-token".to_owned());
 
+        let _outcome = client.upload(NAME, bytes, 0).await;
         let result = server.requests()[1].header("authorization");
 
         assert_eq!(result, expected_result);
@@ -427,10 +455,12 @@ mod tests {
     #[tokio::test]
     async fn should_return_the_generation_when_gcs_created_the_object() {
         let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Ok(UploadOutcome::Created { generation: 1700 });
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -438,10 +468,12 @@ mod tests {
     #[tokio::test]
     async fn should_return_precondition_failed_when_gcs_answers_412() {
         let server = server_with(answer(412, "{}")).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Ok(UploadOutcome::PreconditionFailed);
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -449,12 +481,14 @@ mod tests {
     #[tokio::test]
     async fn should_return_unauthorized_access_when_gcs_answers_403() {
         let server = server_with(answer(403, "denied")).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Err(BackendError::unauthorized_access(
             "GCS answered status 403 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body denied",
         ));
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -462,25 +496,29 @@ mod tests {
     #[tokio::test]
     async fn should_return_failed_operation_when_gcs_answers_400_to_a_damaged_upload() {
         let server = server_with(answer(400, "checksum mismatch")).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Err(BackendError::failed_operation(
             "GCS answered status 400 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body checksum mismatch",
         ));
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_return_failed_operation_when_the_generation_is_no_number() {
+    async fn should_return_failed_operation_when_the_generation_is_not_a_number() {
         let server = server_with(answer(200, r#"{"generation":"x"}"#)).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
         let expected_result = Err(BackendError::failed_operation(
-            "GCS answered the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket' with 'x', which is no number",
+            "GCS answered the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket' with 'x', which is not a number",
         ));
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -488,8 +526,10 @@ mod tests {
     #[tokio::test]
     async fn should_return_unreachable_storage_when_the_server_closed_before_the_upload() {
         let server = FakeGcsServer::start(vec![answer(200, TOKEN_ANSWER)]).await;
+        let client = client_of(&server);
+        let bytes = check_bytes();
 
-        let result = upload_to(&server).await;
+        let result = client.upload(NAME, bytes, 0).await;
 
         // The reason holds the error text of the OS, which differs between systems, so the test
         // checks the variant alone.
@@ -506,7 +546,7 @@ mod tests {
 
         let expected_result = Ok(Some(Bytes::from_static(b"PAR1")));
 
-        let result = client.download("notes/part-0.parquet").await;
+        let result = client.download(NAME).await;
 
         assert_eq!(result, expected_result);
     }
@@ -514,11 +554,12 @@ mod tests {
     #[tokio::test]
     async fn should_ask_for_the_media_of_the_encoded_name_when_downloading() {
         let server = server_with(answer(200, "PAR1")).await;
-        let _bytes = client_of(&server).download("notes/part-0.parquet").await;
+        let client = client_of(&server);
 
         let expected_result =
             "GET /storage/v1/b/fake-bucket/o/notes%2Fpart-0.parquet?alt=media HTTP/1.1";
 
+        let _bytes = client.download(NAME).await;
         let result = server.requests()[1].request_line().to_owned();
 
         assert_eq!(result, expected_result);
@@ -531,7 +572,21 @@ mod tests {
 
         let expected_result = Ok(None);
 
-        let result = client.download("notes/part-0.parquet").await;
+        let result = client.download(NAME).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unauthorized_access_when_gcs_answers_401_to_a_download() {
+        let server = server_with(answer(401, "expired")).await;
+        let client = client_of(&server);
+
+        let expected_result = Err(BackendError::unauthorized_access(
+            "GCS answered status 401 to the download of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body expired",
+        ));
+
+        let result = client.download(NAME).await;
 
         assert_eq!(result, expected_result);
     }
@@ -545,7 +600,7 @@ mod tests {
             "GCS answered status 503 to the download of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body busy",
         ));
 
-        let result = client.download("notes/part-0.parquet").await;
+        let result = client.download(NAME).await;
 
         assert_eq!(result, expected_result);
     }
@@ -553,12 +608,14 @@ mod tests {
     #[tokio::test]
     async fn should_send_the_prefix_the_offset_and_the_page_token_when_listing() {
         let server = server_with(answer(200, "{}")).await;
-        let _page = client_of(&server)
-            .list_page("notes/", Some("notes/a"), Some("page-2"))
-            .await;
+        let client = client_of(&server);
+        let prefix = "notes/";
 
         let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%29%2CnextPageToken&startOffset=notes%2Fa&pageToken=page-2 HTTP/1.1";
 
+        let _page = client
+            .list_page(prefix, Some("notes/a"), Some("page-2"))
+            .await;
         let result = server.requests()[1].request_line().to_owned();
 
         assert_eq!(result, expected_result);
@@ -569,6 +626,7 @@ mod tests {
         let body = r#"{"items":[{"name":"notes/a","size":"4"},{"name":"notes/b","size":"2"}],"nextPageToken":"page-2"}"#;
         let server = server_with(answer(200, body)).await;
         let client = client_of(&server);
+        let prefix = "notes/";
 
         let expected_result = Ok(ObjectPage {
             objects: vec![
@@ -584,7 +642,7 @@ mod tests {
             next_page_token: Some("page-2".to_owned()),
         });
 
-        let result = client.list_page("notes/", None, None).await;
+        let result = client.list_page(prefix, None, None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -593,13 +651,60 @@ mod tests {
     async fn should_return_an_empty_last_page_when_the_answer_has_no_items() {
         let server = server_with(answer(200, "{}")).await;
         let client = client_of(&server);
+        let prefix = "notes/";
 
         let expected_result = Ok(ObjectPage {
             objects: vec![],
             next_page_token: None,
         });
 
-        let result = client.list_page("notes/", None, None).await;
+        let result = client.list_page(prefix, None, None).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_gcs_answers_503_to_a_listing() {
+        let server = server_with(answer(503, "busy")).await;
+        let client = client_of(&server);
+        let prefix = "notes/";
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered status 503 to the listing of prefix 'notes/' in bucket 'fake-bucket', with the body busy",
+        ));
+
+        let result = client.list_page(prefix, None, None).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_a_listed_size_is_not_a_number() {
+        let body = r#"{"items":[{"name":"notes/a","size":"x"}]}"#;
+        let server = server_with(answer(200, body)).await;
+        let client = client_of(&server);
+        let prefix = "notes/";
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered the listing of prefix 'notes/' in bucket 'fake-bucket' with 'x', which is not a number",
+        ));
+
+        let result = client.list_page(prefix, None, None).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_a_listing_holds_invalid_json() {
+        let server = server_with(answer(200, "[")).await;
+        let client = client_of(&server);
+        let prefix = "notes/";
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered the listing of prefix 'notes/' in bucket 'fake-bucket' with invalid JSON: EOF while parsing a list at line 1 column 1",
+        ));
+
+        let result = client.list_page(prefix, None, None).await;
 
         assert_eq!(result, expected_result);
     }
