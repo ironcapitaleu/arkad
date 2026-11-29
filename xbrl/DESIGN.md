@@ -2640,10 +2640,10 @@ both directions count. If several filings confirm, the finding names the newest,
 
 #### Measurement
 
-The thresholds come from a measurement over 23 Notes files, `2023q1` to `2025q3` and `2025_10`
+The thresholds come from a measurement over 24 Notes files, `2023q1` to `2025q3` and `2025_10`
 to `2026_10`. It counts rows of copy rank 0 in filings of 2023-10-01 to 2026-10-30, so every hit
 has 9 months of earlier filings that can confirm it. The window holds 305,793 filings of 10,211
-entities. The first filing of an entity comes from the SEC submissions JSON. A confirmation uses
+entities. A confirmation uses
 the rule above on the as-is rows of every concept, not only standard concepts.
 
 | Signal candidate | Rows | Filings | Entities | Confirmed |
@@ -2652,8 +2652,6 @@ the rule above on the as-is rows of every concept, not only standard concepts.
 | End more than 100 years after the period of report | 28 | 10 | 7 | 21 (11 by a later filing, 18 by an earlier one, 8 by both) |
 | End 10 to 100 years after the period of report | 365 | 203 | 61 | 15 |
 | End 10 to 100 years before the period of report | 42,681 | 10,977 | 2,316 | 2,157 |
-| Start before the first filing of the entity | 1,411,980 | 13,838 | 2,949 | not counted |
-| Start more than 3 years before the first filing | 13,797 | 2,253 | 610 | 45 |
 
 - **Before 1900.** Every hit is a typo, such as `0205` for `2025`, except 7 rows of one filer that
   tag the area of a property on 1870-12-31.
@@ -2662,13 +2660,14 @@ the rule above on the as-is rows of every concept, not only standard concepts.
   ahead are mostly real, such as debt terms, carbon prices, and health cost trend rates. Their 15
   confirmations are equal values by chance, such as a gas price of 3.0. So the limit is 100 years.
   No end in this window lies more than 100 years back and after 1899.
-- **Start before the first filing.** The check leaves this signal out. 1,068,973 of the rows
-  belong to 1,184 new registrants whose first filing is from 2023 or later, such as the fixture
-  filer FedEx Freight with 493 rows. With 3 years for comparatives, 13,797 rows stay, and only
-  0.3% of them are confirmed. The rest are values since inception and the history of the
-  operating company after a SPAC merger or a reverse merger. The signal needs its own design.
 - **Comparatives.** Of the 25 confirmed hits of the first two signals, 15 are comparatives whose
   original came first, and 10 are new values that a later comparative repeats.
+
+#### Start Before the First Filing
+
+The check has no signal for a period that starts before the first filing of the entity
+([ADR 0069](../docs/adr/0069-no-signal-for-a-start-before-the-first-filing.md)). A typo of a few
+years in the start year gets no finding. The ADR holds the measurement of each bound.
 
 #### Cases Next to the Signals
 
