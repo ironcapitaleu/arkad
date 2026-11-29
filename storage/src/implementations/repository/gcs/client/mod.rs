@@ -42,9 +42,9 @@ use bytes::Bytes;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
 
-use super::access_token_source::AccessTokenSource;
 use super::constants::{CONNECT_TIMEOUT, HASH_HEADER, MAX_ERROR_BODY_CHARACTERS, READ_TIMEOUT};
 use super::error_text;
+use super::traits::AccessTokenSource;
 use crate::error::BackendError;
 use crate::shared::Crc32c;
 
@@ -320,7 +320,7 @@ impl GcsClient {
 }
 
 impl fmt::Debug for GcsClient {
-    /// Prints the storage URL and the bucket. The token source holds no field to print.
+    /// Prints the storage URL and the bucket. The token source has no `Debug`, so it is left out.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("GcsClient")
             .field("storage_url", &self.storage_url.as_str())

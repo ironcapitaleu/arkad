@@ -120,11 +120,11 @@ client into each of its binaries, the extract binaries included
 through `reqwest`, which `sec` already compiles, so `cargo tree -i openssl-sys` still finds no
 package.
 
-`GcsClient` takes its access token from an `AccessTokenSource`, which the binary passes in. On
-Cloud Run the binary passes a `MetadataToken`. It takes the token of the default service account
-from the metadata server, and keeps it until 5 minutes before it expires. Each upload sends the CRC32C of its
-bytes in the header `X-Goog-Hash`. If a generation precondition fails, GCS answers 412, and the
-client returns `UploadOutcome::PreconditionFailed`. The client retries no request.
+`GcsClient` takes its access token from an `AccessTokenSource`, which the binary passes in. On Cloud
+Run the binary passes a `MetadataToken`. `MetadataToken` takes the token of the default service
+account from the metadata server, and keeps it until 5 minutes before it expires. Each upload sends
+the CRC32C of its bytes in the header `X-Goog-Hash`. If a generation precondition fails, GCS answers
+412, and the client returns `UploadOutcome::PreconditionFailed`. The client retries no request.
 
 The filesystem backend writes and syncs each file to a hidden temporary file in the directory of
 its key, then links the temporary file to the key. The link fails if a file exists at the key. So a

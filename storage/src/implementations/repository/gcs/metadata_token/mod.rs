@@ -30,12 +30,12 @@ use async_trait::async_trait;
 use reqwest::{Client, Url};
 use serde::Deserialize;
 
-use super::access_token_source::AccessTokenSource;
 use super::constants::{
     CONNECT_TIMEOUT, METADATA_FLAVOR_HEADER, METADATA_FLAVOR_VALUE, METADATA_TOKEN_PATH,
     READ_TIMEOUT, TOKEN_REFRESH_MARGIN,
 };
 use super::error_text;
+use super::traits::AccessTokenSource;
 use crate::error::BackendError;
 
 /// Fetches the access token from the metadata server, and keeps it until shortly before it
