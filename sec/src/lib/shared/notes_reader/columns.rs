@@ -1,0 +1,240 @@
+//! # Columns
+//!
+//! Provides [`Columns`], the position of each column a row type of `xbrl` needs in the header of its
+//! table, and one function per table that builds the row type from a [`TableRow`].
+
+use xbrl::adapter::edgar::notes::row::{DimRow, SubRow, TagRow};
+
+use super::notes_reader_error::NotesReaderError;
+use crate::shared::notes_archive::{NotesTable, TableRow};
+
+/// The columns of `sub.tsv` that [`sub_row`] reads, in the order of its fields.
+pub(super) const SUB_COLUMNS: [&str; 11] = [
+    "adsh", "cik", "name", "sic", "fye", "form", "period", "fy", "fp", "filed", "accepted",
+];
+
+/// The columns of `dim.tsv` that [`dim_row`] reads, as the header names them.
+pub(super) const DIM_COLUMNS: [&str; 3] = ["dimhash", "segments", "segt"];
+
+/// The columns of `tag.tsv` that [`tag_row`] reads, in the order of its fields.
+pub(super) const TAG_COLUMNS: [&str; 3] = ["tag", "version", "datatype"];
+
+/// The position in the header of each of `N` columns, in the order of the names they came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Columns<const N: usize>([usize; N]);
+
+impl<const N: usize> Columns<N> {
+    /// Finds each name of `names` in the header of `table`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotesReaderError::MissingColumn`] for the first name the header lacks.
+    pub(super) fn new(
+        table: NotesTable,
+        header: &[String],
+        names: [&str; N],
+    ) -> Result<Self, NotesReaderError> {
+        let mut positions = [0; N];
+        for (position, name) in positions.iter_mut().zip(names) {
+            *position = header
+                .iter()
+                .position(|column| column == name)
+                .ok_or_else(|| NotesReaderError::MissingColumn {
+                    table,
+                    column: name.to_owned(),
+                })?;
+        }
+        Ok(Self(positions))
+    }
+
+    /// Returns the text of each column of the row. The table reader checks that each row has as
+    /// many fields as the header, so every position holds a field.
+    fn fields(&self, row: &TableRow) -> [String; N] {
+        self.0
+            .map(|position| row.get(position).unwrap_or_default().to_owned())
+    }
+}
+
+/// Builds the [`SubRow`] of one row of `sub.tsv`.
+pub(super) fn sub_row(columns: &Columns<11>, row: &TableRow) -> SubRow {
+    let [
+        adsh,
+        cik,
+        name,
+        sic,
+        fye,
+        form,
+        period,
+        fy,
+        fp,
+        filed,
+        accepted,
+    ] = columns.fields(row);
+    SubRow {
+        adsh,
+        cik,
+        name,
+        sic,
+        fye,
+        form,
+        period,
+        fy,
+        fp,
+        filed,
+        accepted,
+    }
+}
+
+/// Builds the [`DimRow`] of one row of `dim.tsv`.
+pub(super) fn dim_row(columns: &Columns<3>, row: &TableRow) -> DimRow {
+    let [dimh, segments, segt] = columns.fields(row);
+    DimRow {
+        dimh,
+        segments,
+        segt,
+    }
+}
+
+/// Builds the [`TagRow`] of one row of `tag.tsv`.
+pub(super) fn tag_row(columns: &Columns<3>, row: &TableRow) -> TagRow {
+    let [tag, version, datatype] = columns.fields(row);
+    TagRow {
+        tag,
+        version,
+        datatype,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bytes::Bytes;
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+    use crate::shared::notes_archive::NotesArchive;
+    use crate::tests::fixtures::sample_notes_archive::{
+        NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+    };
+
+    /// Reads the only row of a sample whose table `table` holds one row with the given fields.
+    fn only_row(
+        table: NotesTable,
+        header: &str,
+        fields: &[(&str, &str)],
+    ) -> (Vec<String>, TableRow) {
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut(table.member_name()).content =
+            sample_tsv(header, &[fields]).into_bytes();
+        let archive = NotesArchive::open(&Bytes::from(builder.build()))
+            .expect("Given the sample members, the container checks should always pass");
+        let mut rows = archive
+            .table(table)
+            .expect("Given the header of the sample, the header check should always pass");
+        let header = rows.columns().to_vec();
+        let row = rows
+            .next()
+            .expect("Given a table of one row, the reader should always return a row")
+            .expect("Given a valid sample row, the read should always succeed");
+        (header, row)
+    }
+
+    #[test]
+    fn should_build_the_sub_row_from_the_columns_of_the_header_when_every_column_has_text() {
+        let (header, row) = only_row(
+            NotesTable::Sub,
+            SUB_HEADER,
+            &[
+                ("adsh", "0000320193-24-000006"),
+                ("cik", "320193"),
+                ("name", "APPLE INC"),
+                ("sic", "3571"),
+                ("countryba", "US"),
+                ("fye", "0930"),
+                ("form", "10-Q"),
+                ("period", "20231231"),
+                ("fy", "2024"),
+                ("fp", "Q1"),
+                ("filed", "20240202"),
+                ("accepted", "2024-02-01 18:03:00.0"),
+                ("prevrpt", "0"),
+            ],
+        );
+        let columns = Columns::new(NotesTable::Sub, &header, SUB_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = SubRow {
+            adsh: "0000320193-24-000006".to_owned(),
+            cik: "320193".to_owned(),
+            name: "APPLE INC".to_owned(),
+            sic: "3571".to_owned(),
+            fye: "0930".to_owned(),
+            form: "10-Q".to_owned(),
+            period: "20231231".to_owned(),
+            fy: "2024".to_owned(),
+            fp: "Q1".to_owned(),
+            filed: "20240202".to_owned(),
+            accepted: "2024-02-01 18:03:00.0".to_owned(),
+        };
+
+        let result = sub_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_tag_row_from_the_columns_of_the_header_when_the_header_holds_more_columns()
+    {
+        let (header, row) = only_row(
+            NotesTable::Tag,
+            TAG_HEADER,
+            &[
+                ("tag", "EarningsPerShareBasic"),
+                ("version", "us-gaap/2024"),
+                ("datatype", "perShare"),
+                ("tlabel", "Earnings Per Share, Basic"),
+            ],
+        );
+        let columns = Columns::new(NotesTable::Tag, &header, TAG_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = TagRow {
+            tag: "EarningsPerShareBasic".to_owned(),
+            version: "us-gaap/2024".to_owned(),
+            datatype: "perShare".to_owned(),
+        };
+
+        let result = tag_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_column_when_the_header_lacks_a_column() {
+        let header = vec!["adsh".to_owned(), "tag".to_owned()];
+
+        let expected_result = Err(NotesReaderError::MissingColumn {
+            table: NotesTable::Sub,
+            column: "cik".to_owned(),
+        });
+
+        let result = Columns::new(NotesTable::Sub, &header, SUB_COLUMNS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_each_column_at_its_position_in_the_header_when_the_order_differs() {
+        let header = vec![
+            "datatype".to_owned(),
+            "custom".to_owned(),
+            "version".to_owned(),
+            "tag".to_owned(),
+        ];
+
+        let expected_result = Ok(Columns([3, 2, 0]));
+
+        let result = Columns::new(NotesTable::Tag, &header, TAG_COLUMNS);
+
+        assert_eq!(result, expected_result);
+    }
+}
