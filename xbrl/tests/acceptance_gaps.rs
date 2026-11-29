@@ -64,11 +64,16 @@ fn should_report_no_gap_when_the_supermicro_10_k_2019_fy_reports_fiscal_year_201
 
     let expected_result: Vec<Finding> = Vec::new();
 
-    let result: Vec<Finding> = check_chronology(resolved.series(), &resolved.filings, Vec::new())
-        .findings
-        .into_iter()
-        .filter(|finding| matches!(finding, Finding::Gap { .. }))
-        .collect();
+    let result: Vec<Finding> = check_chronology(
+        resolved.series(),
+        &resolved.candidates,
+        &resolved.filings,
+        Vec::new(),
+    )
+    .findings
+    .into_iter()
+    .filter(|finding| matches!(finding, Finding::Gap { .. }))
+    .collect();
 
     assert_eq!(result, expected_result);
 }
@@ -80,20 +85,24 @@ fn should_report_the_missing_10_k_of_fiscal_year_2018_when_the_supermicro_10_k_2
 
     let expected_result = vec![(date(2018, 6, 30), "FY".to_string(), None)];
 
-    let result: Vec<MissingReportSummary> =
-        check_chronology(resolved.series(), &resolved.filings, Vec::new())
-            .findings
-            .into_iter()
-            .filter_map(|finding| match finding {
-                Finding::MissingReport {
-                    period_end,
-                    fiscal_period,
-                    reason,
-                    ..
-                } => Some((period_end, fiscal_period.to_string(), reason)),
-                _ => None,
-            })
-            .collect();
+    let result: Vec<MissingReportSummary> = check_chronology(
+        resolved.series(),
+        &resolved.candidates,
+        &resolved.filings,
+        Vec::new(),
+    )
+    .findings
+    .into_iter()
+    .filter_map(|finding| match finding {
+        Finding::MissingReport {
+            period_end,
+            fiscal_period,
+            reason,
+            ..
+        } => Some((period_end, fiscal_period.to_string(), reason)),
+        _ => None,
+    })
+    .collect();
 
     assert_eq!(result, expected_result);
 }
@@ -107,7 +116,13 @@ fn should_report_the_gap_of_fiscal_year_2014_when_only_the_supermicro_10_ks_2013
     let expected_result = vec![(date(2014, 6, 30), Some("FY".to_string()), 4, None)];
 
     let result = gaps_of(
-        check_chronology(resolved.series(), &resolved.filings, Vec::new()).findings,
+        check_chronology(
+            resolved.series(),
+            &resolved.candidates,
+            &resolved.filings,
+            Vec::new(),
+        )
+        .findings,
         concept,
     );
 
@@ -148,7 +163,13 @@ fn should_give_the_reason_fiscal_year_change_when_deckers_moves_its_fiscal_year_
     ];
 
     let result: Vec<GapSummary> = gaps_of(
-        check_chronology(resolved.series(), &resolved.filings, Vec::new()).findings,
+        check_chronology(
+            resolved.series(),
+            &resolved.candidates,
+            &resolved.filings,
+            Vec::new(),
+        )
+        .findings,
         concept,
     )
     .into_iter()

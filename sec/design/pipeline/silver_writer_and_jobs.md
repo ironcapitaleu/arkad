@@ -615,6 +615,18 @@ unit key from the raw store, runs the threads of
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
+`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
+and reads the day twice ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)):
+
+1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
+   and each `submissions` file of the day. The writer starts with them. If the day skips by
+   rule 2, the work ends without a parse.
+2. `write_filing_day` writes the four units. If its reader finds other inputs than the first read,
+   the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
+
+The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
+each unit is the mode of the job, which the caller gives.
+
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
@@ -679,6 +691,21 @@ So the counts reach the writer after every filing, and never on the channel of t
 error, the writer stops at the first error it receives, drops its channel, and joins every thread
 before it returns. Until rejected filings have their own handling, the writer fails the unit on the
 first rejected filing.
+
+`sec::jobs::transform::write_filing_day` runs the same threads for a `filing_day` unit, with the
+filing workers and the writer loop of the Notes unit:
+
+- The one reader is `read_filing_day`. It is async, and blocks its thread on each send. So it runs
+  with `block_on` on a thread of its own, with a current-thread runtime for its reads. Each channel
+  message is an `InstanceFilingInput`.
+- The writer counts `source_rows` itself: the fact elements of each written instance as
+  `instance_facts` for `as_is_facts`, and one row per written instance as `instances` for
+  `filings`. The reader drops no row before a parse, so the unit gets no reader drops.
+- The function returns the `FilingDayEnd` of the reader, so the caller can compare its inputs with
+  the inputs it started the writer with.
+- `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of
+  the unit before the writer starts
+  ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)).
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.
