@@ -10,6 +10,7 @@
 //! - [`stored_submissions_error`]: The [`StoredSubmissionsError`] of a read of the SIC.
 
 use serde::Deserialize;
+use serde_json::Value;
 use storage::implementations::repository::filesystem::DocumentKey;
 use xbrl::core::filing::IndustryCode;
 
@@ -25,7 +26,7 @@ pub use stored_submissions_error::StoredSubmissionsError;
 #[derive(Deserialize)]
 struct SubmissionsFields {
     #[serde(default)]
-    sic: Option<String>,
+    sic: Option<Value>,
 }
 
 /// Returns the key `sec/submissions/CIK##########.json` of the stored `submissions` document of a
@@ -64,9 +65,9 @@ pub fn submissions_key(cik: &Cik) -> DocumentKey {
 ///
 /// # Errors
 ///
-/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes are not JSON, or if
-/// `sic` is neither a string nor `null`, and [`StoredSubmissionsError::InvalidIndustryCode`] if
-/// `sic` holds whitespace.
+/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes are not a JSON object
+/// or array, [`StoredSubmissionsError::UnexpectedSicType`] if `sic` is neither a string nor
+/// `null`, and [`StoredSubmissionsError::InvalidIndustryCode`] if `sic` holds whitespace.
 ///
 /// # Examples
 ///
@@ -93,8 +94,12 @@ pub fn industry_code(document: &[u8]) -> Result<Option<IndustryCode>, StoredSubm
         }
     })?;
     match fields.sic {
-        Some(sic) if !sic.is_empty() => Ok(Some(IndustryCode::new(IndustryCode::SIC_SCHEME, sic)?)),
-        _ => Ok(None),
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(sic)) if sic.is_empty() => Ok(None),
+        Some(Value::String(sic)) => Ok(Some(IndustryCode::new(IndustryCode::SIC_SCHEME, sic)?)),
+        Some(value) => Err(StoredSubmissionsError::UnexpectedSicType {
+            value: value.to_string(),
+        }),
     }
 }
 
@@ -154,12 +159,11 @@ mod tests {
     }
 
     #[test]
-    fn should_fail_with_invalid_submissions_json_when_the_sic_is_a_number() {
+    fn should_fail_with_unexpected_sic_type_when_the_sic_is_a_number() {
         let document = br#"{"sic":6331}"#;
 
-        let expected_result = Err(StoredSubmissionsError::InvalidSubmissionsJson {
-            reason: "invalid type: integer `6331`, expected a string at line 1 column 11"
-                .to_owned(),
+        let expected_result = Err(StoredSubmissionsError::UnexpectedSicType {
+            value: "6331".to_owned(),
         });
 
         let result = industry_code(document);
