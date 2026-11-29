@@ -1,8 +1,9 @@
 //! # Plan
 //!
-//! Provides the storage of the plans that the jobs share: the [`PlanId`], the key of a plan and of
-//! the done object of a unit, [`write_plan`] and [`read_plan`] through a write-once store, and the
-//! [`LeaseTerms`] that give the expiry of the lease of a plan.
+//! Provides the storage of the plans that the jobs share: the key of a plan and of the done object
+//! of a unit, [`write_plan`] and [`read_plan`] through a write-once store, and the [`LeaseTerms`]
+//! that give the expiry of the lease of a plan. A plan is named by a [`PlanId`], which this module
+//! re-exports from [`shared::plan_id`](crate::shared::plan_id).
 //!
 //! A plan step writes one plan per run under `plans/<job kind>/<plan id>.json`. A worker task
 //! writes `plans/<job kind>/<plan id>/done/<unit key>` once its unit is written or skipped. The
@@ -28,7 +29,7 @@ use constants::{LEASE_MARGIN, PLANS_FOLDER};
 pub mod constants;
 pub mod plan_error;
 
-pub use crate::shared::plan_id::{InvalidPlanId, PlanId};
+pub use crate::shared::plan_id::PlanId;
 pub use plan_error::PlanError;
 
 /// Returns the key `plans/<job kind>/<plan id>.json` of a plan.
