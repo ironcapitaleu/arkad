@@ -441,10 +441,8 @@ mod tests {
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
-    use crate::datasets::fixtures::{fact_row, full_key, revenue_fact, sparse_key};
+    use crate::datasets::fixtures::{PARSE, fact_row, full_key, revenue_fact, sparse_key};
     use crate::datasets::{FOLDER_LABELS, schema_text};
-
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
     /// Returns a row of the fact, computed at 2026-11-07 06:00 UTC.
     fn row(fact: StandardizedFact, change: FactChange) -> StandardizedFactRow {

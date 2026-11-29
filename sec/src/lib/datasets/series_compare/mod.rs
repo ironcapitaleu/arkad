@@ -143,14 +143,13 @@ mod tests {
     use xbrl::core::confidence::Confidence;
 
     use super::*;
-    use crate::datasets::fixtures::{fact_row, filing, finding_row, revenue_fact};
+    use crate::datasets::fixtures::{PARSE, fact_row, filing, finding_row, revenue_fact};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{
         FactChange, FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep,
         StandardizedFactRow,
     };
 
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
     const COMPARE: &str =
         "Given new rows with distinct row keys, the compare should always succeed";
 
@@ -400,14 +399,14 @@ mod tests {
     #[test]
     fn should_write_a_changed_finding_when_the_confirming_filing_differs() {
         let current = vec![finding("Untagged", FindingChange::New, time(1))];
-        let filing = filing("0000320193-26-000001");
+        let confirming = filing("0000320193-26-000001");
         let new = vec![FindingRow {
-            confirmed_by: Some(filing.clone()),
+            confirmed_by: Some(confirming.clone()),
             ..new_finding("Untagged")
         }];
 
         let expected_result = vec![FindingRow {
-            confirmed_by: Some(filing),
+            confirmed_by: Some(confirming),
             ..written_finding("Untagged", FindingChange::Changed)
         }];
 

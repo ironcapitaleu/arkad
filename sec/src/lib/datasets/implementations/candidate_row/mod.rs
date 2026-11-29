@@ -445,59 +445,26 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
-    use xbrl::core::concept::{ConceptName, NamespaceFamily};
+
     use xbrl::core::elements::IncomeStatementConcept;
-    use xbrl::core::fact::{Decimals, Dimensions, FactKey, TaxonomyVersion};
+    use xbrl::core::fact::{Decimals, Dimensions};
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
+    use crate::datasets::fixtures::{PARSE, entity, filing, full_key, sparse_key};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
     use xbrl::core::invalid_value::InvalidValueReason;
-
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
-
-    /// The filing `sec:0000320193-26-000001`.
-    fn filing() -> FilingId {
-        FilingId::from_str("sec:0000320193-26-000001").expect(PARSE)
-    }
-
-    /// A value key of `us-gaap:Revenues` in the filing, with every field set.
-    fn full_key() -> FactKey {
-        FactKey {
-            filing: filing(),
-            concept: ConceptName::new(NamespaceFamily::new("us-gaap").expect(PARSE), "Revenues")
-                .expect(PARSE),
-            taxonomy_version: Some(TaxonomyVersion::new("us-gaap/2026").expect(PARSE)),
-            period_end: date(2026, 9, 26),
-            quarters: 4,
-            unit: Some(Unit::from_str("USD").expect(PARSE)),
-            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
-                .expect(PARSE),
-            copy_rank: 0,
-        }
-    }
-
-    /// A value key with every nullable field empty and the copy rank 1.
-    fn sparse_key() -> FactKey {
-        FactKey {
-            taxonomy_version: None,
-            unit: None,
-            dimensions: Dimensions::default(),
-            copy_rank: 1,
-            ..full_key()
-        }
-    }
 
     /// A candidate of revenue for the fiscal year that ends on 2026-09-26.
     fn candidate(value: CandidateValue) -> Candidate {
         Candidate {
             source: FilingSource {
-                filing: filing(),
+                filing: filing("0000320193-26-000001"),
                 filed: date(2026, 11, 6),
                 accepted: Some(Timestamp::from_millisecond(1_793_966_700_000).expect(PARSE)),
             },
-            entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
+            entity: entity(),
             concept: IncomeStatementConcept::Revenue.element(),
             period: Period::Duration(
                 Duration::from_dates(date(2025, 9, 28), date(2026, 9, 26)).expect(PARSE),

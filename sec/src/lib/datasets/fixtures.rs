@@ -1,7 +1,7 @@
 //! # Fixtures
 //!
-//! Provides the value keys, the standardized fact, and the rows of `standardized_facts` and
-//! `findings` that the tests of the row types and of the compare build on.
+//! Provides the filing, the entity, the value keys, the standardized fact, and the rows of
+//! `standardized_facts` and `findings` that the tests of the row types and of the compare build on.
 
 use std::str::FromStr;
 
@@ -22,7 +22,8 @@ use xbrl::core::unit::Unit;
 use crate::datasets::implementations::run_columns::sample_run_columns;
 use crate::datasets::{FactChange, FindingKind, FindingRow, FindingStep, StandardizedFactRow};
 
-const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
+/// The `expect` message of a value that a test builds from hardcoded valid parts.
+pub const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
 /// Returns the entity `0000320193` of the scheme of the SEC.
 pub fn entity() -> EntityId {
@@ -88,8 +89,7 @@ pub fn revenue_fact(value: &str) -> StandardizedFact {
     }
 }
 
-/// Returns a row of the fact with the change and the start time of its run, and sample run
-/// columns.
+/// Returns a row of the fact with the change, the start time of its run, and sample run columns.
 pub fn fact_row(
     fact: StandardizedFact,
     change: FactChange,

@@ -619,10 +619,8 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::datasets::fixtures::{filing, finding_row};
+    use crate::datasets::fixtures::{PARSE, filing, finding_row};
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
-
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
     /// A start time of a series run.
     fn computed_at() -> Timestamp {
