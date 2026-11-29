@@ -923,12 +923,13 @@ pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-compr
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
 
-/// Builds the own other parts of a revenue line of a utility or a producer. The list holds the
-/// given concepts first. Then it holds the siblings that `UtilityRevenue` and `OilAndGasRevenue`
-/// share below `SalesRevenueNet`, and the siblings of `SalesRevenueNet` below `Revenues`. The
-/// marker `below_oil_and_gas_revenue` adds each concept below `OilAndGasRevenue` after the given
-/// concepts, and the marker `below_utility_revenue` adds each concept below `UtilityRevenue`. The
-/// concepts come from the calculation trees of 2013 and 2017.
+/// Builds the own other parts of a revenue line below `SalesRevenueNet`. The list holds the given
+/// concepts first. Then it holds the siblings that the revenue lines share below
+/// `SalesRevenueNet`, and the siblings of `SalesRevenueNet` below `Revenues`. The marker
+/// `below_oil_and_gas_revenue` adds each concept below `OilAndGasRevenue` after the given
+/// concepts, and the marker `below_utility_revenue` adds each concept below `UtilityRevenue`. A
+/// list can name both markers, `below_oil_and_gas_revenue` first. The concepts come from the role
+/// `StatementOfIncome` of the calculation trees of 2011 to 2017.
 macro_rules! revenue_line_siblings {
     [below_utility_revenue $(, $own:literal)*] => {
         revenue_line_siblings![
@@ -945,9 +946,9 @@ macro_rules! revenue_line_siblings {
             "GasDomesticRegulatedRevenue"
         ]
     };
-    [below_oil_and_gas_revenue $(, $own:literal)*] => {
+    [below_oil_and_gas_revenue $(, $rest:tt)*] => {
         revenue_line_siblings![
-            $($own,)*
+            $($rest,)*
             "BinderSalesRevenue",
             "BrokeredNaturalGasMarginRevenue",
             "ExplorationAndProductionRevenue",
@@ -974,6 +975,7 @@ macro_rules! revenue_line_siblings {
             "CargoAndFreightRevenue",
             "ClearingFeesRevenue",
             "ConstructionMaterialsRevenue",
+            "FranchiseRevenue",
             "FranchisorRevenue",
             "HealthCareOrganizationRevenue",
             "LicensesRevenue",
@@ -1007,6 +1009,14 @@ macro_rules! revenue_line_siblings {
     };
 }
 
+/// The own other parts of `SalesRevenueGoodsNet` and `SalesRevenueServicesNet`.
+const GOODS_AND_SERVICES_REVENUE_SIBLINGS: &[&str] = revenue_line_siblings![
+    below_oil_and_gas_revenue,
+    below_utility_revenue,
+    "OilAndGasRevenue",
+    "UtilityRevenue"
+];
+
 /// The parts of the standard concepts. Each element has an alias list in [`REQUIRED_CONCEPTS`] or
 /// [`OPTIONAL_CONCEPTS`].
 ///
@@ -1031,9 +1041,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "OilAndGasRevenue",
         ],
         // The 2026 release does not hold `SalesRevenueGoodsNet` and `SalesRevenueServicesNet`.
-        // Each is an own other part of the other, so neither blocks the contract revenue parts.
-        // Known gap: goods next to a third line, such as `OtherSalesRevenueNet`, resolves to the
-        // goods line with no finding.
+        // Their siblings are own other parts, so neither blocks the contract revenue parts.
         //
         // The revenue lines below `Revenues` of banks, insurers, lessors, and servicers. Left out,
         // because filers also report them outside revenue: `GainsLossesOnSalesOfAssets`,
@@ -1064,12 +1072,15 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["OperatingLeaseLeaseIncome", "PremiumsEarnedNet"],
         REVENUE_PART_RULE,
     )
-    // The 2026 release does not hold `UtilityRevenue`, `ElectricUtilityRevenue`, and
+    // The 2026 release does not hold the parts below `SalesRevenueNet`: `SalesRevenueGoodsNet`,
+    // `SalesRevenueServicesNet`, `UtilityRevenue`, `ElectricUtilityRevenue`, and
     // `OilAndGasRevenue`. Their own other parts are their siblings, and the siblings of each
-    // concept between them and `Revenues`, in the calculation trees of 2013 and 2017. Each concept
-    // below another new part also counts, so a utility line blocks the oil and gas line, and the
-    // reverse. Of the siblings of `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue`
-    // exists.
+    // concept between them and `Revenues`, in the role `StatementOfIncome` of the calculation
+    // trees of 2011 to 2017. Each concept below another of these parts also counts. So each of
+    // these parts blocks the others, and goods next to a third line, such as
+    // `OtherSalesRevenueNet`, gives no `Revenue`. A part never blocks itself, so goods and
+    // services share one list. Of the siblings of `ElectricUtilityRevenue`, only
+    // `GasDomesticRegulatedRevenue` exists.
     // Left out, because filers also report them outside revenue or as a subset of revenue:
     // `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
     // `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and
@@ -1077,8 +1088,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // `NetInvestmentIncome`, `RevenuesExcludingInterestAndDividends`, and
     // `SaleOfTrustAssetsToPayExpenses` are other parts of all parts, so no own list holds them.
     .with_own_other_parts(&[
-        ("SalesRevenueGoodsNet", &["SalesRevenueServicesNet"]),
-        ("SalesRevenueServicesNet", &["SalesRevenueGoodsNet"]),
+        ("SalesRevenueGoodsNet", GOODS_AND_SERVICES_REVENUE_SIBLINGS),
+        ("SalesRevenueServicesNet", GOODS_AND_SERVICES_REVENUE_SIBLINGS),
         (
             "UtilityRevenue",
             revenue_line_siblings![below_oil_and_gas_revenue, "OilAndGasRevenue"],
