@@ -211,8 +211,8 @@ where
     Ok(units)
 }
 
-/// Returns the current units of `standardized_facts` and `findings`, the units of runs that do not
-/// count included.
+/// Returns the current units of `standardized_facts` and `findings`, including those of runs that
+/// do not count.
 async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, SeriesPlanStepError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>
