@@ -13,7 +13,7 @@ STA-574 adds the `QuotaStore` port to `storage`. Its method `consume` counts one
 weight against a daily limit and a per-minute limit. The store keeps one row per account, channel,
 and UTC day. The first call of a day creates the row.
 
-On 2026-11-29, before this PR changed it, the Linear document "Access Control for `/v1`: Tokens,
+On 2026-11-29, before STA-574 changed it, the Linear document "Access Control for `/v1`: Tokens,
 API Keys, and Quotas (Draft)", section "The Atomic Update", held this statement for the Postgres
 adapter:
 

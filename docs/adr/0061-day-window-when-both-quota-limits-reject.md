@@ -16,14 +16,13 @@ call does not count. `window` is `Window::Day` or `Window::Minute`.
 
 A call can pass both limits at once. Then `consume` must name one window.
 
-On 2026-11-29, before this PR changed it, the Linear document "Access Control for `/v1`: Tokens,
+On 2026-11-29, before STA-574 changed it, the Linear document "Access Control for `/v1`: Tokens,
 API Keys, and Quotas (Draft)" and the ticket said this:
 
-- The Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas (Draft)", section
-  "Headers From the Result": "`Retry-After` on `429`: The `t` of the window that rejected the
+- Section "Headers From the Result": "`Retry-After` on `429`: The `t` of the window that rejected the
   call". `t` is the seconds to the end of the window: to the next 00:00 UTC for the day, and to
   the next full minute for the minute.
-- The same document, section "One `/v1` Call": `429` `quota_exceeded` for the daily limit, and
+- Section "One `/v1` Call": `429` `quota_exceeded` for the daily limit, and
   `429` `rate_limited` for the per-minute limit.
 - The Definition of Done of STA-574 asks that the fake "rejects a call that passes the daily or
   the per-minute limit, names the `Window`". It does not say which window a call that passes both
