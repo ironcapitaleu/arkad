@@ -238,8 +238,9 @@ of one task.
 `TransformUnitWriter` writes the four units of one key of a transform task. It starts one
 `UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all four skip. It takes the
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
-adds the dropped rows of each filing, and the rows that the reader dropped before any parse, to
-`dropped_rows` of `as_is_facts` and `filings`. The caller gives the `source_rows` of both at the
+adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
+reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
+`SourceCounts`. The caller gives the `source_rows` of both at the
 end. `candidates` and `findings` get neither count.
 
 ### The Silver Reader

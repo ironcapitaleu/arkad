@@ -5,8 +5,9 @@
 //!
 //! The writer starts one [`UnitWriter`] per dataset with the same [`UnitSpec`]. It takes the
 //! [`FilingRows`] of one filing at a time, and pushes the rows of each dataset as one digest group.
-//! It adds the dropped rows of each filing, and the rows that the reader dropped before any parse,
-//! to `dropped_rows` of `as_is_facts` and `filings`. Its [`WrittenUnit`]s stay invisible until
+//! It adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that
+//! the reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from
+//! its own [`SourceCounts`]. Its [`WrittenUnit`]s stay invisible until
 //! [`write_task_manifest()`](crate::datasets::write_task_manifest()) writes the list file of the
 //! task.
 
@@ -106,13 +107,15 @@ where
     /// # Errors
     ///
     /// Returns the [`UnitWriteError`] of [`UnitWriter::push_groups`], for example
-    /// [`UnitWriteError::SplitDigestGroup`] if an earlier call held the same filing.
+    /// [`UnitWriteError::SplitDigestGroup`] if an earlier call held the same filing. After an error,
+    /// the datasets can hold different filings, so the caller must drop the writer.
     pub async fn push_filing(&mut self, rows: FilingRows) -> Result<(), UnitWriteError> {
-        add_dropped(&mut self.as_is_facts_dropped, &rows.counts);
         push(&mut self.as_is_facts, rows.as_is_facts).await?;
         push(&mut self.filings, vec![rows.filing]).await?;
         push(&mut self.candidates, rows.candidates).await?;
-        push(&mut self.findings, rows.findings).await
+        push(&mut self.findings, rows.findings).await?;
+        add_dropped(&mut self.as_is_facts_dropped, &rows.counts);
+        Ok(())
     }
 
     /// Adds the rows that the reader dropped before any parse: `as_is_facts` to `dropped_rows` of
@@ -357,9 +360,12 @@ mod tests {
             .await
             .expect("Given units of the task, the write of the list file should always succeed");
 
-        let expected_result = true;
+        let expected_result = "Skipped";
 
-        let result = matches!(start(&store).await, TransformUnitStart::Skipped);
+        let result = match start(&store).await {
+            TransformUnitStart::Skipped => "Skipped",
+            TransformUnitStart::Write(_) => "Write",
+        };
 
         assert_eq!(result, expected_result);
     }
@@ -399,6 +405,100 @@ mod tests {
             .await
             .expect("Given a store in a temp directory, the finish should always succeed");
         let result = units[0].row.dropped_rows.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_the_drops_of_a_filing_once_when_its_second_push_fails() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        let repeated = fixture_filing().await;
+        // The test checks the counts after the error, not the error.
+        let _ = writer.push_filing(repeated).await;
+
+        let expected_result = vec![DroppedRows {
+            reason: "DuplicateRow".to_owned(),
+            rows: 65,
+        }];
+
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        let result = units[0].row.dropped_rows.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_drops_of_the_filing_out_of_filings_when_the_filing_has_duplicate_rows()
+    {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+
+        let expected_result: Vec<DroppedRows> = Vec::new();
+
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        let result = units[1].row.dropped_rows.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_only_the_datasets_that_do_not_skip_when_as_is_facts_is_current() {
+        let (_root, store) = temp_store();
+        let UnitStart::Write(mut as_is_facts) =
+            UnitWriter::<AsIsFactRow, _>::start(&store, spec(Uuid::nil()))
+                .await
+                .expect("Given a store in a temp directory, the start should always succeed")
+        else {
+            panic!("Given an empty store, the writer should not skip");
+        };
+        as_is_facts
+            .push_groups(fixture_filing().await.as_is_facts)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        let unit = as_is_facts
+            .finish(Vec::new(), Vec::new())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        write_task_manifest(
+            &store,
+            &task(Uuid::nil()),
+            vec![unit],
+            Timestamp::UNIX_EPOCH,
+        )
+        .await
+        .expect("Given a unit of the task, the write of the list file should always succeed");
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+
+        let expected_result = vec![
+            "filings".to_owned(),
+            "candidates".to_owned(),
+            "findings".to_owned(),
+        ];
+
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        let result: Vec<String> = units.into_iter().map(|unit| unit.row.dataset).collect();
 
         assert_eq!(result, expected_result);
     }
