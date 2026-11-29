@@ -26,7 +26,7 @@ pub use stored_submissions_error::StoredSubmissionsError;
 #[derive(Deserialize)]
 struct SubmissionsFields {
     #[serde(default)]
-    sic: Option<Value>,
+    sic: Value,
 }
 
 /// Returns the key `sec/submissions/CIK##########.json` of the stored `submissions` document of a
@@ -93,14 +93,18 @@ pub fn industry_code(document: &[u8]) -> Result<Option<IndustryCode>, StoredSubm
             reason: error.to_string(),
         }
     })?;
-    match fields.sic {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(sic)) if sic.is_empty() => Ok(None),
-        Some(Value::String(sic)) => Ok(Some(IndustryCode::new(IndustryCode::SIC_SCHEME, sic)?)),
-        Some(value) => Err(StoredSubmissionsError::UnexpectedSicType {
-            value: value.to_string(),
-        }),
-    }
+    let json_type = match fields.sic {
+        Value::Null => return Ok(None),
+        Value::String(sic) if sic.is_empty() => return Ok(None),
+        Value::String(sic) => {
+            return Ok(Some(IndustryCode::new(IndustryCode::SIC_SCHEME, sic)?));
+        }
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    };
+    Err(StoredSubmissionsError::UnexpectedSicType { json_type })
 }
 
 #[cfg(test)]
@@ -163,7 +167,7 @@ mod tests {
         let document = br#"{"sic":6331}"#;
 
         let expected_result = Err(StoredSubmissionsError::UnexpectedSicType {
-            value: "6331".to_owned(),
+            json_type: "number",
         });
 
         let result = industry_code(document);
