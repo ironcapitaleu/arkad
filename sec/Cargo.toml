@@ -94,6 +94,11 @@ name = "daily_filings"
 path = "src/bin/daily_filings/main.rs"
 required-features = ["tracing-logging"]
 
+[[bin]]
+name = "taxonomy_elements"
+path = "src/bin/taxonomy_elements/main.rs"
+required-features = ["tracing-logging"]
+
 # Deprecated. See "Deprecated Binaries" in `sec/design/pipeline/ingestion_paths.md`.
 [[example]]
 name = "stream_extract"

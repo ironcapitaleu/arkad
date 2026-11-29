@@ -52,11 +52,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The second build reuses the cached build stage, so the binaries compile once.
+      # The later builds reuse the cached build stage, so the binaries compile once.
       - name: Build Images
         run: |
           docker build --load --target backfill -t arkad-backfill .
           docker build --load --target daily-filings -t arkad-daily-filings .
+          docker build --load --target taxonomy-elements -t arkad-taxonomy-elements .
 
       # The images have no shell, so the check reads the image config and the exported file system.
       # Each image must run as uid and gid 10001, `/etc/passwd` and `/etc/group` must name `arkad`
@@ -72,7 +73,7 @@ jobs:
               failed=1
             fi
           }
-          for pair in arkad-backfill:backfill arkad-daily-filings:daily_filings; do
+          for pair in arkad-backfill:backfill arkad-daily-filings:daily_filings arkad-taxonomy-elements:taxonomy_elements; do
             image="${pair%%:*}"
             binary="${pair#*:}"
             check "$image user" "10001:10001" "$(docker image inspect --format '{{.Config.User}}' "$image")"
@@ -93,6 +94,7 @@ jobs:
       # `daily_filings` without ARKAD_FROM stops at startup. `backfill` gets no network. Before its
       # first state, it asks the SEC which Notes quarters exist, and that request fails and retries.
       # So the check needs a JSON log event from `backfill` and a container that still runs.
+      # `taxonomy_elements` needs no network. It writes the unit of the release under its home.
       - name: Check Startup
         run: |
           failed=0
@@ -112,6 +114,11 @@ jobs:
           fi
           if [ "$backfill_running" != "true" ]; then
             echo "::error::arkad-backfill stopped within 5 seconds: $backfill_log"
+            failed=1
+          fi
+          taxonomy_elements_log="$(docker run --rm --network none arkad-taxonomy-elements 2>&1 || true)"
+          if ! echo "$taxonomy_elements_log" | grep -q '"event":"taxonomy_elements_written"'; then
+            echo "::error::arkad-taxonomy-elements wrote no unit: $taxonomy_elements_log"
             failed=1
           fi
           exit "$failed"
