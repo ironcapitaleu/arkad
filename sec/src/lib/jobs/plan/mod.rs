@@ -1,7 +1,8 @@
 //! # Plan
 //!
 //! Provides the storage of the plans that the jobs share: the key of a plan and of the done object
-//! of a unit, [`write_plan`] and [`read_plan`] through a write-once store, and the [`LeaseTerms`]
+//! of a unit, [`write_plan`] and [`read_plan`] through a write-once store, the lookups
+//! [`latest_plan_id`] and [`is_unit_done`], and the [`LeaseTerms`]
 //! that give the expiry of the lease of a plan. A plan is named by a [`PlanId`], which this module
 //! re-exports from [`shared::plan_id`](crate::shared::plan_id).
 //!
@@ -11,18 +12,21 @@
 //!
 //! ## Modules
 //!
-//! - [`plan_error`]: The [`PlanError`] of a write, a read, or a lease expiry.
+//! - [`plan_error`]: The [`PlanError`] of a write, a read, a lookup, or a lease expiry.
 //! - [`constants`]: The folder of the plans, and the margin of a lease.
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
+use futures_util::StreamExt;
 use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use storage::implementations::repository::filesystem::{DocumentKey, InvalidDocumentKey};
+use storage::implementations::repository::filesystem::{
+    DocumentKey, InvalidDocumentKey, KeyPrefix,
+};
 use storage::implementations::repository::write_once::Blob;
 use storage::shared::JobKind;
-use storage::{ReadRepository, WriteRepository};
+use storage::{ListRepository, ReadRepository, WriteRepository};
 
 use constants::{LEASE_MARGIN, PLANS_FOLDER};
 
@@ -128,6 +132,83 @@ where
         })
 }
 
+/// Returns the ID of the latest plan of the job kind: the greatest [`PlanId`] of the keys
+/// `plans/<job kind>/<plan id>.json`.
+///
+/// # Returns
+///
+/// The ID, or `None` if the store holds no plan of the job kind. A key below `plans/<job kind>/`
+/// that names no plan, such as a done object, does not count.
+///
+/// # Performance
+///
+/// Walks every key under `plans/<job kind>/`, done objects included, so the cost grows with the
+/// number of units of all past plans.
+///
+/// # Errors
+///
+/// Returns [`PlanError::FailedPlanListing`] if the store fails to list the plans.
+///
+/// # Panics
+///
+/// Never panics: a [`JobKind`] holds only lower-case letters, digits, and `-`, so the folder path
+/// is always valid.
+pub async fn latest_plan_id<S>(store: &S, kind: &JobKind) -> Result<Option<PlanId>, PlanError>
+where
+    S: ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let folder = format!("{PLANS_FOLDER}/{kind}");
+    let prefix = DocumentKey::new(&folder)
+        .expect("Given a job kind without a path separator, the folder should always build");
+    let mut keys = store.list_keys(KeyPrefix::from(prefix));
+    let mut latest = None;
+    while let Some(key) = keys.next().await {
+        let key = key.map_err(|source| PlanError::FailedPlanListing {
+            folder: folder.clone(),
+            source,
+        })?;
+        let plan_id = key
+            .as_path()
+            .strip_prefix(&folder)
+            .ok()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_suffix(".json"))
+            .and_then(|name| PlanId::new(name).ok());
+        latest = latest.max(plan_id);
+    }
+    Ok(latest)
+}
+
+/// Returns whether the store holds the done object of the unit, which [`done_key`] names.
+///
+/// # Errors
+///
+/// Returns [`PlanError::InvalidUnitKey`] if the unit key makes the key path invalid, or
+/// [`PlanError::FailedDoneObjectRead`] if the store fails to read the done object.
+pub async fn is_unit_done<S>(
+    store: &S,
+    kind: &JobKind,
+    plan_id: PlanId,
+    unit_key: &str,
+) -> Result<bool, PlanError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let key = done_key(kind, plan_id, unit_key).map_err(|source| PlanError::InvalidUnitKey {
+        unit_key: unit_key.to_owned(),
+        source,
+    })?;
+    let key_text = key.as_path().display().to_string();
+    store
+        .get(key)
+        .await
+        .map(|blob| blob.is_some())
+        .map_err(|source| PlanError::FailedDoneObjectRead {
+            key: key_text,
+            source,
+        })
+}
+
 /// The settings of a worker step that bound how long its tasks can run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LeaseTerms {
@@ -196,8 +277,11 @@ impl LeaseTerms {
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use storage::WriteError;
+    use storage::implementations::repository::filesystem::{
+        FailedFilesystemOperation, FailedFilesystemOperationReason,
+    };
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::{BackendError, ReadError, WriteError};
     use tempfile::TempDir;
 
     use super::*;
@@ -210,6 +294,22 @@ mod tests {
     fn sample_plan_id() -> PlanId {
         PlanId::new("2026-11-29T111500.250Z")
             .expect("Given a hardcoded valid plan ID, parsing should always succeed")
+    }
+
+    fn temp_store() -> (TempDir, WriteOnceFilesystemRepository) {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        (root, store)
+    }
+
+    async fn write_blob(store: &WriteOnceFilesystemRepository, key: &str) {
+        let key = DocumentKey::new(key)
+            .expect("Given a hardcoded valid relative path, the key should always build");
+        store
+            .persist(Blob::new(key, Vec::new()))
+            .await
+            .expect("Given a key the store does not hold, the write should always succeed");
     }
 
     fn sample_terms() -> LeaseTerms {
@@ -297,6 +397,128 @@ mod tests {
         });
 
         let result = write_plan(&store, &transform_notes(), sample_plan_id(), &second_plan).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_greatest_plan_id_when_the_job_kind_has_plans() {
+        let (_root, store) = temp_store();
+        write_blob(&store, "plans/transform-notes/2026-11-29T111500.250Z.json").await;
+        write_blob(&store, "plans/transform-notes/2026-11-30T080000.000Z.json").await;
+        write_blob(&store, "plans/transform-notes/2026-11-28T235959.999Z.json").await;
+        write_blob(&store, "plans/transform-days/2026-12-01T000000.000Z.json").await;
+        let kind = transform_notes();
+
+        let expected_result = Ok(Some(
+            PlanId::new("2026-11-30T080000.000Z")
+                .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
+        ));
+
+        let result = latest_plan_id(&store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_folder_of_the_job_kind_holds_no_plan_key() {
+        let (_root, store) = temp_store();
+        write_blob(
+            &store,
+            "plans/transform-notes/2026-11-29T111500.250Z/done/2027-01-01T000000.000Z.json",
+        )
+        .await;
+        write_blob(&store, "plans/transform-notes/notes.json").await;
+        let kind = transform_notes();
+
+        let expected_result = Ok(None);
+
+        let result = latest_plan_id(&store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_store_holds_no_plan_folder() {
+        let (_root, store) = temp_store();
+        let kind = transform_notes();
+
+        let expected_result = Ok(None);
+
+        let result = latest_plan_id(&store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_plan_listing_when_the_root_is_missing() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let missing_root = root.path().join("missing");
+        let store = WriteOnceFilesystemRepository::new(&missing_root);
+        let kind = transform_notes();
+
+        let expected_result = Err(PlanError::FailedPlanListing {
+            folder: "plans/transform-notes".to_owned(),
+            source: ReadError::Backend(BackendError::from(FailedFilesystemOperation::new(
+                FailedFilesystemOperationReason::MissingRoot,
+                &missing_root,
+            ))),
+        });
+
+        let result = latest_plan_id(&store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_true_when_the_store_holds_the_done_object_of_the_unit() {
+        let (_root, store) = temp_store();
+        write_blob(
+            &store,
+            "plans/transform-notes/2026-11-29T111500.250Z/done/2024q1",
+        )
+        .await;
+        let unit_key = "2024q1";
+
+        let expected_result = Ok(true);
+
+        let result = is_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_false_when_the_store_holds_no_done_object_of_the_unit() {
+        let (_root, store) = temp_store();
+        write_blob(
+            &store,
+            "plans/transform-notes/2026-11-29T111500.250Z/done/2024q1",
+        )
+        .await;
+        let unit_key = "2024q2";
+
+        let expected_result = Ok(false);
+
+        let result = is_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_unit_key_when_the_unit_key_leaves_the_folder() {
+        let (_root, store) = temp_store();
+        let unit_key = "../../escape";
+
+        let expected_result = Err(PlanError::InvalidUnitKey {
+            unit_key: "../../escape".to_owned(),
+            source: DocumentKey::new(
+                "plans/transform-notes/2026-11-29T111500.250Z/done/../../escape",
+            )
+            .expect_err("Given a path with `..`, the key should always fail"),
+        });
+
+        let result = is_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
 
         assert_eq!(result, expected_result);
     }

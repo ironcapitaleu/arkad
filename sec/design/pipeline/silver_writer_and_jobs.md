@@ -91,7 +91,7 @@ flowchart TB
 | GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
-| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
 | Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity` |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
@@ -120,7 +120,12 @@ client into each of its binaries, the extract binaries included
 through `reqwest`, which `sec` already compiles, so `cargo tree -i openssl-sys` still finds no
 package.
 
-The filesystem backend opens each file with `create_new`. Tests and local runs use it.
+The filesystem backend writes and syncs each file to a hidden temporary file in the directory of
+its key, then links the temporary file to the key. The link fails if a file exists at the key. So a
+key shows a file only with all its bytes, and a second write of the key returns `ConflictingWrite`.
+A listing skips the temporary files. A write that stops leaves its temporary file. The cleanup of
+unread files ([Rules of a Write](silver_layer.md#rules-of-a-write)) must remove it with its own
+walk, see [Open Points](#open-points). Tests and local runs use this backend.
 
 ### `ArrowRow` and `DigestRow`
 
@@ -536,10 +541,27 @@ A plan step runs these steps on what its source hands out:
    in the control bucket, after rule 4 of a write or after a skip by rule 2. If the object exists,
    the task counts its result as recorded. The carried units go through the same grouping, so a
    key is in a plan once. So a unit that failed runs again, and a skipped unit does not.
-4. **Write the plan, then acknowledge.** The plan step writes the plan, then acknowledges the
+4. **Order and take the lease.** The plan step sorts the units by size, largest first, then by
+   unit key. It then takes the lease of its job kind, with the expiry of `LeaseTerms` for the
+   number of units. A held lease fails the step before it writes or acknowledges anything.
+5. **Write the plan, then acknowledge.** The plan step writes the plan, then acknowledges the
    references: it acknowledges the messages of the queue, or it moves the checkpoint of the write
    log. From then on, the plan holds the work. A run can last hours, longer than a queue keeps a
    pulled message without an acknowledgement.
+
+`sec::jobs::transform::plan_transform` runs these steps. It returns a `WrittenPlan`: the plan ID,
+the `LeaseGeneration` that the workflow deletes the lease with, and the `TransformPlan`. If the run
+has no unit, the step acknowledges the take, takes no lease, writes no plan, and returns `None`. The
+binary then ends the workflow without a worker step. The step reads the clock after the take and
+the carry-over, just before it takes the lease.
+
+The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
+its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
+date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
+
+```json
+{"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}
+```
 
 A reference only names a key. The worker task builds the unit from every document of that key in
 the raw store: every filing of the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of
@@ -629,6 +651,7 @@ holds the measurement.
 | Bug, wrong output | A rule gives a wrong value and no error | Written | Not detected by the run | A fix gets a new `transform_version`. A replay of the as-is layer writes new units, and the next series run writes a base |
 | Bad silver unit in the series | A `candidates` unit cannot be read or has an unknown `schema_version` | The series unit of the task is not written | The task fails. The run never counts, and each later run fails the same way | An unknown `schema_version`: deploy a `series` binary that reads it. A unit that cannot be read: a replay with a new `transform_version`, because rule 2 skips a replay with the same digest and version |
 | Lease held | Another run of the job kind is in progress | Not started | The plan step fails before any write. The workflow stops. The references stay with their source | The next run of the workflow |
+| Acknowledgement failed | The source rejects the acknowledgement after the plan step wrote the plan | Not started | The plan step fails with `FailedAcknowledgement`, which holds the written plan and the lease generation. The binary can still run the worker step or delete the lease | The source hands out the same references again. A later run plans their keys again, and rule 2 skips each written unit |
 | Lease lost | A worker task finds another plan in the lease, or less than one task timeout plus 1 minute before its expiry | Not started | The task fails before any write | Cloud Run retries the task once, and it fails again |
 
 - [`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings", sets which filing the
@@ -705,16 +728,14 @@ jobs, and are not in this list.
   million rows at 20 to 40 bytes each). The feature of the super-state measures one base task. If
   its read takes more than a few minutes, a range read comes first.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
-- **The mount for silver.** Not tested: whether the GCS bucket mount honors "create only if
-  absent". An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
+- **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
+  fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
   upload, and only integrity check 1 finds it. If both are acceptable,
   `WriteOnceFilesystemRepository` can write through the mount, and only `LeaseRepository` needs the
   GCS client.
-- **A torn list file.** `WriteOnceFilesystemRepository` creates the file at its key, then writes
-  its bytes. A reader can see the key before the bytes, and a task that stops during the write
-  leaves a truncated list file. `current_units` then fails on every call until a person removes
-  the file. A write to a hidden temporary file, then a link to the key, closes the gap. The
-  change belongs to `storage`.
+- **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
+  and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
+  of the temporary files that stopped writes leave.
 - **A signal for a rule change.** The design of the replay of the standardized layer adds a signal
   that starts a base run. The plan step reads it next to the conditions of [Mode](#mode).
 - **Gold.** The load step and its ledger belong to the gold design.
