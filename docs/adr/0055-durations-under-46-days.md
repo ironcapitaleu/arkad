@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28) |
+| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28). Amendment 1: Accepted by the project owner on 2026-11-29 ([STA-621 comment `90fb4c38`](https://linear.app/state-machine/issue/STA-621#comment-90fb4c38), accessed 2026-11-29). |
 | Date | 2026-11-28 |
 | Deciders | The project lead |
 | Ticket | [STA-489](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days), accessed 2026-11-28 |
@@ -74,6 +74,33 @@ STA-481 and STA-555 follow it.
    `period_start`, set for a value of a short duration. It is null for `Gap`, `MissingRequired`,
    and `MixedStarts`. The value key and the key of
    `as_is_facts` stay as they are.
+
+## Amendment 1: `Conflict` Has No Start
+
+Date: 2026-11-29.
+
+**Reason.** Decision 6 sets `period_start` "for a value of a short duration" and names the kinds
+with null. It does not name `Conflict`. A `Conflict` row takes its period from the value key of
+rank 0 (`Finding::Conflict`, field `key`). The value key holds no start, and decision 6 keeps it so.
+So the row has no start to write unless `Finding::Conflict` adds one.
+
+**Decision.** `period_start` is null for every `Conflict` row, also for a value key of 0 quarters.
+`Finding::Conflict` stays as it is.
+
+**Options.**
+
+| Option | `xbrl` changes | Row of a short value key |
+| ------ | -------------- | ------------------------ |
+| **Null for every `Conflict` (chosen)** | None | Names the end and 0 quarters. `filing_id` and `concepts` name the value key |
+| Add the start of rank 0 to `Finding::Conflict` | A new field on a public variant, and each match and literal of it | Names the start |
+
+Decision 4 keeps a short rank with another start out of a conflict, so the copies of a short
+conflict share one start. The second option can name it. The project owner chose the first option
+to keep `xbrl` as it is.
+
+**Consequences.** A reader cannot tell a `Conflict` of an instant from a `Conflict` of a short
+duration with the same end by `periods`. The as-is facts of the filing and concept tell them
+apart.
 
 ## Options Considered
 

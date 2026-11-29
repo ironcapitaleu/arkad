@@ -221,6 +221,7 @@ mod tests {
             periods: vec![FindingPeriod {
                 period_end: date(2026, 6, 27),
                 quarters: 1,
+                period_start: None,
             }],
             subject: None,
             reason: Some(reason.to_owned()),

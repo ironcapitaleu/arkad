@@ -41,7 +41,8 @@ pub struct FindingRow {
     /// The concepts of the finding, in a fixed order for its kind. The order enters the key of the
     /// finding, so it must not change from run to run.
     pub concepts: Vec<String>,
-    /// The periods of the finding, sorted by `period_end`, then `quarters`.
+    /// The periods of the finding, sorted by `period_end`, then `quarters`, then `period_start`
+    /// with `None` first.
     ///
     /// The order enters the key of the finding. [`FindingRow::to_batch`] rejects another order.
     pub periods: Vec<FindingPeriod>,
@@ -149,12 +150,18 @@ impl fmt::Display for FindingKind {
 }
 
 /// One period of a finding: an item of the `periods` column.
+///
+/// The derived order follows the fields: `period_end`, then `quarters`, then `period_start` with
+/// `None` first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FindingPeriod {
     /// The exact end of the period.
     pub period_end: Date,
-    /// The quarters of the period, 0 for an instant.
+    /// The quarters of the period, 0 for an instant and for a short duration.
     pub quarters: u16,
+    /// The exact start of a value of a short duration, 45 days or less. `None` for every other
+    /// period, and for `Conflict`, `Gap`, `MissingRequired`, and `MixedStarts`.
+    pub period_start: Option<Date>,
 }
 
 /// The step that wrote a finding row: the `step`, `change`, and `computed_at` columns.
@@ -235,6 +242,8 @@ impl FindingChange {
 
 impl ArrowRow for FindingRow {
     const DATASET: &'static str = "findings";
+    // Deviation: `period_start` is part of version 1, not of a new version. No unit of `findings`
+    // is stored before the first release, so no reader needs a struct without it.
     const SCHEMA_VERSION: u16 = 1;
 
     fn schema(version: u16) -> Option<SchemaRef> {
@@ -250,7 +259,7 @@ impl ArrowRow for FindingRow {
                 Self::DATASET,
                 "periods",
                 row,
-                "not sorted by 'period_end', then 'quarters'".to_owned(),
+                "not sorted by 'period_end', then 'quarters', then 'period_start'".to_owned(),
             ));
         }
         let schema = schema_v1();
@@ -428,11 +437,13 @@ fn schema_v1() -> SchemaRef {
     Arc::new(Schema::new(fields))
 }
 
-/// Returns the item field of the `periods` column: a struct of `period_end` and `quarters`.
+/// Returns the item field of the `periods` column: a struct of `period_end`, `quarters`, and
+/// `period_start`.
 fn period_item() -> FieldRef {
     let period = Fields::from(vec![
         Field::new("period_end", DataType::Date32, false),
         Field::new("quarters", DataType::UInt16, false),
+        Field::new("period_start", DataType::Date32, true),
     ]);
     Arc::new(Field::new_list_field(DataType::Struct(period), false))
 }
@@ -442,7 +453,9 @@ fn periods_array(rows: &[FindingRow]) -> Result<ArrayRef, ArrowRowError> {
     let periods = || rows.iter().flat_map(|row| row.periods.iter());
     let item = period_item();
     let DataType::Struct(fields) = item.data_type() else {
-        unreachable!("Given the item field of `periods`, a struct of the end and the quarters")
+        unreachable!(
+            "Given the item field of `periods`, a struct of the end, the quarters, and the start"
+        )
     };
     let period_columns: Vec<ArrayRef> = vec![
         Arc::new(Date32Array::from_iter_values(
@@ -450,6 +463,9 @@ fn periods_array(rows: &[FindingRow]) -> Result<ArrayRef, ArrowRowError> {
         )),
         Arc::new(UInt16Array::from_iter_values(
             periods().map(|period| period.quarters),
+        )),
+        Arc::new(Date32Array::from_iter(
+            periods().map(|period| period.period_start.map(date32)),
         )),
     ];
     let items = StructArray::try_new(Fields::clone(fields), period_columns, None)
@@ -466,14 +482,18 @@ fn write_concepts(byte_form: &mut ByteForm, concepts: &[String]) {
     }
 }
 
-/// Appends the periods as a list of structs of the end and the quarters.
+/// Appends the periods as a list of structs of the end, the quarters, and the start.
 fn write_periods(byte_form: &mut ByteForm, periods: &[FindingPeriod]) {
     byte_form.list(periods.len());
     for period in periods {
         byte_form
-            .struct_(2)
+            .struct_(3)
             .date(period.period_end)
             .integer(period.quarters);
+        match period.period_start {
+            Some(start) => byte_form.date(start),
+            None => byte_form.null(),
+        };
     }
 }
 
@@ -487,6 +507,7 @@ struct FindingColumns<'a> {
     periods: &'a ListArray,
     period_ends: &'a Date32Array,
     period_quarters: &'a UInt16Array,
+    period_starts: &'a Date32Array,
     subjects: &'a StringArray,
     reasons: &'a StringArray,
     filing_ids: &'a StringArray,
@@ -509,6 +530,7 @@ impl<'a> FindingColumns<'a> {
             periods: columns.get("periods")?,
             period_ends: columns.item_field("periods", "period_end")?,
             period_quarters: columns.item_field("periods", "quarters")?,
+            period_starts: columns.item_field("periods", "period_start")?,
             subjects: columns.get("subject")?,
             reasons: columns.get("reason")?,
             filing_ids: columns.get("filing_id")?,
@@ -567,10 +589,14 @@ impl<'a> FindingColumns<'a> {
     fn periods(&self, row: usize) -> Result<Vec<FindingPeriod>, ArrowRowError> {
         item_range(self.periods, row)
             .map(|item| {
+                let date = |days| {
+                    date_from_days(days)
+                        .map_err(|reason| unexpected_value(self.dataset, "periods", row, reason))
+                };
                 Ok(FindingPeriod {
-                    period_end: date_from_days(self.period_ends.value(item))
-                        .map_err(|reason| unexpected_value(self.dataset, "periods", row, reason))?,
+                    period_end: date(self.period_ends.value(item))?,
                     quarters: self.period_quarters.value(item),
+                    period_start: nullable(self.period_starts, item).map(date).transpose()?,
                 })
             })
             .collect()
@@ -674,10 +700,12 @@ mod tests {
             FindingPeriod {
                 period_end: date(2025, 9, 27),
                 quarters: 4,
+                period_start: None,
             },
             FindingPeriod {
                 period_end: date(2026, 9, 26),
                 quarters: 4,
+                period_start: None,
             },
         ];
         suspicious.reason = Some("StartBeforeEarliestYear,EndFarFromReport".to_owned());
@@ -694,11 +722,32 @@ mod tests {
         roll_up.periods = vec![FindingPeriod {
             period_end: date(2026, 9, 26),
             quarters: 0,
+            period_start: None,
         }];
         roll_up.reason = Some("liabilities".to_owned());
         roll_up.confidence = Some(Confidence::Synonym);
         let gap = finding(FindingKind::Gap, FindingStep::Filing);
         vec![unmapped, suspicious, roll_up, gap]
+    }
+
+    /// A `RollUpMismatch` row whose slot ends on 2026-06-30 with 0 quarters: the instant first,
+    /// then the short duration from 2026-06-01.
+    fn short_and_instant() -> FindingRow {
+        let mut row = finding(FindingKind::RollUpMismatch, FindingStep::Filing);
+        row.concepts = vec!["Revenue".to_owned()];
+        row.periods = vec![
+            FindingPeriod {
+                period_end: date(2026, 6, 30),
+                quarters: 0,
+                period_start: None,
+            },
+            FindingPeriod {
+                period_end: date(2026, 6, 30),
+                quarters: 0,
+                period_start: Some(date(2026, 6, 1)),
+            },
+        ];
+        row
     }
 
     /// Returns the batch of fixture row `row`, with the column `name` replaced by `column`.
@@ -838,6 +887,60 @@ mod tests {
     }
 
     #[test]
+    fn should_return_equal_rows_when_an_instant_and_a_short_duration_pass_through_a_batch() {
+        let rows = vec![short_and_instant()];
+
+        let expected_result = vec![short_and_instant()];
+
+        let batch = FindingRow::to_batch(&rows)
+            .expect("Given rows whose values fit their columns, the batch should always build");
+        let result = FindingRow::from_batch(&batch, FindingRow::SCHEMA_VERSION)
+            .expect("Given a batch that `to_batch` built, the read should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_short_duration_sorts_before_an_instant_of_the_same_end() {
+        let mut row = short_and_instant();
+        row.periods.reverse();
+        let rows = vec![row];
+
+        let expected_result = Err(ArrowRowError::UnexpectedColumnValue {
+            dataset: "findings",
+            column: "periods",
+            row: 0,
+            reason: "not sorted by 'period_end', then 'quarters', then 'period_start'".to_owned(),
+        });
+
+        let result = FindingRow::to_batch(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_the_start_after_the_quarters_when_a_period_is_a_short_duration() {
+        let periods = vec![FindingPeriod {
+            period_end: date(2026, 6, 30),
+            quarters: 0,
+            period_start: Some(date(2026, 6, 1)),
+        }];
+
+        // list of 1 | struct of 3 | period_end | quarters 0 | period_start
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x01\
+\x01\x00\x00\x00\x03\
+\x01\x00\x00\x00\x0a2026-06-30\
+\x01\x00\x00\x00\x010\
+\x01\x00\x00\x00\x0a2026-06-01";
+
+        let mut byte_form = ByteForm::new();
+        write_periods(&mut byte_form, &periods);
+        let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_no_field_after_a_folder_label_for_findings() {
         let schema = FindingRow::schema(FindingRow::SCHEMA_VERSION)
             .expect("Given the version that `to_batch` writes, the schema should exist");
@@ -893,7 +996,7 @@ mod tests {
             dataset: "findings",
             column: "periods",
             row: 0,
-            reason: "not sorted by 'period_end', then 'quarters'".to_owned(),
+            reason: "not sorted by 'period_end', then 'quarters', then 'period_start'".to_owned(),
         });
 
         let result = FindingRow::to_batch(&rows);
@@ -1198,8 +1301,8 @@ mod tests {
         let row = sample_rows().remove(2);
 
         // kind | entity_scheme | entity_id | concepts: list of 2 | periods: list of 1, struct of
-        // 2 (period_end, quarters 0) | subject null | reason | filing_id null | confirmed_by null
-        // | confidence | step | change | transform_version 1
+        // 3 (period_end, quarters 0, period_start null) | subject null | reason | filing_id null |
+        // confirmed_by null | confidence | step | change | transform_version 1
         let expected_result: &[u8] = b"\x01\x00\x00\x00\x0eRollUpMismatch\
 \x01\x00\x00\x00\x16http://www.sec.gov/CIK\
 \x01\x00\x00\x00\x0a0000320193\
@@ -1207,9 +1310,10 @@ mod tests {
 \x01\x00\x00\x00\x0bLiabilities\
 \x01\x00\x00\x00\x12LiabilitiesCurrent\
 \x01\x00\x00\x00\x01\
-\x01\x00\x00\x00\x02\
+\x01\x00\x00\x00\x03\
 \x01\x00\x00\x00\x0a2026-09-26\
 \x01\x00\x00\x00\x010\
+\x00\
 \x00\
 \x01\x00\x00\x00\x0bliabilities\
 \x00\
