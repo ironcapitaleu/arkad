@@ -27,6 +27,7 @@
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
 //! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.
+//! - [`series_compare_error`]: The [`SeriesCompareError`] of [`compare_series()`].
 //! - [`constants`]: The Arrow time zone, the type of the decimal columns, and the folder labels of
 //!   the dataset paths.
 
@@ -38,6 +39,7 @@ pub mod part_write_error;
 pub mod part_writer;
 pub mod schema_text;
 pub mod series_compare;
+pub mod series_compare_error;
 pub mod task_manifest_writer;
 pub mod traits;
 pub mod unit_read_error;
@@ -55,7 +57,8 @@ pub use implementations::{
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};
 pub use schema_text::schema_text;
-pub use series_compare::{DuplicateRowKey, compare_series};
+pub use series_compare::compare_series;
+pub use series_compare_error::SeriesCompareError;
 pub use task_manifest_writer::{TaskLocation, write_task_manifest};
 pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use unit_read_error::UnitReadError;

@@ -2,22 +2,14 @@
 //!
 //! Provides [`compare_series()`], which turns the new rows and the current rows of one entity into
 //! the rows that a series run writes.
-//!
-//! ## Modules
-//!
-//! - [`duplicate_row_key`]: The [`DuplicateRowKey`] for two new rows with one row key.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use jiff::Timestamp;
 
-use crate::datasets::{RunColumns, SeriesChange, SeriesRow};
+use crate::datasets::{RunColumns, SeriesChange, SeriesCompareError, SeriesRow};
 use crate::shared::row_digest::ByteForm;
-
-pub mod duplicate_row_key;
-
-pub use duplicate_row_key::DuplicateRowKey;
 
 /// Returns the rows that a series run writes for one entity, sorted by the bytes of their row key.
 ///
@@ -36,7 +28,10 @@ pub use duplicate_row_key::DuplicateRowKey;
 ///
 /// # Errors
 ///
-/// Returns [`DuplicateRowKey`] if two rows of `new` have one row key.
+/// Returns:
+/// - [`SeriesCompareError::UnexpectedLaterRow`] if a row of `current` has a `computed_at` after
+///   `computed_at`, the start time of the run.
+/// - [`SeriesCompareError::DuplicateRowKey`] if two rows of `new` have one row key.
 ///
 /// # Examples
 ///
@@ -55,7 +50,7 @@ pub use duplicate_row_key::DuplicateRowKey;
 /// let expected_result: Vec<FindingRow> = Vec::new();
 ///
 /// let result = compare_series(current, new, Timestamp::UNIX_EPOCH, run)
-///     .expect("Given no new rows, no two new rows share a key");
+///     .expect("Given no rows, no current row is later and no two new rows share a key");
 ///
 /// assert_eq!(result, expected_result);
 /// ```
@@ -64,13 +59,13 @@ pub fn compare_series<R: SeriesRow>(
     new: Vec<R>,
     computed_at: Timestamp,
     run: RunColumns,
-) -> Result<Vec<R>, DuplicateRowKey> {
-    let mut open = current_rows(current);
+) -> Result<Vec<R>, SeriesCompareError> {
+    let mut open = current_rows(current, computed_at)?;
     let mut written = BTreeMap::new();
     for row in new {
         let key = row_key(&row);
         if written.contains_key(&key) {
-            return Err(DuplicateRowKey::new(&key));
+            return Err(SeriesCompareError::duplicate_row_key(&key));
         }
         let change = match open.remove(&key) {
             None => Some(SeriesChange::New),
@@ -92,11 +87,26 @@ pub fn compare_series<R: SeriesRow>(
 /// Returns the current row of each key: the row of a series run with the latest `computed_at`,
 /// unless it is closed.
 ///
-/// Of two rows with one `computed_at`, the later row of `rows` wins.
-fn current_rows<R: SeriesRow>(rows: Vec<R>) -> BTreeMap<Vec<u8>, R> {
+/// Of two rows with one `computed_at`, the later row of `rows` wins. Fails if a row has a
+/// `computed_at` after `computed_at`, the start time of the run.
+fn current_rows<R: SeriesRow>(
+    rows: Vec<R>,
+    computed_at: Timestamp,
+) -> Result<BTreeMap<Vec<u8>, R>, SeriesCompareError> {
     let mut latest: BTreeMap<Vec<u8>, R> = BTreeMap::new();
-    for row in rows.into_iter().filter(|row| row.computed_at().is_some()) {
-        match latest.entry(row_key(&row)) {
+    for row in rows {
+        let Some(row_computed_at) = row.computed_at() else {
+            continue;
+        };
+        let key = row_key(&row);
+        if row_computed_at > computed_at {
+            return Err(SeriesCompareError::unexpected_later_row(
+                &key,
+                row_computed_at,
+                computed_at,
+            ));
+        }
+        match latest.entry(key) {
             Entry::Vacant(entry) => {
                 entry.insert(row);
             }
@@ -108,7 +118,7 @@ fn current_rows<R: SeriesRow>(rows: Vec<R>) -> BTreeMap<Vec<u8>, R> {
         }
     }
     latest.retain(|_, row| !row.is_closed());
-    latest
+    Ok(latest)
 }
 
 /// Returns the bytes of the row key of the row.
@@ -355,9 +365,39 @@ mod tests {
         let current = Vec::new();
         let new = vec![new_fact("7"), new_fact("8")];
 
-        let expected_result = Err(DuplicateRowKey::new(&row_key(&new_fact("7"))));
+        let expected_result = Err(SeriesCompareError::duplicate_row_key(&row_key(&new_fact(
+            "7",
+        ))));
 
         let result = compare_series(current, new, time(10), this_run());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_current_row_is_later_than_the_run() {
+        let current = vec![fact("7", FactChange::New, time(11))];
+        let new = vec![new_fact("7")];
+
+        let expected_result = Err(SeriesCompareError::unexpected_later_row(
+            &row_key(&new_fact("7")),
+            time(11),
+            time(10),
+        ));
+
+        let result = compare_series(current, new, time(10), this_run());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_compare_with_the_current_row_when_it_has_the_computed_at_of_the_run() {
+        let current = vec![fact("7", FactChange::New, time(10))];
+        let new = vec![new_fact("7")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
 
         assert_eq!(result, expected_result);
     }
