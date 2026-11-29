@@ -66,21 +66,28 @@ cargo run --features tracing-logging --example notes_backfill
 # New filings of each date from ARKAD_FROM to ARKAD_TO, days in New York. ARKAD_TO defaults to
 # yesterday. Each value is YYYY-MM-DD, yesterday, or yesterday-N.
 ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
+
+# The `taxonomy_elements` unit of the vendored US GAAP release, written to the datasets under
+# ARKAD_DATASET_ROOT. A rerun with the same release and removed elements skips the unit.
+cargo run --features tracing-logging --bin taxonomy_elements
 ```
 
-Each binary builds a document store at startup. `ARKAD_STORAGE_ROOT` sets its root directory. If the variable is unset or empty, the root is `data`, relative to the working directory. The binary creates the root and its missing parents at startup. If it cannot, it stops at startup with an `io::Error`.
+Each extract binary builds a document store at startup. `ARKAD_STORAGE_ROOT` sets its root directory. If the variable is unset or empty, the root is `data`, relative to the working directory. The binary creates the root and its missing parents at startup. If it cannot, it stops at startup with an `io::Error`.
 
-Each binary also builds an `SecClient` at startup. `ARKAD_SEC_USER_AGENT` sets the `User-Agent` of every SEC request. The SEC requires the form `Company Name email@domain.com`, for example `ARKAD_SEC_USER_AGENT="Acme Corp ops@acme.com"`. If the variable is unset or empty, the client sends the default `UserAgent`, which is `Test Company contact@test.com`. The binary then warns at startup, because the SEC can throttle a placeholder `User-Agent`. If the value is not valid UTF-8 or does not have this form, the binary stops at startup with a `UserAgentError`. If the value holds a character that an HTTP header cannot carry, it stops with a `reqwest` error.
+`taxonomy_elements` builds no document store and no `SecClient`. `ARKAD_DATASET_ROOT` sets the root directory of its datasets. If the variable is unset or empty, the root is `datasets`, relative to the working directory. The binary creates the root at startup.
+
+Each extract binary also builds an `SecClient` at startup. `ARKAD_SEC_USER_AGENT` sets the `User-Agent` of every SEC request. The SEC requires the form `Company Name email@domain.com`, for example `ARKAD_SEC_USER_AGENT="Acme Corp ops@acme.com"`. If the variable is unset or empty, the client sends the default `UserAgent`, which is `Test Company contact@test.com`. The binary then warns at startup, because the SEC can throttle a placeholder `User-Agent`. If the value is not valid UTF-8 or does not have this form, the binary stops at startup with a `UserAgentError`. If the value holds a character that an HTTP header cannot carry, it stops with a `reqwest` error.
 
 ### Container Images
 
-The `Dockerfile` at the repository root builds one image per binary: `backfill` and `daily_filings`. A shared build stage compiles both binaries once, as static musl binaries with `cargo zigbuild`. Each final stage holds one binary on `gcr.io/distroless/static-debian13`, and its entrypoint runs that binary. No image holds an example. [Ingestion Paths](design/pipeline/ingestion_paths.md#deployment) describes the images.
+The `Dockerfile` at the repository root builds one image per binary: `backfill`, `daily_filings`, and `taxonomy_elements`. A shared build stage compiles every binary once, as static musl binaries with `cargo zigbuild`. Each final stage holds one binary on `gcr.io/distroless/static-debian13`, and its entrypoint runs that binary. No image holds an example. [Ingestion Paths](design/pipeline/ingestion_paths.md#deployment) describes the images.
 
 Build each image from the repository root:
 
 ```sh
 docker build --target backfill -t arkad-backfill .
 docker build --target daily-filings -t arkad-daily-filings .
+docker build --target taxonomy-elements -t arkad-taxonomy-elements .
 ```
 
 Each binary exits with an error if a part of its run failed, so a job with retries runs it again. Every write is idempotent.

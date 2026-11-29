@@ -21,6 +21,8 @@
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
 //! - [`task_manifest_writer`]: [`write_task_manifest()`] and the [`TaskLocation`] of a list file.
+//! - [`taxonomy_elements_writer`]: [`write_taxonomy_elements()`], which writes the
+//!   `taxonomy_elements` unit of one release, and [`taxonomy_element_rows()`].
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
 //! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`], and
 //!   [`read_rows()`] with its [`RowFilter`].
@@ -45,6 +47,7 @@ pub mod series_compare;
 pub mod series_compare_error;
 pub mod series_plan;
 pub mod task_manifest_writer;
+pub mod taxonomy_elements_writer;
 pub mod traits;
 pub mod unit_read_error;
 pub mod unit_reader;
@@ -64,6 +67,9 @@ pub use schema_text::schema_text;
 pub use series_compare::compare_series;
 pub use series_compare_error::SeriesCompareError;
 pub use task_manifest_writer::{TaskLocation, write_task_manifest};
+pub use taxonomy_elements_writer::{
+    TaxonomyElementsWrite, release_unit_key, taxonomy_element_rows, write_taxonomy_elements,
+};
 pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{

@@ -1,8 +1,10 @@
-# Container images for the binaries `backfill` and `daily_filings`, one image per binary.
+# Container images for the binaries `backfill`, `daily_filings`, and `taxonomy_elements`, one image
+# per binary.
 #
 # Build from the repository root, one target per image:
 #   docker build --target backfill -t arkad-backfill .
 #   docker build --target daily-filings -t arkad-daily-filings .
+#   docker build --target taxonomy-elements -t arkad-taxonomy-elements .
 #
 # The binaries are static musl binaries for x86_64, linked by zig through `cargo zigbuild`.
 # Every stage pins `linux/amd64`, so an arm64 host builds the same image as CI and Cloud Run.
@@ -10,7 +12,7 @@
 # The runtime base holds the CA certificates, `/etc/passwd`, and `/tmp`, and has no shell.
 FROM --platform=linux/amd64 gcr.io/distroless/static-debian13 AS distroless
 
-# The build stage compiles both binaries in one call. Both targets share its cache.
+# The build stage compiles every binary in one call. Every target shares its cache.
 # The tag names the version of `rust-toolchain.toml`. CI fails if the two differ.
 FROM --platform=linux/amd64 rust:1.99.1-trixie AS build
 ARG ZIGLANG_VERSION=0.17.0
@@ -32,7 +34,7 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
 WORKDIR /arkad
 COPY . .
 RUN cargo zigbuild --release --locked -p sec --features tracing-logging \
-        --bin backfill --bin daily_filings --target x86_64-unknown-linux-musl
+        --bin backfill --bin daily_filings --bin taxonomy_elements --target x86_64-unknown-linux-musl
 # An empty home directory to copy with its owner into the runtime stage.
 RUN mkdir -p /out/home/arkad
 # The distroless `passwd` and `group` plus the user and group `arkad` (10001), so `HOME` is
@@ -55,3 +57,7 @@ ENTRYPOINT ["/usr/local/bin/backfill"]
 FROM runtime AS daily-filings
 COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/daily_filings /usr/local/bin/daily_filings
 ENTRYPOINT ["/usr/local/bin/daily_filings"]
+
+FROM runtime AS taxonomy-elements
+COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/taxonomy_elements /usr/local/bin/taxonomy_elements
+ENTRYPOINT ["/usr/local/bin/taxonomy_elements"]
