@@ -297,6 +297,29 @@ pub fn sample_metadata(headers: &[(&str, &str)]) -> String {
     )
 }
 
+/// The members of a Notes file that holds the `sub`, `num`, `txt`, `dim`, and `tag` rows of the
+/// fixture filing `0001628280-26-068246` of `xbrl`, its other tables empty, and its metadata member.
+#[must_use]
+pub fn fixture_filing_members() -> Vec<SampleMember> {
+    let directory = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../xbrl/src/tests/fixtures/data/notes/0001628280-26-068246/"
+    );
+    let mut members: Vec<SampleMember> = SAMPLE_HEADERS
+        .iter()
+        .map(|(table, header)| {
+            let content = std::fs::read(format!("{directory}{table}"))
+                .unwrap_or_else(|_| format!("{header}\n").into_bytes());
+            SampleMember::new(table, &content)
+        })
+        .collect();
+    members.push(SampleMember::new(
+        "notes-metadata.json",
+        sample_metadata(&SAMPLE_HEADERS).as_bytes(),
+    ));
+    members
+}
+
 /// The ten members of a valid sample Notes file: the eight tables, `readme.htm`, and
 /// `notes-metadata.json`. Each table holds its header, and `dim.tsv` holds [`SAMPLE_DIM_TSV`].
 #[must_use]
