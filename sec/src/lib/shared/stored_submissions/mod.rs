@@ -65,9 +65,10 @@ pub fn submissions_key(cik: &Cik) -> DocumentKey {
 ///
 /// # Errors
 ///
-/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes are not a JSON object
-/// or array, [`StoredSubmissionsError::UnexpectedSicType`] if `sic` is neither a string nor
-/// `null`, and [`StoredSubmissionsError::InvalidIndustryCode`] if `sic` holds whitespace.
+/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes do not parse as a JSON
+/// object or array with at most one `sic` field, [`StoredSubmissionsError::UnexpectedSicType`] if
+/// `sic` is neither a string nor `null`, and [`StoredSubmissionsError::InvalidIndustryCode`] if
+/// `sic` holds whitespace.
 ///
 /// # Examples
 ///
