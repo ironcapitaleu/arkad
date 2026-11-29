@@ -2680,7 +2680,6 @@ the first quarter of 2026 reports net income for 2025-01-01 to 2026-03-31, next 
 2026. The filer meant the comparative quarter of 2025. A third signal, `OneYearShift`, finds such a
 value from the values of its own filing
 ([ADR 0072](../docs/adr/0072-signal-for-a-one-year-shift-in-one-filing.md)).
-[STA-644](https://linear.app/state-machine/issue/STA-644) (accessed 2026-11-29) implements it.
 
 Terms of the rule:
 

@@ -46,7 +46,7 @@ pub struct SeriesOutcome {
 /// 5. [`check_roll_ups`] with `added`.
 /// 6. [`check_all_sums`] with the same `added`.
 /// 7. [`check_required`] with the same `added`, `candidates`, `filings`, and `required`.
-/// 8. [`check_chronology`] on the series with `added` merged in, with `filings` and with
+/// 8. [`check_chronology`] on the series with `added` merged in, with `candidates`, `filings`, and
 ///    `conflicts` as the findings of dedup.
 ///
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
@@ -71,7 +71,7 @@ pub fn standardize_series(
     findings.extend(check_required(
         &series, &added, candidates, filings, required,
     ));
-    let chronology = check_chronology(merged(series, added), filings, conflicts);
+    let chronology = check_chronology(merged(series, added), candidates, filings, conflicts);
     findings.extend(chronology.findings);
     SeriesOutcome {
         series: chronology.series,

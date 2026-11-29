@@ -312,6 +312,11 @@ pub enum PeriodSignal {
     StartBeforeEarliestYear,
     /// The period ends more than 100 years before or after the period of report of its filing.
     EndFarFromReport,
+    /// The period lasts 5 to 7 quarters, and its filing reports the concept for the period with
+    /// the start one year later or with the end one year earlier. Either the filing reports
+    /// exactly one of these two periods and the value is not the sum of two values of the filing,
+    /// or it reports one of them with the same value.
+    OneYearShift,
 }
 
 /// The known reason of a [`Finding::Gap`].

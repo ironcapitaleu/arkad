@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Span;
 use jiff::civil::Date;
 
-use super::candidate::SeriesKey;
+use super::candidate::{Candidate, SeriesKey};
 use super::dedup::Series;
 use super::elements::{Cadence, CanonicalElementKind};
 use super::fact::Dimensions;
@@ -107,8 +107,15 @@ pub struct Chronology {
 /// The gaps and overlaps of each timeline come first. The missing reports follow, by entity ID
 /// and then by date. The restatements and the suspicious periods come next. `findings` holds the
 /// findings of dedup, for example [`Finding::Conflict`], after the findings of the check.
+/// `candidates` holds the candidates of every filing of the entity, which [`suspicious_periods`]
+/// reads for the values of one filing.
 #[must_use]
-pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Finding>) -> Chronology {
+pub fn check_chronology(
+    series: Series,
+    candidates: &[Candidate],
+    filings: &[Filing],
+    findings: Vec<Finding>,
+) -> Chronology {
     let mut checked = Vec::new();
     let mut calendars: BTreeMap<EntityId, Calendar> = filings
         .iter()
@@ -137,7 +144,7 @@ pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Findin
                 key: fact.series_key(),
             }),
     );
-    checked.extend(suspicious_periods(&series, filings));
+    checked.extend(suspicious_periods(&series, candidates, filings));
     checked.extend(findings);
     Chronology {
         series,
@@ -775,7 +782,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2024, 3, 30), "Q2", 1, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -792,7 +800,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -804,7 +813,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -816,7 +826,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -833,6 +844,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -856,7 +868,8 @@ mod tests {
             Some(GapReason::FiscalYearChange),
         )];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -872,7 +885,7 @@ mod tests {
             gap(date(2024, 3, 30), "Q2", 1, Some(GapReason::Conflict)),
         ];
 
-        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
+        let result = check_chronology(series(facts, blocked), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -886,7 +899,7 @@ mod tests {
 
         let expected_result = vec![conflict()];
 
-        let result = check_chronology(series(facts, blocked), &filings, findings).findings;
+        let result = check_chronology(series(facts, blocked), &[], &filings, findings).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -903,7 +916,7 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 6, 30), "FY", 2, Some(GapReason::Conflict))];
 
-        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
+        let result = check_chronology(series(facts, blocked), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -918,8 +931,13 @@ mod tests {
             second: second.series_key(),
         }];
 
-        let result =
-            check_chronology(series(vec![first, second], Vec::new()), &[], Vec::new()).findings;
+        let result = check_chronology(
+            series(vec![first, second], Vec::new()),
+            &[],
+            &[],
+            Vec::new(),
+        )
+        .findings;
 
         assert_eq!(result, expected_result);
     }
@@ -933,7 +951,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &[], Vec::new()).findings;
+        let result = check_chronology(series(facts, Vec::new()), &[], &[], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -944,7 +962,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &[], Vec::new()).findings;
+        let result = check_chronology(series(facts, Vec::new()), &[], &[], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -958,7 +976,8 @@ mod tests {
             key: restated.series_key(),
         }];
 
-        let result = check_chronology(series(vec![restated], Vec::new()), &[], Vec::new()).findings;
+        let result =
+            check_chronology(series(vec![restated], Vec::new()), &[], &[], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -971,7 +990,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &[], Vec::new()).findings;
+        let result = check_chronology(series(facts, Vec::new()), &[], &[], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -986,7 +1005,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &[report], Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &[report], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1018,7 +1038,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1033,6 +1054,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1056,7 +1078,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 3, 31), "Q1", 1, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1114,6 +1137,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1131,6 +1155,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1148,6 +1173,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1183,6 +1209,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1205,6 +1232,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1238,6 +1266,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1258,6 +1287,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1275,6 +1305,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1316,7 +1347,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &[], Vec::new()).findings;
+        let result = check_chronology(series(facts, Vec::new()), &[], &[], Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1340,7 +1371,7 @@ mod tests {
         ];
 
         let result =
-            check_chronology(series(vec![first, second], Vec::new()), &[], findings).findings;
+            check_chronology(series(vec![first, second], Vec::new()), &[], &[], findings).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1369,6 +1400,7 @@ mod tests {
 
         let result = check_chronology(
             series(vec![restated, suspicious], Vec::new()),
+            &[],
             &[],
             findings,
         )
@@ -1399,6 +1431,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1425,6 +1458,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1447,6 +1481,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1465,7 +1500,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 6, 30), "FY", 2, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1481,7 +1517,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 6, 30), "FY", 4, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1502,6 +1539,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1520,7 +1558,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 1, 31), "FY", 0, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1545,7 +1584,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2024, 3, 30), "Q2", 0, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1557,7 +1597,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1582,7 +1623,8 @@ mod tests {
 
         let expected_result = vec![gap(date(2024, 3, 30), "Q2", 1, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1600,7 +1642,7 @@ mod tests {
 
         let expected_result = vec![gap(date(2024, 3, 30), "Q2", 1, None)];
 
-        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
+        let result = check_chronology(series(facts, blocked), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1620,7 +1662,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1637,7 +1680,7 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 1, 31), "FY", 0, Some(GapReason::Conflict))];
 
-        let result = check_chronology(series(facts, blocked), &filings, Vec::new()).findings;
+        let result = check_chronology(series(facts, blocked), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1676,7 +1719,8 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1697,7 +1741,8 @@ mod tests {
             debt_gap(total, date(2024, 6, 29), "Q3"),
         ];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1714,7 +1759,8 @@ mod tests {
 
         let expected_result = vec![debt_gap(bucket, date(2023, 9, 30), "FY")];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1735,6 +1781,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1762,6 +1809,7 @@ mod tests {
 
         let result = gaps_of(check_chronology(
             series(facts, Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1828,7 +1876,7 @@ mod tests {
         let expected_result = vec![missing_report(date(2023, 9, 28), "FY", None)];
 
         let result =
-            check_chronology(series(Vec::new(), Vec::new()), &filings, Vec::new()).findings;
+            check_chronology(series(Vec::new(), Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -1846,6 +1894,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1862,6 +1911,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1877,6 +1927,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1892,6 +1943,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1915,6 +1967,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1937,6 +1990,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1961,6 +2015,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -1986,7 +2041,8 @@ mod tests {
             },
         ];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
 
         assert_eq!(result, expected_result);
     }
@@ -2002,6 +2058,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -2020,6 +2077,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -2042,6 +2100,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -2064,6 +2123,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
@@ -2094,6 +2154,7 @@ mod tests {
 
         let result = missing_reports_of(check_chronology(
             series(Vec::new(), Vec::new()),
+            &[],
             &filings,
             Vec::new(),
         ));
