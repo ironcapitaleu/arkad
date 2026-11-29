@@ -153,6 +153,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_store_nothing_when_persisting_an_eleventh_active_key() {
+        contract::should_store_nothing_when_persisting_an_eleventh_active_key(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_return_a_conflicting_write_when_persisting_a_known_key_id_at_the_limit() {
+        contract::should_return_a_conflicting_write_when_persisting_a_known_key_id_at_the_limit(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
     async fn should_return_a_conflicting_write_when_persisting_a_known_digest() {
         contract::should_return_a_conflicting_write_when_persisting_a_known_digest(
             FakeApiKeyRepository::default(),

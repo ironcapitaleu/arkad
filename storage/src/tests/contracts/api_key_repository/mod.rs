@@ -119,6 +119,26 @@ pub(crate) async fn should_fail_the_integrity_check_when_persisting_an_eleventh_
     assert_eq!(result, expected_result);
 }
 
+/// A `persist` rejected at the limit stores nothing.
+pub(crate) async fn should_store_nothing_when_persisting_an_eleventh_active_key<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let eleventh_key = active_key(11, account(1), 100);
+    let _rejected = repository.persist(eleventh_key).await;
+
+    let expected_result = None;
+
+    let result = repository
+        .get(digest(11))
+        .await
+        .expect("Given a repository that holds keys, the read should always succeed");
+
+    assert_eq!(result, expected_result);
+}
+
 /// A revoked key does not count toward [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`].
 pub(crate) async fn should_persist_a_key_when_a_revoked_key_frees_a_place_of_the_ten<
     R: ApiKeyRepository,
@@ -194,6 +214,25 @@ pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_di
     let expected_result = Some("ConflictingWrite");
 
     let result = error_variant(&repository.persist(same_digest).await);
+
+    assert_eq!(result, expected_result);
+}
+
+/// A conflict wins over the limit: a known key ID at the limit gets `ConflictingWrite`.
+pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_key_id_at_the_limit<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let same_key_id = ApiKeyRecord {
+        key_id: ApiKeyId::from_uuid(Uuid::from_u128(1)),
+        ..active_key(11, account(1), 200)
+    };
+
+    let expected_result = Some("ConflictingWrite");
+
+    let result = error_variant(&repository.persist(same_key_id).await);
 
     assert_eq!(result, expected_result);
 }
