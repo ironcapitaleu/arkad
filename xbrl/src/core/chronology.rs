@@ -76,8 +76,8 @@ pub struct Chronology {
 /// otherwise every 12 months. The period of report of a quarterly report replaces the expected end
 /// within 7 days of it. Without such an end, a report of the fiscal period `Q1`, `Q2`, or `Q3`
 /// replaces the computed end of that fiscal period that no other quarterly report covers. That end
-/// lies after the fiscal year end before the period of report and no later than the next one, or
-/// the latest period of report. Otherwise the report adds an end. Every timeline of the entity
+/// lies after the expected fiscal year end before the period of report and no later than the next
+/// one, or the latest period of report. Otherwise the report adds an end. Every timeline of the entity
 /// expects the same periods, except a timeline whose concept has the cadence
 /// [`Cadence::FiscalYearEnd`]: it expects only the fiscal year ends.
 ///
@@ -320,7 +320,7 @@ impl Calendar {
             let step = step(is_domestic_at(&filings, last), !quarterly.is_empty());
             expected.extend(steps_forward(last, latest, step));
         }
-        place_quarterly_reports(&mut expected, &quarterly, &year_ends, latest);
+        place_quarterly_reports(&mut expected, &quarterly, latest);
         expected.sort_by_key(|known| known.end);
         Self {
             expected,
@@ -361,16 +361,21 @@ impl Calendar {
 }
 
 /// Places the period of report of each quarterly report in `expected`. A report replaces the
-/// expected end within 7 days of it. Without such an end, it replaces the end of its fiscal period
-/// in the fiscal year of `year_ends` around it, and otherwise adds an end. The reports with an end
-/// within 7 days go first, then the others in the order of their periods of report. `latest` is
-/// the latest period of report, the limit after the last fiscal year end.
+/// expected end within 7 days of it. Without such an end, it replaces the free computed end of its
+/// fiscal period in the same fiscal year, and otherwise adds an end. The fiscal year ends are those
+/// of `expected`. The reports with an end within 7 days go first, then the others in the order of
+/// their periods of report. `latest` is the latest period of report, the limit after the last
+/// fiscal year end.
 fn place_quarterly_reports(
     expected: &mut Vec<Expected>,
     quarterly: &[&Filing],
-    year_ends: &BTreeSet<Date>,
     latest: Option<Date>,
 ) {
+    let year_ends: BTreeSet<Date> = expected
+        .iter()
+        .filter(|known| known.is_fiscal_year_end)
+        .map(|known| known.end)
+        .collect();
     let mut reports: Vec<(&Filing, Date)> = quarterly
         .iter()
         .filter_map(|filing| Some((*filing, filing.period_of_report?)))
@@ -983,15 +988,20 @@ mod tests {
         ]
     }
 
-    #[test]
-    fn should_report_no_gap_at_the_computed_end_when_q2_report_ends_15_days_before_it() {
-        let facts = vec![
+    /// The values at each period of report of [`early_q2_filings`].
+    fn early_q2_values() -> Vec<StandardizedFact> {
+        vec![
             value(date(2023, 9, 30), 4),
             value(date(2023, 12, 28), 1),
             value(date(2024, 3, 13), 1),
             value(date(2024, 6, 28), 1),
             value(date(2024, 9, 28), 4),
-        ];
+        ]
+    }
+
+    #[test]
+    fn should_report_no_gap_at_the_computed_end_when_q2_report_ends_15_days_before_it() {
+        let facts = early_q2_values();
         let filings = early_q2_filings();
 
         let expected_result: Vec<Finding> = Vec::new();
@@ -1007,13 +1017,7 @@ mod tests {
 
     #[test]
     fn should_add_an_end_of_its_own_when_another_report_already_covers_the_computed_end() {
-        let facts = vec![
-            value(date(2023, 9, 30), 4),
-            value(date(2023, 12, 28), 1),
-            value(date(2024, 3, 13), 1),
-            value(date(2024, 6, 28), 1),
-            value(date(2024, 9, 28), 4),
-        ];
+        let facts = early_q2_values();
         let mut filings = early_q2_filings();
         filings.insert(0, quarterly_report(date(2024, 4, 20), "Q2"));
 
@@ -1030,13 +1034,7 @@ mod tests {
 
     #[test]
     fn should_add_an_end_of_its_own_when_the_report_has_no_fiscal_period() {
-        let facts = vec![
-            value(date(2023, 9, 30), 4),
-            value(date(2023, 12, 28), 1),
-            value(date(2024, 3, 13), 1),
-            value(date(2024, 6, 28), 1),
-            value(date(2024, 9, 28), 4),
-        ];
+        let facts = early_q2_values();
         let mut filings = early_q2_filings();
         filings[2].fiscal_period = None;
 
@@ -1096,6 +1094,77 @@ mod tests {
         filings.push(quarterly_report(date(2024, 12, 28), "Q1"));
         filings.push(quarterly_report(date(2025, 3, 13), "Q2"));
         filings.push(quarterly_report(date(2025, 6, 28), "Q3"));
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_end_of_its_own_fiscal_year_when_the_annual_report_of_the_next_year_is_missing()
+     {
+        let facts = vec![
+            value(date(2016, 6, 30), 4),
+            value(date(2016, 9, 30), 1),
+            value(date(2016, 12, 17), 1),
+            value(date(2017, 3, 30), 1),
+            value(date(2017, 6, 30), 4),
+            value(date(2017, 9, 30), 1),
+            value(date(2018, 3, 30), 1),
+            value(date(2018, 6, 30), 4),
+        ];
+        let filings = vec![
+            filing("10-K", date(2016, 6, 30), "0630"),
+            filing("10-Q", date(2016, 9, 30), "0630"),
+            quarterly_report(date(2016, 12, 17), "Q2"),
+            filing("10-Q", date(2017, 3, 30), "0630"),
+            filing("10-Q", date(2017, 9, 30), "0630"),
+            filing("10-Q", date(2018, 3, 30), "0630"),
+            filing("10-K", date(2018, 6, 30), "0630"),
+        ];
+
+        let expected_result = vec![gap(date(2017, 12, 30), "Q2", 1, None)];
+
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_place_the_near_report_first_when_a_far_report_of_the_same_fiscal_period_ends_before_it()
+     {
+        let mut facts = early_q2_values();
+        facts.push(value(date(2024, 3, 10), 1));
+        let mut filings = early_q2_filings();
+        filings[2] = quarterly_report(date(2024, 3, 10), "Q2");
+        filings.push(filing("10-Q", date(2024, 3, 26), "0930"));
+
+        let expected_result = vec![gap(date(2024, 3, 26), "Q2", 1, None)];
+
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_place_the_far_reports_in_the_order_of_their_periods_of_report() {
+        let facts = early_q2_values();
+        let mut filings = early_q2_filings();
+        filings.insert(0, filing("10-Q", date(2024, 3, 16), "0930"));
 
         let expected_result: Vec<Finding> = Vec::new();
 
