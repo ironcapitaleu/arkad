@@ -53,9 +53,7 @@ jobs:
     - name: Linting
       run: cargo clippy --workspace --all-targets --all-features -- -D warnings
     - name: Unit Tests
-      run: cargo test --lib
-    - name: Unit Tests of the GCS Client
-      run: cargo test -p storage --features gcs gcs
+      run: cargo test --lib --all-features
     - name: Binary Unit Tests
       run: cargo test --bins --features tracing-logging
     - name: Documentation Tests
