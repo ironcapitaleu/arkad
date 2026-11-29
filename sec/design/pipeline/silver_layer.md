@@ -901,7 +901,8 @@ step:
 
 - A round trip per dataset: Rust rows to a batch and back give equal rows.
 - A snapshot of each Arrow schema, checked in. A change to the snapshot needs a new
-  `schema_version`.
+  `schema_version`. Before the first release, a change replaces the snapshot of version 1
+  ([ADR 0033](../../../docs/adr/0033-byte-form-of-content-digest.md), Amendment 2).
 - A reader rejects a file whose `schema_version` it does not know.
 
 Two notes for the writer:

@@ -150,9 +150,6 @@ impl fmt::Display for FindingKind {
 }
 
 /// One period of a finding: an item of the `periods` column.
-///
-/// The derived order follows the fields: `period_end`, then `quarters`, then `period_start` with
-/// `None` first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FindingPeriod {
     /// The exact end of the period.
@@ -242,8 +239,6 @@ impl FindingChange {
 
 impl ArrowRow for FindingRow {
     const DATASET: &'static str = "findings";
-    // Deviation: `period_start` is part of version 1, not of a new version. No unit of `findings`
-    // is stored before the first release, so no reader needs a struct without it.
     const SCHEMA_VERSION: u16 = 1;
 
     fn schema(version: u16) -> Option<SchemaRef> {
@@ -730,8 +725,8 @@ mod tests {
         vec![unmapped, suspicious, roll_up, gap]
     }
 
-    /// A `RollUpMismatch` row whose slot ends on 2026-06-30 with 0 quarters: the instant first,
-    /// then the short duration from 2026-06-01.
+    /// A row with two periods that end on 2026-06-30 with 0 quarters: the instant first, then the
+    /// short duration from 2026-06-01. The kind does not matter to the row code.
     fn short_and_instant() -> FindingRow {
         let mut row = finding(FindingKind::RollUpMismatch, FindingStep::Filing);
         row.concepts = vec!["Revenue".to_owned()];
@@ -764,9 +759,9 @@ mod tests {
             .expect("Given a column of the same type, the batch should always build")
     }
 
-    /// Returns the batch of the series fixture row, with the `period_end` of its two periods
-    /// replaced by `period_ends`.
-    fn batch_with_period_ends(period_ends: Date32Array) -> RecordBatch {
+    /// Returns the batch of the series fixture row, with the date field `field` of its two periods
+    /// replaced by `dates`: 0 for `period_end`, 2 for `period_start`.
+    fn batch_with_period_dates(field: usize, dates: Date32Array) -> RecordBatch {
         let batch = FindingRow::to_batch(&sample_rows()[1..=1])
             .expect("Given rows whose values fit their columns, the batch should always build");
         let periods = batch
@@ -779,7 +774,7 @@ mod tests {
             .downcast_ref::<StructArray>()
             .expect("Given the `periods` column, its items should always be structs");
         let mut item_columns = items.columns().to_vec();
-        item_columns[0] = Arc::new(period_ends);
+        item_columns[field] = Arc::new(dates);
         let items = StructArray::try_new(items.fields().clone(), item_columns, None)
             .expect("Given a field of the same type and length, the struct should always build");
         let periods = ListArray::try_new(
@@ -1190,7 +1185,18 @@ mod tests {
 
         let expected_result = Some("periods");
 
-        let result = failing_column(&batch_with_period_ends(period_ends));
+        let result = failing_column(&batch_with_period_dates(0, period_ends));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_periods_when_a_period_start_lies_past_the_dates_of_jiff() {
+        let period_starts = Date32Array::from(vec![None, Some(i32::MAX)]);
+
+        let expected_result = Some("periods");
+
+        let result = failing_column(&batch_with_period_dates(2, period_starts));
 
         assert_eq!(result, expected_result);
     }

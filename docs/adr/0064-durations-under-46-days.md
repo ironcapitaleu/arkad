@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28). Amendment 1: Accepted by the project owner on 2026-11-29 ([STA-621 comment `90fb4c38`](https://linear.app/state-machine/issue/STA-621#comment-90fb4c38), accessed 2026-11-29). |
+| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28). Amendment 1: Accepted by the project lead on 2026-11-29 ([STA-621 comment `90fb4c38`](https://linear.app/state-machine/issue/STA-621#comment-90fb4c38), accessed 2026-11-29). |
 | Date | 2026-11-28 |
 | Deciders | The project lead |
 | Ticket | [STA-489](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days), accessed 2026-11-28 |
@@ -95,7 +95,7 @@ So the row has no start to write unless `Finding::Conflict` adds one.
 | Add the start of rank 0 to `Finding::Conflict` | A new field on a public variant, and each match and literal of it | Names the start |
 
 Decision 4 keeps a short rank with another start out of a conflict, so the copies of a short
-conflict share one start. The second option can name it. The project owner chose the first option
+conflict share one start. The second option can name it. The project lead chose the first option
 to keep `xbrl` as it is.
 
 **Consequences.** A reader cannot tell a `Conflict` of an instant from a `Conflict` of a short
