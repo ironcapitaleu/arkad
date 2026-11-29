@@ -2512,6 +2512,78 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   periods (see "Suspicious Periods"), then the findings of dedup in the order the caller gives
   them.
 
+### Missing Report Check
+
+> **Status:** decided in [ADR 0067](../docs/adr/0067-missing-report-finding.md).
+> `check_chronology` applies none of the rules of this section.
+
+The gap check reads values, so a later report that repeats a year as a comparative hides a missing
+report. The missing report check reads the filings. It runs in `check_chronology` on the expected
+ends of "Gap Check". It reports findings and never fails.
+
+```text
+Finding::MissingReport {
+    entity:         EntityId
+    period_end:     Date                          // the expected end
+    fiscal_period:  FiscalPeriod                  // FY for an annual report, Q1 to Q3 for a quarterly report
+    reason:         Option<MissingReportReason>   // FiscalYearChange, or None
+}
+```
+
+- **Entities.** The check runs for each entity of the filings, also for an entity with no value.
+  It reads every expected end of the calendar. The cadence of a concept does not apply.
+- **Covered.** A periodic report covers an expected end if its period of report lies within 7
+  days of the end. The form counts without its `/A` suffix.
+
+  | Form | Covers |
+  | ---- | ------ |
+  | `10-K`, `10-KT`, `20-F`, `40-F` | Any expected end |
+  | `10-QT` | Any expected end |
+  | `10-Q` | The end of `Q1`, `Q2`, or `Q3`. Never a fiscal year end |
+
+- **Fiscal period of a quarterly report.** A quarterly report with the fiscal period `Q1`, `Q2`, or
+  `Q3` and no expected end within 7 days takes the computed end of that fiscal period. The computed
+  end must lie after the previous fiscal year end of the calendar and no later than the next one.
+  Without a next fiscal year end, the latest period of report is the limit. The report then covers
+  the end, and the gap check reads the period of report as the end. If another quarterly report
+  already covers that computed end, or the report has no fiscal period, the report adds an end of
+  its own, as "Expected ends" in "Gap Check" says.
+- **Finding.** Each expected end that no report covers gives one `MissingReport`. `fiscal_period`
+  is `FY` at a fiscal year end, else the fiscal period of the end.
+- **Range.** The calendar ends at the latest period of report. Before the first fiscal year end, it
+  holds only the periods of report of quarterly reports. So a report due before the first report or
+  after the latest report gives no finding.
+- **Reason.** `FiscalYearChange` if the end lies in the 12 months after the latest period of report
+  under the old fiscal year end, as for a `Gap`. Otherwise no reason.
+- **Order.** After the gaps and overlaps, before the restatements: the entities in their order,
+  then the ends in date order.
+
+Filers whose form or fiscal year changes:
+
+| Case | Expected reports |
+| ---- | ---------------- |
+| Fiscal year change with a `10-KT` | The `10-KT` is an annual report, so its period of report is a fiscal year end and is covered |
+| Fiscal year change with a `10-QT` | The `10-QT` covers the expected end at its period of report, a fiscal year end included |
+| Fiscal year change without a transition report | The calendar steps back from the new fiscal year end. An end with no report gets a finding with the reason `FiscalYearChange` |
+| `10-KT` within 45 days of the previous fiscal year end | A fiscal year end of 0 quarters, covered by the `10-KT` |
+| Move from 20-F to 10-K | A fiscal year end for each year. A quarter end only in a year that closes with a `10-K` or `10-KT` after the first quarterly report |
+| Move from 10-K to 20-F or 40-F | A fiscal year end for each year again |
+
+Silver stores each finding as one row of `findings`: `kind` `MissingReport`, empty `concepts`, one
+entry in `periods` with the end, `quarters` 0, and a null `period_start`. `subject` holds the fiscal
+period, `reason` holds `FiscalYearChange` or null, and `filing_id` is null.
+
+Expected results on the Supermicro 10-Ks of the fixture set:
+
+| Filings | `MissingReport` findings | `Gap` findings |
+| ------- | ------------------------ | -------------- |
+| FY2017 `0001375365-19-000039` alone | None | None |
+| FY2017 and FY2019 `0001375365-19-000079` | One: 2018-06-30, `FY`, no reason | None, as A7 asserts |
+
+Both 10-Ks state the fiscal year end `0630`, so the finding has no reason. The fixture set holds no
+10-Q of Supermicro, so the calendar steps 12 months. With all filings of Supermicro, the calendar
+steps 3 months and the check also reports 2017-09-30 `Q1`, 2017-12-30 `Q2`, and 2018-03-30 `Q3`.
+
 ### Suspicious Periods
 
 Some Notes periods are typos of the filer. For example, a 10-Q of 2024 reports revenue for 3,603

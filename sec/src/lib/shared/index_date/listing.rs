@@ -1,7 +1,8 @@
 //! # Daily-Index Listing
 //!
 //! Provides [`listed_index_dates`], the parser for the dates in the listing of a daily-index
-//! quarter folder, `daily-index/YYYY/QTRn/index.json`.
+//! quarter folder, `daily-index/YYYY/QTRn/index.json`, and [`index_date_of_file_name`], the
+//! parser for the date of one file name.
 //!
 //! The listing has the shape `{"directory":{"item":[{"name":"form.20261027.idx",…},…]}}`. The
 //! parser reads the date of each name of the form `form.YYYYMMDD.idx`. It ignores every other
@@ -43,7 +44,25 @@ pub fn listed_index_dates(listing: &Value) -> Vec<Date> {
         .collect()
 }
 
-fn index_date_of_file_name(name: &str) -> Option<Date> {
+/// Returns the date of a daily index file name of the form `form.YYYYMMDD.idx`, or `None` for any
+/// other name.
+///
+/// # Examples
+///
+/// ```
+/// use jiff::civil::date;
+/// use sec::shared::index_date::listing::index_date_of_file_name;
+///
+/// let name = "form.20261027.idx";
+///
+/// let expected_result = Some(date(2026, 10, 27));
+///
+/// let result = index_date_of_file_name(name);
+///
+/// assert_eq!(result, expected_result);
+/// ```
+#[must_use]
+pub fn index_date_of_file_name(name: &str) -> Option<Date> {
     let date = name.strip_prefix("form.")?.strip_suffix(".idx")?;
     if date.len() != 8 || !date.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
