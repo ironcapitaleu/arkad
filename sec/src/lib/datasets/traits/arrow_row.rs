@@ -20,6 +20,7 @@ pub trait ArrowRow: Sized {
     /// The schema version that [`Self::to_batch`] writes.
     ///
     /// A change of the schema text that [`schema_text`](crate::datasets::schema_text()) prints adds 1.
+    /// Before the first release, a change replaces the schema of version 1 and adds nothing.
     const SCHEMA_VERSION: u16;
 
     /// Returns the schema of a version, or `None` if the dataset has no such version.

@@ -137,30 +137,19 @@ fn compared<R: SeriesRow>(row: &R) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
-
-    use bigdecimal::BigDecimal;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
     use xbrl::core::confidence::Confidence;
-    use xbrl::core::elements::IncomeStatementConcept;
-    use xbrl::core::fact::Dimensions;
-    use xbrl::core::filing::{EntityId, FilingId};
-    use xbrl::core::period::{Duration, Period};
-    use xbrl::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
-    use xbrl::core::rule::RuleId;
-    use xbrl::core::standardized::StandardizedFact;
-    use xbrl::core::unit::Unit;
 
     use super::*;
+    use crate::datasets::fixtures::{PARSE, fact_row, filing, finding_row, revenue_fact};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{
         FactChange, FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep,
         StandardizedFactRow,
     };
 
-    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
     const COMPARE: &str =
         "Given new rows with distinct row keys, the compare should always succeed";
 
@@ -180,33 +169,7 @@ mod tests {
 
     /// Returns a row of revenue for the fiscal year that ends on 2026-09-26.
     fn fact(value: &str, change: FactChange, computed_at: Timestamp) -> StandardizedFactRow {
-        StandardizedFactRow {
-            fact: StandardizedFact {
-                entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
-                concept: IncomeStatementConcept::Revenue.element(),
-                period: Period::Duration(
-                    Duration::from_dates(date(2025, 9, 28), date(2026, 9, 26)).expect(PARSE),
-                ),
-                unit: Unit::from_str("USD").expect(PARSE),
-                dimensions: Dimensions::default(),
-                value: BigDecimal::from_str(value).expect(PARSE),
-                confidence: Confidence::Exact,
-                rule: RuleId::from_str("us-gaap/alias/revenue@1").expect(PARSE),
-                release: TaxonomyRelease {
-                    id: TaxonomyReleaseId::new("us-gaap/2026").expect(PARSE),
-                    checksum: Sha256::from_str(
-                        "a92083bfe2d99f604c258a3a192602c4e8c8292d08f51cd3d34db30b80353b3c",
-                    )
-                    .expect(PARSE),
-                },
-                inputs: Vec::new(),
-                restated: false,
-                scope: None,
-            },
-            change,
-            computed_at,
-            run: sample_run_columns(),
-        }
+        fact_row(revenue_fact(value), change, computed_at)
     }
 
     /// Returns a new row of the stored value, as the series step gives it.
@@ -225,23 +188,20 @@ mod tests {
     /// Returns a `Gap` of revenue at 2026-06-27, with the reason, as a series row.
     fn finding(reason: &str, change: FindingChange, computed_at: Timestamp) -> FindingRow {
         FindingRow {
-            kind: FindingKind::Gap,
-            entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
             concepts: vec!["Revenue".to_owned()],
             periods: vec![FindingPeriod {
                 period_end: date(2026, 6, 27),
                 quarters: 1,
+                period_start: None,
             }],
-            subject: None,
             reason: Some(reason.to_owned()),
-            filing: None,
-            confirmed_by: None,
-            confidence: None,
-            step: FindingStep::Series {
-                change,
-                computed_at,
-            },
-            run: sample_run_columns(),
+            ..finding_row(
+                FindingKind::Gap,
+                FindingStep::Series {
+                    change,
+                    computed_at,
+                },
+            )
         }
     }
 
@@ -440,14 +400,14 @@ mod tests {
     #[test]
     fn should_write_a_changed_finding_when_the_confirming_filing_differs() {
         let current = vec![finding("Untagged", FindingChange::New, time(1))];
-        let filing = FilingId::from_str("sec:0000320193-26-000001").expect(PARSE);
+        let confirming = filing("0000320193-26-000001");
         let new = vec![FindingRow {
-            confirmed_by: Some(filing.clone()),
+            confirmed_by: Some(confirming.clone()),
             ..new_finding("Untagged")
         }];
 
         let expected_result = vec![FindingRow {
-            confirmed_by: Some(filing),
+            confirmed_by: Some(confirming),
             ..written_finding("Untagged", FindingChange::Changed)
         }];
 

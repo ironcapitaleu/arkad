@@ -193,8 +193,9 @@ source writes `(lei, …)` and `(nace, C26.2)`, and a Korean source writes `(dar
   from a second record, so it is a second row in the metadata store, not a second column pair.
 - `tickers` already holds one `(symbol, exchange)` per share class.
 - If a filing source names two codes in one filing, `industry_scheme` and `industry_code` become a
-  list of `(scheme, code)` pairs. That change needs a new `schema_version` and a replay of every
-  `filings` unit, which parses each Notes file and each filing day again.
+  list of `(scheme, code)` pairs. After the first release, that change needs a new `schema_version`
+  and a replay of every `filings` unit, which parses each Notes file and each filing day again
+  ([ADR 0033](../../../docs/adr/0033-byte-form-of-content-digest.md), Amendment 2).
 - The instance names the share class of each ticker as a member of `us-gaap:StatementClassOfStockAxis`
   in the context of `dei:TradingSymbol`. `Ticker` keeps the symbol and the exchange only. So silver
   cannot tie a ticker to a security as filed, and the security level takes its keys from FIGI.
