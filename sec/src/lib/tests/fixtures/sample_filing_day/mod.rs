@@ -35,6 +35,7 @@ pub type DayStores = FilingDayStores<
 >;
 
 /// Returns the readers of the raw stores under `root`.
+#[must_use]
 pub fn day_stores(root: &Path) -> DayStores {
     FilingDayStores {
         daily_indexes: reader(root),
@@ -48,6 +49,7 @@ pub fn day_stores(root: &Path) -> DayStores {
 /// # Panics
 ///
 /// Panics if `number` has more than two digits.
+#[must_use]
 pub fn filing(number: usize) -> FilingRef {
     FilingRef::new(
         Cik::new("1048911").expect("Given a hardcoded valid CIK, parsing should always succeed"),
