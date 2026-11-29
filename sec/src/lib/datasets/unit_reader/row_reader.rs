@@ -13,6 +13,7 @@ use storage::implementations::repository::write_once::Blob;
 use storage::shared::Crc32c;
 
 use super::RowFilter;
+use crate::datasets::implementations::UnitFile;
 use crate::datasets::{ArrowRow, UnitManifestRow, UnitReadError};
 
 /// Returns the rows of the unit that the filter keeps, as rows of type `R`.
@@ -81,32 +82,41 @@ where
     }
     let mut rows = Vec::new();
     for file in &unit.files {
-        let missing = || UnitReadError::MissingPartFile {
-            path: file.path.clone(),
-        };
-        // A path that no key can hold names no file of the store.
-        let key = DocumentKey::new(&file.path).map_err(|_| missing())?;
-        let blob = store
-            .get(key)
-            .await
-            .map_err(|source| UnitReadError::FailedPartRead {
-                path: file.path.clone(),
-                source,
-            })?
-            .ok_or_else(missing)?;
-        if blob.bytes.len() as u64 != file.bytes || Crc32c::of(&blob.bytes) != file.crc32c {
-            return Err(UnitReadError::InvalidPartChecksum {
-                path: file.path.clone(),
-            });
-        }
-        rows.extend(decode_part(
-            &file.path,
-            blob.bytes,
-            unit.schema_version,
-            filter,
-        )?);
+        let bytes = read_part(store, file).await?;
+        rows.extend(decode_part(&file.path, bytes, unit.schema_version, filter)?);
     }
     Ok(rows)
+}
+
+/// Returns the bytes of one part, after a check of its size and CRC32C against its entry.
+///
+/// # Errors
+///
+/// Returns [`UnitReadError::FailedPartRead`], [`UnitReadError::MissingPartFile`], or
+/// [`UnitReadError::InvalidPartChecksum`], as [`read_rows()`] describes them.
+pub(super) async fn read_part<S>(store: &S, file: &UnitFile) -> Result<Bytes, UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let missing = || UnitReadError::MissingPartFile {
+        path: file.path.clone(),
+    };
+    // A path that no key can hold names no file of the store.
+    let key = DocumentKey::new(&file.path).map_err(|_| missing())?;
+    let blob = store
+        .get(key)
+        .await
+        .map_err(|source| UnitReadError::FailedPartRead {
+            path: file.path.clone(),
+            source,
+        })?
+        .ok_or_else(missing)?;
+    if blob.bytes.len() as u64 != file.bytes || Crc32c::of(&blob.bytes) != file.crc32c {
+        return Err(UnitReadError::InvalidPartChecksum {
+            path: file.path.clone(),
+        });
+    }
+    Ok(blob.bytes)
 }
 
 /// Decodes the rows of one part that the filter keeps, with the schema version of its unit.

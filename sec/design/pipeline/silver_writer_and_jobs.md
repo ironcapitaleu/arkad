@@ -92,6 +92,7 @@ flowchart TB
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity` |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -242,6 +243,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   latest `written_at`. A run counts when each unit has a `computed_at` and a `run_tasks` equal to
   the count of its unit keys. If two base runs share the newest `computed_at`, the run with the
   larger `execution_id` wins. If no `series_base` run counts, the call returns no unit.
+- `read_entities(files)` reads the parts the same way, checks them the same way, and decodes only
+  the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
@@ -342,10 +345,12 @@ The plan step of a series run takes the lease `series`, reads `unit_manifests`, 
 | `plan_id`, `computed_at` | The ID of the run, and its start time. The plan ID is the plan time, printed as `YYYY-MM-DDTHHMMSS.mmmZ`, for every job kind. For a series run, it equals `computed_at`, which every task writes |
 | `mode` | `base` or `delta` |
 | `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
+| `unit_keys` | The unit key of each task, in task order: task `t` writes its units with the key at index `t`. See [Mode](#mode) for the keys ([ADR 0071](../../../docs/adr/0071-unit-keys-in-the-series-plan.md)) |
 | `transform_version` | The version of the binary |
-| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows, by their `files` |
-| `entities` | The entities to compute, with their bucket |
+| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
+| `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
+`sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field.
 `sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `delta_entities`,
 `run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
 it read and the entities of each `candidates` unit.
@@ -382,7 +387,7 @@ The plan step compares two sets of `candidates` units:
 The entity set is the entities of each unit in "now" and not in "then", plus the entities of each
 unit in "then" and not in "now". The second part covers a unit that a replay replaced, so an entity
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
-`entity_scheme` and `entity_id` columns only.
+`entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`.
 
 Each unit with a `written_at` after the `computed_at` of the latest run that counts is in "now" and
 not in "then". So the set holds every unit that the contract asks for. It also holds a unit whose

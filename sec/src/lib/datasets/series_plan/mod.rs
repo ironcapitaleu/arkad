@@ -13,6 +13,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::UnitKind;
@@ -24,7 +25,8 @@ pub mod constants;
 pub use constants::{ENTITIES_PER_TASK, MAX_RUN_TASKS};
 
 /// The mode of a series run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SeriesMode {
     /// The run computes every entity with a current `candidates` unit.
     Base,

@@ -13,6 +13,7 @@ use arrow::array::{
 use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{DataType, Field, FieldRef, Fields, Schema, SchemaRef};
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use storage::implementations::repository::filesystem::IngestionMode;
 use storage::shared::{Crc32c, Sha256Digest};
 use uuid::Uuid;
@@ -70,7 +71,8 @@ pub struct UnitManifestRow {
 }
 
 /// The kind of a unit: the text of the `unit_kind` column.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum UnitKind {
     /// All filings of one Notes file.
     NotesFile,
@@ -156,7 +158,7 @@ pub struct UnitInput {
 }
 
 /// One Parquet file of a unit: an item of the `files` column.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct UnitFile {
     /// The path of the file below the bucket, for example
     /// `as_is_facts/source=notes/unit_key=2024q1/<digest>-v1/<execution_id>-0/part-0.parquet`.
