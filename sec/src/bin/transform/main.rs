@@ -98,8 +98,8 @@ async fn main() -> ExitCode {
     }
 }
 
-/// Runs the plan step. A run without units, and a plan whose acknowledgement failed, end with
-/// success: the plan holds the work, and the source hands out its references again.
+/// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
+/// also ends with success, so the worker step runs it.
 async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
     // The listing hands out every stored Notes file, so `ARKAD_UNITS` changes nothing for Notes.
     let source = RawStoreListing::new(&roots.raw, Listing::NotesFiles);

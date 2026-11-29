@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29), with the expiry condition accepted on 2026-11-29 ([STA-635 comment `32191560`](https://linear.app/state-machine/issue/STA-635#comment-32191560), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -93,8 +93,9 @@ that object is the plan of an earlier run. A worker step on it fails every task 
 because the workflow deleted the lease of that run.
 
 **Decision.** After the plan step succeeds, the workflow reads `leases/<kind>` in the control
-bucket. It starts the worker step only if the lease exists and names the latest plan. Otherwise it
-ends without a worker step.
+bucket. It starts the worker step only if the lease exists, names the latest plan, and expires
+later than one task timeout plus 1 minute from now. Otherwise it ends without a worker step. A task
+fails with `LostLease` on a lease with less time left, so a worker step on it would fail.
 
 The rule holds for every way a plan step can succeed:
 
@@ -117,9 +118,9 @@ The rule holds for every way a plan step can succeed:
 **Consequences.**
 
 - The workflow definition, which belongs to the deployment, implements the check.
-- If the workflow failed to delete the lease after a worker step, the next run without units finds
-  that lease, and it names the latest plan. The worker step then runs that plan again. Each task
-  whose unit has a done object ends at once, so the repeat writes nothing new.
+- If the workflow failed to delete the lease after a worker step, and the lease has not expired,
+  the next run without units runs that plan again. The lease check passes, and each task whose
+  unit has a done object ends at once. An expired lease ends the run without a worker step.
 
 ## Options Considered
 

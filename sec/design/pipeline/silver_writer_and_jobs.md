@@ -495,7 +495,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
   number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
   with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step
-  only if the lease exists and names the latest plan. Otherwise it ends without a worker step
+  only if the lease exists, names the latest plan, and expires later than one task timeout plus 1
+  minute from now. Otherwise it ends without a worker step
   ([ADR 0070, Amendment 3](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
 
 ### The Release Job

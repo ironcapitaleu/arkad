@@ -17,7 +17,7 @@ use crate::constants::{
 pub enum JobStep {
     /// The plan step, with the units it takes.
     Plan {
-        /// Whether the step takes every stored unit, from `ARKAD_UNITS=all`.
+        /// Whether `ARKAD_UNITS` is `all`.
         all_units: bool,
     },
     /// One task of the worker step.
@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_new_units_when_the_units_are_unset() {
+    fn should_return_the_plan_step_without_all_units_when_the_units_are_unset() {
         let variables = plan_variables(None);
 
         let expected_result = Ok(JobStep::Plan { all_units: false });
@@ -345,6 +345,21 @@ mod tests {
         });
 
         let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_value_when_the_setting_is_invalid() {
+        let error = SettingError::InvalidSetting {
+            variable: "CLOUD_RUN_TASK_INDEX",
+            value: "first".to_owned(),
+        };
+
+        let expected_result =
+            "[InvalidSetting] Variable 'CLOUD_RUN_TASK_INDEX' holds no valid value, Input: 'first'";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }
