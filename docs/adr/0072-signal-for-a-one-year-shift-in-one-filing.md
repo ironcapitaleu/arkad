@@ -130,8 +130,8 @@ filing that repeats the value of the row.
   whose start and end both lie a year late. Its length is normal, so no sibling comparison starts.
 - The signal does not cover a one-year typo in a value of 4 quarters. Its length becomes 8
   quarters or about 0, outside 5 to 7 quarters.
-- The signal does not cover a start moved a year late in a value of 1 to 3 quarters. The start
-  then lies after the end.
+- The signal does not cover a start moved a year late or an end moved a year early in a value of
+  1 to 3 quarters. The start then lies after the end.
 - The signal does not cover a value with dimensions, as for the two signals of today.
 - The signal does not cover a shift of more than 7 days other than one year. A quarter shift hits
   the signal only by chance.

@@ -2708,6 +2708,8 @@ condition:
 
 The moved period fixes the start and the end, so this rule needs no limit of years. A value that
 also hits `StartBeforeEarliestYear` or `EndFarFromReport` keeps the rule of "Confirmation" above.
+If several filings confirm, the finding names the newest, in the order of
+`core/dedup/newest-filing@1`.
 
 #### Cases Next to the Signals
 
