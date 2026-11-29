@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cost-of-the-print-and-the-hash) on 2026-11-21 ([STA-552 comment `c186ca1d`](https://linear.app/state-machine/issue/STA-552#comment-c186ca1d)) |
+| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cost-of-the-print-and-the-hash) on 2026-11-21 ([STA-552 comment `c186ca1d`](https://linear.app/state-machine/issue/STA-552#comment-c186ca1d)). [Amendment 2](#amendment-2-a-schema-change-before-the-first-release-keeps-version-1): Accepted by the project owner on 2026-11-29 ([STA-621 comment `b25c5db5`](https://linear.app/state-machine/issue/STA-621#comment-b25c5db5), accessed 2026-11-29) |
 | Date | 2026-11-16 |
 | Deciders | The project owner |
 | Ticket | [STA-463](https://linear.app/state-machine/issue/STA-463/design-silver-writer-and-transform-job-plan) |
@@ -93,6 +93,37 @@ This ADR fixes the byte form of one value, one row, and the frame around them.
 
 - The open question on cost is closed.
 - A change of the row count of a Notes file by a factor of 10 needs a new measurement.
+
+## Amendment 2: A Schema Change Before the First Release Keeps Version 1
+
+> **Proposed on 2026-11-29, accepted by the project owner on 2026-11-29.** It narrows the fourth item of "Consequences" until the first
+> release. It keeps the byte form.
+
+### Why
+
+"Consequences" says a new column comes with a new `schema_version`, and so with a new
+`transform_version`. The two versions protect stored units: a reader of an old unit needs its
+schema, and a rebuild of an old unit needs its digest. Before the first release, silver stores no
+unit that a reader or a rebuild needs. A new version then adds a schema and a read path that no
+file uses.
+
+The case: `findings` adds a nullable `period_start` to the struct of `periods`
+([STA-621](https://linear.app/state-machine/issue/STA-621), accessed 2026-11-29). Each row with a
+period gets other digest bytes.
+
+### Decision
+
+Before the first release, a change of the schema of a dataset keeps its `schema_version` and
+`TRANSFORM_VERSION` at 1. The change replaces the schema of version 1 and its snapshot. The row
+type keeps no read path for the old schema. A change of a print rule, the sort order, or the frame
+still needs a new `transform_version`, as decision 8 says.
+
+### Consequences
+
+- From the first release on, the fourth item of "Consequences" holds again.
+- A unit written before the first release does not read with the schema of a later build. Delete
+  such units before the first release.
+- The amendment does not say when the first release is. The project owner names it.
 
 ## Options Considered
 

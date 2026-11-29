@@ -16,7 +16,8 @@ impl FindingRow {
     /// - `UnmappedRow`: `subject` holds the row as the parser prints it, and `reason` the name of
     ///   the rule the row breaks, for example `NotANumber`.
     /// - `Conflict`: `concepts` holds the as-is concept, then the standard concept if a plug-in
-    ///   maps it. `periods` holds the period of the value key.
+    ///   maps it. `periods` holds the period of the value key, with no `period_start`, because the
+    ///   value key holds no start.
     ///
     /// A parser finding names no entity, so its row takes `entity`, the entity of the filing. A
     /// `Conflict` row takes the entity of the finding.
@@ -68,6 +69,7 @@ impl FindingRow {
                 periods: vec![FindingPeriod {
                     period_end: key.period_end,
                     quarters: key.quarters,
+                    period_start: None,
                 }],
                 filing: Some(key.filing.clone()),
                 ..row(FindingKind::Conflict, conflict_entity)
@@ -191,6 +193,7 @@ mod tests {
             periods: vec![FindingPeriod {
                 period_end: date(2026, 9, 26),
                 quarters: 4,
+                period_start: None,
             }],
             ..filing_row(FindingKind::Conflict)
         });
