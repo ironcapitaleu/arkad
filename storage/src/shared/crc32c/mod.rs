@@ -11,6 +11,7 @@ use std::str::FromStr;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub mod invalid_crc32c;
 
@@ -19,7 +20,8 @@ pub use invalid_crc32c::InvalidCrc32c;
 /// The CRC32C (Castagnoli) checksum of a byte slice.
 ///
 /// Prints as the base64 of its 4 big-endian bytes, for example `4waSgw==`. [`str::parse`] accepts
-/// only that form, so a parsed checksum prints as the text it came from.
+/// only that form, so a parsed checksum prints as the text it came from. Its JSON form is the same
+/// text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Crc32c(u32);
 
@@ -90,6 +92,19 @@ impl FromStr for Crc32c {
             .and_then(|bytes| bytes.try_into().ok())
             .ok_or_else(|| InvalidCrc32c::new(value))?;
         Ok(Self(u32::from_be_bytes(bytes)))
+    }
+}
+
+impl Serialize for Crc32c {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Crc32c {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        value.parse().map_err(serde::de::Error::custom)
     }
 }
 
@@ -191,6 +206,44 @@ mod tests {
         let expected_result = Err(InvalidCrc32c::new("4waSgx=="));
 
         let result = text.parse::<Crc32c>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_serialize_the_checksum_as_its_base64_text() {
+        let crc32c = Crc32c::of(b"123456789");
+
+        let expected_result = "\"4waSgw==\"".to_owned();
+
+        let result = serde_json::to_string(&crc32c)
+            .expect("Given a checksum that prints as text, serialization should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_checksum_when_deserializing_its_base64_text() {
+        let json = "\"4waSgw==\"";
+
+        let expected_result = Crc32c::of(b"123456789");
+
+        let result: Crc32c = serde_json::from_str(json).expect(
+            "Given the JSON text of a valid checksum, deserialization should always succeed",
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_reject_the_text_when_deserializing_a_checksum_without_padding() {
+        let json = "\"4waSgw\"";
+
+        let expected_result = true;
+
+        // `serde_json` appends the line and column after the message, so the test checks the start.
+        let result = serde_json::from_str::<Crc32c>(json)
+            .is_err_and(|error| error.to_string().starts_with("[InvalidCrc32c]"));
 
         assert_eq!(result, expected_result);
     }

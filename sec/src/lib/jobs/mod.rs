@@ -6,7 +6,9 @@
 //! ## Modules
 //!
 //! - [`plan`]: The storage of the plans that the jobs share, and the expiry of their lease.
+//! - [`series`]: The plan of the series job.
 //! - [`transform`]: The transform jobs and the source of their units.
 
 pub mod plan;
+pub mod series;
 pub mod transform;
