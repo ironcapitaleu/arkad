@@ -43,11 +43,7 @@ jobs:
     - name: Code Compilation Check
       run: cargo check
     - name: Documentation Check
-      run: cargo doc --no-deps --document-private-items --workspace
-      env:
-        RUSTDOCFLAGS: "-D warnings"
-    - name: Documentation Check of the GCS Client
-      run: cargo doc --no-deps --document-private-items -p storage --features gcs
+      run: cargo doc --no-deps --document-private-items --workspace --all-features
       env:
         RUSTDOCFLAGS: "-D warnings"
     - name: Linting
