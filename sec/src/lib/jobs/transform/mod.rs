@@ -9,7 +9,8 @@
 //!
 //! - [`traits`]: The [`RawDocumentSource`] port and what one take hands out, [`Taken`], and the
 //!   [`UnitWork`] port with its [`UnitOutcome`].
-//! - [`implementations`]: The [`RawStoreListing`] backend and its [`Listing`].
+//! - [`implementations`]: The [`RawStoreListing`] backend and its [`Listing`], and the
+//!   [`NotesUnitWork`] of a Notes unit.
 //! - [`notes_pipeline`]: [`write_notes_filings`], the threads of a Notes unit, and its
 //!   [`NotesPipelineError`].
 //! - [`plan_step`]: The plan step [`plan_transform`] and its [`PlanStepError`].
@@ -27,7 +28,7 @@ pub mod task_runner;
 pub mod traits;
 pub mod transform_plan;
 
-pub use implementations::{Listing, RawStoreListing};
+pub use implementations::{Listing, NotesUnitError, NotesUnitWork, RawStoreListing};
 pub use notes_pipeline::{NotesPipelineError, write_notes_filings};
 pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
