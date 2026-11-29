@@ -11,7 +11,7 @@
 
 The transform plan step takes its units through one port, `RawDocumentSource`, in
 `sec::jobs::transform`. A plan step runs four steps: take the references, group them by unit key,
-carry over failed units, write the plan, then acknowledge the references. After the
+carry over failed units, and write the plan, then acknowledge the references. After the
 acknowledgement, the plan holds the work.
 
 Three backends are planned:
@@ -44,8 +44,9 @@ Terms:
 
 ## Options Considered
 
-Compared on 2026-11-29 on the code of ironcapitaleu/arkad#727. No option was measured: the choice
-rests on the mechanism of each backend.
+Compared on 2026-11-29 on the code of
+([ironcapitaleu/arkad#727](https://github.com/ironcapitaleu/arkad/pull/727), accessed 2026-11-29).
+No option was measured: the choice rests on the mechanism of each backend.
 
 | Option | State of the take | `&self` backend with state | A plan step that acknowledges the wrong take |
 | ------ | ----------------- | -------------------------- | -------------------------------------------- |

@@ -319,6 +319,22 @@ mod tests {
     }
 
     #[test]
+    fn should_return_invalid_task_timeout_when_the_task_timeout_is_zero() {
+        let terms = LeaseTerms {
+            task_timeout: SignedDuration::ZERO,
+            ..sample_terms()
+        };
+
+        let expected_result = Err(PlanError::InvalidTaskTimeout {
+            timeout: "PT0S".to_owned(),
+        });
+
+        let result = terms.expires_at(Timestamp::UNIX_EPOCH, 80);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_cover_only_the_margin_when_the_plan_has_no_unit() {
         let acquired_at = Timestamp::UNIX_EPOCH;
 
