@@ -17,13 +17,13 @@ use sec::shared::response::implementations::sec_response::{SecResponse, ZipHeadB
 pub const PUBLICATION_LAG_MONTHS: i32 = 1;
 
 /// Returns every published Notes period from 2009q1 to the month [`PUBLICATION_LAG_MONTHS`] before
-/// `today`, in increasing order. See [`published_periods`].
+/// `today`, in increasing order. See [`published_periods`](fn@published_periods).
 ///
 /// Calls `on_retry` with the quarter and the error of each request that runs again.
 ///
 /// # Errors
 ///
-/// Returns the [`FailedNotesProbe`] of [`published_periods`].
+/// Returns the [`FailedNotesProbe`] of [`published_periods`](fn@published_periods).
 pub async fn notes_periods<C>(
     sec_client: &C,
     today: Date,
