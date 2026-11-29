@@ -78,8 +78,8 @@ pub struct Chronology {
 /// - A **gap** is an expected period between the first and the last filled period, with no value
 ///   that ends within 7 days of it. A short duration, one of 0 quarters, fills only an expected
 ///   period of 0 quarters, such as a `10-KT` within 45 days of the previous fiscal year end. A
-///   value of any other length fills it. A blocked value gives the reason [`GapReason::Conflict`],
-///   a blocked short duration only to an expected period of 0 quarters. Otherwise a gap in the 12 months after the last report
+///   value of any other length fills it. A blocked value gives the reason [`GapReason::Conflict`].
+///   A blocked short duration gives it only to an expected period of 0 quarters. Otherwise a gap in the 12 months after the last report
 ///   period under an old fiscal year end gives the reason [`GapReason::FiscalYearChange`]. A gap
 ///   names the length of its expected period in quarters, or 0 if no value of the timeline is a
 ///   duration.

@@ -374,14 +374,29 @@ impl<'a> Slot<'a> {
         findings
     }
 
-    /// Checks the cash roll forward of the change in cash of the slot, and returns a
-    /// [`Finding::RollForwardMismatch`] if it fails.
-    fn check_cash_roll_forward(&self, balances: &Balances<'a>) -> Option<Finding> {
+    /// Checks the cash roll forward of each change in cash of the slot, and returns a
+    /// [`Finding::RollForwardMismatch`] for each change that fails.
+    fn check_cash_roll_forward(&self, balances: &Balances<'a>) -> Vec<Finding> {
         let change_concept = CashFlowConcept::NetChangeInCash.element();
         if self.blocked.contains(&change_concept) {
-            return None;
+            return Vec::new();
         }
-        let change = self.value(change_concept)?;
+        self.values
+            .get(&change_concept)
+            .into_iter()
+            .flatten()
+            .filter_map(|change| self.roll_forward_of(change, balances))
+            .collect()
+    }
+
+    /// Checks the cash roll forward of `change`, and returns a [`Finding::RollForwardMismatch`] if
+    /// it fails.
+    fn roll_forward_of(
+        &self,
+        change: &'a StandardizedFact,
+        balances: &Balances<'a>,
+    ) -> Option<Finding> {
+        let change_concept = change.concept;
         let opening_day = change.period.start()?.yesterday().ok()?;
         let balance = cash_balance(change.scope);
         let opening = balances.get((&self.entity, balance, opening_day, &self.unit))?;
@@ -1436,6 +1451,35 @@ mod tests {
             CashFlowConcept::CashAndRestrictedCash.element(),
             Confidence::Exact,
         )];
+
+        let result = check_roll_ups(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_roll_forward_mismatch_when_only_the_second_short_change_misses() {
+        let cash = CashFlowConcept::CashAndRestrictedCash.element();
+        let change = CashFlowConcept::NetChangeInCash.element();
+        let facts = series(vec![
+            value(change, since(date(2026, 9, 1)), "100"),
+            value(change, since(date(2026, 9, 16)), "60"),
+            balance_at(cash, date(2026, 8, 31), "1000"),
+            balance_at(cash, date(2026, 9, 15), "1000"),
+            balance_at(cash, date(2026, 9, 30), "1100"),
+        ]);
+
+        let expected_result = vec![
+            Finding::MixedStarts {
+                entity: entity(),
+                period: since(date(2026, 9, 1)),
+                unit: unit(),
+                dimensions: Dimensions::default(),
+                concepts: vec![change],
+                reason: CashFlowGroup::NetChangeInCash.name(),
+            },
+            roll_forward_mismatch(since(date(2026, 9, 16)), cash, Confidence::Exact),
+        ];
 
         let result = check_roll_ups(&facts, &[]);
 

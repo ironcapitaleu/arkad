@@ -100,7 +100,7 @@ compute it.
 - `core/dedup/more-precise@1` picks one copy of a fact inside one filing. A rank with another
   exact start than rank 0, such as a 4-month stub next to a quarter, is another fact and gets no
   candidate. If the copies disagree, or a rank with another start lies nearer to a full quarter
-  than rank 0, it reports a `Conflict`. A value key of 0 quarters never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
+  than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.

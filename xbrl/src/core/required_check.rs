@@ -4,6 +4,8 @@
 //! the period of report of a filing as a [`Finding::MissingRequired`]. The check never removes or
 //! derives a value.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 
 use super::candidate::Candidate;
@@ -44,16 +46,16 @@ pub fn check_required(
     filings: &[Filing],
     required: &[CanonicalElementKind],
 ) -> Vec<Finding> {
+    let mut by_entity: BTreeMap<&EntityId, Vec<&Filing>> = BTreeMap::new();
+    for filing in filings {
+        by_entity.entry(&filing.entity).or_default().push(filing);
+    }
     let mut findings = Vec::new();
     for filing in filings.iter().filter(|filing| is_checked(filing)) {
         let Some(period_end) = filing.period_of_report else {
             continue;
         };
-        let of_entity: Vec<&Filing> = filings
-            .iter()
-            .filter(|other| other.entity == filing.entity)
-            .collect();
-        let takes_short = takes_short_duration(&of_entity, period_end);
+        let takes_short = takes_short_duration(&by_entity[&filing.entity], period_end);
         for &concept in required {
             let slot = Slot {
                 entity: &filing.entity,
@@ -252,7 +254,8 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_finding_when_a_short_duration_fills_a_10_kt_within_45_days_of_the_year_end() {
+    fn should_give_no_finding_for_the_10_kt_when_a_short_duration_fills_a_10_kt_within_45_days_of_the_year_end()
+     {
         let transition = standardized(duration(date(2023, 1, 1), date(2023, 1, 31)), "30");
         let series = Series {
             facts: vec![transition],

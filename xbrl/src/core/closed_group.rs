@@ -757,21 +757,34 @@ mod tests {
     }
 
     #[test]
-    fn should_derive_nothing_when_a_member_holds_two_short_durations_of_one_end() {
+    fn should_derive_no_operating_cash_flow_when_a_child_of_the_unknown_member_holds_two_short_durations()
+     {
         let month = since(date(2026, 9, 1));
         let facts = series(vec![
-            value(CashFlowConcept::OperatingCashFlow.element(), month, "390"),
+            value(CashFlowConcept::NetChangeInCash.element(), month, "137"),
             value(CashFlowConcept::InvestingCashFlow.element(), month, "-138"),
-            value(CashFlowConcept::FinancingCashFlow.element(), month, "-52"),
-            value(
-                CashFlowConcept::FinancingCashFlow.element(),
-                since(date(2026, 9, 16)),
-                "-114",
-            ),
+            value(CashFlowConcept::FinancingCashFlow.element(), month, "-114"),
             value(CashFlowConcept::ExchangeRateEffect.element(), month, "-1"),
+            value(IncomeStatementConcept::NetIncome.element(), month, "147"),
+            value(
+                CashFlowConcept::ShareBasedCompensation.element(),
+                month,
+                "16",
+            ),
+            value(
+                CashFlowConcept::ShareBasedCompensation.element(),
+                since(date(2026, 9, 16)),
+                "8",
+            ),
         ]);
 
-        let expected_result: Vec<Summary> = Vec::new();
+        // Only `net-income-attribution` derives. `net-change-in-cash` counts the children of the
+        // missing operating cash flow, and share-based compensation has two starts.
+        let expected_result = vec![derived(
+            IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+            147,
+            "core/roll-up/net-income-attribution@1",
+        )];
 
         let result = summary(derive_from_closed_groups(&facts, &[]));
 
