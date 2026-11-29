@@ -3,15 +3,16 @@
 //! Provides [`ArrowRow`], the trait of a row type of one dataset and its Arrow form, the row types
 //! of the datasets, the [`UnitWriter`] of a unit and its parts, [`write_task_manifest()`], which
 //! makes the units of a task visible, and the reads of the units and their rows, such as
-//! [`current_units()`] and [`read_rows()`].
+//! [`current_units()`] and [`read_rows()`], and [`compare_series()`], the rows that a series run
+//! writes.
 //!
 //! The Rust row types are the source of each schema. Each row type builds its Arrow arrays column
 //! by column, and reads them back. [`schema_text()`] prints a schema for the snapshot tests.
 //!
 //! ## Modules
 //!
-//! - [`traits`]: The [`ArrowRow`] contract of a row type, and the [`PartOrder`] of its rows in a
-//!   part.
+//! - [`traits`]: The [`ArrowRow`] contract of a row type, the [`PartOrder`] of its rows in a
+//!   part, and the [`SeriesRow`] of a series dataset.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
 //!   [`FilingRow`], [`FindingRow`], [`StandardizedFactRow`], [`TaxonomyElementRow`], and
 //!   [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
@@ -25,6 +26,7 @@
 //!   [`read_rows()`] with its [`RowFilter`].
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
+//! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.
 //! - [`constants`]: The Arrow time zone, the type of the decimal columns, and the folder labels of
 //!   the dataset paths.
 
@@ -35,6 +37,7 @@ pub mod implementations;
 pub mod part_write_error;
 pub mod part_writer;
 pub mod schema_text;
+pub mod series_compare;
 pub mod task_manifest_writer;
 pub mod traits;
 pub mod unit_read_error;
@@ -52,8 +55,9 @@ pub use implementations::{
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};
 pub use schema_text::schema_text;
+pub use series_compare::{DuplicateRowKey, compare_series};
 pub use task_manifest_writer::{TaskLocation, write_task_manifest};
-pub use traits::{ArrowRow, PartOrder};
+pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
     CurrentUnits, RowFilter, current_units, current_units_as_of, read_rows, series_units,

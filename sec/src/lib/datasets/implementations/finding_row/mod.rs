@@ -23,7 +23,7 @@ use crate::datasets::columns::{
     list_array, list_item, list_type, nullable, string_list, timestamp_array,
     timestamp_from_milliseconds, timestamp_type, unexpected_value, utf8_or_null,
 };
-use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns};
+use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns, SeriesChange, SeriesRow};
 use crate::shared::row_digest::{ByteForm, DigestRow};
 
 mod filing_finding;
@@ -358,6 +358,51 @@ impl DigestRow for FindingRow {
         byte_form.utf8(self.step.as_str());
         utf8_or_null(byte_form, self.step.change().map(FindingChange::as_str));
         self.run.write_digest(byte_form);
+    }
+}
+
+impl SeriesRow for FindingRow {
+    /// Appends `reason`, `confirmed_by`, and `confidence`, the columns whose change gives a
+    /// `changed` row.
+    fn write_compared(&self, byte_form: &mut ByteForm) {
+        utf8_or_null(byte_form, self.reason.as_deref());
+        utf8_or_null(
+            byte_form,
+            self.confirmed_by
+                .as_ref()
+                .map(ToString::to_string)
+                .as_deref(),
+        );
+        utf8_or_null(
+            byte_form,
+            self.confidence
+                .map(|confidence| confidence.to_string())
+                .as_deref(),
+        );
+    }
+
+    fn computed_at(&self) -> Option<Timestamp> {
+        self.step.computed_at()
+    }
+
+    fn is_closed(&self) -> bool {
+        self.step.change() == Some(FindingChange::Resolved)
+    }
+
+    fn with_change(self, change: SeriesChange, computed_at: Timestamp, run: RunColumns) -> Self {
+        let change = match change {
+            SeriesChange::New => FindingChange::New,
+            SeriesChange::Changed => FindingChange::Changed,
+            SeriesChange::Closed => FindingChange::Resolved,
+        };
+        Self {
+            step: FindingStep::Series {
+                change,
+                computed_at,
+            },
+            run,
+            ..self
+        }
     }
 }
 

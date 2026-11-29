@@ -1,0 +1,512 @@
+//! # Series Compare
+//!
+//! Provides [`compare_series()`], which turns the new rows and the current rows of one entity into
+//! the rows that a series run writes.
+//!
+//! ## Modules
+//!
+//! - [`duplicate_row_key`]: The [`DuplicateRowKey`] for two new rows with one row key.
+
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+
+use jiff::Timestamp;
+
+use crate::datasets::{RunColumns, SeriesChange, SeriesRow};
+use crate::shared::row_digest::ByteForm;
+
+pub mod duplicate_row_key;
+
+pub use duplicate_row_key::DuplicateRowKey;
+
+/// Returns the rows that a series run writes for one entity, sorted by the bytes of their row key.
+///
+/// `current` holds the stored rows of the entity, in any order. The compare skips a row with no
+/// `computed_at`, such as a finding of the filing step, because no series run wrote it. The current
+/// row of a key is its row with the latest `computed_at`, unless that row is closed. Per key:
+///
+/// | Current row | New row | Written |
+/// | ----------- | ------- | ------- |
+/// | None | Present | The new row, [`SeriesChange::New`] |
+/// | Present | Present, other compared part | The new row, [`SeriesChange::Changed`] |
+/// | Present | Present, same compared part | Nothing |
+/// | Present | None | A copy of the current row, [`SeriesChange::Closed`] |
+///
+/// Every written row gets `computed_at` and `run`.
+///
+/// # Errors
+///
+/// Returns [`DuplicateRowKey`] if two rows of `new` have one row key.
+///
+/// # Examples
+///
+/// ```rust
+/// use jiff::Timestamp;
+/// use sec::datasets::{FindingRow, RunColumns, compare_series};
+///
+/// let current: Vec<FindingRow> = Vec::new();
+/// let new: Vec<FindingRow> = Vec::new();
+/// let run = RunColumns {
+///     transform_version: 1,
+///     execution_id: uuid::Uuid::nil(),
+///     loaded_at: Timestamp::UNIX_EPOCH,
+/// };
+///
+/// let expected_result: Vec<FindingRow> = Vec::new();
+///
+/// let result = compare_series(current, new, Timestamp::UNIX_EPOCH, run)
+///     .expect("Given no new rows, no two new rows share a key");
+///
+/// assert_eq!(result, expected_result);
+/// ```
+pub fn compare_series<R: SeriesRow>(
+    current: Vec<R>,
+    new: Vec<R>,
+    computed_at: Timestamp,
+    run: RunColumns,
+) -> Result<Vec<R>, DuplicateRowKey> {
+    let mut open = current_rows(current);
+    let mut written = BTreeMap::new();
+    for row in new {
+        let key = row_key(&row);
+        if written.contains_key(&key) {
+            return Err(DuplicateRowKey::new(&key));
+        }
+        let change = match open.remove(&key) {
+            None => Some(SeriesChange::New),
+            Some(current) if compared(&current) == compared(&row) => None,
+            Some(_) => Some(SeriesChange::Changed),
+        };
+        let row = change.map(|change| row.with_change(change, computed_at, run));
+        written.insert(key, row);
+    }
+    for (key, row) in open {
+        written.insert(
+            key,
+            Some(row.with_change(SeriesChange::Closed, computed_at, run)),
+        );
+    }
+    Ok(written.into_values().flatten().collect())
+}
+
+/// Returns the current row of each key: the row of a series run with the latest `computed_at`,
+/// unless it is closed.
+///
+/// Of two rows with one `computed_at`, the later row of `rows` wins.
+fn current_rows<R: SeriesRow>(rows: Vec<R>) -> BTreeMap<Vec<u8>, R> {
+    let mut latest: BTreeMap<Vec<u8>, R> = BTreeMap::new();
+    for row in rows.into_iter().filter(|row| row.computed_at().is_some()) {
+        match latest.entry(row_key(&row)) {
+            Entry::Vacant(entry) => {
+                entry.insert(row);
+            }
+            Entry::Occupied(mut entry) => {
+                if row.computed_at() >= entry.get().computed_at() {
+                    entry.insert(row);
+                }
+            }
+        }
+    }
+    latest.retain(|_, row| !row.is_closed());
+    latest
+}
+
+/// Returns the bytes of the row key of the row.
+fn row_key<R: SeriesRow>(row: &R) -> Vec<u8> {
+    let mut byte_form = ByteForm::new();
+    row.write_row_key(&mut byte_form);
+    byte_form.into_bytes()
+}
+
+/// Returns the bytes of the compared part of the row.
+fn compared<R: SeriesRow>(row: &R) -> Vec<u8> {
+    let mut byte_form = ByteForm::new();
+    row.write_compared(&mut byte_form);
+    byte_form.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use bigdecimal::BigDecimal;
+    use jiff::civil::date;
+    use pretty_assertions::assert_eq;
+    use uuid::Uuid;
+    use xbrl::core::confidence::Confidence;
+    use xbrl::core::elements::IncomeStatementConcept;
+    use xbrl::core::fact::Dimensions;
+    use xbrl::core::filing::{EntityId, FilingId};
+    use xbrl::core::period::{Duration, Period};
+    use xbrl::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
+    use xbrl::core::rule::RuleId;
+    use xbrl::core::standardized::StandardizedFact;
+    use xbrl::core::unit::Unit;
+
+    use super::*;
+    use crate::datasets::implementations::run_columns::sample_run_columns;
+    use crate::datasets::{
+        FactChange, FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep,
+        StandardizedFactRow,
+    };
+
+    const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
+    const COMPARE: &str =
+        "Given new rows with distinct row keys, the compare should always succeed";
+
+    /// Returns the time `millisecond` after 2026-11-07 06:00 UTC.
+    fn time(millisecond: i64) -> Timestamp {
+        Timestamp::from_millisecond(1_794_031_200_000 + millisecond).expect(PARSE)
+    }
+
+    /// Returns the run columns of the run that compares.
+    fn this_run() -> RunColumns {
+        RunColumns {
+            execution_id: Uuid::from_u128(2),
+            loaded_at: time(5),
+            ..sample_run_columns()
+        }
+    }
+
+    /// Returns a row of revenue for the fiscal year that ends on 2026-09-26.
+    fn fact(value: &str, change: FactChange, computed_at: Timestamp) -> StandardizedFactRow {
+        StandardizedFactRow {
+            fact: StandardizedFact {
+                entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
+                concept: IncomeStatementConcept::Revenue.element(),
+                period: Period::Duration(
+                    Duration::from_dates(date(2025, 9, 28), date(2026, 9, 26)).expect(PARSE),
+                ),
+                unit: Unit::from_str("USD").expect(PARSE),
+                dimensions: Dimensions::default(),
+                value: BigDecimal::from_str(value).expect(PARSE),
+                confidence: Confidence::Exact,
+                rule: RuleId::from_str("us-gaap/alias/revenue@1").expect(PARSE),
+                release: TaxonomyRelease {
+                    id: TaxonomyReleaseId::new("us-gaap/2026").expect(PARSE),
+                    checksum: Sha256::from_str(
+                        "a92083bfe2d99f604c258a3a192602c4e8c8292d08f51cd3d34db30b80353b3c",
+                    )
+                    .expect(PARSE),
+                },
+                inputs: Vec::new(),
+                restated: false,
+                scope: None,
+            },
+            change,
+            computed_at,
+            run: sample_run_columns(),
+        }
+    }
+
+    /// Returns a new row of the stored value, as the series step gives it.
+    fn new_fact(value: &str) -> StandardizedFactRow {
+        fact(value, FactChange::New, time(0))
+    }
+
+    /// Returns the row as the run writes it, with the change.
+    fn written_fact(value: &str, change: FactChange) -> StandardizedFactRow {
+        StandardizedFactRow {
+            run: this_run(),
+            ..fact(value, change, time(10))
+        }
+    }
+
+    /// Returns a `Gap` of revenue at 2026-06-27, with the reason, as a series row.
+    fn finding(reason: &str, change: FindingChange, computed_at: Timestamp) -> FindingRow {
+        FindingRow {
+            kind: FindingKind::Gap,
+            entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
+            concepts: vec!["Revenue".to_owned()],
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 6, 27),
+                quarters: 1,
+            }],
+            subject: None,
+            reason: Some(reason.to_owned()),
+            filing: None,
+            confirmed_by: None,
+            confidence: None,
+            step: FindingStep::Series {
+                change,
+                computed_at,
+            },
+            run: sample_run_columns(),
+        }
+    }
+
+    /// Returns a new finding with the reason, as the series step gives it.
+    fn new_finding(reason: &str) -> FindingRow {
+        finding(reason, FindingChange::New, time(0))
+    }
+
+    /// Returns the finding as the run writes it, with the change.
+    fn written_finding(reason: &str, change: FindingChange) -> FindingRow {
+        FindingRow {
+            run: this_run(),
+            ..finding(reason, change, time(10))
+        }
+    }
+
+    /// Runs the compare at `time(10)` with the run columns of this run.
+    fn compare<R: SeriesRow>(current: Vec<R>, new: Vec<R>) -> Vec<R> {
+        compare_series(current, new, time(10), this_run()).expect(COMPARE)
+    }
+
+    #[test]
+    fn should_write_a_new_fact_when_the_key_has_no_current_row() {
+        let current = Vec::new();
+        let new = vec![new_fact("7")];
+
+        let expected_result = vec![written_fact("7", FactChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_new_fact_when_the_current_row_is_removed() {
+        let current = vec![
+            fact("7", FactChange::New, time(1)),
+            fact("7", FactChange::Removed, time(2)),
+        ];
+        let new = vec![new_fact("7")];
+
+        let expected_result = vec![written_fact("7", FactChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_changed_fact_when_the_byte_form_differs() {
+        let current = vec![fact("7", FactChange::New, time(1))];
+        let new = vec![new_fact("8")];
+
+        let expected_result = vec![written_fact("8", FactChange::Changed)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_nothing_when_only_the_change_computed_at_and_run_columns_differ() {
+        let current = vec![StandardizedFactRow {
+            run: this_run(),
+            ..fact("7", FactChange::Changed, time(1))
+        }];
+        let new = vec![new_fact("7")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_compare_with_the_latest_row_when_the_key_has_several_rows() {
+        let current = vec![
+            fact("8", FactChange::Changed, time(2)),
+            fact("7", FactChange::New, time(1)),
+        ];
+        let new = vec![new_fact("8")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_compare_with_the_later_row_when_two_rows_share_a_computed_at() {
+        let current = vec![
+            fact("7", FactChange::New, time(1)),
+            fact("8", FactChange::Changed, time(1)),
+        ];
+        let new = vec![new_fact("8")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_removed_copy_when_the_run_gives_no_fact_for_a_current_key() {
+        let current = vec![fact("7", FactChange::New, time(1))];
+        let new = Vec::new();
+
+        let expected_result = vec![written_fact("7", FactChange::Removed)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_two_new_facts_share_a_row_key() {
+        let current = Vec::new();
+        let new = vec![new_fact("7"), new_fact("8")];
+
+        let expected_result = Err(DuplicateRowKey::new(&row_key(&new_fact("7"))));
+
+        let result = compare_series(current, new, time(10), this_run());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_new_finding_when_the_key_has_no_open_finding() {
+        let current = Vec::new();
+        let new = vec![new_finding("Untagged")];
+
+        let expected_result = vec![written_finding("Untagged", FindingChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_new_finding_when_the_current_finding_is_resolved() {
+        let current = vec![finding("Untagged", FindingChange::Resolved, time(1))];
+        let new = vec![new_finding("Untagged")];
+
+        let expected_result = vec![written_finding("Untagged", FindingChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_changed_finding_when_the_reason_differs() {
+        let current = vec![finding("Untagged", FindingChange::New, time(1))];
+        let new = vec![new_finding("Conflict")];
+
+        let expected_result = vec![written_finding("Conflict", FindingChange::Changed)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_changed_finding_when_the_confirming_filing_differs() {
+        let current = vec![finding("Untagged", FindingChange::New, time(1))];
+        let filing = FilingId::from_str("sec:0000320193-26-000001").expect(PARSE);
+        let new = vec![FindingRow {
+            confirmed_by: Some(filing.clone()),
+            ..new_finding("Untagged")
+        }];
+
+        let expected_result = vec![FindingRow {
+            confirmed_by: Some(filing),
+            ..written_finding("Untagged", FindingChange::Changed)
+        }];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_changed_finding_when_the_confidence_differs() {
+        let current = vec![finding("Untagged", FindingChange::New, time(1))];
+        let new = vec![FindingRow {
+            confidence: Some(Confidence::Synonym),
+            ..new_finding("Untagged")
+        }];
+
+        let expected_result = vec![FindingRow {
+            confidence: Some(Confidence::Synonym),
+            ..written_finding("Untagged", FindingChange::Changed)
+        }];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_nothing_when_the_open_finding_is_given_again() {
+        let current = vec![finding("Untagged", FindingChange::Changed, time(1))];
+        let new = vec![new_finding("Untagged")];
+
+        let expected_result: Vec<FindingRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_resolved_copy_when_the_run_does_not_give_an_open_finding_again() {
+        let current = vec![finding("Untagged", FindingChange::New, time(1))];
+        let new = Vec::new();
+
+        let expected_result = vec![written_finding("Untagged", FindingChange::Resolved)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_sort_written_rows_by_row_key_when_the_run_writes_several_keys() {
+        let current = Vec::new();
+        let overlap = FindingRow {
+            kind: FindingKind::Overlap,
+            ..new_finding("Untagged")
+        };
+        let new = vec![overlap, new_finding("Untagged")];
+
+        let expected_result = vec![
+            written_finding("Untagged", FindingChange::New),
+            FindingRow {
+                kind: FindingKind::Overlap,
+                ..written_finding("Untagged", FindingChange::New)
+            },
+        ];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_new_finding_when_the_current_row_is_a_finding_of_the_filing_step() {
+        let current = vec![FindingRow {
+            step: FindingStep::Filing,
+            ..finding("Conflict", FindingChange::New, time(1))
+        }];
+        let new = vec![new_finding("Conflict")];
+
+        let expected_result = vec![written_finding("Conflict", FindingChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_no_resolved_copy_when_the_only_current_row_is_a_finding_of_the_filing_step() {
+        let current = vec![FindingRow {
+            step: FindingStep::Filing,
+            ..finding("Conflict", FindingChange::New, time(1))
+        }];
+        let new = Vec::new();
+
+        let expected_result: Vec<FindingRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+}
