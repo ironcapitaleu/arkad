@@ -854,7 +854,7 @@ The changes are to comments and to the new lists.
 
 | List | Verdict |
 | ---- | ------- |
-| `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts, each an own other part of the other ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 2). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
+| `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts. Their siblings are their own other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendments 2 and 4). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
 | `OperatingIncome`, `Assets`, `Liabilities` | stays |
 | `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1) |
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
@@ -914,11 +914,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
   the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
   is right only if the `Revenues` of the year is net revenue.
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
-  `ElectricUtilityRevenue`, `OilAndGasRevenue`. A filer that reports a goods or services line next
-  to a new part gets the goods or services line, because the new parts are not own other parts of
-  the goods and services lines.
+  `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
-  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings of
+  each concept between it and `Revenues`, in the role `StatementOfIncome` of the trees of 2011 to
+  2017. `FranchiseRevenue` is a sibling in 2011 and 2012 only. Of the siblings of
   `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue` exists. It is an own other part of
   `ElectricUtilityRevenue`. Left out, because filers also report them outside revenue or as a
   subset of revenue: `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
@@ -928,6 +927,11 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `OilAndGasRevenue` for the two utility parts, and the 10 concepts below `UtilityRevenue` for
   `OilAndGasRevenue` ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md),
   Amendment 1). So a utility line next to an oil and gas line gives no `Revenue`.
+- `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` share one list of own other parts: their
+  siblings, the siblings of `SalesRevenueNet`, and the concepts below `UtilityRevenue` and
+  `OilAndGasRevenue` ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md),
+  Amendment 4). So a goods or services line next to a new part, or next to a third line such as
+  `OtherSalesRevenueNet`, gives no `Revenue`.
 - `ExplorationAndProductionRevenue` is no part. It sits below `OilAndGasRevenue`.
 - **Known gap.** A filer that reports a sibling for the year only, and a new part for each
   quarter, gets the part as the `Revenue` of each quarter, with no finding. APA 2013 reports
@@ -1906,9 +1910,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     concepts below the two parts do not count, because filers report them in the notes next to
     the part.
   - A part can have its own other parts, which block that part only. A definition names them
-    with `with_own_other_parts`. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` are each an
-    own other part of the other, so neither blocks the contract revenue parts of `Revenue`
-    ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 2).
+    with `with_own_other_parts`. The siblings of `SalesRevenueGoodsNet` and
+    `SalesRevenueServicesNet` are their own other parts, so neither blocks the contract revenue
+    parts of `Revenue` ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md),
+    Amendments 2 and 4).
   - For example, `StockholdersEquity` stands for `Equity` only if the filing reports no
     `MinorityInterest`. `Cash` stands for `CashAndEquivalents` only if the filing reports no cash
     equivalents.
