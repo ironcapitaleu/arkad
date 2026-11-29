@@ -66,7 +66,8 @@ enum WriterMessage {
 ///
 /// If more than one error occurs, the function returns the first one the writer receives. After
 /// an error, `writer` holds part of the filings, so the caller must drop it and must not call
-/// [`TransformUnitWriter::finish`]. The function joins every thread before it returns.
+/// [`TransformUnitWriter::finish`]. The function joins every thread before it returns. If the
+/// caller drops the future, the threads end on their own, and a panic in them is lost.
 ///
 /// # Panics
 ///
