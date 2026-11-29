@@ -4,6 +4,8 @@
 //!
 //! ## Modules
 //!
+//! - `fake_access_token_source`: An access token source of the GCS client that gives a fixed
+//!   answer. Only the feature `gcs` compiles it.
 //! - [`fake_account_plan_repository`]: A fake
 //!   [`AccountPlanRepository`](crate::AccountPlanRepository) that holds the plan of each
 //!   subscribed account.
@@ -11,6 +13,8 @@
 //!   keeps its keys in memory.
 //! - [`fake_entity_resolver`]: A fake [`EntityResolver`](crate::EntityResolver) that holds dated
 //!   company identifier rows.
+//! - `fake_gcs_server`: A local HTTP server that answers in order and records each request, for
+//!   the tests of the GCS client. Only the feature `gcs` compiles it.
 //! - [`fake_listing_resolver`]: A fake [`ListingResolver`](crate::ListingResolver) that holds
 //!   dated listing identifier rows.
 //! - [`fake_lease_repository`]: A fake [`LeaseRepository`](crate::LeaseRepository) that keeps its
@@ -31,9 +35,13 @@
 //! - [`sample_document`]: A document type that exists only for tests, and fixed metadata of it.
 //! - [`ticker`]: A future that counts how often the task polls it while another future runs.
 
+#[cfg(feature = "gcs")]
+pub mod fake_access_token_source;
 pub mod fake_account_plan_repository;
 pub mod fake_api_key_repository;
 pub mod fake_entity_resolver;
+#[cfg(feature = "gcs")]
+pub mod fake_gcs_server;
 pub mod fake_lease_repository;
 pub mod fake_list_repository;
 pub mod fake_listing_resolver;

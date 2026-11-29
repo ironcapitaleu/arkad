@@ -18,6 +18,9 @@ crc32c = "0.6"
 futures-core = "0.3.34"
 # No default features: `jiff` reads no zone file of the system (ADR 0047). `storage` needs no zone.
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }
+# Only the feature `gcs` uses it, for the GCS JSON API and the metadata server. No default
+# features: TLS goes through `rustls`, and `query` builds the query strings.
+reqwest = { version = "0.13", default-features = false, features = ["http2", "query", "rustls"], optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11.1"
@@ -25,13 +28,17 @@ thiserror = "2"
 tokio = { version = "1.52.3", features = ["fs", "io-util", "rt"] }
 uuid = { version = "1.23.2", features = ["serde"] }
 
+[features]
+gcs = ["dep:reqwest"]
+
 [dev-dependencies]
 dhat = "0.3.3"
 pretty_assertions = "1"
 tempfile = "3"
 # The contract check of concurrent quota counts starts its calls together at a barrier and runs
 # them in parallel on a multi-thread runtime.
-tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros", "sync"] }
+# The fake GCS server listens on a local TCP port.
+tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros", "net", "sync"] }
 
 [lib]
 name = "storage"
