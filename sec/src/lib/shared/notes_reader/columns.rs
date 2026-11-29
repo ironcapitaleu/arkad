@@ -195,7 +195,7 @@ mod tests {
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
     use crate::tests::fixtures::sample_notes_archive::{
-        NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+        NUM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, TXT_HEADER, sample_tsv,
     };
 
     /// Reads the only row of a sample whose table `table` holds one row with the given fields.
@@ -286,6 +286,70 @@ mod tests {
         };
 
         let result = tag_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The fields of a row whose text in each of the given columns is the name of the column.
+    fn named_fields<'a>(names: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+        names.iter().map(|&name| (name, name)).collect()
+    }
+
+    #[test]
+    fn should_build_the_num_row_from_the_columns_of_the_header_when_each_column_holds_its_name() {
+        let (header, row) = only_row(NotesTable::Num, NUM_HEADER, &named_fields(&NUM_COLUMNS));
+        let columns = Columns::new(NotesTable::Num, &header, NUM_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = (
+            "adsh".to_owned(),
+            NumRow {
+                tag: "tag".to_owned(),
+                version: "version".to_owned(),
+                ddate: "ddate".to_owned(),
+                qtrs: "qtrs".to_owned(),
+                uom: "uom".to_owned(),
+                dimh: "dimh".to_owned(),
+                iprx: "iprx".to_owned(),
+                value: "value".to_owned(),
+                footnote: "footnote".to_owned(),
+                coreg: "coreg".to_owned(),
+                durp: "durp".to_owned(),
+                datp: "datp".to_owned(),
+                dcml: "dcml".to_owned(),
+            },
+        );
+
+        let result = num_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_txt_row_from_the_columns_of_the_header_when_each_column_holds_its_name() {
+        let (header, row) = only_row(NotesTable::Txt, TXT_HEADER, &named_fields(&TXT_COLUMNS));
+        let columns = Columns::new(NotesTable::Txt, &header, TXT_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = (
+            "adsh".to_owned(),
+            TxtRow {
+                tag: "tag".to_owned(),
+                version: "version".to_owned(),
+                ddate: "ddate".to_owned(),
+                qtrs: "qtrs".to_owned(),
+                dimh: "dimh".to_owned(),
+                iprx: "iprx".to_owned(),
+                value: "value".to_owned(),
+                srclen: "srclen".to_owned(),
+                footnote: "footnote".to_owned(),
+                coreg: "coreg".to_owned(),
+                durp: "durp".to_owned(),
+                datp: "datp".to_owned(),
+            },
+        );
+
+        let result = txt_row(&columns, &row);
 
         assert_eq!(result, expected_result);
     }

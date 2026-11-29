@@ -1,7 +1,8 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables of one Notes file as maps, and the
-//! selection of its filings, and [`stream_filings`], which sends one filing at a time to a channel.
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables of one Notes file as maps and the
+//! selection of its filings. Provides [`stream_filings`], which sends one filing at a time to a
+//! channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
 //! [`SELECTED_FORMS`] and their amendments, and builds one [`NotesFiling`] from the `num` and `txt`

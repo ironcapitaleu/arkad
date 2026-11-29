@@ -23,8 +23,9 @@ use crate::shared::notes_archive::{NotesArchive, NotesTable, TableReader, TableR
 use crate::shared::source_counts::{DropReason, SourceCounts};
 use crate::shared::source_document::SourceDocument;
 
-/// The groups of one `adsh` that a reader thread holds ready for the join, beyond the group the
-/// join holds.
+/// The capacity of the channel from one reader thread to the join. Beyond the group the join
+/// holds, a reader thread holds up to three groups: one in the channel, one in a blocked send, and
+/// the group it builds.
 const GROUP_CHANNEL_CAPACITY: usize = 1;
 
 /// One message of the channel from the Notes reader to the filing workers: one selected filing
@@ -214,7 +215,10 @@ impl Join<'_> {
         let mut subs = self.maps.selected().peekable();
         let mut dropped = BTreeMap::new();
         loop {
-            if let Some(row) = self.nums.fill()?.or(self.txts.fill()?) {
+            if let Some(row) = self.nums.fill()? {
+                return Ok(StreamEnd::Stopped(row));
+            }
+            if let Some(row) = self.txts.fill()? {
                 return Ok(StreamEnd::Stopped(row));
             }
             let Some(adsh) = [
@@ -265,6 +269,7 @@ mod tests {
     use xbrl::adapter::edgar::notes::row::SubRow;
 
     use super::*;
+    use crate::shared::notes_archive::TableReadError;
     use crate::tests::fixtures::sample_notes_archive::{
         NUM_HEADER, NotesZipBuilder, SUB_HEADER, TXT_HEADER, sample_tsv,
     };
@@ -291,6 +296,15 @@ mod tests {
     /// Opens a sample with a 10-K, an 8-K, and a 10-Q that has no row, and the given `num` rows.
     /// `txt.tsv` holds one row of the 10-K.
     fn sample_archive(nums: &[(&str, &str)]) -> NotesArchive {
+        sample_archive_with(
+            rows_tsv(NUM_HEADER, nums),
+            rows_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]),
+        )
+    }
+
+    /// Opens a sample with a 10-K, an 8-K, and a 10-Q that has no row, and the given `num.tsv` and
+    /// `txt.tsv`.
+    fn sample_archive_with(num_tsv: String, txt_tsv: String) -> NotesArchive {
         let mut builder = NotesZipBuilder::sample();
         builder.member_mut("sub.tsv").content = sample_tsv(
             SUB_HEADER,
@@ -301,9 +315,8 @@ mod tests {
             ],
         )
         .into_bytes();
-        builder.member_mut("num.tsv").content = rows_tsv(NUM_HEADER, nums).into_bytes();
-        builder.member_mut("txt.tsv").content =
-            rows_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]).into_bytes();
+        builder.member_mut("num.tsv").content = num_tsv.into_bytes();
+        builder.member_mut("txt.tsv").content = txt_tsv.into_bytes();
         NotesArchive::open(&Bytes::from(builder.build()))
             .expect("Given the sample members, the container checks should always pass")
     }
@@ -411,6 +424,51 @@ mod tests {
             adsh: ANNUAL_ADSH.to_owned(),
             previous_adsh: CURRENT_ADSH.to_owned(),
         }));
+
+        let (_, result) = stream(&archive);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_stop_the_stream_when_a_txt_row_is_out_of_order() {
+        let archive = sample_archive_with(
+            rows_tsv(NUM_HEADER, &sorted_nums()),
+            rows_tsv(
+                TXT_HEADER,
+                &[
+                    (CURRENT_ADSH, "DocumentType"),
+                    (ANNUAL_ADSH, "DocumentType"),
+                ],
+            ),
+        );
+
+        let expected_result = Ok(StreamEnd::Stopped(OutOfOrderRow {
+            table: NotesTable::Txt,
+            adsh: ANNUAL_ADSH.to_owned(),
+            previous_adsh: CURRENT_ADSH.to_owned(),
+        }));
+
+        let (_, result) = stream(&archive);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_failed_table_read_when_a_num_row_has_too_few_fields() {
+        let archive = sample_archive_with(
+            format!("{NUM_HEADER}\n{ANNUAL_ADSH}\tRevenues\n"),
+            rows_tsv(TXT_HEADER, &[]),
+        );
+
+        let expected_result = Err(NotesReaderError::FailedTableRead(
+            TableReadError::UnexpectedFieldCount {
+                table: NotesTable::Num,
+                line: 2,
+                expected: 16,
+                actual: 2,
+            },
+        ));
 
         let (_, result) = stream(&archive);
 

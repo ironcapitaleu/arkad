@@ -66,6 +66,18 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_action_when_the_receiver_of_the_channel_is_gone() {
+        let error = NotesReaderError::ClosedChannel;
+
+        let expected_result =
+            "[ClosedChannel] Failed to send a filing, the receiver of the channel is gone";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_display_the_inner_error_when_a_table_read_fails() {
         let error = NotesReaderError::FailedTableRead(TableReadError::InvalidUtf8 {
             table: NotesTable::Sub,
