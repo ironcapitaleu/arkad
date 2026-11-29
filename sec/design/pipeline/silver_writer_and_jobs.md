@@ -118,11 +118,11 @@ client into each of its binaries, the extract binaries included
 through `reqwest`, which `sec` already compiles, so `cargo tree -i openssl-sys` still finds no
 package.
 
-The filesystem backend writes and syncs each file to a hidden temporary file in the folder of its
-key, then links the temporary file to the key. The link fails if a file exists at the key. So a key
-shows a file only with all its bytes, and a second write of the key returns `ConflictingWrite`. A
-listing skips the temporary files. A write that stops leaves its temporary file, and the cleanup of
-unread files removes it ([Rules of a Write](silver_layer.md#rules-of-a-write)). Tests and local
+The filesystem backend writes and syncs each file to a hidden temporary file in the directory of
+its key, then links the temporary file to the key. The link fails if a file exists at the key. So a
+key shows a file only with all its bytes, and a second write of the key returns `ConflictingWrite`.
+A listing skips the temporary files. A write that stops leaves its temporary file, and the cleanup
+of unread files removes it ([Rules of a Write](silver_layer.md#rules-of-a-write)). Tests and local
 runs use this backend.
 
 ### `ArrowRow` and `DigestRow`
@@ -677,6 +677,9 @@ jobs, and are not in this list.
   upload, and only integrity check 1 finds it. If both are acceptable,
   `WriteOnceFilesystemRepository` can write through the mount, and only `LeaseRepository` needs the
   GCS client.
+- **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
+  and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
+  of the temporary files that stopped writes leave.
 - **A signal for a rule change.** The design of the replay of the standardized layer adds a signal
   that starts a base run. The plan step reads it next to the conditions of [Mode](#mode).
 - **Gold.** The load step and its ledger belong to the gold design.
