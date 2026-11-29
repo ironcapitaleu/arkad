@@ -90,7 +90,7 @@ flowchart TB
 | Lease port | `storage` | `LeaseRepository`, a standalone trait, with `FakeLeaseRepository` and `FilesystemLeaseRepository` |
 | GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
-| Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, and the reader |
+| Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Transform jobs | `sec`, in a module that its first ticket names | The plans, `RawDocumentSource` and its listing backend, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -340,10 +340,14 @@ The plan step of a series run takes the lease `series`, reads `unit_manifests`, 
 | ----- | ------- |
 | `plan_id`, `computed_at` | The ID of the run, and its start time. The plan ID is the plan time, printed as `YYYY-MM-DDTHHMMSS.mmmZ`, for every job kind. For a series run, it equals `computed_at`, which every task writes |
 | `mode` | `base` or `delta` |
-| `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at most 64. A base run has 64 |
+| `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
 | `transform_version` | The version of the binary |
 | `inputs` | The current `candidates` and `filings` units, and the units of the current series rows, by their `files` |
 | `entities` | The entities to compute, with their bucket |
+
+`sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `delta_entities`,
+`run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
+it read and the entities of each `candidates` unit.
 
 Every task reads the plan, not `unit_manifests`. So every task of a run reads the same units, even if
 a transform run writes during the series run.

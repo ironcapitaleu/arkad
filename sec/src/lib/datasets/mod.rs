@@ -28,6 +28,7 @@
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
 //! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.
 //! - [`series_compare_error`]: The [`SeriesCompareError`] of [`compare_series()`].
+//! - [`series_plan`]: The decisions of the plan of a series run, such as its mode and unit keys.
 //! - [`constants`]: The Arrow time zone, the type of the decimal columns, and the folder labels of
 //!   the dataset paths.
 
@@ -42,6 +43,7 @@ pub mod part_writer;
 pub mod schema_text;
 pub mod series_compare;
 pub mod series_compare_error;
+pub mod series_plan;
 pub mod task_manifest_writer;
 pub mod traits;
 pub mod unit_read_error;
