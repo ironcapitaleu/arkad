@@ -18,10 +18,10 @@ pub enum StoredSubmissionsError {
     },
 
     /// The `sic` field holds a JSON value that is neither a string nor `null`.
-    #[error("[UnexpectedSicType] The field 'sic' holds {value}, not a string")]
+    #[error("[UnexpectedSicType] The field 'sic' holds a JSON {json_type}, not a string")]
     UnexpectedSicType {
-        /// The JSON text of the value.
-        value: String,
+        /// The JSON type of the value, for example `number`.
+        json_type: &'static str,
     },
 
     /// The `sic` field breaks a rule of an industry code.
@@ -46,10 +46,11 @@ mod tests {
     #[test]
     fn should_display_the_value_when_the_sic_is_not_a_string() {
         let error = StoredSubmissionsError::UnexpectedSicType {
-            value: "6331".to_owned(),
+            json_type: "number",
         };
 
-        let expected_result = "[UnexpectedSicType] The field 'sic' holds 6331, not a string";
+        let expected_result =
+            "[UnexpectedSicType] The field 'sic' holds a JSON number, not a string";
 
         let result = error.to_string();
 
