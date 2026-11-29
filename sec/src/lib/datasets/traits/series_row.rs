@@ -9,8 +9,8 @@ use jiff::Timestamp;
 use crate::datasets::RunColumns;
 use crate::shared::row_digest::{ByteForm, DigestRow};
 
-/// A row of a series dataset: a row with a key, a compared part, and a change against the current
-/// row of its key.
+/// A row of a series dataset. It has a row key, a compared part, and a change against the current
+/// row of the key.
 ///
 /// A subtrait of [`DigestRow`], because the compare keys each row by the row key of its dataset,
 /// which [`DigestRow::write_row_key`] appends. Each row type of a series dataset implements it.

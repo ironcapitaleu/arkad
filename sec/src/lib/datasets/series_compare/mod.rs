@@ -21,8 +21,9 @@ pub use duplicate_row_key::DuplicateRowKey;
 
 /// Returns the rows that a series run writes for one entity, sorted by the bytes of their row key.
 ///
-/// `current` holds the stored rows of the entity, in any order. The current row of a key is its
-/// row with the latest `computed_at`, unless that row is closed. Per key:
+/// `current` holds the stored rows of the entity, in any order. The compare skips a row with no
+/// `computed_at`, such as a finding of the filing step, because no series run wrote it. The current
+/// row of a key is its row with the latest `computed_at`, unless that row is closed. Per key:
 ///
 /// | Current row | New row | Written |
 /// | ----------- | ------- | ------- |
@@ -88,13 +89,13 @@ pub fn compare_series<R: SeriesRow>(
     Ok(written.into_values().flatten().collect())
 }
 
-/// Returns the current row of each key: the row with the latest `computed_at`, unless it is
-/// closed.
+/// Returns the current row of each key: the row of a series run with the latest `computed_at`,
+/// unless it is closed.
 ///
 /// Of two rows with one `computed_at`, the later row of `rows` wins.
 fn current_rows<R: SeriesRow>(rows: Vec<R>) -> BTreeMap<Vec<u8>, R> {
     let mut latest: BTreeMap<Vec<u8>, R> = BTreeMap::new();
-    for row in rows {
+    for row in rows.into_iter().filter(|row| row.computed_at().is_some()) {
         match latest.entry(row_key(&row)) {
             Entry::Vacant(entry) => {
                 entry.insert(row);
@@ -322,6 +323,21 @@ mod tests {
     }
 
     #[test]
+    fn should_compare_with_the_later_row_when_two_rows_share_a_computed_at() {
+        let current = vec![
+            fact("7", FactChange::New, time(1)),
+            fact("8", FactChange::Changed, time(1)),
+        ];
+        let new = vec![new_fact("8")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_a_removed_copy_when_the_run_gives_no_fact_for_a_current_key() {
         let current = vec![fact("7", FactChange::New, time(1))];
         let new = Vec::new();
@@ -338,12 +354,9 @@ mod tests {
         let current = Vec::new();
         let new = vec![new_fact("7"), new_fact("8")];
 
-        let expected_result = true;
+        let expected_result = Err(DuplicateRowKey::new(&row_key(&new_fact("7"))));
 
-        let result = matches!(
-            compare_series(current, new, time(10), this_run()),
-            Err(DuplicateRowKey { .. })
-        );
+        let result = compare_series(current, new, time(10), this_run());
 
         assert_eq!(result, expected_result);
     }
@@ -439,6 +452,58 @@ mod tests {
         let new = Vec::new();
 
         let expected_result = vec![written_finding("Untagged", FindingChange::Resolved)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_sort_written_rows_by_row_key_when_the_run_writes_several_keys() {
+        let current = Vec::new();
+        let overlap = FindingRow {
+            kind: FindingKind::Overlap,
+            ..new_finding("Untagged")
+        };
+        let new = vec![overlap, new_finding("Untagged")];
+
+        let expected_result = vec![
+            written_finding("Untagged", FindingChange::New),
+            FindingRow {
+                kind: FindingKind::Overlap,
+                ..written_finding("Untagged", FindingChange::New)
+            },
+        ];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_new_finding_when_the_current_row_is_a_finding_of_the_filing_step() {
+        let current = vec![FindingRow {
+            step: FindingStep::Filing,
+            ..finding("Conflict", FindingChange::New, time(1))
+        }];
+        let new = vec![new_finding("Conflict")];
+
+        let expected_result = vec![written_finding("Conflict", FindingChange::New)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_no_resolved_copy_when_the_only_current_row_is_a_finding_of_the_filing_step() {
+        let current = vec![FindingRow {
+            step: FindingStep::Filing,
+            ..finding("Conflict", FindingChange::New, time(1))
+        }];
+        let new = Vec::new();
+
+        let expected_result: Vec<FindingRow> = Vec::new();
 
         let result = compare(current, new);
 
