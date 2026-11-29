@@ -20,7 +20,7 @@ use std::process::ExitCode;
 use std::thread;
 
 use jiff::Timestamp;
-use sec::datasets::{TaskAttempt, TaskLocation};
+use sec::datasets::TaskAttempt;
 use sec::jobs::plan::LeaseTerms;
 use sec::jobs::transform::{
     Listing, NotesUnitWork, PlanStepError, RawStoreListing, TaskOutcome, TaskSpec, UnitOutcome,
@@ -169,13 +169,10 @@ async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid)
             execution_id,
             loaded_at: Timestamp::now(),
         },
-        task: TaskLocation {
-            execution_id,
-            task_index: task.task_index,
-            attempt: TaskAttempt {
-                number: task.attempt,
-                is_bucket_split: false,
-            },
+        task_index: task.task_index,
+        attempt: TaskAttempt {
+            number: task.attempt,
+            is_bucket_split: false,
         },
         workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
     };
