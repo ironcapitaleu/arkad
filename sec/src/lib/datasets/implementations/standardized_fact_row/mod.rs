@@ -30,7 +30,7 @@ use crate::datasets::columns::{
     write_fact_key,
 };
 use crate::datasets::constants::{DECIMAL_PRECISION, DECIMAL_SCALE};
-use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns};
+use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns, SeriesChange, SeriesRow};
 use crate::shared::entity_bucket::entity_bucket;
 use crate::shared::row_digest::{ByteForm, DigestRow};
 
@@ -191,36 +191,70 @@ impl DigestRow for StandardizedFactRow {
     }
 
     fn write_row(&self, byte_form: &mut ByteForm) {
-        let fact = &self.fact;
-        byte_form
-            .utf8(fact.entity.scheme())
-            .utf8(fact.entity.id())
-            .utf8(fact.concept.name())
-            .date(fact.period.end());
-        write_start(byte_form, fact);
-        byte_form.integer(fact.period.quarters());
-        write_dimensions(byte_form, &fact.dimensions);
-        byte_form
-            .utf8(&fact.unit.to_string())
-            .decimal(&fact.value)
-            .utf8(&fact.confidence.to_string())
-            .utf8(fact.rule.as_str())
-            .utf8(fact.release.id.as_str())
-            .utf8(&fact.release.checksum.to_string())
-            .list(fact.inputs.len());
-        for key in &fact.inputs {
-            write_fact_key(byte_form, key);
-        }
-        byte_form.bool(fact.restated);
-        utf8_or_null(
-            byte_form,
-            fact.scope.map(|scope| scope.to_string()).as_deref(),
-        );
+        write_fact_columns(byte_form, &self.fact);
         byte_form
             .utf8(self.change.as_str())
-            .integer(entity_bucket(&fact.entity));
+            .integer(entity_bucket(&self.fact.entity));
         self.run.write_digest(byte_form);
     }
+}
+
+impl SeriesRow for StandardizedFactRow {
+    /// Appends the columns of [`DigestRow::write_row`] without `change` and the run columns.
+    fn write_compared(&self, byte_form: &mut ByteForm) {
+        write_fact_columns(byte_form, &self.fact);
+        byte_form.integer(entity_bucket(&self.fact.entity));
+    }
+
+    fn computed_at(&self) -> Option<Timestamp> {
+        Some(self.computed_at)
+    }
+
+    fn is_closed(&self) -> bool {
+        self.change == FactChange::Removed
+    }
+
+    fn with_change(self, change: SeriesChange, computed_at: Timestamp, run: RunColumns) -> Self {
+        let change = match change {
+            SeriesChange::New => FactChange::New,
+            SeriesChange::Changed => FactChange::Changed,
+            SeriesChange::Closed => FactChange::Removed,
+        };
+        Self {
+            change,
+            computed_at,
+            run,
+            ..self
+        }
+    }
+}
+
+/// Appends the columns from `entity_scheme` to `scope`, in schema order.
+fn write_fact_columns(byte_form: &mut ByteForm, fact: &StandardizedFact) {
+    byte_form
+        .utf8(fact.entity.scheme())
+        .utf8(fact.entity.id())
+        .utf8(fact.concept.name())
+        .date(fact.period.end());
+    write_start(byte_form, fact);
+    byte_form.integer(fact.period.quarters());
+    write_dimensions(byte_form, &fact.dimensions);
+    byte_form
+        .utf8(&fact.unit.to_string())
+        .decimal(&fact.value)
+        .utf8(&fact.confidence.to_string())
+        .utf8(fact.rule.as_str())
+        .utf8(fact.release.id.as_str())
+        .utf8(&fact.release.checksum.to_string())
+        .list(fact.inputs.len());
+    for key in &fact.inputs {
+        write_fact_key(byte_form, key);
+    }
+    byte_form.bool(fact.restated);
+    utf8_or_null(
+        byte_form,
+        fact.scope.map(|scope| scope.to_string()).as_deref(),
+    );
 }
 
 /// Appends the start of the period, or a null for an instant.

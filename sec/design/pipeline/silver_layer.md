@@ -564,7 +564,8 @@ Parquet file cannot grow. So an append writes a new file of changed rows next to
 - The run reads the current series rows of these entities, compares, and writes only the rows
   that differ to a `series_delta` unit, with `change` = `new`, `changed`, or `removed`. The run
   does not write unchanged rows again.
-- A `removed` row copies every column of the row it removes, and sets `change` and `computed_at`.
+- A `removed` row copies every column of the row it removes, and sets `change`, `computed_at`, and
+  the run columns.
   A query that reads values must drop rows with `change` = `removed`.
 - `computed_at` is the start time of the series run. "After" in the rules below means a later
   `computed_at`.
