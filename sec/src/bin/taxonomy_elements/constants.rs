@@ -1,10 +1,10 @@
 //! # Constants
 //!
-//! Provides the environment variable that names the root directory of the silver store, and its
+//! Provides the environment variable that names the root directory of the datasets, and its
 //! default.
 
-/// The environment variable that names the root directory of the silver store.
-pub const ROOT_ENV_VAR: &str = "ARKAD_SILVER_ROOT";
+/// The environment variable that names the root directory of the datasets.
+pub const ROOT_ENV_VAR: &str = "ARKAD_DATASET_ROOT";
 
-/// The root directory of the silver store when `ARKAD_SILVER_ROOT` is unset or empty.
-pub const DEFAULT_ROOT: &str = "silver";
+/// The root directory of the datasets when `ARKAD_DATASET_ROOT` is unset or empty.
+pub const DEFAULT_ROOT: &str = "datasets";

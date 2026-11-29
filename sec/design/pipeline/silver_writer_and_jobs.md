@@ -480,7 +480,7 @@ chain of ADR 0034, and it takes no lease, because one person starts it by hand.
   and `transform_version` skips the unit by rule 2.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
-- `ARKAD_SILVER_ROOT` names the root of the silver store, `silver` if it is unset or empty. Until
+- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. Until
   the GCS backend exists, the binary writes through `WriteOnceFilesystemRepository`.
 - The `ingestion_mode` of the unit is `backfill`, because the job loads the whole release.
 

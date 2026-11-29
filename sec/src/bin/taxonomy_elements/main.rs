@@ -49,7 +49,7 @@ impl Display for ReleaseEvent {
 }
 
 /// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
-/// `ARKAD_SILVER_ROOT` names, and logs the result.
+/// `ARKAD_DATASET_ROOT` names, and logs the result.
 ///
 /// Each run is one task with a new execution ID, so a run never writes into the folder of an
 /// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
@@ -135,10 +135,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn should_return_silver_when_the_root_variable_is_unset() {
+    fn should_return_datasets_when_the_root_variable_is_unset() {
         let value = None;
 
-        let expected_result = PathBuf::from("silver");
+        let expected_result = PathBuf::from("datasets");
 
         let result = root_or_default(value, DEFAULT_ROOT);
 

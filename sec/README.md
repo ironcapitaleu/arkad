@@ -67,14 +67,14 @@ cargo run --features tracing-logging --example notes_backfill
 # yesterday. Each value is YYYY-MM-DD, yesterday, or yesterday-N.
 ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
 
-# The `taxonomy_elements` unit of the vendored US GAAP release, written to the silver store under
-# ARKAD_SILVER_ROOT. A rerun with the same release and removed elements skips the unit.
+# The `taxonomy_elements` unit of the vendored US GAAP release, written to the datasets under
+# ARKAD_DATASET_ROOT. A rerun with the same release and removed elements skips the unit.
 cargo run --features tracing-logging --bin taxonomy_elements
 ```
 
 Each extract binary builds a document store at startup. `ARKAD_STORAGE_ROOT` sets its root directory. If the variable is unset or empty, the root is `data`, relative to the working directory. The binary creates the root and its missing parents at startup. If it cannot, it stops at startup with an `io::Error`.
 
-`taxonomy_elements` builds no document store and no `SecClient`. `ARKAD_SILVER_ROOT` sets the root directory of its silver store. If the variable is unset or empty, the root is `silver`, relative to the working directory. The binary creates the root at startup.
+`taxonomy_elements` builds no document store and no `SecClient`. `ARKAD_DATASET_ROOT` sets the root directory of its datasets. If the variable is unset or empty, the root is `datasets`, relative to the working directory. The binary creates the root at startup.
 
 Each extract binary also builds an `SecClient` at startup. `ARKAD_SEC_USER_AGENT` sets the `User-Agent` of every SEC request. The SEC requires the form `Company Name email@domain.com`, for example `ARKAD_SEC_USER_AGENT="Acme Corp ops@acme.com"`. If the variable is unset or empty, the client sends the default `UserAgent`, which is `Test Company contact@test.com`. The binary then warns at startup, because the SEC can throttle a placeholder `User-Agent`. If the value is not valid UTF-8 or does not have this form, the binary stops at startup with a `UserAgentError`. If the value holds a character that an HTTP header cannot carry, it stops with a `reqwest` error.
 
