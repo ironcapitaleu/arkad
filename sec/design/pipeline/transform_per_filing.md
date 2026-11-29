@@ -224,9 +224,9 @@ pub struct StoredIndustry {
   The store holds only the main instance under `instance_key`. So the transform picks nothing.
 - If the store holds no `submissions` file for the CIK, `industry` is `None`, and the `sic_*`
   columns of `filings` stay null. Extract stores the `submissions` file in the same run as the
-  instance, so this case needs a failed fetch. A `submissions` file whose `sic` is empty or breaks a
-  rule of an industry code also gives `None`. It still enters the inputs of the unit. A
-  `submissions` file that is not JSON fails the unit.
+  instance, so this case needs a failed fetch. A `submissions` file whose `sic` is empty, is not a
+  string, or breaks a rule of an industry code also gives `None`. It still enters the inputs of
+  the unit. A `submissions` file that is not a JSON object or array fails the unit.
 - A `submissions` file that arrives later changes the inputs of the day. The raw store listing
   backend hands out every filing of the window of `daily_filings`, so a run of that backend writes
   the day again with the SIC. The write log and the queue hand out no reference for a

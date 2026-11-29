@@ -46,8 +46,8 @@ pub struct FilingDayEnd {
 /// selected filing to `sender`, in the order of the daily index.
 ///
 /// A filing whose instance the store does not hold is not part of the day. If the store holds no
-/// `submissions` file for the CIK, or its SIC is missing, empty, or breaks a rule of an industry
-/// code, `industry` is `None`.
+/// `submissions` file for the CIK, or its SIC is missing, empty, not a string, or breaks a rule of
+/// an industry code, `industry` is `None`.
 ///
 /// The function blocks its thread on each send while the channel is full. Run it with `block_on`
 /// on a thread of its own, never as a task of the runtime that runs the receiver.
@@ -58,7 +58,8 @@ pub struct FilingDayEnd {
 /// or a SHA-256 that differs from the metadata. Returns
 /// [`FilingDayReaderError::MissingDailyIndex`] if the store holds no daily index for the date,
 /// [`FilingDayReaderError::InvalidDailyIndex`] if the daily index does not parse,
-/// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file is not JSON,
+/// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file is not a JSON object or
+/// array,
 /// and [`FilingDayReaderError::ClosedChannel`] if the receiver of `sender` is gone.
 pub async fn read_filing_day<D, I, S>(
     date: Date,
@@ -146,7 +147,10 @@ where
     inputs.insert(source.clone());
     let code = match industry_code(document.bytes()) {
         Ok(code) => code,
-        Err(StoredSubmissionsError::InvalidIndustryCode(_)) => None,
+        Err(
+            StoredSubmissionsError::InvalidIndustryCode(_)
+            | StoredSubmissionsError::UnexpectedSicType { .. },
+        ) => None,
         Err(source) => {
             return Err(FilingDayReaderError::InvalidSubmissions {
                 key: display_key(&key),
@@ -534,6 +538,20 @@ mod tests {
     async fn should_send_no_industry_when_the_sic_breaks_a_rule_of_an_industry_code() {
         let mut stores = sample_stores();
         stores.submissions = FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, br#"{"sic":"35 71"}"#)]);
+
+        let expected_result = vec![None, None, None];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<Option<StoredIndustry>> =
+            sent.into_iter().map(|input| input.industry).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_industry_when_the_sic_is_not_a_string() {
+        let mut stores = sample_stores();
+        stores.submissions = FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, br#"{"sic":3571}"#)]);
 
         let expected_result = vec![None, None, None];
 

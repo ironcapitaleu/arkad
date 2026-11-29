@@ -24,7 +24,7 @@ use crate::error::State as StateError;
 use crate::error::state_machine::state::{InvalidFiledDateRange, InvalidFullIndex};
 use crate::implementations::states::extract::select_filings::SelectFilingsOutput;
 use crate::shared::filing_ref::select_filings_filed_in;
-use crate::shared::form_index_row::parse_form_index;
+use crate::shared::form_index_row::parse_form_index_bytes;
 use crate::shared::quarter::Quarter;
 use crate::traits::error::FromDomainError;
 use crate::traits::state_machine::state::State;
@@ -109,17 +109,14 @@ impl State for SelectFullIndexFilings {
     /// Selects the filings of the stored index with a date filed in the range of the context, and
     /// stores them as output.
     ///
-    /// Reads the index text with [`String::from_utf8_lossy`]. The parser takes the form from the
-    /// first 17 bytes of a row and the other fields from its end, so a non-UTF-8 byte in a company
-    /// name cannot change them.
-    ///
     /// # Errors
     ///
     /// Returns [`StateError::InvalidFiledDateRange`] if the first date filed of the context comes
     /// after its last date filed, or if a date is outside the quarter of the context. One full
     /// index lists one quarter, so such a range selects no filing or misses filings.
     ///
-    /// Returns [`StateError::InvalidFullIndex`] if [`parse_form_index`] rejects the index text.
+    /// Returns [`StateError::InvalidFullIndex`] if [`parse_form_index_bytes`] rejects the index
+    /// text.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let (quarter, first, last) = (
             self.context.quarter,
@@ -129,7 +126,7 @@ impl State for SelectFullIndexFilings {
         if first > last || Quarter::of(first) != quarter || Quarter::of(last) != quarter {
             return Err(InvalidFiledDateRange::new(STATE_NAME, quarter, first, last).into());
         }
-        let rows = parse_form_index(&String::from_utf8_lossy(&self.input.index.text))
+        let rows = parse_form_index_bytes(&self.input.index.text)
             .map_err(|e| InvalidFullIndex::from_domain_error(STATE_NAME, e))?;
         let dates = first..=last;
         self.output = Some(SelectFilingsOutput::new(select_filings_filed_in(

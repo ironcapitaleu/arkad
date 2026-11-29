@@ -43,7 +43,7 @@ pub enum FilingDayReaderError {
         source: FormIndexError,
     },
 
-    /// A stored `submissions` file is not JSON, or its `sic` is neither a string nor `null`.
+    /// A stored `submissions` file is not a JSON object or array.
     #[error("[InvalidSubmissions] Failed to read the SIC of '{key}', Caused by: {source}")]
     InvalidSubmissions {
         /// The key of the `submissions` file.

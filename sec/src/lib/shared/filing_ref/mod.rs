@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::shared::accession_number::AccessionNumber;
 use crate::shared::cik::Cik;
 use crate::shared::form::{Form, ParsedForm, SELECTED_FORMS, UnsupportedForm};
-use crate::shared::form_index_row::{FormIndexError, FormIndexRow, parse_form_index};
+use crate::shared::form_index_row::{FormIndexError, FormIndexRow, parse_form_index_bytes};
 
 /// The filer, the accession number, the form, and the date filed of one filing to fetch.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -120,20 +120,14 @@ pub fn select_filings<'a>(rows: impl IntoIterator<Item = &'a FormIndexRow>) -> V
         .collect()
 }
 
-/// Parses the bytes of a daily index or a full index, and returns its filings of
+/// Parses the bytes of a daily index with [`parse_form_index_bytes`], and returns its filings of
 /// [`select_filings`].
-///
-/// Reads the bytes with [`String::from_utf8_lossy`]. The parser takes the form from the first 17
-/// bytes of a row and the other fields from its end, so a non-UTF-8 byte in a company name cannot
-/// change them.
 ///
 /// # Errors
 ///
-/// Returns a [`FormIndexError`] if [`parse_form_index`] rejects the text.
+/// Returns a [`FormIndexError`] if [`parse_form_index_bytes`] rejects the bytes.
 pub fn parse_selected_filings(index: &[u8]) -> Result<Vec<FilingRef>, FormIndexError> {
-    Ok(select_filings(&parse_form_index(
-        &String::from_utf8_lossy(index),
-    )?))
+    Ok(select_filings(&parse_form_index_bytes(index)?))
 }
 
 /// Returns the filings of [`select_filings`] for the rows with a date filed in `dates`.
