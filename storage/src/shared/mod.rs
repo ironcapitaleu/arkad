@@ -12,6 +12,7 @@
 //!   string that is not a UUID.
 //! - [`api_key_name`]: The [`ApiKeyName`], the label of one API key, and the
 //!   [`InvalidApiKeyName`] for a string that is not a name.
+//! - [`api_key_record`]: The [`ApiKeyRecord`], the stored form of one API key.
 //! - [`channel`]: The [`Channel`], the kind of credential of a `/v1` call, and the
 //!   [`InvalidChannel`] for a string that is not a channel.
 //! - [`company_id`]: The [`CompanyId`], the internal key of a company.
@@ -44,6 +45,7 @@ pub mod account_id;
 pub mod account_plan;
 pub mod api_key_id;
 pub mod api_key_name;
+pub mod api_key_record;
 pub mod channel;
 pub mod company_id;
 pub mod company_identifier;
@@ -64,6 +66,7 @@ pub use account_id::{AccountId, InvalidAccountId};
 pub use account_plan::{AccountPlan, InvalidAccountPlan};
 pub use api_key_id::{ApiKeyId, InvalidApiKeyId};
 pub use api_key_name::{ApiKeyName, InvalidApiKeyName, MAX_API_KEY_NAME_CHARACTERS};
+pub use api_key_record::ApiKeyRecord;
 pub use channel::{Channel, InvalidChannel};
 pub use company_id::CompanyId;
 pub use company_identifier::{CompanyIdentifier, CompanyScheme};

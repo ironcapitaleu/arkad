@@ -7,6 +7,8 @@
 //! - [`fake_account_plan_repository`]: A fake
 //!   [`AccountPlanRepository`](crate::AccountPlanRepository) that holds the plan of each
 //!   subscribed account.
+//! - [`fake_api_key_repository`]: A fake [`ApiKeyRepository`](crate::ApiKeyRepository) that
+//!   keeps its keys in memory.
 //! - [`fake_entity_resolver`]: A fake [`EntityResolver`](crate::EntityResolver) that holds dated
 //!   company identifier rows.
 //! - [`fake_listing_resolver`]: A fake [`ListingResolver`](crate::ListingResolver) that holds
@@ -30,6 +32,7 @@
 //! - [`ticker`]: A future that counts how often the task polls it while another future runs.
 
 pub mod fake_account_plan_repository;
+pub mod fake_api_key_repository;
 pub mod fake_entity_resolver;
 pub mod fake_lease_repository;
 pub mod fake_list_repository;
