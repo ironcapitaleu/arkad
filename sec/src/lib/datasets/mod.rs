@@ -21,6 +21,8 @@
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
 //! - [`task_manifest_writer`]: [`write_task_manifest()`] and the [`TaskLocation`] of a list file.
+//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the four datasets of a transform
+//!   unit, and its [`SourceRows`].
 //! - [`taxonomy_elements_writer`]: [`write_taxonomy_elements()`], which writes the
 //!   `taxonomy_elements` unit of one release, and [`taxonomy_element_rows()`].
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
@@ -49,6 +51,7 @@ pub mod series_plan;
 pub mod task_manifest_writer;
 pub mod taxonomy_elements_writer;
 pub mod traits;
+pub mod transform_unit_writer;
 pub mod unit_read_error;
 pub mod unit_reader;
 pub mod unit_write_error;
@@ -71,6 +74,7 @@ pub use taxonomy_elements_writer::{
     TaxonomyElementsWrite, release_unit_key, taxonomy_element_rows, write_taxonomy_elements,
 };
 pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
+pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWriter};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
     CurrentUnits, RowFilter, current_units, current_units_as_of, read_rows, series_units,
