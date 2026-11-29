@@ -235,6 +235,14 @@ The size of the rows is the length of their `ByteForm`, so a part flushes at 256
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
 
+`TransformUnitWriter` writes the four units of one key of a transform task. It starts one
+`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all four skip. It takes the
+`FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
+adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
+reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
+`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
+the end. `candidates` and `findings` get neither count.
+
 ### The Silver Reader
 
 One reader serves every Rust caller. It reads `unit_manifests` and never lists a dataset folder.
