@@ -91,7 +91,7 @@ flowchart TB
 | GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
-| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -440,8 +440,8 @@ the code:
   rest of the plan step, at most 10 minutes, and the start of the worker step. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
-  `LeaseLost` if the lease names another plan, or if less than one task timeout plus 1 minute
-  remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
+  `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
+  plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
   the expiry. The minute covers clock skew between the task and the next plan step.
 - The workflow deletes the lease after the worker step, with the generation that `acquire` returned.
 
@@ -549,6 +549,19 @@ the `LeaseGeneration` that the workflow deletes the lease with, and the `Transfo
 has no unit, the step acknowledges the take, takes no lease, writes no plan, and returns `None`. The
 binary then ends the workflow without a worker step. The step reads the clock after the take and
 the carry-over, just before it takes the lease.
+
+`sec::jobs::transform::run_task` runs one task of the worker step:
+
+1. It reads the lease through `LeaseRepository::current`, and fails with `LostLease` if the lease
+   does not cover the task. See [One Writer per Unit Key](#one-writer-per-unit-key).
+2. It reads unit `i` of the plan.
+3. If the done object of the unit exists, the task ends and does no work.
+4. It writes the unit through the port `UnitWork`. The port returns whether it wrote the unit or
+   skipped it by rule 2.
+5. It writes the done object with `record_unit_done`. If the done object exists by then, the result
+   counts as recorded.
+
+A unit that fails writes no done object, so the next plan carries it over.
 
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
