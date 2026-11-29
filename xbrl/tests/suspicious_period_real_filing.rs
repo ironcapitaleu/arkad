@@ -15,7 +15,8 @@
 
 use pretty_assertions::assert_eq;
 use xbrl::core::alias::resolve_aliases;
-use xbrl::core::dedup::{Series, more_precise, newest_filing};
+use xbrl::core::candidate::Candidate;
+use xbrl::core::dedup::{more_precise, newest_filing};
 use xbrl::core::finding::Finding;
 use xbrl::core::suspicious_period::suspicious_periods;
 use xbrl::core::taxonomy::registry::Registry;
@@ -26,19 +27,20 @@ use xbrl::tests::fixtures::sample_fact::revenue_aliases;
 /// The year of the comparatives in the fixture filing.
 const COMPARATIVE_YEAR: i16 = 2025;
 
-/// Returns the revenue series of the Notes facts of the fixture filing.
-fn revenue_series() -> Series {
+/// Returns the revenue candidates of the Notes facts of the fixture filing.
+fn revenue_candidates() -> Vec<Candidate> {
     let facts = parse_notes_fixture().facts;
     let plugin = fixture_taxonomy_with_aliases(vec![revenue_aliases()]);
     let registry = Registry::new(vec![&plugin]).expect(
         "Given one plug-in with four distinct families, the creation should always succeed",
     );
-    newest_filing(&resolve_aliases(&more_precise(&facts), &registry).candidates)
+    resolve_aliases(&more_precise(&facts), &registry).candidates
 }
 
 #[test]
 fn should_flag_no_period_when_a_real_filing_reports_a_comparative_of_the_year_before() {
-    let series = revenue_series();
+    let candidates = revenue_candidates();
+    let series = newest_filing(&candidates);
     let filings = vec![parse_notes_fixture().filing];
     series
         .facts
@@ -50,7 +52,7 @@ fn should_flag_no_period_when_a_real_filing_reports_a_comparative_of_the_year_be
 
     let expected_result: Vec<Finding> = Vec::new();
 
-    let result = suspicious_periods(&series, &filings);
+    let result = suspicious_periods(&series, &candidates, &filings);
 
     assert_eq!(result, expected_result);
 }
