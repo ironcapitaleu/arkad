@@ -7,12 +7,12 @@
 //! - General Mills reports no liabilities and equity total for fiscal year 2013. The closed group
 //!   `liabilities-and-equity` derives it with the redeemable interest of 967.5 million USD, which
 //!   the part rule of `TemporaryEquity` resolves.
-//! - APA reports revenue with `ExplorationAndProductionRevenue` in 2013 and with extension concepts
-//!   in 2025. KKR reports no revenue total and no change in cash in 2013.
+//! - APA reports `OilAndGasRevenue` next to `OtherSalesRevenueNet` in 2013, so the sibling blocks
+//!   the part. APA reports revenue with extension concepts in 2025. KKR reports no revenue total and no change in cash in 2013.
 //! - The 2013 rows of `JPMorgan Chase`, Simon Property, and `ExxonMobil` carry `Revenues`, and the alias
-//!   resolves it. Evergy reports `ElectricUtilityRevenue` in 2013, and `Revenues` in 2025. Regions
-//!   Financial reports net interest income and noninterest income, and no revenue total. The line
-//!   total of `Revenue` adds the two.
+//!   resolves it. Evergy reports `ElectricUtilityRevenue` in 2013, and the part rule resolves it.
+//!   Evergy reports `Revenues` in 2025. Regions Financial reports net interest income and
+//!   noninterest income, and no revenue total. The line total of `Revenue` adds the two.
 //!
 //! ## External Dependencies
 //!
@@ -81,9 +81,7 @@ open_roll_up_tests! {
     should_list_the_open_roll_ups_for_jpmorgan_chase_10_k_2025_fy: "0001628280-26-008131" => [],
     should_list_the_open_roll_ups_for_simon_property_10_k_2013_fy: "0001047469-14-001416" => [],
     should_list_the_open_roll_ups_for_simon_property_10_k_2025_fy: "0001104659-26-019419" => [],
-    should_list_the_open_roll_ups_for_evergy_10_k_2013_fy: "0001143068-14-000021" => [
-        "Revenue",
-    ],
+    should_list_the_open_roll_ups_for_evergy_10_k_2013_fy: "0001143068-14-000021" => [],
     should_list_the_open_roll_ups_for_evergy_10_k_2025_fy: "0001711269-26-000017" => [],
     should_list_the_open_roll_ups_for_exxonmobil_10_k_2013_fy: "0000034088-14-000012" => [],
     should_list_the_open_roll_ups_for_exxonmobil_10_k_2025_fy: "0000034088-26-000045" => [],

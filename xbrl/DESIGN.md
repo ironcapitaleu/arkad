@@ -885,9 +885,7 @@ filings before 2018 and the cash of banks follow [ADR 0049](../docs/adr/0049-con
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
-> The code applies `RevenuesNetOfInterestExpense` in the alias list and the line total. It does not
-> apply the new parts: a utility before 2018 and a producer before 2018 with no total get no
-> `Revenue`.
+> The code applies every rule of this section.
 
 Some filers report their own revenue lines and no concept of the alias list or the parts. The
 `Revenue` of each kind of filer comes from one rule:
@@ -920,13 +918,21 @@ Some filers report their own revenue lines and no concept of the alias list or t
   to a new part gets the goods or services line, because the new parts are not own other parts of
   the goods and services lines.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
-  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings below
-  `UtilityRevenue`, only `GasDomesticRegulatedRevenue` exists, an own other part of
+  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings of
+  `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue` exists. It is an own other part of
   `ElectricUtilityRevenue`. Left out, because filers also report them outside revenue or as a
   subset of revenue: `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
   `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and
   `PhaseInPlanAmountOfCapitalizedCostsRecovered`.
+- Each concept below another new part is also an own other part: the 16 concepts below
+  `OilAndGasRevenue` for the two utility parts, and the 10 concepts below `UtilityRevenue` for
+  `OilAndGasRevenue` ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md),
+  Amendment 1). So a utility line next to an oil and gas line gives no `Revenue`.
 - `ExplorationAndProductionRevenue` is no part. It sits below `OilAndGasRevenue`.
+- **Known gap.** A filer that reports a sibling for the year only, and a new part for each
+  quarter, gets the part as the `Revenue` of each quarter, with no finding. APA 2013 reports
+  `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter, so each quarter of
+  2013 gets `OilAndGasRevenue`, and the year stays open.
 - No value of these rules carries a scope.
 - `NoninterestIncome` stays an other part of `Revenue`. It blocks a contract revenue part of a bank,
   because that part covers noninterest income only. The line total then gives the value.

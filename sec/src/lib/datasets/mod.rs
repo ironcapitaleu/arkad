@@ -14,8 +14,8 @@
 //! - [`traits`]: The [`ArrowRow`] contract of a row type, the [`PartOrder`] of its rows in a
 //!   part, and the [`SeriesRow`] of a series dataset.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
-//!   [`FilingRow`], [`FindingRow`], [`StandardizedFactRow`], and [`UnitManifestRow`], and their
-//!   [`Provenance`] and [`RunColumns`].
+//!   [`FilingRow`], [`FindingRow`], [`StandardizedFactRow`], [`TaxonomyElementRow`], and
+//!   [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`part_writer`]: [`write_part()`] and the [`PartLocation`] of a part.
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
@@ -50,7 +50,7 @@ pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FindingChange, FindingKind, FindingPeriod,
     FindingRow, FindingStep, Provenance, RunColumns, SicSource, SourceKind, StandardizedFactRow,
-    UnitManifestRow,
+    TaxonomyElementRow, UnitManifestRow,
 };
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};

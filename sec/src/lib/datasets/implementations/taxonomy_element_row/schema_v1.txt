@@ -1,0 +1,13 @@
+release_id: utf8
+release_checksum: utf8
+concept_family: utf8
+concept_name: utf8
+label: utf8
+data_type: utf8
+balance: utf8 nullable
+period_type: utf8
+defined_in: utf8 nullable
+retired_in: utf8 nullable
+transform_version: utf8
+execution_id: utf8
+loaded_at: timestamp[ms, +00:00]

@@ -13,7 +13,8 @@
 //!
 //! - The filing reports a cash flow total of continuing operations next to a flow of discontinued
 //!   operations other than zero, as Air Products does for 2013. The flow blocks the part.
-//! - The filer is a utility or an energy company, and reports its own revenue lines.
+//! - The filing reports a revenue part next to a sibling, as APA reports `OilAndGasRevenue` next
+//!   to `OtherSalesRevenueNet` for 2013. The sibling blocks the part.
 //! - The filing reports revenue with an extension concept of the filer.
 //! - The filing reports no total, as KKR reports no revenue and no change in cash for 2013.
 //!
@@ -594,7 +595,7 @@ roll_up_tests! {
         "Liabilities: Derived core/roll-up/liabilities-and-equity@1 6321000000.0000",
         "Equity: Synonym us-gaap/part/equity@1 3474400000.0000",
         "LiabilitiesAndEquity: Exact us-gaap/alias/liabilities-and-equity@1 9795400000.0000",
-        "Revenue: open",
+        "Revenue: Synonym us-gaap/part/revenue@1 2446300000.0000",
         "NetIncome: Exact us-gaap/alias/net-income@1 250200000.0000",
         "NetIncomeAttributableToParent: Exact us-gaap/alias/net-income-attributable-to-parent@1 250200000.0000",
         "OperatingCashFlow: Exact us-gaap/alias/operating-cash-flow@1 776800000.0000",

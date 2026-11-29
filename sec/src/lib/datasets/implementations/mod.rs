@@ -12,6 +12,7 @@
 //! - [`provenance`]: [`Provenance`], the raw document of a row and the run that wrote it.
 //! - [`run_columns`]: [`RunColumns`], the version of the output and the run that wrote a row.
 //! - [`standardized_fact_row`]: [`StandardizedFactRow`], one row of `standardized_facts`.
+//! - [`taxonomy_element_row`]: [`TaxonomyElementRow`], one row of `taxonomy_elements`.
 //! - [`unit_manifest_row`]: [`UnitManifestRow`], one row of `unit_manifests`.
 
 pub mod as_is_fact_row;
@@ -21,6 +22,7 @@ pub mod finding_row;
 pub mod provenance;
 pub mod run_columns;
 pub mod standardized_fact_row;
+pub mod taxonomy_element_row;
 pub mod unit_manifest_row;
 
 pub use as_is_fact_row::AsIsFactRow;
@@ -30,6 +32,7 @@ pub use finding_row::{FindingChange, FindingKind, FindingPeriod, FindingRow, Fin
 pub use provenance::{Provenance, SourceKind};
 pub use run_columns::RunColumns;
 pub use standardized_fact_row::{FactChange, StandardizedFactRow};
+pub use taxonomy_element_row::TaxonomyElementRow;
 pub use unit_manifest_row::{
     DroppedRows, NotesSplit, TableRows, UnitFile, UnitInput, UnitKind, UnitManifestRow,
 };
