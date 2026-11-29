@@ -9,8 +9,7 @@ use thiserror::Error;
 use crate::shared::form_index_row::FormIndexError;
 use crate::shared::stored_submissions::StoredSubmissionsError;
 
-/// Enum representing the reason why the stored documents of one filed date could not be read into
-/// filings.
+/// The reason a read of the stored documents of one filed date into filings fails.
 ///
 /// Every variant fails the whole filing day, not one filing.
 #[non_exhaustive]
