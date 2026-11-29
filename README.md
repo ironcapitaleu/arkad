@@ -28,7 +28,7 @@ An axum binary for company fundamentals. It listens on `$PORT` and answers `GET 
 
 At start, the binary fetches the public keys for login tokens from the Supabase project at `$SUPABASE_URL`. If the fetch fails, the binary does not start.
 
-At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits. In production the value comes from Secret Manager. For a local run, write a file with made-up numbers, such as `api/src/tests/fixtures/sample_plan_limits/mod.rs` holds.
+At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits, so a deployment sets the value from a secret. For a local run, write `plan_limits.json` with made-up numbers. `.gitignore` lists the file. `SAMPLE_PLAN_LIMITS_JSON` in `api/src/tests/fixtures/sample_plan_limits/mod.rs` is one such value.
 
 With the local Supabase stack running (see "Local Supabase Stack"), start the binary with `PORT=8080 SUPABASE_URL=http://127.0.0.1:54321 PLAN_LIMITS="$(cat plan_limits.json)" cargo run -p api`.
 

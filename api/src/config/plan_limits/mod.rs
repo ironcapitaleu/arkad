@@ -207,7 +207,9 @@ struct RawLoginChannel {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum RawDepth {
     Recent { fiscal_years: u16 },
-    Full,
+    // A struct variant, because serde skips the other keys of a unit variant of a tagged enum,
+    // so `deny_unknown_fields` would not reject `{ "kind": "full", "fiscal_years": 3 }`.
+    Full {},
 }
 
 /// Returns the position of the plan in [`PlanLimits::plans`].
@@ -240,10 +242,13 @@ fn shape_error(error: &serde_json::Error) -> ConfigError {
 fn parse_plan_names(raw_plans: RawPlans) -> Result<BTreeMap<AccountPlan, RawPlan>, ConfigError> {
     let mut plans = BTreeMap::new();
     for (name, raw_plan) in raw_plans.0 {
-        let plan = AccountPlan::from_str(&name)
-            .map_err(|_| invalid(format!("plan '{name}' is unknown")))?;
+        let plan = AccountPlan::from_str(&name).map_err(|_| {
+            invalid(
+                "a plan name is unknown, the names are free, screener_pro, api_developer, and api_business",
+            )
+        })?;
         if plans.insert(plan, raw_plan).is_some() {
-            return Err(invalid(format!("plan '{name}' appears twice")));
+            return Err(invalid(format!("plan '{plan}' appears twice")));
         }
     }
     Ok(plans)
@@ -282,7 +287,7 @@ fn window_limits(daily: u32, minute: u32, channel: &str) -> Result<WindowLimits,
 
 fn depth(raw: RawDepth, channel: &str) -> Result<Depth, ConfigError> {
     match raw {
-        RawDepth::Full => Ok(Depth::Full),
+        RawDepth::Full {} => Ok(Depth::Full),
         RawDepth::Recent { fiscal_years } => NonZeroU16::new(fiscal_years)
             .map(|fiscal_years| Depth::Recent { fiscal_years })
             .ok_or_else(|| invalid(format!("the depth of {channel} has 0 fiscal years"))),
@@ -441,7 +446,7 @@ mod tests {
 
         let expected_result = Err(ConfigError::invalid_env_var(
             "PLAN_LIMITS",
-            "plan 'enterprise' is unknown",
+            "a plan name is unknown, the names are free, screener_pro, api_developer, and api_business",
         ));
 
         let result = parse(&value);
@@ -539,6 +544,21 @@ mod tests {
     }
 
     #[test]
+    fn should_fail_when_a_recent_login_depth_has_zero_fiscal_years() {
+        let mut value = valid_value();
+        value["plans"]["api_developer"]["login"]["depth"]["fiscal_years"] = json!(0);
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the depth of the login channel of plan 'api_developer' has 0 fiscal years",
+        ));
+
+        let result = parse(&value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_when_the_per_minute_limit_of_an_api_key_channel_is_above_its_daily_limit() {
         let mut value = valid_value();
         value["plans"]["api_business"]["api_key"]["minute_limit"] = json!(51);
@@ -569,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn should_accept_a_per_minute_limit_equal_to_the_daily_limit() {
+    fn should_accept_the_value_when_a_per_minute_limit_equals_its_daily_limit() {
         let mut value = valid_value();
         value["login"]["minute_limit"] = json!(40);
 
@@ -607,6 +627,24 @@ mod tests {
         ));
 
         let result = PlanLimits::from_json(text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_full_depth_has_fiscal_years() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""login": { "depth": { "kind": "full" } }"#,
+            r#""login": { "depth": { "kind": "full", "fiscal_years": 3 } }"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 7, column 65",
+        ));
+
+        let result = PlanLimits::from_json(&text);
 
         assert_eq!(result, expected_result);
     }

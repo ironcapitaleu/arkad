@@ -37,8 +37,8 @@ pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 
 /// The environment variable that holds the limits and the depth of each plan, as JSON.
 ///
-/// The variable is required. [`plan_limits`] describes the shape of the value. In production the
-/// value comes from Secret Manager, because the repository is public and holds no limit.
+/// The variable is required. [`plan_limits`] describes the shape of the value. The repository
+/// holds no limit, so a deployment sets the value from a secret.
 pub const PLAN_LIMITS_ENV_VAR: &str = "PLAN_LIMITS";
 
 /// Whether the router serves the Swagger UI at `/internal/docs`.
@@ -167,9 +167,13 @@ fn parse_plan_limits(value: Option<OsString>) -> Result<PlanLimits, ConfigError>
 
 #[cfg(test)]
 mod tests {
+    use std::num::{NonZeroU16, NonZeroU32};
+
     use pretty_assertions::assert_eq;
+    use storage::{AccountPlan, Channel};
 
     use super::*;
+    use crate::shared::depth::Depth;
     use crate::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
     const SUPABASE_URL: &str = "http://127.0.0.1:54321";
@@ -506,10 +510,23 @@ mod tests {
     fn should_read_the_plan_limits_when_plan_limits_is_valid() {
         let lookup = lookup_port(Some("8080"));
 
-        let expected_result = Ok(PlanLimits::from_json(SAMPLE_PLAN_LIMITS_JSON)
-            .expect("Given the hardcoded sample, the parse should always succeed"));
+        let expected_result = Ok(CallLimits {
+            api_access: true,
+            daily_limit: NonZeroU32::new(11)
+                .expect("Given the hardcoded number 11, it should never be zero"),
+            minute_limit: NonZeroU32::new(2)
+                .expect("Given the hardcoded number 2, it should never be zero"),
+            depth: Depth::Recent {
+                fiscal_years: NonZeroU16::new(3)
+                    .expect("Given the hardcoded number 3, it should never be zero"),
+            },
+        });
 
-        let result = Config::from_lookup(lookup).map(|config| config.plan_limits().clone());
+        let result = Config::from_lookup(lookup).map(|config| {
+            config
+                .plan_limits()
+                .for_call(AccountPlan::Free, Channel::ApiKey)
+        });
 
         assert_eq!(result, expected_result);
     }
