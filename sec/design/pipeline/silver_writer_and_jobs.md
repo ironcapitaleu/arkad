@@ -619,8 +619,8 @@ the writer in this order:
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an
 error, the writer stops at the first error it receives, drops its channel, and joins every thread
-before it returns. Until
-rejected filings have their own handling, the writer fails the unit on the first rejected filing.
+before it returns. Until rejected filings have their own handling, the writer fails the unit on the
+first rejected filing.
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.
