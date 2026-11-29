@@ -35,7 +35,7 @@ use std::fmt::{self, Display, Formatter};
 use jiff::civil::Date;
 use serde::{Serialize, Serializer};
 
-use constants::{FILE_NAME_SUFFIX, FIRST_YEAR};
+use constants::{FILE_NAME_MARKER, FILE_NAME_SUFFIX, FIRST_YEAR};
 
 /// The period of one SEC Financial Statement and Notes file: a quarter or a month of a year.
 ///
@@ -90,6 +90,42 @@ impl NotesPeriod {
             return Err(error(InvalidNotesPeriodReason::UnpublishedYear { year }));
         }
         Ok(Self { year, part })
+    }
+
+    /// Parses the period of a Notes file from its file name: the text before `_notes`, for
+    /// example `2024q1` of `2024q1_notes.zip` or of `2010q1_notes_1.zip`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NotesPeriodError`] if the name has no `_notes`
+    /// ([`InvalidNotesPeriodReason::InvalidNotesPeriodFormat`]), or if [`NotesPeriod::new`]
+    /// rejects the text before it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sec::shared::notes_period::NotesPeriod;
+    ///
+    /// let name = "2010q1_notes_1.zip";
+    ///
+    /// let expected_result = "2010q1";
+    ///
+    /// let result = NotesPeriod::from_file_name(name)
+    ///     .expect("Given the file name of a published quarter, parsing should always succeed")
+    ///     .to_string();
+    ///
+    /// assert_eq!(result, expected_result);
+    /// ```
+    pub fn from_file_name(file_name: &str) -> Result<Self, NotesPeriodError> {
+        file_name.split_once(FILE_NAME_MARKER).map_or_else(
+            || {
+                Err(NotesPeriodError::new(
+                    InvalidNotesPeriodReason::InvalidNotesPeriodFormat,
+                    file_name,
+                ))
+            },
+            |(period, _)| Self::new(period),
+        )
     }
 
     /// Returns the name of the SEC file that holds the Notes of this period.
