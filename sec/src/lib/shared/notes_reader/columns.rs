@@ -220,6 +220,11 @@ mod tests {
         (header, row)
     }
 
+    /// The fields of a row whose text in each of the given columns is the name of the column.
+    fn named_fields<'a>(names: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+        names.iter().map(|&name| (name, name)).collect()
+    }
+
     #[test]
     fn should_build_the_sub_row_from_the_columns_of_the_header_when_every_column_has_text() {
         let (header, row) = only_row(
@@ -288,11 +293,6 @@ mod tests {
         let result = tag_row(&columns, &row);
 
         assert_eq!(result, expected_result);
-    }
-
-    /// The fields of a row whose text in each of the given columns is the name of the column.
-    fn named_fields<'a>(names: &[&'a str]) -> Vec<(&'a str, &'a str)> {
-        names.iter().map(|&name| (name, name)).collect()
     }
 
     #[test]
