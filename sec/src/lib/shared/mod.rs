@@ -23,6 +23,7 @@
 //! - [`index_date`]: Provides [`IndexDate`](index_date::IndexDate), the date of one EDGAR daily index, and the parts of its URL.
 //! - [`notes_archive`]: Provides [`NotesArchive`](notes_archive::NotesArchive), one Notes file opened after its container checks, and the reader of its tables.
 //! - [`notes_archive_ref`]: Provides [`NotesArchiveRef`](notes_archive_ref::NotesArchiveRef), the period, key, size, and SHA-256 digest of one stored Notes file.
+//! - [`notes_reader`]: Provides [`NotesMaps`](notes_reader::NotesMaps), the `sub`, `dim`, and `tag` tables of one Notes file as maps, and the selection of its filings.
 //! - [`notes_period`]: Provides [`NotesPeriod`](notes_period::NotesPeriod), the period of one SEC Financial Statement and Notes file, and its file name.
 //! - [`parsed_filing`]: Provides [`ParsedFiling`](parsed_filing::ParsedFiling), the as-is output of one filing from either parser.
 //! - [`quarter`]: Provides [`Quarter`](quarter::Quarter), one calendar quarter of one year, which names the folder of an EDGAR daily index or full index.
@@ -71,6 +72,7 @@ pub mod index_date;
 pub mod notes_archive;
 pub mod notes_archive_ref;
 pub mod notes_period;
+pub mod notes_reader;
 pub mod parsed_filing;
 pub mod quarter;
 pub mod rate_limiter;

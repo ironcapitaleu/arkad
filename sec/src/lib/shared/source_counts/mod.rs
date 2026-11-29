@@ -12,7 +12,7 @@ use std::fmt;
 
 use xbrl::core::finding::Finding;
 
-/// Why the parse dropped a source row.
+/// Why the transform dropped a source row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DropReason {
     /// The parser could not map the row into a fact, and gave an `UnmappedRow` finding.
@@ -22,6 +22,11 @@ pub enum DropReason {
     DuplicateRow,
     /// A state of the filing machine failed, so the unit drops every source row of the filing.
     RejectedFiling,
+    /// The row belongs to a filing whose form is not in
+    /// [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS), so the Notes reader drops it.
+    FormNotSelected,
+    /// The row names an `adsh` that no `sub` row holds, so the Notes reader drops it.
+    NoSubRow,
 }
 
 impl DropReason {
@@ -33,6 +38,8 @@ impl DropReason {
             Self::UnmappedRow => "UnmappedRow",
             Self::DuplicateRow => "DuplicateRow",
             Self::RejectedFiling => "RejectedFiling",
+            Self::FormNotSelected => "FormNotSelected",
+            Self::NoSubRow => "NoSubRow",
         }
     }
 }
@@ -265,6 +272,28 @@ mod tests {
         let reason = DropReason::DuplicateRow;
 
         let expected_result = "DuplicateRow";
+
+        let result = reason.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_display_reason_as_dropped_rows_text_for_form_not_selected() {
+        let reason = DropReason::FormNotSelected;
+
+        let expected_result = "FormNotSelected";
+
+        let result = reason.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_display_reason_as_dropped_rows_text_for_no_sub_row() {
+        let reason = DropReason::NoSubRow;
+
+        let expected_result = "NoSubRow";
 
         let result = reason.to_string();
 
