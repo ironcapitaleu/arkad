@@ -14,6 +14,7 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use pretty_assertions::assert_eq;
+use tokio::sync::Barrier;
 use tokio::task::JoinSet;
 use uuid::Uuid;
 
@@ -263,8 +264,9 @@ pub(crate) async fn should_report_a_minute_count_of_zero_when_a_call_in_a_new_mi
 
 /// Calls at the same time never take the count of the day past the daily limit.
 ///
-/// The check starts 20 calls of weight 1 against a daily limit of 5, each as its own task. On a
-/// multi-thread runtime, the tasks run in parallel.
+/// The check starts 20 calls of weight 1 against a daily limit of 5, each as its own task. A
+/// barrier holds every task until all 20 have started, so on a multi-thread runtime the calls
+/// overlap.
 pub(crate) async fn should_count_at_most_the_daily_limit_when_calls_run_at_the_same_time<
     S: QuotaStore + 'static,
 >(
@@ -273,10 +275,15 @@ pub(crate) async fn should_count_at_most_the_daily_limit_when_calls_run_at_the_s
 ) {
     set_time(at("2026-11-26T12:00:10Z"));
     let store = Arc::new(store);
+    let start = Arc::new(Barrier::new(20));
     let mut calls = JoinSet::new();
     for _ in 0..20 {
         let store = Arc::clone(&store);
-        calls.spawn(async move { consume_step(store.as_ref(), request(1, 5, 100)).await });
+        let start = Arc::clone(&start);
+        calls.spawn(async move {
+            start.wait().await;
+            consume_step(store.as_ref(), request(1, 5, 100)).await
+        });
     }
     calls.join_all().await;
     let day = Date::new(2026, 11, 26)

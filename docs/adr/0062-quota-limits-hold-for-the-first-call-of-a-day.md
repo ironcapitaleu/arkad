@@ -5,7 +5,7 @@
 | Status | Proposed. The project lead confirms |
 | Date | 2026-11-29 |
 | Deciders | The project lead |
-| Ticket | [STA-574](https://linear.app/state-machine/issue/STA-574) |
+| Ticket | [STA-574](https://linear.app/state-machine/issue/STA-574), accessed 2026-11-29 |
 
 ## Context
 
@@ -13,8 +13,9 @@ STA-574 adds the `QuotaStore` port to `storage`. Its method `consume` counts one
 weight against a daily limit and a per-minute limit. The store keeps one row per account, channel,
 and UTC day. The first call of a day creates the row.
 
-On 2026-11-29, the Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas
-(Draft)", section "The Atomic Update", held this statement for the Postgres adapter:
+On 2026-11-29, before this PR changed it, the Linear document "Access Control for `/v1`: Tokens,
+API Keys, and Quotas (Draft)", section "The Atomic Update", held this statement for the Postgres
+adapter:
 
 ```sql
 INSERT INTO access.api_usage AS u
@@ -45,7 +46,7 @@ The choice binds the fake of STA-574 and the Postgres adapter of STA-580.
 
 ## Options Considered
 
-Read on 2026-11-29 in the Linear document named in "Context".
+The facts of the table come from the statement quoted in "Context".
 
 | Option | A first call of weight 5 against a daily limit of 4 | Rules in the contract | Change to the statement of the design |
 | ------ | --------------------------------------------------- | --------------------- | ------------------------------------- |
@@ -72,7 +73,5 @@ Read on 2026-11-29 in the Linear document named in "Context".
 
 ## Sources
 
-- Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas (Draft)", section "The
-  Atomic Update", read on 2026-11-29.
 - [STA-576](https://linear.app/state-machine/issue/STA-576), "Definition of Done": "Parsing fails
   with a config error if a plan is missing, a limit is 0", accessed 2026-11-29.

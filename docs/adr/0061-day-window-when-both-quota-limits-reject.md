@@ -1,11 +1,11 @@
-# ADR 0061: The Day Window Names a Call That Both Quota Limits Reject
+# ADR 0061: A Call That Both Quota Limits Reject Gets the Day Window
 
 | Field | Value |
 | ----- | ----- |
 | Status | Proposed. The project lead confirms |
 | Date | 2026-11-29 |
 | Deciders | The project lead |
-| Ticket | [STA-574](https://linear.app/state-machine/issue/STA-574) |
+| Ticket | [STA-574](https://linear.app/state-machine/issue/STA-574), accessed 2026-11-29 |
 
 ## Context
 
@@ -16,7 +16,8 @@ call does not count. `window` is `Window::Day` or `Window::Minute`.
 
 A call can pass both limits at once. Then `consume` must name one window.
 
-On 2026-11-29, the sources said this:
+On 2026-11-29, before this PR changed it, the Linear document "Access Control for `/v1`: Tokens,
+API Keys, and Quotas (Draft)" and the ticket said this:
 
 - The Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas (Draft)", section
   "Headers From the Result": "`Retry-After` on `429`: The `t` of the window that rejected the
@@ -39,7 +40,7 @@ access middleware in STA-585. A client sees the choice in the error code and in 
 
 ## Options Considered
 
-Read on 2026-11-29 in the Linear document named in "Context".
+The facts of the table come from the quotes in "Context".
 
 | Option | Error code | `Retry-After` | What a client that waits for `Retry-After` gets |
 | ------ | ---------- | ------------- | ----------------------------------------------- |
@@ -64,7 +65,5 @@ Read on 2026-11-29 in the Linear document named in "Context".
 
 ## Sources
 
-- Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas (Draft)", sections
-  "One `/v1` Call" and "Headers From the Result", read on 2026-11-29.
 - [STA-574](https://linear.app/state-machine/issue/STA-574), "Definition of Done", accessed
   2026-11-29.
