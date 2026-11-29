@@ -44,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn should_display_the_value_when_the_sic_is_not_a_string() {
+    fn should_display_the_json_type_when_the_sic_is_not_a_string() {
         let error = StoredSubmissionsError::UnexpectedSicType {
             json_type: "number",
         };
