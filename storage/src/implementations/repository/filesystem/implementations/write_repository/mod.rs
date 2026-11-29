@@ -2,23 +2,21 @@
 //!
 //! Implements [`WriteRepository`] for [`FilesystemRepository`].
 
-use std::ffi::OsString;
-use std::io;
-use std::path::{Path, PathBuf};
-use std::process;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::fs::{self, File, OpenOptions};
-use tokio::io::AsyncWriteExt;
+use tokio::fs;
 use uuid::Uuid;
 
 use crate::error::WriteError;
 use crate::implementations::repository::filesystem::error::{
     FailedFilesystemOperation, FailedFilesystemOperationReason, FilesystemOperation,
+};
+use crate::implementations::repository::filesystem::implementations::temporary_file::{
+    remove_temporary_file, write_temporary_file,
 };
 use crate::implementations::repository::filesystem::shared::document_key::DocumentKey;
 use crate::implementations::repository::filesystem::traits::access::CanWrite;
@@ -28,14 +26,6 @@ use crate::implementations::repository::filesystem::{
 };
 use crate::shared::Sha256Digest;
 use crate::traits::repository::WriteRepository;
-
-/// Counter that gives every temporary file of this process a distinct name.
-static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-/// Number of names [`create_temporary_file`] tries before it reports a name clash.
-///
-/// A clash needs a second process with the same process ID, or a file left by a crashed process.
-const MAX_TEMPORARY_FILE_ATTEMPTS: u32 = 16;
 
 #[async_trait]
 // `D: 'static` lets `persist` move the record to the blocking thread pool for the hash.
@@ -269,78 +259,6 @@ async fn write_pair(
     replace(&document_temporary, document_path).await
 }
 
-/// Writes bytes to a new temporary file beside the target and syncs them to disk.
-///
-/// Returns the path of the temporary file. If a step fails, the function removes the file.
-async fn write_temporary_file(
-    target: &Path,
-    bytes: &[u8],
-) -> Result<PathBuf, FailedFilesystemOperation> {
-    let (temporary, mut file) = create_temporary_file(target).await?;
-    let result = write_and_sync(&mut file, &temporary, bytes).await;
-    drop(file);
-
-    match result {
-        Ok(()) => Ok(temporary),
-        Err(error) => {
-            remove_temporary_file(&temporary).await;
-            Err(error)
-        }
-    }
-}
-
-/// Creates a new temporary file beside the target and opens it for writing.
-///
-/// Opens the file only if no file exists at its path, so two writers never share one temporary
-/// file. If the path exists, the function tries the next name.
-async fn create_temporary_file(
-    target: &Path,
-) -> Result<(PathBuf, File), FailedFilesystemOperation> {
-    let mut attempt = 1;
-    loop {
-        let temporary = temporary_path(target);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .await
-        {
-            Ok(file) => return Ok((temporary, file)),
-            Err(error)
-                if error.kind() == io::ErrorKind::AlreadyExists
-                    && attempt < MAX_TEMPORARY_FILE_ATTEMPTS =>
-            {
-                attempt += 1;
-            }
-            Err(error) => {
-                return Err(FailedFilesystemOperation::from_io(
-                    FilesystemOperation::CreateFile,
-                    &temporary,
-                    &error,
-                ));
-            }
-        }
-    }
-}
-
-/// Writes all bytes to the file and syncs them to disk.
-///
-/// The flush comes before the sync because tokio reports an error from its last buffered write
-/// only to a flush, not to a sync.
-async fn write_and_sync(
-    file: &mut File,
-    path: &Path,
-    bytes: &[u8],
-) -> Result<(), FailedFilesystemOperation> {
-    let write_error =
-        |error| FailedFilesystemOperation::from_io(FilesystemOperation::Write, path, &error);
-    file.write_all(bytes).await.map_err(write_error)?;
-    file.flush().await.map_err(write_error)?;
-    file.sync_all().await.map_err(|error| {
-        FailedFilesystemOperation::from_io(FilesystemOperation::Sync, path, &error)
-    })
-}
-
 /// Renames a temporary file over the target in one step.
 ///
 /// The temporary file sits in the target's directory, so the rename stays on one filesystem. If
@@ -355,29 +273,13 @@ async fn replace(temporary: &Path, target: &Path) -> Result<(), FailedFilesystem
     result
 }
 
-/// Removes a temporary file after a failed write.
-async fn remove_temporary_file(temporary: &Path) {
-    // Deviation: the removal result is ignored. The write already failed, and that failure is the
-    // error to report.
-    let _ = fs::remove_file(temporary).await;
-}
-
-/// Returns a hidden path beside the target that no other write of this process uses.
-fn temporary_path(target: &Path) -> PathBuf {
-    let counter = TEMPORARY_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
-
-    let mut file_name = OsString::from(".");
-    file_name.push(target.file_name().unwrap_or_default());
-    file_name.push(format!(".{}.{counter}.tmp", process::id()));
-
-    target.with_file_name(file_name)
-}
-
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicBool;
+    use std::io;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-    use pretty_assertions::{assert_eq, assert_ne};
+    use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
     use super::*;
@@ -651,29 +553,6 @@ mod tests {
         let result = repository.persist(sample_document).await;
 
         assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_place_the_temporary_file_beside_the_target_for_a_target_path() {
-        let target = Path::new("/data/arkad/sec/CIK0000320193.json");
-
-        let expected_result = Some(Path::new("/data/arkad/sec"));
-
-        let path = temporary_path(target);
-        let result = path.parent();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_return_distinct_paths_for_two_calls_with_one_target() {
-        let target = Path::new("/data/arkad/sec/CIK0000320193.json");
-
-        let first_path = temporary_path(target);
-
-        let result = temporary_path(target);
-
-        assert_ne!(result, first_path);
     }
 
     /// Returns `document` with `value` in place of its metadata field `field`.

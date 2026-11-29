@@ -118,7 +118,12 @@ client into each of its binaries, the extract binaries included
 through `reqwest`, which `sec` already compiles, so `cargo tree -i openssl-sys` still finds no
 package.
 
-The filesystem backend opens each file with `create_new`. Tests and local runs use it.
+The filesystem backend writes and syncs each file to a hidden temporary file in the folder of its
+key, then links the temporary file to the key. The link fails if a file exists at the key. So a key
+shows a file only with all its bytes, and a second write of the key returns `ConflictingWrite`. A
+listing skips the temporary files. A write that stops leaves its temporary file, and the cleanup of
+unread files removes it ([Rules of a Write](silver_layer.md#rules-of-a-write)). Tests and local
+runs use this backend.
 
 ### `ArrowRow` and `DigestRow`
 
@@ -667,16 +672,11 @@ jobs, and are not in this list.
   million rows at 20 to 40 bytes each). The feature of the super-state measures one base task. If
   its read takes more than a few minutes, a range read comes first.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
-- **The mount for silver.** Not tested: whether the GCS bucket mount honors "create only if
-  absent". An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
+- **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
+  fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
   upload, and only integrity check 1 finds it. If both are acceptable,
   `WriteOnceFilesystemRepository` can write through the mount, and only `LeaseRepository` needs the
   GCS client.
-- **A torn list file.** `WriteOnceFilesystemRepository` creates the file at its key, then writes
-  its bytes. A reader can see the key before the bytes, and a task that stops during the write
-  leaves a truncated list file. `current_units` then fails on every call until a person removes
-  the file. A write to a hidden temporary file, then a link to the key, closes the gap. The
-  change belongs to `storage`.
 - **A signal for a rule change.** The design of the replay of the standardized layer adds a signal
   that starts a base run. The plan step reads it next to the conditions of [Mode](#mode).
 - **Gold.** The load step and its ledger belong to the gold design.
