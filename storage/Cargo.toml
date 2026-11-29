@@ -29,7 +29,9 @@ uuid = { version = "1.23.2", features = ["serde"] }
 dhat = "0.3.3"
 pretty_assertions = "1"
 tempfile = "3"
-tokio = { version = "1.52.3", features = ["rt", "macros"] }
+# The contract check of concurrent quota counts starts its calls together at a barrier and runs
+# them in parallel on a multi-thread runtime.
+tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 
 [lib]
 name = "storage"

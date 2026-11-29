@@ -20,6 +20,7 @@
 //!   company, and its [`CompanyScheme`].
 //! - [`crc32c`](mod@crc32c): The [`Crc32c`] checksum of a stored object, and the [`InvalidCrc32c`]
 //!   for a string that is not one.
+//! - [`daily_usage`]: The [`DailyUsage`], the calls of one account, channel, and UTC day.
 //! - [`job_kind`]: The [`JobKind`] that names the jobs writing one unit key, and the
 //!   [`InvalidJobKind`] for a string that is not a job kind.
 //! - [`key_environment`]: The [`KeyEnvironment`] an API key works in, and the
@@ -31,6 +32,8 @@
 //!   listing, and its [`ListingScheme`].
 //! - [`mic`]: The [`Mic`] of ISO 10383 that names an exchange, and the [`InvalidMic`] for a string
 //!   that is not a MIC.
+//! - [`quota`]: The [`QuotaRequest`], the [`QuotaDecision`], and the [`QuotaState`] of one count
+//!   of a quota store.
 //! - [`sha256`]: The [`Sha256Digest`] of a byte slice, and the [`InvalidSha256Digest`] for a
 //!   string that is not a digest.
 //! - [`usage_key`]: The [`UsageKey`] of the call count of one account, channel, and UTC day, and
@@ -47,12 +50,14 @@ pub mod channel;
 pub mod company_id;
 pub mod company_identifier;
 pub mod crc32c;
+pub mod daily_usage;
 pub mod job_kind;
 pub mod key_environment;
 pub mod lease;
 pub mod listing_id;
 pub mod listing_identifier;
 pub mod mic;
+pub mod quota;
 pub mod sha256;
 pub mod usage_key;
 pub mod window;
@@ -66,12 +71,14 @@ pub use channel::{Channel, InvalidChannel};
 pub use company_id::CompanyId;
 pub use company_identifier::{CompanyIdentifier, CompanyScheme};
 pub use crc32c::{Crc32c, InvalidCrc32c};
+pub use daily_usage::DailyUsage;
 pub use job_kind::{InvalidJobKind, JobKind};
 pub use key_environment::{InvalidKeyEnvironment, KeyEnvironment};
 pub use lease::{Lease, LeaseGeneration};
 pub use listing_id::ListingId;
 pub use listing_identifier::{ListingIdentifier, ListingScheme};
 pub use mic::{InvalidMic, Mic};
+pub use quota::{QuotaDecision, QuotaRequest, QuotaState};
 pub use sha256::{InvalidSha256Digest, Sha256Digest};
 pub use usage_key::{InvalidUsageKey, InvalidUsageKeyReason, UsageKey};
 pub use window::{InvalidWindow, Window};
