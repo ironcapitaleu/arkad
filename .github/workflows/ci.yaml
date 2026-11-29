@@ -53,7 +53,7 @@ jobs:
     - name: Binary Unit Tests
       run: cargo test --bins --features tracing-logging
     - name: Documentation Tests
-      run: cargo test --doc
+      run: cargo test --doc --all-features
 
   integration-tests:
     runs-on: ${{ matrix.os }}
