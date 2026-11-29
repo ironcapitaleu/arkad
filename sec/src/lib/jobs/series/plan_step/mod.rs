@@ -66,8 +66,8 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///    depends on the task count.
 /// 7. It checks that the control store holds no plan at or after the new plan ID, and that the
 ///    series runs that count are those of step 2.
-/// 8. It reads the current series units, the units of runs that do not count included, and
-///    decides the unit keys. Under the lease no other series run writes units. Then it writes the
+/// 8. It reads the current series units, including those of runs that do not count, and decides
+///    the unit keys. Under the lease no other series run writes units. Then it writes the
 ///    plan.
 ///
 /// # Errors
@@ -77,8 +77,6 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///   or the entities of a unit.
 /// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
 ///   latest run that counts, to list the plans, or to write the new plan.
-///
-/// After `acquire`, every error leaves the lease held until it expires or the caller deletes it.
 /// - [`SeriesPlanStepError::MissingCountedPlan`] if the control store holds no plan of the latest
 ///   run that counts.
 /// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
@@ -86,6 +84,8 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///   repository fails. The step then writes no plan.
 /// - [`SeriesPlanStepError::StaleSeriesPlan`] if another run planned or finished during the reads.
 ///   The step then writes no plan, and the error holds the generation of the lease.
+///
+/// After `acquire`, every error leaves the lease held until it expires or the caller deletes it.
 pub async fn plan_series<C, D, L>(
     control: &C,
     data: &D,
