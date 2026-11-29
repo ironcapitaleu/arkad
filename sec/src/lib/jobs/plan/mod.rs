@@ -277,8 +277,11 @@ impl LeaseTerms {
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use storage::WriteError;
+    use storage::implementations::repository::filesystem::{
+        FailedFilesystemOperation, FailedFilesystemOperationReason,
+    };
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::{BackendError, ReadError, WriteError};
     use tempfile::TempDir;
 
     use super::*;
@@ -451,15 +454,19 @@ mod tests {
     async fn should_return_failed_plan_listing_when_the_root_is_missing() {
         let root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
-        let store = WriteOnceFilesystemRepository::new(root.path().join("missing"));
+        let missing_root = root.path().join("missing");
+        let store = WriteOnceFilesystemRepository::new(&missing_root);
         let kind = transform_notes();
 
-        let expected_result = true;
+        let expected_result = Err(PlanError::FailedPlanListing {
+            folder: "plans/transform-notes".to_owned(),
+            source: ReadError::Backend(BackendError::from(FailedFilesystemOperation::new(
+                FailedFilesystemOperationReason::MissingRoot,
+                &missing_root,
+            ))),
+        });
 
-        let result = matches!(
-            latest_plan_id(&store, &kind).await,
-            Err(PlanError::FailedPlanListing { .. })
-        );
+        let result = latest_plan_id(&store, &kind).await;
 
         assert_eq!(result, expected_result);
     }
