@@ -33,8 +33,8 @@ pub mod sample_response;
 pub mod sample_server;
 pub mod sample_source_document;
 
-// Deviation: only unit tests build `sample_filing_context`, since the `test-fixtures` feature of
-// `sec` does not turn on the `test-fixtures` feature of `xbrl` that it reads.
+// Deviation: only unit tests build `sample_filing_context`. The `test-fixtures` feature of `sec`
+// does not turn on the `test-fixtures` feature of `xbrl`, which this module reads.
 #[cfg(test)]
 pub mod sample_filing_context;
 
