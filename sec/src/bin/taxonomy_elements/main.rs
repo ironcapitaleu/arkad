@@ -48,7 +48,7 @@ impl Display for ReleaseEvent {
 /// `ARKAD_SILVER_ROOT` names, and logs the result.
 ///
 /// Each run is one task with a new execution ID, so a run never writes into the folder of an
-/// earlier run. A run with the same release and `transform_version` as the current unit skips it.
+/// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -103,7 +103,7 @@ async fn main() -> ExitCode {
         }) => {
             tracing::info!(
                 event = %ReleaseEvent::Skipped,
-                message = "The current unit holds the same release and transform version",
+                message = "The current unit has the same inputs and transform version",
                 context = %serde_json::json!({
                     "run": context,
                     "current_execution_id": current_execution_id.to_string(),

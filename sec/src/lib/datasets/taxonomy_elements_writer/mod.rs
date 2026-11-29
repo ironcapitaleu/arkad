@@ -35,7 +35,7 @@ use crate::shared::transform_version::TRANSFORM_VERSION;
 /// The result of [`write_taxonomy_elements()`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TaxonomyElementsWrite {
-    /// The current unit of the release has the same checksum and `transform_version`.
+    /// The current unit of the release has the same inputs and `transform_version`.
     Skipped {
         /// The run that wrote the current unit.
         current_execution_id: Uuid,

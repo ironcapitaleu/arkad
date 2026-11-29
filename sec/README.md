@@ -68,7 +68,7 @@ cargo run --features tracing-logging --example notes_backfill
 ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
 
 # The `taxonomy_elements` unit of the vendored US GAAP release, written to the silver store under
-# ARKAD_SILVER_ROOT. A rerun with the same release skips the unit.
+# ARKAD_SILVER_ROOT. A rerun with the same release and removed elements skips the unit.
 cargo run --features tracing-logging --bin taxonomy_elements
 ```
 
