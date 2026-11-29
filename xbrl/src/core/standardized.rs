@@ -61,6 +61,7 @@ impl StandardizedFact {
             concept: self.concept,
             period_end: self.period.end(),
             quarters: self.period.quarters(),
+            period_start: self.period.short_start(),
             unit: self.unit.clone(),
             dimensions: self.dimensions.clone(),
         }

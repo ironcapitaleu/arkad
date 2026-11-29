@@ -61,7 +61,8 @@ impl<'a> Copies<'a> {
 ///
 /// A rank with another exact start is another fact, such as a 4-month stub next to a quarter. It
 /// gets no candidate. It conflicts only if its length lies nearer to its whole number of quarters
-/// than the length of the lowest rank, so a stub never takes the place of the quarter.
+/// than the length of the lowest rank, so a stub never takes the place of the quarter. If the value
+/// key has 0 quarters, such a rank never conflicts, because a shorter duration always lies nearer.
 #[must_use]
 pub fn more_precise(facts: &[AsIsFact]) -> Copies<'_> {
     let mut groups: BTreeMap<_, Vec<&AsIsFact>> = BTreeMap::new();
@@ -205,7 +206,7 @@ pub(super) fn conflicts_with(first: &AsIsFact, rank: &AsIsFact) -> bool {
         (Period::Duration(first_period), Period::Duration(rank_period))
             if first_period.start() != rank_period.start() =>
         {
-            is_nearer_to_full_quarters(rank_period, first_period)
+            first_period.quarters() > 0 && is_nearer_to_full_quarters(rank_period, first_period)
         }
         _ => !facts_agree(first, rank),
     }
@@ -435,6 +436,58 @@ mod tests {
         };
 
         let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_a_shorter_rank_with_another_start_shares_a_value_key_of_0_quarters()
+     {
+        let filing = source("0001628280-26-068246", date(2026, 11, 5));
+        let month = from(fact(&filing, "Revenues", "220000000"), date(2026, 9, 1));
+        let mut week = from(fact(&filing, "Revenues", "50000000"), date(2026, 9, 23));
+        week.copy_rank = 1;
+        let facts = vec![month.clone(), week];
+
+        let expected_result = Copies {
+            facts: vec![&month],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a candidate of `source` for revenue from `start` to 2024-09-28.
+    fn short_candidate(source: &FilingSource, start: jiff::civil::Date) -> Candidate {
+        let mut short = candidate(source, "100");
+        short.period = Period::Duration(
+            Duration::from_dates(start, date(2024, 9, 28))
+                .expect("Given a start before the end, the creation should always succeed"),
+        );
+        short
+    }
+
+    #[test]
+    fn should_keep_two_series_when_two_short_durations_of_one_end_differ_in_the_exact_start() {
+        let month = short_candidate(
+            &source("0000320193-24-000123", date(2024, 11, 1)),
+            date(2024, 9, 1),
+        );
+        let week = short_candidate(
+            &source("0000320193-25-000010", date(2025, 10, 31)),
+            date(2024, 9, 22),
+        );
+        let candidates = vec![month, week];
+
+        let expected_result = vec![Some(date(2024, 9, 1)), Some(date(2024, 9, 22))];
+
+        let result: Vec<Option<jiff::civil::Date>> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.period.start())
+            .collect();
 
         assert_eq!(result, expected_result);
     }

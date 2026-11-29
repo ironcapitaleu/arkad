@@ -76,9 +76,12 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 /// roll forward gets no check for a period if the change or a balance has no value, or if dedup
 /// blocks one of them.
 ///
-/// Before these checks, each group of the slot, open or closed, gets a [`Finding::MixedStarts`] if
-/// two of the facts that [`Statement`] counts in it have different exact starts. Such a group gets
-/// no other check and no other line. The other groups of the slot keep their checks.
+/// A slot holds the values of one period end and length in quarters, and keeps every value of a
+/// concept. Before these checks, each group of the slot, open or closed, gets a
+/// [`Finding::MixedStarts`] if two of the facts that [`Statement`] counts in it have different
+/// exact starts, or if a counted concept has two values with different exact starts, such as two
+/// short durations of one end. Such a group gets no other check and no other line. The other
+/// groups of the slot keep their checks.
 ///
 /// Each closed group of the slot without a [`Finding::MixedStarts`] gets a
 /// [`Finding::MixedScopes`] if two of its members with a value differ in scope. Such a group gets
@@ -120,7 +123,7 @@ struct Balances<'a> {
 
 impl<'a> Balances<'a> {
     /// Returns the instant values of `series` and `added`, and the blocked keys of `series` with
-    /// 0 quarters.
+    /// 0 quarters and no start. A blocked key of a short duration blocks no instant.
     fn all(series: &'a Series, added: &'a [StandardizedFact]) -> Self {
         let values = series
             .facts
@@ -137,7 +140,9 @@ impl<'a> Balances<'a> {
         let blocked = series
             .blocked
             .iter()
-            .filter(|key| key.dimensions.is_empty() && key.quarters == 0)
+            .filter(|key| {
+                key.dimensions.is_empty() && key.quarters == 0 && key.period_start.is_none()
+            })
             .map(|key| (&key.entity, key.concept, key.period_end, &key.unit))
             .collect();
         Self { values, blocked }
@@ -177,17 +182,17 @@ struct Slot<'a> {
     period: Period,
     unit: Unit,
     dimensions: Dimensions,
-    values: BTreeMap<CanonicalElementKind, &'a StandardizedFact>,
+    values: BTreeMap<CanonicalElementKind, Vec<&'a StandardizedFact>>,
     blocked: BTreeSet<CanonicalElementKind>,
 }
 
 impl<'a> Slot<'a> {
     /// Returns the slots of `series` and `added`, sorted by their key.
     ///
-    /// A slot holds the values of one series key and one period type. So values whose periods
-    /// differ only in the start share a slot, as in the derivation from a closed group. An instant
-    /// and a duration of 0 quarters with the same end get separate slots. The slot takes the
-    /// period of its first value.
+    /// A slot holds the values of one period end, length in quarters, and period type, and keeps
+    /// every value of a concept. So values whose periods differ only in the start share a slot, as
+    /// in the derivation from a closed group. An instant and a duration of 0 quarters with the same
+    /// end get separate slots. The slot takes the period of its first value.
     fn all(series: &'a Series, added: &'a [StandardizedFact]) -> Vec<Self> {
         let mut slots: BTreeMap<SlotKey<'a>, Self> = BTreeMap::new();
         for fact in series
@@ -215,7 +220,9 @@ impl<'a> Slot<'a> {
                     blocked: BTreeSet::new(),
                 })
                 .values
-                .insert(fact.concept, fact);
+                .entry(fact.concept)
+                .or_default()
+                .push(fact);
         }
         // A series key has no period type, so the blocked concept marks the slot of each type. A
         // concept belongs to one statement, so the mark in the other slot changes no check.
@@ -241,10 +248,24 @@ impl<'a> Slot<'a> {
         slots.into_values().collect()
     }
 
+    /// Returns the first value of `concept`, or `None` if the slot has no value of it.
+    fn value(&self, concept: CanonicalElementKind) -> Option<&'a StandardizedFact> {
+        self.values.get(&concept)?.first().copied()
+    }
+
+    /// Returns the concepts of the facts that [`Statement`] counts in `group`, if two of them
+    /// have different exact starts, or if a counted concept has two values with different exact
+    /// starts.
+    fn mixed_starts(&self, group: Group) -> Option<Vec<CanonicalElementKind>> {
+        mixed_starts(group, |concept| {
+            self.values.get(&concept).cloned().unwrap_or_default()
+        })
+    }
+
     /// Returns a [`Finding::MixedStarts`] if two facts that [`Statement`] counts in `group` have
-    /// different exact starts.
+    /// different exact starts, or if a counted concept has two values with different exact starts.
     fn check_starts(&self, group: Group) -> Option<Finding> {
-        let concepts = mixed_starts(group, |concept| self.values.get(&concept).copied())?;
+        let concepts = self.mixed_starts(group)?;
         Some(Finding::MixedStarts {
             entity: self.entity.clone(),
             period: self.period,
@@ -259,11 +280,10 @@ impl<'a> Slot<'a> {
     /// A group with two exact starts gets no [`Finding::MixedScopes`], because
     /// [`Self::check_starts`] reports it.
     fn check_scopes(&self, group: Group) -> Option<Finding> {
-        let value_of = |concept| self.values.get(&concept).copied();
-        if mixed_starts(group, value_of).is_some() {
+        if self.mixed_starts(group).is_some() {
             return None;
         }
-        let concepts = mixed_scopes(group, value_of)?;
+        let concepts = mixed_scopes(group, |concept| self.value(concept))?;
         Some(Finding::MixedScopes {
             entity: self.entity.clone(),
             period: self.period,
@@ -277,11 +297,12 @@ impl<'a> Slot<'a> {
     /// Checks the closed group `group`, and returns a [`Finding::RollUpMismatch`] if it fails.
     fn check_closed_group(&self, group: Group) -> Option<Finding> {
         let rule = roll_up_rule(group.name);
-        if self.values.values().any(|fact| fact.rule == rule) {
+        if self.values.values().flatten().any(|fact| fact.rule == rule) {
             return None;
         }
-        let value_of = |concept| self.values.get(&concept).copied();
-        if mixed_starts(group, value_of).is_some() || mixed_scopes(group, value_of).is_some() {
+        if self.mixed_starts(group).is_some()
+            || mixed_scopes(group, |concept| self.value(concept)).is_some()
+        {
             return None;
         }
         let mut inputs = Vec::new();
@@ -289,8 +310,8 @@ impl<'a> Slot<'a> {
             if self.blocked.contains(&member.concept) {
                 return None;
             }
-            match self.values.get(&member.concept) {
-                Some(fact) => inputs.push((member.sign, *fact)),
+            match self.value(member.concept) {
+                Some(fact) => inputs.push((member.sign, fact)),
                 None if member.zero_if_absent => {}
                 None => return None,
             }
@@ -306,10 +327,9 @@ impl<'a> Slot<'a> {
 
     /// Checks the balance sheet identity, and returns a [`Finding::RollUpMismatch`] if it fails.
     fn check_balance_sheet(&self) -> Option<Finding> {
-        let assets = *self.values.get(&BalanceSheetConcept::Assets.element())?;
-        let liabilities_and_equity = *self
-            .values
-            .get(&BalanceSheetConcept::LiabilitiesAndEquity.element())?;
+        let assets = self.value(BalanceSheetConcept::Assets.element())?;
+        let liabilities_and_equity =
+            self.value(BalanceSheetConcept::LiabilitiesAndEquity.element())?;
         let difference = &assets.value - &liabilities_and_equity.value;
         let facts = [assets, liabilities_and_equity];
         exceeds_tolerance(&difference, &facts, TOLERANCE_BASIS_POINTS)
@@ -325,7 +345,10 @@ impl<'a> Slot<'a> {
                 .filter_map(|kind| self.statement(kind))
                 .collect();
         let mut findings = Vec::new();
-        for group in groups().filter(|group| NEGATIVE_OTHER_GROUPS.contains(&group.name)) {
+        for group in groups()
+            .filter(|group| NEGATIVE_OTHER_GROUPS.contains(&group.name))
+            .filter(|group| self.mixed_starts(**group).is_none())
+        {
             let other = Line::Other { group: group.name };
             let Some(value) = statements
                 .iter()
@@ -351,14 +374,29 @@ impl<'a> Slot<'a> {
         findings
     }
 
-    /// Checks the cash roll forward of the change in cash of the slot, and returns a
-    /// [`Finding::RollForwardMismatch`] if it fails.
-    fn check_cash_roll_forward(&self, balances: &Balances<'a>) -> Option<Finding> {
+    /// Checks the cash roll forward of each change in cash of the slot, and returns a
+    /// [`Finding::RollForwardMismatch`] for each change that fails.
+    fn check_cash_roll_forward(&self, balances: &Balances<'a>) -> Vec<Finding> {
         let change_concept = CashFlowConcept::NetChangeInCash.element();
         if self.blocked.contains(&change_concept) {
-            return None;
+            return Vec::new();
         }
-        let change = *self.values.get(&change_concept)?;
+        self.values
+            .get(&change_concept)
+            .into_iter()
+            .flatten()
+            .filter_map(|change| self.roll_forward_of(change, balances))
+            .collect()
+    }
+
+    /// Checks the cash roll forward of `change`, and returns a [`Finding::RollForwardMismatch`] if
+    /// it fails.
+    fn roll_forward_of(
+        &self,
+        change: &'a StandardizedFact,
+        balances: &Balances<'a>,
+    ) -> Option<Finding> {
+        let change_concept = change.concept;
         let opening_day = change.period.start()?.yesterday().ok()?;
         let balance = cash_balance(change.scope);
         let opening = balances.get((&self.entity, balance, opening_day, &self.unit))?;
@@ -378,13 +416,13 @@ impl<'a> Slot<'a> {
         })
     }
 
-    /// Builds the [`Statement`] of `kind` from the values of the slot that `kind` places, or
-    /// returns `None` if the slot has no such value.
+    /// Builds the [`Statement`] of `kind` from the first value of each concept of the slot that
+    /// `kind` places, or returns `None` if the slot has no such value.
     fn statement(&self, kind: StatementKind) -> Option<Statement> {
         let facts = self
             .values
             .values()
-            .copied()
+            .filter_map(|facts| facts.first().copied())
             .filter(|fact| statement_of(fact.concept) == Some(kind));
         Statement::build(kind, facts).ok()
     }
@@ -394,7 +432,7 @@ impl<'a> Slot<'a> {
     fn parent_and_children(&self, group: Group) -> Vec<&'a StandardizedFact> {
         members(group)
             .iter()
-            .filter_map(|member| self.values.get(&member.concept).copied())
+            .filter_map(|member| self.value(member.concept))
             .collect()
     }
 
@@ -970,6 +1008,50 @@ mod tests {
     }
 
     #[test]
+    fn should_report_mixed_starts_when_a_member_holds_two_short_durations_of_one_end() {
+        let month = since(date(2026, 9, 1));
+        let facts = series(vec![
+            value(CashFlowConcept::NetChangeInCash.element(), month, "200"),
+            value(CashFlowConcept::OperatingCashFlow.element(), month, "390"),
+            value(CashFlowConcept::InvestingCashFlow.element(), month, "-138"),
+            value(CashFlowConcept::FinancingCashFlow.element(), month, "-52"),
+            value(
+                CashFlowConcept::FinancingCashFlow.element(),
+                since(date(2026, 9, 16)),
+                "-114",
+            ),
+        ]);
+
+        let expected_result = vec![
+            Finding::MixedStarts {
+                entity: entity(),
+                period: month,
+                unit: unit(),
+                dimensions: Dimensions::default(),
+                concepts: vec![
+                    CashFlowConcept::NetChangeInCash.element(),
+                    CashFlowConcept::OperatingCashFlow.element(),
+                    CashFlowConcept::InvestingCashFlow.element(),
+                    CashFlowConcept::FinancingCashFlow.element(),
+                ],
+                reason: CashFlowGroup::NetChangeInCash.name(),
+            },
+            Finding::MixedStarts {
+                entity: entity(),
+                period: month,
+                unit: unit(),
+                dimensions: Dimensions::default(),
+                concepts: vec![CashFlowConcept::FinancingCashFlow.element()],
+                reason: CashFlowGroup::FinancingCashFlow.name(),
+            },
+        ];
+
+        let result = check_roll_ups(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_report_mixed_starts_of_both_groups_when_a_transparent_operating_cash_flow_mixes_starts()
      {
         let facts = series(vec![
@@ -1347,6 +1429,57 @@ mod tests {
             CashFlowConcept::CashAndRestrictedCash.element(),
             Confidence::Exact,
         )];
+
+        let result = check_roll_ups(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_roll_forward_mismatch_when_dedup_blocks_a_short_duration_of_the_closing_cash()
+     {
+        let mut facts = series(cash_roll_forward("251", "389"));
+        let short_cash = value(
+            CashFlowConcept::CashAndRestrictedCash.element(),
+            since(date(2026, 9, 1)),
+            "389",
+        );
+        facts.blocked = vec![short_cash.series_key()];
+
+        let expected_result = vec![roll_forward_mismatch(
+            four_months(),
+            CashFlowConcept::CashAndRestrictedCash.element(),
+            Confidence::Exact,
+        )];
+
+        let result = check_roll_ups(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_roll_forward_mismatch_when_only_the_second_short_change_misses() {
+        let cash = CashFlowConcept::CashAndRestrictedCash.element();
+        let change = CashFlowConcept::NetChangeInCash.element();
+        let facts = series(vec![
+            value(change, since(date(2026, 9, 1)), "100"),
+            value(change, since(date(2026, 9, 16)), "60"),
+            balance_at(cash, date(2026, 8, 31), "1000"),
+            balance_at(cash, date(2026, 9, 15), "1000"),
+            balance_at(cash, date(2026, 9, 30), "1100"),
+        ]);
+
+        let expected_result = vec![
+            Finding::MixedStarts {
+                entity: entity(),
+                period: since(date(2026, 9, 1)),
+                unit: unit(),
+                dimensions: Dimensions::default(),
+                concepts: vec![change],
+                reason: CashFlowGroup::NetChangeInCash.name(),
+            },
+            roll_forward_mismatch(since(date(2026, 9, 16)), cash, Confidence::Exact),
+        ];
 
         let result = check_roll_ups(&facts, &[]);
 
