@@ -1,0 +1,89 @@
+# ADR 0070: A Transform Plan Lists Its Units with Key and Size, Largest First
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29) |
+| Date | 2026-11-29 |
+| Deciders | The project owner |
+| Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
+
+## Context
+
+The transform plan step writes one plan per run to `plans/<job kind>/<plan id>.json` in the
+write-once control store. Two readers depend on the content of that file:
+
+- **The worker step** (the task runner, ticket STA-635). Task `i` must find its unit at index `i`.
+- **The next plan step.** It carries over each unit of the latest plan that has no done object.
+  It must sort those units with the units it took from its source.
+
+The plan of `transform-notes` puts the largest Notes files at the lowest task indexes
+([ADR 0035](0035-one-task-per-notes-file.md), Amendment 1). A carried-over unit has no reference
+of the source in the new run, so the source gives no size for it. A filing reference names no size.
+
+A **unit key** is a Notes period, such as `2024q1`, or a filed date, such as `2026-10-27`. The
+worker task builds a unit from every stored raw document of its key, so the key alone names the
+work.
+
+## Decision
+
+1. **A plan is a JSON object with one field `units`, a list in task order.** Task `i` of the
+   worker step takes `units[i]`. Example:
+   `{"units":[{"unit_key":"2024q1","size_in_bytes":81234567}]}`.
+2. **Each unit holds `unit_key` and `size_in_bytes`.** `size_in_bytes` is the sum of the sizes of
+   the Notes files of the unit, or 0 for a filed date.
+3. **The plan step sorts by `size_in_bytes`, largest first, then by `unit_key`.** A carried-over
+   unit keeps the size of the plan it came from, unless the new take names its key again. Then
+   the size of the take holds.
+
+## Amendment 1: A Run without Units Writes No Plan
+
+Date: 2026-11-29.
+
+**Reason.** A run can find no unit: the take is empty and every unit of the latest plan has a done
+object. A plan of 0 units would take the lease for 20 minutes and start a worker step with 0 tasks.
+Cloud Run rejects a task count of 0.
+
+**Decision.** If the run has no unit, the plan step acknowledges the take, takes no lease, writes
+no plan, and returns no plan. The binary ends the workflow without a worker step.
+
+**Consequences.**
+
+- Every stored plan has at least one unit.
+- The latest plan stays the plan of the last run with units, so its unfinished units still carry
+  over.
+
+## Options Considered
+
+| Option | Carried-over Notes units sort by size | Runner reads |
+| ------ | ------------------------------------- | ------------ |
+| **A (chosen): key and size per unit** | Yes, the plan keeps the size | `units[i].unit_key` |
+| B: list of keys only | No, they go after the taken units | `units[i]` |
+| C: the references of each unit | Yes | The references, which the runner does not need |
+
+- A keeps the order rule of ADR 0035 for every unit and adds one integer per unit.
+- B loses the size of a carried-over unit. A failed large Notes file then runs last, which is the
+  case the order rule exists for.
+- C stores the key, size, and digest of each file. The runner reads the raw store by key, so these
+  fields add nothing. A change of `NotesArchiveRef` would also change the plan format.
+
+## Consequences
+
+- The runner (STA-635) decodes `TransformPlan` from `sec::jobs::transform` and reads the key of
+  unit `i`.
+- One rule sorts both job kinds. Each filed date has size 0, so a `transform-days` plan is in key
+  order.
+- The order stays a hint. With more than one parallel task, Cloud Run does not keep the index
+  order (ADR 0035, Amendment 1).
+- A new field in a unit needs a default for plans already stored.
+
+## Open Questions
+
+None.
+
+## Sources
+
+- The question of the plan shape and the answer of the owner:
+  [STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49),
+  accessed 2026-11-29.
+- [ADR 0035](0035-one-task-per-notes-file.md), Amendment 1: the largest Notes files at the lowest
+  task indexes.
