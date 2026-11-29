@@ -1,0 +1,575 @@
+//! # Filing Day Unit Work
+//!
+//! Provides [`FilingDayUnitWork`], the [`UnitWork`] of a transform task whose unit is one filed
+//! date.
+//!
+//! The work reads the stored documents of the day twice. The first pass learns the inputs of the
+//! unit, because rule 1 of a write needs them before the writer starts. If the day skips by rule 2,
+//! the work parses nothing. Otherwise the second pass runs the threads of the day and writes the
+//! four units of the key, and then the list file of the task.
+//!
+//! ## Modules
+//!
+//! - [`error`]: The [`FilingDayUnitError`] of a unit that the work neither wrote nor skipped.
+
+use std::num::NonZeroUsize;
+
+use async_trait::async_trait;
+use jiff::Timestamp;
+use jiff::civil::Date;
+use storage::implementations::repository::filesystem::{
+    DocumentKey, IngestionMode, InputDocument, KeyPrefix,
+};
+use storage::implementations::repository::write_once::Blob;
+use storage::{ListRepository, ReadRepository, WriteRepository};
+
+use crate::datasets::implementations::{UnitInput, UnitKind};
+use crate::datasets::{
+    SourceKind, TaskAttempt, TaskLocation, TransformUnitStart, TransformUnitWriter, UnitSpec,
+    write_task_manifest,
+};
+use crate::jobs::transform::{
+    FilingDayStores, PlannedUnit, UnitOutcome, UnitWork, read_filing_day_inputs, write_filing_day,
+};
+use crate::shared::filing_context::FilingContext;
+use crate::shared::raw_document::RawDocument;
+use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance};
+
+pub mod error;
+
+pub use error::FilingDayUnitError;
+
+/// The [`UnitWork`] of a filing day unit: it reads the stored documents of the filed date of the
+/// unit key, and writes the units of the key to the dataset store.
+#[derive(Debug, Clone)]
+pub struct FilingDayUnitWork<'s, D, I, S, W> {
+    /// The raw stores of the daily indexes, the instances, and the `submissions` files. Each pass
+    /// gives its reader thread a copy.
+    pub stores: FilingDayStores<D, I, S>,
+    /// The store of the datasets.
+    pub datasets: &'s W,
+    /// The context of the filing machine. Its `transform_version` and `execution_id` also name the
+    /// units and the list file of the task.
+    pub context: FilingContext,
+    /// The ingestion mode of the job, for the `unit_manifests` row of each unit.
+    pub ingestion_mode: IngestionMode,
+    /// The index of the task that the list file names.
+    pub task_index: u32,
+    /// The attempt of the task.
+    pub attempt: TaskAttempt,
+    /// The number of filing workers.
+    pub workers: NonZeroUsize,
+}
+
+#[async_trait]
+impl<D, I, S, W> UnitWork for FilingDayUnitWork<'_, D, I, S, W>
+where
+    D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + Clone + 'static,
+    I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + Clone + 'static,
+    S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + Clone + 'static,
+    W: WriteRepository<Record = Blob>
+        + ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    type Error = FilingDayUnitError;
+
+    /// Writes the four units of the filed date of `unit`, and then the list file of the task.
+    ///
+    /// The inputs of each unit are the key and the SHA-256 of each instance and each `submissions`
+    /// file of the day, as the first read gives them.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`FilingDayUnitError::InvalidUnitKey`] if the unit key names no filed date.
+    /// - [`FilingDayUnitError::FailedPipeline`] if a read of the day fails, or a filing does not
+    ///   reach the writer.
+    /// - [`FilingDayUnitError::UnexpectedInputChange`] if the second read finds other inputs than
+    ///   the first. A later run writes the day again.
+    /// - [`FilingDayUnitError::FailedUnitWrite`] if the writer does not start or finish the units,
+    ///   or does not write the list file.
+    async fn write_unit(&self, unit: &PlannedUnit) -> Result<UnitOutcome, FilingDayUnitError> {
+        let date: Date = unit.unit_key.parse().map_err(|error: jiff::Error| {
+            FilingDayUnitError::InvalidUnitKey {
+                reason: error.to_string(),
+            }
+        })?;
+        let inputs = read_filing_day_inputs(date, self.stores.clone())
+            .await
+            .map_err(FilingDayUnitError::FailedPipeline)?;
+        let spec = UnitSpec {
+            source: Some(SourceKind::Instance),
+            unit_kind: UnitKind::FilingDay,
+            unit_key: unit.unit_key.clone(),
+            inputs: inputs.iter().map(unit_input).collect(),
+            transform_version: self.context.transform_version,
+            split: None,
+            computed_at: None,
+            run_tasks: None,
+            execution_id: self.context.execution_id,
+            attempt: self.attempt,
+            ingestion_mode: self.ingestion_mode,
+        };
+        let mut writer = match TransformUnitWriter::start(self.datasets, spec)
+            .await
+            .map_err(FilingDayUnitError::FailedUnitWrite)?
+        {
+            TransformUnitStart::Skipped => return Ok(UnitOutcome::Skipped),
+            TransformUnitStart::Write(writer) => writer,
+        };
+        let (source_rows, end) = write_filing_day(
+            date,
+            self.stores.clone(),
+            self.context,
+            self.workers,
+            &mut writer,
+        )
+        .await
+        .map_err(FilingDayUnitError::FailedPipeline)?;
+        check_inputs(&inputs, &end.inputs)?;
+        let units = writer
+            .finish(source_rows)
+            .await
+            .map_err(FilingDayUnitError::FailedUnitWrite)?;
+        let task = TaskLocation {
+            execution_id: self.context.execution_id,
+            task_index: self.task_index,
+            attempt: self.attempt,
+        };
+        write_task_manifest(self.datasets, &task, units, Timestamp::now())
+            .await
+            .map_err(FilingDayUnitError::FailedUnitWrite)?;
+        Ok(UnitOutcome::Written)
+    }
+}
+
+/// Returns the unit input of a raw document: its key and SHA-256. An [`InputDocument`] names no
+/// request and no time of storage.
+fn unit_input(input: &InputDocument) -> UnitInput {
+    UnitInput {
+        key: input.key().as_path().display().to_string(),
+        sha256: input.sha256().clone(),
+        requested_url: None,
+        produced_at: None,
+    }
+}
+
+/// Checks that the second read of the day found the inputs of the first.
+///
+/// # Errors
+///
+/// Returns [`FilingDayUnitError::UnexpectedInputChange`] if the inputs differ.
+fn check_inputs(
+    before: &[InputDocument],
+    after: &[InputDocument],
+) -> Result<(), FilingDayUnitError> {
+    if before == after {
+        return Ok(());
+    }
+    let changed = before
+        .iter()
+        .zip(after)
+        .find(|(first, second)| first != second)
+        // Both lists are in key order, so the smaller of the two is the document that joined,
+        // left, or changed.
+        .map(|(first, second)| first.min(second))
+        .or_else(|| before.get(after.len()))
+        .or_else(|| after.get(before.len()));
+    Err(FilingDayUnitError::UnexpectedInputChange {
+        inputs_before: before.len(),
+        inputs_after: after.len(),
+        key: changed.map_or_else(String::new, |input| {
+            input.key().as_path().display().to_string()
+        }),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use pretty_assertions::assert_eq;
+    use storage::ReadError;
+    use storage::implementations::repository::filesystem::{FilesystemRepository, Read};
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::shared::Sha256Digest;
+    use tempfile::TempDir;
+    use uuid::Uuid;
+    use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
+
+    use super::*;
+    use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
+    use crate::shared::filing_documents_ref::instance_key;
+    use crate::tests::fixtures::sample_filing_context::us_gaap_context;
+    use crate::tests::fixtures::sample_filing_day::{
+        DAY, DayStores, SUBMISSIONS, day_stores, filing, store_day,
+    };
+
+    const WORKERS: NonZeroUsize =
+        NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
+
+    struct Roots {
+        raw: TempDir,
+        datasets: WriteOnceFilesystemRepository,
+        _dataset_root: TempDir,
+    }
+
+    fn temp_dir() -> TempDir {
+        TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed")
+    }
+
+    /// Returns roots whose raw store holds the sample day with one filing.
+    async fn roots() -> Roots {
+        let raw = temp_dir();
+        let dataset_root = temp_dir();
+        store_day(raw.path(), 1, INSTANCE_DOCUMENT.as_bytes()).await;
+        Roots {
+            datasets: WriteOnceFilesystemRepository::new(dataset_root.path()),
+            raw,
+            _dataset_root: dataset_root,
+        }
+    }
+
+    /// Returns roots whose raw store holds nothing.
+    fn empty_roots() -> Roots {
+        let dataset_root = temp_dir();
+        Roots {
+            datasets: WriteOnceFilesystemRepository::new(dataset_root.path()),
+            raw: temp_dir(),
+            _dataset_root: dataset_root,
+        }
+    }
+
+    fn work(roots: &Roots) -> impl UnitWork<Error = FilingDayUnitError> + '_ {
+        work_of_execution(roots, us_gaap_context().execution_id)
+    }
+
+    /// The work of the run `execution_id`. Each run writes its own list file.
+    fn work_of_execution(
+        roots: &Roots,
+        execution_id: Uuid,
+    ) -> impl UnitWork<Error = FilingDayUnitError> + '_ {
+        FilingDayUnitWork {
+            stores: day_stores(roots.raw.path()),
+            datasets: &roots.datasets,
+            context: FilingContext {
+                execution_id,
+                ..us_gaap_context()
+            },
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+        }
+    }
+
+    /// An instance store that serves the instances under `first` for the first `first_reads`
+    /// reads, and the instances under `second` after them.
+    #[derive(Clone)]
+    struct ChangingInstances {
+        first: FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
+        second: FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
+        reads: Arc<AtomicUsize>,
+        first_reads: usize,
+    }
+
+    #[async_trait]
+    impl ReadRepository for ChangingInstances {
+        type Record = RawDocument<RawXbrlInstance>;
+        type Key = DocumentKey;
+
+        async fn get(&self, key: DocumentKey) -> Result<Option<Self::Record>, ReadError> {
+            if self.reads.fetch_add(1, Ordering::SeqCst) < self.first_reads {
+                self.first.get(key).await
+            } else {
+                self.second.get(key).await
+            }
+        }
+    }
+
+    fn unit(unit_key: &str) -> PlannedUnit {
+        PlannedUnit {
+            unit_key: unit_key.to_owned(),
+            size_in_bytes: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn should_write_the_unit_when_the_datasets_hold_no_unit_of_the_day() {
+        let roots = roots().await;
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = Ok(UnitOutcome::Written);
+
+        let result = work(&roots).write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_unit_when_the_inputs_of_the_day_did_not_change() {
+        let roots = roots().await;
+        let unit = unit(&DAY.to_string());
+        work(&roots)
+            .write_unit(&unit)
+            .await
+            .expect("Given a stored day, the first write should always succeed");
+
+        let expected_result = Ok(UnitOutcome::Skipped);
+
+        let result = work(&roots).write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_day_again_when_a_late_filing_arrived() {
+        let roots = roots().await;
+        let unit = unit(&DAY.to_string());
+        work(&roots)
+            .write_unit(&unit)
+            .await
+            .expect("Given a stored day, the first write should always succeed");
+        let late_root = temp_dir();
+        store_day(late_root.path(), 2, INSTANCE_DOCUMENT.as_bytes()).await;
+        let late = Roots {
+            raw: late_root,
+            ..roots
+        };
+
+        let expected_result = Ok(UnitOutcome::Written);
+
+        let result = work_of_execution(&late, Uuid::from_u128(1))
+            .write_unit(&unit)
+            .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_instance_and_the_submissions_file_as_the_inputs_of_the_unit() {
+        let roots = roots().await;
+        let unit = unit(&DAY.to_string());
+        work(&roots)
+            .write_unit(&unit)
+            .await
+            .expect("Given a stored day, the write should always succeed");
+
+        let expected_result = vec![
+            UnitInput {
+                key: instance_key(&filing(0)).as_path().display().to_string(),
+                sha256: Sha256Digest::of(INSTANCE_DOCUMENT.as_bytes()),
+                requested_url: None,
+                produced_at: None,
+            },
+            UnitInput {
+                key: "sec/submissions/CIK0001048911.json".to_owned(),
+                sha256: Sha256Digest::of(SUBMISSIONS),
+                requested_url: None,
+                produced_at: None,
+            },
+        ];
+
+        let units = current_units(
+            &roots.datasets,
+            AsIsFactRow::DATASET,
+            Some(SourceKind::Instance),
+        )
+        .await
+        .expect("Given a written list file, the read should always succeed");
+        let result = units
+            .into_values()
+            .next()
+            .expect("Given a written unit, the dataset should hold one current unit")
+            .inputs;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_unit_key_when_the_unit_key_names_no_filed_date() {
+        let roots = empty_roots();
+        let unit = unit("2025q3");
+
+        let expected_result = true;
+
+        // Compares only the variant: the reason is the text of the date parser.
+        let result = matches!(
+            work(&roots).write_unit(&unit).await,
+            Err(FilingDayUnitError::InvalidUnitKey { .. })
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_input_change_when_an_instance_changes_between_the_reads() {
+        let roots = roots().await;
+        let changed_root = temp_dir();
+        let changed_instance = format!("{INSTANCE_DOCUMENT}\n");
+        store_day(changed_root.path(), 1, changed_instance.as_bytes()).await;
+        let DayStores {
+            daily_indexes,
+            instances,
+            submissions,
+        } = day_stores(roots.raw.path());
+        let work = FilingDayUnitWork {
+            stores: FilingDayStores {
+                daily_indexes,
+                instances: ChangingInstances {
+                    first: instances,
+                    second: day_stores(changed_root.path()).instances,
+                    reads: Arc::new(AtomicUsize::new(0)),
+                    first_reads: 1,
+                },
+                submissions,
+            },
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+        };
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 2,
+            inputs_after: 2,
+            key: instance_key(&filing(0)).as_path().display().to_string(),
+        });
+
+        let result = work.write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_ingestion_mode_of_the_job_in_the_unit_row() {
+        let roots = roots().await;
+        let work = FilingDayUnitWork {
+            stores: day_stores(roots.raw.path()),
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Backfill,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+        };
+        work.write_unit(&unit(&DAY.to_string()))
+            .await
+            .expect("Given a stored day, the write should always succeed");
+
+        let expected_result = Some(IngestionMode::Backfill);
+
+        let units = current_units(
+            &roots.datasets,
+            AsIsFactRow::DATASET,
+            Some(SourceKind::Instance),
+        )
+        .await
+        .expect("Given a written list file, the read should always succeed");
+        let result = units.into_values().next().map(|unit| unit.ingestion_mode);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_unexpected_input_change_when_the_second_read_finds_another_input() {
+        let before = vec![InputDocument::new(
+            instance_key(&filing(0)),
+            Sha256Digest::of(b"first"),
+        )];
+        let after = vec![
+            InputDocument::new(instance_key(&filing(0)), Sha256Digest::of(b"first")),
+            InputDocument::new(instance_key(&filing(1)), Sha256Digest::of(b"late")),
+        ];
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 1,
+            inputs_after: 2,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
+        });
+
+        let result = check_inputs(&before, &after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_joined_input_when_a_filing_joins_in_the_middle_of_the_inputs() {
+        let submissions = InputDocument::new(
+            DocumentKey::new("sec/submissions/CIK0001048911.json")
+                .expect("Given a hardcoded valid relative path, the key should always build"),
+            Sha256Digest::of(SUBMISSIONS),
+        );
+        let first = InputDocument::new(instance_key(&filing(0)), Sha256Digest::of(b"first"));
+        let before = vec![first.clone(), submissions.clone()];
+        let after = vec![
+            first,
+            InputDocument::new(instance_key(&filing(1)), Sha256Digest::of(b"late")),
+            submissions,
+        ];
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 2,
+            inputs_after: 3,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
+        });
+
+        let result = check_inputs(&before, &after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_left_input_when_a_filing_leaves_the_middle_of_the_inputs() {
+        let submissions = InputDocument::new(
+            DocumentKey::new("sec/submissions/CIK0001048911.json")
+                .expect("Given a hardcoded valid relative path, the key should always build"),
+            Sha256Digest::of(SUBMISSIONS),
+        );
+        let first = InputDocument::new(instance_key(&filing(0)), Sha256Digest::of(b"first"));
+        let before = vec![
+            first.clone(),
+            InputDocument::new(instance_key(&filing(1)), Sha256Digest::of(b"left")),
+            submissions.clone(),
+        ];
+        let after = vec![first, submissions];
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 3,
+            inputs_after: 2,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
+        });
+
+        let result = check_inputs(&before, &after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_accept_the_inputs_when_both_reads_find_the_same_documents() {
+        let before = vec![InputDocument::new(
+            instance_key(&filing(0)),
+            Sha256Digest::of(b"first"),
+        )];
+
+        let expected_result = Ok(());
+
+        let result = check_inputs(&before, &before.clone());
+
+        assert_eq!(result, expected_result);
+    }
+}

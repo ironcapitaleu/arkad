@@ -35,7 +35,9 @@ pub mod transform_plan;
 pub use filing_day_pipeline::{
     FilingDayPipelineError, FilingDayStores, read_filing_day_inputs, write_filing_day,
 };
-pub use implementations::{Listing, NotesUnitError, NotesUnitWork, RawStoreListing};
+pub use implementations::{
+    FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitError, NotesUnitWork, RawStoreListing,
+};
 pub use notes_pipeline::{NotesPipelineError, write_notes_filings};
 pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
