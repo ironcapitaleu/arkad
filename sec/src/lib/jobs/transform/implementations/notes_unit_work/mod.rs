@@ -152,12 +152,13 @@ where
 mod tests {
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
-    use storage::implementations::repository::filesystem::{FilesystemRepository, Read};
+    use storage::implementations::repository::filesystem::{
+        FilesystemRepository, IngestionMode, Read,
+    };
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::shared::Sha256Digest;
     use tempfile::TempDir;
-
-    use storage::implementations::repository::filesystem::IngestionMode;
+    use uuid::Uuid;
 
     use super::*;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
@@ -168,12 +169,15 @@ mod tests {
         SAMPLE_REQUESTED_URL, store_raw_file, store_raw_file_in_mode,
     };
 
+    /// An execution ID that differs from the nil ID of the fixtures.
+    const EXECUTION_ID: Uuid = Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
 
     struct Stores {
         raw_root: TempDir,
-        _dataset_root: TempDir,
+        dataset_root: TempDir,
         raw_store: FilesystemRepository<Read, RawDocument<RawNotesArchive>>,
         datasets: WriteOnceFilesystemRepository,
     }
@@ -188,10 +192,7 @@ mod tests {
         let raw_root = temp_dir();
         let dataset_root = temp_dir();
         let bytes = Bytes::from(NotesZipBuilder::with_members(fixture_filing_members()).build());
-        let key = notes_key(
-            NotesPeriod::new("2025q3")
-                .expect("Given a hardcoded valid period, parsing should always succeed"),
-        );
+        let key = notes_key(period("2025q3"));
         store_raw_file::<RawNotesArchive>(raw_root.path(), key, &bytes).await;
         let stores = Stores {
             raw_store: FilesystemRepository::builder()
@@ -201,7 +202,7 @@ mod tests {
                 .build(),
             datasets: WriteOnceFilesystemRepository::new(dataset_root.path()),
             raw_root,
-            _dataset_root: dataset_root,
+            dataset_root,
         };
         (stores, bytes)
     }
@@ -350,7 +351,10 @@ mod tests {
     #[tokio::test]
     async fn should_return_failed_notes_file_read_when_the_stored_bytes_changed() {
         let (stores, _) = stores().await;
-        let path = stores.raw_root.path().join("sec/notes/2025q3_notes.zip");
+        let path = stores
+            .raw_root
+            .path()
+            .join(notes_key(period("2025q3")).as_path());
         std::fs::write(&path, b"changed")
             .expect("Given a stored file in a temp directory, the overwrite should always succeed");
         let unit = unit("2025q3");
@@ -398,24 +402,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_execution_of_the_context_when_the_list_file_is_written() {
+    async fn should_name_the_execution_of_the_context_and_the_task_when_the_list_file_is_written() {
         let (stores, _) = stores().await;
         let unit = unit("2025q3");
-        work(&stores)
-            .write_unit(&unit)
+        let work = NotesUnitWork {
+            context: FilingContext {
+                execution_id: EXECUTION_ID,
+                ..us_gaap_context()
+            },
+            task_index: 3,
+            ..work(&stores)
+        };
+        work.write_unit(&unit)
             .await
             .expect("Given a stored Notes file, the write should always succeed");
 
-        let expected_result = Some(us_gaap_context().execution_id);
+        let expected_result = true;
 
-        let units = current_units(
-            &stores.datasets,
-            AsIsFactRow::DATASET,
-            Some(SourceKind::Notes),
-        )
-        .await
-        .expect("Given a written list file, the read should always succeed");
-        let result = units.into_values().next().map(|unit| unit.execution_id);
+        let result = stores
+            .dataset_root
+            .path()
+            .join(format!(
+                "unit_manifests/execution={EXECUTION_ID}/task=3-0.parquet"
+            ))
+            .exists();
 
         assert_eq!(result, expected_result);
     }
