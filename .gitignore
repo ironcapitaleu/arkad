@@ -28,6 +28,3 @@ rust_out
 
 # Python bytecode of skill scripts
 __pycache__/
-
-# The local value of PLAN_LIMITS. The repository holds no limit.
-/plan_limits.json
