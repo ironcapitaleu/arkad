@@ -2653,37 +2653,8 @@ the rule above on the as-is rows of every concept, not only standard concepts.
 #### Start Before the First Filing
 
 The check has no signal for a period that starts before the first filing of the entity
-([ADR 0069](../docs/adr/0069-no-signal-for-a-start-before-the-first-filing.md)). The first filing
-is the earliest `filingDate` of any form in the SEC submissions JSON.
-
-A measurement of 2026-11-29 over the same files and window counts each bound on durations of copy
-rank 0. The first filings come from the SEC submissions bulk file of the same day. "Confirmed"
-uses the rule above, which does not compare the start. "Typos" counts the rows of a random sample
-without dimensions that a reader judged to be typos.
-
-| Bound on the start | Rows | Filings | Entities | Confirmed | Typos |
-| ------------------ | ---- | ------- | -------- | --------- | ----- |
-| Before the first filing | 1,411,980 | 13,838 | 2,949 | 65,005 (4.6%) | not sampled |
-| More than 3 years before the first filing | 13,797 | 2,253 | 610 | 1,001 (7.3%) | at most 2 of 40 |
-| The same, without concepts named for inception, cumulative values, or a development stage | 13,783 | 2,252 | 609 | 998 (7.2%) | as above |
-| The same, in a `10-K`, `10-Q`, `20-F`, or `40-F`, for a period with at most 3 rows in its filing | 3,540 | 1,592 | 488 | 270 (7.6%) | 0 of 45 |
-| Before the earliest start in the first Notes filing of the entity | 412,175 | 3,971 | 1,729 | 115,317 (28.0%) | not sampled |
-| The same, more than 3 years before | 5,101 | 592 | 304 | 1,855 (36.4%) | not sampled |
-| Before the earliest start in every earlier Notes filing of the entity | 321,657 | 1,911 | 1,585 | 118,456 (36.8%) | not sampled |
-| The same, more than 3 years before | 4,147 | 275 | 272 | 1,706 (41.1%) | not sampled |
-| No bound on the start: a length of 5 to 7 quarters, without dimensions | 1,932 | 1,020 | 521 | 642 (33.2%) | about 5 of 40 |
-
-- **New registrants.** 1,068,973 rows of the first bound belong to 1,184 entities whose first
-  filing is from 2023 or later, such as the fixture filer FedEx Freight with 493 rows.
-- **Real history.** The hits beyond 3 years are tax rates of earlier years, lawsuits, values since
-  inception, repurchase programs to date, and the history of the operating company after a SPAC
-  merger or a reverse merger.
-- **The first Notes filing.** Only 306 of 9,968 entities have their first Notes filing in these
-  files within 90 days of their first filing. A later filing repeats the comparatives of the first
-  Notes filing with the same start, so these bounds have a high confirmed share.
-- **Typos.** The typos in the samples are one year off and start after the first filing. For
-  example, a 10-Q of 2026 reports net income for 2025-01-01 to 2026-03-31. 1,731 of the 1,932 rows
-  of 5 to 7 quarters start after the first filing.
+([ADR 0069](../docs/adr/0069-no-signal-for-a-start-before-the-first-filing.md)). A typo of a few
+years in the start year gets no finding. The ADR holds the measurement of each bound.
 
 #### Cases Next to the Signals
 

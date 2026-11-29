@@ -21,10 +21,11 @@ registrant, values since inception, and the history of the operating company aft
 or a reverse merger. STA-491 asks for a bound that allows these values and still catches typos.
 
 In this ADR, a **row** is a Notes `num` row of copy rank 0 (`iprx` 0) that is a duration, in a
-filing of the window below. A **confirmed** row meets the rule of confirmation of the check: another
-filing reports the same entity, concept, unit, dimensions, coregistrant, and value, ends on the same
-month and day in a year at most 3 from the year of the period of report, and hits no signal. The
-rule does not compare the start.
+filing of the window below. A **confirmed** row meets the rule of confirmation of the check.
+Another filing reports the same entity, concept, unit, dimensions, and value. The Notes `coreg`
+counts as a dimension, as the legal entity axis. Its value ends on the same month and day, in a
+year at most 3 from the year of the period of report. It hits no signal. The rule does not compare
+the start.
 
 The decision binds `core::suspicious_period` and `PeriodSignal`.
 
@@ -39,7 +40,10 @@ The decision binds `core::suspicious_period` and `PeriodSignal`.
 
 Measured on 2026-11-29 over the 24 Notes files `2023q1` to `2025q3` and `2025_10` to `2026_10`,
 filings of 2023-10-01 to 2026-10-30. The window holds 305,793 filings of 10,211 entities, the same
-counts as STA-477. The first filing comes from the SEC submissions bulk file of 2026-11-29. A
+counts as STA-477. The first filing of an entity is the earliest `filingDate` in `filings.recent`
+of its `CIK…json` and in every `CIK…-submissions-NNN.json` page of the SEC submissions bulk file of
+2026-11-29. The `sub` rows of the 24 files name 10,822 entities, and the bulk file has a first
+filing for each. 10,211 of them file in the window, and 9,968 have a `num` row in the 24 files. A
 scratch DuckDB program counts each bound. The typo column gives the rows of a random sample
 without dimensions that a reader judged to be typos.
 
@@ -48,7 +52,7 @@ without dimensions that a reader judged to be typos.
 | **A (chosen): no signal** | 0 | 0 | 0 | - | - |
 | B: start before the first filing | 1,411,980 | 13,838 | 2,949 | 65,005 (4.6%) | not sampled |
 | C: B, more than 3 years before | 13,797 | 2,253 | 610 | 1,001 (7.3%) | at most 2 of 40 |
-| D: C without concepts named for inception, cumulative values, or a development stage | 13,783 | 2,252 | 609 | 998 (7.2%) | as C |
+| D: C without concepts named for inception, cumulative values, or a development stage | 13,783 | 2,252 | 609 | 998 (7.2%) | not sampled (a subset of C) |
 | E: C in a `10-K`, `10-Q`, `20-F`, or `40-F` only, for a period with at most 3 rows in its filing | 3,540 | 1,592 | 488 | 270 (7.6%) | 0 of 45 |
 | F: start before the earliest start in the first Notes filing of the entity | 412,175 | 3,971 | 1,729 | 115,317 (28.0%) | not sampled |
 | G: F, more than 3 years before | 5,101 | 592 | 304 | 1,855 (36.4%) | not sampled |
@@ -97,8 +101,8 @@ without dimensions that a reader judged to be typos.
 - [STA-491](https://linear.app/state-machine/issue/STA-491) (accessed 2026-11-29): the ideas
   to test.
 - The Notes files at `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`,
-  `2023q1_notes.zip` to `2026_10_notes.zip`, downloaded 2026-11-29.
+  `2023q1_notes.zip` to `2026_10_notes.zip`, accessed 2026-11-29.
 - The SEC submissions bulk file
-  `https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip`, downloaded
+  `https://www.sec.gov/Archives/edgar/daily-index/bulkdata/submissions.zip`, accessed
   2026-11-29: the first filing of 10,822 entities.
 - `xbrl/src/core/suspicious_period.rs` at `22b083b`: the signals and the rule of confirmation.
