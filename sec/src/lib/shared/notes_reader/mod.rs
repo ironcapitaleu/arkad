@@ -80,6 +80,13 @@ impl NotesMaps {
         self.selected.values()
     }
 
+    /// Returns the number of `sub` rows whose form is not selected. The reader drops each under
+    /// [`DropReason::FormNotSelected`].
+    #[must_use]
+    pub fn not_selected_sub_rows(&self) -> u64 {
+        self.not_selected.len() as u64
+    }
+
     /// Returns why the reader drops a `num` or `txt` row of the filing `adsh`, or `None` if the
     /// filing is selected.
     #[must_use]
@@ -171,11 +178,18 @@ mod tests {
         builder.member_mut("sub.tsv").content = sample_tsv(SUB_HEADER, &rows).into_bytes();
         builder.member_mut("tag.tsv").content = sample_tsv(
             TAG_HEADER,
-            &[&[
-                ("tag", "Revenues"),
-                ("version", "us-gaap/2024"),
-                ("datatype", "monetary"),
-            ]],
+            &[
+                &[
+                    ("tag", "Revenues"),
+                    ("version", "us-gaap/2024"),
+                    ("datatype", "monetary"),
+                ],
+                &[
+                    ("tag", "Assets"),
+                    ("version", "us-gaap/2024"),
+                    ("datatype", "monetary"),
+                ],
+            ],
         )
         .into_bytes();
         NotesArchive::open(&Bytes::from(builder.build()))
@@ -208,7 +222,8 @@ mod tests {
     }
 
     #[test]
-    fn should_select_the_filings_of_the_selected_forms_and_their_amendments() {
+    fn should_select_the_filings_of_the_selected_forms_and_their_amendments_when_the_sub_rows_hold_other_forms_too()
+     {
         let maps = sample_maps();
 
         let expected_result = vec![SELECTED_ADSH, AMENDMENT_ADSH];
@@ -252,6 +267,17 @@ mod tests {
     }
 
     #[test]
+    fn should_count_the_sub_rows_of_other_forms_when_reading_the_maps() {
+        let maps = sample_maps();
+
+        let expected_result = 1;
+
+        let result = maps.not_selected_sub_rows();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_with_duplicate_sub_row_when_two_sub_rows_hold_one_adsh() {
         let archive = archive_with_subs(&[(SELECTED_ADSH, "10-Q"), (SELECTED_ADSH, "8-K")]);
 
@@ -265,7 +291,8 @@ mod tests {
     }
 
     #[test]
-    fn should_add_the_dim_and_tag_rows_that_the_rows_name_when_building_a_filing() {
+    fn should_add_the_named_dim_and_tag_rows_in_key_order_when_the_rows_name_them_in_another_order()
+    {
         let maps = sample_maps();
         let sub = SubRow {
             adsh: SELECTED_ADSH.to_owned(),
@@ -273,11 +300,11 @@ mod tests {
             ..SubRow::default()
         };
         let num = vec![
-            num_row("Revenues", "0x00000000"),
-            num_row("Assets", "0x00000000"),
+            num_row("Revenues", "0x1a2b3c4d"),
+            num_row("Assets", "0x1a2b3c4d"),
         ];
         let txt = vec![TxtRow {
-            dimh: "0x1a2b3c4d".to_owned(),
+            dimh: "0x00000000".to_owned(),
             ..TxtRow::default()
         }];
 
@@ -297,11 +324,18 @@ mod tests {
                     segt: "0".to_owned(),
                 },
             ],
-            tag: vec![TagRow {
-                tag: "Revenues".to_owned(),
-                version: "us-gaap/2024".to_owned(),
-                datatype: "monetary".to_owned(),
-            }],
+            tag: vec![
+                TagRow {
+                    tag: "Assets".to_owned(),
+                    version: "us-gaap/2024".to_owned(),
+                    datatype: "monetary".to_owned(),
+                },
+                TagRow {
+                    tag: "Revenues".to_owned(),
+                    version: "us-gaap/2024".to_owned(),
+                    datatype: "monetary".to_owned(),
+                },
+            ],
         };
 
         let result = maps.filing(&sub, num, txt);

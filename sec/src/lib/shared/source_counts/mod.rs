@@ -22,8 +22,9 @@ pub enum DropReason {
     DuplicateRow,
     /// A state of the filing machine failed, so the unit drops every source row of the filing.
     RejectedFiling,
-    /// The row belongs to a filing whose form is not in
-    /// [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS), so the Notes reader drops it.
+    /// The row belongs to a filing whose form is neither in
+    /// [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS) nor an amendment of one, so the
+    /// Notes reader drops it.
     FormNotSelected,
     /// The row names an `adsh` that no `sub` row holds, so the Notes reader drops it.
     NoSubRow,
