@@ -10,9 +10,8 @@
 //!
 //! ## Modules
 //!
-//! - [`plan_id`]: The [`PlanId`] and its [`InvalidPlanId`].
 //! - [`plan_error`]: The [`PlanError`] of a write, a read, or a lease expiry.
-//! - [`constants`]: The form of a plan ID, the folder of the plans, and the margin of a lease.
+//! - [`constants`]: The folder of the plans, and the margin of a lease.
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
@@ -28,10 +27,9 @@ use constants::{LEASE_MARGIN, PLANS_FOLDER};
 
 pub mod constants;
 pub mod plan_error;
-pub mod plan_id;
 
+pub use crate::shared::plan_id::{InvalidPlanId, PlanId};
 pub use plan_error::PlanError;
-pub use plan_id::{InvalidPlanId, PlanId};
 
 /// Returns the key `plans/<job kind>/<plan id>.json` of a plan.
 ///

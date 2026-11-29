@@ -1,7 +1,7 @@
 //! # Plan ID
 //!
-//! Provides [`PlanId`], the name of one plan of a job, and [`InvalidPlanId`], the error when a
-//! text names no plan.
+//! Provides [`PlanId`], the name of one plan of a job, its form [`PLAN_ID_FORMAT`], and
+//! [`InvalidPlanId`], the error when a text names no plan.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -10,7 +10,8 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use thiserror::Error;
 
-use super::constants::PLAN_ID_FORMAT;
+/// The `strftime` form of a [`PlanId`]: `YYYY-MM-DDTHHMMSS.mmmZ`.
+pub const PLAN_ID_FORMAT: &str = "%Y-%m-%dT%H%M%S%.3fZ";
 
 /// The name of one plan: the time of the plan in UTC, to the millisecond, as
 /// `YYYY-MM-DDTHHMMSS.mmmZ`, for example `2026-11-29T111500.250Z`.
@@ -34,7 +35,7 @@ impl PlanId {
     ///
     /// ```
     /// use jiff::Timestamp;
-    /// use sec::jobs::plan::PlanId;
+    /// use sec::shared::plan_id::PlanId;
     ///
     /// let planned_at: Timestamp = "2026-11-29T11:15:00.250999Z"
     ///     .parse()

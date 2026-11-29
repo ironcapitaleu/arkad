@@ -17,7 +17,7 @@ use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::UnitKind;
 use crate::datasets::{CurrentUnits, UnitManifestRow};
-use crate::jobs::plan::PlanId;
+use crate::shared::plan_id::PlanId;
 
 pub mod constants;
 
@@ -215,9 +215,6 @@ pub fn unit_keys(
 }
 
 /// Returns the plan ID of a plan made at `plan_time`: the text of its [`PlanId`].
-///
-/// The plan ID holds the seconds and the milliseconds, so two runs in one minute get two plan IDs.
-/// It drops the part below one millisecond.
 ///
 /// # Examples
 ///
