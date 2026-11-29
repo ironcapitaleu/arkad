@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn should_count_the_sub_rows_of_other_forms_when_reading_the_maps() {
+    fn should_count_one_sub_row_when_one_sub_row_holds_a_form_not_selected() {
         let maps = sample_maps();
 
         let expected_result = 1;
