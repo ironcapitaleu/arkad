@@ -120,13 +120,18 @@ where
             break;
         }
     }
-    // Once the channel to the writer closes, each worker ends after at most one filing, and then
-    // the reader ends on its next send. So the joins wait for at most one filing.
+    // Once the channel to the writer closes, each worker ends after at most one filing. The reader
+    // ends at its next send, which comes with the next selected filing or at the end of the file.
+    // So the joins run off the executor.
     drop(writer_receiver);
-    for worker in filing_workers {
-        join(worker);
-    }
-    let end = join(reader);
+    let end = tokio::task::spawn_blocking(move || {
+        for worker in filing_workers {
+            join(worker);
+        }
+        join(reader)
+    })
+    .await
+    .unwrap_or_else(|error| panic::resume_unwind(error.into_panic()));
     if let Some(error) = failure {
         return Err(error);
     }
@@ -235,6 +240,8 @@ fn unexpected_row_order(row: OutOfOrderRow) -> NotesPipelineError {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::filesystem::IngestionMode;
@@ -327,13 +334,9 @@ mod tests {
         (result, units)
     }
 
-    /// The fixture filing ten times, each copy under its own `adsh`, in the order of `adsh`.
-    fn ten_filings() -> NotesArchive {
-        ten_filings_of(fixture_filing_members())
-    }
-
-    /// The filing of `members` ten times, each copy under its own `adsh`, in the order of `adsh`.
-    fn ten_filings_of(mut members: Vec<SampleMember>) -> NotesArchive {
+    /// The filing of `members` `count` times, each copy under its own `adsh`, in the order of
+    /// `adsh`.
+    fn filings_of(mut members: Vec<SampleMember>, count: usize) -> NotesArchive {
         for member in &mut members {
             if !["sub.tsv", "num.tsv", "txt.tsv"].contains(&member.name.as_str()) {
                 continue;
@@ -343,11 +346,11 @@ mod tests {
             let (header, rows) = table
                 .split_once('\n')
                 .expect("Given the fixture, each table should always have a header line");
-            let copies: String = (0..10)
+            let copies: String = (0..count)
                 .map(|copy| {
                     rows.replace(
                         "0001628280-26-068246",
-                        &format!("0001628280-26-06825{copy}"),
+                        &format!("0001628280-26-0683{copy:02}"),
                     )
                 })
                 .collect();
@@ -387,7 +390,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_write_every_filing_when_the_filings_outnumber_the_channels() {
-        let archive = ten_filings();
+        let archive = filings_of(fixture_filing_members(), 10);
 
         let expected_result = vec![6130, 10, 880, 0];
 
@@ -409,19 +412,23 @@ mod tests {
             .expect("Given the fixture, sub.tsv should always be UTF-8")
             .replace("\t2082247\t", "\tabc\t")
             .into_bytes();
-        let archive = ten_filings_of(members);
+        // More filings than the channels and the threads hold, so the reader sends after the writer
+        // is gone.
+        let archive = filings_of(members, 20);
 
         let expected_result = true;
 
         // Compares only the variant: the test checks that the function returns at all.
-        let (result, _) = run(archive).await;
+        let (result, _) = tokio::time::timeout(Duration::from_secs(60), run(archive))
+            .await
+            .expect("Given joins off the executor, the pipeline should return within a minute");
         let result = matches!(result, Err(NotesPipelineError::RejectedFiling { .. }));
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_return_failed_notes_read_when_num_tsv_has_another_header() {
+    async fn should_return_failed_notes_read_when_num_tsv_lacks_a_required_column() {
         let archive = fixture_with("num.tsv", "adsh\ttag\n".to_owned());
 
         let expected_result = true;

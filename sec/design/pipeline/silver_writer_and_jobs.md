@@ -607,7 +607,8 @@ flowchart LR
 the calling task and takes the rows through `TransformUnitWriter`. The counts of the reader reach
 the writer in this order:
 
-1. The reader thread returns the `StreamEnd` of `stream_filings`. It sends no count on a channel.
+1. The reader thread reads `NotesMaps`, and returns the `StreamEnd` of `stream_filings` with the
+   count of `sub` rows. It sends no count on a channel.
 2. Each filing worker ends when the channel from the reader closes, or when the writer is gone.
    The channel to the writer closes when the last worker ends.
 3. The writer then joins the reader thread. On `StreamEnd::Finished`, it adds `as_is_facts` and
@@ -616,7 +617,9 @@ the writer in this order:
 4. On `StreamEnd::Stopped`, the reader thread sends the restart message on the channel to the
    writer, before it ends. Until the bucket split exists, the writer then fails the unit.
 
-So the counts reach the writer after every filing, and never on the channel of the filings. Until
+So the counts reach the writer after every filing, and never on the channel of the filings. On an
+error, the writer stops at the first error it receives, drops its channel, and joins every thread
+before it returns. Until
 rejected filings have their own handling, the writer fails the unit on the first rejected filing.
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
