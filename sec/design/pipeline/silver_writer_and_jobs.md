@@ -240,8 +240,8 @@ of one task.
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
-`SourceCounts`. The caller gives the `source_rows` of both at the
-end. `candidates` and `findings` get neither count.
+`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
+the end. `candidates` and `findings` get neither count.
 
 ### The Silver Reader
 
