@@ -759,9 +759,9 @@ mod tests {
             .expect("Given a column of the same type, the batch should always build")
     }
 
-    /// Returns the batch of the series fixture row, with the date field `field` of its two periods
-    /// replaced by `dates`: 0 for `period_end`, 2 for `period_start`.
-    fn batch_with_period_dates(field: usize, dates: Date32Array) -> RecordBatch {
+    /// Returns the batch of the series fixture row, with the date field `name` of its two periods
+    /// replaced by `dates`.
+    fn batch_with_period_dates(name: &str, dates: Date32Array) -> RecordBatch {
         let batch = FindingRow::to_batch(&sample_rows()[1..=1])
             .expect("Given rows whose values fit their columns, the batch should always build");
         let periods = batch
@@ -774,7 +774,11 @@ mod tests {
             .downcast_ref::<StructArray>()
             .expect("Given the `periods` column, its items should always be structs");
         let mut item_columns = items.columns().to_vec();
-        item_columns[field] = Arc::new(dates);
+        let (index, _) = items
+            .fields()
+            .find(name)
+            .expect("Given a field of the `periods` item, the lookup should always succeed");
+        item_columns[index] = Arc::new(dates);
         let items = StructArray::try_new(items.fields().clone(), item_columns, None)
             .expect("Given a field of the same type and length, the struct should always build");
         let periods = ListArray::try_new(
@@ -1185,7 +1189,7 @@ mod tests {
 
         let expected_result = Some("periods");
 
-        let result = failing_column(&batch_with_period_dates(0, period_ends));
+        let result = failing_column(&batch_with_period_dates("period_end", period_ends));
 
         assert_eq!(result, expected_result);
     }
@@ -1196,7 +1200,7 @@ mod tests {
 
         let expected_result = Some("periods");
 
-        let result = failing_column(&batch_with_period_dates(2, period_starts));
+        let result = failing_column(&batch_with_period_dates("period_start", period_starts));
 
         assert_eq!(result, expected_result);
     }
