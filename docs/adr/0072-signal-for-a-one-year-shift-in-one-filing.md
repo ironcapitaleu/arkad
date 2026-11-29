@@ -30,9 +30,9 @@ Terms in this ADR:
 - The **exact start** is the end less the true length. The true length in days is
   (`qtrs` − `durp`) × 91.25, rounded.
 - A **sibling** is a value of the same filing with the same concept, unit, and dimensions.
-- The two **moved periods** of a value from S to E are the later start, S + 1 year to E, and the
-  earlier end, S to E − 1 year. A date matches a date of a moved period within 7 days, so a 52-53
-  week year matches.
+- The two **moved periods** of a value from its exact start S to its end E are the later start,
+  S + 1 year to E, and the earlier end, S to E − 1 year. A date matches a date of a moved period
+  within 7 days, so a 52-53 week year matches.
 - A **tiled** value is the sum of two siblings: one starts at S, the other ends at E, and the first
   ends where the second starts, within 7 days.
 - **Confirmed (code rule)** is the rule of the check today: another filing reports the same entity,
@@ -51,9 +51,9 @@ crate writes.
    - Its filing has a sibling for exactly one of its two moved periods, and the value is not tiled.
    - Its filing has a sibling with the same value for one of its two moved periods.
 2. **The signal has its own rule of confirmation, and the rule compares the start.** Another value
-   confirms the flagged value if it has the same entity, concept, unit, dimensions, and value, it
-   covers a moved period of the flagged value, it hits no signal, and it comes from another filing.
-   The moved period fixes both dates, so the rule needs no limit of years.
+   confirms the flagged value if it has the same entity, concept, unit, dimensions, and value, its
+   period matches a moved period of the flagged value, it hits no signal, and it comes from
+   another filing. The moved period fixes both dates, so the rule needs no limit of years.
 3. **The two signals of today keep their rule of confirmation.** A value that hits an existing
    signal and the new signal is confirmed by the rule of the existing signal. The measurement
    found no such value.
@@ -126,8 +126,12 @@ filing that repeats the value of the row.
   series holds one value per series key, from the newest filing, so a sibling of the flagged
   filing can be missing there. `standardize_series` receives the candidates of every filing of
   the entity, so the check needs a new input, not a new step.
-- The signal does not cover a typo in a value of 1 to 4 quarters, such as a quarter that ends a
-  year late. Its length is normal, so no sibling comparison starts.
+- The signal does not cover a typo that leaves a length of 1 to 4 quarters, such as a quarter
+  whose start and end both lie a year late. Its length is normal, so no sibling comparison starts.
+- The signal does not cover a one-year typo in a value of 4 quarters. Its length becomes 8
+  quarters or about 0, outside 5 to 7 quarters.
+- The signal does not cover a start moved a year late in a value of 1 to 3 quarters. The start
+  then lies after the end.
 - The signal does not cover a value with dimensions, as for the two signals of today.
 - The signal does not cover a shift of more than 7 days other than one year. A quarter shift hits
   the signal only by chance.

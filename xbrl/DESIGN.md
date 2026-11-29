@@ -2610,7 +2610,7 @@ Finding::SuspiciousPeriod {
     entity:            EntityId
     key:               FactKey            // the first input: filing, as-is concept, period end, quarters
     standard_concept:  CanonicalElementKind
-    signals:           Vec<PeriodSignal>  // StartBeforeEarliestYear, EndFarFromReport, or both
+    signals:           Vec<PeriodSignal>  // StartBeforeEarliestYear, EndFarFromReport, OneYearShift
     confirmed_by:      Option<FilingId>   // the newest other filing with the same value, or None
 }
 ```
@@ -2624,8 +2624,10 @@ input names the typo.
 | ------ | ---- |
 | `StartBeforeEarliestYear` | The period starts before 1900. For an instant, the date counts |
 | `EndFarFromReport` | The end lies more than 100 years before or after the period of report of the filing of the value |
+| `OneYearShift` | See "One-Year Shift in One Filing". This signal has its own rule of confirmation |
 
-**Confirmation.** Another value confirms a flagged value if it meets each condition:
+**Confirmation.** For `StartBeforeEarliestYear` and `EndFarFromReport`, another value confirms a
+flagged value if it meets each condition:
 
 - It has the same entity, concept, unit, dimensions, and value.
 - It hits no signal.
@@ -2672,7 +2674,8 @@ years in the start year gets no finding. The ADR holds the measurement of each b
 
 #### One-Year Shift in One Filing
 
-A typo of one year in a start or an end makes a value of 5 to 7 quarters. For example, a 10-Q for
+A typo of one year in a start or an end of a value of 1 to 3 quarters can make a value of 5 to 7
+quarters. For example, a 10-Q for
 the first quarter of 2026 reports net income for 2025-01-01 to 2026-03-31, next to the quarter of
 2026. The filer meant the comparative quarter of 2025. A third signal, `OneYearShift`, finds such a
 value from the values of its own filing
@@ -2692,16 +2695,14 @@ A value without dimensions hits `OneYearShift` if it lasts 5 to 7 quarters and o
 - Its filing has a sibling for exactly one of its two moved periods, and the value is not tiled.
 - Its filing has a sibling with the same value for one of its two moved periods.
 
-A typo replaces one column of the filing, so the filing has one moved period and lacks the other.
-A program to date, such as a repurchase program, often has both, or its value is tiled. The
-signal reads the candidates of the entity, not the series. The series holds one value per series
+The signal reads the candidates of the entity, not the series. The series holds one value per series
 key from the newest filing, so a sibling of the flagged filing can be missing there.
 
 **Confirmation of `OneYearShift`.** Another value confirms the flagged value if it meets each
 condition:
 
 - It has the same entity, concept, unit, dimensions, and value.
-- It covers a moved period of the flagged value.
+- Its period matches a moved period of the flagged value.
 - It hits no signal.
 - It comes from another filing.
 
