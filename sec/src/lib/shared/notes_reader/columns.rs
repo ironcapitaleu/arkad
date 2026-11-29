@@ -194,28 +194,26 @@ mod tests {
 
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
-    use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, TAG_HEADER, sample_tsv};
+    use crate::tests::fixtures::sample_notes_archive::{
+        NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+    };
 
-    /// Reads the first row of `tag.tsv` of a sample whose `tag.tsv` holds one row.
-    fn first_tag_row() -> (Vec<String>, TableRow) {
+    /// Reads the only row of a sample whose table `table` holds one row with the given fields.
+    fn only_row(
+        table: NotesTable,
+        header: &str,
+        fields: &[(&str, &str)],
+    ) -> (Vec<String>, TableRow) {
         let mut builder = NotesZipBuilder::sample();
-        let content = sample_tsv(
-            TAG_HEADER,
-            &[&[
-                ("tag", "EarningsPerShareBasic"),
-                ("version", "us-gaap/2024"),
-                ("datatype", "perShare"),
-                ("tlabel", "Earnings Per Share, Basic"),
-            ]],
-        );
-        builder.member_mut("tag.tsv").content = content.into_bytes();
+        builder.member_mut(table.member_name()).content =
+            sample_tsv(header, &[fields]).into_bytes();
         let archive = NotesArchive::open(&Bytes::from(builder.build()))
             .expect("Given the sample members, the container checks should always pass");
-        let mut table = archive
-            .table(NotesTable::Tag)
+        let mut rows = archive
+            .table(table)
             .expect("Given the header of the sample, the header check should always pass");
-        let header = table.columns().to_vec();
-        let row = table
+        let header = rows.columns().to_vec();
+        let row = rows
             .next()
             .expect("Given a table of one row, the reader should always return a row")
             .expect("Given a valid sample row, the read should always succeed");
@@ -223,9 +221,61 @@ mod tests {
     }
 
     #[test]
+    fn should_build_the_sub_row_from_the_columns_of_the_header_when_every_column_has_text() {
+        let (header, row) = only_row(
+            NotesTable::Sub,
+            SUB_HEADER,
+            &[
+                ("adsh", "0000320193-24-000006"),
+                ("cik", "320193"),
+                ("name", "APPLE INC"),
+                ("sic", "3571"),
+                ("countryba", "US"),
+                ("fye", "0930"),
+                ("form", "10-Q"),
+                ("period", "20231231"),
+                ("fy", "2024"),
+                ("fp", "Q1"),
+                ("filed", "20240202"),
+                ("accepted", "2024-02-01 18:03:00.0"),
+                ("prevrpt", "0"),
+            ],
+        );
+        let columns = Columns::new(NotesTable::Sub, &header, SUB_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = SubRow {
+            adsh: "0000320193-24-000006".to_owned(),
+            cik: "320193".to_owned(),
+            name: "APPLE INC".to_owned(),
+            sic: "3571".to_owned(),
+            fye: "0930".to_owned(),
+            form: "10-Q".to_owned(),
+            period: "20231231".to_owned(),
+            fy: "2024".to_owned(),
+            fp: "Q1".to_owned(),
+            filed: "20240202".to_owned(),
+            accepted: "2024-02-01 18:03:00.0".to_owned(),
+        };
+
+        let result = sub_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_build_the_tag_row_from_the_columns_of_the_header_when_the_header_holds_more_columns()
     {
-        let (header, row) = first_tag_row();
+        let (header, row) = only_row(
+            NotesTable::Tag,
+            TAG_HEADER,
+            &[
+                ("tag", "EarningsPerShareBasic"),
+                ("version", "us-gaap/2024"),
+                ("datatype", "perShare"),
+                ("tlabel", "Earnings Per Share, Basic"),
+            ],
+        );
         let columns = Columns::new(NotesTable::Tag, &header, TAG_COLUMNS)
             .expect("Given the header of the sample, every column should always exist");
 
