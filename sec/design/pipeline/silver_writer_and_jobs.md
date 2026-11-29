@@ -672,7 +672,8 @@ filing workers and the writer loop of the Notes unit:
 - The function returns the `FilingDayEnd` of the reader, so the caller can compare its inputs with
   the inputs it started the writer with.
 - `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of
-  the unit before the writer starts.
+  the unit before the writer starts
+  ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)).
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.
