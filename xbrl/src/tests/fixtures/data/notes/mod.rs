@@ -6,7 +6,7 @@
 //! compiled in. Every other filing keeps `.tsv.gz` files, which [`parse_notes_fixture_filing`]
 //! reads at run time. [`manifest`](super::manifest) lists the filings and their source.
 //!
-//! A field with a quote is quoted, and a quote inside it is doubled, as in CSV. [`table`] removes
+//! A field with a quote is quoted, and a quote inside it is doubled, as in CSV. `table` removes
 //! the quoting. It splits each line on tabs, and panics if a row has more or fewer fields than the
 //! header, for example after a quoted field that holds a tab.
 
