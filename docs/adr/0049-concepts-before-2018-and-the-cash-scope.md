@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-27 ([STA-541 comment `d7207dfe`](https://linear.app/state-machine/issue/STA-541#comment-d7207dfe), accessed 2026-11-27). [Amendment 1](#amendment-1-the-one-line-total-of-discontinued-operations) of 2026-11-27: accepted by the project owner on 2026-11-27 ([STA-611 comment `55ba1894`](https://linear.app/state-machine/issue/STA-611#comment-55ba1894), accessed 2026-11-27). [Amendment 2](#amendment-2-other-parts-per-part) of 2026-11-28: accepted by the project owner on 2026-11-28 ([STA-610 comment `295563ed`](https://linear.app/state-machine/issue/STA-610#comment-295563ed), accessed 2026-11-28), confirmed with one list for `ExchangeRateEffect` ([STA-610 comment `50ed6d43`](https://linear.app/state-machine/issue/STA-610#comment-50ed6d43), accessed 2026-11-28). Decision 2 superseded by [ADR 0056](0056-revenue-of-banks-utilities-and-producers.md). [Amendment 3](#amendment-3-the-placement-in-the-releases-2014-and-2017) of 2026-11-28: accepted by the project owner on 2026-11-28 ([STA-619 comment `b118ce56`](https://linear.app/state-machine/issue/STA-619#comment-b118ce56), accessed 2026-11-28). [Amendment 4](#amendment-4-the-siblings-of-the-goods-and-services-lines) of 2026-11-29: accepted by the project owner on 2026-11-29 ([STA-626 comment `f1e4c4eb`](https://linear.app/state-machine/issue/STA-626#comment-f1e4c4eb), accessed 2026-11-29). |
+| Status | Accepted by the project owner on 2026-11-27 ([STA-541 comment `d7207dfe`](https://linear.app/state-machine/issue/STA-541#comment-d7207dfe), accessed 2026-11-27). [Amendment 1](#amendment-1-the-one-line-total-of-discontinued-operations) of 2026-11-27: accepted by the project owner on 2026-11-27 ([STA-611 comment `55ba1894`](https://linear.app/state-machine/issue/STA-611#comment-55ba1894), accessed 2026-11-27). [Amendment 2](#amendment-2-other-parts-per-part) of 2026-11-28: accepted by the project owner on 2026-11-28 ([STA-610 comment `295563ed`](https://linear.app/state-machine/issue/STA-610#comment-295563ed), accessed 2026-11-28), confirmed with one list for `ExchangeRateEffect` ([STA-610 comment `50ed6d43`](https://linear.app/state-machine/issue/STA-610#comment-50ed6d43), accessed 2026-11-28). Decision 2 superseded by [ADR 0056](0056-revenue-of-banks-utilities-and-producers.md). [Amendment 3](#amendment-3-the-placement-in-the-releases-2014-and-2017) of 2026-11-28: accepted by the project owner on 2026-11-28 ([STA-619 comment `b118ce56`](https://linear.app/state-machine/issue/STA-619#comment-b118ce56), accessed 2026-11-28). [Amendment 4](#amendment-4-the-siblings-of-the-goods-and-services-lines) of 2026-11-29: accepted by the project owner on 2026-11-29 ([STA-626 comment `f1e4c4eb`](https://linear.app/state-machine/issue/STA-626#comment-f1e4c4eb), accessed 2026-11-29), confirmed with the consequence on a sibling as a subset ([STA-626 comment `701daec9`](https://linear.app/state-machine/issue/STA-626#comment-701daec9), accessed 2026-11-29). |
 | Date | 2026-11-27 |
 | Deciders | The project owner |
 | Ticket | [STA-541](https://linear.app/state-machine/issue/STA-541), accessed 2026-11-27 |
@@ -232,8 +232,8 @@ Open questions 1 and 3 waited for the calculation trees of the releases before 2
 
 ## Amendment 4: The Siblings of the Goods and Services Lines
 
-> **Proposed and accepted by the project owner on 2026-11-29.** It answers open question 2 and widens
-> decision 2 of Amendment 2. It keeps the parts and decisions 1 to 9.
+> **Proposed and accepted by the project owner on 2026-11-29.** It answers open question 2 and
+> widens decision 2 of Amendment 2. It keeps the parts and decisions 1 to 9.
 
 ### Why
 
@@ -294,11 +294,12 @@ value.
 - The own other parts of the goods and services lines hold 63 concepts, against 1 before.
 - A goods line next to a services line still gives no `Revenue` from the part rule. Each blocks
   the other.
-- A filer that reports a goods or services line and a sibling as a subset of that line, such as
-  `SubscriptionRevenue` in a note, gets no `Revenue` from the part rule. 10 fixture 10-Ks report a
-  goods or services line. One, Crown Castle `0001051470-14-000008`, reports
-  `SalesRevenueServicesNet` next to `OperatingLeasesIncomeStatementLeaseRevenue` in 2011, 2012,
-  and 2013. It also reports `Revenues`, so the alias gives the value.
+- A filer that reports a sibling as a subset of a goods or services line gets no `Revenue` from
+  the part rule. An example is `SubscriptionRevenue` in a note. No fixture 10-K shows the case.
+  10 fixture 10-Ks report a goods or services line. One, Crown Castle `0001051470-14-000008`,
+  reports `SalesRevenueServicesNet` next to `OperatingLeasesIncomeStatementLeaseRevenue` in 2011,
+  2012, and 2013. The two lines add up to `SalesRevenueNet`, for example
+  2,503.620 + 518.764 = 3,022.384 million USD in 2013, and the alias gives the value.
 - Not covered: the siblings of `SalesRevenueNet` below `Revenues` in the industry roles of 2011 to
   2013, such as `StatementOfIncomeRealEstateExcludingREITs` and
   `StatementOfIncomeInsuranceBasedRevenue`. They hold `InterestIncomeOperating`,

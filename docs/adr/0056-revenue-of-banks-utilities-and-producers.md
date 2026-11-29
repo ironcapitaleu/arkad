@@ -162,9 +162,9 @@ siblings of the goods and services lines.
 
 1. **The own other parts of the new parts come from the role `StatementOfIncome` of the trees of
    2011 to 2017.** In that role, `FranchiseRevenue` is a sibling of both parts in 2011 and 2012.
-   The trees of 2013 and 2017 miss it. It joins the own other parts of `UtilityRevenue`, `ElectricUtilityRevenue`, and
-   `OilAndGasRevenue`. Each concept below `UtilityRevenue` and `OilAndGasRevenue` in 2011 to 2017
-   is an own other part already. Open question 1 is answered.
+   The trees of 2013 and 2017 miss it. It joins the own other parts of `UtilityRevenue`,
+   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. Each concept below `UtilityRevenue` and
+   `OilAndGasRevenue` in 2011 to 2017 is an own other part already. Open question 1 is answered.
 2. **The goods and services lines and the new parts block each other.** The own other parts of the
    goods and services lines hold the new parts and the concepts below them
    ([ADR 0049](0049-concepts-before-2018-and-the-cash-scope.md), Amendment 4). Open question 2 is
