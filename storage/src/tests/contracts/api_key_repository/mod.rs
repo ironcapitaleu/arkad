@@ -42,6 +42,18 @@ fn active_key(number: u128, account_id: AccountId, created_at_second: i64) -> Ap
     }
 }
 
+/// Names the variant of the error of a write, or returns `None` for a success.
+///
+/// The reason of the error stays out, because each implementor words it.
+fn error_variant(result: &Result<(), WriteError>) -> Option<&'static str> {
+    match result {
+        Ok(()) => None,
+        Err(WriteError::ConflictingWrite { .. }) => Some("ConflictingWrite"),
+        Err(WriteError::FailedIntegrityCheck { .. }) => Some("FailedIntegrityCheck"),
+        Err(WriteError::Backend(_)) => Some("Backend"),
+    }
+}
+
 /// Stores the active keys 1 to [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] of account 1.
 async fn persist_ten_active_keys<R: ApiKeyRepository>(repository: &R) {
     let limit = u128::try_from(MAX_ACTIVE_API_KEYS_PER_ACCOUNT)
@@ -100,13 +112,11 @@ pub(crate) async fn should_fail_the_integrity_check_when_persisting_an_eleventh_
     persist_ten_active_keys(&repository).await;
     let eleventh_key = active_key(11, account(1), 100);
 
-    let result = repository.persist(eleventh_key).await;
+    let expected_result = Some("FailedIntegrityCheck");
 
-    // The reason is left out: each implementor words it.
-    assert!(
-        matches!(result, Err(WriteError::FailedIntegrityCheck { .. })),
-        "Expected FailedIntegrityCheck, got {result:?}"
-    );
+    let result = error_variant(&repository.persist(eleventh_key).await);
+
+    assert_eq!(result, expected_result);
 }
 
 /// A revoked key does not count toward [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`].
@@ -130,6 +140,64 @@ pub(crate) async fn should_persist_a_key_when_a_revoked_key_frees_a_place_of_the
     assert_eq!(result, expected_result);
 }
 
+/// The limit counts the active keys of one account only.
+pub(crate) async fn should_persist_a_key_when_another_account_holds_ten_active_keys<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let key_of_other_account = active_key(11, account(2), 100);
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(key_of_other_account).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A revoked record does not count toward [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`], so `persist` stores
+/// it at the limit.
+pub(crate) async fn should_persist_a_revoked_key_when_the_account_holds_ten_active_keys<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(
+            Timestamp::from_second(250)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
+        ..active_key(11, account(1), 200)
+    };
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(revoked_key).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A conflict wins over the limit: a known digest at the limit gets `ConflictingWrite`.
+pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_digest_at_the_limit<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let same_digest = ApiKeyRecord {
+        digest: digest(1),
+        ..active_key(11, account(1), 200)
+    };
+
+    let expected_result = Some("ConflictingWrite");
+
+    let result = error_variant(&repository.persist(same_digest).await);
+
+    assert_eq!(result, expected_result);
+}
+
 /// `persist` rejects a key whose digest a stored key has.
 pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_digest<
     R: ApiKeyRepository,
@@ -145,13 +213,11 @@ pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_di
         ..active_key(2, account(2), 200)
     };
 
-    let result = repository.persist(same_digest).await;
+    let expected_result = Some("ConflictingWrite");
 
-    // The reason is left out: each implementor words it.
-    assert!(
-        matches!(result, Err(WriteError::ConflictingWrite { .. })),
-        "Expected ConflictingWrite, got {result:?}"
-    );
+    let result = error_variant(&repository.persist(same_digest).await);
+
+    assert_eq!(result, expected_result);
 }
 
 /// A rejected `persist` keeps the stored key of the digest as it was.
@@ -196,13 +262,11 @@ pub(crate) async fn should_return_a_conflicting_write_when_persisting_a_known_ke
         ..active_key(2, account(1), 200)
     };
 
-    let result = repository.persist(same_key_id).await;
+    let expected_result = Some("ConflictingWrite");
 
-    // The reason is left out: each implementor words it.
-    assert!(
-        matches!(result, Err(WriteError::ConflictingWrite { .. })),
-        "Expected ConflictingWrite, got {result:?}"
-    );
+    let result = error_variant(&repository.persist(same_key_id).await);
+
+    assert_eq!(result, expected_result);
 }
 
 /// `list_by_account` returns the active and the revoked keys of one account only, newest first.
@@ -306,21 +370,19 @@ pub(crate) async fn should_keep_the_first_revoked_at_when_revoking_a_revoked_key
 >(
     repository: R,
 ) {
+    let first_revoked_at = Timestamp::from_second(250)
+        .expect("Given a small number of seconds, the timestamp should always be in range");
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(first_revoked_at),
+        ..active_key(1, account(1), 100)
+    };
     repository
-        .persist(active_key(1, account(1), 100))
+        .persist(revoked_key.clone())
         .await
         .expect("Given an empty repository, the persist should always succeed");
     let key_id = ApiKeyId::from_uuid(Uuid::from_u128(1));
-    repository
-        .revoke(&account(1), &key_id)
-        .await
-        .expect("Given a key of the account, the revoke should always succeed");
-    let first_revoke = repository
-        .get(digest(1))
-        .await
-        .expect("Given a repository that holds the key, the read should always succeed");
 
-    let expected_result = first_revoke;
+    let expected_result = Some(revoked_key);
 
     repository
         .revoke(&account(1), &key_id)
@@ -347,13 +409,11 @@ pub(crate) async fn should_fail_the_integrity_check_when_revoking_the_key_of_ano
     let other_account = account(2);
     let key_id = ApiKeyId::from_uuid(Uuid::from_u128(1));
 
-    let result = repository.revoke(&other_account, &key_id).await;
+    let expected_result = Some("FailedIntegrityCheck");
 
-    // The reason is left out: each implementor words it.
-    assert!(
-        matches!(result, Err(WriteError::FailedIntegrityCheck { .. })),
-        "Expected FailedIntegrityCheck, got {result:?}"
-    );
+    let result = error_variant(&repository.revoke(&other_account, &key_id).await);
+
+    assert_eq!(result, expected_result);
 }
 
 /// A rejected `revoke` of another account keeps the key active.
@@ -392,11 +452,9 @@ pub(crate) async fn should_fail_the_integrity_check_when_revoking_an_unknown_key
         .expect("Given an empty repository, the persist should always succeed");
     let unknown_key_id = ApiKeyId::from_uuid(Uuid::from_u128(99));
 
-    let result = repository.revoke(&account(1), &unknown_key_id).await;
+    let expected_result = Some("FailedIntegrityCheck");
 
-    // The reason is left out: each implementor words it.
-    assert!(
-        matches!(result, Err(WriteError::FailedIntegrityCheck { .. })),
-        "Expected FailedIntegrityCheck, got {result:?}"
-    );
+    let result = error_variant(&repository.revoke(&account(1), &unknown_key_id).await);
+
+    assert_eq!(result, expected_result);
 }

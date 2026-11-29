@@ -41,10 +41,10 @@ pub use constants::MAX_ACTIVE_API_KEYS_PER_ACCOUNT;
 /// - [`get`](ReadRepository::get) returns the record with the digest, active or revoked, or
 ///   `Ok(None)` for an unknown digest.
 /// - [`persist`](WriteRepository::persist) stores a new key. It returns
-///   [`WriteError::FailedIntegrityCheck`] if the account already has
-///   [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] active keys. It returns [`WriteError::ConflictingWrite`]
-///   if a stored key has the same digest or the same key ID. On an error, the store changes
-///   nothing.
+///   [`WriteError::ConflictingWrite`] if a stored key has the same digest or the same key ID.
+///   Otherwise, it returns [`WriteError::FailedIntegrityCheck`] if the record is active and the
+///   account already has [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] active keys. The limit holds when
+///   calls for one account run at the same time. On an error, the store changes nothing.
 /// - [`list_by_account`](ApiKeyRepository::list_by_account) and
 ///   [`revoke`](ApiKeyRepository::revoke) work as their docs say.
 ///
@@ -123,6 +123,30 @@ mod tests {
     #[tokio::test]
     async fn should_persist_a_key_when_a_revoked_key_frees_a_place_of_the_ten() {
         contract::should_persist_a_key_when_a_revoked_key_frees_a_place_of_the_ten(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_persist_a_key_when_another_account_holds_ten_active_keys() {
+        contract::should_persist_a_key_when_another_account_holds_ten_active_keys(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_persist_a_revoked_key_when_the_account_holds_ten_active_keys() {
+        contract::should_persist_a_revoked_key_when_the_account_holds_ten_active_keys(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_return_a_conflicting_write_when_persisting_a_known_digest_at_the_limit() {
+        contract::should_return_a_conflicting_write_when_persisting_a_known_digest_at_the_limit(
             FakeApiKeyRepository::default(),
         )
         .await;

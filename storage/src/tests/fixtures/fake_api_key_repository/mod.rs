@@ -17,8 +17,9 @@ use crate::traits::repository::{ReadRepository, WriteRepository};
 
 /// An in-memory [`ApiKeyRepository`] that keeps every key it stores, active and revoked.
 ///
-/// It follows the contract of the trait, so a test of the access middleware or of a key endpoint
-/// gets the same answers as from the Postgres adapter.
+/// It follows the contract of the trait and passes the checks in
+/// [`tests::contracts::api_key_repository`](crate::tests::contracts::api_key_repository). A
+/// `Mutex` makes each call atomic, so the limit holds for calls at the same time.
 #[derive(Debug, Default)]
 pub struct FakeApiKeyRepository {
     records: Mutex<Vec<ApiKeyRecord>>,
@@ -52,16 +53,6 @@ impl WriteRepository for FakeApiKeyRepository {
 
     async fn persist(&self, record: ApiKeyRecord) -> Result<(), WriteError> {
         let mut records = self.records();
-        let active_keys = records
-            .iter()
-            .filter(|stored| stored.account_id == record.account_id && stored.is_active())
-            .count();
-        if active_keys >= MAX_ACTIVE_API_KEYS_PER_ACCOUNT {
-            return Err(WriteError::failed_integrity_check(format!(
-                "Account '{}' already has {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys",
-                record.account_id
-            )));
-        }
         if records
             .iter()
             .any(|stored| stored.digest == record.digest || stored.key_id == record.key_id)
@@ -69,6 +60,16 @@ impl WriteRepository for FakeApiKeyRepository {
             return Err(WriteError::conflicting_write(format!(
                 "API key '{}' has the digest or the key ID of a stored key",
                 record.key_id
+            )));
+        }
+        let active_keys = records
+            .iter()
+            .filter(|stored| stored.account_id == record.account_id && stored.is_active())
+            .count();
+        if record.is_active() && active_keys >= MAX_ACTIVE_API_KEYS_PER_ACCOUNT {
+            return Err(WriteError::failed_integrity_check(format!(
+                "Account '{}' already has {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys",
+                record.account_id
             )));
         }
         records.push(record);
