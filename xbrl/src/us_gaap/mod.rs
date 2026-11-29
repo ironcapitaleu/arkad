@@ -1191,6 +1191,7 @@ mod tests {
             concept("us-gaap", "ExplorationAndProductionRevenue"),
             concept("us-gaap", "FinancialServicesRevenue"),
             concept("us-gaap", "FractionationRevenue"),
+            concept("us-gaap", "FranchiseRevenue"),
             concept("us-gaap", "FranchisorRevenue"),
             concept("us-gaap", "GasDomesticRegulatedRevenue"),
             concept(
@@ -1394,6 +1395,61 @@ mod tests {
         let facts = vec![
             fact(&filing, "UtilityRevenue", "2400000000"),
             fact(&filing, "ExplorationAndProductionRevenue", "40000000"),
+        ];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_revenue_when_the_filing_reports_goods_revenue_next_to_other_sales_revenue() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000000001-14-000001", date(2014, 2, 27));
+        let facts = vec![
+            fact(&filing, "SalesRevenueGoodsNet", "6000000000"),
+            fact(&filing, "OtherSalesRevenueNet", "400000000"),
+        ];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_revenue_when_the_filing_reports_services_revenue_next_to_utility_revenue() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000000001-14-000001", date(2014, 2, 27));
+        let facts = vec![
+            fact(&filing, "SalesRevenueServicesNet", "300000000"),
+            fact(&filing, "UtilityRevenue", "2400000000"),
+        ];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_revenue_when_the_filing_reports_oil_and_gas_revenue_next_to_franchise_revenue()
+     {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000000001-12-000001", date(2012, 2, 27));
+        let facts = vec![
+            fact(&filing, "OilAndGasRevenue", "2400000000"),
+            fact(&filing, "FranchiseRevenue", "40000000"),
         ];
 
         let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
@@ -1688,11 +1744,151 @@ mod tests {
                 own_other_parts: vec![
                     (
                         concept("us-gaap", "SalesRevenueGoodsNet"),
-                        vec![concept("us-gaap", "SalesRevenueServicesNet")],
+                        vec![
+                            concept("us-gaap", "OilAndGasRevenue"),
+                            concept("us-gaap", "UtilityRevenue"),
+                            concept("us-gaap", "BinderSalesRevenue"),
+                            concept("us-gaap", "BrokeredNaturalGasMarginRevenue"),
+                            concept("us-gaap", "ExplorationAndProductionRevenue"),
+                            concept("us-gaap", "FractionationRevenue"),
+                            concept(
+                                "us-gaap",
+                                "GasGatheringTransportationMarketingAndProcessingRevenue",
+                            ),
+                            concept("us-gaap", "MarineServicesRevenue"),
+                            concept("us-gaap", "NaturalGasMidstreamRevenue"),
+                            concept("us-gaap", "NaturalGasProductionRevenue"),
+                            concept("us-gaap", "NaturalGasStorageRevenue"),
+                            concept("us-gaap", "OilAndCondensateRevenue"),
+                            concept("us-gaap", "OilAndGasSalesRevenue"),
+                            concept("us-gaap", "OtherAlternativeEnergySalesRevenue"),
+                            concept("us-gaap", "PropaneRevenue"),
+                            concept("us-gaap", "RefiningAndMarketingRevenue"),
+                            concept("us-gaap", "RevenueFromPurchasedOilAndGas"),
+                            concept("us-gaap", "SyntheticFuelSalesRevenue"),
+                            concept("us-gaap", "CompetitiveEnergyRevenue"),
+                            concept("us-gaap", "ElectricBundledRevenue"),
+                            concept("us-gaap", "ElectricDomesticRegulatedRevenue"),
+                            concept("us-gaap", "ElectricUtilityRevenue"),
+                            concept("us-gaap", "ElectricWorldwideUnregulatedRevenue"),
+                            concept("us-gaap", "ElectricalDistributionRevenue"),
+                            concept("us-gaap", "ElectricalGenerationRevenue"),
+                            concept("us-gaap", "ElectricalTransmissionAndDistributionRevenue"),
+                            concept("us-gaap", "ElectricalTransmissionRevenue"),
+                            concept("us-gaap", "GasDomesticRegulatedRevenue"),
+                            concept("us-gaap", "AdmissionsRevenue"),
+                            concept("us-gaap", "AdvertisingRevenue"),
+                            concept("us-gaap", "CargoAndFreightRevenue"),
+                            concept("us-gaap", "ClearingFeesRevenue"),
+                            concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchiseRevenue"),
+                            concept("us-gaap", "FranchisorRevenue"),
+                            concept("us-gaap", "HealthCareOrganizationRevenue"),
+                            concept("us-gaap", "LicensesRevenue"),
+                            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+                            concept("us-gaap", "OperatingLeasesIncomeStatementLeaseRevenue"),
+                            concept("us-gaap", "OtherSalesRevenueNet"),
+                            concept("us-gaap", "PassengerRevenue"),
+                            concept("us-gaap", "RealEstateRevenueNet"),
+                            concept("us-gaap", "RecyclingRevenue"),
+                            concept("us-gaap", "ReimbursementRevenue"),
+                            concept(
+                                "us-gaap",
+                                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+                            ),
+                            concept("us-gaap", "RevenueFromGrants"),
+                            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+                            concept("us-gaap", "RevenueMineralSales"),
+                            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+                            concept("us-gaap", "RevenueSteamProductsAndServices"),
+                            concept("us-gaap", "RoyaltyRevenue"),
+                            concept("us-gaap", "SalesOfOilAndGasProspects"),
+                            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
+                            concept("us-gaap", "SalesRevenueGoodsNet"),
+                            concept("us-gaap", "SalesRevenueServicesNet"),
+                            concept("us-gaap", "SecondaryProcessingRevenue"),
+                            concept("us-gaap", "SubscriptionRevenue"),
+                            concept("us-gaap", "TimberRevenue"),
+                            concept("us-gaap", "VehicleTollRevenue"),
+                            concept("us-gaap", "FinancialServicesRevenue"),
+                            concept("us-gaap", "InvestmentBankingRevenue"),
+                            concept("us-gaap", "MarketDataRevenue"),
+                            concept("us-gaap", "UnderwritingIncomeLoss"),
+                        ],
                     ),
                     (
                         concept("us-gaap", "SalesRevenueServicesNet"),
-                        vec![concept("us-gaap", "SalesRevenueGoodsNet")],
+                        vec![
+                            concept("us-gaap", "OilAndGasRevenue"),
+                            concept("us-gaap", "UtilityRevenue"),
+                            concept("us-gaap", "BinderSalesRevenue"),
+                            concept("us-gaap", "BrokeredNaturalGasMarginRevenue"),
+                            concept("us-gaap", "ExplorationAndProductionRevenue"),
+                            concept("us-gaap", "FractionationRevenue"),
+                            concept(
+                                "us-gaap",
+                                "GasGatheringTransportationMarketingAndProcessingRevenue",
+                            ),
+                            concept("us-gaap", "MarineServicesRevenue"),
+                            concept("us-gaap", "NaturalGasMidstreamRevenue"),
+                            concept("us-gaap", "NaturalGasProductionRevenue"),
+                            concept("us-gaap", "NaturalGasStorageRevenue"),
+                            concept("us-gaap", "OilAndCondensateRevenue"),
+                            concept("us-gaap", "OilAndGasSalesRevenue"),
+                            concept("us-gaap", "OtherAlternativeEnergySalesRevenue"),
+                            concept("us-gaap", "PropaneRevenue"),
+                            concept("us-gaap", "RefiningAndMarketingRevenue"),
+                            concept("us-gaap", "RevenueFromPurchasedOilAndGas"),
+                            concept("us-gaap", "SyntheticFuelSalesRevenue"),
+                            concept("us-gaap", "CompetitiveEnergyRevenue"),
+                            concept("us-gaap", "ElectricBundledRevenue"),
+                            concept("us-gaap", "ElectricDomesticRegulatedRevenue"),
+                            concept("us-gaap", "ElectricUtilityRevenue"),
+                            concept("us-gaap", "ElectricWorldwideUnregulatedRevenue"),
+                            concept("us-gaap", "ElectricalDistributionRevenue"),
+                            concept("us-gaap", "ElectricalGenerationRevenue"),
+                            concept("us-gaap", "ElectricalTransmissionAndDistributionRevenue"),
+                            concept("us-gaap", "ElectricalTransmissionRevenue"),
+                            concept("us-gaap", "GasDomesticRegulatedRevenue"),
+                            concept("us-gaap", "AdmissionsRevenue"),
+                            concept("us-gaap", "AdvertisingRevenue"),
+                            concept("us-gaap", "CargoAndFreightRevenue"),
+                            concept("us-gaap", "ClearingFeesRevenue"),
+                            concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchiseRevenue"),
+                            concept("us-gaap", "FranchisorRevenue"),
+                            concept("us-gaap", "HealthCareOrganizationRevenue"),
+                            concept("us-gaap", "LicensesRevenue"),
+                            concept("us-gaap", "MembershipDuesRevenueOnGoing"),
+                            concept("us-gaap", "OperatingLeasesIncomeStatementLeaseRevenue"),
+                            concept("us-gaap", "OtherSalesRevenueNet"),
+                            concept("us-gaap", "PassengerRevenue"),
+                            concept("us-gaap", "RealEstateRevenueNet"),
+                            concept("us-gaap", "RecyclingRevenue"),
+                            concept("us-gaap", "ReimbursementRevenue"),
+                            concept(
+                                "us-gaap",
+                                "RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
+                            ),
+                            concept("us-gaap", "RevenueFromGrants"),
+                            concept("us-gaap", "RevenueFromLeasedAndOwnedHotels"),
+                            concept("us-gaap", "RevenueMineralSales"),
+                            concept("us-gaap", "RevenueOtherManufacturedProducts"),
+                            concept("us-gaap", "RevenueSteamProductsAndServices"),
+                            concept("us-gaap", "RoyaltyRevenue"),
+                            concept("us-gaap", "SalesOfOilAndGasProspects"),
+                            concept("us-gaap", "SalesRevenueFromEnergyCommoditiesAndServices"),
+                            concept("us-gaap", "SalesRevenueGoodsNet"),
+                            concept("us-gaap", "SalesRevenueServicesNet"),
+                            concept("us-gaap", "SecondaryProcessingRevenue"),
+                            concept("us-gaap", "SubscriptionRevenue"),
+                            concept("us-gaap", "TimberRevenue"),
+                            concept("us-gaap", "VehicleTollRevenue"),
+                            concept("us-gaap", "FinancialServicesRevenue"),
+                            concept("us-gaap", "InvestmentBankingRevenue"),
+                            concept("us-gaap", "MarketDataRevenue"),
+                            concept("us-gaap", "UnderwritingIncomeLoss"),
+                        ],
                     ),
                     (
                         concept("us-gaap", "UtilityRevenue"),
@@ -1722,6 +1918,7 @@ mod tests {
                             concept("us-gaap", "CargoAndFreightRevenue"),
                             concept("us-gaap", "ClearingFeesRevenue"),
                             concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchiseRevenue"),
                             concept("us-gaap", "FranchisorRevenue"),
                             concept("us-gaap", "HealthCareOrganizationRevenue"),
                             concept("us-gaap", "LicensesRevenue"),
@@ -1785,6 +1982,7 @@ mod tests {
                             concept("us-gaap", "CargoAndFreightRevenue"),
                             concept("us-gaap", "ClearingFeesRevenue"),
                             concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchiseRevenue"),
                             concept("us-gaap", "FranchisorRevenue"),
                             concept("us-gaap", "HealthCareOrganizationRevenue"),
                             concept("us-gaap", "LicensesRevenue"),
@@ -1838,6 +2036,7 @@ mod tests {
                             concept("us-gaap", "CargoAndFreightRevenue"),
                             concept("us-gaap", "ClearingFeesRevenue"),
                             concept("us-gaap", "ConstructionMaterialsRevenue"),
+                            concept("us-gaap", "FranchiseRevenue"),
                             concept("us-gaap", "FranchisorRevenue"),
                             concept("us-gaap", "HealthCareOrganizationRevenue"),
                             concept("us-gaap", "LicensesRevenue"),

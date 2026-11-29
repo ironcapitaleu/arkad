@@ -18,6 +18,7 @@ use crate::implementations::repository::filesystem::error::{
     FailedFilesystemOperation, FailedFilesystemOperationReason, FilesystemOperation,
 };
 use crate::implementations::repository::filesystem::implementations::constants::METADATA_SUFFIX;
+use crate::implementations::repository::filesystem::implementations::temporary_file::is_temporary_file_name;
 use crate::implementations::repository::filesystem::shared::document_key::{
     DocumentKey, NON_PORTABLE_CHARACTERS,
 };
@@ -39,7 +40,8 @@ pub enum KeyFiles {
     /// A key comes from a file whose name ends in [`METADATA_SUFFIX`]. The walk skips a document
     /// without metadata and a hidden `.tmp` file of a write.
     MetadataFiles,
-    /// Each regular file is a key. The file is also the document of the key.
+    /// Each regular file is a key, except a hidden `.tmp` file of a write. The file is also the
+    /// document of the key.
     EveryFile,
 }
 
@@ -318,6 +320,7 @@ fn sorted_names(
     let keys = files.iter().filter_map(|file| {
         let name = match key_files {
             KeyFiles::MetadataFiles => file.strip_suffix(METADATA_SUFFIX)?,
+            KeyFiles::EveryFile if is_temporary_file_name(file) => return None,
             KeyFiles::EveryFile => file,
         };
         let holds_a_key = !name.is_empty() && !DIRECTORY_REFERENCES.contains(&name);
@@ -424,6 +427,19 @@ mod tests {
             DocumentKey::new(path)
                 .expect("Given a valid hardcoded relative path, the key should always build"),
         )
+    }
+
+    #[tokio::test]
+    async fn should_skip_a_temporary_file_when_the_rule_is_every_file() {
+        let root = temporary_root();
+        create_files(root.path(), &["sec/.a.parquet.4242.0.tmp", "sec/b.parquet"]);
+        let prefix = KeyPrefix::root();
+
+        let expected_result = vec![Ok(walked("sec/b.parquet", true))];
+
+        let result = collect(walk_keys(root.path(), &prefix, KeyFiles::EveryFile)).await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]

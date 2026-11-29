@@ -854,7 +854,7 @@ The changes are to comments and to the new lists.
 
 | List | Verdict |
 | ---- | ------- |
-| `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts, each an own other part of the other ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 2). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
+| `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts. Their siblings are their own other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendments 2 and 4). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
 | `OperatingIncome`, `Assets`, `Liabilities` | stays |
 | `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1) |
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
@@ -914,11 +914,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
   the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
   is right only if the `Revenues` of the year is net revenue.
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
-  `ElectricUtilityRevenue`, `OilAndGasRevenue`. A filer that reports a goods or services line next
-  to a new part gets the goods or services line, because the new parts are not own other parts of
-  the goods and services lines.
+  `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
-  each concept between it and `Revenues`, in the trees of 2013 and 2017. Of the siblings of
+  each concept between it and `Revenues`, in the role `StatementOfIncome` of the trees of 2011 to
+  2017. `FranchiseRevenue` is a sibling in 2011 and 2012 only. Of the siblings of
   `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue` exists. It is an own other part of
   `ElectricUtilityRevenue`. Left out, because filers also report them outside revenue or as a
   subset of revenue: `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
@@ -928,6 +927,11 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `OilAndGasRevenue` for the two utility parts, and the 10 concepts below `UtilityRevenue` for
   `OilAndGasRevenue` ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md),
   Amendment 1). So a utility line next to an oil and gas line gives no `Revenue`.
+- `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` share one list of own other parts: their
+  siblings, the siblings of `SalesRevenueNet`, and the concepts below `UtilityRevenue` and
+  `OilAndGasRevenue` ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md),
+  Amendment 4). So a goods or services line next to a new part, or next to a third line such as
+  `OtherSalesRevenueNet`, gives no `Revenue`.
 - `ExplorationAndProductionRevenue` is no part. It sits below `OilAndGasRevenue`.
 - **Known gap.** A filer that reports a sibling for the year only, and a new part for each
   quarter, gets the part as the `Revenue` of each quarter, with no finding. APA 2013 reports
@@ -1906,9 +1910,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     concepts below the two parts do not count, because filers report them in the notes next to
     the part.
   - A part can have its own other parts, which block that part only. A definition names them
-    with `with_own_other_parts`. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` are each an
-    own other part of the other, so neither blocks the contract revenue parts of `Revenue`
-    ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 2).
+    with `with_own_other_parts`. The siblings of `SalesRevenueGoodsNet` and
+    `SalesRevenueServicesNet` are their own other parts, so neither blocks the contract revenue
+    parts of `Revenue` ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md),
+    Amendments 2 and 4).
   - For example, `StockholdersEquity` stands for `Equity` only if the filing reports no
     `MinorityInterest`. `Cash` stands for `CashAndEquivalents` only if the filing reports no cash
     equivalents.
@@ -2479,9 +2484,16 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   the check steps forward up to the latest period of report. The step is 3 months if the last annual
   report is a `10-K` or `10-KT` and the entity filed any quarterly report, otherwise 12 months.
   Before the first fiscal year end, only the quarterly reports give expected ends. The period of
-  report of a quarterly report replaces an expected end within 7 days of it, or adds one. The fiscal
-  period that the report names replaces the computed one. So a filing that never came still leaves
-  an expected period.
+  report of a quarterly report replaces an expected end within 7 days of it. The fiscal period
+  that the report names replaces the computed one. So a filing that never came still leaves an
+  expected period. Without an end within 7 days, a report with the fiscal period `Q1`, `Q2`, or
+  `Q3` replaces the computed end of that fiscal period, as "Fiscal period of a quarterly report"
+  in "Missing Report Check" says. So a filer with 12, 12, 12, and 16-week quarters gets no gap at
+  a computed end that its report misses by more than 7 days
+  ([ADR 0067](../docs/adr/0067-missing-report-finding.md)). If no such end is free, the report adds
+  an end of its own. The reports with an end within 7 days go first, then the others in the order
+  of their periods of report. The search uses the expected fiscal year ends, so a fiscal year
+  without an annual report still bounds it.
 - **Length.** `Finding::Gap` names the length of the expected period in `quarters`, as in the
   value key. A Q4 value and a fiscal year value share `period_end`, so the length is part of the
   key.
@@ -2515,7 +2527,8 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
 ### Missing Report Check
 
 > **Status:** decided in [ADR 0067](../docs/adr/0067-missing-report-finding.md).
-> `check_chronology` applies none of the rules of this section.
+> `check_chronology` applies the rule "Fiscal period of a quarterly report" and none of the other
+> rules of this section.
 
 The gap check reads values, so a later report that repeats a year as a comparative hides a missing
 report. The missing report check reads the filings. It runs in `check_chronology` on the expected
@@ -2627,10 +2640,10 @@ both directions count. If several filings confirm, the finding names the newest,
 
 #### Measurement
 
-The thresholds come from a measurement over 23 Notes files, `2023q1` to `2025q3` and `2025_10`
+The thresholds come from a measurement over 24 Notes files, `2023q1` to `2025q3` and `2025_10`
 to `2026_10`. It counts rows of copy rank 0 in filings of 2023-10-01 to 2026-10-30, so every hit
 has 9 months of earlier filings that can confirm it. The window holds 305,793 filings of 10,211
-entities. The first filing of an entity comes from the SEC submissions JSON. A confirmation uses
+entities. A confirmation uses
 the rule above on the as-is rows of every concept, not only standard concepts.
 
 | Signal candidate | Rows | Filings | Entities | Confirmed |
@@ -2639,8 +2652,6 @@ the rule above on the as-is rows of every concept, not only standard concepts.
 | End more than 100 years after the period of report | 28 | 10 | 7 | 21 (11 by a later filing, 18 by an earlier one, 8 by both) |
 | End 10 to 100 years after the period of report | 365 | 203 | 61 | 15 |
 | End 10 to 100 years before the period of report | 42,681 | 10,977 | 2,316 | 2,157 |
-| Start before the first filing of the entity | 1,411,980 | 13,838 | 2,949 | not counted |
-| Start more than 3 years before the first filing | 13,797 | 2,253 | 610 | 45 |
 
 - **Before 1900.** Every hit is a typo, such as `0205` for `2025`, except 7 rows of one filer that
   tag the area of a property on 1870-12-31.
@@ -2649,13 +2660,14 @@ the rule above on the as-is rows of every concept, not only standard concepts.
   ahead are mostly real, such as debt terms, carbon prices, and health cost trend rates. Their 15
   confirmations are equal values by chance, such as a gas price of 3.0. So the limit is 100 years.
   No end in this window lies more than 100 years back and after 1899.
-- **Start before the first filing.** The check leaves this signal out. 1,068,973 of the rows
-  belong to 1,184 new registrants whose first filing is from 2023 or later, such as the fixture
-  filer FedEx Freight with 493 rows. With 3 years for comparatives, 13,797 rows stay, and only
-  0.3% of them are confirmed. The rest are values since inception and the history of the
-  operating company after a SPAC merger or a reverse merger. The signal needs its own design.
 - **Comparatives.** Of the 25 confirmed hits of the first two signals, 15 are comparatives whose
   original came first, and 10 are new values that a later comparative repeats.
+
+#### Start Before the First Filing
+
+The check has no signal for a period that starts before the first filing of the entity
+([ADR 0069](../docs/adr/0069-no-signal-for-a-start-before-the-first-filing.md)). A typo of a few
+years in the start year gets no finding. The ADR holds the measurement of each bound.
 
 #### Cases Next to the Signals
 
