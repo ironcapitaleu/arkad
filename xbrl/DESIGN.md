@@ -2518,8 +2518,8 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
 > `check_chronology` applies none of the rules of this section.
 
 The gap check reads values, so a later report that repeats a year as a comparative hides a missing
-report. The missing report check reads the filings. It runs in `check_chronology` on the calendar
-of the gap check, the expected ends of "Gap Check". It reports findings and never fails.
+report. The missing report check reads the filings. It runs in `check_chronology` on the expected
+ends of "Gap Check". It reports findings and never fails.
 
 ```text
 Finding::MissingReport {
@@ -2542,12 +2542,12 @@ Finding::MissingReport {
   | `10-Q` | The end of `Q1`, `Q2`, or `Q3`. Never a fiscal year end |
 
 - **Fiscal period of a quarterly report.** A quarterly report with the fiscal period `Q1`, `Q2`, or
-  `Q3` and no expected end within 7 days takes the computed end of that fiscal period, if no other
-  quarterly report took it. The computed end must lie after the previous fiscal year end of the
-  calendar and no later than the next one. Without a next fiscal year end, the latest period of
-  report is the limit. The report then covers the end, and
-  the gap check reads the period of report as the end. A quarterly report with no fiscal period
-  adds an end of its own, as "Expected ends" in "Gap Check" says.
+  `Q3` and no expected end within 7 days takes the computed end of that fiscal period. The computed
+  end must lie after the previous fiscal year end of the calendar and no later than the next one.
+  Without a next fiscal year end, the latest period of report is the limit. The report then covers
+  the end, and the gap check reads the period of report as the end. If another quarterly report
+  already covers that computed end, or the report has no fiscal period, the report adds an end of
+  its own, as "Expected ends" in "Gap Check" says.
 - **Finding.** Each expected end that no report covers gives one `MissingReport`. `fiscal_period`
   is `FY` at a fiscal year end, else the fiscal period of the end.
 - **Range.** The calendar ends at the latest period of report. Before the first fiscal year end, it

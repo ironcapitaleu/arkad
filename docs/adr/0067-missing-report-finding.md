@@ -74,8 +74,8 @@ ends.
 **Decision.** In decision 4, the fiscal year comes from the calendar, not from
 `Filing::fiscal_year`:
 
-- The computed end lies after the fiscal year end of the calendar before the period of report, and
-  no later than the next fiscal year end of the calendar.
+- The computed end lies after the fiscal year end of the calendar before the period of report. It
+  lies no later than the next fiscal year end of the calendar.
 - If no next fiscal year end exists, the latest period of report is the limit.
 - A computed end that another quarterly report already covers is not free. The report takes no
   end then, and adds an end of its own.
@@ -141,13 +141,13 @@ period, so a reader tells an annual report from a quarterly report without the l
 
 - Supermicro gets a `MissingReport` for 2018-06-30 `FY` from its 10-Ks of fiscal years 2017 and
   2019 in the fixture set, and from the full set of its filings. The gap check still reports no
-  gap for that year. The fixture set holds only four 10-Ks of Supermicro, so all four together
-  give a finding for each fiscal year between them that has no 10-K in the set.
+  gap for that year. The fixture set holds four 10-Ks of Supermicro. All four together give a
+  finding for each fiscal year between them without a 10-K.
 - A missing report and a missing value of the same period give a `MissingReport` and a `Gap` for
   each concept. The two findings have different kinds, so they do not merge.
 - The calendar ends at the latest period of report. Before the first fiscal year end, it holds only
   the periods of report of quarterly reports. So a report due before the first report or after
-  the latest report gives no finding. An IPO, a delisting, and a report not yet due give no finding.
+  the latest report gives no finding. An IPO and a delisting give no finding.
 - A report due after the latest period of report gives no finding until a later report arrives.
   If a filer files its `Q1` 10-Q before its 10-K, the 10-K gives a finding until it arrives.
 - A report that EDGAR holds but that silver lacks gives a finding too. The check reads the filings
