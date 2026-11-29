@@ -88,7 +88,7 @@ pub struct FilingDayStores<D, I, S> {
 /// # Panics
 ///
 /// Panics if the reader thread or a filing worker panics, or if a restart message reaches the
-/// writer. Only the Notes reader sends one, so it never does.
+/// writer. The filing day path has no sender of restart messages, so this does not occur.
 pub async fn write_filing_day<D, I, S, W>(
     date: Date,
     stores: FilingDayStores<D, I, S>,
@@ -409,6 +409,7 @@ mod tests {
             ParsedForm::new(Form::TenQ, false),
             DAY,
         );
+        // Replaces the daily index of `store_day` with a row of the CIK 1048911 and a row of Apple.
         let index = "Form Type   Company Name\n---\n\
             10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-068300.txt\n\
             10-Q             APPLE INC                 320193      20261029    edgar/data/320193/0000320193-26-000106.txt\n";
