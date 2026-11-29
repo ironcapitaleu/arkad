@@ -121,9 +121,9 @@ package.
 The filesystem backend writes and syncs each file to a hidden temporary file in the directory of
 its key, then links the temporary file to the key. The link fails if a file exists at the key. So a
 key shows a file only with all its bytes, and a second write of the key returns `ConflictingWrite`.
-A listing skips the temporary files. A write that stops leaves its temporary file, and the cleanup
-of unread files removes it ([Rules of a Write](silver_layer.md#rules-of-a-write)). Tests and local
-runs use this backend.
+A listing skips the temporary files. A write that stops leaves its temporary file. The cleanup of
+unread files ([Rules of a Write](silver_layer.md#rules-of-a-write)) must remove it with its own
+walk, see [Open Points](#open-points). Tests and local runs use this backend.
 
 ### `ArrowRow` and `DigestRow`
 

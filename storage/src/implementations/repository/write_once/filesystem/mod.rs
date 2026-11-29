@@ -347,6 +347,8 @@ fn read_error(error: FailedFilesystemOperation) -> ReadError {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
@@ -691,22 +693,26 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn should_show_all_bytes_of_the_blob_when_a_reader_first_sees_the_key() {
         let root = temporary_root();
         let store = WriteOnceFilesystemRepository::new(root.path());
         let record = Blob::new(key("notes/part-0.parquet"), vec![0_u8; LARGE_BLOB_SIZE]);
         let path = root.path().join("notes/part-0.parquet");
+        let deadline = Instant::now() + Duration::from_secs(30);
         let reader = std::thread::spawn(move || {
             loop {
                 if let Ok(metadata) = std::fs::metadata(&path) {
-                    return metadata.len();
+                    return Some(metadata.len());
+                }
+                if Instant::now() > deadline {
+                    return None;
                 }
                 std::thread::yield_now();
             }
         });
 
-        let expected_result = 67_108_864;
+        let expected_result = Some(67_108_864);
 
         store
             .persist(record)
