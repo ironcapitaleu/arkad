@@ -10,12 +10,18 @@ use xbrl::core::invalid_value::InvalidValue;
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StoredSubmissionsError {
-    /// The document is not a JSON object or array, or its `sic` field is neither a string nor
-    /// `null`.
+    /// The document is not a JSON object or array.
     #[error("[InvalidSubmissionsJson] Failed to parse the submissions JSON, Reason: '{reason}'")]
     InvalidSubmissionsJson {
         /// The message of the JSON parser.
         reason: String,
+    },
+
+    /// The `sic` field holds a JSON value that is neither a string nor `null`.
+    #[error("[UnexpectedSicType] The field 'sic' holds {value}, not a string")]
+    UnexpectedSicType {
+        /// The JSON text of the value.
+        value: String,
     },
 
     /// The `sic` field breaks a rule of an industry code.
@@ -35,6 +41,19 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_stored_submissions_error() {
         implements_auto_traits::<StoredSubmissionsError>();
+    }
+
+    #[test]
+    fn should_display_the_value_when_the_sic_is_not_a_string() {
+        let error = StoredSubmissionsError::UnexpectedSicType {
+            value: "6331".to_owned(),
+        };
+
+        let expected_result = "[UnexpectedSicType] The field 'sic' holds 6331, not a string";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
