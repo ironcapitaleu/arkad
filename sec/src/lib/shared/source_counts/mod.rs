@@ -104,6 +104,16 @@ impl SourceCounts {
         Self { rows_in, dropped }
     }
 
+    /// Creates the counts of source rows that a reader dropped before any parse: each row counts
+    /// as a source row, and as a dropped row under its reason.
+    #[must_use]
+    pub fn dropped_before_parse(dropped: BTreeMap<DropReason, u64>) -> Self {
+        let dropped: BTreeMap<DropReason, u64> =
+            dropped.into_iter().filter(|&(_, rows)| rows > 0).collect();
+        let rows_in = dropped.values().sum();
+        Self { rows_in, dropped }
+    }
+
     /// Returns the source rows of the filing.
     #[must_use]
     pub const fn rows_in(&self) -> u64 {
@@ -275,6 +285,25 @@ mod tests {
         let expected_result = "DuplicateRow";
 
         let result = reason.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_each_dropped_row_as_a_source_row_when_a_reader_dropped_it() {
+        let dropped = BTreeMap::from([
+            (DropReason::FormNotSelected, 3),
+            (DropReason::NoSubRow, 2),
+            (DropReason::UnmappedRow, 0),
+        ]);
+
+        let expected_result = (
+            5,
+            BTreeMap::from([(DropReason::FormNotSelected, 3), (DropReason::NoSubRow, 2)]),
+        );
+
+        let counts = SourceCounts::dropped_before_parse(dropped);
+        let result = (counts.rows_in(), counts.dropped().clone());
 
         assert_eq!(result, expected_result);
     }

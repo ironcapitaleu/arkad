@@ -3,7 +3,7 @@
 //! Provides [`Columns`], the position of each column a row type of `xbrl` needs in the header of its
 //! table, and one function per table that builds the row type from a [`TableRow`].
 
-use xbrl::adapter::edgar::notes::row::{DimRow, SubRow, TagRow};
+use xbrl::adapter::edgar::notes::row::{DimRow, NumRow, SubRow, TagRow, TxtRow};
 
 use super::notes_reader_error::NotesReaderError;
 use crate::shared::notes_archive::{NotesTable, TableRow};
@@ -11,6 +11,18 @@ use crate::shared::notes_archive::{NotesTable, TableRow};
 /// The columns of `sub.tsv` that [`sub_row`] reads, in the order of its fields.
 pub(super) const SUB_COLUMNS: [&str; 11] = [
     "adsh", "cik", "name", "sic", "fye", "form", "period", "fy", "fp", "filed", "accepted",
+];
+
+/// The columns of `num.tsv` that [`num_row`] reads, in the order of its fields.
+pub(super) const NUM_COLUMNS: [&str; 14] = [
+    "adsh", "tag", "version", "ddate", "qtrs", "uom", "dimh", "iprx", "value", "footnote", "coreg",
+    "durp", "datp", "dcml",
+];
+
+/// The columns of `txt.tsv` that [`txt_row`] reads, in the order of its fields.
+pub(super) const TXT_COLUMNS: [&str; 13] = [
+    "adsh", "tag", "version", "ddate", "qtrs", "dimh", "iprx", "value", "srclen", "footnote",
+    "coreg", "durp", "datp",
 ];
 
 /// The columns of `dim.tsv` that [`dim_row`] reads, as the header names them.
@@ -85,6 +97,76 @@ pub(super) fn sub_row(columns: &Columns<11>, row: &TableRow) -> SubRow {
     }
 }
 
+/// Builds the `adsh` and the [`NumRow`] of one row of `num.tsv`.
+pub(super) fn num_row(columns: &Columns<14>, row: &TableRow) -> (String, NumRow) {
+    let [
+        adsh,
+        tag,
+        version,
+        ddate,
+        qtrs,
+        uom,
+        dimh,
+        iprx,
+        value,
+        footnote,
+        coreg,
+        durp,
+        datp,
+        dcml,
+    ] = columns.fields(row);
+    let num = NumRow {
+        tag,
+        version,
+        ddate,
+        qtrs,
+        uom,
+        dimh,
+        iprx,
+        value,
+        footnote,
+        coreg,
+        durp,
+        datp,
+        dcml,
+    };
+    (adsh, num)
+}
+
+/// Builds the `adsh` and the [`TxtRow`] of one row of `txt.tsv`.
+pub(super) fn txt_row(columns: &Columns<13>, row: &TableRow) -> (String, TxtRow) {
+    let [
+        adsh,
+        tag,
+        version,
+        ddate,
+        qtrs,
+        dimh,
+        iprx,
+        value,
+        srclen,
+        footnote,
+        coreg,
+        durp,
+        datp,
+    ] = columns.fields(row);
+    let txt = TxtRow {
+        tag,
+        version,
+        ddate,
+        qtrs,
+        dimh,
+        iprx,
+        value,
+        srclen,
+        footnote,
+        coreg,
+        durp,
+        datp,
+    };
+    (adsh, txt)
+}
+
 /// Builds the [`DimRow`] of one row of `dim.tsv`.
 pub(super) fn dim_row(columns: &Columns<3>, row: &TableRow) -> DimRow {
     let [dimh, segments, segt] = columns.fields(row);
@@ -113,7 +195,7 @@ mod tests {
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
     use crate::tests::fixtures::sample_notes_archive::{
-        NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+        NUM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, TXT_HEADER, sample_tsv,
     };
 
     /// Reads the only row of a sample whose table `table` holds one row with the given fields.
@@ -136,6 +218,11 @@ mod tests {
             .expect("Given a table of one row, the reader should always return a row")
             .expect("Given a valid sample row, the read should always succeed");
         (header, row)
+    }
+
+    /// The fields of a row whose text in each of the given columns is the name of the column.
+    fn named_fields<'a>(names: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+        names.iter().map(|&name| (name, name)).collect()
     }
 
     #[test]
@@ -204,6 +291,65 @@ mod tests {
         };
 
         let result = tag_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_num_row_from_the_columns_of_the_header_when_each_column_holds_its_name() {
+        let (header, row) = only_row(NotesTable::Num, NUM_HEADER, &named_fields(&NUM_COLUMNS));
+        let columns = Columns::new(NotesTable::Num, &header, NUM_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = (
+            "adsh".to_owned(),
+            NumRow {
+                tag: "tag".to_owned(),
+                version: "version".to_owned(),
+                ddate: "ddate".to_owned(),
+                qtrs: "qtrs".to_owned(),
+                uom: "uom".to_owned(),
+                dimh: "dimh".to_owned(),
+                iprx: "iprx".to_owned(),
+                value: "value".to_owned(),
+                footnote: "footnote".to_owned(),
+                coreg: "coreg".to_owned(),
+                durp: "durp".to_owned(),
+                datp: "datp".to_owned(),
+                dcml: "dcml".to_owned(),
+            },
+        );
+
+        let result = num_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_txt_row_from_the_columns_of_the_header_when_each_column_holds_its_name() {
+        let (header, row) = only_row(NotesTable::Txt, TXT_HEADER, &named_fields(&TXT_COLUMNS));
+        let columns = Columns::new(NotesTable::Txt, &header, TXT_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = (
+            "adsh".to_owned(),
+            TxtRow {
+                tag: "tag".to_owned(),
+                version: "version".to_owned(),
+                ddate: "ddate".to_owned(),
+                qtrs: "qtrs".to_owned(),
+                dimh: "dimh".to_owned(),
+                iprx: "iprx".to_owned(),
+                value: "value".to_owned(),
+                srclen: "srclen".to_owned(),
+                footnote: "footnote".to_owned(),
+                coreg: "coreg".to_owned(),
+                durp: "durp".to_owned(),
+                datp: "datp".to_owned(),
+            },
+        );
+
+        let result = txt_row(&columns, &row);
 
         assert_eq!(result, expected_result);
     }

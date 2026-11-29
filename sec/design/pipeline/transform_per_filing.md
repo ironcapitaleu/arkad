@@ -112,8 +112,7 @@ SHA-256 against the metadata on each read.
 2. **Read the small tables whole.** It reads `sub.tsv`, `dim.tsv`, and `tag.tsv` into maps: `sub`
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
-   of `2024q1` (measured). `sec::shared::notes_reader` holds this step, the selection of step 3,
-   and the assembly of step 5.
+   of `2024q1` (measured). `sec::shared::notes_reader` holds this step and steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
    ([`extraction_overview.md`](extraction_overview.md), "Filings We Select"). The rows of the other
@@ -142,11 +141,12 @@ bucket split as the fallback.
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.
 - **Switch.** The reader thread that reads the first row out of order tells the join. The join
-  stops the stream and sends a restart message to the writer. The writer drops what it holds and writes the bucket parts under
+  stops the stream and returns `StreamEnd::Stopped` with that row. The task runner then sends a
+  restart message to the writer. The writer drops what it holds and writes the bucket parts under
   `<execution_id>-<attempt>-b`. The parts of the stream stay unread, as the contract says.
   Rejected filings and dropped rows count again from zero.
-- **The split of each filing.** Each message of the channel carries the split of its filing,
-  `stream` or `buckets`. The worker pairs each outcome with the split of its input, as
+- **The split of each filing.** Each message of the channel, a `SplitFiling`, carries the split
+  of its filing, `stream` or `buckets`. The worker pairs each outcome with the split of its input, as
   `WorkerOutcome`. Up to 2 × N stream filings can still sit in the channels and the
   workers at the restart. The writer drops each outcome of `stream` that arrives after the restart
   message, so no filing enters the bucket parts twice.
