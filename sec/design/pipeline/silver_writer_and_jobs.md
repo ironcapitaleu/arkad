@@ -88,7 +88,7 @@ flowchart TB
 | ---- | ----- | ----- |
 | Silver backend | `storage`, module `write_once` | `Blob`, `ListedBlob`, and `WriteOnceFilesystemRepository`, a write-once backend of the existing `WriteRepository`, `ReadRepository`, and `ListRepository`. Silver stores its Parquet parts and control objects as blobs |
 | Lease port | `storage` | `LeaseRepository`, a standalone trait, with `FakeLeaseRepository` and `FilesystemLeaseRepository` |
-| GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
+| GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
@@ -119,6 +119,12 @@ client into each of its binaries, the extract binaries included
 ([ADR 0040](../../../docs/adr/0040-gcs-backend-in-storage.md)). The backend sends its requests
 through `reqwest`, which `sec` already compiles, so `cargo tree -i openssl-sys` still finds no
 package.
+
+`GcsClient` takes its access token from an `AccessTokenSource`, which the binary passes in. On Cloud
+Run the binary passes a `MetadataToken`. `MetadataToken` takes the token of the default service
+account from the metadata server, and keeps it until 5 minutes before it expires. Each upload sends
+the CRC32C of its bytes in the header `X-Goog-Hash`. If a generation precondition fails, GCS answers
+412, and the client returns `UploadOutcome::PreconditionFailed`. The client retries no request.
 
 The filesystem backend writes and syncs each file to a hidden temporary file in the directory of
 its key, then links the temporary file to the key. The link fails if a file exists at the key. So a
