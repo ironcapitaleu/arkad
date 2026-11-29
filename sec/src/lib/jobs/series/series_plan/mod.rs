@@ -83,7 +83,7 @@ impl TryFrom<SeriesPlanFields> for SeriesPlan {
 
 /// Error when the JSON of a plan holds another count of unit keys than of tasks.
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[error("[InvalidSeriesPlan] Plan holds {unit_keys} unit keys for {run_tasks} tasks")]
+#[error("[InvalidSeriesPlan] Count of unit keys {unit_keys} differs from task count {run_tasks}")]
 pub struct InvalidSeriesPlan {
     /// The count of unit keys of the plan.
     pub unit_keys: usize,
@@ -229,14 +229,11 @@ mod tests {
         );
         fields["unit_keys"] = serde_json::json!(["base-t0"]);
 
-        let expected_result = true;
+        let expected_result =
+            Err("[InvalidSeriesPlan] Count of unit keys 1 differs from task count 2".to_owned());
 
-        // `serde_json` appends the line and column after the message, so the test checks the start.
-        let result = serde_json::from_value::<SeriesPlan>(fields).is_err_and(|error| {
-            error
-                .to_string()
-                .starts_with("[InvalidSeriesPlan] Plan holds 1 unit keys for 2 tasks")
-        });
+        let result =
+            serde_json::from_value::<SeriesPlan>(fields).map_err(|error| error.to_string());
 
         assert_eq!(result, expected_result);
     }
