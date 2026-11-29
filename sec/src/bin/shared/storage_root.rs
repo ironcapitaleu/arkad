@@ -145,6 +145,17 @@ mod tests {
     }
 
     #[test]
+    fn should_return_default_silver_root_when_variable_is_unset() {
+        let value = None;
+
+        let expected_result = PathBuf::from("silver");
+
+        let result = root_or_default(value, DEFAULT_SILVER_ROOT);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_given_root_when_variable_is_set() {
         let value = Some(OsString::from("/var/lib/arkad"));
 

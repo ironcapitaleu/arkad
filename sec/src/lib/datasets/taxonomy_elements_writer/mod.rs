@@ -4,8 +4,14 @@
 //! taxonomy release, and [`taxonomy_element_rows()`], the rows of that unit.
 //!
 //! The unit has the unit kind `release` and the key of [`release_unit_key()`], for example
-//! `us-gaap-2026`. Its one input is the vendored release: the release ID as the key, and the
-//! release checksum as the SHA-256. So a new checksum writes a new unit, and a rerun with the same release skips it.
+//! `us-gaap-2026`. It has two inputs:
+//!
+//! - The vendored release: the release ID as the key, and the release checksum as the SHA-256.
+//! - The removed elements: `<release ID>/removed` as the key, and the SHA-256 over the byte form
+//!   of their rows. The release checksum does not cover the table of the removed elements.
+//!
+//! So a new checksum or a new table of removed elements writes a new unit, and a rerun with the
+//! same inputs skips it.
 
 use std::str::FromStr;
 
@@ -23,6 +29,7 @@ use crate::datasets::{
     RunColumns, TaskLocation, TaxonomyElementRow, UnitSpec, UnitStart, UnitWriteError, UnitWriter,
     write_task_manifest,
 };
+use crate::shared::row_digest::{ByteForm, DigestRow};
 use crate::shared::transform_version::TRANSFORM_VERSION;
 
 /// The result of [`write_taxonomy_elements()`].
@@ -62,11 +69,17 @@ where
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
     let release = taxonomy.release();
+    let run = RunColumns {
+        transform_version: TRANSFORM_VERSION,
+        execution_id: task.execution_id,
+        loaded_at: now,
+    };
+    let rows = taxonomy_element_rows(taxonomy, run);
     let spec = UnitSpec {
         source: None,
         unit_kind: UnitKind::Release,
         unit_key: release_unit_key(&release.id),
-        inputs: vec![release_input(release)],
+        inputs: vec![release_input(release), removed_input(&release.id, &rows)],
         transform_version: TRANSFORM_VERSION,
         split: None,
         computed_at: None,
@@ -83,14 +96,7 @@ where
         }
         UnitStart::Write(writer) => writer,
     };
-    let run = RunColumns {
-        transform_version: TRANSFORM_VERSION,
-        execution_id: task.execution_id,
-        loaded_at: now,
-    };
-    writer
-        .push_groups(taxonomy_element_rows(taxonomy, run))
-        .await?;
+    writer.push_groups(rows).await?;
     let unit = writer.finish(Vec::new(), Vec::new()).await?;
     let row_count = unit.row.row_count;
     write_task_manifest(store, task, vec![unit], now).await?;
@@ -104,6 +110,24 @@ fn release_input(release: &TaxonomyRelease) -> UnitInput {
         sha256: Sha256Digest::from_str(&release.checksum.to_string()).expect(
             "Given the 64 lowercase hex digits that `Sha256` prints, the parse should always succeed",
         ),
+        requested_url: None,
+        produced_at: None,
+    }
+}
+
+/// Returns the input of the removed elements of the release `id`: the SHA-256 over the byte form
+/// of the rows whose element comes from another release.
+fn removed_input(id: &TaxonomyReleaseId, rows: &[TaxonomyElementRow]) -> UnitInput {
+    let mut byte_form = ByteForm::new();
+    for row in rows
+        .iter()
+        .filter(|row| row.element.release != row.release.id)
+    {
+        row.write_row(&mut byte_form);
+    }
+    UnitInput {
+        key: format!("{}/removed", id.as_str()),
+        sha256: Sha256Digest::of(byte_form.as_bytes()),
         requested_url: None,
         produced_at: None,
     }
@@ -165,6 +189,11 @@ mod tests {
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use tempfile::TempDir;
+    use xbrl::core::concept::ConceptName;
+    use xbrl::core::taxonomy::Taxonomy;
+    use xbrl::core::taxonomy::family::FamilyDeclaration;
+    use xbrl::core::taxonomy::reference::{CalculationTree, ConceptAliases, ElementReference};
+    use xbrl::core::taxonomy::removed::RemovedElement;
     use xbrl::us_gaap::UsGaap;
 
     use super::*;
@@ -213,6 +242,60 @@ mod tests {
         .expect(
             "Given an empty store or a store this writer filled, the write should always succeed",
         )
+    }
+
+    /// `UsGaap` without its last removed element: the same release with another table of removed
+    /// elements.
+    struct WithoutLastRemoved {
+        taxonomy: UsGaap,
+        removed: Vec<RemovedElement>,
+    }
+
+    impl WithoutLastRemoved {
+        fn new() -> Self {
+            let taxonomy = UsGaap::new();
+            let mut removed = taxonomy.removed_elements().to_vec();
+            removed.pop();
+            Self { taxonomy, removed }
+        }
+    }
+
+    impl Taxonomy for WithoutLastRemoved {
+        fn release(&self) -> &TaxonomyRelease {
+            self.taxonomy.release()
+        }
+
+        fn families(&self) -> &[FamilyDeclaration] {
+            self.taxonomy.families()
+        }
+
+        fn aliases(&self) -> &[ConceptAliases] {
+            self.taxonomy.aliases()
+        }
+
+        fn calculation_tree(&self) -> &CalculationTree {
+            self.taxonomy.calculation_tree()
+        }
+
+        fn element(&self, concept: &ConceptName) -> Option<&ElementReference> {
+            self.taxonomy.element(concept)
+        }
+
+        fn elements(&self) -> &[ElementReference] {
+            self.taxonomy.elements()
+        }
+    }
+
+    impl RemovedElements for WithoutLastRemoved {
+        fn removed_element(&self, concept: &ConceptName) -> Option<&RemovedElement> {
+            self.removed
+                .iter()
+                .find(|removed| removed.reference.concept == *concept)
+        }
+
+        fn removed_elements(&self) -> &[RemovedElement] {
+            &self.removed
+        }
     }
 
     /// Returns the current unit of `us-gaap-2026`.
@@ -316,12 +399,33 @@ mod tests {
         let (_directory, store) = store();
         write(&store, 1).await;
 
-        let expected_result = "skip";
-
-        let result = match write(&store, 2).await {
-            TaxonomyElementsWrite::Skipped { .. } => "skip",
-            TaxonomyElementsWrite::Written { .. } => "write",
+        let expected_result = TaxonomyElementsWrite::Skipped {
+            current_execution_id: Uuid::from_u128(1),
         };
+
+        let result = write(&store, 2).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_unit_again_when_only_the_removed_elements_change() {
+        let (_directory, store) = store();
+        write(&store, 1).await;
+        let taxonomy = WithoutLastRemoved::new();
+
+        // The rows of the release, less the one removed element that the fake leaves out.
+        let expected_result = TaxonomyElementsWrite::Written { row_count: 24_633 };
+
+        let result = write_taxonomy_elements(
+            &store,
+            &taxonomy,
+            &task(2),
+            IngestionMode::Backfill,
+            time("2026-11-29T13:00:00Z"),
+        )
+        .await
+        .expect("Given a store this writer filled, the write should always succeed");
 
         assert_eq!(result, expected_result);
     }

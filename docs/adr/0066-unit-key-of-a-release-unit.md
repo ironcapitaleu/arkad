@@ -44,9 +44,8 @@ release in `unit_manifests` by its key, such as the gold load.
 
 - The `release_id` column holds `us-gaap/2026`, and the key holds `us-gaap-2026`. A reader that
   joins the two uses `release_unit_key`.
-- A family name holds no `-` today (`us-gaap`, `srt`, `dei`, `ifrs-full`). A family with `-`
-  maps to a key that a reader cannot split back on the first `-`. No reader splits the key, so the
-  mapping is one way.
+- Two family names hold `-` (`us-gaap`, `ifrs-full`). The year is always the last four digits, so
+  a key maps back to its release ID by a split on the last `-`. No reader does that today.
 - A change of the rule moves each release unit to a new key and a new folder. The old units stay
   current under their old key until a person removes them.
 

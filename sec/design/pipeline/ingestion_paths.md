@@ -2171,6 +2171,10 @@ binary once as a static musl binary. Each final stage holds one binary on
 | ----- | ----- | ---------- |
 | `backfill` | `docker build --target backfill .` | `/usr/local/bin/backfill` |
 | `daily-filings` | `docker build --target daily-filings .` | `/usr/local/bin/daily_filings` |
+| `taxonomy-elements` | `docker build --target taxonomy-elements .` | `/usr/local/bin/taxonomy_elements` |
+
+The image `taxonomy-elements` belongs to no ingestion path. It writes silver, and
+[The Release Job](silver_writer_and_jobs.md#the-release-job) describes it.
 
 | Path | Binary | Trigger | Size (estimate) |
 | ---- | ------ | ------- | --------------- |
