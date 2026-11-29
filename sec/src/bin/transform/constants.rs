@@ -1,11 +1,20 @@
 //! # Constants
 //!
-//! Provides the environment variables of the binary, the defaults of its roots, and the settings of
-//! the worker step of `transform-notes`.
+//! Provides the environment variables of the binary, the defaults of its roots, the job kinds,
+//! and the settings of their worker steps.
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
 use jiff::SignedDuration;
+
+/// The environment variable that names the job: `transform-notes` or `transform-days`.
+pub const JOB_KIND_ENV_VAR: &str = "ARKAD_JOB_KIND";
+
+/// The job kind that writes one unit per Notes file.
+pub const NOTES_JOB_KIND: &str = "transform-notes";
+
+/// The job kind that writes one unit per filed date.
+pub const DAYS_JOB_KIND: &str = "transform-days";
 
 /// The environment variable that names the step: `plan` or `work`.
 pub const JOB_STEP_ENV_VAR: &str = "ARKAD_JOB_STEP";
@@ -13,8 +22,12 @@ pub const JOB_STEP_ENV_VAR: &str = "ARKAD_JOB_STEP";
 /// The environment variable that names the plan of the worker step.
 pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 
-/// The environment variable that names the units of the plan step: `all`, or unset. The Notes
-/// listing hands out every stored Notes file, so the value changes no plan of `transform-notes`.
+/// The environment variable that names the units of the job: `all`, or unset.
+///
+/// For `transform-days`, `all` takes every filing of every stored daily index, and a unit of `all`
+/// has the ingestion mode `backfill`. Unset takes the filed dates of the window of
+/// `daily_filings`, in the mode `incremental`. The Notes listing hands out every stored Notes file,
+/// so the value changes no plan of `transform-notes`.
 pub const UNITS_ENV_VAR: &str = "ARKAD_UNITS";
 
 /// The environment variable of Cloud Run that names the index of the task, from 0.
@@ -38,12 +51,13 @@ pub const CONTROL_ROOT_ENV_VAR: &str = "ARKAD_CONTROL_ROOT";
 /// The root directory of the plans and the leases when `ARKAD_CONTROL_ROOT` is unset or empty.
 pub const DEFAULT_CONTROL_ROOT: &str = "control";
 
-/// The job kind of the binary.
-pub const JOB_KIND: &str = "transform-notes";
-
-/// The number of tasks of the worker step that run at once.
-pub const PARALLEL_TASKS: NonZeroUsize =
+/// The number of tasks of the worker step of `transform-notes` that run at once.
+pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(10).expect("Given the literal ten, the value should never be zero");
+
+/// The number of tasks of the worker step of `transform-days` that run at once.
+pub const DAYS_PARALLEL_TASKS: NonZeroUsize =
+    NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 
 /// The time after which Cloud Run stops an attempt of a task.
 pub const TASK_TIMEOUT: SignedDuration = SignedDuration::from_hours(1);
