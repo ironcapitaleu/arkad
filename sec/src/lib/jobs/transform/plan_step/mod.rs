@@ -1,0 +1,432 @@
+//! # Plan Step
+//!
+//! Provides [`plan_transform`], the plan step of a transform job. It takes the references of a
+//! [`RawDocumentSource`], groups them into units, carries over the unfinished units of the latest
+//! plan, takes the lease, writes the plan, and then acknowledges the references.
+//!
+//! ## Modules
+//!
+//! - [`plan_step_error`]: The [`PlanStepError`] of the step.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
+use storage::implementations::repository::write_once::Blob;
+use storage::{JobKind, LeaseRepository, ListRepository, ReadRepository, WriteRepository};
+
+use crate::jobs::plan::{
+    LeaseTerms, PlanError, PlanId, is_unit_done, latest_plan_id, read_plan, write_plan,
+};
+use crate::jobs::transform::{PlannedUnit, RawDocumentRef, RawDocumentSource, TransformPlan};
+
+pub mod plan_step_error;
+
+pub use plan_step_error::PlanStepError;
+
+/// Writes the plan of one run of the transform job `kind`, and returns its ID and its units.
+///
+/// The step runs in this order:
+///
+/// 1. It takes the references of `source` and groups them by unit key. Each key is one unit.
+/// 2. It adds each unit of the latest plan of `kind` that has no done object.
+/// 3. It sorts the units by size, largest first, then by unit key.
+/// 4. It takes the lease of `kind` for the new plan, until the expiry that `terms` give.
+/// 5. It writes the plan, and then acknowledges the references of the take.
+///
+/// `now` names the plan and starts the lease.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`PlanStepError::FailedTake`] if the source does not hand out its references.
+/// - [`PlanStepError::FailedPlanStorage`] if the store fails to find or read the latest plan or
+///   its done objects, or to write the plan, or if `terms` give no valid expiry.
+/// - [`PlanStepError::FailedLeaseAcquisition`] if another plan holds the lease, or the lease
+///   repository fails. The step then writes nothing.
+/// - [`PlanStepError::FailedAcknowledgement`] if the source does not record the acknowledgement.
+///   The plan exists by then.
+pub async fn plan_transform<D, L, S>(
+    source: &D,
+    leases: &L,
+    store: &S,
+    kind: &JobKind,
+    terms: LeaseTerms,
+    now: Timestamp,
+) -> Result<(PlanId, TransformPlan), PlanStepError>
+where
+    D: RawDocumentSource,
+    L: LeaseRepository,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + WriteRepository<Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let taken = source.take().await.map_err(PlanStepError::FailedTake)?;
+    let mut units = group(&taken.references);
+    carry_over(store, kind, &mut units)
+        .await
+        .map_err(PlanStepError::FailedPlanStorage)?;
+    let plan = ordered(units);
+
+    let plan_id = PlanId::at(now);
+    let expires_at = terms
+        .expires_at(now, plan.units.len())
+        .map_err(PlanStepError::FailedPlanStorage)?;
+    leases
+        .acquire(kind, &plan_id.to_string(), expires_at)
+        .await
+        .map_err(PlanStepError::FailedLeaseAcquisition)?;
+    write_plan(store, kind, plan_id, &plan)
+        .await
+        .map_err(PlanStepError::FailedPlanStorage)?;
+    source
+        .acknowledge(taken.receipt)
+        .await
+        .map_err(|source| PlanStepError::FailedAcknowledgement { plan_id, source })?;
+    Ok((plan_id, plan))
+}
+
+/// Returns the size of each unit key of the references: the sum of the sizes of its Notes files,
+/// or 0 for a filed date.
+fn group(references: &[RawDocumentRef]) -> BTreeMap<String, u64> {
+    let mut units = BTreeMap::new();
+    for reference in references {
+        let size = match reference {
+            RawDocumentRef::Notes(archive) => archive.size_in_bytes(),
+            RawDocumentRef::Filing(_) => 0,
+        };
+        *units.entry(reference.unit_key()).or_insert(0) += size;
+    }
+    units
+}
+
+/// Adds each unit of the latest plan of `kind` that has no done object, unless a reference of the
+/// take already names its key.
+async fn carry_over<S>(
+    store: &S,
+    kind: &JobKind,
+    units: &mut BTreeMap<String, u64>,
+) -> Result<(), PlanError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    let Some(latest) = latest_plan_id(store, kind).await? else {
+        return Ok(());
+    };
+    let latest_plan: TransformPlan = read_plan(store, kind, latest).await?.unwrap_or_default();
+    for unit in latest_plan.units {
+        if !is_unit_done(store, kind, latest, &unit.unit_key).await? {
+            units.entry(unit.unit_key).or_insert(unit.size_in_bytes);
+        }
+    }
+    Ok(())
+}
+
+/// Returns the plan of the units, largest first, then by unit key, so the largest Notes files get
+/// the lowest task indexes.
+fn ordered(units: BTreeMap<String, u64>) -> TransformPlan {
+    let mut units: Vec<PlannedUnit> = units
+        .into_iter()
+        .map(|(unit_key, size_in_bytes)| PlannedUnit {
+            unit_key,
+            size_in_bytes,
+        })
+        .collect();
+    units.sort_by(|left, right| {
+        right
+            .size_in_bytes
+            .cmp(&left.size_in_bytes)
+            .then_with(|| left.unit_key.cmp(&right.unit_key))
+    });
+    TransformPlan { units }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::{NonZeroU32, NonZeroUsize};
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use jiff::SignedDuration;
+    use pretty_assertions::assert_eq;
+    use storage::Sha256Digest;
+    use storage::implementations::repository::lease::FilesystemLeaseRepository;
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::jobs::plan::done_key;
+    use crate::jobs::transform::{RawDocumentSourceError, Taken};
+    use crate::shared::notes_archive_ref::NotesArchiveRef;
+    use crate::shared::notes_period::NotesPeriod;
+
+    /// A source that hands out fixed references and records each receipt it gets back.
+    #[derive(Debug, Default)]
+    struct FixedSource {
+        references: Vec<RawDocumentRef>,
+        acknowledged: Mutex<Vec<u32>>,
+    }
+
+    #[async_trait]
+    impl RawDocumentSource for FixedSource {
+        type Receipt = u32;
+
+        async fn take(&self) -> Result<Taken<u32>, RawDocumentSourceError> {
+            Ok(Taken {
+                references: self.references.clone(),
+                receipt: 7,
+            })
+        }
+
+        async fn acknowledge(&self, receipt: u32) -> Result<(), RawDocumentSourceError> {
+            self.acknowledged
+                .lock()
+                .expect(
+                    "Given no test panics while it holds the lock, the lock should never poison",
+                )
+                .push(receipt);
+            Ok(())
+        }
+    }
+
+    struct Stores {
+        _root: TempDir,
+        leases: FilesystemLeaseRepository,
+        store: WriteOnceFilesystemRepository,
+    }
+
+    fn stores() -> Stores {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let leases = FilesystemLeaseRepository::new(root.path());
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        Stores {
+            _root: root,
+            leases,
+            store,
+        }
+    }
+
+    fn transform_notes() -> JobKind {
+        JobKind::new("transform-notes")
+            .expect("Given a valid hardcoded job kind, the creation should always succeed")
+    }
+
+    fn terms() -> LeaseTerms {
+        LeaseTerms {
+            parallel_tasks: NonZeroUsize::new(10).expect("Given ten, the value is not zero"),
+            task_timeout: SignedDuration::from_hours(1),
+            attempts_per_task: NonZeroU32::new(2).expect("Given two, the value is not zero"),
+        }
+    }
+
+    fn notes(file_name: &str, size_in_bytes: u64) -> RawDocumentRef {
+        let period = NotesPeriod::from_file_name(file_name)
+            .expect("Given a hardcoded Notes file name, the period should always parse");
+        let key = DocumentKey::new(format!("sec/notes/{file_name}"))
+            .expect("Given a hardcoded valid relative path, the key should always build");
+        RawDocumentRef::Notes(NotesArchiveRef::new(
+            period,
+            key,
+            size_in_bytes,
+            Sha256Digest::of(b"PK"),
+        ))
+    }
+
+    fn unit(unit_key: &str, size_in_bytes: u64) -> PlannedUnit {
+        PlannedUnit {
+            unit_key: unit_key.to_owned(),
+            size_in_bytes,
+        }
+    }
+
+    /// Writes an earlier plan of `transform-notes` with the units, and a done object for each key
+    /// of `done`.
+    async fn write_earlier_plan(
+        store: &WriteOnceFilesystemRepository,
+        units: &[&str],
+        done: &[&str],
+    ) {
+        let kind = transform_notes();
+        let plan_id = PlanId::new("2026-11-28T080000.000Z")
+            .expect("Given a hardcoded valid plan ID, parsing should always succeed");
+        let plan = TransformPlan {
+            units: units.iter().map(|key| unit(key, 100)).collect(),
+        };
+        write_plan(store, &kind, plan_id, &plan)
+            .await
+            .expect("Given an empty store, the write of the plan should always succeed");
+        for unit_key in done {
+            let key = done_key(&kind, plan_id, unit_key)
+                .expect("Given a unit key without a path separator, the key should always build");
+            store
+                .persist(Blob::new(key, Vec::new()))
+                .await
+                .expect("Given a new done key, the write should always succeed");
+        }
+    }
+
+    async fn run(
+        source: &FixedSource,
+        stores: &Stores,
+    ) -> Result<(PlanId, TransformPlan), PlanStepError> {
+        plan_transform(
+            source,
+            &stores.leases,
+            &stores.store,
+            &transform_notes(),
+            terms(),
+            Timestamp::now(),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn should_leave_a_unit_out_of_the_next_plan_when_its_done_object_exists() {
+        let stores = stores();
+        write_earlier_plan(&stores.store, &["2024q1", "2024q2"], &["2024q1"]).await;
+        let source = FixedSource::default();
+
+        let expected_result = TransformPlan {
+            units: vec![unit("2024q2", 100)],
+        };
+
+        let (_, result) = run(&source, &stores)
+            .await
+            .expect("Given a free lease and a readable store, the step should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_a_unit_in_the_next_plan_when_it_has_no_done_object() {
+        let stores = stores();
+        write_earlier_plan(&stores.store, &["2024q1"], &[]).await;
+        let source = FixedSource::default();
+
+        let expected_result = TransformPlan {
+            units: vec![unit("2024q1", 100)],
+        };
+
+        let (_, result) = run(&source, &stores)
+            .await
+            .expect("Given a free lease and a readable store, the step should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_no_plan_when_another_plan_holds_the_lease() {
+        let stores = stores();
+        let kind = transform_notes();
+        let held_until = Timestamp::now() + SignedDuration::from_hours(1);
+        stores
+            .leases
+            .acquire(&kind, "2026-11-29T080000.000Z", held_until)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
+        let source = FixedSource {
+            references: vec![notes("2024q1_notes.zip", 10)],
+            ..FixedSource::default()
+        };
+        let _ = run(&source, &stores).await;
+
+        let expected_result = Ok(None);
+
+        let result = latest_plan_id(&stores.store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_make_one_unit_of_the_notes_files_of_one_period() {
+        let stores = stores();
+        let source = FixedSource {
+            references: vec![
+                notes("2010q1_notes_1.zip", 30),
+                notes("2010q1_notes_2.zip", 20),
+                notes("2010q2_notes.zip", 40),
+            ],
+            ..FixedSource::default()
+        };
+
+        let expected_result = TransformPlan {
+            units: vec![unit("2010q1", 50), unit("2010q2", 40)],
+        };
+
+        let (_, result) = run(&source, &stores)
+            .await
+            .expect("Given a free lease and an empty store, the step should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_put_the_largest_units_first_when_units_are_carried_over() {
+        let stores = stores();
+        write_earlier_plan(&stores.store, &["2023q4"], &[]).await;
+        let source = FixedSource {
+            references: vec![
+                notes("2024q1_notes.zip", 50),
+                notes("2024q2_notes.zip", 300),
+                notes("2024q3_notes.zip", 50),
+            ],
+            ..FixedSource::default()
+        };
+
+        let expected_result = TransformPlan {
+            units: vec![
+                unit("2024q2", 300),
+                unit("2023q4", 100),
+                unit("2024q1", 50),
+                unit("2024q3", 50),
+            ],
+        };
+
+        let (_, result) = run(&source, &stores)
+            .await
+            .expect("Given a free lease and a readable store, the step should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_store_the_returned_plan_under_its_plan_id() {
+        let stores = stores();
+        let source = FixedSource {
+            references: vec![notes("2024q1_notes.zip", 10)],
+            ..FixedSource::default()
+        };
+        let (plan_id, _) = run(&source, &stores)
+            .await
+            .expect("Given a free lease and an empty store, the step should always succeed");
+
+        let expected_result = Ok(Some(TransformPlan {
+            units: vec![unit("2024q1", 10)],
+        }));
+
+        let result = read_plan(&stores.store, &transform_notes(), plan_id).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_acknowledge_the_receipt_of_the_take_when_the_plan_is_written() {
+        let stores = stores();
+        let source = FixedSource::default();
+        run(&source, &stores)
+            .await
+            .expect("Given a free lease and an empty store, the step should always succeed");
+
+        let expected_result = vec![7];
+
+        let result = source
+            .acknowledged
+            .lock()
+            .expect("Given no test panics while it holds the lock, the lock should never poison")
+            .clone();
+
+        assert_eq!(result, expected_result);
+    }
+}

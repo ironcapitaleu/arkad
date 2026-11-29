@@ -530,10 +530,23 @@ A plan step runs these steps on what its source hands out:
    in the control bucket, after rule 4 of a write or after a skip by rule 2. If the object exists,
    the task counts its result as recorded. The carried units go through the same grouping, so a
    key is in a plan once. So a unit that failed runs again, and a skipped unit does not.
-4. **Write the plan, then acknowledge.** The plan step writes the plan, then acknowledges the
+4. **Order and take the lease.** The plan step sorts the units by size, largest first, then by
+   unit key. It then takes the lease of its job kind, with the expiry of `LeaseTerms` for the
+   number of units. A held lease fails the step before it writes anything.
+5. **Write the plan, then acknowledge.** The plan step writes the plan, then acknowledges the
    references: it acknowledges the messages of the queue, or it moves the checkpoint of the write
    log. From then on, the plan holds the work. A run can last hours, longer than a queue keeps a
    pulled message without an acknowledgement.
+
+`sec::jobs::transform::plan_transform` runs these steps and returns the plan ID and the
+`TransformPlan`. The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`.
+Each unit holds its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or
+0 for a filed date. A carried-over unit keeps its size from the earlier plan, so it sorts with the
+taken units ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
+
+```json
+{"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}
+```
 
 A reference only names a key. The worker task builds the unit from every document of that key in
 the raw store: every filing of the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of
