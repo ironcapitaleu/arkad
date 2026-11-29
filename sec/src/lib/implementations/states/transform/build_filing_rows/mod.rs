@@ -99,8 +99,8 @@ impl BuildFilingRows {
             filing: FilingRow {
                 filing: parsed.filing.clone(),
                 sic_source: parsed.industry_source.as_ref().map(|industry| SicSource {
-                    source_key: industry.source.key.as_path().display().to_string(),
-                    source_sha256: industry.source.sha256.clone(),
+                    source_key: industry.source.key().as_path().display().to_string(),
+                    source_sha256: industry.source.sha256().clone(),
                     retrieved_at: industry.retrieved_at,
                 }),
                 provenance,
@@ -264,7 +264,7 @@ mod tests {
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::shared::filing_input::{NotesFilingInput, StoredIndustry};
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
-    use crate::tests::fixtures::sample_source_document::{instance_source, notes_source};
+    use crate::tests::fixtures::sample_source_document::{notes_source, submissions_input};
 
     async fn fixture_standardized_filing() -> StandardizedFiling {
         let input = NotesFilingInput {
@@ -424,13 +424,13 @@ mod tests {
                 "4513",
             )
             .expect("Given a hardcoded scheme and code, the creation should always succeed"),
-            source: instance_source(),
+            source: submissions_input(),
             retrieved_at: Timestamp::UNIX_EPOCH,
         });
 
         let expected_result = Some(SicSource {
-            source_key: "sec/filings/320193/000032019326000001/instance.xml".to_owned(),
-            source_sha256: Sha256Digest::of(b"instance"),
+            source_key: "sec/submissions/CIK0000320193.json".to_owned(),
+            source_sha256: Sha256Digest::of(b"submissions"),
             retrieved_at: Timestamp::UNIX_EPOCH,
         });
 
