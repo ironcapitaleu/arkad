@@ -2,7 +2,7 @@
 //!
 //! Provides the storage of the plans that the jobs share: the key of a plan and of the done object
 //! of a unit, [`write_plan`] and [`read_plan`] through a write-once store, the lookups
-//! [`latest_plan_id`] and [`is_unit_done`], and the [`LeaseTerms`]
+//! [`latest_plan_id`] and [`is_unit_done`], the write [`record_unit_done`], and the [`LeaseTerms`]
 //! that give the expiry of the lease of a plan. A plan is named by a [`PlanId`], which this module
 //! re-exports from [`shared::plan_id`](crate::shared::plan_id).
 //!
@@ -26,7 +26,7 @@ use storage::implementations::repository::filesystem::{
 };
 use storage::implementations::repository::write_once::Blob;
 use storage::shared::JobKind;
-use storage::{ListRepository, ReadRepository, WriteRepository};
+use storage::{ListRepository, ReadRepository, WriteError, WriteRepository};
 
 use constants::{LEASE_MARGIN, PLANS_FOLDER};
 
@@ -207,6 +207,39 @@ where
             key: key_text,
             source,
         })
+}
+
+/// Writes the done object of the unit, which [`done_key`] names, with no bytes.
+///
+/// A worker task calls it after rule 4 of a write, or after a skip by rule 2. If the done object
+/// exists, the result counts as recorded, and the function returns `Ok`.
+///
+/// # Errors
+///
+/// Returns [`PlanError::InvalidUnitKey`] if the unit key makes the key path invalid, or
+/// [`PlanError::FailedDoneObjectWrite`] if the store rejects the write for another reason than an
+/// existing done object.
+pub async fn record_unit_done<S>(
+    store: &S,
+    kind: &JobKind,
+    plan_id: PlanId,
+    unit_key: &str,
+) -> Result<(), PlanError>
+where
+    S: WriteRepository<Record = Blob>,
+{
+    let key = done_key(kind, plan_id, unit_key).map_err(|source| PlanError::InvalidUnitKey {
+        unit_key: unit_key.to_owned(),
+        source,
+    })?;
+    let key_text = key.as_path().display().to_string();
+    match store.persist(Blob::new(key, Vec::new())).await {
+        Ok(()) | Err(WriteError::ConflictingWrite { .. }) => Ok(()),
+        Err(source) => Err(PlanError::FailedDoneObjectWrite {
+            key: key_text,
+            source,
+        }),
+    }
 }
 
 /// The settings of a worker step that bound how long its tasks can run.
@@ -519,6 +552,59 @@ mod tests {
         });
 
         let result = is_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_store_the_done_object_when_the_unit_is_recorded() {
+        let (_root, store) = temp_store();
+        let unit_key = "2024q1";
+        record_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key)
+            .await
+            .expect("Given an empty store, the write of the done object should always succeed");
+
+        let expected_result = Ok(true);
+
+        let result = is_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_the_result_as_recorded_when_the_done_object_exists() {
+        let (_root, store) = temp_store();
+        write_blob(
+            &store,
+            "plans/transform-notes/2026-11-29T111500.250Z/done/2024q1",
+        )
+        .await;
+        let unit_key = "2024q1";
+
+        let expected_result = Ok(());
+
+        let result = record_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_done_object_write_when_the_root_is_missing() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let missing_root = root.path().join("missing");
+        let store = WriteOnceFilesystemRepository::new(&missing_root);
+        let unit_key = "2024q1";
+
+        let expected_result = Err(PlanError::FailedDoneObjectWrite {
+            key: "plans/transform-notes/2026-11-29T111500.250Z/done/2024q1".to_owned(),
+            source: WriteError::Backend(BackendError::from(FailedFilesystemOperation::new(
+                FailedFilesystemOperationReason::MissingRoot,
+                &missing_root,
+            ))),
+        });
+
+        let result = record_unit_done(&store, &transform_notes(), sample_plan_id(), unit_key).await;
 
         assert_eq!(result, expected_result);
     }
