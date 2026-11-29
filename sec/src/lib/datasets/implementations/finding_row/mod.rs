@@ -619,36 +619,14 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::datasets::implementations::run_columns::sample_run_columns;
+    use crate::datasets::fixtures::{filing, finding_row};
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
 
     const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
-    /// The filing with the accession number `0000320193-<year>-<sequence>`.
-    fn filing(accession: &str) -> FilingId {
-        FilingId::from_str(&format!("sec:{accession}")).expect(PARSE)
-    }
-
     /// A start time of a series run.
     fn computed_at() -> Timestamp {
         Timestamp::from_millisecond(1_793_966_700_000).expect(PARSE)
-    }
-
-    /// A finding about the entity `0000320193` with no optional column set.
-    fn finding(kind: FindingKind, step: FindingStep) -> FindingRow {
-        FindingRow {
-            kind,
-            entity: EntityId::new("http://www.sec.gov/CIK", "0000320193").expect(PARSE),
-            concepts: Vec::new(),
-            periods: Vec::new(),
-            subject: None,
-            reason: None,
-            filing: None,
-            confirmed_by: None,
-            confidence: None,
-            step,
-            run: sample_run_columns(),
-        }
     }
 
     /// The fixture rows: a parser finding with non-ASCII text, a series row with two periods and a
@@ -658,11 +636,11 @@ mod tests {
     /// No step writes the last row, because each kind sets at least one nullable column. It tests
     /// the empty columns of the schema.
     fn sample_rows() -> Vec<FindingRow> {
-        let mut unmapped = finding(FindingKind::UnmappedRow, FindingStep::Filing);
+        let mut unmapped = finding_row(FindingKind::UnmappedRow, FindingStep::Filing);
         unmapped.subject = Some("us-gaap:Revenues c-1 Société Générale — 株式会社 ✓".to_owned());
         unmapped.reason = Some("NotANumber".to_owned());
         unmapped.filing = Some(filing("0000320193-26-000001"));
-        let mut suspicious = finding(
+        let mut suspicious = finding_row(
             FindingKind::SuspiciousPeriod,
             FindingStep::Series {
                 change: FindingChange::New,
@@ -683,7 +661,7 @@ mod tests {
         suspicious.reason = Some("StartBeforeEarliestYear,EndFarFromReport".to_owned());
         suspicious.filing = Some(filing("0000320193-26-000001"));
         suspicious.confirmed_by = Some(filing("0000320193-25-000079"));
-        let mut roll_up = finding(
+        let mut roll_up = finding_row(
             FindingKind::RollUpMismatch,
             FindingStep::Series {
                 change: FindingChange::Changed,
@@ -697,7 +675,7 @@ mod tests {
         }];
         roll_up.reason = Some("liabilities".to_owned());
         roll_up.confidence = Some(Confidence::Synonym);
-        let gap = finding(FindingKind::Gap, FindingStep::Filing);
+        let gap = finding_row(FindingKind::Gap, FindingStep::Filing);
         vec![unmapped, suspicious, roll_up, gap]
     }
 

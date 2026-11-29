@@ -34,6 +34,8 @@
 pub mod arrow_row_error;
 mod columns;
 pub mod constants;
+#[cfg(test)]
+mod fixtures;
 pub mod implementations;
 pub mod part_write_error;
 pub mod part_writer;
