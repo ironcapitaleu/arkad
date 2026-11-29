@@ -261,31 +261,24 @@ fn listing_error(folder: &str, source: storage::ReadError) -> RawDocumentSourceE
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+
     use std::fmt::Write;
     use std::path::Path;
 
-    use jiff::Timestamp;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use storage::WriteRepository;
-    use storage::implementations::repository::filesystem::{IngestionMode, Producer};
+
     use tempfile::TempDir;
-    use uuid::Uuid;
 
     use super::*;
     use crate::implementations::states::extract::store_notes_archive::notes_key;
     use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
-    use crate::shared::content_type::ContentType;
+    use crate::tests::fixtures::sample_raw_store::store_raw_file;
+
     use crate::shared::form::{Form, ParsedForm};
-    use crate::shared::headers::Headers;
+
     use crate::shared::raw_source::{RawFileSource, RawXbrlLabels};
-    use crate::shared::response::implementations::sec_response::{SecResponse, ZipBody};
-    use crate::shared::run_fields::RunFields;
-    use crate::shared::status_code::StatusCode;
-    use crate::shared::url::Url;
-    use crate::shared::user_agent::UserAgent;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
@@ -299,44 +292,7 @@ mod tests {
         key: DocumentKey,
         bytes: &[u8],
     ) {
-        let url: Url = "https://www.sec.gov/Archives/edgar/data/3545/sample.txt"
-            .parse()
-            .expect("A hardcoded valid URL string should always parse");
-        let file = SecResponse::<ZipBody>::from_parts(
-            url.clone(),
-            Headers::new(HashMap::from([(
-                "content-type".to_owned(),
-                "application/octet-stream".to_owned(),
-            )])),
-            ContentType::OctetStream,
-            StatusCode::Ok,
-            bytes.to_vec(),
-        )
-        .expect(
-            "Given status 200 and an octet stream, building the response should always succeed",
-        );
-        let user_agent = UserAgent::new("arkad contact@example.com")
-            .expect("A hardcoded SEC-format string should always validate");
-        let run = RunFields {
-            produced_at: Timestamp::UNIX_EPOCH,
-            execution_id: Uuid::nil(),
-            producer: Producer::new("Sample", "0.1.0", "63c1f59"),
-            ingestion_mode: IngestionMode::Incremental,
-        };
-        FilesystemRepository::builder()
-            .writer()
-            .document_type::<RawDocument<S>>()
-            .root(root)
-            .build()
-            .persist(RawDocument::<S>::from_file(
-                key,
-                &file,
-                &url,
-                &user_agent,
-                run,
-            ))
-            .await
-            .expect("Given a writable temporary root, the write should always succeed");
+        store_raw_file::<S>(root, key, bytes).await;
     }
 
     /// Returns the 10-K of the CIK 3545 with the accession number `0000003545-26-0000NN`.

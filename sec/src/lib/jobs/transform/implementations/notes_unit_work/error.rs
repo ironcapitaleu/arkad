@@ -1,0 +1,75 @@
+//! # Error
+//!
+//! Provides [`NotesUnitError`], the error of a Notes unit that the [`NotesUnitWork`] neither wrote
+//! nor skipped.
+//!
+//! [`NotesUnitWork`]: super::NotesUnitWork
+
+use storage::ReadError;
+use thiserror::Error;
+
+use crate::datasets::UnitWriteError;
+use crate::jobs::transform::NotesPipelineError;
+use crate::shared::notes_archive::NotesArchiveError;
+use crate::shared::notes_period::NotesPeriodError;
+
+/// Error of a Notes unit that the work neither wrote nor skipped.
+#[non_exhaustive]
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum NotesUnitError {
+    /// The unit key names no Notes period.
+    #[error("[InvalidUnitKey] Unit key '{unit_key}' names no Notes period, Caused by: {source}")]
+    InvalidUnitKey {
+        /// The unit key.
+        unit_key: String,
+        /// The error of the period.
+        #[source]
+        source: NotesPeriodError,
+    },
+
+    /// The raw store fails to read the Notes file.
+    #[error("[FailedNotesFileRead] Failed to read the Notes file '{key}', Caused by: {source}")]
+    FailedNotesFileRead {
+        /// The key of the Notes file.
+        key: String,
+        /// The error of the raw store.
+        #[source]
+        source: ReadError,
+    },
+
+    /// The raw store holds no Notes file of the period.
+    #[error("[MissingNotesFile] The raw store holds no Notes file '{key}'")]
+    MissingNotesFile {
+        /// The key of the Notes file.
+        key: String,
+    },
+
+    /// The Notes file fails a container check.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedArchiveOpen(NotesArchiveError),
+
+    /// The threads of the unit do not hand every filing to the writer.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedPipeline(NotesPipelineError),
+
+    /// The writer does not start, finish, or record the units.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedUnitWrite(UnitWriteError),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    #[test]
+    const fn should_implement_auto_traits_for_notes_unit_error() {
+        implements_auto_traits::<NotesUnitError>();
+    }
+}
