@@ -1,7 +1,8 @@
 //! # Storage Root
 //!
 //! Provides the [`RawCompanyFactsWriter`], the [`RawNotesArchiveWriter`], and a writer of any raw
-//! source that a binary builds at startup, and the rule that picks their root directory.
+//! source that a binary builds at startup, and the rule that picks a root directory from an
+//! environment variable.
 
 use std::env;
 use std::ffi::OsString;

@@ -125,3 +125,23 @@ async fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_return_silver_when_the_root_variable_is_unset() {
+        let value = None;
+
+        let expected_result = PathBuf::from("silver");
+
+        let result = root_or_default(value, DEFAULT_ROOT);
+
+        assert_eq!(result, expected_result);
+    }
+}
