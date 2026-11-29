@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -34,6 +34,23 @@ work.
 3. **The plan step sorts by `size_in_bytes`, largest first, then by `unit_key`.** A carried-over
    unit keeps the size of the plan it came from, unless the new take names its key again. Then
    the size of the take holds.
+
+## Amendment 1: A Run without Units Writes No Plan
+
+Date: 2026-11-29.
+
+**Reason.** A run can find no unit: the take is empty and every unit of the latest plan has a done
+object. A plan of 0 units would take the lease for 20 minutes and start a worker step with 0 tasks.
+Cloud Run rejects a task count of 0.
+
+**Decision.** If the run has no unit, the plan step acknowledges the take, takes no lease, writes
+no plan, and returns no plan. The binary ends the workflow without a worker step.
+
+**Consequences.**
+
+- Every stored plan has at least one unit.
+- The latest plan stays the plan of the last run with units, so its unfinished units still carry
+  over.
 
 ## Options Considered
 

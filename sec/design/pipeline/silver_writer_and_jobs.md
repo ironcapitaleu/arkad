@@ -532,17 +532,21 @@ A plan step runs these steps on what its source hands out:
    key is in a plan once. So a unit that failed runs again, and a skipped unit does not.
 4. **Order and take the lease.** The plan step sorts the units by size, largest first, then by
    unit key. It then takes the lease of its job kind, with the expiry of `LeaseTerms` for the
-   number of units. A held lease fails the step before it writes anything.
+   number of units. A held lease fails the step before it writes or acknowledges anything.
 5. **Write the plan, then acknowledge.** The plan step writes the plan, then acknowledges the
    references: it acknowledges the messages of the queue, or it moves the checkpoint of the write
    log. From then on, the plan holds the work. A run can last hours, longer than a queue keeps a
    pulled message without an acknowledgement.
 
-`sec::jobs::transform::plan_transform` runs these steps and returns the plan ID and the
-`TransformPlan`. The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`.
-Each unit holds its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or
-0 for a filed date. A carried-over unit keeps its size from the earlier plan, so it sorts with the
-taken units ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
+`sec::jobs::transform::plan_transform` runs these steps. It returns a `WrittenPlan`: the plan ID,
+the `LeaseGeneration` that the workflow deletes the lease with, and the `TransformPlan`. If the run
+has no unit, the step acknowledges the take, takes no lease, writes no plan, and returns `None`. The
+binary then ends the workflow without a worker step. The step reads the clock after the take, so
+the lease starts at the time of `acquire`.
+
+The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
+its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
+date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
 
 ```json
 {"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}

@@ -21,7 +21,7 @@ pub mod traits;
 pub mod transform_plan;
 
 pub use implementations::{Listing, RawStoreListing};
-pub use plan_step::{PlanStepError, plan_transform};
+pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
 pub use raw_document_source_error::RawDocumentSourceError;
 pub use traits::{RawDocumentSource, Taken};
