@@ -37,22 +37,34 @@ pub struct WorkTask {
     pub attempt: u32,
 }
 
-/// A variable that holds no valid value.
+/// A variable of a run that is unset, or holds a value that does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InvalidSetting {
-    /// The name of the variable.
-    pub variable: &'static str,
-    /// The value of the variable, or empty if it is unset.
-    pub value: String,
+pub enum SettingError {
+    /// The variable is unset.
+    MissingSetting {
+        /// The name of the variable.
+        variable: &'static str,
+    },
+    /// The variable holds a value that does not parse.
+    InvalidSetting {
+        /// The name of the variable.
+        variable: &'static str,
+        /// The value of the variable.
+        value: String,
+    },
 }
 
-impl Display for InvalidSetting {
+impl Display for SettingError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[InvalidSetting] Variable '{}' holds no valid value, Reason: '{}'",
-            self.variable, self.value
-        )
+        match self {
+            Self::MissingSetting { variable } => {
+                write!(f, "[MissingSetting] Variable '{variable}' is unset")
+            }
+            Self::InvalidSetting { variable, value } => write!(
+                f,
+                "[InvalidSetting] Variable '{variable}' holds no valid value, Input: '{value}'"
+            ),
+        }
     }
 }
 
@@ -76,26 +88,25 @@ pub struct Variables {
 impl JobStep {
     /// Returns the step that `variables` name.
     ///
-    /// The plan step reads `ARKAD_UNITS`. A task of the worker step reads `ARKAD_PLAN`,
-    /// `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and `CLOUD_RUN_TASK_ATTEMPT`. An unset
-    /// attempt is 0.
+    /// The plan step reads `ARKAD_UNITS`: `all`, or unset. A task of the worker step reads
+    /// `ARKAD_PLAN`, `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and `CLOUD_RUN_TASK_ATTEMPT`.
+    /// An unset attempt is 0.
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidSetting`] for the first variable that holds no valid value.
-    pub fn from_variables(variables: &Variables) -> Result<Self, InvalidSetting> {
-        match variables.job_step.as_deref() {
-            Some("plan") => match variables.units.as_deref().unwrap_or_default() {
-                "" => Ok(Self::Plan { all_units: false }),
-                "all" => Ok(Self::Plan { all_units: true }),
-                _ => Err(invalid(UNITS_ENV_VAR, variables.units.as_ref())),
+    /// Returns [`SettingError::MissingSetting`] for the first variable it needs that is unset, and
+    /// [`SettingError::InvalidSetting`] for the first variable whose value does not parse.
+    pub fn from_variables(variables: &Variables) -> Result<Self, SettingError> {
+        match required(JOB_STEP_ENV_VAR, variables.job_step.as_ref())? {
+            "plan" => match variables.units.as_deref() {
+                None => Ok(Self::Plan { all_units: false }),
+                Some("all") => Ok(Self::Plan { all_units: true }),
+                Some(value) => Err(invalid(UNITS_ENV_VAR, value)),
             },
-            Some("work") => Ok(Self::Work(WorkTask {
-                plan_id: variables
-                    .plan
-                    .as_deref()
-                    .and_then(|plan| PlanId::new(plan).ok())
-                    .ok_or_else(|| invalid(PLAN_ENV_VAR, variables.plan.as_ref()))?,
+            "work" => Ok(Self::Work(WorkTask {
+                plan_id: parsed(PLAN_ENV_VAR, variables.plan.as_ref(), |plan| {
+                    PlanId::new(plan).ok()
+                })?,
                 task_index: number(TASK_INDEX_ENV_VAR, variables.task_index.as_ref())?,
                 task_count: number(TASK_COUNT_ENV_VAR, variables.task_count.as_ref())?,
                 attempt: match &variables.task_attempt {
@@ -103,23 +114,41 @@ impl JobStep {
                     attempt => number(TASK_ATTEMPT_ENV_VAR, attempt.as_ref())?,
                 },
             })),
-            _ => Err(invalid(JOB_STEP_ENV_VAR, variables.job_step.as_ref())),
+            value => Err(invalid(JOB_STEP_ENV_VAR, value)),
         }
     }
 }
 
-/// Parses a variable that holds a number.
-fn number(variable: &'static str, value: Option<&String>) -> Result<u32, InvalidSetting> {
+/// Returns the value of a variable that must be set.
+fn required<'v>(
+    variable: &'static str,
+    value: Option<&'v String>,
+) -> Result<&'v str, SettingError> {
     value
-        .and_then(|value| value.parse().ok())
-        .ok_or_else(|| invalid(variable, value))
+        .map(String::as_str)
+        .ok_or(SettingError::MissingSetting { variable })
 }
 
-/// Returns the [`InvalidSetting`] of a variable.
-fn invalid(variable: &'static str, value: Option<&String>) -> InvalidSetting {
-    InvalidSetting {
+/// Parses a variable that must be set.
+fn parsed<T>(
+    variable: &'static str,
+    value: Option<&String>,
+    parse: impl FnOnce(&str) -> Option<T>,
+) -> Result<T, SettingError> {
+    let value = required(variable, value)?;
+    parse(value).ok_or_else(|| invalid(variable, value))
+}
+
+/// Parses a variable that holds a number.
+fn number(variable: &'static str, value: Option<&String>) -> Result<u32, SettingError> {
+    parsed(variable, value, |value| value.parse().ok())
+}
+
+/// Returns the [`SettingError::InvalidSetting`] of a variable.
+fn invalid(variable: &'static str, value: &str) -> SettingError {
+    SettingError::InvalidSetting {
         variable,
-        value: value.cloned().unwrap_or_default(),
+        value: value.to_owned(),
     }
 }
 
@@ -128,6 +157,11 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    fn plan_id() -> PlanId {
+        PlanId::new("2026-11-29T111500.250Z")
+            .expect("Given a hardcoded valid plan ID, parsing should always succeed")
+    }
 
     fn work_variables() -> Variables {
         Variables {
@@ -140,13 +174,20 @@ mod tests {
         }
     }
 
+    fn plan_variables(units: Option<&str>) -> Variables {
+        Variables {
+            job_step: Some("plan".to_owned()),
+            units: units.map(str::to_owned),
+            ..Variables::default()
+        }
+    }
+
     #[test]
     fn should_read_every_value_of_the_task_when_the_step_is_work() {
         let variables = work_variables();
 
         let expected_result = Ok(JobStep::Work(WorkTask {
-            plan_id: PlanId::new("2026-11-29T111500.250Z")
-                .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
+            plan_id: plan_id(),
             task_index: 3,
             task_count: 80,
             attempt: 1,
@@ -164,26 +205,43 @@ mod tests {
             ..work_variables()
         };
 
-        let expected_result = Some(0);
+        let expected_result = Ok(JobStep::Work(WorkTask {
+            plan_id: plan_id(),
+            task_index: 3,
+            task_count: 80,
+            attempt: 0,
+        }));
 
-        let result = match JobStep::from_variables(&variables) {
-            Ok(JobStep::Work(task)) => Some(task.attempt),
-            _ => None,
-        };
+        let result = JobStep::from_variables(&variables);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_return_invalid_setting_when_the_plan_id_is_missing() {
+    fn should_return_missing_setting_when_the_plan_id_is_unset() {
         let variables = Variables {
             plan: None,
             ..work_variables()
         };
 
-        let expected_result = Err(InvalidSetting {
+        let expected_result = Err(SettingError::MissingSetting {
             variable: "ARKAD_PLAN",
-            value: String::new(),
+        });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_setting_when_the_task_count_is_unset() {
+        let variables = Variables {
+            task_count: None,
+            ..work_variables()
+        };
+
+        let expected_result = Err(SettingError::MissingSetting {
+            variable: "CLOUD_RUN_TASK_COUNT",
         });
 
         let result = JobStep::from_variables(&variables);
@@ -198,7 +256,7 @@ mod tests {
             ..work_variables()
         };
 
-        let expected_result = Err(InvalidSetting {
+        let expected_result = Err(SettingError::InvalidSetting {
             variable: "CLOUD_RUN_TASK_INDEX",
             value: "first".to_owned(),
         });
@@ -209,12 +267,25 @@ mod tests {
     }
 
     #[test]
-    fn should_take_every_unit_when_the_units_are_all() {
+    fn should_return_invalid_setting_when_the_attempt_is_no_number() {
         let variables = Variables {
-            job_step: Some("plan".to_owned()),
-            units: Some("all".to_owned()),
-            ..Variables::default()
+            task_attempt: Some(String::new()),
+            ..work_variables()
         };
+
+        let expected_result = Err(SettingError::InvalidSetting {
+            variable: "CLOUD_RUN_TASK_ATTEMPT",
+            value: String::new(),
+        });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_every_unit_when_the_units_are_all() {
+        let variables = plan_variables(Some("all"));
 
         let expected_result = Ok(JobStep::Plan { all_units: true });
 
@@ -224,15 +295,69 @@ mod tests {
     }
 
     #[test]
-    fn should_return_invalid_setting_when_the_step_is_unset() {
-        let variables = Variables::default();
+    fn should_take_the_new_units_when_the_units_are_unset() {
+        let variables = plan_variables(None);
 
-        let expected_result = Err(InvalidSetting {
-            variable: "ARKAD_JOB_STEP",
-            value: String::new(),
+        let expected_result = Ok(JobStep::Plan { all_units: false });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_units_are_not_all() {
+        let variables = plan_variables(Some("new"));
+
+        let expected_result = Err(SettingError::InvalidSetting {
+            variable: "ARKAD_UNITS",
+            value: "new".to_owned(),
         });
 
         let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_setting_when_the_step_is_unset() {
+        let variables = Variables::default();
+
+        let expected_result = Err(SettingError::MissingSetting {
+            variable: "ARKAD_JOB_STEP",
+        });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_step_is_neither_plan_nor_work() {
+        let variables = Variables {
+            job_step: Some("bogus".to_owned()),
+            ..Variables::default()
+        };
+
+        let expected_result = Err(SettingError::InvalidSetting {
+            variable: "ARKAD_JOB_STEP",
+            value: "bogus".to_owned(),
+        });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_say_that_the_variable_is_unset_when_the_setting_is_missing() {
+        let error = SettingError::MissingSetting {
+            variable: "ARKAD_PLAN",
+        };
+
+        let expected_result = "[MissingSetting] Variable 'ARKAD_PLAN' is unset";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }

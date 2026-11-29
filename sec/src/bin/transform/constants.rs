@@ -13,8 +13,8 @@ pub const JOB_STEP_ENV_VAR: &str = "ARKAD_JOB_STEP";
 /// The environment variable that names the plan of the worker step.
 pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 
-/// The environment variable that names the units of the plan step: `all`, or unset for the new
-/// units.
+/// The environment variable that names the units of the plan step: `all`, or unset. The Notes
+/// listing hands out every stored Notes file, so the value changes no plan of `transform-notes`.
 pub const UNITS_ENV_VAR: &str = "ARKAD_UNITS";
 
 /// The environment variable of Cloud Run that names the index of the task, from 0.

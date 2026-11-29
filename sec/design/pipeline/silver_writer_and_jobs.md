@@ -487,12 +487,16 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
   `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
-- A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset, for the attempt of
-  its folder. Each task takes a new random `execution_id`, so each task writes its own list file
-  `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
+- A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
+  of the names of its folder and its list file. Each task takes a new random `execution_id`, so
+  each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
+- The Notes listing hands out every stored Notes file, so `ARKAD_UNITS` changes no plan of
+  `transform-notes`.
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
-  number of units. A run without units logs `transform_plan_empty`, and the workflow then ends
-  without a worker step.
+  number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
+  with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step
+  only if the lease exists and names the latest plan. Otherwise it ends without a worker step
+  ([ADR 0070, Amendment 3](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
 
 ### The Release Job
 

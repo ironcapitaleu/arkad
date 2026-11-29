@@ -129,10 +129,12 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(PlanStepError::FailedAcknowledgement { written, source }) => {
+            let context = plan_context(context, &written);
+            let error = PlanStepError::FailedAcknowledgement { written, source };
             tracing::warn!(
                 event = "transform_plan_unacknowledged",
-                message = %source,
-                context = %plan_context(context, &written),
+                message = %error,
+                context = %context,
             );
             ExitCode::SUCCESS
         }
@@ -234,4 +236,40 @@ fn startup_failed(message: &dyn Display, context: &Value) -> ExitCode {
         context = %context,
     );
     ExitCode::FAILURE
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use sec::jobs::plan::PlanId;
+    use sec::jobs::transform::{PlannedUnit, TransformPlan};
+    use storage::LeaseGeneration;
+
+    use super::*;
+
+    #[test]
+    fn should_add_the_plan_the_lease_and_the_units_when_the_plan_is_written() {
+        let written = WrittenPlan {
+            plan_id: PlanId::new("2026-11-29T111500.250Z")
+                .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
+            generation: LeaseGeneration(3),
+            plan: TransformPlan {
+                units: vec![PlannedUnit {
+                    unit_key: "2024q1".to_owned(),
+                    size_in_bytes: 100,
+                }],
+            },
+        };
+
+        let expected_result = json!({
+            "job_kind": "transform-notes",
+            "plan_id": "2026-11-29T111500.250Z",
+            "lease_generation": 3,
+            "units": 1,
+        });
+
+        let result = plan_context(json!({ "job_kind": "transform-notes" }), &written);
+
+        assert_eq!(result, expected_result);
+    }
 }

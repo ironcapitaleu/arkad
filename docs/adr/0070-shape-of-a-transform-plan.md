@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -80,6 +80,46 @@ success. The workflow then runs the worker step of the written plan.
   `transform_plan_unacknowledged` shows it.
 - The next run plans the same keys again. Each unit that this run wrote is skipped by rule 2, so a
   repeat costs the read of the raw files and the start of the writers.
+
+## Amendment 3: The Workflow Learns of a Run without Units from the Lease
+
+Date: 2026-11-29.
+
+**Reason.** Amendment 1 says that the binary ends the workflow without a worker step. A Cloud Run
+job reports only success or failure, and the plan step ends with success both after it writes a
+plan and after a run without units. The workflow reads the latest plan object
+([ADR 0034](0034-transform-jobs-chained-by-a-workflow.md), Decision 2). After a run without units,
+that object is the plan of an earlier run. A worker step on it fails every task with `LostLease`,
+because the workflow deleted the lease of that run.
+
+**Decision.** After the plan step succeeds, the workflow reads `leases/<kind>` in the control
+bucket. It starts the worker step only if the lease exists and names the latest plan. Otherwise it
+ends without a worker step.
+
+The rule holds for every way a plan step can succeed:
+
+- A written plan holds the lease, also after a failed acknowledgement (Amendment 2).
+- A run without units takes no lease.
+- The workflow deletes the lease after each worker step, so no lease of an earlier run remains.
+
+**Options considered.**
+
+| Option | New object or format | A normal run without units |
+| ------ | -------------------- | -------------------------- |
+| **A (chosen): the workflow checks the lease** | None | Ends with success |
+| B: the plan step writes a result object that names its plan or no plan | A new control object and its format | Ends with success |
+| C: the plan step exits with an error on a run without units | None | Ends as failed |
+
+- A reads objects that exist for every run, and the binary stays as it is.
+- B adds an object that only the workflow reads.
+- C reports a normal run as a failure, so an alert cannot tell it from a real failure.
+
+**Consequences.**
+
+- The workflow definition, which belongs to the deployment, implements the check.
+- If the workflow failed to delete the lease after a worker step, the next run without units finds
+  that lease, and it names the latest plan. The worker step then runs that plan again. Each task
+  whose unit has a done object ends at once, so the repeat writes nothing new.
 
 ## Options Considered
 
