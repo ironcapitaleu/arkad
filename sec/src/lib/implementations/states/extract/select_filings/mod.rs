@@ -1,9 +1,10 @@
 //! # Select Filings State
 //!
 //! Provides the [`SelectFilings`] state, which turns a stored daily index into the list of
-//! filings to fetch: one [`FilingRef`] per accession number, in index order.
+//! filings to fetch: one [`FilingRef`](crate::shared::filing_ref::FilingRef) per accession number, in index order.
 //!
-//! The state keeps the rows that [`FilingRef::try_from`] accepts: the forms in
+//! The state keeps the rows that
+//! [`FilingRef::try_from`](crate::shared::filing_ref::FilingRef::try_from) accepts: the forms in
 //! [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS) and their amendments. A
 //! filing with several filers has one row per filer, and the state keeps the first one.
 //!
@@ -50,8 +51,7 @@ use state_maschine::prelude::State as SMState;
 
 use crate::error::State as StateError;
 use crate::error::state_machine::state::InvalidDailyIndex;
-use crate::shared::filing_ref::{FilingRef, select_filings};
-use crate::shared::form_index_row::{FormIndexError, parse_form_index};
+use crate::shared::filing_ref::parse_selected_filings;
 use crate::traits::error::FromDomainError;
 use crate::traits::state_machine::state::State;
 
@@ -119,16 +119,13 @@ impl State for SelectFilings {
     /// Selects the filings of the stored index and stores them as output. A day without filings
     /// gives an empty list.
     ///
-    /// Reads the index text with [`String::from_utf8_lossy`]. The parser takes the form from the
-    /// first 17 bytes of a row and the other fields from its end, so a non-UTF-8 byte in a company
-    /// name cannot change them.
-    ///
     /// # Errors
     ///
-    /// Returns [`StateError::InvalidDailyIndex`] if [`parse_form_index`] rejects the index text.
+    /// Returns [`StateError::InvalidDailyIndex`] if [`parse_selected_filings`] rejects the index
+    /// text.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let filings = match &self.input.index {
-            Some(index) => selected_filings(&String::from_utf8_lossy(&index.text))
+            Some(index) => parse_selected_filings(&index.text)
                 .map_err(|e| InvalidDailyIndex::from_domain_error(STATE_NAME, e))?,
             None => Vec::new(),
         };
@@ -200,11 +197,6 @@ impl fmt::Display for SelectFilings {
     }
 }
 
-/// Parses the index text and selects its filings with [`select_filings`].
-fn selected_filings(text: &str) -> Result<Vec<FilingRef>, FormIndexError> {
-    Ok(select_filings(&parse_form_index(text)?))
-}
-
 #[cfg(test)]
 mod tests {
     use std::{fmt::Debug, hash::Hash};
@@ -218,8 +210,11 @@ mod tests {
     use super::*;
     use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
+    use crate::shared::filing_ref::FilingRef;
     use crate::shared::form::{Form, ParsedForm};
-    use crate::shared::form_index_row::InvalidFormIndexLineReason;
+    use crate::shared::form_index_row::{
+        FormIndexError, InvalidFormIndexLineReason, parse_form_index,
+    };
     use crate::shared::stored_form_index::StoredFormIndex;
     use crate::tests::fixtures::data::daily_index::SAMPLE_DAILY_INDEX;
 

@@ -4,7 +4,8 @@
 //! [`run_tasks()`], [`unit_keys()`], and [`plan_id()`].
 //!
 //! Each decision is a function of values that the plan step reads. The functions read no store and
-//! no environment variable, so the plan step only reads, decides, and writes.
+//! no environment variable, so the plan step only reads, decides, and writes. The plan itself is
+//! [`SeriesPlan`](crate::jobs::series::SeriesPlan).
 //!
 //! ## Modules
 //!
@@ -13,6 +14,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::UnitKind;
@@ -24,7 +26,8 @@ pub mod constants;
 pub use constants::{ENTITIES_PER_TASK, MAX_RUN_TASKS};
 
 /// The mode of a series run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SeriesMode {
     /// The run computes every entity with a current `candidates` unit.
     Base,

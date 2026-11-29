@@ -116,6 +116,20 @@ pub fn parse_form_index(text: &str) -> Result<Vec<FormIndexRow>, FormIndexError>
         .collect()
 }
 
+/// Parses the bytes of an EDGAR daily index, or of the full index `form.idx` of a quarter, with
+/// [`parse_form_index`].
+///
+/// Reads the bytes with [`String::from_utf8_lossy`]. The parser takes the form from the first 17
+/// bytes of a row and the other fields from its end, so a non-UTF-8 byte in a company name cannot
+/// change them.
+///
+/// # Errors
+///
+/// Returns every [`FormIndexError`] of [`parse_form_index`].
+pub fn parse_form_index_bytes(index: &[u8]) -> Result<Vec<FormIndexRow>, FormIndexError> {
+    parse_form_index(&String::from_utf8_lossy(index))
+}
+
 /// Returns the date of the header line `Last Data Received` of a form index, or `None` if the
 /// header has no such line or its date does not parse.
 ///
@@ -430,6 +444,17 @@ mod tests {
         let expected_result = Ok(vec![row("DEF 14A", "320193", "0000320193-26-000106")]);
 
         let result = parse_row_line(&line);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_row_when_the_company_name_holds_a_non_utf8_byte() {
+        let index = b"---\n10-K             ACME\xff CORP                                                    320193      20261027    edgar/data/320193/0000320193-26-000106.txt";
+
+        let expected_result = Ok(vec![row("10-K", "320193", "0000320193-26-000106")]);
+
+        let result = parse_form_index_bytes(index);
 
         assert_eq!(result, expected_result);
     }

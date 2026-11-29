@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::shared::accession_number::AccessionNumber;
 use crate::shared::cik::Cik;
 use crate::shared::form::{Form, ParsedForm, SELECTED_FORMS, UnsupportedForm};
-use crate::shared::form_index_row::FormIndexRow;
+use crate::shared::form_index_row::{FormIndexError, FormIndexRow, parse_form_index_bytes};
 
 /// The filer, the accession number, the form, and the date filed of one filing to fetch.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -120,6 +120,16 @@ pub fn select_filings<'a>(rows: impl IntoIterator<Item = &'a FormIndexRow>) -> V
         .collect()
 }
 
+/// Parses the bytes of a daily index with [`parse_form_index_bytes`], and returns its filings of
+/// [`select_filings`].
+///
+/// # Errors
+///
+/// Returns a [`FormIndexError`] if [`parse_form_index_bytes`] rejects the bytes.
+pub fn parse_selected_filings(index: &[u8]) -> Result<Vec<FilingRef>, FormIndexError> {
+    Ok(select_filings(&parse_form_index_bytes(index)?))
+}
+
 /// Returns the filings of [`select_filings`] for the rows with a date filed in `dates`.
 ///
 /// A full index holds every row of its quarter, so a run that reads a range of dates drops the
@@ -200,6 +210,18 @@ mod tests {
             ParsedForm::new(form, is_amendment),
             filed_date(),
         )
+    }
+
+    #[test]
+    fn should_fail_with_missing_form_index_header_when_the_index_bytes_have_no_header_line() {
+        let index =
+            b"10-K  APPLE INC  320193  20261030  edgar/data/320193/0000320193-26-000106.txt";
+
+        let expected_result = Err(FormIndexError::MissingFormIndexHeader);
+
+        let result = parse_selected_filings(index);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

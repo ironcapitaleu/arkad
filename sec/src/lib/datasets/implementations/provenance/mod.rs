@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use arrow::array::{ArrayRef, StringArray};
 use arrow::datatypes::{DataType, Field};
+use serde::{Deserialize, Serialize};
 use storage::implementations::repository::filesystem::IngestionMode;
 use storage::shared::Sha256Digest;
 
@@ -17,7 +18,8 @@ use crate::datasets::{ArrowRowError, RunColumns};
 use crate::shared::row_digest::ByteForm;
 
 /// The kind of the raw document that a dataset row comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SourceKind {
     /// A Financial Statement and Notes file.
     Notes,

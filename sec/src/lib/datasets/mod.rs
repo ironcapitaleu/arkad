@@ -26,8 +26,8 @@
 //! - [`taxonomy_elements_writer`]: [`write_taxonomy_elements()`], which writes the
 //!   `taxonomy_elements` unit of one release, and [`taxonomy_element_rows()`].
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
-//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`], and
-//!   [`read_rows()`] with its [`RowFilter`].
+//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`],
+//!   [`read_rows()`] with its [`RowFilter`], and [`read_entities()`].
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
 //! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.
@@ -77,7 +77,8 @@ pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWriter};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
-    CurrentUnits, RowFilter, current_units, current_units_as_of, read_rows, series_units,
+    CurrentUnits, RowFilter, current_units, current_units_as_of, read_entities, read_rows,
+    series_units,
 };
 pub use unit_write_error::UnitWriteError;
 pub use unit_writer::{UnitSpec, UnitStart, UnitWriter, WrittenUnit, input_digest};
