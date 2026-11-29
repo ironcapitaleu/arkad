@@ -1,12 +1,15 @@
+mod constants;
+
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module.
 #[path = "../shared/json_log.rs"]
 mod json_log;
-// This binary uses only the silver root, so the raw writers would fire `dead_code`.
+// This binary uses only `root_or_default`, so the raw writers would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
 mod storage_root;
 
+use std::env;
 use std::fmt::{self, Display, Formatter};
 use std::fs;
 use std::process::ExitCode;
@@ -21,8 +24,9 @@ use uuid::Uuid;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::us_gaap::UsGaap;
 
+use constants::{DEFAULT_ROOT, ROOT_ENV_VAR};
 use json_log::init_logger;
-use storage_root::{SILVER_ROOT_ENV_VAR, silver_root};
+use storage_root::root_or_default;
 
 /// The events of a run.
 #[derive(Clone, Copy)]
@@ -44,7 +48,7 @@ impl Display for ReleaseEvent {
     }
 }
 
-/// Writes the `taxonomy_elements` unit of the vendored US GAAP release to the silver store that
+/// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
 /// `ARKAD_SILVER_ROOT` names, and logs the result.
 ///
 /// Each run is one task with a new execution ID, so a run never writes into the folder of an
@@ -52,15 +56,15 @@ impl Display for ReleaseEvent {
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
-    let root = silver_root();
+    let root = root_or_default(env::var_os(ROOT_ENV_VAR), DEFAULT_ROOT);
     let root_text = root.display().to_string();
     if let Err(error) = fs::create_dir_all(&root) {
         tracing::error!(
             event = %ReleaseEvent::StartupFailed,
             message = %format!(
-                "[FailedSilverRootCreation] Failed to create the silver root, Reason: '{error}'"
+                "[FailedRootCreation] Failed to create the root directory, Reason: '{error}'"
             ),
-            context = %serde_json::json!({ "root": root_text, "env_var": SILVER_ROOT_ENV_VAR }),
+            context = %serde_json::json!({ "root": root_text, "env_var": ROOT_ENV_VAR }),
         );
         return ExitCode::FAILURE;
     }

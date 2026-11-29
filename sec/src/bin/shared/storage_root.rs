@@ -1,8 +1,7 @@
 //! # Storage Root
 //!
 //! Provides the [`RawCompanyFactsWriter`], the [`RawNotesArchiveWriter`], and a writer of any raw
-//! source that a binary builds at startup, and the rule that picks their root directory. Also
-//! provides the root directory of the silver store.
+//! source that a binary builds at startup, and the rule that picks their root directory.
 
 use std::env;
 use std::ffi::OsString;
@@ -19,16 +18,6 @@ pub const STORAGE_ROOT_ENV_VAR: &str = "ARKAD_STORAGE_ROOT";
 
 /// The root directory of the document store when `ARKAD_STORAGE_ROOT` is unset or empty.
 pub const DEFAULT_STORAGE_ROOT: &str = "data";
-
-/// The environment variable that names the root directory of the silver store.
-// Only `taxonomy_elements` writes silver. The other binaries include this file, so `dead_code`
-// would fire there.
-#[allow(dead_code)]
-pub const SILVER_ROOT_ENV_VAR: &str = "ARKAD_SILVER_ROOT";
-
-/// The root directory of the silver store when `ARKAD_SILVER_ROOT` is unset or empty.
-#[allow(dead_code)]
-pub const DEFAULT_SILVER_ROOT: &str = "silver";
 
 /// The storage repository that stores the raw Company Facts of each run.
 pub type RawCompanyFactsWriter = FilesystemRepository<Write, RawDocument<RawCompanyFacts>>;
@@ -82,16 +71,8 @@ pub fn create_root<D>(repository: &FilesystemRepository<Write, D>) -> io::Result
     fs::create_dir_all(repository.root())
 }
 
-/// Returns the root of the silver store that `ARKAD_SILVER_ROOT` names.
-///
-/// If the variable is unset or empty, the root is [`DEFAULT_SILVER_ROOT`].
-#[allow(dead_code)]
-pub fn silver_root() -> PathBuf {
-    root_or_default(env::var_os(SILVER_ROOT_ENV_VAR), DEFAULT_SILVER_ROOT)
-}
-
 /// Returns the root that `value` names, or `default` if `value` is unset or empty.
-fn root_or_default(value: Option<OsString>, default: &str) -> PathBuf {
+pub fn root_or_default(value: Option<OsString>, default: &str) -> PathBuf {
     value
         .filter(|root| !root.is_empty())
         .map_or_else(|| PathBuf::from(default), PathBuf::from)
@@ -140,17 +121,6 @@ mod tests {
         create_root(&repository)
             .expect("Given a path under the temporary directory, creating it should succeed");
         let result = repository.root().is_dir();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_return_default_silver_root_when_variable_is_unset() {
-        let value = None;
-
-        let expected_result = PathBuf::from("silver");
-
-        let result = root_or_default(value, DEFAULT_SILVER_ROOT);
 
         assert_eq!(result, expected_result);
     }
