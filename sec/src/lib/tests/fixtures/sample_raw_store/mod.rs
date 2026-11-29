@@ -1,7 +1,7 @@
 //! # Sample Raw Store
 //!
-//! Provides [`store_raw_file`], which stores bytes in a raw store under a temp root, as the
-//! extract jobs store a file.
+//! Provides [`store_raw_file`] and [`store_raw_file_in_mode`], which store bytes in a raw store
+//! under a temp root, as the extract jobs store a file.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -26,8 +26,8 @@ use crate::shared::user_agent::UserAgent;
 /// The URL that [`store_raw_file`] names as the request of each file.
 pub const SAMPLE_REQUESTED_URL: &str = "https://www.sec.gov/Archives/edgar/data/3545/sample.txt";
 
-/// Stores `bytes` under `key` as a raw document of the source `S`, produced at the Unix epoch in
-/// the ingestion mode `Incremental`, with the request [`SAMPLE_REQUESTED_URL`].
+/// Stores `bytes` under `key` as a raw document of the source `S`, in the ingestion mode
+/// `Incremental`, as [`store_raw_file_in_mode`] does.
 ///
 /// # Panics
 ///
@@ -36,6 +36,21 @@ pub async fn store_raw_file<S: RawFileSource + Send + Sync + 'static>(
     root: &Path,
     key: DocumentKey,
     bytes: &[u8],
+) {
+    store_raw_file_in_mode::<S>(root, key, bytes, IngestionMode::Incremental).await;
+}
+
+/// Stores `bytes` under `key` as a raw document of the source `S`, produced at the Unix epoch in
+/// `ingestion_mode`, with the request [`SAMPLE_REQUESTED_URL`].
+///
+/// # Panics
+///
+/// Panics if the store under `root` rejects the write.
+pub async fn store_raw_file_in_mode<S: RawFileSource + Send + Sync + 'static>(
+    root: &Path,
+    key: DocumentKey,
+    bytes: &[u8],
+    ingestion_mode: IngestionMode,
 ) {
     let url: Url = SAMPLE_REQUESTED_URL
         .parse()
@@ -57,7 +72,7 @@ pub async fn store_raw_file<S: RawFileSource + Send + Sync + 'static>(
         produced_at: Timestamp::UNIX_EPOCH,
         execution_id: Uuid::nil(),
         producer: Producer::new("Sample", "0.1.0", "63c1f59"),
-        ingestion_mode: IngestionMode::Incremental,
+        ingestion_mode,
     };
     FilesystemRepository::builder()
         .writer()
