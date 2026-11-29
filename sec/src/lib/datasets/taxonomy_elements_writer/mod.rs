@@ -79,7 +79,10 @@ where
         source: None,
         unit_kind: UnitKind::Release,
         unit_key: release_unit_key(&release.id),
-        inputs: vec![release_input(release), removed_input(&release.id, &rows)],
+        inputs: vec![
+            release_input(release),
+            removed_input(&release.id, &rows[taxonomy.elements().len()..]),
+        ],
         transform_version: TRANSFORM_VERSION,
         split: None,
         computed_at: None,
@@ -103,7 +106,7 @@ where
     Ok(TaxonomyElementsWrite::Written { row_count })
 }
 
-/// Returns the one input of the unit of `release`: the release ID with the release checksum.
+/// Returns the input of the vendored release: the release ID with the release checksum.
 fn release_input(release: &TaxonomyRelease) -> UnitInput {
     UnitInput {
         key: release.id.as_str().to_owned(),
@@ -116,13 +119,11 @@ fn release_input(release: &TaxonomyRelease) -> UnitInput {
 }
 
 /// Returns the input of the removed elements of the release `id`: the SHA-256 over the byte form
-/// of the rows whose element comes from another release.
-fn removed_input(id: &TaxonomyReleaseId, rows: &[TaxonomyElementRow]) -> UnitInput {
+/// of `removed_rows`, the rows that [`taxonomy_element_rows()`] puts after the elements of the
+/// release.
+fn removed_input(id: &TaxonomyReleaseId, removed_rows: &[TaxonomyElementRow]) -> UnitInput {
     let mut byte_form = ByteForm::new();
-    for row in rows
-        .iter()
-        .filter(|row| row.element.release != row.release.id)
-    {
+    for row in removed_rows {
         row.write_row(&mut byte_form);
     }
     UnitInput {
