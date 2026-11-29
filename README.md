@@ -26,7 +26,11 @@ The persistence layer: backend-agnostic `ReadRepository` and `WriteRepository` t
 
 An axum binary for company fundamentals. It listens on `$PORT` and answers `GET /health` for uptime checks.
 
-At start, the binary fetches the public keys for login tokens from the Supabase project at `$SUPABASE_URL`. If the fetch fails, the binary does not start. With the local Supabase stack running (see "Local Supabase Stack"), start it with `PORT=8080 SUPABASE_URL=http://127.0.0.1:54321 cargo run -p api`.
+At start, the binary fetches the public keys for login tokens from the Supabase project at `$SUPABASE_URL`. If the fetch fails, the binary does not start.
+
+At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits, so a deployment sets the value from a secret.
+
+With the local Supabase stack running (see "Local Supabase Stack"), start the binary with `cargo run -p api`. The `[env]` table of `.cargo/config.toml` sets `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` for a local run, with made-up plan limits. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`.
 
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
