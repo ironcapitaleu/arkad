@@ -8,7 +8,7 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The task counts of a run and the format of a plan ID.
+//! - [`constants`]: The task counts of a run.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -17,10 +17,11 @@ use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::UnitKind;
 use crate::datasets::{CurrentUnits, UnitManifestRow};
+use crate::shared::plan_id::PlanId;
 
 pub mod constants;
 
-pub use constants::{ENTITIES_PER_TASK, MAX_RUN_TASKS, PLAN_ID_FORMAT};
+pub use constants::{ENTITIES_PER_TASK, MAX_RUN_TASKS};
 
 /// The mode of a series run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -213,10 +214,7 @@ pub fn unit_keys(
         .collect()
 }
 
-/// Returns the plan ID of a plan made at `plan_time`, in the [`PLAN_ID_FORMAT`] in UTC.
-///
-/// The plan ID holds the seconds and the milliseconds, so two runs in one minute get two plan IDs.
-/// It drops the part below one millisecond.
+/// Returns the plan ID of a plan made at `plan_time`: the text of its [`PlanId`].
 ///
 /// # Examples
 ///
@@ -236,7 +234,7 @@ pub fn unit_keys(
 /// ```
 #[must_use]
 pub fn plan_id(plan_time: Timestamp) -> String {
-    plan_time.strftime(PLAN_ID_FORMAT).to_string()
+    PlanId::at(plan_time).to_string()
 }
 
 #[cfg(test)]

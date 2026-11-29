@@ -91,7 +91,8 @@ flowchart TB
 | GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
-| Transform jobs | `sec`, in a module that its first ticket names | The plans, `RawDocumentSource` and its listing backend, and the task runner |
+| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
 Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes (`AGENTS.md`,
@@ -491,13 +492,18 @@ chain of ADR 0034, and it takes no lease, because one person starts it by hand.
 ### Where Units Come From
 
 The transform plan step takes its units through one port, `RawDocumentSource`, in
-`sec`. A source hands out references to stored raw documents: a `NotesArchiveRef` for each
-Notes file, and a `FilingDocumentsRef` for each filing. The workflow only starts a run
+`sec::jobs::transform`. A source hands out references to stored raw documents: a `NotesArchiveRef`
+for each Notes file, and a `FilingDocumentsRef` for each filing. The workflow only starts a run
 ([ADR 0034](../../../docs/adr/0034-transform-jobs-chained-by-a-workflow.md)).
+
+The port has two methods. `take` returns the references and a receipt. `acknowledge` takes the
+receipt back after the plan step wrote its plan. Each backend sets its receipt: the IDs of the
+queue messages, the position of the write log, or nothing for the listing
+([ADR 0068](../../../docs/adr/0068-raw-document-source-receipt.md)).
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |
-| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_UNITS=all`, every stored document | Runs until the queue exists, and a full replay |
+| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, and a full replay |
 | Raw write log | The entries of the write log of the raw store: from a checkpoint or, with `ARKAD_UNITS=all`, from the start | Normal runs and a full replay |
 | Queue | The messages that extract publishes for each stored document | Normal runs |
 
@@ -662,10 +668,13 @@ Each ticket fits one PR under 400 reviewable lines (estimate). Proposed. The lis
 6. FEATURE: `ArrowRow` for `standardized_facts` and `taxonomy_elements`.
 7. FEATURE: the silver writer and the silver reader, with a test that reads units of two schema
    versions.
-8. FEATURE: the transform plan step and task runner: `RawDocumentSource` with the raw store
-   listing, one unit per task, threads, and the lease check. Tests: the listing hands out the four days of
-   the window, and every stored document with `ARKAD_UNITS=all`. A skipped unit leaves the next
-   plan, and a unit whose task failed before rule 4 stays in it.
+8. FEATURE, in three tickets:
+   - The plan storage of `jobs::plan`, and `RawDocumentSource` with the raw store listing. Test:
+     the listing hands out the four days of the window, and every stored document with
+     `ARKAD_UNITS=all`.
+   - The transform plan step. Tests: a skipped unit leaves the next plan, and a unit whose task
+     failed before rule 4 stays in it.
+   - The task runner and the binary `transform`: one unit per task, threads, and the lease check.
 9. FEATURE: failure handling and the run summary of the transform task.
 10. FEATURE: `xbrl::core::series::standardize_series`.
 11. FEATURE: the series plan and `compare_series`, with the keys of a base after a failed base.
