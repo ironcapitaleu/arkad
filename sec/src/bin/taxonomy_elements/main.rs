@@ -1,0 +1,147 @@
+mod constants;
+
+// Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
+// compiles each shared file into this binary as a private module.
+#[path = "../shared/json_log.rs"]
+mod json_log;
+// This binary uses only `root_or_default`, so the raw writers would fire `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/storage_root.rs"]
+mod storage_root;
+
+use std::env;
+use std::fmt::{self, Display, Formatter};
+use std::fs;
+use std::process::ExitCode;
+
+use jiff::Timestamp;
+use sec::datasets::{
+    TaskAttempt, TaskLocation, TaxonomyElementsWrite, release_unit_key, write_taxonomy_elements,
+};
+use storage::implementations::repository::filesystem::IngestionMode;
+use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+use uuid::Uuid;
+use xbrl::core::taxonomy::Taxonomy;
+use xbrl::us_gaap::UsGaap;
+
+use constants::{DEFAULT_ROOT, ROOT_ENV_VAR};
+use json_log::init_logger;
+use storage_root::root_or_default;
+
+/// The events of a run.
+#[derive(Clone, Copy)]
+enum ReleaseEvent {
+    Failed,
+    Skipped,
+    StartupFailed,
+    Written,
+}
+
+impl Display for ReleaseEvent {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Failed => write!(f, "taxonomy_elements_failed"),
+            Self::Skipped => write!(f, "taxonomy_elements_skipped"),
+            Self::StartupFailed => write!(f, "taxonomy_elements_startup_failed"),
+            Self::Written => write!(f, "taxonomy_elements_written"),
+        }
+    }
+}
+
+/// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
+/// `ARKAD_DATASET_ROOT` names, and logs the result.
+///
+/// Each run is one task with a new execution ID, so a run never writes into the folder of an
+/// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
+#[tokio::main]
+async fn main() -> ExitCode {
+    let _guard = init_logger();
+    let root = root_or_default(env::var_os(ROOT_ENV_VAR), DEFAULT_ROOT);
+    let root_text = root.display().to_string();
+    if let Err(error) = fs::create_dir_all(&root) {
+        tracing::error!(
+            event = %ReleaseEvent::StartupFailed,
+            message = %format!(
+                "[FailedRootCreation] Failed to create the root directory, Reason: '{error}'"
+            ),
+            context = %serde_json::json!({ "root": root_text, "env_var": ROOT_ENV_VAR }),
+        );
+        return ExitCode::FAILURE;
+    }
+    let store = WriteOnceFilesystemRepository::new(root);
+    let taxonomy = UsGaap::new();
+    let task = TaskLocation {
+        execution_id: Uuid::new_v4(),
+        task_index: 0,
+        attempt: TaskAttempt {
+            number: 0,
+            is_bucket_split: false,
+        },
+    };
+    let context = serde_json::json!({
+        "execution_id": task.execution_id.to_string(),
+        "release_id": taxonomy.release().id.as_str(),
+        "unit_key": release_unit_key(&taxonomy.release().id),
+        "root": root_text,
+    });
+    // The vendored release is a full load of reference data, as a backfill is.
+    let result = write_taxonomy_elements(
+        &store,
+        &taxonomy,
+        &task,
+        IngestionMode::Backfill,
+        Timestamp::now(),
+    )
+    .await;
+    match result {
+        Ok(TaxonomyElementsWrite::Written { row_count }) => {
+            tracing::info!(
+                event = %ReleaseEvent::Written,
+                message = %format!("Wrote {row_count} rows of the release"),
+                context = %context,
+            );
+            ExitCode::SUCCESS
+        }
+        Ok(TaxonomyElementsWrite::Skipped {
+            current_execution_id,
+        }) => {
+            tracing::info!(
+                event = %ReleaseEvent::Skipped,
+                message = "The current unit has the same inputs and transform version",
+                context = %serde_json::json!({
+                    "run": context,
+                    "current_execution_id": current_execution_id.to_string(),
+                }),
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            tracing::error!(
+                event = %ReleaseEvent::Failed,
+                message = %error,
+                context = %context,
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_return_datasets_when_the_root_variable_is_unset() {
+        let value = None;
+
+        let expected_result = PathBuf::from("datasets");
+
+        let result = root_or_default(value, DEFAULT_ROOT);
+
+        assert_eq!(result, expected_result);
+    }
+}
