@@ -180,7 +180,7 @@ fn log_notes_summary(
 ///
 /// # Errors
 ///
-/// Returns the [`FailedNotesProbe`] of [`notes_periods`].
+/// Returns the [`FailedNotesProbe`] of [`notes_periods`](fn@notes_periods).
 async fn notes_periods_of_run(
     sec_client: &SecClient,
     today: Date,
