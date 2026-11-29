@@ -14,6 +14,8 @@
 //!   body.
 //! - `sample_filing_context` (unit tests only): A filing context on the registry of the `xbrl`
 //!   fixture filing.
+//! - `sample_raw_store` (unit tests only): `store_raw_file`, which stores a file in a raw store
+//!   under a temp root.
 //! - [`sample_source_document`]: The raw documents of one sample Notes file and one sample
 //!   instance.
 //! - [`sample_sec_state`]: A minimal sample [`State`](crate::traits::state_machine::state::State).
@@ -35,6 +37,8 @@ pub mod sample_source_document;
 // not turn on the `test-fixtures` feature of `xbrl` that it reads.
 #[cfg(test)]
 pub mod sample_filing_context;
+#[cfg(test)]
+pub mod sample_raw_store;
 
 pub mod sample_sec_state;
 pub mod sample_sec_super_state;

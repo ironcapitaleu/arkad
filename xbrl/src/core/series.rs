@@ -247,6 +247,7 @@ mod tests {
                 Finding::Conflict { .. } => "Conflict",
                 Finding::Gap { .. } => "Gap",
                 Finding::MissingRequired { .. } => "MissingRequired",
+                Finding::MissingReport { .. } => "MissingReport",
                 Finding::Overlap { .. } => "Overlap",
                 Finding::Restatement { .. } => "Restatement",
                 Finding::SuspiciousPeriod { .. } => "SuspiciousPeriod",

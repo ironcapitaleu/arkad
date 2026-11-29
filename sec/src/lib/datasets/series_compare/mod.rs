@@ -141,9 +141,11 @@ mod tests {
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
     use xbrl::core::confidence::Confidence;
+    use xbrl::core::finding::Finding;
+    use xbrl::core::fiscal_period::FiscalPeriod;
 
     use super::*;
-    use crate::datasets::fixtures::{PARSE, fact_row, filing, finding_row, revenue_fact};
+    use crate::datasets::fixtures::{PARSE, entity, fact_row, filing, finding_row, revenue_fact};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{
         FactChange, FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep,
@@ -452,6 +454,41 @@ mod tests {
         let new = Vec::new();
 
         let expected_result = vec![written_finding("Untagged", FindingChange::Resolved)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_a_resolved_copy_when_a_late_report_covers_a_missing_report() {
+        let missing_report = Finding::MissingReport {
+            entity: entity(),
+            period_end: date(2026, 6, 27),
+            fiscal_period: FiscalPeriod::new("Q3").expect(PARSE),
+            reason: None,
+        };
+        let open = FindingRow::from_series_finding(&missing_report, time(1), sample_run_columns())
+            .expect("Given a `MissingReport`, the series step should always give a row");
+        let current = vec![open];
+        let new = Vec::new();
+
+        let expected_result = vec![FindingRow {
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 6, 27),
+                quarters: 0,
+                period_start: None,
+            }],
+            subject: Some("Q3".to_owned()),
+            run: this_run(),
+            ..finding_row(
+                FindingKind::MissingReport,
+                FindingStep::Series {
+                    change: FindingChange::Resolved,
+                    computed_at: time(10),
+                },
+            )
+        }];
 
         let result = compare(current, new);
 

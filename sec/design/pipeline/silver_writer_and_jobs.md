@@ -91,7 +91,8 @@ flowchart TB
 | GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
-| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
+| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity` |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -235,6 +236,14 @@ The size of the rows is the length of their `ByteForm`, so a part flushes at 256
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
 
+`TransformUnitWriter` writes the four units of one key of a transform task. It starts one
+`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all four skip. It takes the
+`FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
+adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
+reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
+`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
+the end. `candidates` and `findings` get neither count.
+
 ### The Silver Reader
 
 One reader serves every Rust caller. It reads `unit_manifests` and never lists a dataset folder.
@@ -247,6 +256,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   latest `written_at`. A run counts when each unit has a `computed_at` and a `run_tasks` equal to
   the count of its unit keys. If two base runs share the newest `computed_at`, the run with the
   larger `execution_id` wins. If no `series_base` run counts, the call returns no unit.
+- `read_entities(files)` reads each part whole, checks its size and CRC32C against its entry, and
+  decodes only the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
@@ -299,7 +310,8 @@ runs the rules of one entity in this order:
 7. `check_required(&series, &added, candidates, filings, required)` gives `MissingRequired`
    findings. Steps 5, 6, and 7 take the same `added`.
 8. `check_chronology` runs on the series with `added` merged in, with `conflicts` as the findings of
-   dedup. It gives `Gap`, `Overlap`, `Restatement`, and `SuspiciousPeriod`, then the conflicts.
+   dedup. It gives `Gap`, `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, then
+   the conflicts.
 
 `SeriesOutcome` holds the standardized facts of step 8 and the findings of steps 5 to 8.
 `standardize_series` returns no error, because none of the functions it calls returns one.
@@ -347,10 +359,13 @@ The plan step of a series run takes the lease `series`, reads `unit_manifests`, 
 | `plan_id`, `computed_at` | The ID of the run, and its start time. The plan ID is the plan time, printed as `YYYY-MM-DDTHHMMSS.mmmZ`, for every job kind. For a series run, it equals `computed_at`, which every task writes |
 | `mode` | `base` or `delta` |
 | `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
+| `unit_keys` | The unit key of each task, in task order: task `t` writes its units with the key at index `t`. See [Mode](#mode) for the keys ([ADR 0071](../../../docs/adr/0071-unit-keys-in-the-series-plan.md)) |
 | `transform_version` | The version of the binary |
-| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows, by their `files` |
-| `entities` | The entities to compute, with their bucket |
+| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
+| `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
+`sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
+fails with `InvalidSeriesPlan` if `unit_keys` does not hold `run_tasks` keys.
 `sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `delta_entities`,
 `run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
 it read and the entities of each `candidates` unit.
@@ -387,7 +402,7 @@ The plan step compares two sets of `candidates` units:
 The entity set is the entities of each unit in "now" and not in "then", plus the entities of each
 unit in "then" and not in "now". The second part covers a unit that a replay replaced, so an entity
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
-`entity_scheme` and `entity_id` columns only.
+`entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`.
 
 Each unit with a `written_at` after the `computed_at` of the latest run that counts is in "now" and
 not in "then". So the set holds every unit that the contract asks for. It also holds a unit whose
@@ -439,8 +454,8 @@ the code:
   rest of the plan step, at most 10 minutes, and the start of the worker step. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
-  `LeaseLost` if the lease names another plan, or if less than one task timeout plus 1 minute
-  remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
+  `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
+  plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
   the expiry. The minute covers clock skew between the task and the next plan step.
 - The workflow deletes the lease after the worker step, with the generation that `acquire` returned.
 
@@ -549,6 +564,25 @@ has no unit, the step acknowledges the take, takes no lease, writes no plan, and
 binary then ends the workflow without a worker step. The step reads the clock after the take and
 the carry-over, just before it takes the lease.
 
+`sec::jobs::transform::run_task` runs one task of the worker step:
+
+1. It reads the lease through `LeaseRepository::current`, and fails with `LostLease` if the lease
+   does not cover the task. See [One Writer per Unit Key](#one-writer-per-unit-key).
+2. It reads unit `i` of the plan.
+3. If the done object of the unit exists, the task ends and does no work.
+4. It writes the unit through the port `UnitWork`. The port returns whether it wrote the unit or
+   skipped it by rule 2.
+5. It writes the done object with `record_unit_done`. If the done object exists by then, the result
+   counts as recorded.
+
+A unit that fails writes no done object, so the next plan carries it over.
+
+`NotesUnitWork` is the `UnitWork` of a Notes unit. It reads the Notes file of the period of the
+unit key from the raw store, runs the threads of
+[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the four units, and
+writes the list file of the task. The one input of each unit is the Notes file, with its key,
+SHA-256, requested URL, and time of storage.
+
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
@@ -594,6 +628,25 @@ flowchart LR
   `num.tsv` of `2025q3` (measured).
 - In the bucket split, the reader sends an end-of-pass message with the count of filings of the
   pass. The writer flushes the part of the bucket when it received that many filings.
+
+`sec::jobs::transform::write_notes_filings` runs these threads for a Notes unit. The writer runs on
+the calling task and takes the rows through `TransformUnitWriter`. The counts of the reader reach
+the writer in this order:
+
+1. The reader thread reads `NotesMaps`, and returns the `StreamEnd` of `stream_filings` with the
+   count of `sub` rows. It sends no count on a channel.
+2. Each filing worker ends when the channel from the reader closes, or when the writer is gone.
+   The channel to the writer closes when the last worker ends.
+3. The writer then joins the reader thread. On `StreamEnd::Finished`, it adds `as_is_facts` and
+   `filings` of the reader to `dropped_rows` of the two datasets. The rows of `num.tsv` and
+   `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`, give `source_rows`.
+4. On `StreamEnd::Stopped`, the reader thread sends the restart message on the channel to the
+   writer, before it ends. Until the bucket split exists, the writer then fails the unit.
+
+So the counts reach the writer after every filing, and never on the channel of the filings. On an
+error, the writer stops at the first error it receives, drops its channel, and joins every thread
+before it returns. Until rejected filings have their own handling, the writer fails the unit on the
+first rejected filing.
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.

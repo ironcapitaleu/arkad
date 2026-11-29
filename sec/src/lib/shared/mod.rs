@@ -12,6 +12,7 @@
 //! - [`edgar_exchange_code`]: Provides [`mic_of`](edgar_exchange_code::mic_of), the map from an EDGAR exchange code to the MIC of the exchange it names.
 //! - [`entity_bucket`]: Provides [`entity_bucket`](entity_bucket::entity_bucket), the bucket of an entity in the rows of `candidates`, and the bucket count.
 //! - [`filing_context`]: Provides [`FilingContext`](filing_context::FilingContext), the context of every state of the filing machine, and [`RegistryHandle`](filing_context::RegistryHandle), the taxonomy registry inside it.
+//! - [`filing_day_reader`]: Provides [`read_filing_day`](filing_day_reader::read_filing_day), which reads the stored documents of one filed date and sends one filing at a time to a channel.
 //! - [`filing_documents`]: Provides [`FilingDocuments`](filing_documents::FilingDocuments), the XBRL instance and the label file of one filing, picked from its folder index.
 //! - [`filing_documents_ref`]: Provides [`FilingDocumentsRef`](filing_documents_ref::FilingDocumentsRef), the filing and the keys of its stored XBRL instance and label file.
 //! - [`filing_input`]: Provides [`FilingInput`](filing_input::FilingInput), the input of the filing machine for one Notes filing or one instance filing.
@@ -40,6 +41,7 @@
 //! - [`source_document`]: Provides [`SourceDocument`](source_document::SourceDocument), the raw document that the rows of one filing come from.
 //! - [`standardized_filing`]: Provides [`StandardizedFiling`](standardized_filing::StandardizedFiling), the as-is output of one filing with its candidates and its `Conflict` findings.
 //! - [`stored_form_index`]: Provides [`StoredFormIndex`](stored_form_index::StoredFormIndex), the key, the SHA-256, and the text of one stored daily index or full index.
+//! - [`stored_submissions`]: Provides [`submissions_key`](stored_submissions::submissions_key), the key of the stored `submissions` document of a company, and [`industry_code`](stored_submissions::industry_code), which reads its SIC.
 //! - [`transform_version`]: Provides [`TRANSFORM_VERSION`](transform_version::TRANSFORM_VERSION), the version of the transform output that this build writes.
 //! - [`user_agent`]: Provides utilities for creating and validating SEC-compliant user agent strings.
 //!
@@ -60,6 +62,7 @@ pub mod document_storage;
 pub mod edgar_exchange_code;
 pub mod entity_bucket;
 pub mod filing_context;
+pub mod filing_day_reader;
 pub mod filing_documents;
 pub mod filing_documents_ref;
 pub mod filing_input;
@@ -90,6 +93,7 @@ pub mod source_document;
 pub mod standardized_filing;
 pub mod status_code;
 pub mod stored_form_index;
+pub mod stored_submissions;
 pub mod transform_version;
 pub mod url;
 pub mod user_agent;
