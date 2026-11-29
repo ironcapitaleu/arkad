@@ -188,8 +188,7 @@ async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
 
 /// Runs one task of the worker step with the unit work of `job`.
 ///
-/// A unit of `transform-days` has the ingestion mode `backfill` with `all_units`, and
-/// `incremental` otherwise. A unit of `transform-notes` takes the mode of its Notes file.
+/// A unit of `transform-notes` takes the ingestion mode of its Notes file.
 async fn work(
     roots: &Roots,
     job: TransformJob,

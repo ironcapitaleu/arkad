@@ -347,7 +347,18 @@ mod tests {
     }
 
     #[test]
-    fn should_take_every_unit_when_the_units_are_all() {
+    fn should_return_the_plan_step_when_the_step_is_plan() {
+        let variables = plan_variables(None);
+
+        let expected_result = Ok(JobStep::Plan);
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_true_when_the_units_are_all() {
         let variables = plan_variables(Some("all"));
 
         let expected_result = Ok(true);
@@ -358,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_window_when_the_units_are_unset() {
+    fn should_return_false_when_the_units_are_unset() {
         let variables = plan_variables(None);
 
         let expected_result = Ok(false);

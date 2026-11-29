@@ -58,8 +58,7 @@ pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
 
 /// The number of tasks of the worker step of `transform-days` that run at once.
 ///
-/// The value is an estimate, not a measurement. Each task runs the filings of its day on every
-/// thread of its machine, so fewer tasks than for `transform-notes` take the same quota.
+/// The value is an estimate, not a measurement.
 pub const DAYS_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 
