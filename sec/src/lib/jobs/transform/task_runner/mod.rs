@@ -168,6 +168,7 @@ mod tests {
     use async_trait::async_trait;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
+    use storage::implementations::repository::lease::filesystem::LEASES_DIRECTORY;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use tempfile::TempDir;
     use thiserror::Error;
@@ -305,7 +306,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_lease_lost_when_the_lease_names_another_plan() {
+    async fn should_return_lost_lease_when_the_lease_names_another_plan() {
         let stores = stores().await;
         take_lease(&stores, "2026-11-30T080000.000Z", Timestamp::MAX).await;
         let work = CountingWork::new(Ok(UnitOutcome::Written));
@@ -325,7 +326,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_lease_lost_when_the_store_holds_no_lease() {
+    async fn should_return_lost_lease_when_the_store_holds_no_lease() {
         let stores = stores().await;
         let work = CountingWork::new(Ok(UnitOutcome::Written));
         let task = task(1);
@@ -342,7 +343,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_lease_lost_when_less_than_one_task_timeout_remains() {
+    async fn should_return_lost_lease_when_less_than_one_task_timeout_remains() {
         let stores = stores().await;
         let expires_at = Timestamp::now() + SignedDuration::from_mins(60);
         take_lease(&stores, &plan_id().to_string(), expires_at).await;
@@ -431,7 +432,11 @@ mod tests {
     #[tokio::test]
     async fn should_return_failed_lease_read_when_the_lease_file_is_no_lease() {
         let stores = stores().await;
-        let directory = stores.leases_root.path().join("leases/transform-notes");
+        let directory = stores
+            .leases_root
+            .path()
+            .join(LEASES_DIRECTORY)
+            .join(transform_notes().as_str());
         std::fs::create_dir_all(&directory)
             .expect("Given a temp directory, creating a folder in it should always succeed");
         std::fs::write(directory.join("1"), b"not a lease")
@@ -441,6 +446,7 @@ mod tests {
 
         let expected_result = true;
 
+        // Compares only the variant: the inner `LeaseError` holds a serde position and a temp path.
         let result = matches!(
             run_task(&stores.leases, &stores.store, &work, &task).await,
             Err(TaskError::FailedLeaseRead(_))
