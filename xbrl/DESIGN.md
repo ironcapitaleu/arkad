@@ -2418,7 +2418,7 @@ restatement, it sets `restated`, and chronology reports it.
 A **short duration** lasts 45 days or less from its exact start to its end. It has 0 quarters, the
 same length as an instant. An example is June alone in the fixture 10-Q `0001628280-26-068246`. The
 standardized layer keeps a short duration and adds no finding
-([ADR 0055](../docs/adr/0055-durations-under-46-days.md)). The rules below stop a short
+([ADR 0064](../docs/adr/0064-durations-under-46-days.md)). The rules below stop a short
 duration from replacing an instant, a quarter, or another short duration:
 
 | Rule | A short duration |
