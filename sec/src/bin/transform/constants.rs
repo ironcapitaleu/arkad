@@ -24,9 +24,10 @@ pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 
 /// The environment variable that names the units of the job: `all`, or unset.
 ///
-/// For `transform-days`, `all` takes every filing of every stored daily index, and a unit of `all`
-/// has the ingestion mode `backfill`. Unset takes the filed dates of the window of
-/// `daily_filings`, in the mode `incremental`. The Notes listing hands out every stored Notes file,
+/// For `transform-days`, `all` takes every filing of every stored daily index, and a run with `all`
+/// writes its units in the ingestion mode `backfill`. Unset takes the filed dates of the window of
+/// `daily_filings`, in the mode `incremental`. Both steps read the variable, so the workflow passes
+/// the same value to both. The Notes listing hands out every stored Notes file,
 /// so the value changes no plan of `transform-notes`.
 pub const UNITS_ENV_VAR: &str = "ARKAD_UNITS";
 
@@ -56,6 +57,9 @@ pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(10).expect("Given the literal ten, the value should never be zero");
 
 /// The number of tasks of the worker step of `transform-days` that run at once.
+///
+/// The value is an estimate, not a measurement. Each task runs the filings of its day on every
+/// thread of its machine, so fewer tasks than for `transform-notes` take the same quota.
 pub const DAYS_PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 

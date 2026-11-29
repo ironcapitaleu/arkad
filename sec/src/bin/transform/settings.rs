@@ -63,11 +63,8 @@ impl TransformJob {
 /// The step of a run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobStep {
-    /// The plan step, with the units it takes.
-    Plan {
-        /// Whether `ARKAD_UNITS` is `all`.
-        all_units: bool,
-    },
+    /// The plan step.
+    Plan,
     /// One task of the worker step.
     Work(WorkTask),
 }
@@ -138,7 +135,7 @@ pub struct Variables {
 impl JobStep {
     /// Returns the step that `variables` name.
     ///
-    /// The plan step reads `ARKAD_UNITS`, as [`all_units`] does. A task of the worker step reads
+    /// A task of the worker step reads
     /// `ARKAD_PLAN`, `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and `CLOUD_RUN_TASK_ATTEMPT`.
     /// An unset attempt is 0.
     ///
@@ -148,9 +145,7 @@ impl JobStep {
     /// [`SettingError::InvalidSetting`] for the first variable whose value does not parse.
     pub fn from_variables(variables: &Variables) -> Result<Self, SettingError> {
         match required(JOB_STEP_ENV_VAR, variables.job_step.as_ref())? {
-            "plan" => Ok(Self::Plan {
-                all_units: all_units(variables)?,
-            }),
+            "plan" => Ok(Self::Plan),
             "work" => Ok(Self::Work(WorkTask {
                 plan_id: parsed(PLAN_ENV_VAR, variables.plan.as_ref(), |plan| {
                     PlanId::new(plan).ok()
@@ -167,7 +162,7 @@ impl JobStep {
     }
 }
 
-/// Returns whether `ARKAD_UNITS` is `all`. Unset means no.
+/// Returns whether `ARKAD_UNITS` is `all`. Unset means no. Both steps read the variable.
 ///
 /// # Errors
 ///
@@ -222,6 +217,13 @@ mod tests {
     fn plan_id() -> PlanId {
         PlanId::new("2026-11-29T111500.250Z")
             .expect("Given a hardcoded valid plan ID, parsing should always succeed")
+    }
+
+    fn job_variables(job_kind: Option<&str>) -> Variables {
+        Variables {
+            job_kind: job_kind.map(str::to_owned),
+            ..Variables::default()
+        }
     }
 
     fn work_variables() -> Variables {
@@ -348,20 +350,20 @@ mod tests {
     fn should_take_every_unit_when_the_units_are_all() {
         let variables = plan_variables(Some("all"));
 
-        let expected_result = Ok(JobStep::Plan { all_units: true });
+        let expected_result = Ok(true);
 
-        let result = JobStep::from_variables(&variables);
+        let result = all_units(&variables);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_return_the_plan_step_without_all_units_when_the_units_are_unset() {
+    fn should_take_the_window_when_the_units_are_unset() {
         let variables = plan_variables(None);
 
-        let expected_result = Ok(JobStep::Plan { all_units: false });
+        let expected_result = Ok(false);
 
-        let result = JobStep::from_variables(&variables);
+        let result = all_units(&variables);
 
         assert_eq!(result, expected_result);
     }
@@ -375,7 +377,7 @@ mod tests {
             value: "new".to_owned(),
         });
 
-        let result = JobStep::from_variables(&variables);
+        let result = all_units(&variables);
 
         assert_eq!(result, expected_result);
     }
@@ -423,13 +425,6 @@ mod tests {
         let result = error.to_string();
 
         assert_eq!(result, expected_result);
-    }
-
-    fn job_variables(job_kind: Option<&str>) -> Variables {
-        Variables {
-            job_kind: job_kind.map(str::to_owned),
-            ..Variables::default()
-        }
     }
 
     #[test]
@@ -493,15 +488,12 @@ mod tests {
     }
 
     #[test]
-    fn should_take_every_unit_in_the_worker_step_when_the_units_are_all() {
-        let variables = Variables {
-            units: Some("all".to_owned()),
-            ..work_variables()
-        };
+    fn should_run_ten_tasks_at_once_for_the_notes_job() {
+        let job = TransformJob::Notes;
 
-        let expected_result = Ok(true);
+        let expected_result = 10;
 
-        let result = all_units(&variables);
+        let result = job.lease_terms().parallel_tasks.get();
 
         assert_eq!(result, expected_result);
     }

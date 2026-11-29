@@ -48,7 +48,7 @@ flowchart TB
     end
 
     subgraph C["Control bucket"]
-        LT[("lease<br/>transform-notes or<br/>transform-daily")]:::ctl
+        LT[("lease<br/>transform-notes or<br/>transform-days")]:::ctl
         LS[("lease<br/>series")]:::ctl
         PL[("plans")]:::ctl
     end
@@ -75,7 +75,7 @@ flowchart TB
 
 - The workflow deletes each lease after the worker step of its job kind ends. The diagram leaves
   these edges out.
-- `silver-daily` runs after the extract job `daily_filings`, with the kind `transform-daily`.
+- `silver-daily` runs after the extract job `daily_filings`, with the kind `transform-days`.
   `silver-backfill` runs by hand, with the kind `transform-notes`. A `RawDocumentSource` holds the
   work of both, see [Where Units Come From](#where-units-come-from).
 - The checks and load have their own designs. This document sets only their place in the chain.
@@ -496,9 +496,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
   machine per filing and runs them on its threads. No machine forks or joins.
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
-  `transform-days`. A run without the variable fails at startup. The lease of `transform-notes`
-  counts 10 parallel tasks, and the lease of `transform-days` counts 4. Both count a task timeout
-  of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
+  `transform-days`. A run without the variable fails at startup. The lease terms of
+  `transform-notes` set 10 parallel tasks, and those of `transform-days` set 4. Both set a task
+  timeout of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
   writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
   `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
@@ -509,8 +509,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   `transform-notes`.
 - For `transform-days`, `ARKAD_UNITS=all` lists every stored filing, and the worker step writes in
   the ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window
-  that ends yesterday in New York, and the worker step writes in the mode `incremental`. The
-  workflow passes the same `ARKAD_UNITS` to both steps.
+  that ends yesterday in New York, and the worker step writes in the mode `incremental`. The plan
+  does not hold the mode, so the workflow passes the same `ARKAD_UNITS` to both steps. A value
+  other than `all` fails either step at startup. The worker step logs `all_units`.
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
   number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
   with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step

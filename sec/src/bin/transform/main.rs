@@ -100,7 +100,7 @@ async fn main() -> ExitCode {
         }
     }
     match run.step {
-        JobStep::Plan { .. } => plan(&roots, run.job, run.all_units).await,
+        JobStep::Plan => plan(&roots, run.job, run.all_units).await,
         // Each task names its own execution, so a task never writes into the folder of another.
         JobStep::Work(task) => work(&roots, run.job, run.all_units, &task, Uuid::new_v4()).await,
     }
@@ -223,7 +223,7 @@ async fn work(
                 attempt,
                 workers,
             };
-            run_work(roots, job, task, execution_id, &work).await
+            run_work(roots, job, all_units, task, execution_id, &work).await
         }
         TransformJob::Days => {
             let work = FilingDayUnitWork {
@@ -234,24 +234,32 @@ async fn work(
                 },
                 datasets: &datasets,
                 context,
-                ingestion_mode: if all_units {
-                    IngestionMode::Backfill
-                } else {
-                    IngestionMode::Incremental
-                },
+                ingestion_mode: days_ingestion_mode(all_units),
                 task_index: task.task_index,
                 attempt,
                 workers,
             };
-            run_work(roots, job, task, execution_id, &work).await
+            run_work(roots, job, all_units, task, execution_id, &work).await
         }
     }
 }
 
-/// Runs the task with `work`, and logs the outcome.
+/// Returns the ingestion mode of the units of `transform-days`: `backfill` with `all_units`, and
+/// `incremental` otherwise.
+const fn days_ingestion_mode(all_units: bool) -> IngestionMode {
+    if all_units {
+        IngestionMode::Backfill
+    } else {
+        IngestionMode::Incremental
+    }
+}
+
+/// Runs the task with `work`, and logs the outcome with `all_units`, so a log shows a worker step
+/// whose `ARKAD_UNITS` differs from the plan step.
 async fn run_work<W: UnitWork>(
     roots: &Roots,
     job: TransformJob,
+    all_units: bool,
     task: &WorkTask,
     execution_id: Uuid,
     work: &W,
@@ -271,6 +279,7 @@ async fn run_work<W: UnitWork>(
         "task_count": task.task_count,
         "attempt": task.attempt,
         "execution_id": execution_id.to_string(),
+        "all_units": all_units,
     });
     match run_task(&leases, &control, work, &spec).await {
         Ok(outcome) => {
@@ -376,6 +385,50 @@ mod tests {
         };
 
         let result = listing_of(TransformJob::Days, false, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_in_the_mode_backfill_when_the_days_job_takes_all_units() {
+        let all_units = true;
+
+        let expected_result = IngestionMode::Backfill;
+
+        let result = days_ingestion_mode(all_units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_in_the_mode_incremental_when_the_days_job_takes_the_window() {
+        let all_units = false;
+
+        let expected_result = IngestionMode::Incremental;
+
+        let result = days_ingestion_mode(all_units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_worker_step_names_other_units() {
+        let variables = Variables {
+            job_kind: Some("transform-notes".to_owned()),
+            job_step: Some("work".to_owned()),
+            units: Some("some".to_owned()),
+            plan: Some("2026-11-29T111500.250Z".to_owned()),
+            task_index: Some("0".to_owned()),
+            task_count: Some("1".to_owned()),
+            task_attempt: None,
+        };
+
+        let expected_result = Some(SettingError::InvalidSetting {
+            variable: "ARKAD_UNITS",
+            value: "some".to_owned(),
+        });
+
+        let result = run_of(&variables).err();
 
         assert_eq!(result, expected_result);
     }

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27) |
+| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27). The project owner accepted [Amendment 2](#amendment-2-the-filing-day-job-kind-is-transform-days) on 2026-11-29 ([ironcapitaleu/arkad#751](https://github.com/ironcapitaleu/arkad/pull/751), accessed 2026-11-29) |
 | Date | 2026-11-16 |
 | Deciders | The project owner |
 | Ticket | [STA-463](https://linear.app/state-machine/issue/STA-463/design-silver-writer-and-transform-job-plan) |
@@ -102,6 +102,23 @@ attempt ended.
   ([Container runtime contract](https://docs.cloud.google.com/run/docs/container-contract), accessed 2026-11-21)
   This ADR does not rest on the order of tasks, so the sentence changes none of
   its decisions.
+
+## Amendment 2: The Filing-Day Job Kind Is `transform-days`
+
+Date: 2026-11-29. Accepted by the project owner on 2026-11-29.
+
+**Reason.** "Context" names the job kind that writes the `filing_day` units `transform-daily`.
+ADR 0070 and ADR 0072 name it `transform-days`, and the `transform` binary takes
+`ARKAD_JOB_KIND=transform-days`. The kind names the stored objects `leases/<job kind>` and
+`plans/<job kind>`, so one name must hold before a run stores them.
+
+**Decision.** The job kind that writes the `filing_day` units is `transform-days`. The other
+decisions stand as written.
+
+**Consequences.**
+
+- A run of the filing-day job stores `leases/transform-days` and `plans/transform-days/…`.
+- No run stored an object under `transform-daily`, so the name needs no migration.
 
 ## Options Considered
 
