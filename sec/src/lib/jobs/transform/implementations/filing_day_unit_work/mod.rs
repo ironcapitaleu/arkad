@@ -170,7 +170,9 @@ fn check_inputs(
         .iter()
         .zip(after)
         .find(|(first, second)| first != second)
-        .map(|(first, _)| first)
+        // Both lists are in key order, so the smaller of the two is the document that joined,
+        // left, or changed.
+        .map(|(first, second)| first.min(second))
         .or_else(|| before.get(after.len()))
         .or_else(|| after.get(before.len()));
     Err(FilingDayUnitError::UnexpectedInputChange {
@@ -184,18 +186,17 @@ fn check_inputs(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use pretty_assertions::assert_eq;
+    use storage::ReadError;
+    use storage::implementations::repository::filesystem::{FilesystemRepository, Read};
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::shared::Sha256Digest;
     use tempfile::TempDir;
     use uuid::Uuid;
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
-
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use storage::ReadError;
-    use storage::implementations::repository::filesystem::{FilesystemRepository, Read};
 
     use super::*;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
@@ -498,6 +499,32 @@ mod tests {
         let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
             inputs_before: 1,
             inputs_after: 2,
+            key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
+        });
+
+        let result = check_inputs(&before, &after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_joined_input_when_a_filing_joins_in_the_middle_of_the_inputs() {
+        let submissions = InputDocument::new(
+            DocumentKey::new("sec/submissions/CIK0001048911.json")
+                .expect("Given a hardcoded valid relative path, the key should always build"),
+            Sha256Digest::of(SUBMISSIONS),
+        );
+        let first = InputDocument::new(instance_key(&filing(0)), Sha256Digest::of(b"first"));
+        let before = vec![first.clone(), submissions.clone()];
+        let after = vec![
+            first,
+            InputDocument::new(instance_key(&filing(1)), Sha256Digest::of(b"late")),
+            submissions,
+        ];
+
+        let expected_result = Err(FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 2,
+            inputs_after: 3,
             key: "sec/filings/CIK0001048911/0001628280-26-068301/instance.xml".to_owned(),
         });
 
