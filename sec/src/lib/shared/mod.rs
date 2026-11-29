@@ -40,6 +40,7 @@
 //! - [`source_document`]: Provides [`SourceDocument`](source_document::SourceDocument), the raw document that the rows of one filing come from.
 //! - [`standardized_filing`]: Provides [`StandardizedFiling`](standardized_filing::StandardizedFiling), the as-is output of one filing with its candidates and its `Conflict` findings.
 //! - [`stored_form_index`]: Provides [`StoredFormIndex`](stored_form_index::StoredFormIndex), the key, the SHA-256, and the text of one stored daily index or full index.
+//! - [`stored_submissions`]: Provides [`submissions_key`](stored_submissions::submissions_key), the key of the stored `submissions` document of a company, and [`industry_code`](stored_submissions::industry_code), which reads its SIC.
 //! - [`transform_version`]: Provides [`TRANSFORM_VERSION`](transform_version::TRANSFORM_VERSION), the version of the transform output that this build writes.
 //! - [`user_agent`]: Provides utilities for creating and validating SEC-compliant user agent strings.
 //!
@@ -90,6 +91,7 @@ pub mod source_document;
 pub mod standardized_filing;
 pub mod status_code;
 pub mod stored_form_index;
+pub mod stored_submissions;
 pub mod transform_version;
 pub mod url;
 pub mod user_agent;
