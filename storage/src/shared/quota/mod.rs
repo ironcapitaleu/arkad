@@ -46,9 +46,9 @@ pub enum QuotaDecision {
 /// The `RateLimit` headers of a response come from these values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuotaState {
-    /// The calls of the UTC day.
+    /// The sum of the weights of the calls that the store counted on the UTC day.
     pub day_calls: u32,
-    /// The calls of the clock minute.
+    /// The sum of the weights of the calls that the store counted in the clock minute.
     pub minute_calls: u32,
     /// The time of the count, by the clock of the store.
     pub counted_at: Timestamp,

@@ -120,6 +120,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_return_none_when_the_only_call_of_the_day_was_rejected() {
+        run_check!(should_return_none_when_the_only_call_of_the_day_was_rejected);
+    }
+
+    #[tokio::test]
+    async fn should_report_a_minute_count_of_zero_when_a_call_in_a_new_minute_is_rejected() {
+        run_check!(should_report_a_minute_count_of_zero_when_a_call_in_a_new_minute_is_rejected);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn should_count_at_most_the_daily_limit_when_calls_run_at_the_same_time() {
+        run_check!(should_count_at_most_the_daily_limit_when_calls_run_at_the_same_time);
+    }
+
+    #[tokio::test]
     async fn should_not_count_a_rejected_call_when_a_later_call_fits() {
         run_check!(should_not_count_a_rejected_call_when_a_later_call_fits);
     }

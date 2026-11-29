@@ -11,7 +11,7 @@ use crate::shared::UsageKey;
 pub struct DailyUsage {
     /// The account, the channel, and the UTC day of the count.
     pub key: UsageKey,
-    /// The calls that the store counted, each with its weight.
+    /// The sum of the weights of the calls that the store counted on the day.
     pub calls: u32,
 }
 

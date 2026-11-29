@@ -9,10 +9,12 @@
 //! only if a test can set that time.
 
 use std::num::NonZeroU32;
+use std::sync::Arc;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
 use pretty_assertions::assert_eq;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use crate::shared::{
@@ -210,6 +212,80 @@ pub(crate) async fn should_reject_the_first_call_of_a_day_when_its_weight_passes
     });
 
     let result = store.consume(heavy_first_call).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A rejected first call writes no count, so `get` returns `Ok(None)`.
+pub(crate) async fn should_return_none_when_the_only_call_of_the_day_was_rejected<S: QuotaStore>(
+    store: S,
+    set_time: impl Fn(Timestamp),
+) {
+    set_time(at("2026-11-26T12:00:10Z"));
+    consume_step(&store, request(5, 4, 10)).await;
+    let day = Date::new(2026, 11, 26)
+        .expect("Given a real calendar date, the creation of a date should always succeed");
+    let key = UsageKey::new(account(1), Channel::ApiKey, day);
+
+    let expected_result = Ok(None);
+
+    let result = store.get(key).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A rejected call in a new clock minute reports a minute count of 0, not the count of the old
+/// minute.
+pub(crate) async fn should_report_a_minute_count_of_zero_when_a_call_in_a_new_minute_is_rejected<
+    S: QuotaStore,
+>(
+    store: S,
+    set_time: impl Fn(Timestamp),
+) {
+    set_time(at("2026-11-26T12:00:10Z"));
+    consume_step(&store, request(3, 4, 10)).await;
+    set_time(at("2026-11-26T12:01:10Z"));
+    let call_past_the_day = request(2, 4, 10);
+
+    let expected_result = Ok(QuotaDecision::Rejected {
+        window: Window::Day,
+        state: QuotaState {
+            day_calls: 3,
+            minute_calls: 0,
+            counted_at: at("2026-11-26T12:01:10Z"),
+        },
+    });
+
+    let result = store.consume(call_past_the_day).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// Calls at the same time never take the count of the day past the daily limit.
+///
+/// The check starts 20 calls of weight 1 against a daily limit of 5, each as its own task. On a
+/// multi-thread runtime, the tasks run in parallel.
+pub(crate) async fn should_count_at_most_the_daily_limit_when_calls_run_at_the_same_time<
+    S: QuotaStore + 'static,
+>(
+    store: S,
+    set_time: impl Fn(Timestamp),
+) {
+    set_time(at("2026-11-26T12:00:10Z"));
+    let store = Arc::new(store);
+    let mut calls = JoinSet::new();
+    for _ in 0..20 {
+        let store = Arc::clone(&store);
+        calls.spawn(async move { consume_step(store.as_ref(), request(1, 5, 100)).await });
+    }
+    calls.join_all().await;
+    let day = Date::new(2026, 11, 26)
+        .expect("Given a real calendar date, the creation of a date should always succeed");
+    let key = UsageKey::new(account(1), Channel::ApiKey, day);
+
+    let expected_result = Ok(Some(DailyUsage { key, calls: 5 }));
+
+    let result = store.get(key).await;
 
     assert_eq!(result, expected_result);
 }
