@@ -2562,9 +2562,11 @@ Finding::MissingReport {
   its own, as "Expected ends" in "Gap Check" says.
 - **Finding.** Each expected end that no report covers gives one `MissingReport`. `fiscal_period`
   is `FY` at a fiscal year end, else the fiscal period of the end.
-- **Range.** The calendar ends at the latest period of report. Before the first fiscal year end, it
-  holds only the periods of report of quarterly reports. So a report due before the first report or
-  after the latest report gives no finding.
+- **Range.** The calendar ends at the latest period of report of any filing. The check reads its
+  ends only up to 7 days after the latest periodic report, because an `8-K` or `6-K` can follow a
+  period whose report is still due. Before the first fiscal year end, the calendar holds only the
+  periods of report of quarterly reports. So a report due before the first periodic report or after
+  the latest one gives no finding.
 - **Reason.** `FiscalYearChange` if the end lies in the 12 months after the latest period of report
   under the old fiscal year end, as for a `Gap`. Otherwise no reason.
 - **Order.** After the gaps and overlaps, before the restatements: the entities in their order,

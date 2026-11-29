@@ -89,9 +89,8 @@ pub enum Finding {
         /// Why the value is missing, if a rule can tell it.
         reason: Option<MissingReason>,
     },
-    /// No periodic report covers an expected end of the calendar of the entity. A report covers an
-    /// end if its period of report lies within 7 days of it. A `10-Q` never covers a fiscal year
-    /// end.
+    /// No periodic report covers an expected end of the calendar of the entity. See
+    /// [`check_chronology`](crate::core::chronology::check_chronology).
     MissingReport {
         /// The entity that owes the report.
         entity: EntityId,

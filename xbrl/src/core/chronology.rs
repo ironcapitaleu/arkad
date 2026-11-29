@@ -97,7 +97,8 @@ pub struct Chronology {
 /// - A **missing report** is an expected end of an entity of `filings` that no periodic report
 ///   covers. A report covers an end if its period of report lies within 7 days of it. An annual
 ///   report or a `10-QT` covers any end, a `10-Q` only an end that is no fiscal year end. The
-///   cadence of a concept does not apply, and an entity with no value gets the check too. An end in
+///   cadence of a concept does not apply, and an entity with no value gets the check too. An end
+///   more than 7 days after the latest periodic report gives no finding. An end in
 ///   the 12 months after the last period of report under an old fiscal year end gives the reason
 ///   [`MissingReportReason::FiscalYearChange`].
 /// - A **restatement** is a value with `restated`.
@@ -117,6 +118,7 @@ pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Findin
         .map(|entity| (entity.clone(), Calendar::of(entity, filings)))
         .collect();
     for (timeline, ends) in timelines(&series) {
+        // An entity with values and no filing gets an empty calendar here.
         let calendar = calendars
             .entry(timeline.entity.clone())
             .or_insert_with(|| Calendar::of(&timeline.entity, filings));
@@ -367,10 +369,20 @@ impl Calendar {
     }
 
     /// Returns a [`Finding::MissingReport`] for each expected end that no periodic report covers,
-    /// in date order. A fiscal year end has the fiscal period `FY`.
+    /// in date order. A fiscal year end has the fiscal period `FY`. An end more than 7 days after
+    /// the latest periodic report gives no finding, because its report can still be due.
     fn missing_reports(&self, entity: &EntityId) -> Vec<Finding> {
+        let Some(latest) = self
+            .reports
+            .iter()
+            .map(|report| report.period_of_report)
+            .max()
+        else {
+            return Vec::new();
+        };
         self.expected
             .iter()
+            .filter(|expected| i64::from((expected.end - latest).get_days()) <= TOLERANCE_DAYS)
             .filter(|expected| !self.reports.iter().any(|report| report.covers(expected)))
             .filter_map(|expected| {
                 let fiscal_period = if expected.is_fiscal_year_end {
@@ -1762,8 +1774,17 @@ mod tests {
         fiscal_period: &str,
         reason: Option<MissingReportReason>,
     ) -> Finding {
+        missing_report_of(apple(), end, fiscal_period, reason)
+    }
+
+    fn missing_report_of(
+        entity: EntityId,
+        end: Date,
+        fiscal_period: &str,
+        reason: Option<MissingReportReason>,
+    ) -> Finding {
         Finding::MissingReport {
-            entity: apple(),
+            entity,
             period_end: end,
             fiscal_period: FiscalPeriod::new(fiscal_period).expect(
                 "Given a hardcoded period without whitespace, the creation should always succeed",
@@ -1966,6 +1987,114 @@ mod tests {
         ];
 
         let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_report_when_a_6_k_lies_after_the_latest_annual_report() {
+        let filings = vec![
+            filing("20-F", date(2023, 12, 31), "1231"),
+            filing("6-K", date(2025, 1, 3), "1231"),
+        ];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_missing_report_when_a_20_f_filer_skips_a_year() {
+        let filings = vec![
+            filing("20-F", date(2021, 12, 31), "1231"),
+            filing("20-F", date(2023, 12, 31), "1231"),
+        ];
+
+        let expected_result = vec![missing_report(date(2022, 12, 31), "FY", None)];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_report_when_a_10_q_ends_7_days_after_the_expected_end() {
+        let filings = vec![
+            filing("10-K", date(2023, 9, 30), "0930"),
+            filing("10-Q", date(2023, 12, 30), "0930"),
+            filing("10-Q", date(2024, 4, 4), "0930"),
+            filing("10-Q", date(2024, 6, 29), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_missing_report_when_a_10_q_ends_8_days_after_the_expected_end() {
+        let filings = vec![
+            filing("10-K", date(2023, 9, 30), "0930"),
+            filing("10-Q", date(2023, 12, 30), "0930"),
+            filing("10-Q", date(2024, 4, 5), "0930"),
+            filing("10-Q", date(2024, 6, 29), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ];
+
+        let expected_result = vec![missing_report(date(2024, 3, 28), "Q2", None)];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_the_missing_reports_of_each_entity_in_the_order_of_the_entities() {
+        let microsoft = EntityId::new("cik", "0000789019")
+            .expect("Given a hardcoded scheme and ID, the creation should always succeed");
+        let mut filings = vec![
+            filing("10-K", date(2021, 6, 30), "0630"),
+            filing("10-K", date(2023, 6, 30), "0630"),
+        ];
+        for filing in &mut filings {
+            filing.entity = microsoft.clone();
+        }
+        filings.extend([
+            filing("10-K", date(2022, 9, 24), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ]);
+
+        let expected_result = vec![
+            missing_report(date(2023, 9, 28), "FY", None),
+            missing_report_of(microsoft, date(2022, 6, 30), "FY", None),
+        ];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
