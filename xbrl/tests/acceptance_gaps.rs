@@ -5,7 +5,9 @@
 //!
 //! - Supermicro filed no 10-K for fiscal year 2018. Its 10-K for fiscal year 2019 reports fiscal
 //!   year 2018 as a comparative, so the series holds a value for every year, and the check reports
-//!   no gap. The check reads values, not filings, so it does not see the missing 10-K. The 10-Ks of
+//!   no gap. The gap check reads values, not filings, so it does not see the missing 10-K. The
+//!   missing report check reads the filings, so it reports a [`Finding::MissingReport`] for fiscal
+//!   year 2018. The 10-Ks of
 //!   fiscal years 2013 and 2017 alone leave fiscal year 2014 without a value, and the check reports
 //!   that gap.
 //! - Deckers moved its fiscal year end from 31 December to 31 March with its 10-QT of 2014. The
@@ -22,10 +24,13 @@ use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use xbrl::core::chronology::check_chronology;
 use xbrl::core::elements::{CanonicalElementKind, IncomeStatementConcept};
-use xbrl::core::finding::{Finding, GapReason};
+use xbrl::core::finding::{Finding, GapReason, MissingReportReason};
 use xbrl::core::fiscal_period::FiscalPeriod;
 use xbrl::tests::fixtures::data::resolved::resolve_fixture_filings;
 use xbrl::tests::fixtures::sample_fact::date;
+
+/// The end, the fiscal period, and the reason of a missing report.
+type MissingReportSummary = (Date, String, Option<MissingReportReason>);
 
 /// The end, the fiscal period, the length in quarters, and the reason of a gap.
 type GapSummary = (Date, Option<String>, u16, Option<GapReason>);
@@ -64,6 +69,31 @@ fn should_report_no_gap_when_the_supermicro_10_k_2019_fy_reports_fiscal_year_201
         .into_iter()
         .filter(|finding| matches!(finding, Finding::Gap { .. }))
         .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_report_the_missing_10_k_of_fiscal_year_2018_when_the_supermicro_10_k_2019_fy_reports_it_as_a_comparative()
+ {
+    let resolved = resolve_fixture_filings(&["0001375365-19-000039", "0001375365-19-000079"]);
+
+    let expected_result = vec![(date(2018, 6, 30), "FY".to_string(), None)];
+
+    let result: Vec<MissingReportSummary> =
+        check_chronology(resolved.series(), &resolved.filings, Vec::new())
+            .findings
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::MissingReport {
+                    period_end,
+                    fiscal_period,
+                    reason,
+                    ..
+                } => Some((period_end, fiscal_period.to_string(), reason)),
+                _ => None,
+            })
+            .collect();
 
     assert_eq!(result, expected_result);
 }
