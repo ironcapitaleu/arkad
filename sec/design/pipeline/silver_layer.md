@@ -340,8 +340,10 @@ A dataset, not a report, for three reasons:
 The parse filing step writes `UndeclaredFamily` and `UnmappedRow`, as `Finding` values of the parser
 ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). They have only filing rows. Their
 entity is the entity of the filing.
-The standardize filing step writes `Conflict`. The series step writes `Gap`, `Overlap`,
-`Restatement`, `SuspiciousPeriod`, and `MissingReport`, and copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks. A
+The standardize filing step writes `Conflict`. The series step writes `RollUpMismatch`, `NegativeOther`,
+`MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, `Gap`,
+`Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, in the order of
+[`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity", and copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks. A
 read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily` and
 `UnmappedRow`, which have only `step = filing`.
 

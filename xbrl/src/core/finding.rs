@@ -347,6 +347,16 @@ pub enum MissingReportReason {
     FiscalYearChange,
 }
 
+impl MissingReportReason {
+    /// Returns the name of the reason in findings, such as `FiscalYearChange`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::FiscalYearChange => "FiscalYearChange",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
@@ -397,6 +407,17 @@ mod tests {
         let expected_result = "cash";
 
         let result = roll_forward.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_variant_name_for_a_fiscal_year_change() {
+        let reason = MissingReportReason::FiscalYearChange;
+
+        let expected_result = "FiscalYearChange";
+
+        let result = reason.as_str();
 
         assert_eq!(result, expected_result);
     }

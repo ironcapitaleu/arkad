@@ -3,7 +3,7 @@
 //! Provides [`FindingRow::from_series_finding`], the row of a finding of the series step.
 
 use jiff::Timestamp;
-use xbrl::core::finding::{Finding, MissingReportReason};
+use xbrl::core::finding::Finding;
 
 use super::{FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep};
 use crate::datasets::RunColumns;
@@ -17,7 +17,8 @@ impl FindingRow {
     ///   known reason, such as `FiscalYearChange`. `concepts` is empty and the row has no filing.
     ///
     /// [`compare_series`](crate::datasets::compare_series) sets the change that the run writes.
-    /// Returns `None` for every other kind.
+    /// Returns `None` for every other kind, including the kinds of the series step that this
+    /// function does not map, such as `Gap`.
     #[must_use]
     pub fn from_series_finding(
         finding: &Finding,
@@ -40,9 +41,7 @@ impl FindingRow {
                     period_start: None,
                 }],
                 subject: Some(fiscal_period.to_string()),
-                reason: reason
-                    .and_then(missing_report_reason_name)
-                    .map(str::to_owned),
+                reason: reason.map(|reason| reason.as_str().to_owned()),
                 filing: None,
                 confirmed_by: None,
                 confidence: None,
@@ -57,22 +56,12 @@ impl FindingRow {
     }
 }
 
-/// Returns the text of the `reason` column for a reason of a `MissingReport`.
-///
-/// `MissingReportReason` is `#[non_exhaustive]`, so the match needs a wildcard arm. A reason that
-/// this crate does not know yet gives `None`, so the row reads as a finding without a known reason.
-const fn missing_report_reason_name(reason: MissingReportReason) -> Option<&'static str> {
-    match reason {
-        MissingReportReason::FiscalYearChange => Some("FiscalYearChange"),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use xbrl::core::elements::IncomeStatementConcept;
+    use xbrl::core::concept::NamespaceFamily;
+    use xbrl::core::finding::MissingReportReason;
     use xbrl::core::fiscal_period::FiscalPeriod;
 
     use super::*;
@@ -148,12 +137,9 @@ mod tests {
 
     #[test]
     fn should_return_none_when_the_finding_has_no_series_row() {
-        let finding = Finding::MissingRequired {
-            entity: entity(),
+        let finding = Finding::UndeclaredFamily {
             filing: filing("0000320193-26-000001"),
-            concept: IncomeStatementConcept::Revenue.element(),
-            period_end: date(2026, 9, 26),
-            reason: None,
+            family: NamespaceFamily::new("xyz/2027").expect(PARSE),
         };
 
         let expected_result = None;
