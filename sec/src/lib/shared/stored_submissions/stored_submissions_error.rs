@@ -6,19 +6,20 @@
 use thiserror::Error;
 use xbrl::core::invalid_value::InvalidValue;
 
-/// Enum representing the reason why the SIC of a stored `submissions` document could not be read.
+/// The reason a read of the SIC from a stored `submissions` document fails.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StoredSubmissionsError {
-    /// The document is not a JSON object, or its `sic` field is not a string.
+    /// The document is not JSON, or its `sic` field is neither a string nor `null`.
     #[error("[InvalidSubmissionsJson] Failed to parse the submissions JSON, Reason: '{reason}'")]
     InvalidSubmissionsJson {
         /// The message of the JSON parser.
         reason: String,
     },
 
-    /// The `sic` field breaks a rule of an industry code. This layer adds no fact, so it prints
-    /// the error of the industry code.
+    /// The `sic` field breaks a rule of an industry code.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     InvalidIndustryCode(#[from] InvalidValue),
 }

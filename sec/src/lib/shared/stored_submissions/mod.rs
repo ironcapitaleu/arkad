@@ -59,14 +59,14 @@ pub fn submissions_key(cik: &Cik) -> DocumentKey {
 
 /// Reads the SIC of the company from the bytes of its `submissions` document.
 ///
-/// Returns `None` if the document has no `sic` field, or if the field is empty. The SEC sends an
-/// empty `sic` for a company without an industry.
+/// Returns `None` if the document has no `sic` field, or if the field is `null` or empty. The SEC
+/// sends an empty `sic` for a company without an industry.
 ///
 /// # Errors
 ///
-/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes are not a JSON object
-/// or `sic` is not a string, and [`StoredSubmissionsError::InvalidIndustryCode`] if `sic` holds
-/// whitespace.
+/// Returns [`StoredSubmissionsError::InvalidSubmissionsJson`] if the bytes are not JSON, or if
+/// `sic` is neither a string nor `null`, and [`StoredSubmissionsError::InvalidIndustryCode`] if
+/// `sic` holds whitespace.
 ///
 /// # Examples
 ///
@@ -136,6 +136,31 @@ mod tests {
         let document = br#"{"cik":"1067983"}"#;
 
         let expected_result = Ok(None);
+
+        let result = industry_code(document);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_when_the_sic_is_null() {
+        let document = br#"{"sic":null}"#;
+
+        let expected_result = Ok(None);
+
+        let result = industry_code(document);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_invalid_submissions_json_when_the_sic_is_a_number() {
+        let document = br#"{"sic":6331}"#;
+
+        let expected_result = Err(StoredSubmissionsError::InvalidSubmissionsJson {
+            reason: "invalid type: integer `6331`, expected a string at line 1 column 11"
+                .to_owned(),
+        });
 
         let result = industry_code(document);
 
