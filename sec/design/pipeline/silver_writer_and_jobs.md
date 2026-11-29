@@ -407,6 +407,10 @@ of that run read the list. A rule by time alone misses such a unit.
 - `sec::datasets::compare_series` runs the table for the rows of one entity, through the trait
   `SeriesRow` of `StandardizedFactRow` and `FindingRow`. It fails with `DuplicateRowKey` if two new
   rows share a key, because a key has one current row.
+- The compare also fails with `UnexpectedLaterRow` if a current row has a `computed_at` after the
+  `computed_at` of the run. A read keeps the row with the latest `computed_at`, so no read would
+  take the rows of the run. The lease of the plan step keeps two runs from overlapping, so this
+  error means the lease failed.
 - Each task writes its `series_delta` unit with the key `<computed_at>-t<n>`, also with no changed
   row. `<computed_at>` prints as `YYYY-MM-DDTHHMMSS.mmmZ`, so two runs in one minute get two keys.
 - The run counts when `unit_manifests` holds `run_tasks` distinct unit keys of its `execution_id`.
