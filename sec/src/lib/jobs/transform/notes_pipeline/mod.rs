@@ -9,7 +9,7 @@
 
 use std::num::NonZeroUsize;
 use std::panic;
-use std::sync::mpsc::{Receiver, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -26,7 +26,7 @@ use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_input::FilingInput;
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
 use crate::shared::notes_reader::{
-    NotesMaps, OutOfOrderRow, SplitFiling, StreamEnd, stream_filings,
+    NotesMaps, NotesReaderError, OutOfOrderRow, SplitFiling, StreamEnd, stream_filings,
 };
 use crate::shared::source_document::SourceDocument;
 
@@ -46,7 +46,7 @@ enum WriterMessage {
 ///
 /// The function runs these threads:
 ///
-/// 1. One reader thread runs [`stream_filings`], which reads `num.tsv` and `txt.tsv` on a thread
+/// 1. One reader thread reads the [`NotesMaps`] and runs [`stream_filings`], which reads `num.tsv` and `txt.tsv` on a thread
 ///    each, and sends one [`SplitFiling`] per filing to a channel of 2 × `workers`.
 /// 2. `workers` filing workers each take one filing at a time, run [`run_filing`] on it, and send
 ///    the outcome to the writer, on a channel of 2 × `workers`.
@@ -64,6 +64,10 @@ enum WriterMessage {
 /// - [`NotesPipelineError::RejectedFiling`] if the filing machine rejects a filing.
 /// - [`NotesPipelineError::UnexpectedRowOrder`] if the reader stops at a row out of order.
 ///
+/// If more than one error occurs, the function returns the first one the writer receives. After
+/// an error, `writer` holds part of the filings, so the caller must drop it and must not call
+/// [`TransformUnitWriter::finish`]. The function joins every thread before it returns.
+///
 /// # Panics
 ///
 /// Panics if a reader thread or a filing worker panics.
@@ -79,20 +83,12 @@ where
         + ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
-    let maps = NotesMaps::read(&archive).map_err(NotesPipelineError::FailedNotesRead)?;
-    let sub_rows = maps.selected().count() as u64 + maps.not_selected_sub_rows();
     let capacity = 2 * workers.get();
     let (filing_sender, filing_receiver) = sync_channel(capacity);
     let (writer_sender, mut writer_receiver) = mpsc::channel(capacity);
     let restart_sender = writer_sender.clone();
-    let reader = thread::spawn(move || {
-        let end = stream_filings(&archive, &maps, &source, &filing_sender);
-        if let Ok(StreamEnd::Stopped(row)) = &end {
-            // A send fails only if the writer is gone, and then no one waits for the message.
-            let _ = restart_sender.blocking_send(WriterMessage::Restart(row.clone()));
-        }
-        end
-    });
+    let reader =
+        thread::spawn(move || read_filings(&archive, &source, &filing_sender, &restart_sender));
     let filing_receiver = Arc::new(Mutex::new(filing_receiver));
     let filing_workers: Vec<JoinHandle<()>> = (0..workers.get())
         .map(|_| {
@@ -101,32 +97,49 @@ where
             thread::spawn(move || run_worker(&receiver, &sender, context))
         })
         .collect();
+    // Only the workers hold the channels now, so the channels close when the workers end.
+    drop(filing_receiver);
     drop(writer_sender);
+    let mut failure = None;
     while let Some(message) = writer_receiver.recv().await {
-        match message {
+        failure = match message {
             WriterMessage::Filing(FilingOutcome::Written(rows)) => writer
                 .push_filing(*rows)
                 .await
-                .map_err(NotesPipelineError::FailedUnitWrite)?,
+                .err()
+                .map(NotesPipelineError::FailedUnitWrite),
             WriterMessage::Filing(FilingOutcome::Rejected(rejected)) => {
-                return Err(NotesPipelineError::RejectedFiling {
+                Some(NotesPipelineError::RejectedFiling {
                     filing: rejected.filing,
                     source: rejected.error,
-                });
+                })
             }
-            WriterMessage::Restart(row) => return Err(unexpected_row_order(row)),
+            WriterMessage::Restart(row) => Some(unexpected_row_order(row)),
+        };
+        if failure.is_some() {
+            break;
         }
     }
+    // Once the channel to the writer closes, each worker ends after at most one filing, and then
+    // the reader ends on its next send. So the joins wait for at most one filing.
+    drop(writer_receiver);
     for worker in filing_workers {
         join(worker);
     }
-    match join(reader) {
-        Ok(StreamEnd::Finished {
-            as_is_facts,
-            filings,
-            num_rows,
-            txt_rows,
-        }) => {
+    let end = join(reader);
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    match end {
+        Ok((
+            StreamEnd::Finished {
+                as_is_facts,
+                filings,
+                num_rows,
+                txt_rows,
+            },
+            sub_rows,
+        )) => {
             writer.add_reader_drops(&as_is_facts, &filings);
             Ok(SourceRows {
                 as_is_facts: vec![
@@ -136,9 +149,35 @@ where
                 filings: vec![table_rows(NotesTable::Sub, sub_rows)],
             })
         }
-        Ok(StreamEnd::Stopped(row)) => Err(unexpected_row_order(row)),
+        Ok((StreamEnd::Stopped(row), _)) => Err(unexpected_row_order(row)),
         Err(error) => Err(NotesPipelineError::FailedNotesRead(error)),
     }
+}
+
+/// Reads the maps of the Notes file and streams its filings to `filing_sender`. On a row out of
+/// order, sends the restart message to the writer.
+///
+/// # Returns
+///
+/// The [`StreamEnd`] and every row of `sub.tsv`.
+///
+/// # Errors
+///
+/// Returns the [`NotesReaderError`] of [`NotesMaps::read`] or of [`stream_filings`].
+fn read_filings(
+    archive: &NotesArchive,
+    source: &SourceDocument,
+    filing_sender: &SyncSender<SplitFiling>,
+    restart_sender: &Sender<WriterMessage>,
+) -> Result<(StreamEnd, u64), NotesReaderError> {
+    let maps = NotesMaps::read(archive)?;
+    let sub_rows = maps.selected().count() as u64 + maps.not_selected_sub_rows();
+    let end = stream_filings(archive, &maps, source, filing_sender)?;
+    if let StreamEnd::Stopped(row) = &end {
+        // A send fails only if the writer is gone, and then no one waits for the message.
+        let _ = restart_sender.blocking_send(WriterMessage::Restart(row.clone()));
+    }
+    Ok((end, sub_rows))
 }
 
 /// Runs the filing machine on each filing of `receiver`, and sends each outcome to the writer.
@@ -213,7 +252,8 @@ mod tests {
     };
     use crate::tests::fixtures::sample_source_document::notes_source;
 
-    const WORKERS: NonZeroUsize = NonZeroUsize::new(2).expect("Two is not zero");
+    const WORKERS: NonZeroUsize =
+        NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
 
     fn spec() -> UnitSpec {
         UnitSpec {
@@ -256,7 +296,7 @@ mod tests {
     }
 
     /// Runs the pipeline on `archive` into a new store, and returns the result of the pipeline
-    /// and the units of the writer.
+    /// and, if it succeeds, the units of the writer.
     async fn run(
         archive: NotesArchive,
     ) -> (Result<SourceRows, NotesPipelineError>, Vec<WrittenUnit>) {
@@ -277,11 +317,43 @@ mod tests {
             &mut writer,
         )
         .await;
+        if result.is_err() {
+            return (result, Vec::new());
+        }
         let units = writer
             .finish(SourceRows::default())
             .await
             .expect("Given a store in a temp directory, the finish should always succeed");
         (result, units)
+    }
+
+    /// The fixture filing ten times, each copy under its own `adsh`, in the order of `adsh`.
+    fn ten_filings() -> NotesArchive {
+        ten_filings_of(fixture_filing_members())
+    }
+
+    /// The filing of `members` ten times, each copy under its own `adsh`, in the order of `adsh`.
+    fn ten_filings_of(mut members: Vec<SampleMember>) -> NotesArchive {
+        for member in &mut members {
+            if !["sub.tsv", "num.tsv", "txt.tsv"].contains(&member.name.as_str()) {
+                continue;
+            }
+            let table = String::from_utf8(member.content.clone())
+                .expect("Given the fixture, each table should always be UTF-8");
+            let (header, rows) = table
+                .split_once('\n')
+                .expect("Given the fixture, each table should always have a header line");
+            let copies: String = (0..10)
+                .map(|copy| {
+                    rows.replace(
+                        "0001628280-26-068246",
+                        &format!("0001628280-26-06825{copy}"),
+                    )
+                })
+                .collect();
+            member.content = format!("{header}\n{copies}").into_bytes();
+        }
+        open(members)
     }
 
     #[tokio::test]
@@ -309,6 +381,54 @@ mod tests {
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_every_filing_when_the_filings_outnumber_the_channels() {
+        let archive = ten_filings();
+
+        let expected_result = vec![6130, 10, 880, 0];
+
+        let (_, units) = run(archive).await;
+        let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_after_the_first_rejected_filing_when_more_filings_wait_in_the_channels()
+    {
+        let mut members = fixture_filing_members();
+        let sub = members
+            .iter_mut()
+            .find(|member| member.name == "sub.tsv")
+            .expect("Given the fixture, it should always hold sub.tsv");
+        sub.content = String::from_utf8(sub.content.clone())
+            .expect("Given the fixture, sub.tsv should always be UTF-8")
+            .replace("\t2082247\t", "\tabc\t")
+            .into_bytes();
+        let archive = ten_filings_of(members);
+
+        let expected_result = true;
+
+        // Compares only the variant: the test checks that the function returns at all.
+        let (result, _) = run(archive).await;
+        let result = matches!(result, Err(NotesPipelineError::RejectedFiling { .. }));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_notes_read_when_num_tsv_has_another_header() {
+        let archive = fixture_with("num.tsv", "adsh\ttag\n".to_owned());
+
+        let expected_result = true;
+
+        // Compares only the variant: the inner error holds the header text of the table check.
+        let (result, _) = run(archive).await;
+        let result = matches!(result, Err(NotesPipelineError::FailedNotesRead(_)));
 
         assert_eq!(result, expected_result);
     }
@@ -369,7 +489,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_rejected_filing_when_the_filing_machine_rejects_the_filing() {
+    async fn should_name_the_rejected_filing_when_the_filing_machine_rejects_it() {
         let archive = fixture_with(
             "sub.tsv",
             sample_tsv(

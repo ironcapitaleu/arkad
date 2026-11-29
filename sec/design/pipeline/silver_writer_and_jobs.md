@@ -608,8 +608,8 @@ the calling task and takes the rows through `TransformUnitWriter`. The counts of
 the writer in this order:
 
 1. The reader thread returns the `StreamEnd` of `stream_filings`. It sends no count on a channel.
-2. Each filing worker ends when the channel from the reader closes. The channel to the writer
-   closes when the last worker ends.
+2. Each filing worker ends when the channel from the reader closes, or when the writer is gone.
+   The channel to the writer closes when the last worker ends.
 3. The writer then joins the reader thread. On `StreamEnd::Finished`, it adds `as_is_facts` and
    `filings` of the reader to `dropped_rows` of the two datasets. The rows of `num.tsv` and
    `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`, give `source_rows`.
