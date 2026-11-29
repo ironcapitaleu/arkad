@@ -571,6 +571,12 @@ the carry-over, just before it takes the lease.
 
 A unit that fails writes no done object, so the next plan carries it over.
 
+`NotesUnitWork` is the `UnitWork` of a Notes unit. It reads the Notes file of the period of the
+unit key from the raw store, runs the threads of
+[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the four units, and
+writes the list file of the task. The one input of each unit is the Notes file, with its key,
+SHA-256, requested URL, and time of storage.
+
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
