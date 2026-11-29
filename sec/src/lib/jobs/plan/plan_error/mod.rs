@@ -1,12 +1,14 @@
 //! # Plan Error
 //!
-//! Provides [`PlanError`], the error when a job cannot write or read a plan, or cannot compute the
-//! expiry of its lease.
+//! Provides [`PlanError`], the error when a job cannot write, read, or find a plan, or cannot
+//! compute the expiry of its lease.
 
+use storage::implementations::repository::filesystem::InvalidDocumentKey;
 use storage::{ReadError, WriteError};
 use thiserror::Error;
 
-/// Error of a plan that a job did not write or read, or of a lease expiry it did not compute.
+/// Error of a plan that a job did not write, read, or find, or of a lease expiry it did not
+/// compute.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PlanError {
@@ -44,6 +46,36 @@ pub enum PlanError {
         key: String,
         /// The text of the `serde_json` error.
         reason: String,
+    },
+
+    /// The store fails to list the plans of a job kind.
+    #[error("[FailedPlanListing] Failed to list the plans under '{folder}', Caused by: {source}")]
+    FailedPlanListing {
+        /// The folder of the plans, for example `plans/transform-notes`.
+        folder: String,
+        /// The error of the store.
+        #[source]
+        source: ReadError,
+    },
+
+    /// The unit key gives no valid key of a done object, for example `..`.
+    #[error("[InvalidUnitKey] Unit key '{unit_key}' names no done object, Caused by: {source}")]
+    InvalidUnitKey {
+        /// The unit key.
+        unit_key: String,
+        /// The error of the key path.
+        #[source]
+        source: InvalidDocumentKey,
+    },
+
+    /// The store fails to read the done object of a unit.
+    #[error("[FailedDoneObjectRead] Failed to read the done object '{key}', Caused by: {source}")]
+    FailedDoneObjectRead {
+        /// The key of the done object.
+        key: String,
+        /// The error of the store.
+        #[source]
+        source: ReadError,
     },
 
     /// The task timeout is zero or negative, so the lease would end before the tasks do.
