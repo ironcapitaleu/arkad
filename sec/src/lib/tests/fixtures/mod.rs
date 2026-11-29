@@ -27,17 +27,16 @@ pub mod sample_http_client;
 pub mod sample_input_document;
 pub mod sample_notes_archive;
 pub mod sample_rate_limiter;
+pub mod sample_raw_store;
 pub mod sample_request;
 pub mod sample_response;
 pub mod sample_server;
 pub mod sample_source_document;
 
-// Deviation: only unit tests build this module, since the `test-fixtures` feature of `sec` does
-// not turn on the `test-fixtures` feature of `xbrl` that it reads.
+// Deviation: only unit tests build `sample_filing_context`, since the `test-fixtures` feature of
+// `sec` does not turn on the `test-fixtures` feature of `xbrl` that it reads.
 #[cfg(test)]
 pub mod sample_filing_context;
-#[cfg(test)]
-pub mod sample_raw_store;
 
 pub mod sample_sec_state;
 pub mod sample_sec_super_state;
