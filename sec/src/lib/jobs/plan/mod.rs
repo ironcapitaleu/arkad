@@ -12,7 +12,7 @@
 //!
 //! ## Modules
 //!
-//! - [`plan_error`]: The [`PlanError`] of a write, a read, or a lease expiry.
+//! - [`plan_error`]: The [`PlanError`] of a write, a read, a lookup, or a lease expiry.
 //! - [`constants`]: The folder of the plans, and the margin of a lease.
 
 use std::num::{NonZeroU32, NonZeroUsize};
@@ -139,6 +139,11 @@ where
 ///
 /// The ID, or `None` if the store holds no plan of the job kind. A key below `plans/<job kind>/`
 /// that names no plan, such as a done object, does not count.
+///
+/// # Performance
+///
+/// Walks every key under `plans/<job kind>/`, done objects included, so the cost grows with the
+/// number of units of all past plans.
 ///
 /// # Errors
 ///
@@ -417,7 +422,7 @@ mod tests {
         let (_root, store) = temp_store();
         write_blob(
             &store,
-            "plans/transform-notes/2026-11-29T111500.250Z/done/2024q1",
+            "plans/transform-notes/2026-11-29T111500.250Z/done/2027-01-01T000000.000Z.json",
         )
         .await;
         write_blob(&store, "plans/transform-notes/notes.json").await;
@@ -438,6 +443,23 @@ mod tests {
         let expected_result = Ok(None);
 
         let result = latest_plan_id(&store, &kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_plan_listing_when_the_root_is_missing() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let store = WriteOnceFilesystemRepository::new(root.path().join("missing"));
+        let kind = transform_notes();
+
+        let expected_result = true;
+
+        let result = matches!(
+            latest_plan_id(&store, &kind).await,
+            Err(PlanError::FailedPlanListing { .. })
+        );
 
         assert_eq!(result, expected_result);
     }
