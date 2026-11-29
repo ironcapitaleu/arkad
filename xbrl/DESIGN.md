@@ -2485,8 +2485,8 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   `Q3` replaces the computed end of that fiscal period, as "Fiscal period of a quarterly report"
   in "Missing Report Check" says. So a filer with 12, 12, 12, and 16-week quarters gets no gap at
   a computed end that its report misses by more than 7 days
-  ([ADR 0067](../docs/adr/0067-missing-report-finding.md)). Otherwise the report adds an end of its
-  own. The reports with an end within 7 days go first, then the others in the order of their
+  ([ADR 0067](../docs/adr/0067-missing-report-finding.md)). If no such end is free, the report adds
+  an end of its own. The reports with an end within 7 days go first, then the others in the order of their
   periods of report. The search uses the expected fiscal year ends, so a fiscal year without an
   annual report still bounds it.
 - **Length.** `Finding::Gap` names the length of the expected period in `quarters`, as in the
