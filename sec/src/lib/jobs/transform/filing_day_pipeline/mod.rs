@@ -13,6 +13,7 @@
 //! - [`filing_day_pipeline_error`]: The [`FilingDayPipelineError`] of the threads.
 
 use std::num::NonZeroUsize;
+use std::panic;
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread::{self, JoinHandle};
 
@@ -45,7 +46,8 @@ const INSTANCE_FACTS_TABLE: &str = "instance_facts";
 /// The table of `source_rows` of `filings` for a filing day: one row per instance.
 const INSTANCES_TABLE: &str = "instances";
 
-/// The three raw stores that the filing day reader reads. The reader thread takes its own copy.
+/// The three raw stores that the filing day reader reads. The reader thread takes ownership of
+/// the stores, so clone them to run both passes.
 #[derive(Debug, Clone)]
 pub struct FilingDayStores<D, I, S> {
     /// The store of the daily indexes.
@@ -78,13 +80,15 @@ pub struct FilingDayStores<D, I, S> {
 /// - [`FilingDayPipelineError::FailedUnitWrite`] if `writer` does not take the rows of a filing.
 /// - [`FilingDayPipelineError::RejectedFiling`] if the filing machine rejects a filing.
 ///
-/// If more than one error occurs, the function returns the first one the writer receives. After
-/// an error, `writer` holds part of the filings, so the caller must drop it and must not call
-/// [`TransformUnitWriter::finish`]. The function joins every thread before it returns.
+/// If the writer fails, the function returns that failure. Otherwise it returns the error of the
+/// reader, if any. After an error, `writer` holds part of the filings, so the caller must drop it
+/// and must not call [`TransformUnitWriter::finish`]. The function joins every thread before it
+/// returns.
 ///
 /// # Panics
 ///
-/// Panics if the reader thread or a filing worker panics.
+/// Panics if the reader thread or a filing worker panics, or if a restart message reaches the
+/// writer. Only the Notes reader sends one, so it never does.
 pub async fn write_filing_day<D, I, S, W>(
     date: Date,
     stores: FilingDayStores<D, I, S>,
@@ -130,8 +134,12 @@ where
                 source: error,
             })
         }
-        // The filing day reader sends no restart message.
-        Some(WriteFailure::Restart(_)) | None => {
+        Some(WriteFailure::Restart(_)) => {
+            unreachable!(
+                "Given that only the filing workers hold a sender, no restart message should arrive"
+            )
+        }
+        None => {
             let end = end.map_err(FilingDayPipelineError::FailedDayRead)?;
             let source_rows = SourceRows {
                 as_is_facts: vec![table_rows(INSTANCE_FACTS_TABLE, instance_facts)],
@@ -168,7 +176,7 @@ where
         join(reader)
     })
     .await
-    .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))
+    .unwrap_or_else(|error| panic::resume_unwind(error.into_panic()))
     .map(|end| end.inputs)
     .map_err(FilingDayPipelineError::FailedDayRead)
 }
@@ -222,13 +230,18 @@ mod tests {
     use super::*;
     use crate::datasets::implementations::{UnitInput, UnitKind};
     use crate::datasets::{SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, WrittenUnit};
+    use crate::implementations::states::extract::store_daily_index::daily_index_key;
+    use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
     use crate::shared::filing_documents_ref::instance_key;
+    use crate::shared::filing_ref::FilingRef;
+    use crate::shared::form::{Form, ParsedForm};
     use crate::shared::stored_submissions::submissions_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
         DAY, SUBMISSIONS, day_stores, filing, store_day,
     };
+    use crate::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
 
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
@@ -380,6 +393,65 @@ mod tests {
         ));
 
         let (result, _) = run(root.path()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_day_read_when_the_reader_fails_after_the_first_filing() {
+        let root = temp_root();
+        store_day(root.path(), 1, INSTANCE_DOCUMENT.as_bytes()).await;
+        let apple = FilingRef::new(
+            Cik::new("320193").expect("Given a hardcoded valid CIK, parsing should always succeed"),
+            AccessionNumber::new("0000320193-26-000106").expect(
+                "Given an accession number of the right shape, parsing should always succeed",
+            ),
+            ParsedForm::new(Form::TenQ, false),
+            DAY,
+        );
+        let index = "Form Type   Company Name\n---\n\
+            10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-068300.txt\n\
+            10-Q             APPLE INC                 320193      20261029    edgar/data/320193/0000320193-26-000106.txt\n";
+        store_raw_file::<RawDailyIndex>(root.path(), daily_index_key(DAY), index.as_bytes()).await;
+        store_raw_file::<RawXbrlInstance>(
+            root.path(),
+            instance_key(&apple),
+            INSTANCE_DOCUMENT.as_bytes(),
+        )
+        .await;
+        store_raw_document::<RawSubmissions>(
+            root.path(),
+            submissions_key(apple.cik()),
+            b"not json",
+        )
+        .await;
+
+        let expected_result = true;
+
+        // Compares only the variant: the inner error holds the text of the JSON parser.
+        let (result, _) = run(root.path()).await;
+        let result = matches!(
+            result,
+            Err(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::InvalidSubmissions { .. }
+            ))
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_rejected_filing_when_the_filing_machine_rejects_it() {
+        let root = temp_root();
+        store_day(root.path(), 1, b"<xbrl>").await;
+
+        let expected_result = Some("0001628280-26-068300".to_owned());
+
+        let (result, _) = run(root.path()).await;
+        let result = match result {
+            Err(FilingDayPipelineError::RejectedFiling { filing, .. }) => Some(filing),
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }
