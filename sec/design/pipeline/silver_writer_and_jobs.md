@@ -541,8 +541,8 @@ A plan step runs these steps on what its source hands out:
 `sec::jobs::transform::plan_transform` runs these steps. It returns a `WrittenPlan`: the plan ID,
 the `LeaseGeneration` that the workflow deletes the lease with, and the `TransformPlan`. If the run
 has no unit, the step acknowledges the take, takes no lease, writes no plan, and returns `None`. The
-binary then ends the workflow without a worker step. The step reads the clock after the take, so
-the lease starts at the time of `acquire`.
+binary then ends the workflow without a worker step. The step reads the clock after the take and
+the carry-over, just before it takes the lease.
 
 The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
@@ -640,6 +640,7 @@ holds the measurement.
 | Bug, wrong output | A rule gives a wrong value and no error | Written | Not detected by the run | A fix gets a new `transform_version`. A replay of the as-is layer writes new units, and the next series run writes a base |
 | Bad silver unit in the series | A `candidates` unit cannot be read or has an unknown `schema_version` | The series unit of the task is not written | The task fails. The run never counts, and each later run fails the same way | An unknown `schema_version`: deploy a `series` binary that reads it. A unit that cannot be read: a replay with a new `transform_version`, because rule 2 skips a replay with the same digest and version |
 | Lease held | Another run of the job kind is in progress | Not started | The plan step fails before any write. The workflow stops. The references stay with their source | The next run of the workflow |
+| Acknowledgement failed | The source rejects the acknowledgement after the plan step wrote the plan | Planned | The plan step fails with `FailedAcknowledgement`, which holds the written plan and the lease generation. The binary can still run the worker step or delete the lease | The source hands out the same references again. A later run plans their keys again, and rule 2 skips each written unit |
 | Lease lost | A worker task finds another plan in the lease, or less than one task timeout plus 1 minute before its expiry | Not started | The task fails before any write | Cloud Run retries the task once, and it fails again |
 
 - [`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings", sets which filing the

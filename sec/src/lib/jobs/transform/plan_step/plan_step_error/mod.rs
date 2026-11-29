@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::jobs::plan::{PlanError, PlanId};
 use crate::jobs::transform::RawDocumentSourceError;
+use crate::jobs::transform::plan_step::WrittenPlan;
 
 /// Error of a transform plan step that wrote no plan, or did not acknowledge its references.
 #[non_exhaustive]
@@ -45,10 +46,26 @@ pub enum PlanStepError {
     #[error(transparent)]
     FailedLeaseAcquisition(LeaseError),
 
-    /// The source does not record the acknowledgement. If the step wrote a plan, the plan holds
-    /// the work, and the source hands out the same references again.
-    #[error("[FailedAcknowledgement] Failed to acknowledge the references, Caused by: {source}")]
+    /// The source does not record the acknowledgement after the step wrote the plan and took the
+    /// lease. The plan holds the work, and the source hands out the same references again.
+    #[error(
+        "[FailedAcknowledgement] Failed to acknowledge the references of the plan '{}', Caused by: {source}",
+        .written.plan_id
+    )]
     FailedAcknowledgement {
+        /// The written plan, so the caller can still run it or delete its lease.
+        written: WrittenPlan,
+        /// The error of the source.
+        #[source]
+        source: RawDocumentSourceError,
+    },
+
+    /// The source does not record the acknowledgement of a run without units. The step wrote no
+    /// plan and took no lease.
+    #[error(
+        "[FailedEmptyRunAcknowledgement] Failed to acknowledge the references of a run without units, Caused by: {source}"
+    )]
+    FailedEmptyRunAcknowledgement {
         /// The error of the source.
         #[source]
         source: RawDocumentSourceError,

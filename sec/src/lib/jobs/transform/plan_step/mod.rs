@@ -25,7 +25,7 @@ pub mod plan_step_error;
 pub use plan_step_error::PlanStepError;
 
 /// A plan that [`plan_transform`] wrote, and the lease it holds.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WrittenPlan {
     /// The ID of the plan.
     pub plan_id: PlanId,
@@ -63,7 +63,11 @@ pub struct WrittenPlan {
 /// - [`PlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
 /// - [`PlanStepError::FailedLeaseAcquisition`] if another plan holds the lease, or the lease
 ///   repository fails. The step then writes and acknowledges nothing.
-/// - [`PlanStepError::FailedAcknowledgement`] if the source does not record the acknowledgement.
+/// - [`PlanStepError::FailedAcknowledgement`] if the source does not record the acknowledgement
+///   after the write. The error holds the [`WrittenPlan`], so the caller can still run the plan or
+///   delete the lease.
+/// - [`PlanStepError::FailedEmptyRunAcknowledgement`] if the source does not record the
+///   acknowledgement of a run without units.
 pub async fn plan_transform<D, L, S>(
     source: &D,
     leases: &L,
@@ -86,7 +90,7 @@ where
         source
             .acknowledge(taken.receipt)
             .await
-            .map_err(|source| PlanStepError::FailedAcknowledgement { source })?;
+            .map_err(|source| PlanStepError::FailedEmptyRunAcknowledgement { source })?;
         return Ok(None);
     }
 
@@ -102,15 +106,15 @@ where
     write_plan(store, kind, plan_id, &plan)
         .await
         .map_err(PlanStepError::FailedPlanStorage)?;
-    source
-        .acknowledge(taken.receipt)
-        .await
-        .map_err(|source| PlanStepError::FailedAcknowledgement { source })?;
-    Ok(Some(WrittenPlan {
+    let written = WrittenPlan {
         plan_id,
         generation,
         plan,
-    }))
+    };
+    match source.acknowledge(taken.receipt).await {
+        Ok(()) => Ok(Some(written)),
+        Err(source) => Err(PlanStepError::FailedAcknowledgement { written, source }),
+    }
 }
 
 /// Returns the size of each unit key of the references: the sum of the sizes of its Notes files,
@@ -186,13 +190,16 @@ mod tests {
     use async_trait::async_trait;
     use jiff::SignedDuration;
     use pretty_assertions::assert_eq;
-    use storage::Sha256Digest;
+    use storage::implementations::repository::filesystem::{
+        FailedFilesystemOperation, FailedFilesystemOperationReason,
+    };
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::{BackendError, LeaseError, ReadError, Sha256Digest};
     use tempfile::TempDir;
 
     use super::*;
-    use crate::jobs::plan::done_key;
+    use crate::jobs::plan::{PlanError, done_key};
     use crate::jobs::transform::{RawDocumentSourceError, Taken};
     use crate::shared::notes_archive_ref::NotesArchiveRef;
     use crate::shared::notes_period::NotesPeriod;
@@ -202,6 +209,7 @@ mod tests {
     struct FixedSource {
         references: Vec<RawDocumentRef>,
         acknowledged: Mutex<Vec<u32>>,
+        rejects_acknowledgement: bool,
     }
 
     #[async_trait]
@@ -216,6 +224,15 @@ mod tests {
         }
 
         async fn acknowledge(&self, receipt: u32) -> Result<(), RawDocumentSourceError> {
+            if self.rejects_acknowledgement {
+                return Err(RawDocumentSourceError::FailedListing {
+                    folder: "queue".to_owned(),
+                    source: ReadError::Backend(BackendError::from(FailedFilesystemOperation::new(
+                        FailedFilesystemOperationReason::MissingRoot,
+                        "queue",
+                    ))),
+                });
+            }
             self.acknowledged
                 .lock()
                 .expect(
@@ -315,6 +332,13 @@ mod tests {
             terms(),
         )
         .await
+    }
+
+    fn one_notes_file() -> FixedSource {
+        FixedSource {
+            references: vec![notes("2024q1_notes.zip", 10)],
+            ..FixedSource::default()
+        }
     }
 
     async fn planned(source: &FixedSource, stores: &Stores) -> WrittenPlan {
@@ -513,6 +537,101 @@ mod tests {
         let expected_result = Ok(None);
 
         let result = run(&source, &stores).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_no_lease_when_the_run_has_no_unit() {
+        let stores = stores();
+        let source = FixedSource::default();
+        run(&source, &stores)
+            .await
+            .expect("Given an empty source and an empty store, the step should always succeed");
+
+        let expected_result = Ok(None);
+
+        let result = stores.leases.current(&transform_notes()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_acknowledge_the_take_when_the_run_has_no_unit() {
+        let stores = stores();
+        let source = FixedSource::default();
+        run(&source, &stores)
+            .await
+            .expect("Given an empty source and an empty store, the step should always succeed");
+
+        let expected_result = vec![7];
+
+        let result = acknowledged(&source);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_lease_acquisition_when_another_plan_holds_the_lease() {
+        let stores = stores();
+        hold_lease(&stores).await;
+        let source = one_notes_file();
+
+        let expected_result = true;
+
+        let result = matches!(
+            run(&source, &stores).await,
+            Err(PlanStepError::FailedLeaseAcquisition(
+                LeaseError::LeaseHeld { .. }
+            ))
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_lease_terms_when_the_task_timeout_is_zero() {
+        let stores = stores();
+        let source = one_notes_file();
+        let zero_timeout = LeaseTerms {
+            task_timeout: SignedDuration::ZERO,
+            ..terms()
+        };
+
+        let expected_result = Err(PlanStepError::InvalidLeaseTerms(
+            PlanError::InvalidTaskTimeout {
+                timeout: "PT0S".to_owned(),
+            },
+        ));
+
+        let result = plan_transform(
+            &source,
+            &stores.leases,
+            &stores.store,
+            &transform_notes(),
+            zero_timeout,
+        )
+        .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_written_plan_in_the_error_when_the_acknowledgement_fails() {
+        let stores = stores();
+        let source = FixedSource {
+            rejects_acknowledgement: true,
+            ..one_notes_file()
+        };
+
+        let expected_result = Some(TransformPlan {
+            units: vec![unit("2024q1", 10)],
+        });
+
+        let result = match run(&source, &stores).await {
+            Err(PlanStepError::FailedAcknowledgement { written, .. }) => Some(written.plan),
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }
