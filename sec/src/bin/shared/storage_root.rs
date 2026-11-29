@@ -1,7 +1,8 @@
 //! # Storage Root
 //!
 //! Provides the [`RawCompanyFactsWriter`], the [`RawNotesArchiveWriter`], and a writer of any raw
-//! source that a binary builds at startup, and the rule that picks their root directory.
+//! source that a binary builds at startup, and the rule that picks their root directory. Also
+//! provides the root directory of the silver store.
 
 use std::env;
 use std::ffi::OsString;
@@ -18,6 +19,16 @@ pub const STORAGE_ROOT_ENV_VAR: &str = "ARKAD_STORAGE_ROOT";
 
 /// The root directory of the document store when `ARKAD_STORAGE_ROOT` is unset or empty.
 pub const DEFAULT_STORAGE_ROOT: &str = "data";
+
+/// The environment variable that names the root directory of the silver store.
+// Only `taxonomy_elements` writes silver. The other binaries include this file, so `dead_code`
+// would fire there.
+#[allow(dead_code)]
+pub const SILVER_ROOT_ENV_VAR: &str = "ARKAD_SILVER_ROOT";
+
+/// The root directory of the silver store when `ARKAD_SILVER_ROOT` is unset or empty.
+#[allow(dead_code)]
+pub const DEFAULT_SILVER_ROOT: &str = "silver";
 
 /// The storage repository that stores the raw Company Facts of each run.
 pub type RawCompanyFactsWriter = FilesystemRepository<Write, RawDocument<RawCompanyFacts>>;
@@ -53,7 +64,10 @@ pub fn raw_writer<S: RawSource>() -> FilesystemRepository<Write, RawDocument<S>>
     FilesystemRepository::builder()
         .writer()
         .document_type::<RawDocument<S>>()
-        .root(storage_root(env::var_os(STORAGE_ROOT_ENV_VAR)))
+        .root(root_or_default(
+            env::var_os(STORAGE_ROOT_ENV_VAR),
+            DEFAULT_STORAGE_ROOT,
+        ))
         .build()
 }
 
@@ -68,11 +82,19 @@ pub fn create_root<D>(repository: &FilesystemRepository<Write, D>) -> io::Result
     fs::create_dir_all(repository.root())
 }
 
-/// Returns the root that `value` names, or [`DEFAULT_STORAGE_ROOT`] if `value` is unset or empty.
-fn storage_root(value: Option<OsString>) -> PathBuf {
+/// Returns the root of the silver store that `ARKAD_SILVER_ROOT` names.
+///
+/// If the variable is unset or empty, the root is [`DEFAULT_SILVER_ROOT`].
+#[allow(dead_code)]
+pub fn silver_root() -> PathBuf {
+    root_or_default(env::var_os(SILVER_ROOT_ENV_VAR), DEFAULT_SILVER_ROOT)
+}
+
+/// Returns the root that `value` names, or `default` if `value` is unset or empty.
+fn root_or_default(value: Option<OsString>, default: &str) -> PathBuf {
     value
         .filter(|root| !root.is_empty())
-        .map_or_else(|| PathBuf::from(DEFAULT_STORAGE_ROOT), PathBuf::from)
+        .map_or_else(|| PathBuf::from(default), PathBuf::from)
 }
 
 #[cfg(test)]
@@ -87,7 +109,7 @@ mod tests {
 
         let expected_result = PathBuf::from(DEFAULT_STORAGE_ROOT);
 
-        let result = storage_root(value);
+        let result = root_or_default(value, DEFAULT_STORAGE_ROOT);
 
         assert_eq!(result, expected_result);
     }
@@ -98,7 +120,7 @@ mod tests {
 
         let expected_result = PathBuf::from(DEFAULT_STORAGE_ROOT);
 
-        let result = storage_root(value);
+        let result = root_or_default(value, DEFAULT_STORAGE_ROOT);
 
         assert_eq!(result, expected_result);
     }
@@ -128,7 +150,7 @@ mod tests {
 
         let expected_result = PathBuf::from("/var/lib/arkad");
 
-        let result = storage_root(value);
+        let result = root_or_default(value, DEFAULT_STORAGE_ROOT);
 
         assert_eq!(result, expected_result);
     }

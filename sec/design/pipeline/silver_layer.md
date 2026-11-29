@@ -120,7 +120,7 @@ store holds today.
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, or `MissingRequired` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
-| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | A small job per release |
+| `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
@@ -455,7 +455,7 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | `filing_day` | The filed date, for example `2026-11-06` | All new filings of one day | The instances of that day, and the `submissions` files they used |
 | `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
 | `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
-| `release` | `us-gaap/2026` | The elements of one release | The vendored release |
+| `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release | The vendored release: the release ID as the key, and the release checksum as the SHA-256 |
 
 A unit of the daily path holds one day, not one filing. One filing per unit gives about 90 files a
 day per dataset ([Volume](extraction_overview.md#volume)). The text facts of one filing write to a
