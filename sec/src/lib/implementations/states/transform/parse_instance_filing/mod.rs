@@ -214,13 +214,13 @@ mod tests {
     use crate::shared::form::{Form, ParsedForm};
     use crate::shared::source_counts::DropReason;
     use crate::tests::fixtures::sample_filing_context::fixture_context;
-    use crate::tests::fixtures::sample_source_document::{instance_source, notes_source};
+    use crate::tests::fixtures::sample_source_document::{instance_source, submissions_input};
 
     fn stored_industry() -> StoredIndustry {
         StoredIndustry {
             code: IndustryCode::new(IndustryCode::SIC_SCHEME, "4513")
                 .expect("Given a hardcoded scheme and code, the creation should always succeed"),
-            source: notes_source(),
+            source: submissions_input(),
             retrieved_at: Timestamp::UNIX_EPOCH,
         }
     }

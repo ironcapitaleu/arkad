@@ -1,10 +1,10 @@
 //! # Sample Source Document
 //!
 //! Provides [`notes_source`] and [`instance_source`], the raw documents of one sample Notes file and
-//! one sample instance.
+//! one sample instance, and [`submissions_input`], the stored `submissions` file of one company.
 
 use storage::Sha256Digest;
-use storage::implementations::repository::filesystem::{DocumentKey, IngestionMode};
+use storage::implementations::repository::filesystem::{DocumentKey, IngestionMode, InputDocument};
 
 use crate::datasets::SourceKind;
 use crate::shared::source_document::SourceDocument;
@@ -41,4 +41,19 @@ pub fn instance_source() -> SourceDocument {
         sha256: Sha256Digest::of(b"instance"),
         ingestion_mode: IngestionMode::Incremental,
     }
+}
+
+/// Returns the [`InputDocument`] of the `submissions` file `sec/submissions/CIK0000320193.json`,
+/// with the SHA-256 of the bytes `submissions`.
+///
+/// # Panics
+///
+/// Never panics: the key is a hardcoded valid relative path.
+#[must_use]
+pub fn submissions_input() -> InputDocument {
+    InputDocument::new(
+        DocumentKey::new("sec/submissions/CIK0000320193.json")
+            .expect("Given a hardcoded valid relative path, the key should always build"),
+        Sha256Digest::of(b"submissions"),
+    )
 }

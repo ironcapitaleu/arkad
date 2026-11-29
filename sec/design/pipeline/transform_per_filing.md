@@ -188,7 +188,8 @@ takes `ingestion_mode` from the raw metadata of the document, so no step branche
 ## The Filing Day Reader
 
 The filing day reader turns one filed date into a sequence of `InstanceFilingInput` values. Its
-unit key is the filed date, as "Where Units Come From" of the job design gives it.
+unit key is the filed date, as "Where Units Come From" of the job design gives it. The code is
+`read_filing_day` in `sec::shared::filing_day_reader`.
 
 1. It reads the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of the day.
 2. It keeps the rows of `SELECTED_FORMS` and their amendments, as `SelectFilings` of extract does.
@@ -197,8 +198,9 @@ unit key is the filed date, as "Where Units Come From" of the job design gives i
    arrives.
 4. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
 5. It hands one `InstanceFilingInput` per filing to the channel.
-6. It hands the writer the inputs of the unit: the key and the SHA-256 of each instance and of each
-   `submissions` file it read. These enter `input_digest` by rule 1 of a write, as the `filing_day`
+6. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
+   SHA-256 of each instance and of each `submissions` file it read, as `InputDocument` values in
+   the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
    row of "The Write Unit" of the contract lists them.
 
 ```rust
@@ -213,7 +215,7 @@ pub struct InstanceFilingInput {
 /// The SIC of the company from its stored `submissions` file.
 pub struct StoredIndustry {
     pub code: IndustryCode,
-    pub source: SourceDocument,
+    pub source: InputDocument,
     pub retrieved_at: jiff::Timestamp,
 }
 ```
@@ -222,7 +224,8 @@ pub struct StoredIndustry {
   The store holds only the main instance under `instance_key`. So the transform picks nothing.
 - If the store holds no `submissions` file for the CIK, `industry` is `None`, and the `sic_*`
   columns of `filings` stay null. Extract stores the `submissions` file in the same run as the
-  instance, so this case needs a failed fetch.
+  instance, so this case needs a failed fetch. A `submissions` file with an empty `sic` also gives
+  `None`. It still enters the inputs of the unit.
 - A `submissions` file that arrives later changes the inputs of the day. The raw store listing
   backend hands out every filing of the window of `daily_filings`, so a run of that backend writes
   the day again with the SIC. The write log and the queue hand out no reference for a
