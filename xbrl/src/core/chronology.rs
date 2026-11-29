@@ -104,9 +104,9 @@ pub struct Chronology {
 /// - A **restatement** is a value with `restated`.
 /// - A **suspicious period** is a period that hits a signal of [`suspicious_periods`].
 ///
-/// The gaps and overlaps of each timeline come first, then the missing reports, in the order of
-/// the entity IDs and then by date, then the restatements and the suspicious periods. `findings` holds the findings of
-/// dedup, for example [`Finding::Conflict`], after the findings of the check.
+/// The gaps and overlaps of each timeline come first. The missing reports follow, by entity ID
+/// and then by date. The restatements and the suspicious periods come next. `findings` holds the
+/// findings of dedup, for example [`Finding::Conflict`], after the findings of the check.
 #[must_use]
 pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Finding>) -> Chronology {
     let mut checked = Vec::new();
