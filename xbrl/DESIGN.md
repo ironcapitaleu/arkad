@@ -2685,7 +2685,8 @@ Terms of the rule:
 
 - The two **moved periods** of a value from S to E are S + 1 year to E, and S to E − 1 year. A
   date matches a date of a moved period within 7 days, so a 52-53 week year matches.
-- A **sibling** is a value of the same filing with the same concept, unit, and dimensions.
+- A **sibling** is a value of the same filing with the same concept, unit, and dimensions. A
+  sibling that a conflict blocks shows that the filing reports its period, but has no value.
 - A value is **tiled** if it is the sum of two siblings: one starts at S, the other ends at E, and
   the first ends where the second starts, within 7 days.
 

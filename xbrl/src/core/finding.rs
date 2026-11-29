@@ -314,8 +314,8 @@ pub enum PeriodSignal {
     EndFarFromReport,
     /// The period lasts 5 to 7 quarters, and its filing reports the concept for the period with
     /// the start one year later or with the end one year earlier. Either the filing reports
-    /// exactly one of these two periods and the value is not the sum of two values of the filing,
-    /// or it reports one of them with the same value.
+    /// exactly one of these two periods and the value is not the sum of two values of the filing
+    /// that split its period at one date, or it reports one of them with the same value.
     OneYearShift,
 }
 

@@ -50,7 +50,8 @@ const SHIFTED_QUARTERS: RangeInclusive<u16> = 5..=7;
 /// - [`PeriodSignal::OneYearShift`]: the period lasts 5 to 7 quarters, and the filing of the value
 ///   reports the concept for a moved period. The two moved periods of a value from S to E are S +
 ///   1 year to E, and S to E − 1 year, each date within 7 days. A sibling is a value of
-///   `candidates` from the same filing, with the same concept, unit, and dimensions. The value
+///   `candidates` from the same filing, with the same concept, unit, and dimensions. A sibling
+///   that a conflict blocks shows that the filing reports its period, but has no value. The value
 ///   hits the signal if its filing has a sibling for exactly one moved period and the value is
 ///   not the sum of two siblings that split its period at one date, or if a sibling for a moved
 ///   period has the same value.
@@ -152,21 +153,28 @@ impl Check<'_> {
         let Some(moved) = MovedPeriods::of(duration.start(), duration.end()) else {
             return false;
         };
-        let siblings: Vec<(&Period, &BigDecimal)> = self
+        let siblings: Vec<&Candidate> = self
             .candidates
             .iter()
             .filter(|candidate| {
                 &candidate.source.filing == filing && is_same_series(candidate, fact)
             })
-            .filter_map(|candidate| reported(candidate).map(|value| (&candidate.period, value)))
             .collect();
-        let later_start = siblings.iter().any(|(period, _)| moved.later_start(period));
-        let earlier_end = siblings.iter().any(|(period, _)| moved.earlier_end(period));
-        let same_value = siblings
+        // A blocked sibling still shows that the filing reports its period.
+        let later_start = siblings
+            .iter()
+            .any(|sibling| moved.later_start(&sibling.period));
+        let earlier_end = siblings
+            .iter()
+            .any(|sibling| moved.earlier_end(&sibling.period));
+        let values: Vec<(&Period, &BigDecimal)> = siblings
+            .iter()
+            .filter_map(|sibling| reported(sibling).map(|value| (&sibling.period, value)))
+            .collect();
+        let same_value = values
             .iter()
             .any(|(period, value)| moved.matches(period) && *value == &fact.value);
-        (later_start != earlier_end && !is_tiled(&fact.period, &fact.value, &siblings))
-            || same_value
+        (later_start != earlier_end && !is_tiled(&fact.period, &fact.value, &values)) || same_value
     }
 
     /// Returns the newest other filing that reports the value of `flagged` for a plausible period.
@@ -199,8 +207,9 @@ impl Check<'_> {
 
     /// Returns the newest other filing that reports the value of `flagged` for a moved period.
     ///
-    /// A moved period lasts 1 to 3 quarters, so a confirming candidate cannot hit
-    /// [`PeriodSignal::OneYearShift`] itself. Only the two date signals can rule it out.
+    /// A moved period lasts 0 to 4 quarters, outside [`SHIFTED_QUARTERS`], so a confirming
+    /// candidate cannot hit [`PeriodSignal::OneYearShift`] itself. Only the two date signals can
+    /// rule it out.
     fn shift_confirmation(
         &self,
         flagged: &StandardizedFact,
@@ -820,6 +829,49 @@ mod tests {
     }
 
     #[test]
+    fn should_flag_nothing_when_a_conflict_blocks_the_other_moved_period() {
+        let report = sample_filing("10-Q", date(2025, 6, 30), "1231");
+        let program = between(&report, date(2024, 1, 1), date(2025, 6, 30), "38");
+        let current = between(&report, date(2025, 1, 1), date(2025, 6, 30), "11");
+        let comparative = between(&report, date(2024, 1, 1), date(2024, 6, 30), "0");
+        let mut blocked = candidate_of(&comparative, &report);
+        blocked.value = CandidateValue::Blocked;
+        let candidates = vec![
+            candidate_of(&program, &report),
+            candidate_of(&current, &report),
+            blocked,
+        ];
+        let facts = series(vec![program, current]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = suspicious_periods(&facts, &candidates, &[report]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_flag_one_year_shift_when_only_another_filing_reports_the_other_moved_period() {
+        let original = sample_filing("10-Q", date(2025, 3, 31), "1231");
+        let report = sample_filing("10-Q", date(2026, 3, 31), "1231");
+        let comparative = between(&original, date(2025, 1, 1), date(2025, 3, 31), "100");
+        let flagged = between(&report, date(2025, 1, 1), date(2026, 3, 31), "120");
+        let quarter = between(&report, date(2026, 1, 1), date(2026, 3, 31), "90");
+        let candidates = vec![
+            candidate_of(&comparative, &original),
+            candidate_of(&flagged, &report),
+            candidate_of(&quarter, &report),
+        ];
+        let facts = series(vec![comparative, flagged.clone(), quarter]);
+
+        let expected_result = vec![finding(&flagged, &[PeriodSignal::OneYearShift], None)];
+
+        let result = suspicious_periods(&facts, &candidates, &[original, report]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_flag_nothing_when_the_value_is_the_sum_of_two_values_of_the_filing() {
         let report = sample_filing("10-Q", date(2025, 3, 31), "1231");
         let program = between(&report, date(2024, 1, 1), date(2025, 3, 31), "1000");
@@ -937,7 +989,8 @@ mod tests {
     fn should_name_the_filing_when_another_filing_reports_the_value_for_a_moved_period() {
         let original = sample_filing("10-Q", date(2025, 3, 31), "1231");
         let report = sample_filing("10-Q", date(2026, 3, 31), "1231");
-        let first_quarter = between(&original, date(2025, 1, 1), date(2025, 3, 31), "120");
+        // An end 3 days off, as in a 52-53 week year, so the date rule cannot confirm it.
+        let first_quarter = between(&original, date(2025, 1, 1), date(2025, 3, 28), "120");
         let flagged = between(&report, date(2025, 1, 1), date(2026, 3, 31), "120");
         let quarter = between(&report, date(2026, 1, 1), date(2026, 3, 31), "90");
         let candidates = vec![
