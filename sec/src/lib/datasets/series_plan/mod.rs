@@ -10,7 +10,7 @@
 //!
 //! - [`constants`]: The task counts of a run and the format of a plan ID.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use jiff::Timestamp;
 use xbrl::core::filing::EntityId;
@@ -92,8 +92,8 @@ pub fn series_mode(
 /// Returns the entities that a delta run computes.
 ///
 /// `now` holds the current `candidates` units. `then` holds the `candidates` units in the `inputs`
-/// of the plan of the latest run that counts. Two units are the same unit if their files are the
-/// same. The set holds the entities of each unit in `now` and not in `then`, and of each unit in
+/// of the plan of the latest run that counts. Two units are the same unit if they hold the same
+/// file paths in the same order. The set holds the entities of each unit in `now` and not in `then`, and of each unit in
 /// `then` and not in `now`. The second part holds the entities of a unit that a replay replaced,
 /// so an entity that the replay drops gets `removed` rows.
 ///
@@ -132,9 +132,10 @@ fn only_in<'a>(
     units: &'a [UnitEntities],
     other: &'a [UnitEntities],
 ) -> impl Iterator<Item = &'a UnitEntities> {
+    let known: HashSet<&[String]> = other.iter().map(|unit| unit.files.as_slice()).collect();
     units
         .iter()
-        .filter(|unit| !other.iter().any(|known| known.files == unit.files))
+        .filter(move |unit| !known.contains(unit.files.as_slice()))
 }
 
 /// Returns the task count of a series run with `entities` entities to compute.
@@ -214,7 +215,8 @@ pub fn unit_keys(
 
 /// Returns the plan ID of a plan made at `plan_time`, in the [`PLAN_ID_FORMAT`] in UTC.
 ///
-/// The part below one millisecond does not enter, so two runs in one minute get two plan IDs.
+/// The plan ID holds the seconds and the milliseconds, so two runs in one minute get two plan IDs.
+/// It drops the part below one millisecond.
 ///
 /// # Examples
 ///
@@ -296,10 +298,11 @@ mod tests {
         )];
         let now = four_units();
         let delta = BTreeSet::new();
+        let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, 1, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
 
         assert_eq!(result, expected_result);
     }
@@ -318,10 +321,11 @@ mod tests {
         let series_units = vec![older, newest];
         let now = four_units();
         let delta = BTreeSet::new();
+        let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, 1, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
 
         assert_eq!(result, expected_result);
     }
@@ -337,10 +341,11 @@ mod tests {
         )];
         let now = four_units();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002"), cik("0000000003")]);
+        let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, 1, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
 
         assert_eq!(result, expected_result);
     }
@@ -356,10 +361,11 @@ mod tests {
         )];
         let now = four_units();
         let delta = BTreeSet::new();
+        let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, 1, &delta, &now, true);
+        let result = series_mode(&series_units, transform_version, &delta, &now, true);
 
         assert_eq!(result, expected_result);
     }
@@ -375,10 +381,60 @@ mod tests {
         )];
         let now = four_units();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002")]);
+        let transform_version = 1;
 
         let expected_result = SeriesMode::Delta;
 
-        let result = series_mode(&series_units, 1, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pick_delta_when_only_an_older_base_has_another_transform_version() {
+        let newest = series_unit(UnitKind::SeriesBase, "base-t0", 2, COMPUTED_AT, 1);
+        let mut older = series_unit(
+            UnitKind::SeriesBase,
+            "base-t0",
+            1,
+            "2026-11-01T00:00:00Z",
+            1,
+        );
+        older.transform_version = 2;
+        let series_units = vec![older, newest];
+        let now = four_units();
+        let delta = BTreeSet::new();
+        let transform_version = 1;
+
+        let expected_result = SeriesMode::Delta;
+
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_each_entity_once_when_it_is_in_many_units() {
+        let series_units = vec![series_unit(
+            UnitKind::SeriesBase,
+            "base-t0",
+            1,
+            COMPUTED_AT,
+            1,
+        )];
+        let later_filings = vec![
+            unit("e", &["0000000001"]),
+            unit("f", &["0000000002"]),
+            unit("g", &["0000000003"]),
+            unit("h", &["0000000004"]),
+        ];
+        let now = [four_units(), later_filings].concat();
+        let delta = BTreeSet::from([cik("0000000001"), cik("0000000002"), cik("0000000003")]);
+        let transform_version = 1;
+
+        let expected_result = SeriesMode::Base;
+
+        let result = series_mode(&series_units, transform_version, &delta, &now, false);
 
         assert_eq!(result, expected_result);
     }
@@ -466,10 +522,11 @@ mod tests {
     #[test]
     fn should_give_base_keys_without_a_plan_id_when_no_series_base_unit_exists() {
         let units = current(vec![(UnitKind::SeriesDelta, "2026-11-28T000000.000Z-t0")]);
+        let run_tasks = 2;
 
         let expected_result = vec!["base-t0".to_owned(), "base-t1".to_owned()];
 
-        let result = unit_keys(SeriesMode::Base, &units, time(COMPUTED_AT), 2);
+        let result = unit_keys(SeriesMode::Base, &units, time(COMPUTED_AT), run_tasks);
 
         assert_eq!(result, expected_result);
     }
@@ -479,13 +536,14 @@ mod tests {
         let failed_base = series_unit(UnitKind::SeriesBase, "base-t0", 1, COMPUTED_AT, 2);
         let units =
             CurrentUnits::from([((UnitKind::SeriesBase, "base-t0".to_owned()), failed_base)]);
+        let run_tasks = 2;
 
         let expected_result = vec![
             "base-2026-11-29T110208.713Z-t0".to_owned(),
             "base-2026-11-29T110208.713Z-t1".to_owned(),
         ];
 
-        let result = unit_keys(SeriesMode::Base, &units, time(COMPUTED_AT), 2);
+        let result = unit_keys(SeriesMode::Base, &units, time(COMPUTED_AT), run_tasks);
 
         assert_eq!(result, expected_result);
     }
@@ -493,10 +551,11 @@ mod tests {
     #[test]
     fn should_give_keys_with_the_plan_id_for_a_delta_run() {
         let units = current(vec![(UnitKind::SeriesBase, "base-t0")]);
+        let run_tasks = 1;
 
         let expected_result = vec!["2026-11-29T110208.713Z-t0".to_owned()];
 
-        let result = unit_keys(SeriesMode::Delta, &units, time(COMPUTED_AT), 1);
+        let result = unit_keys(SeriesMode::Delta, &units, time(COMPUTED_AT), run_tasks);
 
         assert_eq!(result, expected_result);
     }
