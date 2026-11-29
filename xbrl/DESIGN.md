@@ -2569,8 +2569,8 @@ Finding::MissingReport {
   the latest one gives no finding.
 - **Reason.** `FiscalYearChange` if the end lies in the 12 months after the latest period of report
   under the old fiscal year end, as for a `Gap`. Otherwise no reason.
-- **Order.** After the gaps and overlaps, before the restatements: the entities in their order,
-  then the ends in date order.
+- **Order.** After the gaps and overlaps, before the restatements: the entities in the order of
+  their IDs, then the ends in date order.
 
 Filers whose form or fiscal year changes:
 

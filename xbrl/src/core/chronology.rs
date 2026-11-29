@@ -104,8 +104,8 @@ pub struct Chronology {
 /// - A **restatement** is a value with `restated`.
 /// - A **suspicious period** is a period that hits a signal of [`suspicious_periods`].
 ///
-/// The gaps and overlaps of each timeline come first, then the missing reports of each entity in
-/// date order, then the restatements and the suspicious periods. `findings` holds the findings of
+/// The gaps and overlaps of each timeline come first, then the missing reports, in the order of
+/// the entity IDs and then by date, then the restatements and the suspicious periods. `findings` holds the findings of
 /// dedup, for example [`Finding::Conflict`], after the findings of the check.
 #[must_use]
 pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Finding>) -> Chronology {
@@ -2028,7 +2028,8 @@ mod tests {
     }
 
     #[test]
-    fn should_report_no_missing_report_when_a_10_q_ends_7_days_after_the_expected_end() {
+    fn should_report_no_missing_report_when_a_10_q_without_fiscal_period_ends_7_days_after_the_expected_end()
+     {
         let filings = vec![
             filing("10-K", date(2023, 9, 30), "0930"),
             filing("10-Q", date(2023, 12, 30), "0930"),
@@ -2049,7 +2050,8 @@ mod tests {
     }
 
     #[test]
-    fn should_report_a_missing_report_when_a_10_q_ends_8_days_after_the_expected_end() {
+    fn should_report_a_missing_report_when_a_10_q_without_fiscal_period_ends_8_days_after_the_expected_end()
+     {
         let filings = vec![
             filing("10-K", date(2023, 9, 30), "0930"),
             filing("10-Q", date(2023, 12, 30), "0930"),
