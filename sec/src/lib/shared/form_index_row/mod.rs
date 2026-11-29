@@ -449,6 +449,17 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_row_when_the_company_name_holds_a_non_utf8_byte() {
+        let index = b"---\n10-K             ACME\xff CORP                                                    320193      20261027    edgar/data/320193/0000320193-26-000106.txt";
+
+        let expected_result = Ok(vec![row("10-K", "320193", "0000320193-26-000106")]);
+
+        let result = parse_form_index_bytes(index);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_parse_row_when_line_ends_with_crlf() {
         let line = row_line("10-K/A", "320193", "20261027", FILE_NAME);
         let text = format!("---\r\n{line}\r\n");
