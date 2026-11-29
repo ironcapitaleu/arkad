@@ -25,6 +25,7 @@ use crate::shared::row_digest::{ByteForm, DigestRow};
 /// struct Fact {
 ///     concept: &'static str,
 ///     value: i64,
+///     computed_at: Timestamp,
 ///     removed: bool,
 /// }
 ///
@@ -43,17 +44,17 @@ use crate::shared::row_digest::{ByteForm, DigestRow};
 ///         self.write_row(byte_form);
 ///     }
 ///     fn computed_at(&self) -> Option<Timestamp> {
-///         None
+///         Some(self.computed_at)
 ///     }
 ///     fn is_closed(&self) -> bool {
 ///         self.removed
 ///     }
-///     fn with_change(self, change: SeriesChange, _computed_at: Timestamp, _run: RunColumns) -> Self {
-///         Self { removed: change == SeriesChange::Closed, ..self }
+///     fn with_change(self, change: SeriesChange, computed_at: Timestamp, _run: RunColumns) -> Self {
+///         Self { computed_at, removed: change == SeriesChange::Closed, ..self }
 ///     }
 /// }
 ///
-/// let fact = Fact { concept: "Revenue", value: 7, removed: false };
+/// let fact = Fact { concept: "Revenue", value: 7, computed_at: Timestamp::UNIX_EPOCH, removed: false };
 ///
 /// let expected_result = true;
 ///

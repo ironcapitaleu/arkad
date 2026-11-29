@@ -399,8 +399,8 @@ of that run read the list. A rule by time alone misses such a unit.
 - For `findings`, a finding is current while it is open. A new finding gives `new`. A new `reason`,
   `confirmed_by`, or `confidence` gives `changed`. An open finding that the run does not give again
   gives a copy with `change = resolved`.
-- A row of `findings` with `step = filing` is not a current row. So the series step writes each
-  copied `Conflict` as `new`, and never resolves a finding of the parser.
+- A row of `findings` with `step = filing` is not a current row. So the first series run writes a
+  copied `Conflict` as `new`, and no series run resolves a finding of the parser.
 - Every written row gets the `computed_at` of the plan and the run columns of the task. A copy keeps
   every other column of the row it copies.
 - `sec::datasets::compare_series` runs the table for the rows of one entity, through the trait
