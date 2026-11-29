@@ -302,20 +302,7 @@ mod tests {
 
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
-    use crate::tests::fixtures::sample_notes_archive::{
-        NotesZipBuilder, SAMPLE_HEADERS, SampleMember, sample_metadata,
-    };
-
-    /// The directory of the tables of the fixture filing `0001628280-26-068246` in `xbrl`.
-    macro_rules! fixture_table {
-        ($name:literal) => {
-            include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../xbrl/src/tests/fixtures/data/notes/0001628280-26-068246/",
-                $name
-            ))
-        };
-    }
+    use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
 
     fn open(builder: &NotesZipBuilder) -> NotesArchive {
         NotesArchive::open(&Bytes::from(builder.build()))
@@ -583,26 +570,7 @@ mod tests {
 
     #[test]
     fn should_read_every_row_of_the_fixture_filing() {
-        let tables = [
-            ("sub.tsv", fixture_table!("sub.tsv").as_slice()),
-            ("num.tsv", fixture_table!("num.tsv").as_slice()),
-            ("txt.tsv", fixture_table!("txt.tsv").as_slice()),
-            ("dim.tsv", fixture_table!("dim.tsv").as_slice()),
-            ("tag.tsv", fixture_table!("tag.tsv").as_slice()),
-        ];
-        let mut members: Vec<SampleMember> = tables
-            .iter()
-            .map(|(name, content)| SampleMember::new(name, content))
-            .collect();
-        for (name, header) in SAMPLE_HEADERS {
-            if !tables.iter().any(|(table, _)| *table == name) {
-                members.push(SampleMember::new(name, format!("{header}\n").as_bytes()));
-            }
-        }
-        members.push(SampleMember::new(
-            "notes-metadata.json",
-            sample_metadata(&SAMPLE_HEADERS).as_bytes(),
-        ));
+        let members = fixture_filing_members();
         let archive = open(&NotesZipBuilder::with_members(members));
         let read_tables = [
             NotesTable::Sub,

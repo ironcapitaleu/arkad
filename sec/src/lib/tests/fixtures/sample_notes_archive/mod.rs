@@ -297,6 +297,41 @@ pub fn sample_metadata(headers: &[(&str, &str)]) -> String {
     )
 }
 
+/// The tables that the fixture filing `0001628280-26-068246` of `xbrl` holds.
+const FIXTURE_TABLES: [&str; 5] = ["sub.tsv", "num.tsv", "txt.tsv", "dim.tsv", "tag.tsv"];
+
+/// The members of a Notes file that holds the `sub`, `num`, `txt`, `dim`, and `tag` rows of the
+/// fixture filing `0001628280-26-068246` of `xbrl`, its other tables empty, and its metadata member.
+///
+/// # Panics
+///
+/// Panics if a table of the fixture filing is missing from `xbrl`.
+#[must_use]
+pub fn fixture_filing_members() -> Vec<SampleMember> {
+    let directory = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../xbrl/src/tests/fixtures/data/notes/0001628280-26-068246/"
+    );
+    let mut members: Vec<SampleMember> = SAMPLE_HEADERS
+        .iter()
+        .map(|(table, header)| {
+            let content = if FIXTURE_TABLES.contains(table) {
+                std::fs::read(format!("{directory}{table}")).expect(
+                    "Given the fixture filing of xbrl, each of its five tables should always exist",
+                )
+            } else {
+                format!("{header}\n").into_bytes()
+            };
+            SampleMember::new(table, &content)
+        })
+        .collect();
+    members.push(SampleMember::new(
+        "notes-metadata.json",
+        sample_metadata(&SAMPLE_HEADERS).as_bytes(),
+    ));
+    members
+}
+
 /// The ten members of a valid sample Notes file: the eight tables, `readme.htm`, and
 /// `notes-metadata.json`. Each table holds its header, and `dim.tsv` holds [`SAMPLE_DIM_TSV`].
 #[must_use]
