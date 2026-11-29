@@ -1040,9 +1040,6 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "ElectricUtilityRevenue",
             "OilAndGasRevenue",
         ],
-        // The 2026 release does not hold `SalesRevenueGoodsNet` and `SalesRevenueServicesNet`.
-        // Their siblings are own other parts, so neither blocks the contract revenue parts.
-        //
         // The revenue lines below `Revenues` of banks, insurers, lessors, and servicers. Left out,
         // because filers also report them outside revenue: `GainsLossesOnSalesOfAssets`,
         // `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`, and
@@ -1076,11 +1073,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // `SalesRevenueServicesNet`, `UtilityRevenue`, `ElectricUtilityRevenue`, and
     // `OilAndGasRevenue`. Their own other parts are their siblings, and the siblings of each
     // concept between them and `Revenues`, in the role `StatementOfIncome` of the calculation
-    // trees of 2011 to 2017. Each concept below another of these parts also counts. So each of
-    // these parts blocks the others, and goods next to a third line, such as
-    // `OtherSalesRevenueNet`, gives no `Revenue`. A part never blocks itself, so goods and
-    // services share one list. Of the siblings of `ElectricUtilityRevenue`, only
-    // `GasDomesticRegulatedRevenue` exists.
+    // trees of 2011 to 2017. Each concept below another of these parts also counts. A part never
+    // blocks itself, so goods and services share one list. Of the siblings of
+    // `ElectricUtilityRevenue`, only `GasDomesticRegulatedRevenue` exists.
     // Left out, because filers also report them outside revenue or as a subset of revenue:
     // `OtherIncome`, `OtherOperatingIncome`, `RealizedInvestmentGainsLosses`,
     // `RevenueFromRelatedParties`, `ShippingAndHandlingRevenue`, and

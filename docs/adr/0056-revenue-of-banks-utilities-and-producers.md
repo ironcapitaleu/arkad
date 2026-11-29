@@ -118,11 +118,39 @@ The review of [ironcapitaleu/arkad#709](https://github.com/ironcapitaleu/arkad/p
 2. **The concepts below a sibling that is no new part do not count.** The gap above needs only the
    lines of the other new parts.
 
-### Amendment 2: The Trees of 2011 to 2017
+### Options Considered
+
+Measured on 2026-11-28 on the branch of ironcapitaleu/arkad#709, from `00f8edb`, with each option
+in `mappings.rs`.
+
+| Option | The two filings above | A1 to A4 lines that change |
+| ------ | --------------------- | -------------------------- |
+| **A. Every concept below the other new parts (chosen)** | open, open | 0 |
+| B. Only the direct children of the other new parts | open, open. A grandchild such as `ElectricDomesticRegulatedRevenue` next to `OilAndGasRevenue` gives 40 | 0 |
+| C. No change | 40, 2,400 | 0 |
+
+No fixture filing reports a utility line and an oil and gas line in one period, so A1 to A4 do not
+tell the options apart. Option A blocks each line of the other kind of filer. Option B leaves the
+grandchildren of `UtilityRevenue` out. Option C keeps the low value.
+
+### Consequences of the Amendment
+
+- A1 to A4 do not change.
+- The own other parts of the new parts hold 26 more concepts. Each is in the table of removed
+  elements.
+- `ExplorationAndProductionRevenue` stays no part. It is an own other part of the two utility parts.
+- Not covered: a concept below a sibling that is no new part, such as a concept below
+  `RevenueMineralSales`. It does not block a new part.
+- Unchanged by the amendment, and not covered: a filer that reports a sibling for the year only,
+  and a new part for each quarter. Each quarter gets the part as `Revenue`, with no finding. APA
+  2013 reports `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter. The
+  year stays open.
+
+## Amendment 2: The Trees of 2011 to 2017
 
 > **Proposed and accepted by the project owner on 2026-11-29.** It answers open questions 1 and
-> 2, and widens the own other parts of decision 5. It keeps the parts, their order, and decisions 1 to 4,
-> 6, and 7.
+> 2, and widens the own other parts of decision 5. It keeps the parts, their order, and
+> decisions 1 to 4, 6, and 7.
 
 ### Why
 
@@ -133,9 +161,8 @@ siblings of the goods and services lines.
 ### Decision
 
 1. **The own other parts of the new parts come from the role `StatementOfIncome` of the trees of
-   2011 to 2017.** In that role, the trees of 2011 to 2017 hold one sibling of `UtilityRevenue`
-   and `OilAndGasRevenue` that the trees of 2013 and 2017 miss: `FranchiseRevenue`, in 2011 and
-   2012. It joins the own other parts of `UtilityRevenue`, `ElectricUtilityRevenue`, and
+   2011 to 2017.** In that role, `FranchiseRevenue` is a sibling of both parts in 2011 and 2012.
+   The trees of 2013 and 2017 miss it. It joins the own other parts of `UtilityRevenue`, `ElectricUtilityRevenue`, and
    `OilAndGasRevenue`. Each concept below `UtilityRevenue` and `OilAndGasRevenue` in 2011 to 2017
    is an own other part already. Open question 1 is answered.
 2. **The goods and services lines and the new parts block each other.** The own other parts of the
@@ -176,34 +203,6 @@ is in 2013 and later. Option B keeps the high value with no finding.
 - `xbrl/tests/acceptance_roll_ups.rs`, `xbrl/tests/acceptance_open_roll_ups.rs`,
   `xbrl/tests/acceptance_balance_sheet_identity.rs`, and `xbrl/tests/acceptance_cash_identity.rs`
   at `d323ded`, run on 2026-11-29 with the local copy of `mappings.rs`.
-
-## Options Considered
-
-Measured on 2026-11-28 on the branch of ironcapitaleu/arkad#709, from `00f8edb`, with each option
-in `mappings.rs`.
-
-| Option | The two filings above | A1 to A4 lines that change |
-| ------ | --------------------- | -------------------------- |
-| **A. Every concept below the other new parts (chosen)** | open, open | 0 |
-| B. Only the direct children of the other new parts | open, open. A grandchild such as `ElectricDomesticRegulatedRevenue` next to `OilAndGasRevenue` gives 40 | 0 |
-| C. No change | 40, 2,400 | 0 |
-
-No fixture filing reports a utility line and an oil and gas line in one period, so A1 to A4 do not
-tell the options apart. Option A blocks each line of the other kind of filer. Option B leaves the
-grandchildren of `UtilityRevenue` out. Option C keeps the low value.
-
-### Consequences of the Amendment
-
-- A1 to A4 do not change.
-- The own other parts of the new parts hold 26 more concepts. Each is in the table of removed
-  elements.
-- `ExplorationAndProductionRevenue` stays no part. It is an own other part of the two utility parts.
-- Not covered: a concept below a sibling that is no new part, such as a concept below
-  `RevenueMineralSales`. It does not block a new part.
-- Unchanged by the amendment, and not covered: a filer that reports a sibling for the year only,
-  and a new part for each quarter. Each quarter gets the part as `Revenue`, with no finding. APA
-  2013 reports `OtherSalesRevenueNet` for the year and `OilAndGasRevenue` for each quarter. The
-  year stays open.
 
 ## Options Considered
 

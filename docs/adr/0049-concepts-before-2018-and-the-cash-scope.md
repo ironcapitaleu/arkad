@@ -294,6 +294,11 @@ value.
 - The own other parts of the goods and services lines hold 63 concepts, against 1 before.
 - A goods line next to a services line still gives no `Revenue` from the part rule. Each blocks
   the other.
+- A filer that reports a goods or services line and a sibling as a subset of that line, such as
+  `SubscriptionRevenue` in a note, gets no `Revenue` from the part rule. 10 fixture 10-Ks report a
+  goods or services line. One, Crown Castle `0001051470-14-000008`, reports
+  `SalesRevenueServicesNet` next to `OperatingLeasesIncomeStatementLeaseRevenue` in 2011, 2012,
+  and 2013. It also reports `Revenues`, so the alias gives the value.
 - Not covered: the siblings of `SalesRevenueNet` below `Revenues` in the industry roles of 2011 to
   2013, such as `StatementOfIncomeRealEstateExcludingREITs` and
   `StatementOfIncomeInsuranceBasedRevenue`. They hold `InterestIncomeOperating`,
@@ -317,6 +322,8 @@ value.
 - `xbrl/tests/acceptance_roll_ups.rs`, `xbrl/tests/acceptance_open_roll_ups.rs`,
   `xbrl/tests/acceptance_balance_sheet_identity.rs`, and `xbrl/tests/acceptance_cash_identity.rs`
   at `d323ded`, run on 2026-11-29 with the local copy of `mappings.rs`.
+- `xbrl/src/tests/fixtures/data/notes/<accession>/num.tsv.gz` at `d323ded`: the values without
+  dimensions and without a co-registrant of the fixture 10-Ks, read on 2026-11-29.
 
 ## Options Considered
 
