@@ -51,9 +51,15 @@ pub struct OutOfOrderRow {
 /// How the stream of one Notes file ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamEnd {
-    /// The reader sent every selected filing. The counts hold the `num` and `txt` rows it dropped,
-    /// under [`DropReason::FormNotSelected`] and [`DropReason::NoSubRow`].
-    Finished(SourceCounts),
+    /// The reader sent every selected filing.
+    Finished {
+        /// The `num` and `txt` rows the reader dropped, under [`DropReason::FormNotSelected`] and
+        /// [`DropReason::NoSubRow`], for the `as_is_facts` dataset.
+        as_is_facts: SourceCounts,
+        /// The `sub` rows the reader dropped, under [`DropReason::FormNotSelected`], for the
+        /// `filings` dataset.
+        filings: SourceCounts,
+    },
     /// The reader stopped at the first row out of order. The filings it sent before stay in the
     /// channel, and the unit needs the bucket split.
     Stopped(OutOfOrderRow),
@@ -220,9 +226,13 @@ impl Join<'_> {
             .flatten()
             .min()
             .map(str::to_owned) else {
-                return Ok(StreamEnd::Finished(SourceCounts::dropped_before_parse(
-                    dropped,
-                )));
+                return Ok(StreamEnd::Finished {
+                    as_is_facts: SourceCounts::dropped_before_parse(dropped),
+                    filings: SourceCounts::dropped_before_parse(BTreeMap::from([(
+                        DropReason::FormNotSelected,
+                        self.maps.not_selected_sub_rows(),
+                    )])),
+                });
             };
             let num = self.nums.take(&adsh);
             let txt = self.txts.take(&adsh);
@@ -354,9 +364,16 @@ mod tests {
     fn should_count_the_rows_of_other_forms_and_of_no_sub_row_when_the_stream_finishes() {
         let archive = sample_archive(&sorted_nums());
 
-        let expected_result = Ok(StreamEnd::Finished(SourceCounts::dropped_before_parse(
-            BTreeMap::from([(DropReason::FormNotSelected, 1), (DropReason::NoSubRow, 1)]),
-        )));
+        let expected_result = Ok(StreamEnd::Finished {
+            as_is_facts: SourceCounts::dropped_before_parse(BTreeMap::from([
+                (DropReason::FormNotSelected, 1),
+                (DropReason::NoSubRow, 1),
+            ])),
+            filings: SourceCounts::dropped_before_parse(BTreeMap::from([(
+                DropReason::FormNotSelected,
+                1,
+            )])),
+        });
 
         let (_, result) = stream(&archive);
 
