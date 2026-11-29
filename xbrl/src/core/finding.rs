@@ -89,6 +89,19 @@ pub enum Finding {
         /// Why the value is missing, if a rule can tell it.
         reason: Option<MissingReason>,
     },
+    /// No periodic report covers an expected end of the calendar of the entity. A report covers an
+    /// end if its period of report lies within 7 days of it. A `10-Q` never covers a fiscal year
+    /// end.
+    MissingReport {
+        /// The entity that owes the report.
+        entity: EntityId,
+        /// The expected end.
+        period_end: Date,
+        /// `FY` at a fiscal year end, otherwise `Q1`, `Q2`, or `Q3`.
+        fiscal_period: FiscalPeriod,
+        /// Why the report is missing, if the reason is known.
+        reason: Option<MissingReportReason>,
+    },
     /// Two values of one series have the same length, and their periods overlap without being
     /// the same period.
     Overlap {
@@ -326,6 +339,15 @@ pub enum MissingReason {
     Untagged,
 }
 
+/// The known reason of a [`Finding::MissingReport`].
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissingReportReason {
+    /// The expected end lies in the 12 months after the latest period of report under the old
+    /// fiscal year end.
+    FiscalYearChange,
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
@@ -347,6 +369,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_missing_reason() {
         implements_auto_traits::<MissingReason>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_missing_report_reason() {
+        implements_auto_traits::<MissingReportReason>();
     }
 
     #[test]

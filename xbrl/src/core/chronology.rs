@@ -14,7 +14,7 @@ use super::dedup::Series;
 use super::elements::{Cadence, CanonicalElementKind};
 use super::fact::Dimensions;
 use super::filing::{EntityId, Filing};
-use super::finding::{Finding, GapReason};
+use super::finding::{Finding, GapReason, MissingReportReason};
 use super::fiscal_period::FiscalPeriod;
 use super::fiscal_year_end::FiscalYearEnd;
 use super::form::Form;
@@ -33,6 +33,9 @@ pub(super) const ANNUAL_FORMS: [&str; 4] = ["10-K", "10-KT", "20-F", "40-F"];
 
 /// The form of an annual report that reports a transition period.
 const TRANSITION_ANNUAL_FORMS: [&str; 1] = ["10-KT"];
+
+/// The form of a quarterly report that reports a transition period.
+const TRANSITION_QUARTERLY_FORMS: [&str; 1] = ["10-QT"];
 
 /// The months between two expected periods of a filer that reports every quarter.
 const QUARTER_MONTHS: u32 = 3;
@@ -57,8 +60,8 @@ const QUARTERS: [&str; 3] = ["Q1", "Q2", "Q3"];
 pub struct Chronology {
     /// The values after dedup and derivation, unchanged.
     pub series: Series,
-    /// The `Gap`, `Overlap`, `Restatement`, and `SuspiciousPeriod` findings, then the findings of
-    /// dedup.
+    /// The `Gap`, `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod` findings, then
+    /// the findings of dedup.
     pub findings: Vec<Finding>,
 }
 
@@ -91,21 +94,37 @@ pub struct Chronology {
 ///   duration.
 /// - An **overlap** is a pair of values of the same length whose ends lie closer than that length,
 ///   less 7 days.
+/// - A **missing report** is an expected end of an entity of `filings` that no periodic report
+///   covers. A report covers an end if its period of report lies within 7 days of it. An annual
+///   report or a `10-QT` covers any end, a `10-Q` only an end that is no fiscal year end. The
+///   cadence of a concept does not apply, and an entity with no value gets the check too. An end in
+///   the 12 months after the last period of report under an old fiscal year end gives the reason
+///   [`MissingReportReason::FiscalYearChange`].
 /// - A **restatement** is a value with `restated`.
 /// - A **suspicious period** is a period that hits a signal of [`suspicious_periods`].
 ///
-/// `findings` holds the findings of dedup, for example [`Finding::Conflict`], after the findings
-/// of the check.
+/// The gaps and overlaps of each timeline come first, then the missing reports of each entity in
+/// date order, then the restatements and the suspicious periods. `findings` holds the findings of
+/// dedup, for example [`Finding::Conflict`], after the findings of the check.
 #[must_use]
 pub fn check_chronology(series: Series, filings: &[Filing], findings: Vec<Finding>) -> Chronology {
     let mut checked = Vec::new();
-    let mut calendars: BTreeMap<EntityId, Calendar> = BTreeMap::new();
+    let mut calendars: BTreeMap<EntityId, Calendar> = filings
+        .iter()
+        .map(|filing| &filing.entity)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|entity| (entity.clone(), Calendar::of(entity, filings)))
+        .collect();
     for (timeline, ends) in timelines(&series) {
         let calendar = calendars
             .entry(timeline.entity.clone())
             .or_insert_with(|| Calendar::of(&timeline.entity, filings));
         checked.extend(gaps(&timeline, &ends, calendar));
         checked.extend(overlaps(&timeline, &ends));
+    }
+    for (entity, calendar) in &calendars {
+        checked.extend(calendar.missing_reports(entity));
     }
     checked.extend(
         series
@@ -272,11 +291,29 @@ struct Expected {
     is_covered: bool,
 }
 
-/// The expected periods of one entity, sorted by end, and the spans in which it changed its
-/// fiscal year end.
+/// The period of report of one periodic report, and whether the report covers a fiscal year end.
+/// An annual report and a `10-QT` cover one, a `10-Q` does not.
+#[derive(Debug, Clone, Copy)]
+struct PeriodicReport {
+    period_of_report: Date,
+    covers_fiscal_year_end: bool,
+}
+
+impl PeriodicReport {
+    /// Returns `true` if the report covers `expected`: its period of report lies within 7 days of
+    /// the end, and the end is no fiscal year end unless the report covers one.
+    fn covers(self, expected: &Expected) -> bool {
+        is_near(self.period_of_report, expected.end)
+            && (self.covers_fiscal_year_end || !expected.is_fiscal_year_end)
+    }
+}
+
+/// The expected periods of one entity, sorted by end, its periodic reports, and the spans in which
+/// it changed its fiscal year end.
 #[derive(Debug, Default)]
 struct Calendar {
     expected: Vec<Expected>,
+    reports: Vec<PeriodicReport>,
     changes: Vec<(Date, Date)>,
 }
 
@@ -324,8 +361,33 @@ impl Calendar {
         expected.sort_by_key(|known| known.end);
         Self {
             expected,
+            reports: periodic_reports(&filings),
             changes: changes(&filings),
         }
+    }
+
+    /// Returns a [`Finding::MissingReport`] for each expected end that no periodic report covers,
+    /// in date order. A fiscal year end has the fiscal period `FY`.
+    fn missing_reports(&self, entity: &EntityId) -> Vec<Finding> {
+        self.expected
+            .iter()
+            .filter(|expected| !self.reports.iter().any(|report| report.covers(expected)))
+            .filter_map(|expected| {
+                let fiscal_period = if expected.is_fiscal_year_end {
+                    fiscal_period(0)
+                } else {
+                    expected.fiscal_period.clone()
+                }?;
+                Some(Finding::MissingReport {
+                    entity: entity.clone(),
+                    period_end: expected.end,
+                    fiscal_period,
+                    reason: self
+                        .is_after_fiscal_year_change(expected.end)
+                        .then_some(MissingReportReason::FiscalYearChange),
+                })
+            })
+            .collect()
     }
 
     /// Returns the expected periods of a timeline of `concept`: only the fiscal year ends if the
@@ -353,10 +415,16 @@ impl Calendar {
         {
             return Some(GapReason::Conflict);
         }
+        self.is_after_fiscal_year_change(end)
+            .then_some(GapReason::FiscalYearChange)
+    }
+
+    /// Returns `true` if `end` lies in the 12 months after the latest period of report under an
+    /// old fiscal year end.
+    fn is_after_fiscal_year_change(&self, end: Date) -> bool {
         self.changes
             .iter()
             .any(|(after, until)| *after < end && end <= *until)
-            .then_some(GapReason::FiscalYearChange)
     }
 }
 
@@ -433,6 +501,23 @@ fn end_of_fiscal_period(
             && after.is_none_or(|after| after < known.end)
             && known.end <= until
     })
+}
+
+/// Returns the periodic reports of `filings` with a period of report.
+fn periodic_reports(filings: &[&Filing]) -> Vec<PeriodicReport> {
+    filings
+        .iter()
+        .filter_map(|filing| {
+            let period_of_report = filing.period_of_report?;
+            let is_annual = is_form(&filing.form, &ANNUAL_FORMS);
+            let is_quarterly = is_form(&filing.form, &QUARTERLY_FORMS);
+            (is_annual || is_quarterly).then(|| PeriodicReport {
+                period_of_report,
+                covers_fiscal_year_end: is_annual
+                    || is_form(&filing.form, &TRANSITION_QUARTERLY_FORMS),
+            })
+        })
+        .collect()
 }
 
 /// Returns `true` if the form, without the amendment suffix, is one of `forms`.
@@ -734,7 +819,11 @@ mod tests {
 
         let expected_result = vec![gap(date(2023, 9, 28), "FY", 4, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -930,7 +1019,11 @@ mod tests {
 
         let expected_result = vec![gap(date(2024, 12, 28), "Q1", 1, None)];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -956,8 +1049,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the `Gap` findings of `chronology`. A quarter that ends 15 days early overlaps the
-    /// quarter before it, so the tests of the fiscal period of a quarterly report read only gaps.
+    /// Returns the `Gap` findings of `chronology`. The filings of a test of the calendar can leave
+    /// expected ends without a report, and a quarter that ends 15 days early overlaps the quarter
+    /// before it, so such a test reads only gaps.
     fn gaps_of(chronology: Chronology) -> Vec<Finding> {
         chronology
             .findings
@@ -1291,7 +1385,11 @@ mod tests {
             gap(date(2023, 9, 30), "Q3", 1, None),
         ];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1313,7 +1411,11 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1331,7 +1433,11 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1382,7 +1488,11 @@ mod tests {
             gap(date(2023, 6, 30), "FY", 4, None),
         ];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1611,7 +1721,11 @@ mod tests {
 
         let expected_result = vec![debt_gap(bucket, date(2023, 9, 28), "FY")];
 
-        let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1633,6 +1747,223 @@ mod tests {
         ];
 
         let expected_result = vec![debt_gap(bucket, date(2023, 9, 24), "FY")];
+
+        let result = gaps_of(check_chronology(
+            series(facts, Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn missing_report(
+        end: Date,
+        fiscal_period: &str,
+        reason: Option<MissingReportReason>,
+    ) -> Finding {
+        Finding::MissingReport {
+            entity: apple(),
+            period_end: end,
+            fiscal_period: FiscalPeriod::new(fiscal_period).expect(
+                "Given a hardcoded period without whitespace, the creation should always succeed",
+            ),
+            reason,
+        }
+    }
+
+    /// Returns the `MissingReport` findings of `chronology`.
+    fn missing_reports_of(chronology: Chronology) -> Vec<Finding> {
+        chronology
+            .findings
+            .into_iter()
+            .filter(|finding| matches!(finding, Finding::MissingReport { .. }))
+            .collect()
+    }
+
+    /// The filings of a 10-Q filer with the fiscal year end `1231` from 2022 to 2024, with no
+    /// annual report for 2023. `year_end_form` files the report for 2023-12-31.
+    fn filings_without_annual_report_2023(year_end_form: &str) -> Vec<Filing> {
+        vec![
+            filing("10-K", date(2022, 12, 31), "1231"),
+            filing("10-Q", date(2023, 3, 31), "1231"),
+            filing("10-Q", date(2023, 6, 30), "1231"),
+            filing("10-Q", date(2023, 9, 30), "1231"),
+            filing(year_end_form, date(2023, 12, 31), "1231"),
+            filing("10-Q", date(2024, 3, 31), "1231"),
+            filing("10-Q", date(2024, 6, 30), "1231"),
+            filing("10-Q", date(2024, 9, 30), "1231"),
+            filing("10-K", date(2024, 12, 31), "1231"),
+        ]
+    }
+
+    #[test]
+    fn should_report_a_missing_report_when_an_entity_with_no_value_skips_an_annual_report() {
+        let filings = vec![
+            filing("10-K", date(2022, 9, 24), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ];
+
+        let expected_result = vec![missing_report(date(2023, 9, 28), "FY", None)];
+
+        let result =
+            check_chronology(series(Vec::new(), Vec::new()), &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_missing_report_when_a_quarterly_filer_skips_a_10_q() {
+        let filings = vec![
+            filing("10-K", date(2023, 9, 30), "0930"),
+            filing("10-Q", date(2023, 12, 30), "0930"),
+            filing("10-Q", date(2024, 6, 29), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ];
+
+        let expected_result = vec![missing_report(date(2024, 3, 28), "Q2", None)];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_a_missing_report_with_fy_when_only_a_10_q_lies_within_7_days_of_a_fiscal_year_end()
+     {
+        let filings = filings_without_annual_report_2023("10-Q");
+
+        let expected_result = vec![missing_report(date(2023, 12, 31), "FY", None)];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_report_when_a_10_qt_lies_within_7_days_of_a_fiscal_year_end() {
+        let filings = filings_without_annual_report_2023("10-QT");
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_report_when_an_amended_annual_report_covers_a_fiscal_year_end() {
+        let filings = filings_without_annual_report_2023("10-K/A");
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_expect_quarterly_reports_only_after_the_first_10_q_when_a_filer_moves_from_20_f_to_10_k()
+     {
+        let filings = vec![
+            filing("20-F", date(2020, 12, 31), "1231"),
+            filing("10-K", date(2021, 12, 31), "1231"),
+            filing("10-Q", date(2022, 3, 31), "1231"),
+            filing("10-Q", date(2022, 6, 30), "1231"),
+            filing("10-Q", date(2022, 9, 30), "1231"),
+            filing("10-K", date(2022, 12, 31), "1231"),
+        ];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_report_when_quarterly_reports_take_the_ends_of_their_fiscal_periods()
+     {
+        let filings = vec![
+            filing("10-K", date(2023, 9, 3), "0930"),
+            quarterly_report(date(2023, 11, 26), "Q1"),
+            quarterly_report(date(2024, 2, 18), "Q2"),
+            quarterly_report(date(2024, 5, 12), "Q3"),
+            filing("10-K", date(2024, 9, 1), "0930"),
+        ];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_reason_fiscal_year_change_when_a_filer_changes_its_fiscal_year_end_without_a_transition_report()
+     {
+        let filings = vec![
+            filing("10-K", date(2022, 12, 31), "1231"),
+            filing("10-Q", date(2023, 3, 31), "1231"),
+            filing("10-K", date(2023, 9, 30), "0930"),
+        ];
+
+        let expected_result = vec![missing_report(
+            date(2023, 6, 30),
+            "Q3",
+            Some(MissingReportReason::FiscalYearChange),
+        )];
+
+        let result = missing_reports_of(check_chronology(
+            series(Vec::new(), Vec::new()),
+            &filings,
+            Vec::new(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_missing_reports_after_gaps_and_before_restatements() {
+        let mut restated = value(date(2024, 9, 28), 4);
+        restated.restated = true;
+        let facts = vec![value(date(2022, 9, 24), 4), restated.clone()];
+        let filings = vec![
+            filing("10-K", date(2022, 9, 24), "0930"),
+            filing("10-K", date(2024, 9, 28), "0930"),
+        ];
+
+        let expected_result = vec![
+            gap(date(2023, 9, 28), "FY", 4, None),
+            missing_report(date(2023, 9, 28), "FY", None),
+            Finding::Restatement {
+                key: restated.series_key(),
+            },
+        ];
 
         let result = check_chronology(series(facts, Vec::new()), &filings, Vec::new()).findings;
 

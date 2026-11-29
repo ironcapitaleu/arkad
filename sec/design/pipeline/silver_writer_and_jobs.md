@@ -299,7 +299,8 @@ runs the rules of one entity in this order:
 7. `check_required(&series, &added, candidates, filings, required)` gives `MissingRequired`
    findings. Steps 5, 6, and 7 take the same `added`.
 8. `check_chronology` runs on the series with `added` merged in, with `conflicts` as the findings of
-   dedup. It gives `Gap`, `Overlap`, `Restatement`, and `SuspiciousPeriod`, then the conflicts.
+   dedup. It gives `Gap`, `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, then
+   the conflicts.
 
 `SeriesOutcome` holds the standardized facts of step 8 and the findings of steps 5 to 8.
 `standardize_series` returns no error, because none of the functions it calls returns one.

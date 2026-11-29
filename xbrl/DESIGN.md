@@ -2454,11 +2454,12 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   delisting makes no gap.
 - **A change of fiscal year** shows as a new fiscal year end in `Filing`. A gap or a short period
   next to it gets the reason `FiscalYearChange`.
-- **A finding** has a kind (`Gap`, `Overlap`, `Restatement`, `Conflict`, `SuspiciousPeriod`,
-  `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`), the
-  entity, the concept or concepts (see "Conflict"), the periods, and a reason if one is known. A
-  finding is not an error type.
-- **Report:** chronology returns its own `Gap`, `Overlap`, `Restatement`, and `SuspiciousPeriod` findings next to the
+- **A finding** has a kind (`Gap`, `Overlap`, `MissingReport`, `Restatement`, `Conflict`,
+  `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`,
+  `RollForwardMismatch`, `SumMismatch`, `MissingRequired`), the entity, the concept or concepts (see
+  "Conflict"), the periods, and a reason if one is known. A finding is not an error type.
+- **Report:** chronology returns its own `Gap`, `Overlap`, `MissingReport` (see "Missing Report
+  Check"), `Restatement`, and `SuspiciousPeriod` findings next to the
   series, together with the `Conflict` findings of `core/dedup/more-precise@1`. Chronology derives
   `Restatement` from the `restated` flag of `StandardizedFact`.
 - **A blocked period** (see "Conflict") has no value, so it is a gap with the reason `Conflict`.
@@ -2520,19 +2521,17 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   gets the reason `FiscalYearChange`. A short period gets no finding: no finding kind exists for it.
 - **Overlap.** Two values of one timeline and the same length overlap if their ends lie closer
   than that length less 7 days. An instant has no length, so it never overlaps.
-- **Order.** The gaps and overlaps of each timeline, then the restatements, then the suspicious
+- **Order.** The gaps and overlaps of each timeline, then the missing reports (see "Missing Report
+  Check"), then the restatements, then the suspicious
   periods (see "Suspicious Periods"), then the findings of dedup in the order the caller gives
   them.
 
 ### Missing Report Check
 
-> **Status:** decided in [ADR 0067](../docs/adr/0067-missing-report-finding.md).
-> `check_chronology` applies the rule "Fiscal period of a quarterly report" and none of the other
-> rules of this section.
-
 The gap check reads values, so a later report that repeats a year as a comparative hides a missing
 report. The missing report check reads the filings. It runs in `check_chronology` on the expected
 ends of "Gap Check". It reports findings and never fails.
+[ADR 0067](../docs/adr/0067-missing-report-finding.md) records the decisions.
 
 ```text
 Finding::MissingReport {
