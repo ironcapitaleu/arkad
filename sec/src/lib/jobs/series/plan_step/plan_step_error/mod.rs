@@ -35,14 +35,15 @@ pub enum SeriesPlanStepError {
     },
 
     /// After the step took the lease, the control store holds a plan at or after the plan ID of
-    /// the step. Another run planned after the reads of the step, so the reads are stale. The step
-    /// writes no plan and keeps the lease until the caller deletes it or it expires.
-    #[error("[StaleSeriesPlan] The plan '{plan_id}' is not newer than the stored plan '{latest}'")]
+    /// the step, or the series runs that count differ from those the step read. Another run
+    /// planned or finished during the reads, so the reads are stale. The step writes no plan and
+    /// keeps the lease until the caller deletes it or it expires.
+    #[error(
+        "[StaleSeriesPlan] Another series run planned or finished during the reads of the plan '{plan_id}'"
+    )]
     StaleSeriesPlan {
         /// The plan ID of the step.
         plan_id: PlanId,
-        /// The ID of the latest stored plan.
-        latest: PlanId,
         /// The generation of the lease, which the caller needs to delete the lease.
         generation: LeaseGeneration,
     },

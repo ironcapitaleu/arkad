@@ -64,13 +64,13 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 /// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give from the
 ///    clock read of step 1. The reads of steps 2 to 4 come before the lease, because the expiry
 ///    depends on the task count.
-/// 7. It checks that the control store holds no plan at or after the new plan ID, and then writes
-///    the plan.
+/// 7. It checks that the control store holds no plan at or after the new plan ID, and that the
+///    series runs that count are those of step 2. Then it writes the plan.
 ///
 /// # Errors
 ///
 /// Returns:
-/// - [`SeriesPlanStepError::FailedUnitRead`] if the step does not read the `unit_manifests` rows,
+/// - [`SeriesPlanStepError::FailedUnitRead`] if the step fails to read the `unit_manifests` rows,
 ///   or the entities of a unit.
 /// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
 ///   latest run that counts, to list the plans, or to write the new plan. After a failed write, the lease stays held
@@ -80,8 +80,8 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 /// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
 /// - [`SeriesPlanStepError::FailedLeaseAcquisition`] if another plan holds the lease, or the lease
 ///   repository fails. The step then writes no plan.
-/// - [`SeriesPlanStepError::StaleSeriesPlan`] if another run stored a plan after the clock read of
-///   the step. The step then writes no plan, and the error holds the generation of the lease.
+/// - [`SeriesPlanStepError::StaleSeriesPlan`] if another run planned or finished during the reads.
+///   The step then writes no plan, and the error holds the generation of the lease.
 pub async fn plan_series<C, D, L>(
     control: &C,
     data: &D,
@@ -154,13 +154,13 @@ where
         .await
         .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
     // Another run can plan, run, and free the lease between the reads and the acquire.
-    let latest = latest_plan_id(control, kind)
+    let later_plan = latest_plan_id(control, kind)
         .await
-        .map_err(SeriesPlanStepError::FailedPlanStorage)?;
-    if let Some(latest) = latest.filter(|latest| *latest >= plan_id) {
+        .map_err(SeriesPlanStepError::FailedPlanStorage)?
+        .is_some_and(|latest| latest >= plan_id);
+    if later_plan || counted_series_units(data).await? != counted {
         return Err(SeriesPlanStepError::StaleSeriesPlan {
             plan_id,
-            latest,
             generation,
         });
     }
@@ -282,11 +282,12 @@ where
 mod tests {
     use std::num::{NonZeroU32, NonZeroUsize};
 
+    use async_trait::async_trait;
     use jiff::SignedDuration;
     use pretty_assertions::assert_eq;
-    use storage::LeaseError;
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::{Lease, LeaseError};
     use tempfile::TempDir;
 
     use super::*;
@@ -294,7 +295,6 @@ mod tests {
     use crate::datasets::unit_reader::fixtures::{
         cik, entity_part, notes_unit, series_unit, stored_part, time, write_units,
     };
-    use crate::jobs::plan::latest_plan_id;
 
     /// The `computed_at` of the series run that counts in the tests.
     const COUNTED_AT: &str = "2026-11-02T00:00:00Z";
@@ -490,12 +490,65 @@ mod tests {
             .await
             .expect("Given an empty control store, the write of the plan should always succeed");
 
-        let expected_result = Some(later);
+        let expected_result = true;
 
-        let result = match run(&stores).await {
-            Err(SeriesPlanStepError::StaleSeriesPlan { latest, .. }) => Some(latest),
-            _ => None,
+        let result = matches!(
+            run(&stores).await,
+            Err(SeriesPlanStepError::StaleSeriesPlan { .. })
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A lease repository that writes a counted series run to the data store before each
+    /// acquire, as a run that finishes during the reads of the step does.
+    struct RunFinishesDuringReads<'a> {
+        data: &'a WriteOnceFilesystemRepository,
+        leases: &'a FilesystemLeaseRepository,
+    }
+
+    #[async_trait]
+    impl LeaseRepository for RunFinishesDuringReads<'_> {
+        async fn acquire(
+            &self,
+            kind: &JobKind,
+            plan_id: &str,
+            expires_at: Timestamp,
+        ) -> Result<LeaseGeneration, LeaseError> {
+            write_counted_run(self.data).await;
+            self.leases.acquire(kind, plan_id, expires_at).await
+        }
+
+        async fn current(
+            &self,
+            kind: &JobKind,
+        ) -> Result<Option<(Lease, LeaseGeneration)>, LeaseError> {
+            self.leases.current(kind).await
+        }
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_series_plan_when_a_run_finishes_during_the_reads() {
+        let stores = stores();
+        let leases = RunFinishesDuringReads {
+            data: &stores.data,
+            leases: &stores.leases,
         };
+
+        let expected_result = true;
+
+        let result = matches!(
+            plan_series(
+                &stores.control,
+                &stores.data,
+                &leases,
+                &series(),
+                terms(),
+                false
+            )
+            .await,
+            Err(SeriesPlanStepError::StaleSeriesPlan { .. })
+        );
 
         assert_eq!(result, expected_result);
     }
