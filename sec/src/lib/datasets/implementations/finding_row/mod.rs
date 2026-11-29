@@ -27,6 +27,7 @@ use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns, SeriesChan
 use crate::shared::row_digest::{ByteForm, DigestRow};
 
 mod filing_finding;
+mod series_finding;
 
 /// One row of `findings`: a finding of the parser, the standardize filing step, or the series
 /// step.
@@ -46,7 +47,8 @@ pub struct FindingRow {
     ///
     /// The order enters the key of the finding. [`FindingRow::to_batch`] rejects another order.
     pub periods: Vec<FindingPeriod>,
-    /// The family or the row of a parser finding. `None` for the other kinds.
+    /// The family or the row of a parser finding, or the fiscal period of a `MissingReport`.
+    /// `None` for the other kinds.
     pub subject: Option<String>,
     /// The cause of the finding, for example `FiscalYearChange`.
     pub reason: Option<String>,
@@ -94,11 +96,13 @@ pub enum FindingKind {
     SumMismatch,
     /// A required standard concept without a value at the period of report.
     MissingRequired,
+    /// An expected end of the calendar of the entity that no periodic report covers.
+    MissingReport,
 }
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
         Self::Conflict,
@@ -113,6 +117,7 @@ impl FindingKind {
         Self::RollForwardMismatch,
         Self::SumMismatch,
         Self::MissingRequired,
+        Self::MissingReport,
     ];
 
     /// Returns the text of the `kind` column, the name of the variant.
@@ -133,6 +138,7 @@ impl FindingKind {
             Self::RollForwardMismatch => "RollForwardMismatch",
             Self::SumMismatch => "SumMismatch",
             Self::MissingRequired => "MissingRequired",
+            Self::MissingReport => "MissingReport",
         }
     }
 
@@ -157,7 +163,7 @@ pub struct FindingPeriod {
     /// The quarters of the period, 0 for an instant and for a short duration.
     pub quarters: u16,
     /// The exact start of a value of a short duration, 45 days or less. `None` for every other
-    /// period, and for `Conflict`, `Gap`, `MissingRequired`, and `MixedStarts`.
+    /// period, and for `Conflict`, `Gap`, `MissingRequired`, `MissingReport`, and `MixedStarts`.
     pub period_start: Option<Date>,
 }
 
@@ -806,6 +812,45 @@ mod tests {
         let expected_result = Some(FindingKind::RollForwardMismatch);
 
         let result = FindingKind::from_name(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_missing_report_kind_when_its_name_is_given() {
+        let name = "MissingReport";
+
+        let expected_result = Some(FindingKind::MissingReport);
+
+        let result = FindingKind::from_name(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_an_equal_row_when_a_missing_report_passes_through_a_batch() {
+        let mut missing_report = finding_row(
+            FindingKind::MissingReport,
+            FindingStep::Series {
+                change: FindingChange::New,
+                computed_at: computed_at(),
+            },
+        );
+        missing_report.periods = vec![FindingPeriod {
+            period_end: date(2026, 6, 27),
+            quarters: 0,
+            period_start: None,
+        }];
+        missing_report.subject = Some("Q3".to_owned());
+        missing_report.reason = Some("FiscalYearChange".to_owned());
+        let rows = vec![missing_report.clone()];
+
+        let expected_result = vec![missing_report];
+
+        let batch = FindingRow::to_batch(&rows)
+            .expect("Given rows whose values fit their columns, the batch should always build");
+        let result = FindingRow::from_batch(&batch, FindingRow::SCHEMA_VERSION)
+            .expect("Given a batch that `to_batch` built, the read should always succeed");
 
         assert_eq!(result, expected_result);
     }
