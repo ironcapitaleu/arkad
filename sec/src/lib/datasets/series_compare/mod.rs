@@ -30,7 +30,7 @@ use crate::shared::row_digest::ByteForm;
 ///
 /// Returns:
 /// - [`SeriesCompareError::UnexpectedLaterRow`] if a row of `current` has a `computed_at` after
-///   `computed_at`.
+///   `computed_at`, the start time of the run.
 /// - [`SeriesCompareError::DuplicateRowKey`] if two rows of `new` have one row key.
 ///
 /// # Examples
@@ -98,13 +98,15 @@ fn current_rows<R: SeriesRow>(
         let Some(row_computed_at) = row.computed_at() else {
             continue;
         };
+        let key = row_key(&row);
         if row_computed_at > computed_at {
-            return Err(SeriesCompareError::UnexpectedLaterRow {
+            return Err(SeriesCompareError::unexpected_later_row(
+                &key,
                 row_computed_at,
                 computed_at,
-            });
+            ));
         }
-        match latest.entry(row_key(&row)) {
+        match latest.entry(key) {
             Entry::Vacant(entry) => {
                 entry.insert(row);
             }
@@ -376,12 +378,25 @@ mod tests {
         let current = vec![fact("7", FactChange::New, time(11))];
         let new = vec![new_fact("7")];
 
-        let expected_result = Err(SeriesCompareError::UnexpectedLaterRow {
-            row_computed_at: time(11),
-            computed_at: time(10),
-        });
+        let expected_result = Err(SeriesCompareError::unexpected_later_row(
+            &row_key(&new_fact("7")),
+            time(11),
+            time(10),
+        ));
 
         let result = compare_series(current, new, time(10), this_run());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_compare_with_the_current_row_when_it_has_the_computed_at_of_the_run() {
+        let current = vec![fact("7", FactChange::New, time(10))];
+        let new = vec![new_fact("7")];
+
+        let expected_result: Vec<StandardizedFactRow> = Vec::new();
+
+        let result = compare(current, new);
 
         assert_eq!(result, expected_result);
     }
