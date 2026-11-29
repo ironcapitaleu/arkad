@@ -225,6 +225,7 @@ mod tests {
 
         async fn acknowledge(&self, receipt: u32) -> Result<(), RawDocumentSourceError> {
             if self.rejects_acknowledgement {
+                // The step treats every error of the source alike, so any variant serves here.
                 return Err(RawDocumentSourceError::FailedListing {
                     folder: "queue".to_owned(),
                     source: ReadError::Backend(BackendError::from(FailedFilesystemOperation::new(
