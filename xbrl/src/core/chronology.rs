@@ -1107,8 +1107,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_end_of_its_own_fiscal_year_when_the_annual_report_of_the_next_year_is_missing()
-     {
+    fn should_take_the_end_of_its_own_fiscal_year_when_the_annual_report_of_that_year_is_missing() {
         let facts = vec![
             value(date(2016, 6, 30), 4),
             value(date(2016, 9, 30), 1),
