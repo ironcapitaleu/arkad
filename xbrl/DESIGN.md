@@ -2670,6 +2670,44 @@ The check has no signal for a period that starts before the first filing of the 
 ([ADR 0069](../docs/adr/0069-no-signal-for-a-start-before-the-first-filing.md)). A typo of a few
 years in the start year gets no finding. The ADR holds the measurement of each bound.
 
+#### One-Year Shift in One Filing
+
+A typo of one year in a start or an end makes a value of 5 to 7 quarters. For example, a 10-Q for
+the first quarter of 2026 reports net income for 2025-01-01 to 2026-03-31, next to the quarter of
+2026. The filer meant the comparative quarter of 2025. A third signal, `OneYearShift`, finds such a
+value from the values of its own filing
+([ADR 0072](../docs/adr/0072-signal-for-a-one-year-shift-in-one-filing.md)).
+[STA-644](https://linear.app/state-machine/issue/STA-644) (accessed 2026-11-29) implements it.
+
+Terms of the rule:
+
+- The two **moved periods** of a value from S to E are S + 1 year to E, and S to E − 1 year. A
+  date matches a date of a moved period within 7 days, so a 52-53 week year matches.
+- A **sibling** is a value of the same filing with the same concept, unit, and dimensions.
+- A value is **tiled** if it is the sum of two siblings: one starts at S, the other ends at E, and
+  the first ends where the second starts, within 7 days.
+
+A value without dimensions hits `OneYearShift` if it lasts 5 to 7 quarters and one of these holds:
+
+- Its filing has a sibling for exactly one of its two moved periods, and the value is not tiled.
+- Its filing has a sibling with the same value for one of its two moved periods.
+
+A typo replaces one column of the filing, so the filing has one moved period and lacks the other.
+A program to date, such as a repurchase program, often has both, or its value is tiled. The
+signal reads the candidates of the entity, not the series. The series holds one value per series
+key from the newest filing, so a sibling of the flagged filing can be missing there.
+
+**Confirmation of `OneYearShift`.** Another value confirms the flagged value if it meets each
+condition:
+
+- It has the same entity, concept, unit, dimensions, and value.
+- It covers a moved period of the flagged value.
+- It hits no signal.
+- It comes from another filing.
+
+The moved period fixes the start and the end, so this rule needs no limit of years. A value that
+also hits `StartBeforeEarliestYear` or `EndFarFromReport` keeps the rule of "Confirmation" above.
+
 #### Cases Next to the Signals
 
 The measurement also counted four cases that the signals do not catch. Each has a ticket.
