@@ -1,4 +1,4 @@
-# ADR 0062: The Shape of the `PLAN_LIMITS` Value
+# ADR 0063: The Shape of the `PLAN_LIMITS` Value
 
 | Field | Value |
 | ----- | ----- |

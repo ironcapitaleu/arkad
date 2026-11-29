@@ -213,6 +213,8 @@ enum RawDepth {
 }
 
 /// Returns the position of the plan in [`PlanLimits::plans`].
+///
+/// A new [`AccountPlan`] variant also needs its name in the reason for an unknown plan name.
 const fn plan_index(plan: AccountPlan) -> usize {
     match plan {
         AccountPlan::Free => 0,
@@ -642,6 +644,96 @@ mod tests {
         let expected_result = Err(ConfigError::invalid_env_var(
             "PLAN_LIMITS",
             "the value does not match the shape of plan limits, at line 7, column 65",
+        ));
+
+        let result = PlanLimits::from_json(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_login_limits_have_an_unknown_key() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""login": { "daily_limit": 40, "minute_limit": 4 },"#,
+            r#""login": { "daily_limit": 40, "minute_limit": 4, "minute_limt": 4 },"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 2, column 64",
+        ));
+
+        let result = PlanLimits::from_json(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_plan_has_an_unknown_key() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""api_access": true,"#,
+            r#""api_access": true, "api_acess": true,"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 5, column 37",
+        ));
+
+        let result = PlanLimits::from_json(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_an_api_key_channel_has_an_unknown_key() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""api_key": { "daily_limit": 11, "minute_limit": 2,"#,
+            r#""api_key": { "daily_limit": 11, "minute_limit": 2, "minute_limt": 2,"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 6, column 70",
+        ));
+
+        let result = PlanLimits::from_json(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_login_channel_has_an_unknown_key() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""login": { "depth": { "kind": "full" } }"#,
+            r#""login": { "depth": { "kind": "full" }, "depht": { "kind": "full" } }"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 7, column 53",
+        ));
+
+        let result = PlanLimits::from_json(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_recent_depth_has_an_unknown_key() {
+        let text = SAMPLE_PLAN_LIMITS_JSON.replacen(
+            r#""depth": { "kind": "recent", "fiscal_years": 3 }"#,
+            r#""depth": { "kind": "recent", "fiscal_years": 3, "fiscal_yaers": 3 }"#,
+            1,
+        );
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "PLAN_LIMITS",
+            "the value does not match the shape of plan limits, at line 6, column 126",
         ));
 
         let result = PlanLimits::from_json(&text);
