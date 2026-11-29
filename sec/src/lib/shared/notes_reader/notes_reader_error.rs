@@ -32,6 +32,10 @@ pub enum NotesReaderError {
         /// The accession number.
         adsh: String,
     },
+
+    /// The receiver of the channel of the filings is gone, so the reader cannot send a filing.
+    #[error("[ClosedChannel] Failed to send a filing, the receiver of the channel is gone")]
+    ClosedChannel,
 }
 
 #[cfg(test)]

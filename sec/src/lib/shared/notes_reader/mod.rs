@@ -1,7 +1,7 @@
 //! # Notes Reader
 //!
 //! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables of one Notes file as maps, and the
-//! selection of its filings.
+//! selection of its filings, and [`stream_filings`], which sends one filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
 //! [`SELECTED_FORMS`] and their amendments, and builds one [`NotesFiling`] from the `num` and `txt`
@@ -10,6 +10,8 @@
 //! ## Modules
 //!
 //! - [`notes_reader_error`]: The [`NotesReaderError`] of a read.
+//! - [`stream_split`]: The stream split by `adsh`, its channel message [`SplitFiling`], and its
+//!   [`StreamEnd`].
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -22,8 +24,10 @@ use crate::shared::source_counts::DropReason;
 
 mod columns;
 pub mod notes_reader_error;
+pub mod stream_split;
 
 pub use notes_reader_error::NotesReaderError;
+pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 
 use columns::{Columns, DIM_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, dim_row, sub_row, tag_row};
 
