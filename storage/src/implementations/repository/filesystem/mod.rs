@@ -462,6 +462,7 @@ impl From<FailedFilesystemOperation> for BackendError {
             | FailedFilesystemOperationReason::UnexpectedDocumentDigest { .. }
             | FailedFilesystemOperationReason::InvalidLease { .. }
             | FailedFilesystemOperationReason::InvalidKeySuffix
+            | FailedFilesystemOperationReason::InvalidKeyName
             | FailedFilesystemOperationReason::FailedIo { .. } => {
                 |cause| Self::FailedOperation { cause }
             }
