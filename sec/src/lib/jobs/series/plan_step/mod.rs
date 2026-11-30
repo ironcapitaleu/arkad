@@ -519,6 +519,65 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// A lease repository that stores a plan at the plan ID of the acquire, as another plan step
+    /// that read the clock in the same millisecond does.
+    struct PlanAtTheSameId<'a> {
+        control: &'a WriteOnceFilesystemRepository,
+        leases: &'a FilesystemLeaseRepository,
+    }
+
+    #[async_trait]
+    impl LeaseRepository for PlanAtTheSameId<'_> {
+        async fn acquire(
+            &self,
+            kind: &JobKind,
+            plan_id: &str,
+            expires_at: Timestamp,
+        ) -> Result<LeaseGeneration, LeaseError> {
+            let same_id = PlanId::new(plan_id)
+                .expect("Given the plan ID that the step printed, parsing should always succeed");
+            write_plan(self.control, kind, same_id, &"a plan of another run")
+                .await
+                .expect(
+                    "Given an empty control store, the write of the plan should always succeed",
+                );
+            self.leases.acquire(kind, plan_id, expires_at).await
+        }
+
+        async fn current(
+            &self,
+            kind: &JobKind,
+        ) -> Result<Option<(Lease, LeaseGeneration)>, LeaseError> {
+            self.leases.current(kind).await
+        }
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_series_plan_when_a_plan_has_the_same_plan_id() {
+        let stores = stores();
+        let leases = PlanAtTheSameId {
+            control: &stores.control,
+            leases: &stores.leases,
+        };
+
+        let expected_result = true;
+
+        let result = matches!(
+            plan_series(
+                &stores.control,
+                &stores.data,
+                &leases,
+                &series(),
+                terms(),
+                false
+            )
+            .await,
+            Err(SeriesPlanStepError::StaleSeriesPlan { .. })
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
     /// A lease repository that writes `unit` to the data store before the acquire, as another
     /// run that ends during the reads of the step does.
     struct RunEndsDuringReads<'a> {
