@@ -5,6 +5,8 @@ mod settings;
 // compiles each shared file into this binary as a private module.
 #[path = "../shared/json_log.rs"]
 mod json_log;
+#[path = "../shared/new_york_clock.rs"]
+mod new_york_clock;
 // This binary uses only `root_or_default` and the variable of the raw store, so the raw writers
 // would fire `dead_code`.
 #[allow(dead_code)]
@@ -15,24 +17,23 @@ use std::env;
 use std::fmt::Display;
 use std::fs;
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
 
 use jiff::Timestamp;
 use sec::datasets::TaskAttempt;
-use sec::jobs::plan::LeaseTerms;
 use sec::jobs::transform::{
-    Listing, NotesUnitWork, PlanStepError, RawStoreListing, TaskOutcome, TaskSpec, UnitOutcome,
-    WrittenPlan, plan_transform, run_task,
+    FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError, RawStoreListing,
+    TaskOutcome, TaskSpec, UnitOutcome, UnitWork, WrittenPlan, plan_transform, run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
-use sec::shared::raw_source::RawNotesArchive;
+use sec::shared::raw_source::RawSource;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
 use storage::JobKind;
-use storage::implementations::repository::filesystem::FilesystemRepository;
+use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode, Read};
 use storage::implementations::repository::lease::FilesystemLeaseRepository;
 use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
 use uuid::Uuid;
@@ -41,12 +42,13 @@ use xbrl::core::taxonomy::registry::Registry;
 use xbrl::us_gaap::UsGaap;
 
 use constants::{
-    ATTEMPTS_PER_TASK, CONTROL_ROOT_ENV_VAR, DATASET_ROOT_ENV_VAR, DEFAULT_CONTROL_ROOT,
-    DEFAULT_DATASET_ROOT, JOB_KIND, JOB_STEP_ENV_VAR, PARALLEL_TASKS, PLAN_ENV_VAR,
-    TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR, TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
+    CONTROL_ROOT_ENV_VAR, DATASET_ROOT_ENV_VAR, DEFAULT_CONTROL_ROOT, DEFAULT_DATASET_ROOT,
+    JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
+    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
-use settings::{JobStep, Variables, WorkTask};
+use new_york_clock::previous_day_in_new_york;
+use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
 
 /// The roots of the three stores of a run.
@@ -56,8 +58,15 @@ struct Roots {
     control: PathBuf,
 }
 
-/// Runs the plan step or one task of the worker step of `transform-notes`, as `ARKAD_JOB_STEP`
-/// names it, and logs the result.
+/// The job, the step, and the units of a run, as the variables name them.
+struct Run {
+    job: TransformJob,
+    step: JobStep,
+    all_units: bool,
+}
+
+/// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
+/// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///
 /// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
 /// `ARKAD_CONTROL_ROOT` the plans and the leases.
@@ -65,6 +74,7 @@ struct Roots {
 async fn main() -> ExitCode {
     let _guard = init_logger();
     let variables = Variables {
+        job_kind: env::var(JOB_KIND_ENV_VAR).ok(),
         job_step: env::var(JOB_STEP_ENV_VAR).ok(),
         units: env::var(UNITS_ENV_VAR).ok(),
         plan: env::var(PLAN_ENV_VAR).ok(),
@@ -77,8 +87,8 @@ async fn main() -> ExitCode {
         datasets: root_or_default(env::var_os(DATASET_ROOT_ENV_VAR), DEFAULT_DATASET_ROOT),
         control: root_or_default(env::var_os(CONTROL_ROOT_ENV_VAR), DEFAULT_CONTROL_ROOT),
     };
-    let step = match JobStep::from_variables(&variables) {
-        Ok(step) => step,
+    let run = match run_of(&variables) {
+        Ok(run) => run,
         Err(error) => return startup_failed(&error, &json!({})),
     };
     for root in [&roots.datasets, &roots.control] {
@@ -89,29 +99,56 @@ async fn main() -> ExitCode {
             return startup_failed(&message, &json!({ "root": root.display().to_string() }));
         }
     }
-    let kind = JobKind::new(JOB_KIND)
-        .expect("Given a hardcoded valid job kind, the creation should always succeed");
-    match step {
-        JobStep::Plan { all_units } => plan(&roots, &kind, all_units).await,
+    match run.step {
+        JobStep::Plan => plan(&roots, run.job, run.all_units).await,
         // Each task names its own execution, so a task never writes into the folder of another.
-        JobStep::Work(task) => work(&roots, kind, &task, Uuid::new_v4()).await,
+        JobStep::Work(task) => work(&roots, run.job, run.all_units, &task, Uuid::new_v4()).await,
+    }
+}
+
+/// Returns the job, the step, and the units that `variables` name.
+///
+/// # Errors
+///
+/// Returns the [`SettingError`] of the first variable that is unset or does not parse.
+fn run_of(variables: &Variables) -> Result<Run, SettingError> {
+    Ok(Run {
+        job: TransformJob::from_variables(variables)?,
+        step: JobStep::from_variables(variables)?,
+        all_units: all_units(variables)?,
+    })
+}
+
+/// Returns the job kind of `job`.
+fn job_kind(job: TransformJob) -> JobKind {
+    JobKind::new(job.kind())
+        .expect("Given a hardcoded valid job kind, the creation should always succeed")
+}
+
+/// Returns what the plan step of `job` takes from the raw store.
+///
+/// `transform-notes` takes every stored Notes file. `transform-daily` takes every stored filing with
+/// `all_units`, and otherwise the filed dates of the window of `daily_filings`, which ends
+/// yesterday in New York at the time `now`.
+fn listing_of(job: TransformJob, all_units: bool, now: Timestamp) -> Listing {
+    match job {
+        TransformJob::Notes => Listing::NotesFiles,
+        TransformJob::Daily if all_units => Listing::AllFilings,
+        TransformJob::Daily => Listing::FilingWindow {
+            last_day: previous_day_in_new_york(now),
+        },
     }
 }
 
 /// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
 /// also ends with success, so the worker step runs it.
-async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
-    // The listing hands out every stored Notes file, so `ARKAD_UNITS` changes nothing for Notes.
-    let source = RawStoreListing::new(&roots.raw, Listing::NotesFiles);
+async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
+    let kind = job_kind(job);
+    let source = RawStoreListing::new(&roots.raw, listing_of(job, all_units, Timestamp::now()));
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let store = WriteOnceFilesystemRepository::new(&roots.control);
-    let terms = LeaseTerms {
-        parallel_tasks: PARALLEL_TASKS,
-        task_timeout: TASK_TIMEOUT,
-        attempts_per_task: ATTEMPTS_PER_TASK,
-    };
     let context = json!({ "job_kind": kind.as_str(), "all_units": all_units });
-    match plan_transform(&source, &leases, &store, kind, terms).await {
+    match plan_transform(&source, &leases, &store, &kind, job.lease_terms()).await {
         Ok(Some(written)) => {
             tracing::info!(
                 event = "transform_plan_written",
@@ -149,37 +186,87 @@ async fn plan(roots: &Roots, kind: &JobKind, all_units: bool) -> ExitCode {
     }
 }
 
-/// Runs one task of the worker step.
-async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid) -> ExitCode {
-    let raw_store = FilesystemRepository::builder()
-        .reader()
-        .document_type::<RawDocument<RawNotesArchive>>()
-        .root(&roots.raw)
-        .build();
+/// Runs one task of the worker step with the unit work of `job`.
+///
+/// A unit of `transform-notes` takes the ingestion mode of its Notes file.
+async fn work(
+    roots: &Roots,
+    job: TransformJob,
+    all_units: bool,
+    task: &WorkTask,
+    execution_id: Uuid,
+) -> ExitCode {
     let datasets = WriteOnceFilesystemRepository::new(&roots.datasets);
-    let leases = FilesystemLeaseRepository::new(&roots.control);
-    let control = WriteOnceFilesystemRepository::new(&roots.control);
     let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
     let registry = Registry::new(vec![plugin])
         .expect("Given one plug-in, the families of the registry are always distinct");
-    let work = NotesUnitWork {
-        raw_store: &raw_store,
-        datasets: &datasets,
-        context: FilingContext {
-            registry: RegistryHandle::new(Box::leak(Box::new(registry))),
-            transform_version: TRANSFORM_VERSION,
-            execution_id,
-            loaded_at: Timestamp::now(),
-        },
-        task_index: task.task_index,
-        attempt: TaskAttempt {
-            number: task.attempt,
-            is_bucket_split: false,
-        },
-        workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
+    let context = FilingContext {
+        registry: RegistryHandle::new(Box::leak(Box::new(registry))),
+        transform_version: TRANSFORM_VERSION,
+        execution_id,
+        loaded_at: Timestamp::now(),
     };
+    let attempt = TaskAttempt {
+        number: task.attempt,
+        is_bucket_split: false,
+    };
+    let workers = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+    match job {
+        TransformJob::Notes => {
+            let raw_store = raw_reader(&roots.raw);
+            let work = NotesUnitWork {
+                raw_store: &raw_store,
+                datasets: &datasets,
+                context,
+                task_index: task.task_index,
+                attempt,
+                workers,
+            };
+            run_work(roots, job, all_units, task, execution_id, &work).await
+        }
+        TransformJob::Daily => {
+            let work = FilingDayUnitWork {
+                stores: FilingDayStores {
+                    daily_indexes: raw_reader(&roots.raw),
+                    instances: raw_reader(&roots.raw),
+                    submissions: raw_reader(&roots.raw),
+                },
+                datasets: &datasets,
+                context,
+                ingestion_mode: daily_ingestion_mode(all_units),
+                task_index: task.task_index,
+                attempt,
+                workers,
+            };
+            run_work(roots, job, all_units, task, execution_id, &work).await
+        }
+    }
+}
+
+/// Returns the ingestion mode of the units of `transform-daily`: `backfill` with `all_units`, and
+/// `incremental` otherwise.
+const fn daily_ingestion_mode(all_units: bool) -> IngestionMode {
+    if all_units {
+        IngestionMode::Backfill
+    } else {
+        IngestionMode::Incremental
+    }
+}
+
+/// Runs the task with `work`, and logs the outcome with `all_units`, so a log shows a worker step
+/// whose `ARKAD_UNITS` differs from the plan step.
+async fn run_work<W: UnitWork>(
+    roots: &Roots,
+    job: TransformJob,
+    all_units: bool,
+    task: &WorkTask,
+    execution_id: Uuid,
+    work: &W,
+) -> ExitCode {
+    let leases = FilesystemLeaseRepository::new(&roots.control);
+    let control = WriteOnceFilesystemRepository::new(&roots.control);
     let spec = TaskSpec {
-        kind,
+        kind: job_kind(job),
         plan_id: task.plan_id,
         task_index: task.task_index as usize,
         task_timeout: TASK_TIMEOUT,
@@ -191,8 +278,9 @@ async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid)
         "task_count": task.task_count,
         "attempt": task.attempt,
         "execution_id": execution_id.to_string(),
+        "all_units": all_units,
     });
-    match run_task(&leases, &control, &work, &spec).await {
+    match run_task(&leases, &control, work, &spec).await {
         Ok(outcome) => {
             let message = match outcome {
                 TaskOutcome::Finished(UnitOutcome::Written) => "The task wrote its unit",
@@ -217,6 +305,15 @@ async fn work(roots: &Roots, kind: JobKind, task: &WorkTask, execution_id: Uuid)
             ExitCode::FAILURE
         }
     }
+}
+
+/// Returns a reader of the raw documents of the source `S` under `root`.
+fn raw_reader<S: RawSource>(root: &Path) -> FilesystemRepository<Read, RawDocument<S>> {
+    FilesystemRepository::builder()
+        .reader()
+        .document_type::<RawDocument<S>>()
+        .root(root)
+        .build()
 }
 
 /// Adds the plan ID, the lease generation, and the number of units of a written plan to the
@@ -246,6 +343,94 @@ mod tests {
     use storage::LeaseGeneration;
 
     use super::*;
+
+    const NOW: &str = "2026-11-29T03:00:00Z";
+
+    #[test]
+    fn should_list_the_notes_files_for_the_notes_job() {
+        let now: Timestamp = NOW
+            .parse()
+            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+
+        let expected_result = Listing::NotesFiles;
+
+        let result = listing_of(TransformJob::Notes, true, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_every_filing_when_the_daily_job_takes_all_units() {
+        let now: Timestamp = NOW
+            .parse()
+            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+
+        let expected_result = Listing::AllFilings;
+
+        let result = listing_of(TransformJob::Daily, true, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_end_the_window_yesterday_in_new_york_when_the_daily_job_takes_the_window() {
+        // 03:00 UTC is 22:00 of the day before in New York, so yesterday there is 27 November.
+        let now: Timestamp = NOW
+            .parse()
+            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+
+        let expected_result = Listing::FilingWindow {
+            last_day: jiff::civil::date(2026, 11, 27),
+        };
+
+        let result = listing_of(TransformJob::Daily, false, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_in_the_mode_backfill_when_the_daily_job_takes_all_units() {
+        let all_units = true;
+
+        let expected_result = IngestionMode::Backfill;
+
+        let result = daily_ingestion_mode(all_units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_in_the_mode_incremental_when_the_daily_job_takes_the_window() {
+        let all_units = false;
+
+        let expected_result = IngestionMode::Incremental;
+
+        let result = daily_ingestion_mode(all_units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_worker_step_names_other_units() {
+        let variables = Variables {
+            job_kind: Some("transform-notes".to_owned()),
+            job_step: Some("work".to_owned()),
+            units: Some("some".to_owned()),
+            plan: Some("2026-11-29T111500.250Z".to_owned()),
+            task_index: Some("0".to_owned()),
+            task_count: Some("1".to_owned()),
+            task_attempt: None,
+        };
+
+        let expected_result = Some(SettingError::InvalidSetting {
+            variable: "ARKAD_UNITS",
+            value: "some".to_owned(),
+        });
+
+        let result = run_of(&variables).err();
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_add_the_plan_the_lease_and_the_units_when_the_plan_is_written() {

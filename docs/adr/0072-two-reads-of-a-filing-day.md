@@ -19,7 +19,7 @@ It hands the inputs of the unit, the key and the SHA-256 of each instance and ea
 file, in its end value `FilingDayEnd`, after the last filing. So the inputs arrive after the rows
 that the writer must already have placed in parts.
 
-Each run of `transform-days` takes the filed dates of the window of `daily_filings`, the last four
+Each run of `transform-daily` takes the filed dates of the window of `daily_filings`, the last four
 days ("Where Units Come From" in `sec/design/pipeline/silver_writer_and_jobs.md`). A day that
 gained no filing since the last run skips by rule 2. So most units of a run skip. A day unit holds
 about 10 MB of Parquet (measured in that design: 10.2 MB for 167 filings). The size of the raw

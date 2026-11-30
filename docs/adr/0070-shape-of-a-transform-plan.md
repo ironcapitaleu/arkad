@@ -140,7 +140,7 @@ The rule holds for every way a plan step can succeed:
 
 - The runner (STA-635) decodes `TransformPlan` from `sec::jobs::transform` and reads the key of
   unit `i`.
-- One rule sorts both job kinds. Each filed date has size 0, so a `transform-days` plan is in key
+- One rule sorts both job kinds. Each filed date has size 0, so a `transform-daily` plan is in key
   order.
 - The order stays a hint. With more than one parallel task, Cloud Run does not keep the index
   order (ADR 0035, Amendment 1).
