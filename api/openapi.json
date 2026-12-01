@@ -11,6 +11,66 @@
   },
   "paths": {
     "/v1/account/api-keys": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Answers `GET /v1/account/api-keys`: lists the keys of the account of the login token.",
+        "description": "Lists the keys of the account of the login token, active and revoked, newest first. No key shows its full key.",
+        "operationId": "list_api_keys",
+        "responses": {
+          "200": {
+            "description": "The keys of the account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The login token is missing or invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential is an API key, not a login token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to list the keys",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "The server has no key store yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "account"
@@ -81,6 +141,93 @@
           },
           "500": {
             "description": "The server failed to create the key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "The server has no key store yet",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account/api-keys/{key_id}/revoke": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Answers `POST /v1/account/api-keys/{key_id}/revoke`: revokes one key of the account of the\nlogin token.",
+        "description": "Revokes one key of the account of the login token. A revoked key stays revoked.",
+        "operationId": "revoke_api_key",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "description": "The ID of the key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The key is revoked"
+          },
+          "400": {
+            "description": "The key ID is not a UUID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The login token is missing or invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential is an API key, not a login token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account has no key with the ID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to revoke the key",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -506,6 +653,94 @@
         "type": "string",
         "description": "The accession number of a filing, for example `0000320193-24-000123`.",
         "example": "0000320193-24-000123"
+      },
+      "ApiKeyList": {
+        "type": "object",
+        "description": "The body of a `GET /v1/account/api-keys` response.",
+        "required": [
+          "data",
+          "next_cursor",
+          "as_of"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time of the response, RFC 3339 in UTC.",
+            "example": "2026-10-30T06:00:00Z"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKeySummary"
+            },
+            "description": "The keys of the account, active and revoked, newest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. Always `null`, because the list fits on one page."
+          }
+        }
+      },
+      "ApiKeySummary": {
+        "type": "object",
+        "description": "One key of the account in a list. It holds no digest and no full key.",
+        "required": [
+          "key_id",
+          "name",
+          "display_prefix",
+          "environment",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time the account created the key, RFC 3339 in UTC.",
+            "example": "2026-10-30T06:00:00Z"
+          },
+          "display_prefix": {
+            "type": "string",
+            "description": "The prefix and the first 4 characters of the secret.",
+            "example": "ak_live_3f9c"
+          },
+          "environment": {
+            "type": "string",
+            "description": "The environment the key works in: `live` or `test`.",
+            "example": "live"
+          },
+          "key_id": {
+            "type": "string",
+            "description": "The ID that names the key in the revoke call.",
+            "example": "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The time of the last call with the key, or `null` if no call used it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The label of the key.",
+            "example": "CI pipeline"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The time the account revoked the key, or `null` while the key is active."
+          }
+        }
       },
       "Company": {
         "type": "object",

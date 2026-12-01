@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,9 @@ const INVALID_CONTENT_TYPE_REASON: &str = "must be `application/json`";
 /// The reason of an [`ApiError::InvalidParameter`] for a body that the server cannot read, such
 /// as a body above the size limit.
 const UNREADABLE_BODY_REASON: &str = "cannot be read in full";
+
+/// The reason of an [`ApiError::InvalidParameter`] for a key ID that is not a UUID.
+const INVALID_KEY_ID_REASON: &str = "must be a UUID";
 
 /// The store of the API keys, and the environment that each new key works in.
 #[derive(Clone)]
@@ -102,6 +105,59 @@ pub struct CreatedApiKey {
 pub struct CreatedApiKeyResponse {
     /// The key that the account created.
     pub data: CreatedApiKey,
+}
+
+/// One key of the account in a list. It holds no digest and no full key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ApiKeySummary {
+    /// The ID that names the key in the revoke call.
+    #[schema(example = "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70")]
+    pub key_id: String,
+    /// The label of the key.
+    #[schema(example = "CI pipeline")]
+    pub name: String,
+    /// The prefix and the first 4 characters of the secret.
+    #[schema(example = "ak_live_3f9c")]
+    pub display_prefix: String,
+    /// The environment the key works in: `live` or `test`.
+    #[schema(example = "live")]
+    pub environment: String,
+    /// The time the account created the key, RFC 3339 in UTC.
+    #[schema(format = DateTime, example = "2026-10-30T06:00:00Z")]
+    pub created_at: String,
+    /// The time of the last call with the key, or `null` if no call used it.
+    #[schema(format = DateTime, required = true)]
+    pub last_used_at: Option<String>,
+    /// The time the account revoked the key, or `null` while the key is active.
+    #[schema(format = DateTime, required = true)]
+    pub revoked_at: Option<String>,
+}
+
+impl ApiKeySummary {
+    fn from_record(record: &ApiKeyRecord) -> Self {
+        Self {
+            key_id: record.key_id.to_string(),
+            name: record.name.to_string(),
+            display_prefix: record.display_prefix.clone(),
+            environment: record.environment.to_string(),
+            created_at: rfc_3339(record.created_at),
+            last_used_at: record.last_used_at.map(rfc_3339),
+            revoked_at: record.revoked_at.map(rfc_3339),
+        }
+    }
+}
+
+/// The body of a `GET /v1/account/api-keys` response.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ApiKeyList {
+    /// The keys of the account, active and revoked, newest first.
+    pub data: Vec<ApiKeySummary>,
+    /// The cursor of the next page. Always `null`, because the list fits on one page.
+    #[schema(required = true)]
+    pub next_cursor: Option<String>,
+    /// The time of the response, RFC 3339 in UTC.
+    #[schema(format = DateTime, example = "2026-10-30T06:00:00Z")]
+    pub as_of: String,
 }
 
 /// Answers `POST /v1/account/api-keys`: creates an API key for the account of the login token.
@@ -165,8 +221,7 @@ pub async fn create_api_key(
         key: api_key.expose_secret().to_owned(),
         display_prefix: record.display_prefix.clone(),
         environment: record.environment.to_string(),
-        // `.0` writes whole seconds, as `2026-10-30T06:00:00Z`.
-        created_at: format!("{:.0}", record.created_at),
+        created_at: rfc_3339(record.created_at),
     };
     api_keys
         .repository
@@ -206,6 +261,108 @@ const fn invalid_body(rejection: &JsonRejection) -> ApiError {
             reason: UNREADABLE_BODY_REASON,
         },
     }
+}
+
+/// Answers `GET /v1/account/api-keys`: lists the keys of the account of the login token.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`ApiError::NotImplemented`] if the state holds no [`ApiKeys`].
+/// - [`ApiError::InternalError`] if the store cannot list the keys. The handler logs the cause.
+#[utoipa::path(
+    get,
+    path = "/account/api-keys",
+    tag = "account",
+    description = "Lists the keys of the account of the login token, active and revoked, newest first. No key shows its full key.",
+    responses(
+        (status = 200, description = "The keys of the account", body = ApiKeyList),
+        (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "The server failed to list the keys", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store yet", body = Problem, content_type = "application/problem+json"),
+    ),
+)]
+pub async fn list_api_keys(
+    account: AuthenticatedAccount,
+    State(api_keys): State<Option<ApiKeys>>,
+) -> Result<Json<ApiKeyList>, ApiError> {
+    let api_keys = api_keys.ok_or(ApiError::NotImplemented)?;
+    let records = api_keys
+        .repository
+        .list_by_account(&account.account_id())
+        .await
+        .map_err(|error| {
+            log_failure(&format!(
+                "[FailedApiKeyList] Failed to list the API keys, Caused by: {error}"
+            ));
+            ApiError::InternalError
+        })?;
+    Ok(Json(ApiKeyList {
+        data: records.iter().map(ApiKeySummary::from_record).collect(),
+        next_cursor: None,
+        as_of: rfc_3339(Timestamp::now()),
+    }))
+}
+
+/// Answers `POST /v1/account/api-keys/{key_id}/revoke`: revokes one key of the account of the
+/// login token.
+///
+/// A revoked key stays revoked, so a second revoke answers `204` too.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`ApiError::NotImplemented`] if the state holds no [`ApiKeys`].
+/// - [`ApiError::InvalidParameter`] if `key_id` is not a UUID.
+/// - [`ApiError::ApiKeyNotFound`] if the account has no key with the ID, for an unknown ID and
+///   for the key of another account alike.
+/// - [`ApiError::InternalError`] if the store cannot write. The handler logs the cause.
+#[utoipa::path(
+    post,
+    path = "/account/api-keys/{key_id}/revoke",
+    tag = "account",
+    description = "Revokes one key of the account of the login token. A revoked key stays revoked.",
+    params(("key_id" = String, Path, description = "The ID of the key", example = "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70")),
+    responses(
+        (status = 204, description = "The key is revoked"),
+        (status = 400, description = "The key ID is not a UUID", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The account has no key with the ID", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "The server failed to revoke the key", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store yet", body = Problem, content_type = "application/problem+json"),
+    ),
+)]
+pub async fn revoke_api_key(
+    account: AuthenticatedAccount,
+    State(api_keys): State<Option<ApiKeys>>,
+    Path(key_id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let api_keys = api_keys.ok_or(ApiError::NotImplemented)?;
+    let key_id: ApiKeyId = key_id.parse().map_err(|_| ApiError::InvalidParameter {
+        parameter: "key_id",
+        reason: INVALID_KEY_ID_REASON,
+    })?;
+    api_keys
+        .repository
+        .revoke(&account.account_id(), &key_id)
+        .await
+        .map_err(|error| match error {
+            WriteError::FailedIntegrityCheck { .. } => ApiError::ApiKeyNotFound,
+            error => {
+                log_failure(&format!(
+                    "[FailedApiKeyRevocation] Failed to revoke the API key, Caused by: {error}"
+                ));
+                ApiError::InternalError
+            }
+        })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Writes a time in RFC 3339 with whole seconds, as `2026-10-30T06:00:00Z`.
+fn rfc_3339(time: Timestamp) -> String {
+    format!("{time:.0}")
 }
 
 /// Logs a failure of a key route as an `error` event, because the client gets a `500`.
