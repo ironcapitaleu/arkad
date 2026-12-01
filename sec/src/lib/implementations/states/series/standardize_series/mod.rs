@@ -18,6 +18,7 @@ use async_trait::async_trait;
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
+use tokio::runtime::{Handle, RuntimeFlavor};
 use xbrl::core::elements::CanonicalElementKind;
 use xbrl::core::series::{SeriesOutcome, standardize_series};
 
@@ -128,17 +129,21 @@ where
     ///
     /// # Panics
     ///
-    /// - Panics if a worker thread panics.
-    /// - Panics if called inside a `current_thread` runtime, since `block_in_place` needs a
-    ///   multi-thread runtime.
+    /// Panics if a worker thread panics.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
-        let outcomes = tokio::task::block_in_place(|| {
+        let standardize = || {
             standardize_entities(
                 &self.input.entities,
                 self.context.workers,
                 &self.context.required,
             )
-        });
+        };
+        // `block_in_place` frees the worker of a multi-thread runtime for other tasks. A
+        // current-thread runtime has no other worker, so the state runs inline there.
+        let outcomes = match Handle::try_current().map(|handle| handle.runtime_flavor()) {
+            Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(standardize),
+            _ => standardize(),
+        };
         let entities = self
             .input
             .entities
@@ -367,12 +372,36 @@ mod tests {
     async fn should_keep_the_order_of_the_entities_when_two_workers_run() {
         let entities = vec![inputs_of(apple()), inputs_of(microsoft())];
 
-        let expected_result = vec![(apple(), 1), (microsoft(), 1)];
+        let expected_result = vec![(apple(), vec![apple()]), (microsoft(), vec![microsoft()])];
 
-        let result: Vec<(EntityId, usize)> = standardized(entities, 2)
+        let result: Vec<(EntityId, Vec<EntityId>)> = standardized(entities, 2)
             .await
             .into_iter()
-            .map(|entity| (entity.entity, entity.outcome.series.facts.len()))
+            .map(|entity| {
+                let fact_entities = entity
+                    .outcome
+                    .series
+                    .facts
+                    .into_iter()
+                    .map(|fact| fact.entity)
+                    .collect();
+                (entity.entity, fact_entities)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_standardize_the_entities_when_the_runtime_has_one_thread() {
+        let entities = vec![inputs_of(apple())];
+
+        let expected_result = vec![1];
+
+        let result: Vec<usize> = standardized(entities, 1)
+            .await
+            .into_iter()
+            .map(|entity| entity.outcome.series.facts.len())
             .collect();
 
         assert_eq!(result, expected_result);

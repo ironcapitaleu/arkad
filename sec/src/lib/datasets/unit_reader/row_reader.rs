@@ -107,25 +107,15 @@ where
     R: ArrowRow,
     S: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
-    if dataset != R::DATASET {
-        return Err(UnitReadError::UnexpectedDataset {
-            dataset: dataset.to_owned(),
-            expected: R::DATASET,
-        });
-    }
-    let mut rows = Vec::new();
-    for file in files {
-        let bytes = read_part(store, file).await?;
-        rows.extend(decode_part(&file.path, bytes, schema_version, filter)?);
-    }
+    let (rows, _) = read_parts(store, dataset, schema_version, files, filter, false).await?;
     Ok(rows)
 }
 
-/// Returns the rows that the filter keeps of a unit of `dataset`, as [`read_files()`] does, with
-/// the input of each part for the `inputs` of a unit that the reader writes.
+/// Returns the rows that the filter keeps of a unit of `dataset`, as [`read_files()`] does, and
+/// the input of each part. A caller that writes a unit lists these inputs in its `inputs`.
 ///
 /// Each input names the path of the part and the SHA-256 of its bytes, and has no URL and no
-/// time of a raw document.
+/// time of a raw document. The inputs follow the order of `files`.
 ///
 /// # Errors
 ///
@@ -141,6 +131,30 @@ where
     R: ArrowRow,
     S: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
+    read_parts(store, dataset, schema_version, files, filter, true).await
+}
+
+/// Reads and decodes each part of `files`, and returns the rows, with the input of each part if
+/// `with_inputs` holds.
+///
+/// The hash runs on a blocking thread, as the hashes of the stores do, so a large part does not
+/// block the task.
+///
+/// # Errors
+///
+/// Returns the errors of [`read_rows()`].
+async fn read_parts<R, S>(
+    store: &S,
+    dataset: &str,
+    schema_version: u16,
+    files: &[UnitFile],
+    filter: &RowFilter,
+    with_inputs: bool,
+) -> Result<(Vec<R>, Vec<UnitInput>), UnitReadError>
+where
+    R: ArrowRow,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
     if dataset != R::DATASET {
         return Err(UnitReadError::UnexpectedDataset {
             dataset: dataset.to_owned(),
@@ -148,15 +162,19 @@ where
         });
     }
     let mut rows = Vec::new();
-    let mut inputs = Vec::with_capacity(files.len());
+    let mut inputs = Vec::new();
     for file in files {
-        let bytes = read_part(store, file).await?;
-        inputs.push(UnitInput {
-            key: file.path.clone(),
-            sha256: Sha256Digest::of(&bytes),
-            requested_url: None,
-            produced_at: None,
-        });
+        let mut bytes = read_part(store, file).await?;
+        if with_inputs {
+            let (sha256, hashed) = Sha256Digest::of_owned_async(bytes).await;
+            bytes = hashed;
+            inputs.push(UnitInput {
+                key: file.path.clone(),
+                sha256,
+                requested_url: None,
+                produced_at: None,
+            });
+        }
         rows.extend(decode_part(&file.path, bytes, schema_version, filter)?);
     }
     Ok((rows, inputs))
@@ -267,37 +285,57 @@ mod tests {
         read_rows::<FakeRow, _>(store, unit, filter).await
     }
 
+    /// Returns the bytes of the part at the path.
+    async fn stored_bytes(store: &WriteOnceFilesystemRepository, path: &str) -> Bytes {
+        let key = DocumentKey::new(path)
+            .expect("Given a path that the writer built, the key should always form");
+        store
+            .get(key)
+            .await
+            .expect("Given a part that the writer wrote, the read should always succeed")
+            .expect("Given a part that the writer wrote, the part should always exist")
+            .bytes
+    }
+
     #[tokio::test]
     async fn should_name_the_path_and_the_sha256_of_each_part_when_reading_with_inputs() {
         let (_directory, store) = store();
-        let unit = unit_with_part(
+        let first = unit_with_part(
             &store,
             notes_unit("2024q1", 1),
             vec![fake_row(FILING_A, 3, None)],
         )
         .await;
-        let path = unit.files[0].path.clone();
-        let key = DocumentKey::new(&path)
-            .expect("Given a path that the writer built, the key should always form");
-        let bytes = store
-            .get(key)
-            .await
-            .expect("Given a part that the writer wrote, the read should always succeed")
-            .expect("Given a part that the writer wrote, the part should always exist")
-            .bytes;
+        let second = unit_with_part(
+            &store,
+            notes_unit("2024q2", 2),
+            vec![fake_row(FILING_B, 5, None)],
+        )
+        .await;
+        let files = vec![first.files[0].clone(), second.files[0].clone()];
+        let first_bytes = stored_bytes(&store, &files[0].path).await;
+        let second_bytes = stored_bytes(&store, &files[1].path).await;
 
-        let expected_result = Ok(vec![UnitInput {
-            key: path,
-            sha256: Sha256Digest::of(&bytes),
-            requested_url: None,
-            produced_at: None,
-        }]);
+        let expected_result = Ok(vec![
+            UnitInput {
+                key: files[0].path.clone(),
+                sha256: Sha256Digest::of(&first_bytes),
+                requested_url: None,
+                produced_at: None,
+            },
+            UnitInput {
+                key: files[1].path.clone(),
+                sha256: Sha256Digest::of(&second_bytes),
+                requested_url: None,
+                produced_at: None,
+            },
+        ]);
 
         let result = read_files_with_inputs::<FakeRow, _>(
             &store,
-            &unit.dataset,
-            unit.schema_version,
-            &unit.files,
+            FakeRow::DATASET,
+            FakeRow::SCHEMA_VERSION,
+            &files,
             &RowFilter::All,
         )
         .await
