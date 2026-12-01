@@ -155,7 +155,6 @@ where
         Ok(rows)
     }
 
-    /// Reads the rows of one unit that the filter keeps.
     /// Reads the rows of one unit that the filter keeps, and adds the input of each of its parts
     /// to `inputs`.
     async fn read<R: ArrowRow>(
@@ -252,8 +251,8 @@ where
     /// Returns [`StateError::FailedSeriesInputRead`] if a unit of the plan belongs to another
     /// dataset, or the store fails to read one of its parts.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
-        let rows = self.read_task_rows().await?;
-        let inputs = rows.inputs.clone();
+        let mut rows = self.read_task_rows().await?;
+        let inputs = std::mem::take(&mut rows.inputs);
         self.output = Some(SeriesInputs {
             task: self.input.clone(),
             entities: group_by_entity(&self.input, rows),
@@ -346,6 +345,7 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
     use xbrl::core::fact::FilingSource;
     use xbrl::core::standardized::StandardizedFact;
@@ -679,7 +679,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_keep_the_path_of_each_part_that_the_task_read() {
+    async fn should_keep_the_path_and_the_sha256_of_each_part_that_the_task_read() {
         let (_directory, store) = store();
         let unit = input(
             &store,
@@ -688,23 +688,33 @@ mod tests {
         )
         .await;
         let path = unit.files[0].path.clone();
+        let key = DocumentKey::new(&path)
+            .expect("Given a path that the writer built, the key should always form");
+        let bytes = store
+            .get(key)
+            .await
+            .expect("Given a part that the writer wrote, the read should always succeed")
+            .expect("Given a part that the writer wrote, the part should always exist")
+            .bytes;
         let task = apple_task(vec![unit]);
         let mut state = ReadSeriesInputs::new(task, context(store));
 
-        let expected_result = vec![path];
+        let expected_result = vec![UnitInput {
+            key: path,
+            sha256: Sha256Digest::of(&bytes),
+            requested_url: None,
+            produced_at: None,
+        }];
 
         state
             .compute_output_data_async()
             .await
             .expect("Given a stored candidates unit, the read should always succeed");
-        let result: Vec<String> = state
+        let result = state
             .into_parts()
             .1
             .expect("Given a computed state, the output should always be present")
-            .inputs
-            .into_iter()
-            .map(|input| input.key)
-            .collect();
+            .inputs;
 
         assert_eq!(result, expected_result);
     }

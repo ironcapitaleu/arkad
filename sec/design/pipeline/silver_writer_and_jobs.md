@@ -268,9 +268,9 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
   with the `schema_version` of the unit, so a unit of an older version reads into `R`.
-- `read_files_with_inputs::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does,
-  for a unit that a plan names by its files. It also returns the path and the SHA-256 of each part,
-  which a series unit lists in its `inputs`.
+- `read_files::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does, for a unit
+  that a plan names by its files. `read_files_with_inputs` also returns the path and the SHA-256 of
+  each part, which a series unit lists in its `inputs`.
 - The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
   row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
   other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
@@ -370,8 +370,8 @@ The series step is a super-state per set of buckets, run once per task:
   with `step = series`.
 - `CompareWithCurrent` turns the facts of each entity into `standardized_facts` rows, and its
   findings and `Conflict` rows into `findings` rows with `step = series`. It calls
-  `compare_series` per dataset. A delta passes the current rows, a base passes none, so a base
-  writes every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
+  `compare_series` per dataset. A delta passes the current rows. A base passes no row, so it writes
+  every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
   the `SeriesCompareError`.
 - `WriteSeriesUnit` writes the `standardized_facts` and the `findings` unit of the task, also with
   no changed row, and the list file of the task. Both units have the unit key of the task, the

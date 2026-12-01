@@ -15,12 +15,10 @@ use jiff::Timestamp;
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
+use tokio::runtime::{Handle, RuntimeFlavor};
 
 use crate::datasets::series_plan::SeriesMode;
-use crate::datasets::{
-    FactChange, FindingChange, FindingRow, FindingStep, RunColumns, StandardizedFactRow,
-    compare_series,
-};
+use crate::datasets::{FactChange, FindingRow, RunColumns, StandardizedFactRow, compare_series};
 use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedSeriesCompare;
 use crate::shared::series_rows::{EntityRows, SeriesRows};
@@ -69,41 +67,38 @@ impl<D> CompareWithCurrent<D> {
 ///
 /// Returns [`StateError::FailedSeriesCompare`] if `compare_series` rejects the rows of the entity.
 fn compare_entity(
-    entity: StandardizedEntity,
+    entity: &StandardizedEntity,
     mode: SeriesMode,
     computed_at: Timestamp,
     run: RunColumns,
 ) -> Result<EntityRows, StateError> {
+    // `compare_series` sets the change, `computed_at`, and the run columns of each row it writes,
+    // and the step of a finding. So a new row takes them from the run as placeholders.
     let new_facts = entity
         .outcome
         .series
         .facts
-        .into_iter()
+        .iter()
         .map(|fact| StandardizedFactRow {
-            fact,
+            fact: fact.clone(),
             change: FactChange::New,
             computed_at,
             run,
         })
         .collect();
-    let series_step = FindingStep::Series {
-        change: FindingChange::New,
-        computed_at,
-    };
     let new_findings = entity
         .outcome
         .findings
         .iter()
         .filter_map(|finding| FindingRow::from_series_finding(finding, computed_at, run))
-        .chain(entity.conflicts.into_iter().map(|row| FindingRow {
-            step: series_step,
-            run,
-            ..row
-        }))
+        .chain(entity.conflicts.iter().cloned())
         .collect();
     let (current_facts, current_findings) = match mode {
         SeriesMode::Base => (Vec::new(), Vec::new()),
-        SeriesMode::Delta => (entity.current_facts, entity.current_findings),
+        SeriesMode::Delta => (
+            entity.current_facts.clone(),
+            entity.current_findings.clone(),
+        ),
     };
     let failed = |source| {
         StateError::from(FailedSeriesCompare {
@@ -116,7 +111,7 @@ fn compare_entity(
         facts: compare_series(current_facts, new_facts, computed_at, run).map_err(failed)?,
         findings: compare_series(current_findings, new_findings, computed_at, run)
             .map_err(failed)?,
-        entity: entity.entity,
+        entity: entity.entity.clone(),
     })
 }
 
@@ -132,21 +127,22 @@ where
     /// Returns [`StateError::FailedSeriesCompare`] if `compare_series` rejects the rows of an
     /// entity: two new rows share a key, or a current row is later than the run.
     ///
-    /// # Panics
-    ///
-    /// Panics if the thread of the compare panics.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let plan = self.input.task.plan();
         let (mode, computed_at, run) = (plan.mode, plan.computed_at, self.context.run);
-        let entities = self.input.entities.clone();
-        let compared = tokio::task::spawn_blocking(move || {
-            entities
-                .into_iter()
+        let compare = || {
+            self.input
+                .entities
+                .iter()
                 .map(|entity| compare_entity(entity, mode, computed_at, run))
                 .collect::<Result<Vec<_>, _>>()
-        })
-        .await
-        .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))?;
+        };
+        // `block_in_place` frees the worker of a multi-thread runtime for other tasks. A
+        // current-thread runtime has no other worker, so the state runs inline there.
+        let compared = match Handle::try_current().map(|handle| handle.runtime_flavor()) {
+            Ok(RuntimeFlavor::MultiThread) => tokio::task::block_in_place(compare),
+            _ => compare(),
+        }?;
         self.output = Some(SeriesRows {
             task: self.input.task.clone(),
             entities: compared,
@@ -251,14 +247,16 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use xbrl::core::dedup::Series;
+    use xbrl::core::finding::Finding;
+    use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::period::Period;
     use xbrl::core::series::SeriesOutcome;
     use xbrl::core::standardized::StandardizedFact;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
 
     use super::*;
-    use crate::datasets::FindingKind;
     use crate::datasets::implementations::run_columns::sample_run_columns;
+    use crate::datasets::{FindingChange, FindingKind, FindingPeriod, FindingStep};
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
     use crate::shared::plan_id::PlanId;
     use crate::shared::series_task::SeriesTask;
@@ -428,7 +426,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_conflict_rows_again_with_step_series() {
+    async fn should_write_the_conflict_rows_with_step_series_when_the_filing_step_wrote_them() {
         let entity = StandardizedEntity {
             conflicts: vec![conflict(FindingStep::Filing)],
             ..entity(Vec::new())
@@ -442,6 +440,79 @@ mod tests {
         let result: Vec<FindingRow> = compared(SeriesMode::Delta, entity)
             .await
             .expect("Given one conflict, the compare should always succeed")
+            .into_iter()
+            .flat_map(|rows| rows.findings)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_no_resolved_finding_in_a_base_when_a_current_finding_is_absent() {
+        let current = conflict(FindingStep::Series {
+            change: FindingChange::New,
+            computed_at: time(EARLIER),
+        });
+        let entity = StandardizedEntity {
+            current_findings: vec![current],
+            ..entity(Vec::new())
+        };
+
+        let expected_result: Vec<FindingRow> = Vec::new();
+
+        let result: Vec<FindingRow> = compared(SeriesMode::Base, entity)
+            .await
+            .expect("Given no new row, the compare should always succeed")
+            .into_iter()
+            .flat_map(|rows| rows.findings)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_a_series_finding_as_new_with_the_computed_at_of_the_run() {
+        let entity = StandardizedEntity {
+            outcome: SeriesOutcome {
+                series: Series {
+                    facts: Vec::new(),
+                    blocked: Vec::new(),
+                },
+                findings: vec![Finding::MissingReport {
+                    entity: apple(),
+                    period_end: date(2026, 6, 27),
+                    fiscal_period: FiscalPeriod::new("Q2")
+                        .expect("Given a hardcoded fiscal period, the parse should always succeed"),
+                    reason: None,
+                }],
+            },
+            ..entity(Vec::new())
+        };
+
+        let expected_result = vec![FindingRow {
+            kind: FindingKind::MissingReport,
+            entity: apple(),
+            concepts: Vec::new(),
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 6, 27),
+                quarters: 0,
+                period_start: None,
+            }],
+            subject: Some("Q2".to_owned()),
+            reason: None,
+            filing: None,
+            confirmed_by: None,
+            confidence: None,
+            step: FindingStep::Series {
+                change: FindingChange::New,
+                computed_at: time(COMPUTED_AT),
+            },
+            run: sample_run_columns(),
+        }];
+
+        let result: Vec<FindingRow> = compared(SeriesMode::Delta, entity)
+            .await
+            .expect("Given one finding, the compare should always succeed")
             .into_iter()
             .flat_map(|rows| rows.findings)
             .collect();
