@@ -389,10 +389,13 @@ next by the `TryFrom` transitions:
   `incremental`. A retry skips a unit that an earlier attempt wrote with the
   same inputs, by rule 2 of a write.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
-  candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
-  270 MB, within the 2 GiB of a series task. The worker threads of `StandardizeSeries` borrow the
-  candidates, so a task holds them once. The `Conflict` rows and the current rows sit in the input
-  and in the output of the state, so a task holds them twice.
+  candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
+  task with 783,552 candidate rows peaks at 2,304 MiB. The read alone, in its own process, peaks at
+  1,874 MiB. A series task gets 4 GiB
+  ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). The example `series_measure` of `sec`
+  gives these numbers. The worker threads of `StandardizeSeries` borrow the candidates, so a task
+  holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
+  the state, so a task holds them twice.
 
 ## Series Runs and Deltas
 
@@ -818,8 +821,8 @@ holds the measurement.
 | --- | ------------ | ------ | -------------- |
 | `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
 | `transform`, days | 1 hour | 1 GiB | 4 |
-| `series`, work | 30 minutes | 2 GiB | 16 |
-| Plan steps | 10 minutes | 512 MiB | 1 |
+| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 16 |
+| Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling
 
@@ -918,10 +921,14 @@ jobs, and are not in this list.
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Time of a series task.** Not measured. Each task reads every `candidates` part whole, so a
-  base run of 64 tasks reads all of `candidates` 64 times: about 75 to 150 GB (estimate: 58
-  million rows at 20 to 40 bytes each). The feature of the super-state measures one base task. If
-  its read takes more than a few minutes, a range read comes first.
+- **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
+  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static musl binary
+  is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
+  candidates at once.
+- **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
+  task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,
+  496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
+  row, a base run of 64 tasks reads 75 to 150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
 - **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
   fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged

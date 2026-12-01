@@ -927,7 +927,7 @@ Estimates. The prototype measures them.
 | --- | ----- | --------------- | -------------- | ------- |
 | Transform of the backfill | One per Notes file, 80 | 2 GiB, set by option B: one bucket of about 256 MB of text, plus `sub.tsv` and `dim.tsv` | 10 | 1 hour, see [Time per Task](#time-per-task) |
 | Transform of one day | 1 | 1 GiB | 1 | 30 minutes |
-| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 2 GiB | 16 | 30 minutes |
+| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)) | 16 | 30 minutes |
 | Checks and load | One per dataset unit | 1 GiB | 4 | 30 minutes |
 
 Two limits set the parallel tasks: the read speed of the raw bucket, and the connections that gold
