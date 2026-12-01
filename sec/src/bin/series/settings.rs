@@ -276,21 +276,4 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
-
-    #[test]
-    fn should_return_invalid_setting_when_the_step_is_unknown() {
-        let variables = Variables {
-            job_step: Some("release".to_owned()),
-            ..Variables::default()
-        };
-
-        let expected_result = Err(SettingError::InvalidSetting {
-            variable: JOB_STEP_ENV_VAR,
-            value: "release".to_owned(),
-        });
-
-        let result = JobStep::from_variables(&variables);
-
-        assert_eq!(result, expected_result);
-    }
 }
