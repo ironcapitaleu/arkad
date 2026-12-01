@@ -365,12 +365,19 @@ pub(crate) mod fixtures {
     use crate::jobs::series::SeriesPlan;
     use crate::shared::plan_id::PlanId;
 
-    /// Returns the task 0 of a base plan of one task with no entity and no input.
+    /// Returns the task 0 of [`empty_plan`].
     pub fn empty_task() -> SeriesTask {
+        SeriesTask::new(empty_plan(), 0)
+            .expect("Given task 0 of a plan of one task, the task should always build")
+    }
+
+    /// Returns a base plan of one task with no entity and no input, planned at
+    /// 2026-11-29T11:02:08.713Z.
+    pub fn empty_plan() -> SeriesPlan {
         let computed_at = "2026-11-29T11:02:08.713Z"
             .parse()
             .expect("Given a valid hardcoded time, the parse should always succeed");
-        let plan = SeriesPlan {
+        SeriesPlan {
             plan_id: PlanId::at(computed_at),
             computed_at,
             mode: SeriesMode::Base,
@@ -379,9 +386,7 @@ pub(crate) mod fixtures {
             transform_version: 1,
             inputs: Vec::new(),
             entities: Vec::new(),
-        };
-        SeriesTask::new(plan, 0)
-            .expect("Given task 0 of a plan of one task, the task should always build")
+        }
     }
 
     /// Returns a context with no store, one worker, and no required concept.

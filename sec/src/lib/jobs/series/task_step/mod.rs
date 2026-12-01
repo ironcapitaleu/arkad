@@ -151,17 +151,26 @@ where
 mod tests {
     use std::num::NonZeroUsize;
 
+    use async_trait::async_trait;
     use pretty_assertions::assert_eq;
-    use storage::JobKind;
+    use serde::Serialize;
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use storage::{Lease, LeaseError, LeaseGeneration};
     use tempfile::TempDir;
+    use xbrl::core::filing::EntityId;
 
     use super::*;
     use crate::datasets::implementations::run_columns::sample_run_columns;
-    use crate::datasets::series_plan::SeriesMode;
-    use crate::jobs::plan::write_plan;
+    use crate::datasets::unit_reader::fixtures::notes_unit;
+    use crate::datasets::{UnitManifestRow, UnitReadError};
+    use crate::error::StateMachine as StateMachineError;
+    use crate::error::state_machine::state::{FailedSeriesInputRead, State as StateError};
+    use crate::implementations::states::series::read_series_inputs::STATE_NAME as READ_STATE_NAME;
+    use crate::jobs::plan::{PlanError, plan_key, write_plan};
+    use crate::jobs::series::{InputUnit, PlannedEntity};
     use crate::shared::series_task::InvalidSeriesTask;
+    use crate::shared::series_task::fixtures::empty_plan;
 
     /// The control store, the data store, and the leases of a test, with their directories.
     struct Stores {
@@ -197,20 +206,6 @@ mod tests {
             .expect("Given a valid hardcoded time, the parse should always succeed")
     }
 
-    /// Returns a base plan of one task with no entity and no input.
-    fn empty_plan() -> SeriesPlan {
-        SeriesPlan {
-            plan_id: PlanId::at(planned_at()),
-            computed_at: planned_at(),
-            mode: SeriesMode::Base,
-            run_tasks: 1,
-            unit_keys: vec!["base-t0".to_owned()],
-            transform_version: 1,
-            inputs: Vec::new(),
-            entities: Vec::new(),
-        }
-    }
-
     /// Returns the spec of the task at the index of the plan, with a task timeout of 1 hour.
     fn spec(task_index: u16) -> SeriesTaskSpec {
         SeriesTaskSpec {
@@ -233,50 +228,56 @@ mod tests {
         }
     }
 
-    /// Takes the lease of the plan until `expires_in` from now, and writes the plan.
-    async fn planned(stores: &Stores, plan_id: &str, expires_in: SignedDuration) {
-        let expires_at = Timestamp::now()
-            .checked_add(expires_in)
-            .expect("Given a lease of hours, the expiry should always be in range");
+    /// Returns a time 3 hours from now, after which a lease leaves room for the task.
+    fn in_three_hours() -> Timestamp {
+        Timestamp::now()
+            .checked_add(SignedDuration::from_hours(3))
+            .expect("Given a lease of hours, the expiry should always be in range")
+    }
+
+    /// Takes the lease of the plan until `expires_at`.
+    async fn leased(stores: &Stores, plan_id: &str, expires_at: Timestamp) {
         stores
             .leases
             .acquire(&series(), plan_id, expires_at)
             .await
             .expect("Given a free lease, the acquire should always succeed");
-        let plan = empty_plan();
-        write_plan(&stores.control, &series(), plan.plan_id, &plan)
+    }
+
+    /// Takes the lease of the plan for 3 hours, and writes `plan` at its plan ID.
+    async fn planned<P: Serialize + Sync>(stores: &Stores, plan: &P) {
+        let plan_id = PlanId::at(planned_at());
+        leased(stores, &plan_id.to_string(), in_three_hours()).await;
+        write_plan(&stores.control, &series(), plan_id, plan)
             .await
             .expect("Given an empty control store, the write of the plan should always succeed");
     }
 
-    /// Runs the task at the index, and returns its unit key and its row counts, or its error.
-    async fn run(
+    /// Runs the task at the index with the leases, and returns its unit key, its row counts, and
+    /// its skipped units, or its error.
+    async fn run<L: LeaseRepository>(
         stores: &Stores,
+        leases: &L,
         task_index: u16,
-    ) -> Result<(String, u64, u64), SeriesTaskStepError> {
+    ) -> Result<(String, u64, u64, usize), SeriesTaskStepError> {
         run_series_job_task(
-            &stores.leases,
+            leases,
             &stores.control,
             &spec(task_index),
             context(&stores.data),
         )
         .await
-        .map(|written| (written.unit_key, written.fact_rows, written.finding_rows))
+        .map(|w| (w.unit_key, w.fact_rows, w.finding_rows, w.skipped_units))
     }
 
     #[tokio::test]
     async fn should_write_the_units_of_the_task_when_the_lease_covers_the_task() {
         let stores = stores();
-        planned(
-            &stores,
-            &PlanId::at(planned_at()).to_string(),
-            SignedDuration::from_hours(3),
-        )
-        .await;
+        planned(&stores, &empty_plan()).await;
 
-        let expected_result = Ok(("base-t0".to_owned(), 0, 0));
+        let expected_result = Ok(("base-t0".to_owned(), 0, 0, 0));
 
-        let result = run(&stores, 0).await;
+        let result = run(&stores, &stores.leases, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -291,7 +292,7 @@ mod tests {
             reason: LostLeaseReason::MissingLease,
         });
 
-        let result = run(&stores, 0).await;
+        let result = run(&stores, &stores.leases, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -299,13 +300,8 @@ mod tests {
     #[tokio::test]
     async fn should_return_lost_lease_when_the_lease_names_another_plan() {
         let stores = stores();
-        let other_plan = PlanId::at(
-            "2026-11-30T08:00:00Z"
-                .parse()
-                .expect("Given a valid hardcoded time, the parse should always succeed"),
-        )
-        .to_string();
-        planned(&stores, &other_plan, SignedDuration::from_hours(3)).await;
+        let other_plan = PlanId::at(planned_at() + SignedDuration::from_hours(5)).to_string();
+        leased(&stores, &other_plan, in_three_hours()).await;
 
         let expected_result = Err(SeriesTaskStepError::LostLease {
             kind: series(),
@@ -315,32 +311,80 @@ mod tests {
             },
         });
 
-        let result = run(&stores, 0).await;
+        let result = run(&stores, &stores.leases, 0).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_return_lost_lease_when_less_than_the_task_timeout_remains() {
+    async fn should_return_lost_lease_when_only_the_task_timeout_remains() {
         let stores = stores();
-        let plan_id = PlanId::at(planned_at()).to_string();
-        planned(&stores, &plan_id, SignedDuration::from_mins(30)).await;
-        let (lease, _) = stores
-            .leases
-            .current(&series())
-            .await
-            .expect("Given a stored lease, the read should always succeed")
-            .expect("Given an acquired lease, the store should always hold it");
+        let expires_at = planned_at() + SignedDuration::from_hours(1);
+        leased(&stores, &PlanId::at(planned_at()).to_string(), expires_at).await;
 
         let expected_result = Err(SeriesTaskStepError::LostLease {
             kind: series(),
             plan_id: PlanId::at(planned_at()),
-            reason: LostLeaseReason::NearExpiry {
-                expires_at: lease.expires_at,
-            },
+            reason: LostLeaseReason::NearExpiry { expires_at },
         });
 
-        let result = run(&stores, 0).await;
+        let result = check_lease(&stores.leases, &spec(0), planned_at()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_accept_the_lease_when_the_task_timeout_and_the_margin_remain() {
+        let stores = stores();
+        let expires_at = planned_at() + SignedDuration::from_mins(61);
+        leased(&stores, &PlanId::at(planned_at()).to_string(), expires_at).await;
+
+        let expected_result = Ok(());
+
+        let result = check_lease(&stores.leases, &spec(0), planned_at()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A lease repository whose reads fail.
+    struct BrokenLeases;
+
+    #[async_trait]
+    impl LeaseRepository for BrokenLeases {
+        async fn acquire(
+            &self,
+            _kind: &JobKind,
+            _plan_id: &str,
+            _expires_at: Timestamp,
+        ) -> Result<LeaseGeneration, LeaseError> {
+            unreachable!("Given a task step, the task never acquires a lease")
+        }
+
+        async fn current(
+            &self,
+            kind: &JobKind,
+        ) -> Result<Option<(Lease, LeaseGeneration)>, LeaseError> {
+            Err(held(kind))
+        }
+    }
+
+    fn held(kind: &JobKind) -> LeaseError {
+        LeaseError::LeaseHeld {
+            kind: kind.clone(),
+            lease: Lease {
+                plan_id: "a plan of another run".to_owned(),
+                expires_at: planned_at(),
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_lease_read_when_the_lease_read_fails() {
+        let stores = stores();
+
+        let expected_result = Err(SeriesTaskStepError::FailedLeaseRead(held(&series())));
+
+        let result = run(&stores, &BrokenLeases, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -349,18 +393,31 @@ mod tests {
     async fn should_return_missing_plan_when_the_store_holds_no_plan() {
         let stores = stores();
         let plan_id = PlanId::at(planned_at());
-        let expires_at = Timestamp::now()
-            .checked_add(SignedDuration::from_hours(3))
-            .expect("Given a lease of hours, the expiry should always be in range");
-        stores
-            .leases
-            .acquire(&series(), &plan_id.to_string(), expires_at)
-            .await
-            .expect("Given a free lease, the acquire should always succeed");
+        leased(&stores, &plan_id.to_string(), in_three_hours()).await;
 
         let expected_result = Err(SeriesTaskStepError::MissingPlan { plan_id });
 
-        let result = run(&stores, 0).await;
+        let result = run(&stores, &stores.leases, 0).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_plan_storage_when_the_plan_is_no_series_plan() {
+        let stores = stores();
+        planned(&stores, &"not a plan").await;
+
+        let expected_result = Err(SeriesTaskStepError::FailedPlanStorage(
+            PlanError::InvalidPlanJson {
+                key: plan_key(&series(), PlanId::at(planned_at()))
+                    .as_path()
+                    .display()
+                    .to_string(),
+                reason: "invalid type: string \"not a plan\", expected struct SeriesPlanFields at line 1 column 12".to_owned(),
+            },
+        ));
+
+        let result = run(&stores, &stores.leases, 0).await;
 
         assert_eq!(result, expected_result);
     }
@@ -368,12 +425,7 @@ mod tests {
     #[tokio::test]
     async fn should_return_invalid_series_task_when_the_plan_has_fewer_tasks() {
         let stores = stores();
-        planned(
-            &stores,
-            &PlanId::at(planned_at()).to_string(),
-            SignedDuration::from_hours(3),
-        )
-        .await;
+        planned(&stores, &empty_plan()).await;
 
         let expected_result = Err(SeriesTaskStepError::InvalidSeriesTask(
             InvalidSeriesTask::InvalidTaskIndex {
@@ -382,7 +434,39 @@ mod tests {
             },
         ));
 
-        let result = run(&stores, 1).await;
+        let result = run(&stores, &stores.leases, 1).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_task_when_the_plan_names_another_dataset() {
+        let stores = stores();
+        let entity = EntityId::new("cik", "0000320193")
+            .expect("Given a valid hardcoded CIK, the creation should always succeed");
+        let unit = UnitManifestRow {
+            dataset: "as_is_facts".to_owned(),
+            ..notes_unit("2024q4", 1)
+        };
+        let plan = SeriesPlan {
+            inputs: vec![InputUnit::from(&unit)],
+            entities: vec![PlannedEntity::from(&entity)],
+            ..empty_plan()
+        };
+        planned(&stores, &plan).await;
+
+        let expected_result = Err(SeriesTaskStepError::FailedTask(StateMachineError::State(
+            StateError::FailedSeriesInputRead(Box::new(FailedSeriesInputRead {
+                state_name: READ_STATE_NAME.to_owned(),
+                unit_key: "2024q4".to_owned(),
+                source: UnitReadError::UnexpectedDataset {
+                    dataset: "as_is_facts".to_owned(),
+                    expected: "candidates, filings, findings, or standardized_facts",
+                },
+            })),
+        )));
+
+        let result = run(&stores, &stores.leases, 0).await;
 
         assert_eq!(result, expected_result);
     }

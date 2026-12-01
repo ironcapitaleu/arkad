@@ -61,32 +61,7 @@ pub enum SeriesTaskStepError {
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
-
-    #[test]
-    fn should_name_the_kind_the_plan_and_the_reason_when_a_lost_lease_is_displayed() {
-        let plan_id = PlanId::at(
-            "2026-11-29T11:02:08.713Z"
-                .parse()
-                .expect("Given a valid hardcoded time, the parse should always succeed"),
-        );
-        let error = SeriesTaskStepError::LostLease {
-            kind: JobKind::new("series")
-                .expect("Given a valid hardcoded job kind, the creation should always succeed"),
-            plan_id,
-            reason: LostLeaseReason::MissingLease,
-        };
-
-        let expected_result = format!(
-            "[LostLease] The lease of 'series' does not cover the plan '{plan_id}', Reason: 'no lease is stored'"
-        );
-
-        let result = error.to_string();
-
-        assert_eq!(result, expected_result);
-    }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]

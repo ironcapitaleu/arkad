@@ -430,8 +430,8 @@ a transform run writes during the series run.
 2. It reads the plan, and takes the entities of its task index.
 3. It runs `run_series_task` of [The Super-State](#the-super-state).
 
-A series task writes no done object. Rule 2 skips the units that an earlier attempt wrote, so a
-retry writes nothing twice.
+A series task writes no done object. Rule 2 of a write ([Rules of a Write](#rules-of-a-write))
+skips the units that an earlier attempt wrote, so a retry writes nothing twice.
 
 ### Mode
 
