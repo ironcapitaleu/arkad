@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use arrow::array::{Array, BooleanArray, RecordBatch, StringArray, UInt8Array};
+use arrow::array::{Array, BooleanArray, RecordBatch, UInt8Array};
 use arrow::compute::filter_record_batch;
 use arrow::error::ArrowError;
 use parquet::arrow::ProjectionMask;
@@ -15,7 +15,7 @@ use parquet::schema::types::SchemaDescriptor;
 use xbrl::core::filing::EntityId;
 
 use super::constants::ENTITY_BUCKET_COLUMN;
-use super::entity_reader::{ENTITY_ID, ENTITY_SCHEME};
+use super::entity_reader::{ENTITY_ID, ENTITY_SCHEME, text_column};
 
 /// The rows of a unit that [`read_rows()`](super::read_rows()) returns.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
@@ -108,8 +108,8 @@ impl RowFilter {
         let ids_by_scheme = Arc::new(ids_by_scheme);
         let mask = ProjectionMask::columns(part, [ENTITY_SCHEME, ENTITY_ID]);
         let predicate = ArrowPredicateFn::new(mask, move |batch: RecordBatch| {
-            let schemes = text_column(&batch, ENTITY_SCHEME)?;
-            let ids = text_column(&batch, ENTITY_ID)?;
+            let schemes = text_column(&batch, ENTITY_SCHEME).map_err(ArrowError::SchemaError)?;
+            let ids = text_column(&batch, ENTITY_ID).map_err(ArrowError::SchemaError)?;
             Ok((0..batch.num_rows())
                 .map(|row| {
                     Some(
@@ -146,14 +146,6 @@ impl RowFilter {
     }
 }
 
-/// Returns the text column of the batch, or an error if the batch has none of that name.
-fn text_column<'b>(batch: &'b RecordBatch, column: &str) -> Result<&'b StringArray, ArrowError> {
-    batch
-        .column_by_name(column)
-        .and_then(|array| array.as_any().downcast_ref::<StringArray>())
-        .ok_or_else(|| ArrowError::SchemaError(format!("the part has no text column {column}")))
-}
-
 fn not_uint8() -> String {
     format!("the part has no uint8 column {ENTITY_BUCKET_COLUMN}")
 }
@@ -185,7 +177,7 @@ mod tests {
         let mut ids = Vec::new();
         for batch in reader {
             let batch = batch.map_err(|error| error.to_string())?;
-            let column = text_column(&batch, ENTITY_ID).map_err(|error| error.to_string())?;
+            let column = text_column(&batch, ENTITY_ID)?;
             ids.extend(column.iter().flatten().map(str::to_owned));
         }
         Ok(ids)
@@ -224,9 +216,11 @@ mod tests {
             .expect("Given a part that the fixture wrote, the reader should always build");
         let filter = RowFilter::EntityBuckets(BTreeSet::from([5]));
 
-        let expected_result = true;
+        let expected_result = None;
 
-        let result = filter.entity_predicate(builder.parquet_schema()).is_none();
+        let result = filter
+            .entity_predicate(builder.parquet_schema())
+            .map(|_| ());
 
         assert_eq!(result, expected_result);
     }

@@ -274,7 +274,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
   `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
   step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
-  Notes. It copies `accepted` from the Notes `filings` row to the kept filing and its candidates.
+  Notes. It copies `accepted` from the Notes `filings` row to a kept instance filing and its
+  candidates. The caller passes only current units.
 
 ## Byte Form of `content_digest`
 

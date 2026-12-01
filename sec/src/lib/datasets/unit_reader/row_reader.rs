@@ -20,9 +20,11 @@ use crate::datasets::{ArrowRow, UnitManifestRow, UnitReadError};
 /// Returns the rows of the unit that the filter keeps, as rows of type `R`.
 ///
 /// Reads each part of `unit.files` whole through [`ReadRepository`], in the order of the list, and
-/// checks its size and CRC32C against the entry of the list. It skips the row groups that the filter excludes by their statistics, and decodes the other row
-/// groups with the `schema_version` of the unit. So a unit of an older schema version reads into
-/// the current row type.
+/// checks its size and CRC32C against the entry of the list. It skips the row groups that the
+/// filter excludes by their statistics. For [`RowFilter::Entities`], it decodes the entity columns
+/// first, and the other columns only for the rows that the filter keeps. It decodes with the
+/// `schema_version` of the unit, so a unit of an older schema version reads into the current row
+/// type.
 ///
 /// # Errors
 ///
@@ -32,7 +34,7 @@ use crate::datasets::{ArrowRow, UnitManifestRow, UnitReadError};
 /// - [`UnitReadError::MissingPartFile`] if a part of the unit is not in the store.
 /// - [`UnitReadError::InvalidPartChecksum`] if the size or the CRC32C of a part differs from the
 ///   entry of the unit.
-/// - [`UnitReadError::FailedPartDecoding`] if a part is not Parquet, or lacks the column of the
+/// - [`UnitReadError::FailedPartDecoding`] if a part is not Parquet, or lacks a column of the
 ///   filter.
 /// - [`UnitReadError::FailedPartRowConversion`] if the batches of a part do not turn into rows.
 ///
@@ -196,12 +198,13 @@ mod tests {
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
 
     use super::*;
+    use crate::datasets::fixtures::{entity, finding_row};
     use crate::datasets::implementations::UnitFile;
     use crate::datasets::unit_reader::fixtures::{
         FakeRow, FakeRowV1, cik, notes_unit, part_without_buckets, store, unit_with_part,
         write_units,
     };
-    use crate::datasets::{SourceKind, current_units};
+    use crate::datasets::{FindingKind, FindingRow, FindingStep, SourceKind, current_units};
 
     const FILING_A: &str = "0000320193-24-000006";
     const FILING_B: &str = "0000320193-24-000007";
@@ -250,12 +253,41 @@ mod tests {
         .await;
         let filter = RowFilter::Entities(BTreeSet::from([cik("0000000001")]));
 
-        let expected_result = true;
+        let expected_result = Err(UnitReadError::FailedPartDecoding {
+            path: unit.files[0].path.clone(),
+            reason: "External: Schema error: no text column 'entity_scheme'".to_owned(),
+        });
 
-        let result = matches!(
-            read(&store, &unit, &filter).await,
-            Err(UnitReadError::FailedPartDecoding { .. })
-        );
+        let result = read(&store, &unit, &filter).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_only_the_rows_of_the_entity_when_the_filter_names_one_entity() {
+        let (_directory, store) = store();
+        let kept = finding_row(FindingKind::Gap, FindingStep::Filing);
+        let other = FindingRow {
+            entity: cik("0000000002"),
+            ..finding_row(FindingKind::Gap, FindingStep::Filing)
+        };
+        let unit = UnitManifestRow {
+            dataset: FindingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 1)
+        };
+        let unit = unit_with_part(&store, unit, vec![other, kept]).await;
+        let filter = RowFilter::Entities(BTreeSet::from([entity()]));
+
+        let expected_result = Ok(vec![finding_row(FindingKind::Gap, FindingStep::Filing)]);
+
+        let result = read_files::<FindingRow, _>(
+            &store,
+            &unit.dataset,
+            unit.schema_version,
+            &unit.files,
+            &filter,
+        )
+        .await;
 
         assert_eq!(result, expected_result);
     }
