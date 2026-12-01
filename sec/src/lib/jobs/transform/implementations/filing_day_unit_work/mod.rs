@@ -29,7 +29,8 @@ use crate::datasets::{
     write_task_manifest,
 };
 use crate::jobs::transform::{
-    FilingDayStores, PlannedUnit, UnitOutcome, UnitWork, read_filing_day_inputs, write_filing_day,
+    FilingDayStores, PlannedUnit, RejectionHook, UnitOutcome, UnitWork, read_filing_day_inputs,
+    write_filing_day,
 };
 use crate::shared::filing_context::FilingContext;
 use crate::shared::raw_document::RawDocument;
@@ -59,6 +60,8 @@ pub struct FilingDayUnitWork<'s, D, I, S, W> {
     pub attempt: TaskAttempt,
     /// The number of filing workers.
     pub workers: NonZeroUsize,
+    /// Receives each filing that the filing machine rejects.
+    pub on_rejected: RejectionHook<'s>,
 }
 
 #[async_trait]
@@ -87,7 +90,7 @@ where
     /// - [`FilingDayUnitError::UnexpectedInputChange`] if the second read finds other inputs than
     ///   the first. A later run writes the day again.
     /// - [`FilingDayUnitError::FailedUnitWrite`] if the writer does not start or finish the units,
-    ///   or does not write the list file.
+    ///   or does not write the list file. The finish fails if too many filings are rejected.
     async fn write_unit(&self, unit: &PlannedUnit) -> Result<UnitOutcome, FilingDayUnitError> {
         let date: Date = unit.unit_key.parse().map_err(|error: jiff::Error| {
             FilingDayUnitError::InvalidUnitKey {
@@ -123,6 +126,7 @@ where
             self.context,
             self.workers,
             &mut writer,
+            |rejected| self.on_rejected.report(&unit.unit_key, rejected),
         )
         .await
         .map_err(FilingDayUnitError::FailedPipeline)?;
@@ -186,8 +190,8 @@ fn check_inputs(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
 
     use pretty_assertions::assert_eq;
     use storage::ReadError;
@@ -199,7 +203,9 @@ mod tests {
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
+    use crate::datasets::UnitWriteError;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
+    use crate::implementations::filing_machine::RejectedFiling;
     use crate::shared::filing_documents_ref::instance_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
@@ -208,6 +214,9 @@ mod tests {
 
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
+
+    /// A hook that ignores each rejected filing.
+    const fn ignore_rejected(_unit_key: &str, _rejected: &RejectedFiling) {}
 
     struct Roots {
         raw: TempDir,
@@ -265,6 +274,7 @@ mod tests {
                 is_bucket_split: false,
             },
             workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
         }
     }
 
@@ -438,6 +448,7 @@ mod tests {
                 is_bucket_split: false,
             },
             workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
         };
         let unit = unit(&DAY.to_string());
 
@@ -466,6 +477,7 @@ mod tests {
                 is_bucket_split: false,
             },
             workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
         };
         work.write_unit(&unit(&DAY.to_string()))
             .await
@@ -569,6 +581,56 @@ mod tests {
         let expected_result = Ok(());
 
         let result = check_inputs(&before, &before.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_report_each_rejected_filing_with_the_unit_key_when_the_unit_fails() {
+        let roots = empty_roots();
+        store_day(roots.raw.path(), 2, b"<xbrl>").await;
+        let reports = Mutex::new(Vec::new());
+        let record = |unit_key: &str, rejected: &RejectedFiling| {
+            reports
+                .lock()
+                .expect("Given no panic while the lock is held, the lock should never poison")
+                .push((unit_key.to_owned(), rejected.filing.clone()));
+        };
+        let work = FilingDayUnitWork {
+            stores: day_stores(roots.raw.path()),
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+            on_rejected: RejectionHook(&record),
+        };
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = (
+            Err(FilingDayUnitError::FailedUnitWrite(
+                UnitWriteError::TooManyRejectedFilings {
+                    rejected: 2,
+                    selected: 2,
+                },
+            )),
+            vec![
+                ("2026-10-29".to_owned(), "0001628280-26-068300".to_owned()),
+                ("2026-10-29".to_owned(), "0001628280-26-068301".to_owned()),
+            ],
+        );
+
+        let outcome = work.write_unit(&unit).await;
+        let mut calls = reports
+            .into_inner()
+            .expect("Given no panic while the lock is held, the lock should never poison");
+        // The workers send the filings in any order.
+        calls.sort();
+        let result = (outcome, calls);
 
         assert_eq!(result, expected_result);
     }
