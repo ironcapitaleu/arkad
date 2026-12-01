@@ -72,8 +72,8 @@ fn compare_entity(
     computed_at: Timestamp,
     run: RunColumns,
 ) -> Result<EntityRows, StateError> {
-    // `compare_series` sets the change, `computed_at`, and the run columns of each row it writes,
-    // and the step of a finding. So a new row takes them from the run as placeholders.
+    // `compare_series` sets the change, `computed_at`, the run columns, and the step of each row it
+    // writes. So these values on a new row are placeholders.
     let new_facts = entity
         .outcome
         .series
@@ -126,7 +126,6 @@ where
     ///
     /// Returns [`StateError::FailedSeriesCompare`] if `compare_series` rejects the rows of an
     /// entity: two new rows share a key, or a current row is later than the run.
-    ///
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let plan = self.input.task.plan();
         let (mode, computed_at, run) = (plan.mode, plan.computed_at, self.context.run);
@@ -382,6 +381,17 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_write_the_fact_as_new_in_a_base_when_the_runtime_has_many_threads() {
+        let entity = entity(vec![fact("1")]);
+
+        let expected_result = vec![fact_row("1", FactChange::New, COMPUTED_AT)];
+
+        let result = compared_facts(SeriesMode::Base, entity).await;
+
+        assert_eq!(result, expected_result);
+    }
+
     #[tokio::test]
     async fn should_write_no_fact_in_a_delta_when_the_current_row_has_the_same_value() {
         let entity = StandardizedEntity {
@@ -447,7 +457,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_no_resolved_finding_in_a_base_when_a_current_finding_is_absent() {
+    async fn should_write_no_resolved_finding_in_a_base_when_the_run_drops_a_current_finding() {
         let current = conflict(FindingStep::Series {
             change: FindingChange::New,
             computed_at: time(EARLIER),
