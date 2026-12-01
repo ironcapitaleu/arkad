@@ -100,7 +100,7 @@
             }
           },
           "400": {
-            "description": "The body or the name is invalid",
+            "description": "The content type, the body, or the name is invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1343,7 +1343,7 @@
         "properties": {
           "parameter": {
             "type": "string",
-            "description": "The name of the parameter, or `body` for a body that is not the expected JSON.",
+            "description": "The name of the parameter, `body` for a body that is not the expected JSON, or\n`Content-Type` for a request without a JSON content type.",
             "example": "name"
           },
           "reason": {

@@ -245,7 +245,8 @@ async fn should_write_created_at_in_whole_seconds_when_a_login_token_creates_a_k
 }
 
 #[tokio::test]
-async fn should_name_the_content_type_as_the_invalid_parameter_when_the_body_has_no_json_type() {
+async fn should_name_the_content_type_as_the_invalid_parameter_when_the_request_has_no_json_content_type()
+ {
     let repository = Arc::new(FakeApiKeyRepository::default());
     let request = Request::post(API_KEYS_PATH)
         .header(AUTHORIZATION, "Bearer valid-token")
@@ -261,6 +262,24 @@ async fn should_name_the_content_type_as_the_invalid_parameter_when_the_body_has
     let status = response.status();
     let problem = body_json(response).await;
     let result = (status, problem["errors"][0]["parameter"].clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_say_the_body_cannot_be_read_when_the_body_exceeds_the_size_limit() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let body = format!(r#"{{ "name": "{}" }}"#, "a".repeat(3 * 1024 * 1024));
+
+    let expected_result = (
+        StatusCode::BAD_REQUEST,
+        json!("cannot be read in full, or is larger than 2 MB"),
+    );
+
+    let response = post_api_key(state(&repository), "Bearer valid-token", &body).await;
+    let status = response.status();
+    let problem = body_json(response).await;
+    let result = (status, problem["errors"][0]["reason"].clone());
 
     assert_eq!(result, expected_result);
 }
