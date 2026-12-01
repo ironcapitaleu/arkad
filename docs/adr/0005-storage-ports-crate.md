@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). |
+| Status | Accepted by the project lead on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). Amendment 1: Proposed. The project lead confirms |
 | Date | 2026-08-08 |
 | Deciders | The project lead |
 | Ticket | [STA-130](https://linear.app/state-machine/issue/STA-130) made the decision. [STA-512](https://linear.app/state-machine/issue/STA-512) records it. |
@@ -38,6 +38,43 @@ Terms:
    `storage`. `storage` never depends on `storage-postgres`.
 3. **Only a composition root names `storage-postgres`.** Library code, such as `sec`, takes a type
    that implements a `storage` port.
+
+## Amendment 1: The Adapter of a Port Outside `storage`
+
+Date: 2026-12-01. Status: Proposed. The project lead confirms. Ticket:
+[STA-565](https://linear.app/state-machine/issue/STA-565), accessed 2026-12-01.
+
+**Reason.** STA-653 moves the access ports `ApiKeyRepository`, `QuotaStore`, and
+`AccountPlanRepository` from `storage` to `api`, because only `api` uses them. Their Postgres
+adapters hold their own SQL and live in `api`, next to the ports. Such an adapter needs the client
+of `storage-postgres`. So the library of `api` names `storage-postgres`, which Decision 3 forbids.
+
+**Options.**
+
+| Option | The library of the port's crate compiles the driver | New crates |
+| ------ | ---------------------------------------------------- | ---------- |
+| **A (chosen):** the adapter module of the port's crate names `storage-postgres` | Yes | None |
+| B: one adapter crate per port crate, such as `api-postgres` | No | One per crate with Postgres adapters |
+| C: the adapters stay in `storage-postgres` | No | None |
+
+- A puts the adapter next to its port and its contract checks, as `sec` does with
+  `FilesystemRepository`. `api` runs the adapters in its binary anyway, so its build pays for the
+  driver either way.
+- B keeps Decision 3 as written, but splits each domain over two crates.
+- C needs `storage-postgres` to depend on `api` for the ports, so it brings back the access domain
+  that STA-653 moves out of `storage`.
+
+**Decision.** Decision 3 changes to this:
+
+3. **Only a composition root and the adapter modules of a crate name `storage-postgres`.** An
+   adapter module implements a port that its own crate defines. Every other module of the crate
+   takes a type that implements the port, and never a type of `storage-postgres`.
+
+**Consequences.**
+
+- The library of `api` compiles the Postgres driver. A build of `sec` still compiles no driver.
+- A review checks that only the adapter modules and `main` name `storage-postgres`.
+- The tests of every other module of `api` keep using the fakes of the ports.
 
 ## Options Considered
 
