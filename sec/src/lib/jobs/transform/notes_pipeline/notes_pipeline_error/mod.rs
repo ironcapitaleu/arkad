@@ -6,7 +6,6 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::error::StateMachine as StateMachineError;
 use crate::shared::notes_archive::NotesTable;
 use crate::shared::notes_reader::NotesReaderError;
 
@@ -25,18 +24,6 @@ pub enum NotesPipelineError {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
-
-    /// The filing machine rejected a filing, so the unit fails.
-    #[error(
-        "[RejectedFiling] The filing machine rejected the filing '{filing}', Caused by: {source}"
-    )]
-    RejectedFiling {
-        /// The accession number of the filing.
-        filing: String,
-        /// The error of the state or the transition that failed.
-        #[source]
-        source: StateMachineError,
-    },
 
     /// A row of `num.tsv` or `txt.tsv` has a smaller `adsh` than the row before it, so the reader
     /// sent the writer the restart message. The unit needs the bucket split.

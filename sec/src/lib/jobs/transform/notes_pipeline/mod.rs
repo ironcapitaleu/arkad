@@ -18,6 +18,7 @@ use tokio::sync::mpsc::{self, Sender};
 
 use crate::datasets::implementations::TableRows;
 use crate::datasets::{SourceRows, TransformUnitWriter};
+use crate::implementations::filing_machine::{FilingOutcome, RejectedFiling};
 use crate::jobs::transform::filing_workers::{
     WriteFailure, WriterMessage, join_threads, spawn_workers, write_outcomes,
 };
@@ -42,7 +43,8 @@ pub use notes_pipeline_error::NotesPipelineError;
 /// 2. `workers` filing workers each take one filing at a time, run
 ///    [`run_filing`](crate::implementations::filing_machine::run_filing) on it, and send the
 ///    outcome to the writer, on a channel of 2 × `workers`.
-/// 3. The writer, on the calling task, pushes the rows of each filing to `writer`.
+/// 3. The writer, on the calling task, pushes the rows of each written filing to `writer`. It
+///    counts each rejected filing in `writer`, and calls `on_rejected` with it.
 ///
 /// The reader thread returns the [`StreamEnd`]. Once the channel to the writer closes, the function
 /// joins the reader thread and adds the drop counts of [`StreamEnd::Finished`] to `writer`. If the
@@ -53,7 +55,6 @@ pub use notes_pipeline_error::NotesPipelineError;
 /// Returns:
 /// - [`NotesPipelineError::FailedNotesRead`] if the reader fails to read the Notes file.
 /// - [`NotesPipelineError::FailedUnitWrite`] if `writer` does not take the rows of a filing.
-/// - [`NotesPipelineError::RejectedFiling`] if the filing machine rejects a filing.
 /// - [`NotesPipelineError::UnexpectedRowOrder`] if the reader stops at a row out of order.
 ///
 /// If more than one error occurs, the function returns the first one the writer receives. After
@@ -70,6 +71,7 @@ pub async fn write_notes_filings<S>(
     context: FilingContext,
     workers: NonZeroUsize,
     writer: &mut TransformUnitWriter<'_, S>,
+    mut on_rejected: impl FnMut(&RejectedFiling),
 ) -> Result<SourceRows, NotesPipelineError>
 where
     S: WriteRepository<Record = Blob>
@@ -90,16 +92,16 @@ where
         |filing: SplitFiling| FilingInput::Notes(filing.input),
     );
     drop(writer_sender);
-    let failure = write_outcomes(&mut writer_receiver, writer, |_| {})
-        .await
-        .map(|failure| match failure {
-            WriteFailure::FailedUnitWrite(error) => NotesPipelineError::FailedUnitWrite(error),
-            WriteFailure::RejectedFiling { filing, error } => NotesPipelineError::RejectedFiling {
-                filing,
-                source: error,
-            },
-            WriteFailure::Restart(row) => unexpected_row_order(row),
-        });
+    let failure = write_outcomes(&mut writer_receiver, writer, |outcome| {
+        if let FilingOutcome::Rejected(rejected) = outcome {
+            on_rejected(rejected);
+        }
+    })
+    .await
+    .map(|failure| match failure {
+        WriteFailure::FailedUnitWrite(error) => NotesPipelineError::FailedUnitWrite(error),
+        WriteFailure::Restart(row) => unexpected_row_order(row),
+    });
     drop(writer_receiver);
     let end = join_threads(filing_workers, reader).await;
     if let Some(error) = failure {
@@ -174,8 +176,6 @@ fn unexpected_row_order(row: OutOfOrderRow) -> NotesPipelineError {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::filesystem::IngestionMode;
@@ -186,7 +186,9 @@ mod tests {
 
     use super::*;
     use crate::datasets::implementations::{DroppedRows, NotesSplit, UnitInput, UnitKind};
-    use crate::datasets::{SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, WrittenUnit};
+    use crate::datasets::{
+        SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, UnitWriteError, WrittenUnit,
+    };
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_notes_archive::{
         NUM_HEADER, NotesZipBuilder, SUB_HEADER, SampleMember, fixture_filing_members, sample_tsv,
@@ -241,6 +243,22 @@ mod tests {
     async fn run(
         archive: NotesArchive,
     ) -> (Result<SourceRows, NotesPipelineError>, Vec<WrittenUnit>) {
+        let (result, finished, _) = run_to_finish(archive).await;
+        let units = finished.map(|finished| {
+            finished.expect("Given a store in a temp directory, the finish should always succeed")
+        });
+        (result, units.unwrap_or_default())
+    }
+
+    /// Runs the pipeline on `archive` into a new store, and returns the result of the pipeline,
+    /// the result of the finish of the writer if the pipeline succeeds, and the rejected filings.
+    async fn run_to_finish(
+        archive: NotesArchive,
+    ) -> (
+        Result<SourceRows, NotesPipelineError>,
+        Option<Result<Vec<WrittenUnit>, UnitWriteError>>,
+        Vec<String>,
+    ) {
         let root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let store = WriteOnceFilesystemRepository::new(root.path());
@@ -250,27 +268,50 @@ mod tests {
         else {
             panic!("Given an empty store, the writer should not skip");
         };
+        let mut rejected_filings = Vec::new();
         let result = write_notes_filings(
             archive,
             notes_source(),
             us_gaap_context(),
             WORKERS,
             &mut writer,
+            |rejected| rejected_filings.push(rejected.filing.clone()),
         )
         .await;
-        if result.is_err() {
-            return (result, Vec::new());
+        let Ok(source_rows) = &result else {
+            return (result, None, rejected_filings);
+        };
+        let finished = writer.finish(source_rows.clone()).await;
+        (result, Some(finished), rejected_filings)
+    }
+
+    /// The fixture filing `count` times, as [`filings_of`] gives it, with the first `rejected`
+    /// copies broken so that the filing machine rejects them.
+    fn filings_with_rejected(count: usize, rejected: usize) -> NotesArchive {
+        let mut members = copies_of(fixture_filing_members(), count);
+        let sub = members
+            .iter_mut()
+            .find(|member| member.name == "sub.tsv")
+            .expect("Given the fixture, it should always hold sub.tsv");
+        let table = String::from_utf8(sub.content.clone())
+            .expect("Given the fixture, sub.tsv should always be UTF-8");
+        let mut lines: Vec<String> = table.lines().map(str::to_owned).collect();
+        // The first line is the header, so the copies start at the second line.
+        for line in lines.iter_mut().skip(1).take(rejected) {
+            *line = line.replace("\t2082247\t", "\tabc\t");
         }
-        let units = writer
-            .finish(SourceRows::default())
-            .await
-            .expect("Given a store in a temp directory, the finish should always succeed");
-        (result, units)
+        sub.content = format!("{}\n", lines.join("\n")).into_bytes();
+        open(members)
     }
 
     /// The filing of `members` `count` times, each copy under its own `adsh`, in the order of
     /// `adsh`.
-    fn filings_of(mut members: Vec<SampleMember>, count: usize) -> NotesArchive {
+    fn filings_of(members: Vec<SampleMember>, count: usize) -> NotesArchive {
+        open(copies_of(members, count))
+    }
+
+    /// The members of [`filings_of`], before the archive opens.
+    fn copies_of(mut members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
         for member in &mut members {
             if !["sub.tsv", "num.tsv", "txt.tsv"].contains(&member.name.as_str()) {
                 continue;
@@ -290,7 +331,7 @@ mod tests {
                 .collect();
             member.content = format!("{header}\n{copies}").into_bytes();
         }
-        open(members)
+        members
     }
 
     #[tokio::test]
@@ -330,33 +371,6 @@ mod tests {
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_return_after_the_first_rejected_filing_when_more_filings_wait_in_the_channels()
-    {
-        let mut members = fixture_filing_members();
-        let sub = members
-            .iter_mut()
-            .find(|member| member.name == "sub.tsv")
-            .expect("Given the fixture, it should always hold sub.tsv");
-        sub.content = String::from_utf8(sub.content.clone())
-            .expect("Given the fixture, sub.tsv should always be UTF-8")
-            .replace("\t2082247\t", "\tabc\t")
-            .into_bytes();
-        // More filings than the channels and the threads hold, so the reader sends after the writer
-        // is gone.
-        let archive = filings_of(members, 20);
-
-        let expected_result = true;
-
-        // Compares only the variant: the test checks that the function returns at all.
-        let (result, _) = tokio::time::timeout(Duration::from_secs(60), run(archive))
-            .await
-            .expect("Given joins off the executor, the pipeline should return within a minute");
-        let result = matches!(result, Err(NotesPipelineError::RejectedFiling { .. }));
 
         assert_eq!(result, expected_result);
     }
@@ -430,26 +444,76 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_rejected_filing_when_the_filing_machine_rejects_it() {
-        let archive = fixture_with(
-            "sub.tsv",
-            sample_tsv(
-                SUB_HEADER,
-                &[&[
-                    ("adsh", "0001628280-26-068246"),
-                    ("form", "10-Q"),
-                    ("cik", "abc"),
-                ]],
-            ),
-        );
+    async fn should_write_the_unit_when_one_of_20_filings_is_rejected() {
+        let archive = filings_with_rejected(20, 1);
 
-        let expected_result = Some("0001628280-26-068246".to_owned());
+        let expected_result = vec![11_647, 19, 1672, 0];
 
-        let (result, _) = run(archive).await;
-        let result = match result {
-            Err(NotesPipelineError::RejectedFiling { filing, .. }) => Some(filing),
-            _ => None,
-        };
+        let (_, finished, _) = run_to_finish(archive).await;
+        let result: Vec<u64> = finished
+            .expect("Given 20 filings with one rejected, the pipeline should always succeed")
+            .expect("Given one rejected filing of 20, the finish should always succeed")
+            .into_iter()
+            .map(|unit| unit.row.row_count)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_hold_the_row_count_check_when_a_filing_is_rejected() {
+        let archive = filings_with_rejected(20, 1);
+
+        // The source rows, and the written plus the dropped rows, of `as_is_facts` and `filings`.
+        let expected_result = vec![(13_560, 13_560), (20, 20)];
+
+        let (_, finished, _) = run_to_finish(archive).await;
+        let result: Vec<(u64, u64)> = finished
+            .expect("Given 20 filings with one rejected, the pipeline should always succeed")
+            .expect("Given one rejected filing of 20, the finish should always succeed")
+            .into_iter()
+            .take(2)
+            .map(|unit| {
+                let source: u64 = unit.row.source_rows.iter().map(|table| table.rows).sum();
+                let dropped: u64 = unit.row.dropped_rows.iter().map(|drop| drop.rows).sum();
+                (source, unit.row.row_count + dropped)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_the_unit_when_6_of_100_filings_are_rejected() {
+        let archive = filings_with_rejected(100, 6);
+
+        let expected_result = Some(Err(UnitWriteError::TooManyRejectedFilings {
+            rejected: 6,
+            selected: 100,
+        }));
+
+        let (_, finished, _) = run_to_finish(archive).await;
+        let result = finished.map(|finished| finished.map(|_| ()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_report_each_rejected_filing_once_when_the_unit_fails() {
+        let archive = filings_with_rejected(100, 6);
+
+        let expected_result = vec![
+            "0001628280-26-068300".to_owned(),
+            "0001628280-26-068301".to_owned(),
+            "0001628280-26-068302".to_owned(),
+            "0001628280-26-068303".to_owned(),
+            "0001628280-26-068304".to_owned(),
+            "0001628280-26-068305".to_owned(),
+        ];
+
+        let (_, _, mut result) = run_to_finish(archive).await;
+        // The workers send the filings in any order.
+        result.sort();
 
         assert_eq!(result, expected_result);
     }

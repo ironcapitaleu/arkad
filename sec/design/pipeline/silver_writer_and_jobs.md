@@ -247,8 +247,9 @@ of one task.
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
-`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
-the end. `candidates` and `findings` get neither count.
+`SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
+fails the unit if too many filings are rejected. The caller gives the `source_rows` of
+`as_is_facts` and `filings` at the end. `candidates` and `findings` get neither count.
 
 ### The Silver Reader
 
@@ -698,8 +699,8 @@ the writer in this order:
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an
 error, the writer stops at the first error it receives, drops its channel, and joins every thread
-before it returns. Until rejected filings have their own handling, the writer fails the unit on the
-first rejected filing.
+before it returns. A rejected filing is no error of the loop: the writer counts it, and goes on
+([`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings").
 
 `sec::jobs::transform::write_filing_day` runs the same threads for a `filing_day` unit, with the
 filing workers and the writer loop of the Notes unit:
@@ -707,9 +708,9 @@ filing workers and the writer loop of the Notes unit:
 - The one reader is `read_filing_day`. It is async, and blocks its thread on each send. So it runs
   with `block_on` on a thread of its own, with a current-thread runtime for its reads. Each channel
   message is an `InstanceFilingInput`.
-- The writer counts `source_rows` itself: the fact elements of each written instance as
-  `instance_facts` for `as_is_facts`, and one row per written instance as `instances` for
-  `filings`. The reader drops no row before a parse, so the unit gets no reader drops.
+- The writer counts `source_rows` itself: the fact elements of each instance as `instance_facts`
+  for `as_is_facts`, and one row per instance as `instances` for `filings`. A rejected instance
+  counts too, so its drops balance the count. The reader drops no row before a parse, so the unit gets no reader drops.
 - The function returns the `FilingDayEnd` of the reader, so the caller can compare its inputs with
   the inputs it started the writer with.
 - `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of

@@ -20,6 +20,7 @@
 //! - [`transform_plan`]: The [`TransformPlan`] and its [`PlannedUnit`].
 //! - [`raw_document_ref`]: The [`RawDocumentRef`] and its unit key.
 //! - [`raw_document_source_error`]: The [`RawDocumentSourceError`] of a source.
+//! - [`rejection_hook`]: The [`RejectionHook`], which receives each rejected filing of a unit.
 
 pub mod filing_day_pipeline;
 mod filing_workers;
@@ -28,6 +29,7 @@ pub mod notes_pipeline;
 pub mod plan_step;
 pub mod raw_document_ref;
 pub mod raw_document_source_error;
+pub mod rejection_hook;
 pub mod task_runner;
 pub mod traits;
 pub mod transform_plan;
@@ -42,6 +44,7 @@ pub use notes_pipeline::{NotesPipelineError, write_notes_filings};
 pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
 pub use raw_document_source_error::RawDocumentSourceError;
+pub use rejection_hook::RejectionHook;
 pub use task_runner::{LostLeaseReason, TaskError, TaskOutcome, TaskSpec, run_task};
 pub use traits::{RawDocumentSource, Taken, UnitOutcome, UnitWork};
 pub use transform_plan::{PlannedUnit, TransformPlan};
