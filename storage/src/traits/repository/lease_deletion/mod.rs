@@ -25,9 +25,6 @@ use crate::error::LeaseError;
 use crate::shared::{JobKind, LeaseGeneration};
 
 /// Deletes the lease of a job kind, if the lease still has the generation of the caller.
-///
-/// It is separate from [`LeaseRepository`](crate::LeaseRepository), so a caller that only takes
-/// and reads leases has no delete in scope.
 #[async_trait]
 pub trait LeaseDeletion: Send + Sync {
     /// Deletes the lease of the job kind if its generation is `generation`.

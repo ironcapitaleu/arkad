@@ -96,8 +96,8 @@ flowchart TB
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
-Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes (`AGENTS.md`,
-"Open-Closed Principle"):
+Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No existing trait changes
+(`AGENTS.md`, "Open-Closed Principle"):
 
 - **Writes go through `WriteRepository::persist`.** Each write-once repository writes each blob once.
   If the blob exists, `persist` returns `WriteError::ConflictingWrite` and changes nothing. The

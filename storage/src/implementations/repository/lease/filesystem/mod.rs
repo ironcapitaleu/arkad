@@ -205,7 +205,8 @@ impl LeaseRepository for FilesystemLeaseRepository {
     /// - [`LeaseError::LeaseHeld`] if the lease of the job kind has not expired.
     /// - [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does not
     ///   exist or is not a directory, the current lease file holds no valid lease, or the
-    ///   filesystem cannot read, create, write, sync, or link a file.
+    ///   filesystem cannot check for the deleted marker, or read, create, write, sync, or link a
+    ///   file.
     /// - [`LeaseError::Backend`] that holds a [`BackendError::FailedOperation`] with a reason if
     ///   the current generation is `u64::MAX`.
     async fn acquire(
@@ -254,7 +255,7 @@ impl LeaseRepository for FilesystemLeaseRepository {
     ///
     /// Returns [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does
     /// not exist or is not a directory, the lease file holds no valid lease, or the filesystem
-    /// cannot list the directory or read the file.
+    /// cannot list the directory, check for the deleted marker, or read the file.
     async fn current(
         &self,
         kind: &JobKind,
@@ -275,7 +276,8 @@ impl LeaseDeletion for FilesystemLeaseRepository {
     /// - [`LeaseError::StaleLeaseGeneration`] if a lease of another generation holds the job kind.
     /// - [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does not
     ///   exist or is not a directory, the lease file holds no valid lease, or the filesystem
-    ///   cannot list the directory, read a file, or create or sync the marker.
+    ///   cannot list the directory, check for the deleted marker, read a file, or create or sync
+    ///   the marker.
     async fn delete(&self, kind: &JobKind, generation: LeaseGeneration) -> Result<(), LeaseError> {
         match self.read_latest(kind).await.map_err(backend_error)? {
             None | Some((_, None)) => Ok(()),
@@ -301,7 +303,8 @@ fn deleted_marker(directory: &Path, generation: LeaseGeneration) -> PathBuf {
 /// Returns the highest generation among the file names of the directory, or `None` if the
 /// directory does not exist or holds no generation.
 ///
-/// A generation is a name of ASCII digits only, so the walk skips a hidden temporary file.
+/// A generation is a name of ASCII digits only, so the walk skips a hidden temporary file and a
+/// deleted marker.
 async fn latest_generation(
     directory: &Path,
 ) -> Result<Option<LeaseGeneration>, FailedFilesystemOperation> {
@@ -575,6 +578,43 @@ mod tests {
         });
 
         let result = repository.delete(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_lease_generation_when_the_generation_is_after_the_latest() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(2);
+
+        let expected_result = Err(LeaseError::StaleLeaseGeneration {
+            kind: transform_notes(),
+            generation: LeaseGeneration(2),
+        });
+
+        let result = repository.delete(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_the_deleted_marker_exists() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(1);
+        repository
+            .write_deleted_marker(&kind, generation)
+            .await
+            .expect("Given the directory of a taken lease, the first marker write should succeed");
+
+        let expected_result = Ok(());
+
+        let result = repository.write_deleted_marker(&kind, generation).await;
 
         assert_eq!(result, expected_result);
     }
