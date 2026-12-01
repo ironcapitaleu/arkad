@@ -120,7 +120,7 @@ mod tests {
     /// A lease repository that stores a plan at the plan ID of the first `remaining`
     /// acquires, as another plan step that read the clock in the same millisecond does. With
     /// `breaks_plans`, each acquire puts a file where the folder of the plans goes, so the
-    /// listing of the plans after the lease fails.
+    /// write of the plan after the lease fails.
     struct StaleAcquires {
         control: WriteOnceFilesystemRepository,
         control_root: PathBuf,
@@ -326,6 +326,23 @@ mod tests {
         let expected_result = 1;
 
         let result = stores.leases.acquires.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_after_lease_when_the_plan_write_fails() {
+        let stores = stores(0, false, true);
+
+        let expected_result = Some(LeaseGeneration(1));
+
+        let result = match plan(&stores).await {
+            Err(PlanFailure::FailedPlanStep(error)) => match *error {
+                SeriesPlanStepError::FailedAfterLease(failed) => Some(failed.generation),
+                _ => None,
+            },
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }
