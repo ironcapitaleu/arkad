@@ -107,8 +107,8 @@ where
         }
     }
 
-    /// Writes the rows of one dataset, one entity per group, and returns the row count of the
-    /// unit with the written unit, or with `None` if an earlier attempt wrote the unit.
+    /// Writes the rows of one dataset, one entity per group. Returns the row count of the unit, and
+    /// the written unit or `None` if an earlier attempt wrote the unit.
     async fn write_unit<R>(
         &self,
         groups: Vec<Vec<R>>,
@@ -495,9 +495,9 @@ mod tests {
             facts: vec![fact_row("1")],
             findings: Vec::new(),
         }];
-        let mut first = state(store.clone(), entities.clone(), 0);
+        let mut first = state(store.clone(), entities, 0);
         written(&mut first).await;
-        let mut second = state(store, entities, 1);
+        let mut second = state(store, Vec::new(), 1);
         written(&mut second).await;
 
         let expected_result = Some((1, 0));
