@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). Amendment 1: Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). Amendment 1: Accepted by the project lead on 2026-12-01 ([STA-653 comment `14975062`](https://linear.app/state-machine/issue/STA-653#comment-14975062), accessed 2026-12-01) |
 | Date | 2026-08-08 |
 | Deciders | The project lead |
 | Ticket | [STA-130](https://linear.app/state-machine/issue/STA-130) made the decision. [STA-512](https://linear.app/state-machine/issue/STA-512) records it. |
@@ -41,7 +41,7 @@ Terms:
 
 ## Amendment 1: The Adapter of a Port Outside `storage`
 
-Date: 2026-12-01. Status: Proposed. The project lead confirms. Ticket:
+Date: 2026-12-01. Status: Accepted by the project lead on 2026-12-01 ([STA-653 comment `14975062`](https://linear.app/state-machine/issue/STA-653#comment-14975062), accessed 2026-12-01). Ticket:
 [STA-565](https://linear.app/state-machine/issue/STA-565), accessed 2026-12-01.
 
 **Reason.** STA-653 moves the access ports `ApiKeyRepository`, `QuotaStore`, and
