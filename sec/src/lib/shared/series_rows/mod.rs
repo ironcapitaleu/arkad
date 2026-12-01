@@ -22,8 +22,8 @@ use crate::traits::state_machine::state::StateData;
 pub struct SeriesRows {
     /// The task.
     pub task: SeriesTask,
-    /// The rows of each entity of the task, sorted by entity. An entity with no changed row has
-    /// no rows.
+    /// The rows of each entity of the task, sorted by entity. An entity with no changed row has an
+    /// [`EntityRows`] with empty `facts` and `findings`.
     pub entities: Vec<EntityRows>,
     /// The path and the SHA-256 of each part that the task read, for the `inputs` of its units.
     pub inputs: Vec<UnitInput>,

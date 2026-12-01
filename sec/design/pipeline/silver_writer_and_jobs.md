@@ -370,8 +370,8 @@ The series step is a super-state per set of buckets, run once per task:
   with `step = series`.
 - `CompareWithCurrent` turns the facts of each entity into `standardized_facts` rows, and its
   findings and `Conflict` rows into `findings` rows with `step = series`. It calls
-  `compare_series` per dataset. A delta passes the current rows, a base passes none, so a base
-  writes every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
+  `compare_series` per dataset. A delta passes the current rows. A base passes no row, so it writes
+  every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
   the `SeriesCompareError`.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
