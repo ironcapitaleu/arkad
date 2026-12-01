@@ -27,9 +27,7 @@ use tokio::sync::mpsc;
 use crate::datasets::implementations::TableRows;
 use crate::datasets::{SourceRows, TransformUnitWriter};
 use crate::implementations::filing_machine::{FilingOutcome, RejectedFiling};
-use crate::jobs::transform::filing_workers::{
-    WriteFailure, join, join_threads, spawn_workers, write_outcomes,
-};
+use crate::jobs::transform::filing_workers::{join, join_threads, spawn_workers, write_outcomes};
 use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_day_reader::{FilingDayEnd, FilingDayReaderError, read_filing_day};
 use crate::shared::filing_input::{FilingInput, InstanceFilingInput};
@@ -111,13 +109,10 @@ where
     let (filing_sender, filing_receiver) = sync_channel(capacity);
     let (writer_sender, mut writer_receiver) = mpsc::channel(capacity);
     let reader = spawn_reader(date, stores, filing_sender);
-    let filing_workers = spawn_workers(
-        filing_receiver,
-        &writer_sender,
-        context,
-        workers,
-        FilingInput::Instance,
-    );
+    let filing_workers =
+        spawn_workers(filing_receiver, &writer_sender, context, workers, |input| {
+            (FilingInput::Instance(input), None)
+        });
     drop(writer_sender);
     let (mut instance_facts, mut instances) = (0, 0);
     let failure = write_outcomes(&mut writer_receiver, writer, |outcome| {
@@ -133,24 +128,13 @@ where
     .await;
     drop(writer_receiver);
     let end = join_threads(filing_workers, reader).await;
-    match failure {
-        Some(WriteFailure::FailedUnitWrite(error)) => {
-            Err(FilingDayPipelineError::FailedUnitWrite(error))
-        }
-        Some(WriteFailure::Restart(_)) => {
-            unreachable!(
-                "Given that only the filing workers hold a sender, no restart message should arrive"
-            )
-        }
-        None => {
-            let end = end.map_err(FilingDayPipelineError::FailedDayRead)?;
-            let source_rows = SourceRows {
-                as_is_facts: vec![table_rows(INSTANCE_FACTS_TABLE, instance_facts)],
-                filings: vec![table_rows(INSTANCES_TABLE, instances)],
-            };
-            Ok((source_rows, end))
-        }
-    }
+    failure.map_err(FilingDayPipelineError::FailedUnitWrite)?;
+    let end = end.map_err(FilingDayPipelineError::FailedDayRead)?;
+    let source_rows = SourceRows {
+        as_is_facts: vec![table_rows(INSTANCE_FACTS_TABLE, instance_facts)],
+        filings: vec![table_rows(INSTANCES_TABLE, instances)],
+    };
+    Ok((source_rows, end))
 }
 
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the

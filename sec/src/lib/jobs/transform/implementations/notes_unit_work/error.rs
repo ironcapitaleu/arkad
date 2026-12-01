@@ -96,7 +96,7 @@ impl UnitFailure for NotesUnitError {
                     | NotesReaderError::MissingColumn { .. }
                     | NotesReaderError::DuplicateSubRow { .. },
                 )
-                | NotesPipelineError::UnexpectedRowOrder { .. },
+                | NotesPipelineError::UnexpectedFilingCount { .. },
             ) => FailureKind::BadUnit,
         }
     }
