@@ -624,7 +624,7 @@ writes the list file of the task. The one input of each unit is the Notes file, 
 SHA-256, requested URL, and time of storage.
 
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
-and reads the day twice ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)):
+and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
 
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
    and each `submissions` file of the day. The writer starts with them. If the day skips by
@@ -713,7 +713,7 @@ filing workers and the writer loop of the Notes unit:
   the inputs it started the writer with.
 - `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of
   the unit before the writer starts
-  ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)).
+  ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)).
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.
