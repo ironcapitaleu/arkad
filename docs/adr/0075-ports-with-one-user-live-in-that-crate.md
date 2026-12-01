@@ -73,16 +73,16 @@ Read on 2026-12-01 on `main` at `9ae8add0`.
   because they need the dev-dependency `pretty_assertions`.
 - `WriteError` is `#[non_exhaustive]`. Code in `api` that matches on it needs a wildcard arm, which
   code inside `storage` did not need.
-- ADRs 0045, 0046, and 0060 to 0062 keep their decisions. Their "Context" names `storage` as the
-  crate of the types at their date.
+- ADRs 0045 and 0060 to 0062 keep their decisions. Their "Context" names `storage` as the crate
+  of the types at their date.
 - The decision does not move the resolver ports or their key types. ADR 0017 keeps them in
   `storage`.
 
 ## Open Questions
 
 - Where the Postgres adapter of a port with one user lives. The plan of STA-653 puts it next to
-  its port, on a generic Postgres client of `storage-postgres`, as `RawRepository` of `sec` uses
-  the generic `FilesystemRepository` of `storage`. ADR 0005, Decision 3, says that only a
+  its port. It uses a generic Postgres client of `storage-postgres`, as `RawRepository` of `sec`
+  uses the generic `FilesystemRepository` of `storage`. ADR 0005, Decision 3, says that only a
   composition root names `storage-postgres`, so an adapter in the library of `api` conflicts with
   it. STA-565 designs `storage-postgres`, decides this, and amends ADR 0005 if needed.
 
