@@ -11,7 +11,8 @@ use crate::error::State as StateError;
 use crate::shared::series_task::SeriesTask;
 use crate::traits::state_machine::state::StateData;
 
-/// What one series task wrote: the key of its units and the count of their rows.
+/// What one series task wrote: the key of its units, the row count of each unit, and the units
+/// that an earlier attempt wrote.
 ///
 /// Two values compare equal if they belong to the same task.
 #[derive(Debug, Clone)]
@@ -20,10 +21,11 @@ pub struct WrittenSeriesTask {
     pub task: SeriesTask,
     /// The key of the `standardized_facts` and `findings` units of the task.
     pub unit_key: String,
-    /// The rows that the task wrote to `standardized_facts`.
-    pub fact_rows: usize,
-    /// The rows that the task wrote to `findings`.
-    pub finding_rows: usize,
+    /// The rows of the `standardized_facts` unit of the task, written now or by an earlier
+    /// attempt.
+    pub fact_rows: u64,
+    /// The rows of the `findings` unit of the task, written now or by an earlier attempt.
+    pub finding_rows: u64,
     /// The units that an earlier attempt of the task wrote, so this attempt skipped them.
     pub skipped_units: usize,
 }

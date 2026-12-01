@@ -376,7 +376,8 @@ next by the `TryFrom` transitions:
   every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
   the `SeriesCompareError`.
 - `WriteSeriesUnit` writes the `standardized_facts` and the `findings` unit of the task, also with
-  no changed row, and the list file of the task. Both units have the unit key of the task, the
+  no changed row, so each task of the run has its units. It also writes the list file of the
+  task. Both units have the unit key of the task, the
   kind `series_base` or `series_delta`, the `computed_at` and `run_tasks` of the plan, and each
   part that the task read as an input. A base has the ingestion mode `backfill`, a delta
   `incremental`. A retry skips a unit that an earlier attempt wrote with the

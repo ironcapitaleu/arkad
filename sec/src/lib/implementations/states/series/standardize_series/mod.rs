@@ -121,7 +121,7 @@ where
     /// Runs `standardize_series` on each entity, and stores the [`StandardizedSeries`] as output.
     ///
     /// The worker threads borrow the candidates and filings of the input, so the state copies
-    /// only the `Conflict` rows and the current rows into the output.
+    /// only the `Conflict` rows, the current rows, and the `inputs` into the output.
     ///
     /// # Errors
     ///
@@ -263,6 +263,7 @@ mod tests {
     use jiff::Timestamp;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
     use xbrl::core::filing::{EntityId, Filing};
     use xbrl::core::scope::Scope;
@@ -271,6 +272,7 @@ mod tests {
     use xbrl::us_gaap::UsGaap;
 
     use super::*;
+    use crate::datasets::implementations::UnitInput;
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::series_plan::SeriesMode;
     use crate::datasets::{FactChange, FindingKind, FindingRow, FindingStep, StandardizedFactRow};
@@ -339,6 +341,17 @@ mod tests {
         workers: usize,
         required: Vec<CanonicalElementKind>,
     ) -> Vec<StandardizedEntity> {
+        standardized_series(entities, workers, required, Vec::new())
+            .await
+            .entities
+    }
+
+    async fn standardized_series(
+        entities: Vec<EntityInputs>,
+        workers: usize,
+        required: Vec<CanonicalElementKind>,
+        inputs: Vec<UnitInput>,
+    ) -> StandardizedSeries {
         let task = task(
             &entities
                 .iter()
@@ -355,7 +368,7 @@ mod tests {
         let input = SeriesInputs {
             task,
             entities,
-            inputs: Vec::new(),
+            inputs,
         };
         let mut state = StandardizeSeries::new(input, context);
         state
@@ -366,7 +379,6 @@ mod tests {
             .into_parts()
             .1
             .expect("Given a computed state, the output should always be present")
-            .entities
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -404,6 +416,29 @@ mod tests {
             .into_iter()
             .map(|entity| entity.outcome.series.facts.len())
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_pass_the_inputs_of_the_task_through_unchanged() {
+        let input = UnitInput {
+            key: "candidates/source=notes/unit_key=2024q1/part-0.parquet".to_owned(),
+            sha256: Sha256Digest::of("part"),
+            requested_url: None,
+            produced_at: None,
+        };
+
+        let expected_result = vec![UnitInput {
+            key: "candidates/source=notes/unit_key=2024q1/part-0.parquet".to_owned(),
+            sha256: Sha256Digest::of("part"),
+            requested_url: None,
+            produced_at: None,
+        }];
+
+        let result = standardized_series(vec![inputs_of(apple())], 1, Vec::new(), vec![input])
+            .await
+            .inputs;
 
         assert_eq!(result, expected_result);
     }
