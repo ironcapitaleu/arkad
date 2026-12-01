@@ -432,6 +432,17 @@ it read and the entities of each `candidates` unit.
 Every task reads the plan, not `unit_manifests`. So every task of a run reads the same units, even if
 a transform run writes during the series run.
 
+`sec::jobs::series::run_series_job_task` runs one task of the worker step:
+
+1. It reads the lease through `LeaseRepository::current`, and fails with `LostLease` if the lease
+   does not cover the task. The check is the check of a transform task. See
+   [One Writer per Unit Key](#one-writer-per-unit-key).
+2. It reads the plan, and takes the entities of its task index.
+3. It runs `run_series_task` of [The Super-State](#the-super-state).
+
+A series task writes no done object. Rule 2 of a write ([Rules of a Write](#rules-of-a-write))
+skips the units that an earlier attempt wrote, so a retry writes nothing twice.
+
 ### Mode
 
 The plan step picks `base` if one of these holds. Otherwise it picks `delta`.
