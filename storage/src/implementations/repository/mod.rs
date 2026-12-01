@@ -13,7 +13,8 @@
 //! - `gcs`: The `GcsClient` of the GCS JSON API that the GCS backends share. Only the feature
 //!   `gcs` compiles it.
 //! - [`lease`]: The [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) storing each
-//!   lease as a file under a root directory.
+//!   lease as a file under a root directory, and the `GcsLeaseRepository` storing each lease as an
+//!   object of a GCS bucket, which only the feature `gcs` compiles.
 //! - [`write_once`]: The [`Blob`](write_once::Blob) and the
 //!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) storing
 //!   each blob once as a file under a root directory.
