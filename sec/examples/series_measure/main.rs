@@ -147,6 +147,8 @@ async fn generate(data: &WriteOnceFilesystemRepository, entities: usize, units: 
         let execution_id = Uuid::from_u128(quarter as u128 + 1);
         let mut candidates = writer::<CandidateRow>(data, &unit_key, execution_id).await;
         let mut filings = writer::<FilingRow>(data, &unit_key, execution_id).await;
+        // A unit has one run, so its rows share one `loaded_at` and one `execution_id`.
+        let run = run(execution_id);
         let shift =
             (3 * i64::try_from(quarter).expect("Given a few units, the count fits")).months();
         for number in 0..entities {
@@ -175,7 +177,8 @@ async fn generate(data: &WriteOnceFilesystemRepository, entities: usize, units: 
                     candidate.entity = entity.clone();
                     candidate.source = source.clone();
                     candidate.period = shifted(&candidate.period, shift);
-                    // Each filing gets its own values, so the parts compress as real ones do.
+                    // Each filing gets its own values, so the parts do not compress to one
+                    // repeated filing.
                     if let CandidateValue::Reported { value, .. } = &mut candidate.value {
                         *value += BigDecimal::from(
                             u64::try_from(variation)
@@ -185,7 +188,7 @@ async fn generate(data: &WriteOnceFilesystemRepository, entities: usize, units: 
                     CandidateRow {
                         entity_bucket: entity_bucket(&entity),
                         candidate,
-                        run: run(),
+                        run,
                     }
                 })
                 .collect();
@@ -197,7 +200,7 @@ async fn generate(data: &WriteOnceFilesystemRepository, entities: usize, units: 
             let filing_row = FilingRow {
                 filing,
                 sic_source: None,
-                provenance: provenance(),
+                provenance: provenance(run),
             };
             filings
                 .push_groups(vec![filing_row])
@@ -321,7 +324,7 @@ fn context(
 ) -> SeriesTaskContext<WriteOnceFilesystemRepository> {
     SeriesTaskContext {
         data,
-        run: run(),
+        run: run(Uuid::new_v4()),
         attempt: 0,
         workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
         required: UsGaap::new().required_concepts(),
@@ -340,10 +343,10 @@ const fn terms() -> LeaseTerms {
     }
 }
 
-fn run() -> RunColumns {
+fn run(execution_id: Uuid) -> RunColumns {
     RunColumns {
         transform_version: 1,
-        execution_id: Uuid::from_u128(999),
+        execution_id,
         loaded_at: Timestamp::now(),
     }
 }
@@ -355,13 +358,13 @@ const fn attempt() -> TaskAttempt {
     }
 }
 
-fn provenance() -> sec::datasets::Provenance {
+fn provenance(run: RunColumns) -> sec::datasets::Provenance {
     sec::datasets::Provenance {
         source_kind: SourceKind::Notes,
         source_key: "sec/notes/synthetic.zip".to_owned(),
         source_sha256: Sha256Digest::of(b"synthetic"),
         ingestion_mode: IngestionMode::Backfill,
-        run: run(),
+        run,
     }
 }
 
