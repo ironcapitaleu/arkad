@@ -42,7 +42,8 @@ pub use constants::STATE_NAME;
 ///
 /// Both units have the unit key of the task in the plan, the kind `series_base` or `series_delta`
 /// of the mode, the `computed_at` and `run_tasks` of the plan, and each part that the task read as
-/// an input. The task writes both units also with no changed row, so the run counts. A base has
+/// an input. The task writes both units also with no changed row, so each task of the run has its
+/// units. A base has
 /// the ingestion mode `backfill`, a delta `incremental`. A unit that an earlier attempt of the task
 /// wrote with the same inputs is skipped, by rule 2 of a write.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -106,33 +107,35 @@ where
         }
     }
 
-    /// Writes the rows of one dataset, one entity per group, or returns `None` if an earlier
-    /// attempt wrote the unit.
+    /// Writes the rows of one dataset, one entity per group, and returns the row count of the
+    /// unit with the written unit, or with `None` if an earlier attempt wrote the unit.
     async fn write_unit<R>(
         &self,
         groups: Vec<Vec<R>>,
-    ) -> Result<Option<WrittenUnit>, UnitWriteError>
+    ) -> Result<(u64, Option<WrittenUnit>), UnitWriteError>
     where
         R: ArrowRow + PartOrder + DigestRow,
     {
         match UnitWriter::<R, D>::start(&self.context.data, self.spec()).await? {
-            UnitStart::Skipped(_) => Ok(None),
+            UnitStart::Skipped(current) => Ok((current.row_count, None)),
             UnitStart::Write(mut writer) => {
                 for group in groups.into_iter().filter(|group| !group.is_empty()) {
                     writer.push_groups(group).await?;
                 }
-                Ok(Some(writer.finish(Vec::new(), Vec::new()).await?))
+                let unit = writer.finish(Vec::new(), Vec::new()).await?;
+                Ok((unit.row.row_count, Some(unit)))
             }
         }
     }
 
-    /// Writes both units and the list file of the task, and returns the count of skipped units.
-    async fn write_units(&self) -> Result<usize, UnitWriteError> {
+    /// Writes both units and the list file of the task, and returns the row counts of the units
+    /// and the count of skipped units.
+    async fn write_units(&self) -> Result<(u64, u64, usize), UnitWriteError> {
         let entities = &self.input.entities;
-        let facts = self
+        let (fact_rows, facts) = self
             .write_unit(entities.iter().map(|rows| rows.facts.clone()).collect())
             .await?;
-        let findings = self
+        let (finding_rows, findings) = self
             .write_unit(entities.iter().map(|rows| rows.findings.clone()).collect())
             .await?;
         let skipped = usize::from(facts.is_none()) + usize::from(findings.is_none());
@@ -143,7 +146,7 @@ where
         };
         let written = facts.into_iter().chain(findings).collect();
         write_task_manifest(&self.context.data, &location, written, Timestamp::now()).await?;
-        Ok(skipped)
+        Ok((fact_rows, finding_rows, skipped))
     }
 }
 
@@ -167,20 +170,14 @@ where
     /// or to write a part or the list file.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let unit_key = self.spec().unit_key;
-        let skipped_units = self.write_units().await.map_err(|source| {
-            StateError::from(FailedSeriesUnitWrite {
-                state_name: STATE_NAME.to_owned(),
-                unit_key: unit_key.clone(),
-                source,
-            })
-        })?;
-        let (fact_rows, finding_rows) = self
-            .input
-            .entities
-            .iter()
-            .fold((0, 0), |(facts, findings), rows| {
-                (facts + rows.facts.len(), findings + rows.findings.len())
-            });
+        let (fact_rows, finding_rows, skipped_units) =
+            self.write_units().await.map_err(|source| {
+                StateError::from(FailedSeriesUnitWrite {
+                    state_name: STATE_NAME.to_owned(),
+                    unit_key: unit_key.clone(),
+                    source,
+                })
+            })?;
         self.output = Some(WrittenSeriesTask {
             task: self.input.task.clone(),
             unit_key,
@@ -257,8 +254,8 @@ impl<D> fmt::Display for WriteSeriesUnit<D> {
             self.output.as_ref().map_or_else(
                 || "None".to_owned(),
                 |output| format!(
-                    "Unit: {}, Fact rows: {}, Finding rows: {}",
-                    output.unit_key, output.fact_rows, output.finding_rows
+                    "Unit: {}, Fact rows: {}, Finding rows: {}, Skipped units: {}",
+                    output.unit_key, output.fact_rows, output.finding_rows, output.skipped_units
                 )
             )
         )
@@ -291,12 +288,17 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use xbrl::core::filing::EntityId;
+    use xbrl::core::standardized::StandardizedFact;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
 
     use super::*;
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::unit_reader::fixtures::store;
-    use crate::datasets::{FactChange, FindingRow, StandardizedFactRow, current_units};
+    use crate::datasets::{
+        FactChange, FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep,
+        StandardizedFactRow, current_units,
+    };
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
     use crate::shared::plan_id::PlanId;
     use crate::shared::series_rows::EntityRows;
@@ -335,7 +337,40 @@ mod tests {
         }
     }
 
+    /// Returns a series `MissingReport` row of Apple.
+    fn finding_row() -> FindingRow {
+        FindingRow {
+            kind: FindingKind::MissingReport,
+            entity: apple(),
+            concepts: Vec::new(),
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 6, 27),
+                quarters: 0,
+                period_start: None,
+            }],
+            subject: Some("Q2".to_owned()),
+            reason: None,
+            filing: None,
+            confirmed_by: None,
+            confidence: None,
+            step: FindingStep::Series {
+                change: FindingChange::New,
+                computed_at: computed_at(),
+            },
+            run: sample_run_columns(),
+        }
+    }
+
     fn state(
+        store: WriteOnceFilesystemRepository,
+        entities: Vec<EntityRows>,
+        attempt: u32,
+    ) -> WriteSeriesUnit<WriteOnceFilesystemRepository> {
+        state_in(SeriesMode::Base, store, entities, attempt)
+    }
+
+    fn state_in(
+        mode: SeriesMode,
         store: WriteOnceFilesystemRepository,
         entities: Vec<EntityRows>,
         attempt: u32,
@@ -348,7 +383,7 @@ mod tests {
             required: Vec::new(),
         };
         let input = SeriesRows {
-            task: task(SeriesMode::Base),
+            task: task(mode),
             entities,
             inputs: Vec::new(),
         };
@@ -395,19 +430,82 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_rows_of_each_entity_in_the_facts_unit() {
+    async fn should_write_the_rows_of_each_entity_in_both_units() {
+        let (_directory, store) = store();
+        let microsoft = EntityId::new("cik", "0000789019")
+            .expect("Given a hardcoded scheme and ID, the creation should always succeed");
+        let entities = vec![
+            EntityRows {
+                entity: apple(),
+                facts: vec![fact_row("1")],
+                findings: vec![finding_row()],
+            },
+            EntityRows {
+                entity: microsoft.clone(),
+                facts: vec![StandardizedFactRow {
+                    fact: StandardizedFact {
+                        entity: microsoft,
+                        ..fact_row("2").fact
+                    },
+                    ..fact_row("2")
+                }],
+                findings: Vec::new(),
+            },
+        ];
+        let mut state = state(store.clone(), entities, 0);
+        written(&mut state).await;
+
+        let expected_result = (
+            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 2)],
+            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 1)],
+        );
+
+        let result = (
+            units_of(&store, StandardizedFactRow::DATASET).await,
+            units_of(&store, FindingRow::DATASET).await,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_a_series_delta_unit_with_the_incremental_mode_when_the_task_is_a_delta() {
+        let (_directory, store) = store();
+        let mut state = state_in(SeriesMode::Delta, store.clone(), Vec::new(), 0);
+        written(&mut state).await;
+
+        let expected_result = vec![(UnitKind::SeriesDelta, IngestionMode::Incremental)];
+
+        let result: Vec<(UnitKind, IngestionMode)> =
+            current_units(&store, StandardizedFactRow::DATASET, None)
+                .await
+                .expect("Given a store with list files, the read should always succeed")
+                .into_values()
+                .map(|unit| (unit.unit_kind, unit.ingestion_mode))
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_report_the_row_counts_of_the_units_when_an_earlier_attempt_wrote_them() {
         let (_directory, store) = store();
         let entities = vec![EntityRows {
             entity: apple(),
             facts: vec![fact_row("1")],
             findings: Vec::new(),
         }];
-        let mut state = state(store.clone(), entities, 0);
-        written(&mut state).await;
+        let mut first = state(store.clone(), entities.clone(), 0);
+        written(&mut first).await;
+        let mut second = state(store, entities, 1);
+        written(&mut second).await;
 
-        let expected_result = vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 1)];
+        let expected_result = Some((1, 0));
 
-        let result = units_of(&store, StandardizedFactRow::DATASET).await;
+        let result = second
+            .into_parts()
+            .1
+            .map(|output| (output.fact_rows, output.finding_rows));
 
         assert_eq!(result, expected_result);
     }
