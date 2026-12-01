@@ -99,6 +99,7 @@ pub struct UnitWriter<'s, R, S> {
     spec: UnitSpec,
     location: PartLocation,
     current_written_at: Option<Timestamp>,
+    current_split: Option<NotesSplit>,
     rows: Vec<R>,
     row_bytes: usize,
     flush_bytes: usize,
@@ -134,14 +135,15 @@ where
         let current = current_units(store, R::DATASET, spec.source)
             .await?
             .remove(&(spec.unit_kind, spec.unit_key.clone()));
-        let current_written_at = match current {
+        let (current_written_at, current_split) = match current {
             Some(current)
                 if current.input_digest == digest
                     && current.transform_version == spec.transform_version =>
             {
                 return Ok(UnitStart::Skipped(current));
             }
-            current => current.map(|current| current.written_at),
+            Some(current) => (Some(current.written_at), current.split),
+            None => (None, None),
         };
         let location = PartLocation {
             source: spec.source,
@@ -156,6 +158,7 @@ where
             spec,
             location,
             current_written_at,
+            current_split,
             rows: Vec::new(),
             row_bytes: 0,
             flush_bytes: PART_FLUSH_BYTES,
@@ -195,6 +198,29 @@ where
             self.flush().await?;
         }
         Ok(())
+    }
+
+    /// Returns the `split` of the current unit of the key, or `None` if the key has no current unit
+    /// or the current unit has no split.
+    #[must_use]
+    pub const fn current_split(&self) -> Option<NotesSplit> {
+        self.current_split
+    }
+
+    /// Drops every row, part, and digest group the writer holds, and starts the unit again with the
+    /// split [`NotesSplit::Buckets`]. The next parts go under the attempt with `-b`.
+    ///
+    /// The parts the writer wrote before stay in the store. No list file names them, so no reader
+    /// reads them.
+    pub fn restart_with_buckets(&mut self) {
+        self.spec.split = Some(NotesSplit::Buckets);
+        self.spec.attempt.is_bucket_split = true;
+        self.location.attempt = self.spec.attempt;
+        self.rows.clear();
+        self.row_bytes = 0;
+        self.files.clear();
+        self.groups.clear();
+        self.group_ids.clear();
     }
 
     /// Writes the last part and computes the `content_digest` of the unit.
@@ -726,6 +752,64 @@ mod tests {
         )));
 
         let result = writer.push_groups(split_rows).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_only_the_rows_after_the_restart_under_the_bucket_attempt() {
+        let (_directory, store) = store();
+        let mut writer = writer(&store, spec(1, 1)).await;
+        writer.flush_bytes = 1;
+        writer
+            .push_groups(vec![row(FILING_A, "Assets"), row(FILING_A, "Liabilities")])
+            .await
+            .expect("Given an empty attempt folder, the part write should always succeed");
+
+        let expected_result = (
+            Some(NotesSplit::Buckets),
+            vec![(
+                "fake_rows/source=notes/unit_key=2024q1/6cad76fad3f34f61-v1/00000000-0000-0000-0000-000000000001-0-b/part-0.parquet".to_owned(),
+                1,
+            )],
+        );
+
+        writer.restart_with_buckets();
+        writer
+            .push_groups(vec![row(FILING_A, "Assets")])
+            .await
+            .expect("Given a restart that dropped the digest groups, the push should succeed");
+        let unit = writer
+            .finish(Vec::new(), Vec::new())
+            .await
+            .expect("Given whole digest groups, the unit should always finish");
+        let files = unit
+            .row
+            .files
+            .into_iter()
+            .map(|file| (file.path, file.row_count))
+            .collect();
+        let result = (unit.row.split, files);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_split_of_the_current_unit_when_the_inputs_change() {
+        let (_directory, store) = store();
+        let buckets = UnitSpec {
+            split: Some(NotesSplit::Buckets),
+            ..spec(1, 1)
+        };
+        write_unit(&store, buckets, time("2026-11-28T12:00:00Z")).await;
+        let rerun = UnitSpec {
+            inputs: vec![input("sec/notes/2024q1_notes.zip", "new zip")],
+            ..spec(1, 2)
+        };
+
+        let expected_result = Some(NotesSplit::Buckets);
+
+        let result = writer(&store, rerun).await.current_split();
 
         assert_eq!(result, expected_result);
     }
