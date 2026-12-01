@@ -4,7 +4,7 @@
 //! checks the lease of its job kind, reads unit `i` of the plan, writes the unit through its
 //! [`UnitWork`], and records the result as the done object of the unit. [`read_ingestion_mode`]
 //! checks the lease and reads the ingestion mode of the plan of a task. A unit work that writes
-//! every unit in one mode takes it from there.
+//! every unit in one mode gets the mode from this function.
 //!
 //! ## Modules
 //!
@@ -134,7 +134,7 @@ where
     })
 }
 
-/// Reads the ingestion mode of the plan of `task`, after the lease check of [`run_task`].
+/// Checks the lease as [`run_task`] does, then reads the ingestion mode of the plan of `task`.
 ///
 /// # Errors
 ///
@@ -325,22 +325,23 @@ mod tests {
         stores
     }
 
-    /// Returns task 0 of the plan of `transform-daily`, and takes its lease if `holds_lease`.
-    async fn daily_task(stores: &Stores, holds_lease: bool) -> TaskSpec {
-        let task = TaskSpec {
+    /// Returns task 0 of the plan of `transform-daily`.
+    fn daily_task() -> TaskSpec {
+        TaskSpec {
             kind: JobKind::new("transform-daily")
                 .expect("Given a valid hardcoded job kind, the creation should always succeed"),
             ..task(0)
-        };
-        if holds_lease {
-            let expires_at = Timestamp::now() + SignedDuration::from_hours(3);
-            stores
-                .leases
-                .acquire(&task.kind, &plan_id().to_string(), expires_at)
-                .await
-                .expect("Given a job kind without a lease, the acquire should always succeed");
         }
-        task
+    }
+
+    /// Takes the lease of the job kind of `task` for its plan, for 3 hours.
+    async fn take_daily_lease(stores: &Stores, task: &TaskSpec) {
+        let expires_at = Timestamp::now() + SignedDuration::from_hours(3);
+        stores
+            .leases
+            .acquire(&task.kind, &plan_id().to_string(), expires_at)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
     }
 
     /// Writes the plan of `task`, one filed date with `ingestion_mode`.
@@ -682,7 +683,8 @@ mod tests {
     #[tokio::test]
     async fn should_return_the_ingestion_mode_of_the_plan_when_the_plan_holds_a_mode() {
         let stores = stores().await;
-        let task = daily_task(&stores, true).await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
         write_daily_plan(&stores, &task, Some(IngestionMode::Backfill)).await;
 
         let expected_result = Ok(IngestionMode::Backfill);
@@ -696,7 +698,8 @@ mod tests {
     #[tokio::test]
     async fn should_return_missing_ingestion_mode_when_the_plan_holds_no_mode() {
         let stores = stores().await;
-        let task = daily_task(&stores, true).await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
         write_daily_plan(&stores, &task, None).await;
 
         let expected_result = Err(TaskError::MissingIngestionMode { plan_id: plan_id() });
@@ -710,7 +713,8 @@ mod tests {
     #[tokio::test]
     async fn should_return_missing_plan_when_the_store_holds_no_plan_of_the_task() {
         let stores = stores().await;
-        let task = daily_task(&stores, true).await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
 
         let expected_result = Err(TaskError::MissingPlan { plan_id: plan_id() });
 
@@ -723,7 +727,7 @@ mod tests {
     #[tokio::test]
     async fn should_return_lost_lease_when_the_plan_holds_no_mode_and_no_lease_is_stored() {
         let stores = stores().await;
-        let task = daily_task(&stores, false).await;
+        let task = daily_task();
         write_daily_plan(&stores, &task, None).await;
 
         let expected_result = Err(TaskError::LostLease {
