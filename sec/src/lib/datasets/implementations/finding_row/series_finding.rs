@@ -309,6 +309,7 @@ mod tests {
         GapReason, MissingReason, MissingReportReason, PeriodSignal, RollForward, RollUpCheck,
     };
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::invalid_value::{InvalidValue, InvalidValueReason};
     use xbrl::core::period::{Duration, Period};
     use xbrl::core::unit::Unit;
 
@@ -618,10 +619,10 @@ mod tests {
     }
 
     #[test]
-    fn should_hold_the_group_and_no_confidence_for_mixed_scopes() {
+    fn should_hold_the_group_and_the_short_start_for_mixed_scopes() {
         let finding = Finding::MixedScopes {
             entity: entity(),
-            period: duration(date(2026, 3, 29), date(2026, 6, 27)),
+            period: duration(date(2026, 6, 1), date(2026, 6, 27)),
             unit: usd(),
             dimensions: Dimensions::default(),
             concepts: vec![
@@ -638,8 +639,8 @@ mod tests {
             ],
             periods: vec![FindingPeriod {
                 period_end: date(2026, 6, 27),
-                quarters: 1,
-                period_start: None,
+                quarters: 0,
+                period_start: Some(date(2026, 6, 1)),
             }],
             reason: Some("net-change-in-cash".to_owned()),
             ..finding_row(FindingKind::MixedScopes, new_series_step())
@@ -756,6 +757,21 @@ mod tests {
         let finding = Finding::UndeclaredFamily {
             filing: filing("0000320193-26-000001"),
             family: NamespaceFamily::new("xyz/2027").expect(PARSE),
+        };
+
+        let expected_result = None;
+
+        let result = FindingRow::from_series_finding(&finding, computed_at(), sample_run_columns());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_for_an_unmapped_row() {
+        let finding = Finding::UnmappedRow {
+            filing: filing("0000320193-26-000001"),
+            row: "us-gaap:Revenues c-1".to_owned(),
+            reason: InvalidValue::new("FactValue", InvalidValueReason::NotANumber, "n/a"),
         };
 
         let expected_result = None;
