@@ -111,8 +111,9 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 
 ## An Adapter in `api`
 
-The adapters live in `api`, next to their ports ([ADR 0075](../../../docs/adr/0075-ports-with-one-user-live-in-that-crate.md)).
-Each one holds a `PgPool` and its SQL as constants.
+The adapters live in `api`, next to their ports
+([ADR 0075](../../../docs/adr/0075-ports-with-one-user-live-in-that-crate.md)). Each one holds a
+`PgPool` and its SQL as constants.
 
 | Adapter | Port | Statements |
 | ------- | ---- | ---------- |
@@ -127,10 +128,10 @@ makes the second call wait for the first.
 - The lock runs as its own statement, before the count. Postgres takes the snapshot of a statement
   when the statement starts. So a count in the same statement as the lock does not see the row that
   the first call committed during the wait. The count and the insert can share one statement.
-- The lock takes two keys: a constant of `PgApiKeyRepository`, and `hashtext` of the account ID,
-  as in `pg_advisory_xact_lock(<constant>, hashtext($1::text))`. The constant keeps the lock apart
-  from other advisory locks in the shared database. A hash collision only makes two accounts wait
-  on each other.
+- The lock takes two `int4` keys: a constant of `PgApiKeyRepository`, and `hashtext` of the
+  account ID, as in `pg_advisory_xact_lock(<constant>, hashtext($1::text))`. The constant keeps the
+  lock apart from other advisory locks in the shared database. A hash collision only makes two
+  accounts wait on each other.
 - The Postgres tests of `PgApiKeyRepository` run two calls at once at the limit.
 
 `main` builds one `PgPool` and passes it to each adapter. The middleware and the handlers hold the
