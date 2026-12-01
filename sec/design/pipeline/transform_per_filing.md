@@ -152,8 +152,9 @@ bucket split as the fallback.
   message, so no filing enters the bucket parts twice.
 - **Buckets.** K is the text size of `num.tsv` and `txt.tsv` from the ZIP index, divided by 256 MB
   and rounded up. Each pass keeps the rows where `xxh3_64(adsh)` with seed 0, modulo K, equals the
-  pass number. It groups them by `adsh` and hands one filing at a time to the channel. It ends each
-  pass with the count of filings of the pass, as "Threads Inside a Transform Task" says.
+  pass number. It groups them by `adsh` and hands one filing at a time to the channel. It returns
+  the count of filings of each pass after the last pass
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md)).
 - **The filings of a pass.** A pass walks the selected `sub` rows of its bucket, so a filing with
   no `num` or `txt` row appears in exactly one pass. The count of a pass includes the filings that
   the machines reject, because each one still sends an outcome to the writer.
