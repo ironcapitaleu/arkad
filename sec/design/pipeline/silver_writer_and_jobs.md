@@ -88,7 +88,7 @@ flowchart TB
 | ---- | ----- | ----- |
 | Silver backend | `storage`, module `write_once` | `Blob`, `ListedBlob`, and `WriteOnceFilesystemRepository`, a write-once backend of the existing `WriteRepository`, `ReadRepository`, and `ListRepository`. Silver stores its Parquet parts and control objects as blobs |
 | Lease port | `storage` | `LeaseRepository`, a standalone trait, with `FakeLeaseRepository` and `FilesystemLeaseRepository` |
-| GCS backend | `storage`, behind the cargo feature `gcs` | `WriteOnceGcsRepository` in module `write_once::gcs`, a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
+| GCS backend | `storage`, behind the cargo feature `gcs` | `WriteOnceGcsRepository` in module `write_once::gcs`, and `GcsLeaseRepository` in module `lease::gcs`, on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
@@ -510,8 +510,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
-  writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
+  timeout of 1 hour and 2 attempts per task. It reads and writes through the filesystem
+  backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
   `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
@@ -546,8 +546,8 @@ chain of ADR 0034, and it takes no lease, because one person starts it by hand.
   and `transform_version` skips the unit by rule 2.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
-- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. Until
-  the GCS backend exists, the binary writes through `WriteOnceFilesystemRepository`.
+- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. The
+  binary writes through `WriteOnceFilesystemRepository`.
 - The `ingestion_mode` of the unit is `backfill`, because the job loads the whole release.
 
 ### Where Units Come From
