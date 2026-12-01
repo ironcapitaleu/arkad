@@ -116,9 +116,14 @@ Each one holds a `PgPool` and its SQL as constants.
 
 | Adapter | Port | Statements |
 | ------- | ---- | ---------- |
-| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest. `persist` counts the active keys and inserts in one `PgTransaction`. `list_by_account`. `revoke` |
+| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest. `persist` takes `pg_advisory_xact_lock` on the account, counts the active keys, and inserts, in one `PgTransaction`. `list_by_account`. `revoke` |
 | `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers |
 | `PgAccountPlanRepository` | `AccountPlanRepository` | `get` by account. An account without a subscription row is on `Free` |
+
+At `READ COMMITTED`, two transactions do not see each other's new rows. So without the lock, two
+calls of `persist` at once both count one key below the limit, and both insert. The lock makes the
+second call wait for the first. The Postgres tests of `PgApiKeyRepository` run two calls at once at
+the limit.
 
 `main` builds one `PgPool` and passes it to each adapter. The middleware and the handlers hold the
 adapters as ports, so their tests keep using the fakes.

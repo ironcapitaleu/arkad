@@ -250,7 +250,7 @@ of `reqwest::Client` inside `SecClient`. It is:
   clones share the same underlying pool, exactly as `reqwest::Client` clones share one connection
   pool. Inject it (DI) rather than a process-global `OnceLock`: unlike `SecClient`'s rate limiter
   (a genuine process-wide invariant that *is* a global), the pool is config-dependent (URL,
-  `max_connections`) and cleaner constructed-and-injected at the root.
+  the pool size) and cleaner constructed-and-injected at the root.
 
 | | Extract (`SecClient`) | Load (repository) |
 | --- | --- | --- |
@@ -262,8 +262,8 @@ of `reqwest::Client` inside `SecClient`. It is:
 **Why sharing is a *correctness* requirement, not just efficiency.** The atomic multi-tier `ingest`
 (the strong contract — raw + graph + facts in one transaction) works *only* because the three tiers
 draw from the **same** pool: a transaction cannot span two pools. So a co-located
-`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` opens one `PgTransaction` over
-all three writes. Separate pools per tier ⇒ no cross-tier transaction ⇒ the weak contract by
+`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` opens one
+`PgTransaction` over all three writes. Separate pools per tier ⇒ no cross-tier transaction ⇒ the weak contract by
 construction. (Mirror of Extract: the *shared* rate limiter is what guarantees the SEC rate ceiling
 across all clients — sharing buys correctness there too.) A single bounded pool also caps total DB
 connections across all the concurrently-running company pipelines. The silver load of ADR 0001,

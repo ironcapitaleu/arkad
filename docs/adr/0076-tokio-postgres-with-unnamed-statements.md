@@ -53,7 +53,8 @@ Terms:
    Postgres tests of CI run through the local Supavisor in transaction mode, so a named statement
    fails in CI as it fails in production.
 4. **A statement that needs session state runs inside a transaction,** with `SET LOCAL` in place
-   of `SET`. Every other statement runs on its own, outside a transaction.
+   of `SET`. A statement that needs neither session state nor atomicity with another statement
+   runs on its own, outside a transaction.
 
 ## Options Considered
 
