@@ -1,0 +1,231 @@
+//! # Current Facts
+//!
+//! Provides [`current_filings_and_candidates()`], which keeps one unit per filing of the `filings`
+//! and `candidates` rows that a read takes, and the [`UnitPreference`] that picks the unit.
+//!
+//! A filing can sit in an instance unit and a Notes unit, and in a monthly and a quarterly Notes
+//! unit. The rule keeps the rows of the instance unit, else of the quarterly Notes unit, else of
+//! the monthly Notes unit. If the kept filing has no `accepted` time, it takes the time of the
+//! Notes `filings` row of the filing, of the quarterly unit first.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use xbrl::core::candidate::Candidate;
+use xbrl::core::filing::{Filing, FilingId};
+
+use crate::datasets::{CandidateRow, FilingRow, SourceKind};
+use crate::shared::notes_period::NotesPeriod;
+
+/// The rank of a unit for the filings it holds. A lower rank wins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum UnitPreference {
+    /// A unit of the source instance.
+    Instance,
+    /// A unit of a quarterly Notes file, such as `2024q1`.
+    QuarterlyNotes,
+    /// A unit of a monthly Notes file, such as `2024_01`.
+    MonthlyNotes,
+}
+
+impl UnitPreference {
+    /// Returns the rank of a unit of `source` with the unit key.
+    ///
+    /// A Notes unit whose key is no valid Notes period ranks as monthly, last.
+    #[must_use]
+    pub fn of(source: Option<SourceKind>, unit_key: &str) -> Self {
+        match source {
+            Some(SourceKind::Instance) => Self::Instance,
+            _ if NotesPeriod::new(unit_key).is_ok_and(|period| !period.is_monthly()) => {
+                Self::QuarterlyNotes
+            }
+            _ => Self::MonthlyNotes,
+        }
+    }
+}
+
+/// Returns the filings and the candidates of one unit per filing, by the rule of the module.
+///
+/// `filings` and `candidates` hold the rows of each unit with the rank of the unit. The unit of a
+/// filing is the unit of the lowest rank that holds a row of the filing in either dataset. The
+/// result keeps the order of the input.
+#[must_use]
+pub fn current_filings_and_candidates(
+    filings: Vec<(UnitPreference, Vec<FilingRow>)>,
+    candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
+) -> (Vec<Filing>, Vec<Candidate>) {
+    let mut kept_unit: BTreeMap<FilingId, UnitPreference> = BTreeMap::new();
+    let mut notes_accepted: BTreeMap<FilingId, (UnitPreference, Timestamp)> = BTreeMap::new();
+    let mut keep = |filing: &FilingId, preference: UnitPreference| {
+        kept_unit
+            .entry(filing.clone())
+            .and_modify(|kept| *kept = (*kept).min(preference))
+            .or_insert(preference);
+    };
+    for (preference, rows) in &filings {
+        for row in rows {
+            keep(&row.filing.id, *preference);
+            if let (UnitPreference::QuarterlyNotes | UnitPreference::MonthlyNotes, Some(accepted)) =
+                (preference, row.filing.accepted)
+            {
+                notes_accepted
+                    .entry(row.filing.id.clone())
+                    .and_modify(|known| *known = (*known).min((*preference, accepted)))
+                    .or_insert((*preference, accepted));
+            }
+        }
+    }
+    for (preference, rows) in &candidates {
+        for row in rows {
+            keep(&row.candidate.source.filing, *preference);
+        }
+    }
+    let accepted = |filing: &FilingId| notes_accepted.get(filing).map(|(_, time)| *time);
+    let is_kept =
+        |filing: &FilingId, preference: UnitPreference| kept_unit.get(filing) == Some(&preference);
+
+    let mut current_filings = Vec::new();
+    for (preference, rows) in filings {
+        for FilingRow { mut filing, .. } in rows {
+            if is_kept(&filing.id, preference) {
+                filing.accepted = filing.accepted.or_else(|| accepted(&filing.id));
+                current_filings.push(filing);
+            }
+        }
+    }
+    let mut current_candidates = Vec::new();
+    for (preference, rows) in candidates {
+        for CandidateRow { mut candidate, .. } in rows {
+            if is_kept(&candidate.source.filing, preference) {
+                candidate.source.accepted = candidate
+                    .source
+                    .accepted
+                    .or_else(|| accepted(&candidate.source.filing));
+                current_candidates.push(candidate);
+            }
+        }
+    }
+    (current_filings, current_candidates)
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+    use pretty_assertions::assert_eq;
+    use xbrl::core::fact::FilingSource;
+    use xbrl::tests::fixtures::sample_fact::builders::{candidate, filing, source};
+
+    use super::*;
+    use crate::datasets::implementations::provenance::sample_provenance;
+    use crate::datasets::implementations::run_columns::sample_run_columns;
+
+    const ACCESSION: &str = "0000320193-24-000123";
+
+    fn accepted_at() -> Timestamp {
+        Timestamp::from_second(1_730_000_000)
+            .expect("Given a hardcoded time in range, the timestamp should always build")
+    }
+
+    /// Returns the `filings` row of the filing [`ACCESSION`], with the accepted time.
+    fn filing_row(accepted: Option<Timestamp>) -> FilingRow {
+        FilingRow {
+            filing: Filing {
+                id: source(ACCESSION, date(2024, 11, 1)).filing,
+                accepted,
+                ..filing("10-K", date(2024, 9, 28), "0928")
+            },
+            sic_source: None,
+            provenance: sample_provenance(),
+        }
+    }
+
+    /// Returns the `candidates` row of revenue = `value` of the filing [`ACCESSION`].
+    fn candidate_row(value: &str) -> CandidateRow {
+        CandidateRow {
+            candidate: candidate(&source(ACCESSION, date(2024, 11, 1)), value),
+            entity_bucket: 7,
+            run: sample_run_columns(),
+        }
+    }
+
+    #[test]
+    fn should_rank_a_quarterly_notes_unit_before_a_monthly_one() {
+        let quarterly = UnitPreference::of(Some(SourceKind::Notes), "2024q4");
+        let monthly = UnitPreference::of(Some(SourceKind::Notes), "2024_11");
+
+        let expected_result = true;
+
+        let result = quarterly < monthly;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_candidates_of_the_instance_unit_when_a_notes_unit_holds_the_filing() {
+        let filings = Vec::new();
+        let candidates = vec![
+            (UnitPreference::MonthlyNotes, vec![candidate_row("1")]),
+            (UnitPreference::Instance, vec![candidate_row("2")]),
+        ];
+
+        let expected_result = vec![candidate(&source(ACCESSION, date(2024, 11, 1)), "2")];
+
+        let result = current_filings_and_candidates(filings, candidates).1;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_candidates_of_the_quarterly_unit_when_two_notes_units_hold_the_filing() {
+        let filings = Vec::new();
+        let candidates = vec![
+            (UnitPreference::MonthlyNotes, vec![candidate_row("1")]),
+            (UnitPreference::QuarterlyNotes, vec![candidate_row("2")]),
+        ];
+
+        let expected_result = vec![candidate(&source(ACCESSION, date(2024, 11, 1)), "2")];
+
+        let result = current_filings_and_candidates(filings, candidates).1;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_copy_the_accepted_time_of_notes_to_the_instance_filing() {
+        let filings = vec![
+            (
+                UnitPreference::QuarterlyNotes,
+                vec![filing_row(Some(accepted_at()))],
+            ),
+            (UnitPreference::Instance, vec![filing_row(None)]),
+        ];
+        let candidates = Vec::new();
+
+        let expected_result = vec![filing_row(Some(accepted_at())).filing];
+
+        let result = current_filings_and_candidates(filings, candidates).0;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_copy_the_accepted_time_of_notes_to_the_instance_candidates() {
+        let filings = vec![(
+            UnitPreference::QuarterlyNotes,
+            vec![filing_row(Some(accepted_at()))],
+        )];
+        let candidates = vec![(UnitPreference::Instance, vec![candidate_row("2")])];
+
+        let expected_result = vec![candidate(
+            &FilingSource {
+                accepted: Some(accepted_at()),
+                ..source(ACCESSION, date(2024, 11, 1))
+            },
+            "2",
+        )];
+
+        let result = current_filings_and_candidates(filings, candidates).1;
+
+        assert_eq!(result, expected_result);
+    }
+}
