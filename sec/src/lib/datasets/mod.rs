@@ -18,7 +18,7 @@
 //!   [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
-//!   with its [`UnitPreference`].
+//!   [`kept_units()`], the unit it keeps, and its [`UnitPreference`].
 //! - [`part_writer`]: [`write_part()`] and the [`PartLocation`] of a part.
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
@@ -62,7 +62,7 @@ pub mod unit_writer;
 
 pub use arrow_row_error::ArrowRowError;
 pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
-pub use current_facts::{UnitPreference, current_filings_and_candidates};
+pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FindingChange, FindingKind, FindingPeriod,
     FindingRow, FindingStep, Provenance, RunColumns, SicSource, SourceKind, StandardizedFactRow,
