@@ -196,10 +196,10 @@ mod tests {
             .await
             .expect("Given the units of the fixture filing, the series task should succeed");
 
-        // The fixture filing gives 92 standardized facts and no series finding.
+        // The fixture filing gives 92 standardized facts and two `MixedStarts` findings.
         let expected_result = (
             vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 92)],
-            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 0)],
+            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 2)],
         );
 
         let result = (
