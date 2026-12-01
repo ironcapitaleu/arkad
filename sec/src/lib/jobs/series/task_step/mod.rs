@@ -228,7 +228,7 @@ mod tests {
         }
     }
 
-    /// Returns a time 3 hours from now, after which a lease leaves room for the task.
+    /// Returns a time 3 hours from now. A lease to this time leaves room for the task.
     fn in_three_hours() -> Timestamp {
         Timestamp::now()
             .checked_add(SignedDuration::from_hours(3))
@@ -283,16 +283,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_lost_lease_when_no_lease_is_stored() {
+    async fn should_name_the_kind_the_plan_and_the_reason_when_no_lease_is_stored() {
         let stores = stores();
 
-        let expected_result = Err(SeriesTaskStepError::LostLease {
-            kind: series(),
-            plan_id: PlanId::at(planned_at()),
-            reason: LostLeaseReason::MissingLease,
-        });
+        let expected_result = Err("[LostLease] The lease of 'series' does not cover the plan \
+            '2026-11-29T110208.713Z', Reason: 'no lease is stored'"
+            .to_owned());
 
-        let result = run(&stores, &stores.leases, 0).await;
+        let result = run(&stores, &stores.leases, 0)
+            .await
+            .map_err(|error| error.to_string());
 
         assert_eq!(result, expected_result);
     }
