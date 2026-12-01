@@ -438,22 +438,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_findings_units_in_the_inputs_when_a_transform_wrote_findings() {
+    async fn should_name_the_findings_units_after_the_filings_units_in_the_inputs() {
         let stores = stores();
         let findings = UnitManifestRow {
             dataset: FindingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
+        let filings = UnitManifestRow {
+            dataset: FilingRow::DATASET.to_owned(),
             ..notes_unit("2024q1", 3)
         };
         write_units(
             &stores.data,
             0,
             0,
-            vec![findings.clone()],
+            vec![findings.clone(), filings.clone()],
             "2026-11-01T00:00:00Z",
         )
         .await;
 
-        let expected_result = vec![InputUnit::from(&findings)];
+        let expected_result = vec![InputUnit::from(&filings), InputUnit::from(&findings)];
 
         let result = planned(&stores).await.inputs;
 

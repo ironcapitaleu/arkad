@@ -82,7 +82,10 @@ fn decode_entities(bytes: Bytes, entities: &mut BTreeSet<EntityId>) -> Result<()
 }
 
 /// Returns the text array of a column of the batch.
-fn text_column<'b>(batch: &'b RecordBatch, column: &str) -> Result<&'b StringArray, String> {
+pub(super) fn text_column<'b>(
+    batch: &'b RecordBatch,
+    column: &str,
+) -> Result<&'b StringArray, String> {
     batch
         .column_by_name(column)
         .and_then(|array| array.as_any().downcast_ref::<StringArray>())
