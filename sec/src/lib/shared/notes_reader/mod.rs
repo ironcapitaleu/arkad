@@ -10,6 +10,7 @@
 //!
 //! ## Modules
 //!
+//! - [`mod@bucket_count`]: The number K of buckets of the bucket split, [`bucket_count()`].
 //! - [`notes_reader_error`]: The [`NotesReaderError`] of a read.
 //! - [`stream_split`]: The stream split by `adsh`, its channel message [`SplitFiling`], and its
 //!   [`StreamEnd`].
@@ -23,10 +24,12 @@ use crate::shared::form::{Form, SELECTED_FORMS};
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
 use crate::shared::source_counts::DropReason;
 
+pub mod bucket_count;
 mod columns;
 pub mod notes_reader_error;
 pub mod stream_split;
 
+pub use bucket_count::{BUCKET_TEXT_BYTES, bucket_count};
 pub use notes_reader_error::NotesReaderError;
 pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 
