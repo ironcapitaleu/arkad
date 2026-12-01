@@ -35,10 +35,8 @@ gcs = ["dep:reqwest"]
 dhat = "0.3.3"
 pretty_assertions = "1"
 tempfile = "3"
-# The contract check of concurrent quota counts starts its calls together at a barrier and runs
-# them in parallel on a multi-thread runtime.
 # The fake GCS server listens on a local TCP port.
-tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros", "net", "sync"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "net"] }
 
 [lib]
 name = "storage"

@@ -13,10 +13,10 @@ use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use serde_json::json;
-use storage::AccountId;
 
 use crate::error::ApiError;
 use crate::logging::ApiEvent;
+use crate::shared::account_id::AccountId;
 use crate::traits::token_verifier::{TokenError, TokenVerifier};
 
 /// The scheme of the `Authorization` header that carries a login token.

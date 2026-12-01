@@ -3,8 +3,9 @@
 //! Provides the [`TokenError`] for a login token that fails its check.
 
 use jiff::Timestamp;
-use storage::InvalidAccountId;
 use thiserror::Error;
+
+use crate::shared::account_id::InvalidAccountId;
 
 /// Separates the reasons why a login token fails its check.
 ///

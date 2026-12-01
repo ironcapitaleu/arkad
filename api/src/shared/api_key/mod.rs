@@ -10,8 +10,10 @@
 
 use std::fmt::{self, Debug, Display, Formatter};
 
-use storage::{KeyEnvironment, Sha256Digest};
+use storage::Sha256Digest;
 use zeroize::Zeroize;
+
+use crate::shared::key_environment::KeyEnvironment;
 
 pub mod failed_api_key_generation;
 pub mod invalid_api_key;
@@ -77,7 +79,7 @@ impl ApiKey {
     ///
     /// ```rust
     /// use api::shared::api_key::ApiKey;
-    /// use storage::KeyEnvironment;
+    /// use api::shared::key_environment::KeyEnvironment;
     ///
     /// let environment = KeyEnvironment::Test;
     ///

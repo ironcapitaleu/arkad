@@ -12,10 +12,6 @@
 //! [`LeaseRepository`] takes and reads the lease of a [`JobKind`], so one run of the job kind
 //! writes at a time.
 //!
-//! [`ApiKeyRepository`] creates, finds, lists, and revokes the [`ApiKeyRecord`]s of the accounts.
-//! [`QuotaStore`] counts the calls of each account against the daily and the per-minute limit.
-//! [`AccountPlanRepository`] reads the [`AccountPlan`] of an account.
-//!
 //! [`EntityResolver`] returns the [`CompanyId`] of a [`CompanyIdentifier`] at a date.
 //! [`ListingResolver`] returns the [`ListingId`] of a [`ListingIdentifier`] at a date.
 //!
@@ -29,8 +25,7 @@
 //! - [`shared`]: The types that the backends and the callers of the crate both use, such as the
 //!   [`Sha256Digest`].
 //! - [`traits`]: The traits for reading and writing records, for listing documents, for taking a
-//!   lease, for storing API keys, for counting calls, for reading plans, and for resolving an
-//!   identifier to its internal key.
+//!   lease, and for resolving an identifier to its internal key.
 //!
 //! ## Usage
 //!
@@ -54,18 +49,13 @@ pub mod traits;
 
 pub use error::{BackendCause, BackendError, ErrorKind, LeaseError, ReadError, WriteError};
 pub use shared::{
-    AccountId, AccountPlan, ApiKeyId, ApiKeyName, ApiKeyRecord, Channel, CompanyId,
-    CompanyIdentifier, CompanyScheme, DailyUsage, InvalidAccountId, InvalidAccountPlan,
-    InvalidApiKeyId, InvalidApiKeyName, InvalidChannel, InvalidJobKind, InvalidKeyEnvironment,
-    InvalidMic, InvalidSha256Digest, InvalidUsageKey, InvalidUsageKeyReason, InvalidWindow,
-    JobKind, KeyEnvironment, Lease, LeaseGeneration, ListingId, ListingIdentifier, ListingScheme,
-    MAX_API_KEY_NAME_CHARACTERS, Mic, QuotaDecision, QuotaRequest, QuotaState, Sha256Digest,
-    UsageKey, Window,
+    CompanyId, CompanyIdentifier, CompanyScheme, InvalidJobKind, InvalidMic, InvalidSha256Digest,
+    JobKind, Lease, LeaseGeneration, ListingId, ListingIdentifier, ListingScheme, Mic,
+    Sha256Digest,
 };
 pub use traits::repository::{
-    AccountPlanRepository, ApiKeyRepository, LeaseRepository, ListRepository,
-    MAX_ACTIVE_API_KEYS_PER_ACCOUNT, QuotaStore, ReadListRepository, ReadRepository,
-    ReadWriteRepository, WriteRepository,
+    LeaseRepository, ListRepository, ReadListRepository, ReadRepository, ReadWriteRepository,
+    WriteRepository,
 };
 pub use traits::resolver::{EntityResolver, ListingResolver};
 
