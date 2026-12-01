@@ -497,6 +497,7 @@ mod tests {
         SeriesTaskContext {
             data: store,
             run: sample_run_columns(),
+            attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
         }

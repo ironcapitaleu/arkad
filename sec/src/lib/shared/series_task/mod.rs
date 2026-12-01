@@ -178,14 +178,16 @@ pub enum InvalidSeriesTask {
     },
 }
 
-/// The context of the states of one series task: the data store, the run columns, the worker
-/// count, and the required standard concepts.
+/// The context of the states of one series task: the data store, the run columns, the attempt,
+/// the worker count, and the required standard concepts.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SeriesTaskContext<D> {
     /// The store of the datasets and their `unit_manifests`.
     pub data: D,
     /// The run columns that every row of the task carries.
     pub run: RunColumns,
+    /// The attempt of the task, from 0.
+    pub attempt: u32,
     /// The number of threads that standardize the entities.
     pub workers: NonZeroUsize,
     /// The required standard concepts of the plug-in, such as

@@ -48,6 +48,7 @@
 //! - [`stored_submissions`]: Provides [`submissions_key`](stored_submissions::submissions_key), the key of the stored `submissions` document of a company, and [`industry_code`](stored_submissions::industry_code), which reads its SIC.
 //! - [`transform_version`]: Provides [`TRANSFORM_VERSION`](transform_version::TRANSFORM_VERSION), the version of the transform output that this build writes.
 //! - [`user_agent`]: Provides utilities for creating and validating SEC-compliant user agent strings.
+//! - [`written_series_task`]: Provides [`WrittenSeriesTask`](written_series_task::WrittenSeriesTask), what one series task wrote.
 //!
 //! ## Usage
 //! The types and functions in this module are intended to be used by state implementations, error handling, and data validation routines across the library.
@@ -105,3 +106,4 @@ pub mod stored_submissions;
 pub mod transform_version;
 pub mod url;
 pub mod user_agent;
+pub mod written_series_task;

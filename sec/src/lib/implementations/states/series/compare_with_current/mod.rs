@@ -341,6 +341,7 @@ mod tests {
         let context = SeriesTaskContext {
             data: (),
             run: sample_run_columns(),
+            attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
         };

@@ -373,6 +373,12 @@ The series step is a super-state per set of buckets, run once per task:
   `compare_series` per dataset. A delta passes the current rows, a base passes none, so a base
   writes every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
   the `SeriesCompareError`.
+- `WriteSeriesUnit` writes the `standardized_facts` and the `findings` unit of the task, also with
+  no changed row, and the list file of the task. Both units have the unit key of the task, the
+  kind `series_base` or `series_delta`, the `computed_at` and `run_tasks` of the plan, and each
+  part that the task read as an input. A base has the ingestion mode `backfill`, a delta
+  `incremental`. A retry skips a unit that an earlier attempt wrote with the
+  same inputs, by rule 2 of a write.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
   270 MB, within the 2 GiB of a series task. The worker threads of `StandardizeSeries` borrow the
