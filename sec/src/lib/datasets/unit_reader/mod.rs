@@ -13,7 +13,8 @@
 //! - [`constants`]: The column of the bucket filter.
 //! - [`entity_reader`]: [`read_entities()`], the entities of the rows of one unit.
 //! - [`row_filter`]: The [`RowFilter`] of [`read_rows()`].
-//! - [`row_reader`]: [`read_rows()`] and [`read_files()`], the rows of one unit.
+//! - [`row_reader`]: [`read_rows()`], [`read_files()`], and [`read_files_with_inputs()`], the rows
+//!   of one unit.
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -40,7 +41,7 @@ pub mod row_reader;
 
 pub use entity_reader::read_entities;
 pub use row_filter::RowFilter;
-pub use row_reader::{read_files, read_rows};
+pub use row_reader::{read_files, read_files_with_inputs, read_rows};
 
 /// The current units of one dataset and source, by unit kind and `unit_key`.
 pub type CurrentUnits = BTreeMap<(UnitKind, String), UnitManifestRow>;

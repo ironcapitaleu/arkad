@@ -10,6 +10,7 @@ use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::candidate::Candidate;
 use xbrl::core::filing::{EntityId, Filing};
 
+use crate::datasets::implementations::UnitInput;
 use crate::datasets::{FindingRow, StandardizedFactRow};
 use crate::error::State as StateError;
 use crate::shared::series_task::SeriesTask;
@@ -25,6 +26,8 @@ pub struct SeriesInputs {
     /// The inputs of each entity of the task, sorted by entity. An entity without rows has empty
     /// inputs.
     pub entities: Vec<EntityInputs>,
+    /// The path and the SHA-256 of each part that the task read, for the `inputs` of its units.
+    pub inputs: Vec<UnitInput>,
 }
 
 /// The rows of one entity that the series step reads.
