@@ -17,9 +17,8 @@ that is not one of the two values.
 
 A lookback run goes back over filed dates that are already loaded. It loads the filings that the
 SEC added to a past daily index, and it fills days that a run missed. The owner proposed a third
-value for the rows of such a run. "Reconciliation" already names the segment reconciliation in
-`xbrl`, and "catch-up" already names the step of `backfill` that runs the daily path for past
-dates.
+value for the rows of such a run. This ADR calls it a lookback run, because "catch-up" already
+names the step of `backfill` that runs the daily path for past dates.
 
 Facts on `main` at `cd753ca`, read on 2026-12-01:
 
@@ -63,11 +62,12 @@ Read on 2026-12-01 on `main` at `cd753ca`.
 
 - A wins because no reader acts on a third value. The raw store and the skip rule limit both
   options to the same rows, so B adds a name and not a set.
-- B fails a binary built before the value on the first raw document or `unit_manifests` row that
-  holds it.
+- Under B, a binary built before the third value fails on the first raw document or
+  `unit_manifests` row that holds the value.
 - A report of the corrections needs no third value. `unit_manifests` holds the `unit_key`, the
-  `execution_id`, and the `written_at` of each unit. A `filing_day` unit whose filed date lies
-  before the range of the run that wrote it is a correction.
+  `ingestion_mode`, and the `written_at` of each unit. The scheduled run of `daily_filings` reads
+  the 4 filed dates that end yesterday. So a `filing_day` unit in mode `incremental` whose
+  `written_at` lies on or after the fifth day after its filed date is a correction.
 
 ## Consequences
 
