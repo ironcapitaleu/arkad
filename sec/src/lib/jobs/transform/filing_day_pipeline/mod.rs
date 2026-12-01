@@ -26,6 +26,7 @@ use tokio::sync::mpsc;
 
 use crate::datasets::implementations::TableRows;
 use crate::datasets::{SourceRows, TransformUnitWriter};
+use crate::implementations::filing_machine::{FilingOutcome, RejectedFiling};
 use crate::jobs::transform::filing_workers::{
     WriteFailure, join, join_threads, spawn_workers, write_outcomes,
 };
@@ -67,10 +68,12 @@ pub struct FilingDayStores<D, I, S> {
 ///    [`InstanceFilingInput`] per filing to a channel of 2 × `workers`.
 /// 2. `workers` filing workers each take one filing at a time, run the filing machine on it, and
 ///    send the outcome to the writer, on a channel of 2 × `workers`.
-/// 3. The writer, on the calling task, pushes the rows of each filing to `writer`.
+/// 3. The writer, on the calling task, pushes the rows of each written filing to `writer`. It
+///    counts each rejected filing in `writer`, and calls `on_rejected` with it.
 ///
-/// `source_rows` counts the fact elements of the written instances as `instance_facts` for
-/// `as_is_facts`, and one row per written instance as `instances` for `filings`. The caller
+/// `source_rows` counts the fact elements of the instances as `instance_facts` for `as_is_facts`,
+/// and one row per instance as `instances` for `filings`. A rejected instance whose parse failed
+/// has no fact element in the count. The caller
 /// compares the inputs of the returned [`FilingDayEnd`] with the inputs it started `writer` with.
 ///
 /// # Errors
@@ -78,7 +81,6 @@ pub struct FilingDayStores<D, I, S> {
 /// Returns:
 /// - [`FilingDayPipelineError::FailedDayRead`] if the reader fails to read the day.
 /// - [`FilingDayPipelineError::FailedUnitWrite`] if `writer` does not take the rows of a filing.
-/// - [`FilingDayPipelineError::RejectedFiling`] if the filing machine rejects a filing.
 ///
 /// If the writer fails, the function returns that failure. Otherwise it returns the error of the
 /// reader, if any. After an error, `writer` holds part of the filings, so the caller must drop it
@@ -95,6 +97,7 @@ pub async fn write_filing_day<D, I, S, W>(
     context: FilingContext,
     workers: NonZeroUsize,
     writer: &mut TransformUnitWriter<'_, W>,
+    mut on_rejected: impl FnMut(&RejectedFiling),
 ) -> Result<(SourceRows, FilingDayEnd), FilingDayPipelineError>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
@@ -117,8 +120,14 @@ where
     );
     drop(writer_sender);
     let (mut instance_facts, mut instances) = (0, 0);
-    let failure = write_outcomes(&mut writer_receiver, writer, |rows| {
-        instance_facts += rows.counts.rows_in();
+    let failure = write_outcomes(&mut writer_receiver, writer, |outcome| {
+        instance_facts += match outcome {
+            FilingOutcome::Written(rows) => rows.counts.rows_in(),
+            FilingOutcome::Rejected(rejected) => {
+                on_rejected(rejected);
+                rejected.counts.rows_in()
+            }
+        };
         instances += 1;
     })
     .await;
@@ -127,12 +136,6 @@ where
     match failure {
         Some(WriteFailure::FailedUnitWrite(error)) => {
             Err(FilingDayPipelineError::FailedUnitWrite(error))
-        }
-        Some(WriteFailure::RejectedFiling { filing, error }) => {
-            Err(FilingDayPipelineError::RejectedFiling {
-                filing,
-                source: error,
-            })
         }
         Some(WriteFailure::Restart(_)) => {
             unreachable!(
@@ -228,8 +231,10 @@ mod tests {
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
-    use crate::datasets::implementations::{UnitInput, UnitKind};
-    use crate::datasets::{SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, WrittenUnit};
+    use crate::datasets::implementations::{DroppedRows, UnitInput, UnitKind};
+    use crate::datasets::{
+        SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, UnitWriteError, WrittenUnit,
+    };
     use crate::implementations::states::extract::store_daily_index::daily_index_key;
     use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
@@ -239,7 +244,7 @@ mod tests {
     use crate::shared::stored_submissions::submissions_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
-        DAY, SUBMISSIONS, day_stores, filing, store_day,
+        DAY, SUBMISSIONS, day_stores, filing, store_day, store_day_of,
     };
     use crate::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
 
@@ -278,6 +283,21 @@ mod tests {
         Result<(SourceRows, FilingDayEnd), FilingDayPipelineError>,
         Vec<WrittenUnit>,
     ) {
+        let (result, finished) = run_to_finish(root).await;
+        let units = finished.map(|finished| {
+            finished.expect("Given a store in a temp directory, the finish should always succeed")
+        });
+        (result, units.unwrap_or_default())
+    }
+
+    /// Runs the threads of the day under `root`, and returns their result and, if they succeed,
+    /// the result of the finish of the writer.
+    async fn run_to_finish(
+        root: &Path,
+    ) -> (
+        Result<(SourceRows, FilingDayEnd), FilingDayPipelineError>,
+        Option<Result<Vec<WrittenUnit>, UnitWriteError>>,
+    ) {
         let datasets = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let store = WriteOnceFilesystemRepository::new(datasets.path());
@@ -293,16 +313,14 @@ mod tests {
             us_gaap_context(),
             WORKERS,
             &mut writer,
+            |_| {},
         )
         .await;
-        if result.is_err() {
-            return (result, Vec::new());
-        }
-        let units = writer
-            .finish(SourceRows::default())
-            .await
-            .expect("Given a store in a temp directory, the finish should always succeed");
-        (result, units)
+        let Ok((source_rows, _)) = &result else {
+            return (result, None);
+        };
+        let finished = writer.finish(source_rows.clone()).await;
+        (result, Some(finished))
     }
 
     fn temp_root() -> TempDir {
@@ -442,35 +460,70 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_rejected_filing_when_the_filing_machine_rejects_it() {
+    async fn should_count_the_rejected_instance_in_the_source_rows_of_both_datasets() {
         let root = temp_root();
-        store_day(root.path(), 1, b"<xbrl>").await;
+        store_day_of(root.path(), &[INSTANCE_DOCUMENT.as_bytes(), b"<xbrl>"]).await;
 
-        let expected_result = Some("0001628280-26-068300".to_owned());
+        let expected_result = Ok(SourceRows {
+            as_is_facts: vec![table_rows("instance_facts", 678)],
+            filings: vec![table_rows("instances", 2)],
+        });
 
         let (result, _) = run(root.path()).await;
-        let result = match result {
-            Err(FilingDayPipelineError::RejectedFiling { filing, .. }) => Some(filing),
-            _ => None,
-        };
+        let result = result.map(|(source_rows, _)| source_rows);
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_return_after_the_first_rejected_filing_when_more_filings_wait_in_the_channels()
-    {
+    async fn should_count_the_rejected_instance_in_the_dropped_rows_of_filings() {
+        let root = temp_root();
+        store_day_of(root.path(), &[INSTANCE_DOCUMENT.as_bytes(), b"<xbrl>"]).await;
+
+        let expected_result = vec![DroppedRows {
+            reason: "RejectedFiling".to_owned(),
+            rows: 1,
+        }];
+
+        let (_, units) = run(root.path()).await;
+        let result = units[1].row.dropped_rows.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_hand_every_filing_to_the_writer_when_every_filing_is_rejected() {
         let root = temp_root();
         store_day(root.path(), 20, b"<xbrl>").await;
 
-        let expected_result = true;
+        let expected_result = Ok(SourceRows {
+            as_is_facts: vec![table_rows("instance_facts", 0)],
+            filings: vec![table_rows("instances", 20)],
+        });
 
-        // Compares only the variant: the test checks that the function returns at all.
-        let (result, _) =
-            tokio::time::timeout(std::time::Duration::from_secs(60), run(root.path()))
-                .await
-                .expect("Given joins off the executor, the pipeline should return within a minute");
-        let result = matches!(result, Err(FilingDayPipelineError::RejectedFiling { .. }));
+        let (result, _) = tokio::time::timeout(
+            std::time::Duration::from_secs(60),
+            run_to_finish(root.path()),
+        )
+        .await
+        .expect("Given joins off the executor, the pipeline should return within a minute");
+        let result = result.map(|(source_rows, _)| source_rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_the_unit_when_both_filings_of_a_day_of_2_are_rejected() {
+        let root = temp_root();
+        store_day(root.path(), 2, b"<xbrl>").await;
+
+        let expected_result = Some(Err(UnitWriteError::TooManyRejectedFilings {
+            rejected: 2,
+            selected: 2,
+        }));
+
+        let (_, finished) = run_to_finish(root.path()).await;
+        let result = finished.map(|finished| finished.map(|_| ()));
 
         assert_eq!(result, expected_result);
     }

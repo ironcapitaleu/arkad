@@ -319,6 +319,18 @@ pub enum PeriodSignal {
     OneYearShift,
 }
 
+impl PeriodSignal {
+    /// Returns the name of the signal in findings, such as `OneYearShift`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::StartBeforeEarliestYear => "StartBeforeEarliestYear",
+            Self::EndFarFromReport => "EndFarFromReport",
+            Self::OneYearShift => "OneYearShift",
+        }
+    }
+}
+
 /// The known reason of a [`Finding::Gap`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -331,6 +343,17 @@ pub enum GapReason {
     FiscalYearChange,
 }
 
+impl GapReason {
+    /// Returns the name of the reason in findings, such as `Conflict`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Conflict => "Conflict",
+            Self::FiscalYearChange => "FiscalYearChange",
+        }
+    }
+}
+
 /// The known reason of a [`Finding::MissingRequired`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,6 +364,17 @@ pub enum MissingReason {
     /// The filing has no value of the concept without dimensions, on any alias or part, for any
     /// period.
     Untagged,
+}
+
+impl MissingReason {
+    /// Returns the name of the reason in findings, such as `Untagged`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Conflict => "Conflict",
+            Self::Untagged => "Untagged",
+        }
+    }
 }
 
 /// The known reason of a [`Finding::MissingReport`].
@@ -412,6 +446,39 @@ mod tests {
         let expected_result = "cash";
 
         let result = roll_forward.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_variant_name_for_a_one_year_shift() {
+        let signal = PeriodSignal::OneYearShift;
+
+        let expected_result = "OneYearShift";
+
+        let result = signal.as_str();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_variant_name_for_a_gap_reason_of_a_conflict() {
+        let reason = GapReason::Conflict;
+
+        let expected_result = "Conflict";
+
+        let result = reason.as_str();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_variant_name_for_an_untagged_required_concept() {
+        let reason = MissingReason::Untagged;
+
+        let expected_result = "Untagged";
+
+        let result = reason.as_str();
 
         assert_eq!(result, expected_result);
     }

@@ -12,6 +12,7 @@
 //! [`list`](ListRepository::list), and no read by key.
 //! [`LeaseRepository`] gives it [`acquire`](LeaseRepository::acquire) and
 //! [`current`](LeaseRepository::current) for the lease of a job kind.
+//! [`LeaseDeletion`] gives it [`delete`](LeaseDeletion::delete) for the lease it holds.
 //! [`ApiKeyRepository`] adds [`list_by_account`](ApiKeyRepository::list_by_account) and
 //! [`revoke`](ApiKeyRepository::revoke) to the read and the write of API keys.
 //! [`QuotaStore`] adds [`consume`](QuotaStore::consume) to the read of the daily usage.
@@ -21,6 +22,7 @@
 //!
 //! - [`account_plan_repository`]: [`AccountPlanRepository`] — reads the plan of an account.
 //! - [`api_key_repository`]: [`ApiKeyRepository`] — creates, finds, lists, and revokes API keys.
+//! - [`lease_deletion`]: [`LeaseDeletion`] — deletes the lease of a job kind.
 //! - [`lease_repository`]: [`LeaseRepository`] — takes and reads the lease of a job kind.
 //! - [`list_repository`]: [`ListRepository`] — lists the documents a store holds.
 //! - [`quota_store`]: [`QuotaStore`] — counts calls against the daily and the per-minute limit.
@@ -44,6 +46,7 @@
 
 pub mod account_plan_repository;
 pub mod api_key_repository;
+pub mod lease_deletion;
 pub mod lease_repository;
 pub mod list_repository;
 pub mod quota_store;
@@ -54,6 +57,7 @@ pub mod write_repository;
 
 pub use account_plan_repository::AccountPlanRepository;
 pub use api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PER_ACCOUNT};
+pub use lease_deletion::LeaseDeletion;
 pub use lease_repository::LeaseRepository;
 pub use list_repository::ListRepository;
 pub use quota_store::QuotaStore;
