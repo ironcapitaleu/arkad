@@ -1,5 +1,4 @@
 mod constants;
-mod plan;
 mod settings;
 
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
@@ -21,7 +20,7 @@ use std::thread;
 
 use jiff::Timestamp;
 use sec::datasets::RunColumns;
-use sec::jobs::series::{SeriesTaskSpec, run_series_job_task};
+use sec::jobs::series::{SeriesTaskSpec, plan_series, run_series_job_task};
 use sec::shared::series_task::SeriesTaskContext;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
@@ -37,7 +36,6 @@ use constants::{
     TASK_COUNT_ENV_VAR, TASK_INDEX_ENV_VAR, TASK_TIMEOUT,
 };
 use json_log::init_logger;
-use plan::{PlanFailure, plan_with_one_retry};
 use settings::{JobStep, Variables, WorkTask, lease_terms};
 use storage_root::root_or_default;
 
@@ -91,7 +89,7 @@ async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
     let data = WriteOnceFilesystemRepository::new(&roots.datasets);
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let context = json!({ "job_kind": SERIES_JOB_KIND, "asks_for_base": asks_for_base });
-    match plan_with_one_retry(
+    match plan_series(
         &control,
         &data,
         &leases,
@@ -116,10 +114,6 @@ async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            let mut context = context;
-            if let PlanFailure::FailedLeaseDeletion { step, .. } = &error {
-                context["plan_error"] = json!(step.to_string());
-            }
             tracing::error!(
                 event = "series_plan_failed",
                 message = %error,
