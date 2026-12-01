@@ -374,7 +374,7 @@ async fn should_answer_501_not_implemented_when_the_state_holds_no_key_store() {
 }
 
 #[tokio::test]
-async fn should_list_the_keys_of_the_account_newest_first_without_a_digest_when_listing() {
+async fn should_list_the_keys_newest_first_without_a_digest_for_the_account_of_the_login_token() {
     let revoked_key = ApiKeyRecord {
         revoked_at: Some(
             Timestamp::from_second(250)
@@ -383,8 +383,15 @@ async fn should_list_the_keys_of_the_account_newest_first_without_a_digest_when_
         ..stored_key_of(2, account_id(), 200)
     };
     let other_account = AccountId::from_uuid(Uuid::from_u128(2));
+    let used_key = ApiKeyRecord {
+        last_used_at: Some(
+            Timestamp::from_second(150)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
+        ..stored_key_of(1, account_id(), 100)
+    };
     let repository = repository_with(vec![
-        stored_key_of(1, account_id(), 100),
+        used_key,
         revoked_key,
         stored_key_of(3, other_account, 300),
     ])
@@ -406,7 +413,7 @@ async fn should_list_the_keys_of_the_account_newest_first_without_a_digest_when_
             "display_prefix": "ak_test_abcd",
             "environment": "test",
             "created_at": "1970-01-01T00:01:40Z",
-            "last_used_at": null,
+            "last_used_at": "1970-01-01T00:02:30Z",
             "revoked_at": null,
         },
     ]);
@@ -529,6 +536,59 @@ async fn should_answer_403_login_required_when_an_api_key_revokes_a_key() {
 
     let response = post_revoke(state(&repository), &authorization, key_id).await;
     let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_list_no_keys_when_the_account_has_no_keys() {
+    let other_account = AccountId::from_uuid(Uuid::from_u128(2));
+    let repository = repository_with(vec![stored_key_of(1, other_account, 0)]).await;
+
+    let expected_result = json!([]);
+
+    let response = get_api_keys(state(&repository), "Bearer valid-token").await;
+    let result = body_json(response).await["data"].take();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_501_not_implemented_when_listing_and_the_state_holds_no_key_store() {
+    let state = AppState::new(Arc::new(verifier()));
+
+    let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
+
+    let response = get_api_keys(state, "Bearer valid-token").await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_501_not_implemented_when_revoking_and_the_state_holds_no_key_store() {
+    let state = AppState::new(Arc::new(verifier()));
+    let key_id = "not-a-uuid";
+
+    let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
+
+    let response = post_revoke(state, "Bearer valid-token", key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_400_invalid_parameter_when_the_key_id_is_not_utf_8() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let key_id = "%FF";
+
+    let expected_result = (StatusCode::BAD_REQUEST, json!("key_id"));
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let status = response.status();
+    let problem = body_json(response).await;
+    let result = (status, problem["errors"][0]["parameter"].clone());
 
     assert_eq!(result, expected_result);
 }

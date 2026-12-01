@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{JsonRejection, PathRejection};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use jiff::Timestamp;
@@ -314,7 +314,7 @@ pub async fn list_api_keys(
 ///
 /// Returns:
 /// - [`ApiError::NotImplemented`] if the state holds no [`ApiKeys`].
-/// - [`ApiError::InvalidParameter`] if `key_id` is not a UUID.
+/// - [`ApiError::InvalidParameter`] if `key_id` is not a UUID, or not valid UTF-8 once decoded.
 /// - [`ApiError::ApiKeyNotFound`] if the account has no key with the ID, for an unknown ID and
 ///   for the key of another account alike.
 /// - [`ApiError::InternalError`] if the store cannot write. The handler logs the cause.
@@ -337,13 +337,15 @@ pub async fn list_api_keys(
 pub async fn revoke_api_key(
     account: AuthenticatedAccount,
     State(api_keys): State<Option<ApiKeys>>,
-    Path(key_id): Path<String>,
+    key_id: Result<Path<String>, PathRejection>,
 ) -> Result<StatusCode, ApiError> {
     let api_keys = api_keys.ok_or(ApiError::NotImplemented)?;
-    let key_id: ApiKeyId = key_id.parse().map_err(|_| ApiError::InvalidParameter {
+    let invalid_key_id = ApiError::InvalidParameter {
         parameter: "key_id",
         reason: INVALID_KEY_ID_REASON,
-    })?;
+    };
+    let Path(key_id) = key_id.map_err(|_| invalid_key_id)?;
+    let key_id: ApiKeyId = key_id.parse().map_err(|_| invalid_key_id)?;
     api_keys
         .repository
         .revoke(&account.account_id(), &key_id)
