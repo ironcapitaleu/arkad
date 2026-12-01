@@ -34,6 +34,7 @@ With the local Supabase stack running (see "Local Supabase Stack"), start the bi
 
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
+- `POST /v1/account/api-keys` creates an API key for the account of a login token. An API key as credential gets `403` with the code `login_required`. Until the key store is live, the route answers `501` with the code `not_implemented`.
 - `GET /v1/openapi.json` serves the OpenAPI 3.1 spec of `/v1`. `utoipa` generates it from the handlers.
 - If `INTERNAL_DOCS_ENABLED=true`, the binary serves Swagger UI at `/internal/docs`. The page is off by default.
 - Every response carries an `X-Request-Id` header.

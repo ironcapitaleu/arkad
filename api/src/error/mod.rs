@@ -21,7 +21,7 @@ use crate::traits::token_verifier::TokenError;
 
 pub mod problem;
 
-pub use problem::Problem;
+pub use problem::{ParameterError, Problem};
 
 /// Separates the failures that a client sees, with one variant per error code of `/v1`.
 #[non_exhaustive]
@@ -46,6 +46,20 @@ pub enum ApiError {
     /// The credential of the request fails its check.
     #[error("[InvalidCredentials] The credential of the request fails its check")]
     InvalidCredentials,
+    /// The route accepts a login token only, and the request sent an API key.
+    #[error("[LoginRequired] The route accepts a login token only")]
+    LoginRequired,
+    /// A parameter of the request is missing, malformed, or out of range.
+    #[error("[InvalidParameter] Parameter '{parameter}' is invalid, Reason: '{reason}'")]
+    InvalidParameter {
+        /// The name of the parameter, or `body` for a body that is not the expected JSON.
+        parameter: &'static str,
+        /// Why the value fails, for people.
+        reason: &'static str,
+    },
+    /// The account already holds the most active API keys it can hold.
+    #[error("[ApiKeyLimitReached] The account holds the most active API keys")]
+    ApiKeyLimitReached,
 }
 
 impl ApiError {
@@ -57,6 +71,9 @@ impl ApiError {
             Self::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotImplemented => StatusCode::NOT_IMPLEMENTED,
             Self::MissingCredentials | Self::InvalidCredentials => StatusCode::UNAUTHORIZED,
+            Self::LoginRequired => StatusCode::FORBIDDEN,
+            Self::InvalidParameter { .. } => StatusCode::BAD_REQUEST,
+            Self::ApiKeyLimitReached => StatusCode::CONFLICT,
         }
     }
 
@@ -69,6 +86,9 @@ impl ApiError {
             Self::NotImplemented => "not_implemented",
             Self::MissingCredentials => "missing_credentials",
             Self::InvalidCredentials => "invalid_credentials",
+            Self::LoginRequired => "login_required",
+            Self::InvalidParameter { .. } => "invalid_parameter",
+            Self::ApiKeyLimitReached => "api_key_limit_reached",
         }
     }
 
@@ -81,6 +101,9 @@ impl ApiError {
             Self::NotImplemented => "Not implemented",
             Self::MissingCredentials => "Missing credentials",
             Self::InvalidCredentials => "Invalid credentials",
+            Self::LoginRequired => "Login required",
+            Self::InvalidParameter { .. } => "Invalid parameter",
+            Self::ApiKeyLimitReached => "API key limit reached",
         }
     }
 
@@ -91,7 +114,12 @@ impl ApiError {
         match self {
             Self::MissingCredentials => Some("Bearer"),
             Self::InvalidCredentials => Some(r#"Bearer error="invalid_token""#),
-            Self::NotFound | Self::InternalError | Self::NotImplemented => None,
+            Self::NotFound
+            | Self::InternalError
+            | Self::NotImplemented
+            | Self::LoginRequired
+            | Self::InvalidParameter { .. }
+            | Self::ApiKeyLimitReached => None,
         }
     }
 
@@ -106,6 +134,23 @@ impl ApiError {
             Self::InvalidCredentials => {
                 "The API key is unknown, or the login token is malformed, expired, or not signed by Supabase."
             }
+            Self::LoginRequired => "This route accepts a login token only, not an API key.",
+            Self::InvalidParameter { .. } => "1 parameter is invalid.",
+            Self::ApiKeyLimitReached => {
+                "The account already holds 10 active API keys. Revoke one to create another."
+            }
+        }
+    }
+}
+
+impl ApiError {
+    /// Returns the bad parameter of an [`ApiError::InvalidParameter`], or `None` for every other
+    /// error.
+    #[must_use]
+    pub const fn parameter_error(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::InvalidParameter { parameter, reason } => Some((parameter, reason)),
+            _ => None,
         }
     }
 }

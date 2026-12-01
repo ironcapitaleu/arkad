@@ -64,6 +64,7 @@ fn should_declare_openapi_3_1_for_generated_spec() {
 #[test]
 fn should_list_only_the_v1_paths_for_generated_spec() {
     let expected_result = vec![
+        "/v1/account/api-keys",
         "/v1/companies",
         "/v1/companies/{company_id}",
         "/v1/companies/{company_id}/facts",
