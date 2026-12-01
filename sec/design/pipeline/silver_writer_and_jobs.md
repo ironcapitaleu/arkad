@@ -92,7 +92,7 @@ flowchart TB
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
-| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity` |
+| Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity`, and `plan_series`, the plan step |
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
@@ -358,7 +358,16 @@ The series step is a super-state per set of buckets, run once per task:
 
 ### The Series Plan
 
-The plan step of a series run takes the lease `series`, reads `unit_manifests`, and writes the plan:
+The plan step of a series run, `sec::jobs::series::plan_series`, reads the clock once. The time
+is the plan ID, the `computed_at` of the run, and the start of the lease. The step reads
+`unit_manifests` and the plan of the latest run that counts, takes the lease `series`, and writes
+the plan. It takes the lease after the reads, because the expiry depends on `run_tasks`. So
+another run can plan, run, and free the lease while the step reads. After `acquire`, the step
+lists the plans of `series` and reads the counted series units again. If a plan is at or after its
+plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
+no plan, and returns the generation of the lease
+([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
+the units that decide `unit_keys` after that check, under the lease. The plan:
 
 | Field | Meaning |
 | ----- | ------- |
@@ -457,7 +466,9 @@ the code:
   the plan that holds it.
 - The plan step computes `expires_at`: the time of `acquire`, plus `ceil(units / parallel tasks)`
   times the task timeout times the attempts per task, plus 20 minutes. The 20 minutes cover the
-  rest of the plan step, at most 10 minutes, and the start of the worker step. For 80 Notes files,
+  rest of the plan step, at most 10 minutes, and the start of the worker step. The series plan
+  step starts the lease at its clock read, before it reads the entities of the `candidates` units,
+  so for a series run the 10 minutes also cover those reads. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
