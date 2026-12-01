@@ -159,6 +159,11 @@ mod tests {
             .expect("Given a hardcoded time in range, the timestamp should always build")
     }
 
+    fn latest_accepted_at() -> Timestamp {
+        Timestamp::from_second(1_730_172_800)
+            .expect("Given a hardcoded time in range, the timestamp should always build")
+    }
+
     /// Returns the `filings` row of the filing [`ACCESSION`], with the accepted time.
     fn filing_row(accepted: Option<Timestamp>) -> FilingRow {
         FilingRow {
@@ -233,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn should_copy_the_accepted_time_of_the_quarterly_notes_row_when_two_notes_rows_have_one() {
+    fn should_copy_the_accepted_time_of_the_quarterly_notes_row_when_monthly_rows_have_one() {
         let filings = vec![
             (
                 UnitPreference::MonthlyNotes,
@@ -242,6 +247,10 @@ mod tests {
             (
                 UnitPreference::QuarterlyNotes,
                 vec![filing_row(Some(later_accepted_at()))],
+            ),
+            (
+                UnitPreference::MonthlyNotes,
+                vec![filing_row(Some(latest_accepted_at()))],
             ),
             (UnitPreference::Instance, vec![filing_row(None)]),
         ];
