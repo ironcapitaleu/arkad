@@ -160,4 +160,73 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    /// A unit work error whose kind is always [`FailureKind::Transient`].
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct TransientWork;
+
+    impl UnitFailure for TransientWork {
+        fn failure_kind(&self) -> FailureKind {
+            FailureKind::Transient
+        }
+    }
+
+    fn plan_id() -> PlanId {
+        PlanId::new("2026-11-29T111500.250Z")
+            .expect("Given a hardcoded valid plan ID, parsing should always succeed")
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_plan_has_no_unit_for_the_task() {
+        let error: TaskError<TransientWork> = TaskError::MissingUnit {
+            plan_id: plan_id(),
+            task_index: 3,
+            units: 2,
+        };
+
+        let expected_result = FailureKind::BadUnit;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_plan_is_not_stored() {
+        let error: TaskError<TransientWork> = TaskError::MissingPlan { plan_id: plan_id() };
+
+        let expected_result = FailureKind::BadUnit;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_kind_of_the_work_error_when_the_work_fails() {
+        let error = TaskError::FailedUnitWork {
+            unit_key: "2024q1".to_owned(),
+            source: TransientWork,
+        };
+
+        let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_transient_when_the_plan_storage_fails() {
+        let error: TaskError<TransientWork> =
+            TaskError::FailedPlanStorage(PlanError::FailedPlanEncoding {
+                reason: "key must be a string".to_owned(),
+            });
+
+        let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
 }

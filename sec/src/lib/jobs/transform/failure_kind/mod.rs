@@ -8,7 +8,7 @@ use std::fmt::{self, Display, Formatter};
 use storage::implementations::repository::filesystem::FailedFilesystemOperationReason;
 use storage::{BackendCause, BackendError, ReadError};
 
-use crate::datasets::UnitWriteError;
+use crate::datasets::{PartWriteError, UnitReadError, UnitWriteError};
 
 /// The kind of a failed unit, as `failed_units` of the run summary names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -62,13 +62,40 @@ pub fn read_failure_kind(error: &ReadError) -> FailureKind {
     }
 }
 
-/// Returns the kind of a failed write of the units: [`FailureKind::BadUnit`] if too many filings
-/// are rejected, and [`FailureKind::Transient`] otherwise.
+/// Returns the kind of a failed write of the units.
+///
+/// The kind is [`FailureKind::Transient`] if the store fails to read or write a file, and
+/// [`FailureKind::BadUnit`] for every other error, which fails the same way in each attempt.
 #[must_use]
 pub const fn write_failure_kind(error: &UnitWriteError) -> FailureKind {
     match error {
-        UnitWriteError::TooManyRejectedFilings { .. } => FailureKind::BadUnit,
-        _ => FailureKind::Transient,
+        UnitWriteError::FailedManifestWrite { .. }
+        | UnitWriteError::FailedPartWrite(PartWriteError::FailedPartWrite { .. })
+        | UnitWriteError::FailedCurrentUnitRead(
+            UnitReadError::FailedManifestListing { .. }
+            | UnitReadError::FailedManifestRead { .. }
+            | UnitReadError::FailedPartRead { .. },
+        ) => FailureKind::Transient,
+        UnitWriteError::TooManyRejectedFilings { .. }
+        | UnitWriteError::SplitDigestGroup(_)
+        | UnitWriteError::FailedManifestConversion(_)
+        | UnitWriteError::InvalidTaskLocation { .. }
+        | UnitWriteError::FailedManifestEncoding { .. }
+        | UnitWriteError::FailedPartWrite(
+            PartWriteError::InvalidUnitKey { .. }
+            | PartWriteError::FailedBatchConversion(_)
+            | PartWriteError::FailedPartEncoding { .. },
+        )
+        | UnitWriteError::FailedCurrentUnitRead(
+            UnitReadError::MissingManifestFile { .. }
+            | UnitReadError::FailedManifestDecoding { .. }
+            | UnitReadError::FailedRowConversion { .. }
+            | UnitReadError::UnexpectedDataset { .. }
+            | UnitReadError::MissingPartFile { .. }
+            | UnitReadError::InvalidPartChecksum { .. }
+            | UnitReadError::FailedPartDecoding { .. }
+            | UnitReadError::FailedPartRowConversion { .. },
+        ) => FailureKind::BadUnit,
     }
 }
 
@@ -79,10 +106,6 @@ mod tests {
     use storage::shared::Sha256Digest;
 
     use super::*;
-    use crate::jobs::transform::{NotesPipelineError, NotesUnitError, UnitFailure};
-    use crate::shared::notes_archive::NotesArchiveError;
-    use crate::shared::notes_archive::NotesTable;
-    use crate::shared::notes_reader::NotesReaderError;
 
     #[test]
     fn should_return_transient_when_a_read_times_out() {
@@ -128,42 +151,14 @@ mod tests {
     }
 
     #[test]
-    fn should_return_bad_unit_when_the_notes_file_is_no_zip() {
-        let error = NotesUnitError::FailedArchiveOpen(NotesArchiveError::MissingZipSignature);
+    fn should_return_bad_unit_when_a_part_fails_to_encode() {
+        let error = UnitWriteError::FailedPartWrite(PartWriteError::FailedPartEncoding {
+            reason: "invalid row group".to_owned(),
+        });
 
         let expected_result = FailureKind::BadUnit;
 
-        let result = error.failure_kind();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_return_bad_unit_when_a_table_lacks_a_column() {
-        let error = NotesUnitError::FailedPipeline(NotesPipelineError::FailedNotesRead(
-            NotesReaderError::MissingColumn {
-                table: NotesTable::Num,
-                column: "adsh".to_owned(),
-            },
-        ));
-
-        let expected_result = FailureKind::BadUnit;
-
-        let result = error.failure_kind();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_return_transient_when_the_notes_file_read_fails_at_the_backend() {
-        let error = NotesUnitError::FailedNotesFileRead {
-            key: "sec/notes/2025q3_notes.zip".to_owned(),
-            source: ReadError::Backend(BackendError::unreachable_storage("connection reset")),
-        };
-
-        let expected_result = FailureKind::Transient;
-
-        let result = error.failure_kind();
+        let result = write_failure_kind(&error);
 
         assert_eq!(result, expected_result);
     }

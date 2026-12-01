@@ -807,11 +807,10 @@ dataset, and `TaskOutcome` carries the unit key. The kind of a failed unit comes
 | Kind | Errors |
 | ---- | ------ |
 | `lease` | `LostLease` |
-| `transient` | A failed read of the lease or the plan storage, a failed store read or write, a closed channel, inputs of a day that changed between the two reads |
-| `bad_unit` | A missing plan, unit, or raw file, stored bytes with another size or SHA-256 than their metadata, a Notes file or day that fails a check, too many rejected filings |
+| `transient` | A failed read of the lease or the plan storage, a store that fails to read or write a file, a closed channel, inputs of a day that changed between the two reads |
+| `bad_unit` | A missing plan, unit, or raw file, stored bytes with another size or SHA-256 than their metadata, a Notes file or day that fails a check, too many rejected filings, and every other error that fails the same way in each attempt, such as a part that fails to encode |
 
-A transient failure fails the unit at once. The retry of a GCS request lives in the GCS client of
-`storage`.
+A transient failure fails the unit at once. No layer retries a GCS request.
 
 ## Implementation Tickets
 

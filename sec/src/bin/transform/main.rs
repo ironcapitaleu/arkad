@@ -360,7 +360,7 @@ where
         ),
         Ok(TaskOutcome::Finished { .. }) => tracing::info!(
             event = "unit_skipped",
-            message = "The task skipped its unit, whose inputs did not change",
+            message = "The task skipped its unit, whose inputs and transform version did not change",
             context = %unit,
         ),
         Ok(TaskOutcome::AlreadyRecorded { .. }) => tracing::info!(
