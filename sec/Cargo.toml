@@ -104,6 +104,11 @@ name = "transform"
 path = "src/bin/transform/main.rs"
 required-features = ["tracing-logging"]
 
+[[bin]]
+name = "series"
+path = "src/bin/series/main.rs"
+required-features = ["tracing-logging"]
+
 # Deprecated. See "Deprecated Binaries" in `sec/design/pipeline/ingestion_paths.md`.
 [[example]]
 name = "stream_extract"

@@ -585,6 +585,14 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   only if the lease exists, names the latest plan, and expires later than one task timeout plus 1
   minute from now. Otherwise it ends without a worker step
   ([ADR 0070, Amendment 3](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
+- The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
+  set 16 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task.
+  `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
+  value fails the plan step at startup.
+- The plan step runs `plan_series`. It logs
+  `series_plan_written` with the plan ID, the lease generation, the mode, `run_tasks`, and the
+  number of entities. A task logs `series_task_finished` with its unit key, its entities, the row
+  counts of its two units, and the units it skipped.
 
 ### The Release Job
 
