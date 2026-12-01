@@ -356,7 +356,10 @@ The series step is a super-state per set of buckets, run once per task:
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
   filing, the `Conflict` rows with `step = filing`, and the rows with `step = series`.
-- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
+- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time. It
+  passes no conflict to `standardize_series`, which would append the conflicts to its findings
+  unchanged. The `Conflict` rows pass through as rows, and `CompareWithCurrent` writes them again
+  with `step = series`.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
   270 MB, within the 2 GiB of a series task.
