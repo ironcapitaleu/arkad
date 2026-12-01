@@ -20,10 +20,12 @@ use storage::implementations::repository::filesystem::DocumentKey;
 use storage::implementations::repository::write_once::Blob;
 use xbrl::core::filing::EntityId;
 
+use crate::datasets::implementations::UnitInput;
+use crate::datasets::series_plan::SeriesMode;
 use crate::datasets::{
     ArrowRow, CandidateRow, FilingRow, FindingKind, FindingRow, FindingStep, RowFilter,
     StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates, kept_units,
-    read_files,
+    read_files_with_inputs,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedSeriesInputRead;
@@ -44,6 +46,9 @@ pub use constants::STATE_NAME;
 ///   the task.
 /// - It keeps the `filings` and `candidates` rows of one unit per filing, by
 ///   [`current_filings_and_candidates`].
+/// - A base reads no unit of a series run, because it compares with no current row.
+/// - It keeps the path and the SHA-256 of each part it reads, for the `inputs` of the units of the
+///   task.
 /// - It keeps the rows of the entities of the task.
 /// - It keeps the `Conflict` rows with `step = filing` of the unit that holds the kept filing, by
 ///   [`kept_units`], and the rows with `step = series`.
@@ -79,6 +84,7 @@ struct TaskRows {
     candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
     findings: Vec<(Option<UnitPreference>, Vec<FindingRow>)>,
     facts: Vec<StandardizedFactRow>,
+    inputs: Vec<UnitInput>,
 }
 
 impl<D> ReadSeriesInputs<D>
@@ -95,7 +101,12 @@ where
         }
         let buckets = RowFilter::EntityBuckets(self.input.buckets());
         let by_entity = RowFilter::Entities(entities.clone());
-        for unit in &self.input.plan().inputs {
+        let plan = self.input.plan();
+        for unit in &plan.inputs {
+            // A base writes every row as new, so it reads no unit of a series run.
+            if plan.mode == SeriesMode::Base && unit.source.is_none() {
+                continue;
+            }
             let preference = || {
                 let source = unit.source.expect(
                     "Given a task that SeriesTask::new checked, a candidates or filings unit should always have a source",
@@ -104,12 +115,16 @@ where
             };
             match unit.dataset.as_str() {
                 CandidateRow::DATASET => {
-                    rows.candidates
-                        .push((preference(), self.read(unit, &buckets).await?));
+                    rows.candidates.push((
+                        preference(),
+                        self.read(unit, &buckets, &mut rows.inputs).await?,
+                    ));
                 }
                 FilingRow::DATASET => {
-                    rows.filings
-                        .push((preference(), self.read(unit, &by_entity).await?));
+                    rows.filings.push((
+                        preference(),
+                        self.read(unit, &by_entity, &mut rows.inputs).await?,
+                    ));
                 }
                 FindingRow::DATASET => {
                     // A series unit has no source, and holds no `Conflict` row with
@@ -117,11 +132,14 @@ where
                     let preference = unit
                         .source
                         .map(|source| UnitPreference::of(source, &unit.unit_key));
-                    rows.findings
-                        .push((preference, self.read(unit, &by_entity).await?));
+                    rows.findings.push((
+                        preference,
+                        self.read(unit, &by_entity, &mut rows.inputs).await?,
+                    ));
                 }
                 StandardizedFactRow::DATASET => {
-                    rows.facts.extend(self.read(unit, &buckets).await?);
+                    rows.facts
+                        .extend(self.read(unit, &buckets, &mut rows.inputs).await?);
                 }
                 other => {
                     return Err(Self::failed(
@@ -138,12 +156,15 @@ where
     }
 
     /// Reads the rows of one unit that the filter keeps.
+    /// Reads the rows of one unit that the filter keeps, and adds the input of each of its parts
+    /// to `inputs`.
     async fn read<R: ArrowRow>(
         &self,
         unit: &InputUnit,
         filter: &RowFilter,
+        inputs: &mut Vec<UnitInput>,
     ) -> Result<Vec<R>, FailedSeriesInputRead> {
-        read_files(
+        let (rows, read) = read_files_with_inputs(
             &self.context.data,
             &unit.dataset,
             unit.schema_version,
@@ -151,7 +172,9 @@ where
             filter,
         )
         .await
-        .map_err(|source| Self::failed(unit, source))
+        .map_err(|source| Self::failed(unit, source))?;
+        inputs.extend(read);
+        Ok(rows)
     }
 
     fn failed(unit: &InputUnit, source: UnitReadError) -> FailedSeriesInputRead {
@@ -230,9 +253,11 @@ where
     /// dataset, or the store fails to read one of its parts.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let rows = self.read_task_rows().await?;
+        let inputs = rows.inputs.clone();
         self.output = Some(SeriesInputs {
             task: self.input.clone(),
             entities: group_by_entity(&self.input, rows),
+            inputs,
         });
         Ok(())
     }
@@ -445,13 +470,17 @@ mod tests {
         InputUnit::from(&unit_with_part(store, unit, rows).await)
     }
 
-    /// Returns the task 0 of a plan of one task that computes Apple and reads `inputs`.
+    /// Returns the task 0 of a delta plan of one task that computes Apple and reads `inputs`.
     fn apple_task(inputs: Vec<InputUnit>) -> SeriesTask {
+        apple_task_in(SeriesMode::Delta, inputs)
+    }
+
+    fn apple_task_in(mode: SeriesMode, inputs: Vec<InputUnit>) -> SeriesTask {
         let computed_at = time(COMPUTED_AT);
         let plan = SeriesPlan {
             plan_id: PlanId::at(computed_at),
             computed_at,
-            mode: SeriesMode::Base,
+            mode,
             run_tasks: 1,
             unit_keys: vec!["base-t0".to_owned()],
             transform_version: 1,
@@ -624,6 +653,56 @@ mod tests {
             .expect("Given a stored series unit, the read should always succeed")
             .into_iter()
             .map(|inputs| inputs.current_facts)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_no_series_unit_in_a_base() {
+        let (_directory, store) = store();
+        let period = candidate(&apple_source(), "1").period;
+        let facts = vec![fact_row(standardized(period, "1"))];
+        let task = apple_task_in(SeriesMode::Base, vec![series_input(&store, 1, facts).await]);
+
+        let expected_result = vec![Vec::new()];
+
+        let result: Vec<Vec<StandardizedFactRow>> = read(task, store)
+            .await
+            .expect("Given a stored series unit, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.current_facts)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_path_of_each_part_that_the_task_read() {
+        let (_directory, store) = store();
+        let unit = input(
+            &store,
+            1,
+            vec![candidate_row(candidate(&apple_source(), "1"))],
+        )
+        .await;
+        let path = unit.files[0].path.clone();
+        let task = apple_task(vec![unit]);
+        let mut state = ReadSeriesInputs::new(task, context(store));
+
+        let expected_result = vec![path];
+
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a stored candidates unit, the read should always succeed");
+        let result: Vec<String> = state
+            .into_parts()
+            .1
+            .expect("Given a computed state, the output should always be present")
+            .inputs
+            .into_iter()
+            .map(|input| input.key)
             .collect();
 
         assert_eq!(result, expected_result);
