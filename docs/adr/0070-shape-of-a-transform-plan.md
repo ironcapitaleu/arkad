@@ -158,7 +158,7 @@ mode of its Notes file, so a plan of `transform-notes` needs no mode.
 | D: the worker step keeps `ARKAD_UNITS` | Yes | No | Runs as before |
 
 - A stores the mode once per run, as the run has one mode. The JSON of a Notes plan stays the same.
-- B repeats the mode in every unit, and a carried-over unit would keep the mode of an earlier run.
+- B repeats the mode in every unit, and a carried-over unit keeps the mode of an earlier run.
 - C writes the wrong mode for a plan of a backfill run from before this amendment, which is the
   failure this amendment removes.
 - D keeps the failure: a worker step with another `ARKAD_UNITS` writes in the wrong mode.

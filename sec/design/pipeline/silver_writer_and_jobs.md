@@ -582,7 +582,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   ends yesterday in New York, and the plan holds the mode `incremental`. A value other than `all`
   fails the plan step at startup. The plan step logs `all_units` and `ingestion_mode`.
 - The worker step of `transform-daily` takes the ingestion mode from the field `ingestion_mode` of
-  the plan, and reads no `ARKAD_UNITS`. A plan without the field fails each task with
+  the plan, and reads no `ARKAD_UNITS`. A task checks the lease before it reads the mode, as
+  `run_task` does, so a lost lease fails as `LostLease`. A plan without the field fails each task with
   `MissingIngestionMode` before its unit starts, so the next plan carries the units over. The
   worker step logs `ingestion_mode`. A plan of `transform-notes` holds no mode, because each unit
   takes the mode of its Notes file

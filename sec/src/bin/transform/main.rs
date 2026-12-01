@@ -278,8 +278,9 @@ async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: U
             run_work(roots, &spec, task_context, &work, &rejected_filings).await
         }
         TransformJob::Daily => {
+            let leases = FilesystemLeaseRepository::new(&roots.control);
             let control = WriteOnceFilesystemRepository::new(&roots.control);
-            let ingestion_mode = match read_ingestion_mode(&control, &spec).await {
+            let ingestion_mode = match read_ingestion_mode(&leases, &control, &spec).await {
                 Ok(ingestion_mode) => ingestion_mode,
                 Err(error) => {
                     let result: Result<TaskOutcome, TaskError<FilingDayUnitError>> = Err(error);
@@ -457,7 +458,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use sec::jobs::plan::{PlanId, write_plan};
     use sec::jobs::transform::{PlannedUnit, TransformPlan};
-    use storage::LeaseGeneration;
+    use storage::{LeaseGeneration, LeaseRepository};
     use tempfile::TempDir;
 
     use super::*;
@@ -585,21 +586,20 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Writes the plan of `transform-daily` that the plan step writes with `all_units`, and
-    /// returns the ingestion mode that the worker step with the units `worker_units` reads, or the
+    /// Writes the plan of `transform-daily` that the plan step writes with `all_units`, takes its
+    /// lease, and returns the ingestion mode that task 0 of the worker step reads from it, or the
     /// text of its error.
-    async fn worker_mode(
-        all_units: bool,
-        worker_units: Option<&str>,
-    ) -> Result<IngestionMode, String> {
+    async fn planned_mode(all_units: bool) -> Result<IngestionMode, String> {
         let root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let control = WriteOnceFilesystemRepository::new(root.path());
-        let Step::Work(task) = run_of(&daily_work_variables(worker_units))
-            .expect("Given valid variables of the worker step, the run should always parse")
-            .step
-        else {
-            unreachable!("Given the step `work`, the run is always a task of the worker step");
+        let leases = FilesystemLeaseRepository::new(root.path());
+        let task = WorkTask {
+            plan_id: PlanId::new("2026-11-29T111500.250Z")
+                .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
+            task_index: 0,
+            task_count: 1,
+            attempt: 0,
         };
         let spec = task_spec(TransformJob::Daily, &task);
         let plan = TransformPlan {
@@ -612,46 +612,34 @@ mod tests {
         write_plan(&control, &spec.kind, spec.plan_id, &plan)
             .await
             .expect("Given an empty store, the write of the plan should always succeed");
-        read_ingestion_mode(&control, &spec)
+        let expires_at = Timestamp::now() + jiff::SignedDuration::from_hours(3);
+        leases
+            .acquire(&spec.kind, &spec.plan_id.to_string(), expires_at)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
+        read_ingestion_mode(&leases, &control, &spec)
             .await
             .map_err(|error: TaskError<FilingDayUnitError>| error.to_string())
     }
 
     #[tokio::test]
-    async fn should_write_in_the_mode_backfill_when_the_plan_took_all_units_and_the_worker_has_none()
-     {
+    async fn should_read_the_mode_backfill_from_the_plan_when_the_plan_step_took_all_units() {
         let all_units = true;
-        let worker_units = None;
 
         let expected_result = Ok(IngestionMode::Backfill);
 
-        let result = worker_mode(all_units, worker_units).await;
+        let result = planned_mode(all_units).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_write_in_the_mode_backfill_when_the_plan_took_all_units_and_the_worker_has_other_units()
-     {
-        let all_units = true;
-        let worker_units = Some("some");
-
-        let expected_result = Ok(IngestionMode::Backfill);
-
-        let result = worker_mode(all_units, worker_units).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_write_in_the_mode_incremental_when_the_plan_took_the_window_and_the_worker_has_all_units()
-     {
+    async fn should_read_the_mode_incremental_from_the_plan_when_the_plan_step_took_the_window() {
         let all_units = false;
-        let worker_units = Some("all");
 
         let expected_result = Ok(IngestionMode::Incremental);
 
-        let result = worker_mode(all_units, worker_units).await;
+        let result = planned_mode(all_units).await;
 
         assert_eq!(result, expected_result);
     }

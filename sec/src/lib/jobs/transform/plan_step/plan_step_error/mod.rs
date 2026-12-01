@@ -53,8 +53,7 @@ pub enum PlanStepError {
         .written.plan_id
     )]
     FailedAcknowledgement {
-        /// The written plan, so the caller can still run it or delete its lease. It is boxed, as it
-        /// is larger than every other variant.
+        /// The written plan, so the caller can still run it or delete its lease.
         written: Box<WrittenPlan>,
         /// The error of the source.
         #[source]
