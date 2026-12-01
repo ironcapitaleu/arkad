@@ -2,14 +2,20 @@
 //!
 //! Provides [`RowFilter`], the rows of a unit that [`read_rows()`](super::read_rows()) returns.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-use arrow::array::{Array, BooleanArray, RecordBatch, UInt8Array};
+use arrow::array::{Array, BooleanArray, RecordBatch, StringArray, UInt8Array};
 use arrow::compute::filter_record_batch;
-use parquet::arrow::arrow_reader::ArrowReaderMetadata;
+use arrow::error::ArrowError;
+use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::statistics::StatisticsConverter;
+use parquet::arrow::arrow_reader::{ArrowPredicateFn, ArrowReaderMetadata};
+use parquet::schema::types::SchemaDescriptor;
+use xbrl::core::filing::EntityId;
 
 use super::constants::ENTITY_BUCKET_COLUMN;
+use super::entity_reader::{ENTITY_ID, ENTITY_SCHEME};
 
 /// The rows of a unit that [`read_rows()`](super::read_rows()) returns.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
@@ -23,6 +29,13 @@ pub enum RowFilter {
     /// the set. A part of `candidates` starts a new row group at each bucket, so the reader decodes
     /// only the row groups of those buckets. The part must have the column.
     EntityBuckets(BTreeSet<u8>),
+    /// The rows whose entity is in the set.
+    ///
+    /// The reader decodes the `entity_scheme` and `entity_id` columns of a part first, and the
+    /// other columns only for the rows of the set. A part of `filings` or `findings` has no
+    /// `entity_bucket`, so this filter reads the rows of a task from those datasets. The part must
+    /// have both columns.
+    Entities(BTreeSet<EntityId>),
 }
 
 impl RowFilter {
@@ -74,6 +87,44 @@ impl RowFilter {
         ))
     }
 
+    /// Returns the predicate of [`RowFilter::Entities`] for a part with the schema, or `None` for
+    /// the other filters.
+    ///
+    /// The predicate reads only the entity columns, and fails on a part without them.
+    pub(crate) fn entity_predicate(
+        &self,
+        part: &SchemaDescriptor,
+    ) -> Option<parquet::arrow::arrow_reader::RowFilter> {
+        let Self::Entities(entities) = self else {
+            return None;
+        };
+        let mut ids_by_scheme: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for entity in entities {
+            ids_by_scheme
+                .entry(entity.scheme().to_owned())
+                .or_default()
+                .insert(entity.id().to_owned());
+        }
+        let ids_by_scheme = Arc::new(ids_by_scheme);
+        let mask = ProjectionMask::columns(part, [ENTITY_SCHEME, ENTITY_ID]);
+        let predicate = ArrowPredicateFn::new(mask, move |batch: RecordBatch| {
+            let schemes = text_column(&batch, ENTITY_SCHEME)?;
+            let ids = text_column(&batch, ENTITY_ID)?;
+            Ok((0..batch.num_rows())
+                .map(|row| {
+                    Some(
+                        ids_by_scheme
+                            .get(schemes.value(row))
+                            .is_some_and(|scheme_ids| scheme_ids.contains(ids.value(row))),
+                    )
+                })
+                .collect::<BooleanArray>())
+        });
+        Some(parquet::arrow::arrow_reader::RowFilter::new(vec![
+            Box::new(predicate),
+        ]))
+    }
+
     /// Returns the rows of the batch that the filter keeps.
     ///
     /// # Errors
@@ -95,20 +146,90 @@ impl RowFilter {
     }
 }
 
+/// Returns the text column of the batch, or an error if the batch has none of that name.
+fn text_column<'b>(batch: &'b RecordBatch, column: &str) -> Result<&'b StringArray, ArrowError> {
+    batch
+        .column_by_name(column)
+        .and_then(|array| array.as_any().downcast_ref::<StringArray>())
+        .ok_or_else(|| ArrowError::SchemaError(format!("the part has no text column {column}")))
+}
+
 fn not_uint8() -> String {
     format!("the part has no uint8 column {ENTITY_BUCKET_COLUMN}")
 }
 
 #[cfg(test)]
 mod tests {
-    use parquet::arrow::arrow_reader::ArrowReaderOptions;
+    use parquet::arrow::arrow_reader::{ArrowReaderOptions, ParquetRecordBatchReaderBuilder};
     use pretty_assertions::assert_eq;
     use storage::ReadRepository;
     use storage::implementations::repository::filesystem::DocumentKey;
 
     use super::*;
     use crate::datasets::ArrowRow;
-    use crate::datasets::unit_reader::fixtures::{FakeRow, notes_unit, store, unit_with_part};
+    use crate::datasets::unit_reader::fixtures::{
+        FakeRow, cik, entity_part, notes_unit, store, unit_with_part,
+    };
+
+    /// Returns the `entity_id` of each row of the part that the filter keeps.
+    fn kept_ids(part: bytes::Bytes, filter: &RowFilter) -> Result<Vec<String>, String> {
+        let builder = ParquetRecordBatchReaderBuilder::try_new(part)
+            .expect("Given a part that the fixture wrote, the reader should always build");
+        let predicate = filter
+            .entity_predicate(builder.parquet_schema())
+            .expect("Given a filter of entities, the predicate should always exist");
+        let reader = builder
+            .with_row_filter(predicate)
+            .build()
+            .expect("Given a part that the fixture wrote, the reader should always build");
+        let mut ids = Vec::new();
+        for batch in reader {
+            let batch = batch.map_err(|error| error.to_string())?;
+            let column = text_column(&batch, ENTITY_ID).map_err(|error| error.to_string())?;
+            ids.extend(column.iter().flatten().map(str::to_owned));
+        }
+        Ok(ids)
+    }
+
+    #[test]
+    fn should_keep_only_the_rows_of_the_entities_when_the_filter_names_entities() {
+        let part = entity_part(&["0000000001", "0000000002", "0000000003", "0000000002"]);
+        let filter = RowFilter::Entities(BTreeSet::from([cik("0000000002")]));
+
+        let expected_result = Ok(vec!["0000000002".to_owned(), "0000000002".to_owned()]);
+
+        let result = kept_ids(part, &filter);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_no_row_when_the_scheme_of_the_entity_differs() {
+        let part = entity_part(&["0000000002"]);
+        let other_scheme = EntityId::new("lei", "0000000002")
+            .expect("Given a hardcoded scheme and ID, the entity ID should always build");
+        let filter = RowFilter::Entities(BTreeSet::from([other_scheme]));
+
+        let expected_result = Ok(Vec::new());
+
+        let result = kept_ids(part, &filter);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_predicate_when_the_filter_names_buckets() {
+        let part = entity_part(&["0000000001"]);
+        let builder = ParquetRecordBatchReaderBuilder::try_new(part)
+            .expect("Given a part that the fixture wrote, the reader should always build");
+        let filter = RowFilter::EntityBuckets(BTreeSet::from([5]));
+
+        let expected_result = true;
+
+        let result = filter.entity_predicate(builder.parquet_schema()).is_none();
+
+        assert_eq!(result, expected_result);
+    }
 
     #[tokio::test]
     async fn should_keep_only_the_row_group_of_the_bucket_when_the_filter_names_one_bucket() {

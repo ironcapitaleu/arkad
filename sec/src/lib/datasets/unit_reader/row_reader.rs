@@ -1,7 +1,8 @@
 //! # Row Reader
 //!
 //! Provides [`read_rows()`], which reads the rows of one unit from the parts that its
-//! `unit_manifests` row names.
+//! `unit_manifests` row names, and [`read_files()`], which reads them from the dataset, schema
+//! version, and parts of a unit.
 
 use bytes::Bytes;
 use parquet::arrow::arrow_reader::{
@@ -74,16 +75,46 @@ where
     R: ArrowRow,
     S: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
-    if unit.dataset != R::DATASET {
+    read_files(
+        store,
+        &unit.dataset,
+        unit.schema_version,
+        &unit.files,
+        filter,
+    )
+    .await
+}
+
+/// Returns the rows that the filter keeps of a unit of `dataset`, whose parts are `files`, as
+/// rows of type `R`.
+///
+/// It reads as [`read_rows()`] does, for a unit that a plan names by its files, not by its
+/// `unit_manifests` row.
+///
+/// # Errors
+///
+/// Returns the errors of [`read_rows()`].
+pub async fn read_files<R, S>(
+    store: &S,
+    dataset: &str,
+    schema_version: u16,
+    files: &[UnitFile],
+    filter: &RowFilter,
+) -> Result<Vec<R>, UnitReadError>
+where
+    R: ArrowRow,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    if dataset != R::DATASET {
         return Err(UnitReadError::UnexpectedDataset {
-            dataset: unit.dataset.clone(),
+            dataset: dataset.to_owned(),
             expected: R::DATASET,
         });
     }
     let mut rows = Vec::new();
-    for file in &unit.files {
+    for file in files {
         let bytes = read_part(store, file).await?;
-        rows.extend(decode_part(&file.path, bytes, unit.schema_version, filter)?);
+        rows.extend(decode_part(&file.path, bytes, schema_version, filter)?);
     }
     Ok(rows)
 }
@@ -137,6 +168,9 @@ fn decode_part<R: ArrowRow>(
     if let Some(row_groups) = row_groups {
         builder = builder.with_row_groups(row_groups);
     }
+    if let Some(predicate) = filter.entity_predicate(builder.parquet_schema()) {
+        builder = builder.with_row_filter(predicate);
+    }
     let reader = builder
         .build()
         .map_err(|error| failed_decoding(error.to_string()))?;
@@ -164,7 +198,8 @@ mod tests {
     use super::*;
     use crate::datasets::implementations::UnitFile;
     use crate::datasets::unit_reader::fixtures::{
-        FakeRow, FakeRowV1, notes_unit, part_without_buckets, store, unit_with_part, write_units,
+        FakeRow, FakeRowV1, cik, notes_unit, part_without_buckets, store, unit_with_part,
+        write_units,
     };
     use crate::datasets::{SourceKind, current_units};
 
@@ -186,6 +221,43 @@ mod tests {
         filter: &RowFilter,
     ) -> Result<Vec<FakeRow>, UnitReadError> {
         read_rows::<FakeRow, _>(store, unit, filter).await
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_dataset_when_the_files_belong_to_another_dataset() {
+        let (_directory, store) = store();
+        let files: Vec<UnitFile> = Vec::new();
+
+        let expected_result = Err(UnitReadError::UnexpectedDataset {
+            dataset: "filings".to_owned(),
+            expected: FakeRow::DATASET,
+        });
+
+        let result = read_files::<FakeRow, _>(&store, "filings", 1, &files, &RowFilter::All).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_part_decoding_when_the_entity_filter_meets_a_part_without_entities()
+     {
+        let (_directory, store) = store();
+        let unit = unit_with_part(
+            &store,
+            notes_unit("2024q1", 1),
+            vec![fake_row(FILING_A, 3, None)],
+        )
+        .await;
+        let filter = RowFilter::Entities(BTreeSet::from([cik("0000000001")]));
+
+        let expected_result = true;
+
+        let result = matches!(
+            read(&store, &unit, &filter).await,
+            Err(UnitReadError::FailedPartDecoding { .. })
+        );
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
