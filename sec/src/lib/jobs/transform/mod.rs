@@ -17,8 +17,10 @@
 //! - [`notes_pipeline`]: [`write_notes_filings`], the threads of a Notes unit, and its
 //!   [`NotesPipelineError`].
 //! - [`plan_step`]: The plan step [`plan_transform`] and its [`PlanStepError`].
-//! - [`task_runner`]: The task runner [`run_task`], its [`TaskSpec`], and its [`TaskError`].
-//! - [`transform_plan`]: The [`TransformPlan`] and its [`PlannedUnit`].
+//! - [`task_runner`]: The task runner [`run_task`], its [`TaskSpec`], and its [`TaskError`], and
+//!   [`read_ingestion_mode`], the ingestion mode of the plan of a task.
+//! - [`transform_plan`]: The [`TransformPlan`] with the ingestion mode of its run, and its
+//!   [`PlannedUnit`].
 //! - [`raw_document_ref`]: The [`RawDocumentRef`] and its unit key.
 //! - [`raw_document_source_error`]: The [`RawDocumentSourceError`] of a source.
 //! - [`rejection_hook`]: The [`RejectionHook`], which receives each rejected filing of a unit.
@@ -48,6 +50,8 @@ pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};
 pub use raw_document_ref::RawDocumentRef;
 pub use raw_document_source_error::RawDocumentSourceError;
 pub use rejection_hook::RejectionHook;
-pub use task_runner::{LostLeaseReason, TaskError, TaskOutcome, TaskSpec, run_task};
+pub use task_runner::{
+    LostLeaseReason, TaskError, TaskOutcome, TaskSpec, read_ingestion_mode, run_task,
+};
 pub use traits::{RawDocumentSource, Taken, UnitFailure, UnitOutcome, UnitWork};
 pub use transform_plan::{PlannedUnit, TransformPlan};

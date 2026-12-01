@@ -560,7 +560,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The workflow passes `ARKAD_PLAN`, the plan ID, to the worker step.
 - `transform` and `series` read `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and
   `ARKAD_JOB_STEP`. In the worker step, the binary also reads `ARKAD_PLAN`. `transform` also reads
-  `ARKAD_JOB_KIND` and `ARKAD_UNITS`, and `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
+  `ARKAD_JOB_KIND`, and its plan step reads `ARKAD_UNITS`. `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
   `checks`. Each binary passes the values to the runner and to the source as arguments. The runner,
   the source, and the states read no environment variable.
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
@@ -577,11 +577,16 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
 - The Notes listing hands out every stored Notes file, so `ARKAD_UNITS` changes no plan of
   `transform-notes`.
-- For `transform-daily`, `ARKAD_UNITS=all` lists every stored filing, and the worker step writes in
-  the ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window
-  that ends yesterday in New York, and the worker step writes in the mode `incremental`. The plan
-  does not hold the mode, so the workflow passes the same `ARKAD_UNITS` to both steps. A value
-  other than `all` fails either step at startup. The worker step logs `all_units`.
+- For `transform-daily`, `ARKAD_UNITS=all` lists every stored filing, and the plan holds the
+  ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window that
+  ends yesterday in New York, and the plan holds the mode `incremental`. A value other than `all`
+  fails the plan step at startup. The plan step logs `all_units` and `ingestion_mode`.
+- The worker step of `transform-daily` takes the ingestion mode from the field `ingestion_mode` of
+  the plan, and reads no `ARKAD_UNITS`. A plan without the field fails each task with
+  `MissingIngestionMode` before its unit starts, so the next plan carries the units over. The
+  worker step logs `ingestion_mode`. A plan of `transform-notes` holds no mode, because each unit
+  takes the mode of its Notes file
+  ([ADR 0070, Amendment 4](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-4-a-plan-holds-the-ingestion-mode-of-its-run)).
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
   number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
   with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step
@@ -705,14 +710,21 @@ and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
-each unit is the mode of the job, which the caller gives.
+each unit is the mode of the plan, which the caller reads with `read_ingestion_mode` and gives.
 
-The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
+The plan is JSON with a list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
 
 ```json
 {"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}
+```
+
+A plan of `transform-daily` also holds the field `ingestion_mode`, the mode of its run. A plan of
+`transform-notes` has no such field. For example:
+
+```json
+{"units":[{"unit_key":"2026-10-27","size_in_bytes":0}],"ingestion_mode":"incremental"}
 ```
 
 A reference only names a key. The worker task builds the unit from every document of that key in

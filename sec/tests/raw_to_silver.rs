@@ -176,7 +176,7 @@ impl Stores<'_> {
             workers: NonZeroUsize::MIN,
             on_rejected: RejectionHook(&ignore_rejected),
         };
-        self.transform("transform-notes", Listing::NotesFiles, &notes)
+        self.transform("transform-notes", Listing::NotesFiles, None, &notes)
             .await;
         let daily = FilingDayUnitWork {
             stores: FilingDayStores {
@@ -192,24 +192,41 @@ impl Stores<'_> {
             workers: NonZeroUsize::MIN,
             on_rejected: RejectionHook(&ignore_rejected),
         };
-        self.transform("transform-daily", Listing::AllFilings, &daily)
-            .await;
+        self.transform(
+            "transform-daily",
+            Listing::AllFilings,
+            Some(IngestionMode::Backfill),
+            &daily,
+        )
+        .await;
         self.series(execution(run, 3)).await;
     }
 
-    /// Runs the plan step of the transform job `kind` and each task of its plan with `work`. Then
-    /// deletes the lease, as the workflow does after the worker step.
-    async fn transform<W>(&self, kind: &str, listing: Listing, work: &W)
-    where
+    /// Runs the plan step of the transform job `kind` with `ingestion_mode`, and each task of its
+    /// plan with `work`. Then deletes the lease, as the workflow does after the worker step.
+    async fn transform<W>(
+        &self,
+        kind: &str,
+        listing: Listing,
+        ingestion_mode: Option<IngestionMode>,
+        work: &W,
+    ) where
         W: UnitWork,
         W::Error: UnitFailure + std::fmt::Debug,
     {
         let kind = job_kind(kind);
         let source = RawStoreListing::new(self.raw, listing);
-        let written = plan_transform(&source, &self.leases, &self.control, &kind, terms())
-            .await
-            .expect("Given no held lease, the plan step should always succeed")
-            .expect("Given a raw store with the fixture filing, the plan should hold a unit");
+        let written = plan_transform(
+            &source,
+            &self.leases,
+            &self.control,
+            &kind,
+            terms(),
+            ingestion_mode,
+        )
+        .await
+        .expect("Given no held lease, the plan step should always succeed")
+        .expect("Given a raw store with the fixture filing, the plan should hold a unit");
         for task_index in 0..written.plan.units.len() {
             let spec = TaskSpec {
                 kind: kind.clone(),

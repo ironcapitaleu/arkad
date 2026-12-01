@@ -15,6 +15,7 @@ mod new_york_clock;
 mod storage_root;
 
 use std::env;
+use std::error::Error;
 use std::fmt::Display;
 use std::fs;
 use std::num::NonZeroUsize;
@@ -28,9 +29,9 @@ use jiff::Timestamp;
 use sec::datasets::TaskAttempt;
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::jobs::transform::{
-    FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError, RawStoreListing,
-    RejectionHook, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, WrittenPlan,
-    plan_transform, run_task,
+    FilingDayStores, FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError,
+    RawStoreListing, RejectionHook, TaskError, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome,
+    UnitWork, WrittenPlan, plan_transform, read_ingestion_mode, run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
@@ -55,7 +56,7 @@ use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
-use task_events::{TimedWork, summary_context, unit_context};
+use task_events::{TimedWork, UnitTime, summary_context, unit_context};
 
 /// The roots of the three stores of a run.
 struct Roots {
@@ -64,11 +65,18 @@ struct Roots {
     control: PathBuf,
 }
 
-/// The job, the step, and the units of a run, as the variables name them.
+/// The job and the step of a run, as the variables name them.
 struct Run {
     job: TransformJob,
-    step: JobStep,
-    all_units: bool,
+    step: Step,
+}
+
+/// The step of a run. Only the plan step reads `ARKAD_UNITS`.
+enum Step {
+    /// The plan step, and whether it takes all units.
+    Plan { all_units: bool },
+    /// One task of the worker step.
+    Work(WorkTask),
 }
 
 /// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
@@ -106,23 +114,27 @@ async fn main() -> ExitCode {
         }
     }
     match run.step {
-        JobStep::Plan => plan(&roots, run.job, run.all_units).await,
+        Step::Plan { all_units } => plan(&roots, run.job, all_units).await,
         // Each task names its own execution, so a task never writes into the folder of another.
-        JobStep::Work(task) => work(&roots, run.job, run.all_units, &task, Uuid::new_v4()).await,
+        Step::Work(task) => work(&roots, run.job, &task, Uuid::new_v4()).await,
     }
 }
 
-/// Returns the job, the step, and the units that `variables` name.
+/// Returns the job and the step that `variables` name. The plan step also takes the units of
+/// `ARKAD_UNITS`.
 ///
 /// # Errors
 ///
 /// Returns the [`SettingError`] of the first variable that is unset or does not parse.
 fn run_of(variables: &Variables) -> Result<Run, SettingError> {
-    Ok(Run {
-        job: TransformJob::from_variables(variables)?,
-        step: JobStep::from_variables(variables)?,
-        all_units: all_units(variables)?,
-    })
+    let job = TransformJob::from_variables(variables)?;
+    let step = match JobStep::from_variables(variables)? {
+        JobStep::Plan => Step::Plan {
+            all_units: all_units(variables)?,
+        },
+        JobStep::Work(task) => Step::Work(task),
+    };
+    Ok(Run { job, step })
 }
 
 /// Returns the job kind of `job`.
@@ -146,6 +158,18 @@ fn listing_of(job: TransformJob, all_units: bool, now: Timestamp) -> Listing {
     }
 }
 
+/// Returns the ingestion mode that the plan of `job` holds.
+///
+/// `transform-notes` holds none, as each unit takes the mode of its Notes file. `transform-daily`
+/// holds `backfill` with `all_units`, and `incremental` otherwise.
+const fn plan_ingestion_mode(job: TransformJob, all_units: bool) -> Option<IngestionMode> {
+    match job {
+        TransformJob::Notes => None,
+        TransformJob::Daily if all_units => Some(IngestionMode::Backfill),
+        TransformJob::Daily => Some(IngestionMode::Incremental),
+    }
+}
+
 /// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
 /// also ends with success, so the worker step runs it.
 async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
@@ -153,8 +177,14 @@ async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
     let source = RawStoreListing::new(&roots.raw, listing_of(job, all_units, Timestamp::now()));
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let store = WriteOnceFilesystemRepository::new(&roots.control);
-    let context = json!({ "job_kind": kind.as_str(), "all_units": all_units });
-    match plan_transform(&source, &leases, &store, &kind, job.lease_terms()).await {
+    let ingestion_mode = plan_ingestion_mode(job, all_units);
+    let context = json!({
+        "job_kind": kind.as_str(),
+        "all_units": all_units,
+        "ingestion_mode": ingestion_mode.map(|mode| mode.to_string()),
+    });
+    let terms = job.lease_terms();
+    match plan_transform(&source, &leases, &store, &kind, terms, ingestion_mode).await {
         Ok(Some(written)) => {
             tracing::info!(
                 event = "transform_plan_written",
@@ -194,15 +224,11 @@ async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
 
 /// Runs one task of the worker step with the unit work of `job`.
 ///
-/// A unit of `transform-notes` takes the ingestion mode of its Notes file. The task logs one
-/// `filing_rejected` event per rejected filing, and counts them.
-async fn work(
-    roots: &Roots,
-    job: TransformJob,
-    all_units: bool,
-    task: &WorkTask,
-    execution_id: Uuid,
-) -> ExitCode {
+/// A unit of `transform-notes` takes the ingestion mode of its Notes file. A unit of
+/// `transform-daily` takes the ingestion mode of the plan. If the task cannot read that mode, it
+/// fails before its unit starts. The task logs one `filing_rejected` event per rejected filing,
+/// and counts them.
+async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: Uuid) -> ExitCode {
     let datasets = WriteOnceFilesystemRepository::new(&roots.datasets);
     let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
     let registry = Registry::new(vec![plugin])
@@ -228,6 +254,15 @@ async fn work(
         );
     };
     let on_rejected = RejectionHook(&log_rejected);
+    let spec = task_spec(job, task);
+    let task_context = json!({
+        "job_kind": spec.kind.as_str(),
+        "plan_id": task.plan_id.to_string(),
+        "task_index": task.task_index,
+        "task_count": task.task_count,
+        "attempt": task.attempt,
+        "execution_id": execution_id.to_string(),
+    });
     match job {
         TransformJob::Notes => {
             let raw_store = raw_reader(&roots.raw);
@@ -240,18 +275,19 @@ async fn work(
                 workers,
                 on_rejected,
             };
-            run_work(
-                roots,
-                job,
-                all_units,
-                task,
-                execution_id,
-                &work,
-                &rejected_filings,
-            )
-            .await
+            run_work(roots, &spec, task_context, &work, &rejected_filings).await
         }
         TransformJob::Daily => {
+            let control = WriteOnceFilesystemRepository::new(&roots.control);
+            let ingestion_mode = match read_ingestion_mode(&control, &spec).await {
+                Ok(ingestion_mode) => ingestion_mode,
+                Err(error) => {
+                    let result: Result<TaskOutcome, TaskError<FilingDayUnitError>> = Err(error);
+                    return report(task_context, &result, None, 0);
+                }
+            };
+            let mode = json!({ "ingestion_mode": ingestion_mode.to_string() });
+            let task_context = merge(task_context, mode);
             let work = FilingDayUnitWork {
                 stores: FilingDayStores {
                     daily_indexes: raw_reader(&roots.raw),
@@ -260,49 +296,35 @@ async fn work(
                 },
                 datasets: &datasets,
                 context,
-                ingestion_mode: daily_ingestion_mode(all_units),
+                ingestion_mode,
                 task_index: task.task_index,
                 attempt,
                 workers,
                 on_rejected,
             };
-            run_work(
-                roots,
-                job,
-                all_units,
-                task,
-                execution_id,
-                &work,
-                &rejected_filings,
-            )
-            .await
+            run_work(roots, &spec, task_context, &work, &rejected_filings).await
         }
     }
 }
 
-/// Returns the ingestion mode of the units of `transform-daily`: `backfill` with `all_units`, and
-/// `incremental` otherwise.
-const fn daily_ingestion_mode(all_units: bool) -> IngestionMode {
-    if all_units {
-        IngestionMode::Backfill
-    } else {
-        IngestionMode::Incremental
+/// Returns the spec of the task `task` of the worker step of `job`.
+fn task_spec(job: TransformJob, task: &WorkTask) -> TaskSpec {
+    TaskSpec {
+        kind: job_kind(job),
+        plan_id: task.plan_id,
+        task_index: task.task_index as usize,
+        task_timeout: TASK_TIMEOUT,
     }
 }
 
-/// Runs the task with `work`, logs the unit event and `task_summary`, and fails if the unit
-/// failed.
+/// Runs the task `spec` with `work`, and reports it with [`report`].
 ///
-/// The unit event is `unit_written`, `unit_skipped`, or `unit_failed`. A unit that runs past
-/// [`UNIT_SLOW_AFTER`] logs `unit_slow` while it runs. `task_summary` holds the count of
-/// `rejected_filings` that the hook of `work` counted. Each event holds `all_units`, so a log shows
-/// a worker step whose `ARKAD_UNITS` differs from the plan step.
+/// A unit that runs past [`UNIT_SLOW_AFTER`] logs `unit_slow` while it runs. `context` holds the
+/// task, and each event of the task holds it.
 async fn run_work<W>(
     roots: &Roots,
-    job: TransformJob,
-    all_units: bool,
-    task: &WorkTask,
-    execution_id: Uuid,
+    spec: &TaskSpec,
+    context: Value,
     work: &W,
     rejected_filings: &AtomicU64,
 ) -> ExitCode
@@ -312,21 +334,6 @@ where
 {
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let control = WriteOnceFilesystemRepository::new(&roots.control);
-    let spec = TaskSpec {
-        kind: job_kind(job),
-        plan_id: task.plan_id,
-        task_index: task.task_index as usize,
-        task_timeout: TASK_TIMEOUT,
-    };
-    let context = json!({
-        "job_kind": spec.kind.as_str(),
-        "plan_id": task.plan_id.to_string(),
-        "task_index": task.task_index,
-        "task_count": task.task_count,
-        "attempt": task.attempt,
-        "execution_id": execution_id.to_string(),
-        "all_units": all_units,
-    });
     let log_slow = |unit_key: &str| {
         let mut slow_context = context.clone();
         slow_context["unit_key"] = json!(unit_key);
@@ -343,13 +350,27 @@ where
         on_slow: &log_slow,
         time: Mutex::new(None),
     };
-    let result = run_task(&leases, &control, &timed, &spec).await;
+    let result = run_task(&leases, &control, &timed, spec).await;
     let time = timed
         .time
         .into_inner()
         .expect("Given no panic while the lock is held, the lock should never poison");
-    let unit = merge(context.clone(), unit_context(&result, time.as_ref()));
-    match &result {
+    let rejected_filings = rejected_filings.load(Ordering::Relaxed);
+    report(context, &result, time.as_ref(), rejected_filings)
+}
+
+/// Logs the unit event and `task_summary` of a task, and fails if the unit failed.
+///
+/// The unit event is `unit_written`, `unit_skipped`, or `unit_failed`. `task_summary` holds the
+/// count of `rejected_filings`.
+fn report<E: UnitFailure + Error>(
+    context: Value,
+    result: &Result<TaskOutcome, TaskError<E>>,
+    time: Option<&UnitTime>,
+    rejected_filings: u64,
+) -> ExitCode {
+    let unit = merge(context.clone(), unit_context(result, time));
+    match result {
         Ok(TaskOutcome::Finished {
             outcome: UnitOutcome::Written { .. },
             ..
@@ -374,11 +395,10 @@ where
             context = %unit,
         ),
     }
-    let rejected_filings = rejected_filings.load(Ordering::Relaxed);
     tracing::info!(
         event = "task_summary",
         message = "The task ended",
-        context = %summary_context(context, &result, rejected_filings, time.as_ref()),
+        context = %summary_context(context, result, rejected_filings, time),
     );
     if result.is_ok() {
         ExitCode::SUCCESS
@@ -435,9 +455,10 @@ fn startup_failed(message: &dyn Display, context: &Value) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use sec::jobs::plan::PlanId;
+    use sec::jobs::plan::{PlanId, write_plan};
     use sec::jobs::transform::{PlannedUnit, TransformPlan};
     use storage::LeaseGeneration;
+    use tempfile::TempDir;
 
     use super::*;
 
@@ -486,37 +507,55 @@ mod tests {
     }
 
     #[test]
-    fn should_write_in_the_mode_backfill_when_the_daily_job_takes_all_units() {
+    fn should_plan_the_mode_backfill_when_the_daily_job_takes_all_units() {
         let all_units = true;
 
-        let expected_result = IngestionMode::Backfill;
+        let expected_result = Some(IngestionMode::Backfill);
 
-        let result = daily_ingestion_mode(all_units);
+        let result = plan_ingestion_mode(TransformJob::Daily, all_units);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_write_in_the_mode_incremental_when_the_daily_job_takes_the_window() {
+    fn should_plan_the_mode_incremental_when_the_daily_job_takes_the_window() {
         let all_units = false;
 
-        let expected_result = IngestionMode::Incremental;
+        let expected_result = Some(IngestionMode::Incremental);
 
-        let result = daily_ingestion_mode(all_units);
+        let result = plan_ingestion_mode(TransformJob::Daily, all_units);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_return_invalid_setting_when_the_worker_step_names_other_units() {
-        let variables = Variables {
-            job_kind: Some("transform-notes".to_owned()),
+    fn should_plan_no_mode_for_the_notes_job() {
+        let all_units = true;
+
+        let expected_result = None;
+
+        let result = plan_ingestion_mode(TransformJob::Notes, all_units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn daily_work_variables(units: Option<&str>) -> Variables {
+        Variables {
+            job_kind: Some("transform-daily".to_owned()),
             job_step: Some("work".to_owned()),
-            units: Some("some".to_owned()),
+            units: units.map(str::to_owned),
             plan: Some("2026-11-29T111500.250Z".to_owned()),
             task_index: Some("0".to_owned()),
             task_count: Some("1".to_owned()),
             task_attempt: None,
+        }
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_plan_step_names_other_units() {
+        let variables = Variables {
+            job_step: Some("plan".to_owned()),
+            ..daily_work_variables(Some("some"))
         };
 
         let expected_result = Some(SettingError::InvalidSetting {
@@ -525,6 +564,94 @@ mod tests {
         });
 
         let result = run_of(&variables).err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_start_the_worker_step_when_it_names_other_units() {
+        let variables = daily_work_variables(Some("some"));
+
+        let expected_result = true;
+
+        let result = matches!(
+            run_of(&variables),
+            Ok(Run {
+                step: Step::Work(_),
+                ..
+            })
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Writes the plan of `transform-daily` that the plan step writes with `all_units`, and
+    /// returns the ingestion mode that the worker step with the units `worker_units` reads, or the
+    /// text of its error.
+    async fn worker_mode(
+        all_units: bool,
+        worker_units: Option<&str>,
+    ) -> Result<IngestionMode, String> {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let control = WriteOnceFilesystemRepository::new(root.path());
+        let Step::Work(task) = run_of(&daily_work_variables(worker_units))
+            .expect("Given valid variables of the worker step, the run should always parse")
+            .step
+        else {
+            unreachable!("Given the step `work`, the run is always a task of the worker step");
+        };
+        let spec = task_spec(TransformJob::Daily, &task);
+        let plan = TransformPlan {
+            units: vec![PlannedUnit {
+                unit_key: "2026-10-27".to_owned(),
+                size_in_bytes: 0,
+            }],
+            ingestion_mode: plan_ingestion_mode(TransformJob::Daily, all_units),
+        };
+        write_plan(&control, &spec.kind, spec.plan_id, &plan)
+            .await
+            .expect("Given an empty store, the write of the plan should always succeed");
+        read_ingestion_mode(&control, &spec)
+            .await
+            .map_err(|error: TaskError<FilingDayUnitError>| error.to_string())
+    }
+
+    #[tokio::test]
+    async fn should_write_in_the_mode_backfill_when_the_plan_took_all_units_and_the_worker_has_none()
+     {
+        let all_units = true;
+        let worker_units = None;
+
+        let expected_result = Ok(IngestionMode::Backfill);
+
+        let result = worker_mode(all_units, worker_units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_in_the_mode_backfill_when_the_plan_took_all_units_and_the_worker_has_other_units()
+     {
+        let all_units = true;
+        let worker_units = Some("some");
+
+        let expected_result = Ok(IngestionMode::Backfill);
+
+        let result = worker_mode(all_units, worker_units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_in_the_mode_incremental_when_the_plan_took_the_window_and_the_worker_has_all_units()
+     {
+        let all_units = false;
+        let worker_units = Some("all");
+
+        let expected_result = Ok(IngestionMode::Incremental);
+
+        let result = worker_mode(all_units, worker_units).await;
 
         assert_eq!(result, expected_result);
     }
@@ -555,6 +682,7 @@ mod tests {
                     unit_key: "2024q1".to_owned(),
                     size_in_bytes: 100,
                 }],
+                ingestion_mode: None,
             },
         };
 
