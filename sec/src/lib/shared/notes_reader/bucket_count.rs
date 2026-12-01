@@ -8,19 +8,19 @@ use std::num::NonZeroU64;
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
 
 /// The text size of `num.tsv` and `txt.tsv` that one bucket of the bucket split holds: 256 MB.
-///
-/// The bucket split of `2024q1` peaks at 714 MB, with K = 11 (measured).
 pub const BUCKET_TEXT_BYTES: u64 = 256_000_000;
 
 /// Returns the number K of buckets of `archive`: the unzipped size of `num.tsv` plus `txt.tsv`
 /// from the ZIP index, divided by [`BUCKET_TEXT_BYTES`] and rounded up. K is at least 1.
 #[must_use]
 pub fn bucket_count(archive: &NotesArchive) -> NonZeroU64 {
-    buckets_for(archive.unzipped_size(NotesTable::Num) + archive.unzipped_size(NotesTable::Txt))
+    buckets_for(text_size(archive))
 }
 
-/// Returns the number of buckets of `text_size` bytes: `text_size` divided by
-/// [`BUCKET_TEXT_BYTES`], rounded up, and at least 1.
+fn text_size(archive: &NotesArchive) -> u64 {
+    archive.unzipped_size(NotesTable::Num) + archive.unzipped_size(NotesTable::Txt)
+}
+
 fn buckets_for(text_size: u64) -> NonZeroU64 {
     NonZeroU64::new(text_size.div_ceil(BUCKET_TEXT_BYTES)).unwrap_or(NonZeroU64::MIN)
 }
@@ -41,6 +41,21 @@ mod tests {
         let expected_result = 1;
 
         let result = bucket_count(&archive).get();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_sizes_of_num_tsv_and_txt_tsv_for_the_text_size() {
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut("num.tsv").content = b"0123456789".to_vec();
+        builder.member_mut("txt.tsv").content = b"0123456".to_vec();
+        let archive = NotesArchive::open(&Bytes::from(builder.build()))
+            .expect("Given the sample members, the container checks should always pass");
+
+        let expected_result = 17;
+
+        let result = text_size(&archive);
 
         assert_eq!(result, expected_result);
     }
