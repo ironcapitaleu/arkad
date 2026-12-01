@@ -590,7 +590,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   value fails the plan step at startup.
 - If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
   generation of the error. After a first `StaleSeriesPlan`, it logs `series_plan_stale` as `warn`
-  with the attempt, and plans once more. A second `StaleSeriesPlan` or any other error fails the
+  with the job kind, `asks_for_base`, and the attempt, and plans once more. A second `StaleSeriesPlan` or any other error fails the
   step ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)) and logs
   `series_plan_failed`. If the delete of the lease fails, that log holds the error of
   `plan_series` as `plan_error` in its context. The step logs `series_plan_written` with the plan

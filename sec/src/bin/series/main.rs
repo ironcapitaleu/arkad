@@ -114,7 +114,11 @@ async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
             context["mode"] = json!(written.plan.mode);
             context["run_tasks"] = json!(written.plan.run_tasks);
             context["entities"] = json!(written.plan.entities.len());
-            tracing::info!(event = "series_plan_written", message = "Wrote the plan", context = %context);
+            tracing::info!(
+                event = "series_plan_written",
+                message = "Wrote the plan",
+                context = %context,
+            );
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -163,8 +167,11 @@ async fn work(roots: &Roots, task: &WorkTask, execution_id: Uuid) -> ExitCode {
             log_context["fact_rows"] = json!(written.fact_rows);
             log_context["finding_rows"] = json!(written.finding_rows);
             log_context["skipped_units"] = json!(written.skipped_units);
-            let message = "The task wrote its units";
-            tracing::info!(event = "series_task_finished", message = message, context = %log_context);
+            tracing::info!(
+                event = "series_task_finished",
+                message = "The task wrote its units",
+                context = %log_context,
+            );
             ExitCode::SUCCESS
         }
         Err(error) => failed("series_task_failed", &error, &log_context),
@@ -177,7 +184,7 @@ fn series() -> JobKind {
         .expect("Given a hardcoded valid job kind, the creation should always succeed")
 }
 
-/// Logs the error as the event, and returns the failure.
+/// Logs `message` at level error under `event`, and returns the failure.
 fn failed(event: &str, message: &dyn Display, context: &Value) -> ExitCode {
     tracing::error!(event = event, message = %message, context = %context);
     ExitCode::FAILURE
