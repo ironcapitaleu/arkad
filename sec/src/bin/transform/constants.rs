@@ -4,6 +4,7 @@
 //! and the settings of their worker steps.
 
 use std::num::{NonZeroU32, NonZeroUsize};
+use std::time::Duration;
 
 use jiff::SignedDuration;
 
@@ -64,6 +65,10 @@ pub const DAILY_PARALLEL_TASKS: NonZeroUsize =
 
 /// The time after which Cloud Run stops an attempt of a task.
 pub const TASK_TIMEOUT: SignedDuration = SignedDuration::from_hours(1);
+
+/// The time after which a running unit logs `unit_slow`: the target time of the largest Notes
+/// file, a quarter of [`TASK_TIMEOUT`].
+pub const UNIT_SLOW_AFTER: Duration = Duration::from_mins(15);
 
 /// The number of attempts of each task: the first and one retry.
 pub const ATTEMPTS_PER_TASK: NonZeroU32 =

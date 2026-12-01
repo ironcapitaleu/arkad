@@ -39,12 +39,20 @@ pub struct TaskSpec {
 }
 
 /// How a worker task ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TaskOutcome {
     /// The task wrote or skipped its unit, and recorded the result.
-    Finished(UnitOutcome),
+    Finished {
+        /// The key of the unit.
+        unit_key: String,
+        /// How the write of the unit ended.
+        outcome: UnitOutcome,
+    },
     /// The done object of the unit existed before the task ran, so the task did no work.
-    AlreadyRecorded,
+    AlreadyRecorded {
+        /// The key of the unit.
+        unit_key: String,
+    },
 }
 
 /// Runs task `task.task_index` of the worker step of the plan `task.plan_id`.
@@ -104,7 +112,9 @@ where
         .await
         .map_err(TaskError::FailedPlanStorage)?
     {
-        return Ok(TaskOutcome::AlreadyRecorded);
+        return Ok(TaskOutcome::AlreadyRecorded {
+            unit_key: unit.unit_key,
+        });
     }
     let outcome = work
         .write_unit(&unit)
@@ -116,7 +126,10 @@ where
     record_unit_done(store, &task.kind, task.plan_id, &unit.unit_key)
         .await
         .map_err(TaskError::FailedPlanStorage)?;
-    Ok(TaskOutcome::Finished(outcome))
+    Ok(TaskOutcome::Finished {
+        unit_key: unit.unit_key,
+        outcome,
+    })
 }
 
 /// Checks that the lease of the job kind names the plan of the task, and that at least one task
@@ -163,6 +176,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use async_trait::async_trait;
@@ -209,6 +223,13 @@ mod tests {
         async fn write_unit(&self, _unit: &PlannedUnit) -> Result<UnitOutcome, FailedTestUnit> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             self.result.clone()
+        }
+    }
+
+    /// The outcome of a work that wrote 10 rows of `as_is_facts`.
+    fn written() -> UnitOutcome {
+        UnitOutcome::Written {
+            rows_written: BTreeMap::from([("as_is_facts".to_owned(), 10)]),
         }
     }
 
@@ -293,7 +314,7 @@ mod tests {
     async fn should_write_nothing_when_the_lease_names_another_plan() {
         let stores = stores().await;
         take_lease(&stores, "2026-11-30T080000.000Z", Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = (0, false);
@@ -309,7 +330,7 @@ mod tests {
     async fn should_return_lost_lease_when_the_lease_names_another_plan() {
         let stores = stores().await;
         take_lease(&stores, "2026-11-30T080000.000Z", Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -328,7 +349,7 @@ mod tests {
     #[tokio::test]
     async fn should_return_lost_lease_when_the_store_holds_no_lease() {
         let stores = stores().await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -347,7 +368,7 @@ mod tests {
         let stores = stores().await;
         let expires_at = Timestamp::now() + SignedDuration::from_mins(60);
         take_lease(&stores, &plan_id().to_string(), expires_at).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -366,10 +387,13 @@ mod tests {
         let stores = stores().await;
         let expires_at = Timestamp::now() + SignedDuration::from_mins(62);
         take_lease(&stores, &plan_id().to_string(), expires_at).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
-        let expected_result = Ok(TaskOutcome::Finished(UnitOutcome::Written));
+        let expected_result = Ok(TaskOutcome::Finished {
+            unit_key: "2024q1".to_owned(),
+            outcome: written(),
+        });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
 
@@ -441,7 +465,7 @@ mod tests {
             .expect("Given a temp directory, creating a folder in it should always succeed");
         std::fs::write(directory.join("1"), b"not a lease")
             .expect("Given a new folder, writing a file in it should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = true;
@@ -462,10 +486,12 @@ mod tests {
         record_unit_done(&stores.store, &transform_notes(), plan_id(), "2024q1")
             .await
             .expect("Given an empty done folder, the write should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
-        let expected_result = Ok(TaskOutcome::AlreadyRecorded);
+        let expected_result = Ok(TaskOutcome::AlreadyRecorded {
+            unit_key: "2024q1".to_owned(),
+        });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
 
@@ -479,7 +505,7 @@ mod tests {
         record_unit_done(&stores.store, &transform_notes(), plan_id(), "2024q1")
             .await
             .expect("Given an empty done folder, the write should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = 0;
@@ -549,7 +575,7 @@ mod tests {
     async fn should_return_missing_unit_when_the_task_index_is_past_the_plan() {
         let stores = stores().await;
         take_valid_lease(&stores).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(2);
 
         let expected_result = Err(TaskError::MissingUnit {
@@ -568,7 +594,7 @@ mod tests {
         let stores = stores().await;
         let other_plan = "2026-11-30T080000.000Z";
         take_lease(&stores, other_plan, Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = TaskSpec {
             plan_id: PlanId::new(other_plan)
                 .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
