@@ -68,7 +68,9 @@ use sec::shared::series_task::SeriesTaskContext;
 use sec::shared::stored_submissions::submissions_key;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use sec::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
-use sec::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
+use sec::tests::fixtures::sample_raw_store::{
+    store_raw_document, store_raw_file, store_raw_file_in_mode,
+};
 
 /// The daily index of the filed date, with the fixture filing as its only row.
 const DAILY_INDEX: &str = concat!(
@@ -80,7 +82,7 @@ const DAILY_INDEX: &str = concat!(
 /// The `submissions` file of the filer.
 const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;
 
-/// The start time of every task. A fixed time keeps the rows of both runs equal.
+/// The start time of every task. A fixed time fixes the `loaded_at` value in the expected rows.
 const LOADED_AT: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// What silver holds after the first and after the second run.
@@ -138,7 +140,8 @@ async fn store_fixture_filing(root: &Path) {
     let notes = NotesZipBuilder::with_members(fixture_filing_members()).build();
     let period =
         NotesPeriod::new("2026q4").expect("Given a valid Notes period, parsing should succeed");
-    store_raw_file::<RawNotesArchive>(root, notes_key(period), &notes).await;
+    let backfill = IngestionMode::Backfill;
+    store_raw_file_in_mode::<RawNotesArchive>(root, notes_key(period), &notes, backfill).await;
     let filed = date(2026, 10, 29);
     store_raw_file::<RawDailyIndex>(root, daily_index_key(filed), DAILY_INDEX.as_bytes()).await;
     let cik = Cik::new("2082247").expect("Given a valid CIK, parsing should always succeed");
@@ -715,22 +718,21 @@ fn should_list_each_unit_with_rows_in_the_unit_manifests_for_the_fixture_filing(
 }
 
 #[test]
-fn should_write_no_parquet_file_that_the_unit_manifests_do_not_list_for_the_fixture_filing() {
+fn should_write_exactly_the_parquet_files_that_the_unit_manifests_list_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
-    let listed: Vec<&String> = first
+    let mut listed: Vec<&String> = first
         .units
         .iter()
         .flat_map(|unit| &unit.files)
         .map(|file| &file.path)
         .collect();
+    listed.sort();
 
-    let expected_result: Vec<&String> = vec![];
+    // After the first run, each unit is current or a series unit that a read takes, so the files
+    // on disk are the files that the units list.
+    let expected_result = listed;
 
-    let result: Vec<&String> = first
-        .parts
-        .iter()
-        .filter(|path| !listed.contains(path))
-        .collect();
+    let result: Vec<&String> = first.parts.iter().collect();
 
     assert_eq!(result, expected_result);
 }
@@ -738,9 +740,10 @@ fn should_write_no_parquet_file_that_the_unit_manifests_do_not_list_for_the_fixt
 #[test]
 fn should_keep_the_units_of_the_first_run_current_when_the_transform_runs_again() {
     let (first, second) = &*SILVER;
-    let datasets = ["filings", "as_is_facts", "candidates"];
-    let is_transform = |unit: &&UnitManifestRow| datasets.contains(&unit.dataset.as_str());
+    // Only a unit of the transform has a source.
+    let is_transform = |unit: &&UnitManifestRow| unit.source.is_some();
 
+    // The first run is the reference: a replay must leave its units current.
     let expected_result: Vec<&UnitManifestRow> = first.units.iter().filter(is_transform).collect();
 
     let result: Vec<&UnitManifestRow> = second.units.iter().filter(is_transform).collect();
@@ -779,6 +782,7 @@ fn should_write_one_empty_delta_unit_per_task_when_the_series_runs_again() {
 fn should_read_the_current_values_of_the_first_run_when_the_series_runs_again() {
     let (first, second) = &*SILVER;
 
+    // The first run is the reference: a run with no changed entity must leave its values current.
     let expected_result = (&first.standardized_facts, &first.series_findings);
 
     let result = (&second.standardized_facts, &second.series_findings);
