@@ -38,6 +38,7 @@
 //! - [`row_digest`]: Provides [`content_digest`](row_digest::content_digest), the SHA-256 of the rows of a write unit, and [`ByteForm`](row_digest::ByteForm), the byte form of the values it hashes.
 //! - [`run_fields`]: Provides [`RunFields`](run_fields::RunFields), the metadata fields that name the run that produced a stored document.
 //! - [`series_inputs`]: Provides [`SeriesInputs`](series_inputs::SeriesInputs), the rows that one series task reads.
+//! - [`series_rows`]: Provides [`SeriesRows`](series_rows::SeriesRows), the rows that one series task writes.
 //! - [`series_task`]: Provides [`SeriesTask`](series_task::SeriesTask), one task of a series run, and the context of its states.
 //! - [`source_counts`]: Provides [`SourceCounts`](source_counts::SourceCounts), the source rows of one filing and the rows the parse dropped, by reason.
 //! - [`source_document`]: Provides [`SourceDocument`](source_document::SourceDocument), the raw document that the rows of one filing come from.
@@ -92,6 +93,7 @@ pub mod response;
 pub mod row_digest;
 pub mod run_fields;
 pub mod series_inputs;
+pub mod series_rows;
 pub mod series_task;
 pub mod source_counts;
 pub mod source_document;
