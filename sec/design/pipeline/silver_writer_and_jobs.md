@@ -589,10 +589,15 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   set 16 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task.
   `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
   value fails the plan step at startup.
-- The plan step runs `plan_series`. It logs
-  `series_plan_written` with the plan ID, the lease generation, the mode, `run_tasks`, and the
-  number of entities. A task logs `series_task_finished` with its unit key, its entities, the row
-  counts of its two units, and the units it skipped.
+- If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
+  generation of the error. After a first `StaleSeriesPlan`, it logs `series_plan_stale` as `warn`
+  with the job kind, `asks_for_base`, and the attempt, and plans once more. A second `StaleSeriesPlan` or any other error fails the
+  step ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)) and logs
+  `series_plan_failed`. If the delete of the lease fails, that log holds the error of
+  `plan_series` as `plan_error` in its context. The step logs `series_plan_written` with the plan
+  ID, the lease generation, the mode, `run_tasks`, and the number of entities. A task logs
+  `series_task_finished` with its unit key, its entities, the row counts of its two units, and the
+  units it skipped.
 
 ### The Release Job
 
