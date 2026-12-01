@@ -157,10 +157,12 @@ fn read_bucket<R, const N: usize>(
     let columns = Columns::new(table, reader.columns(), names)?;
     let mut rows: BucketRows<R> = HashMap::new();
     for row in reader {
-        let (adsh, row) = to_row(&columns, &row?);
-        if bucket_of(&adsh, buckets) == pass {
-            rows.entry(adsh).or_default().push(row);
+        let row = row?;
+        if bucket_of(columns.first(&row), buckets) != pass {
+            continue;
         }
+        let (adsh, row) = to_row(&columns, &row);
+        rows.entry(adsh).or_default().push(row);
     }
     Ok(rows)
 }
@@ -183,21 +185,17 @@ fn add_drops<R>(dropped: &mut BTreeMap<DropReason, u64>, maps: &NotesMaps, rows:
 mod tests {
     use std::sync::mpsc::sync_channel;
 
-    use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use xbrl::adapter::edgar::notes::NotesFiling;
 
     use super::*;
+    use crate::shared::notes_archive::TableReadError;
     use crate::shared::notes_reader::stream_filings;
     use crate::tests::fixtures::sample_notes_archive::{
-        NUM_HEADER, NotesZipBuilder, SUB_HEADER, TXT_HEADER, sample_tsv,
+        ANNUAL_ADSH, CURRENT_ADSH, NUM_HEADER, ORPHAN_ADSH, QUARTERLY_ADSH, TXT_HEADER,
+        adsh_tag_tsv, split_sample_archive,
     };
     use crate::tests::fixtures::sample_source_document::notes_source;
-
-    const ANNUAL_ADSH: &str = "0000320193-24-000001";
-    const CURRENT_ADSH: &str = "0000320193-24-000002";
-    const QUARTERLY_ADSH: &str = "0000320193-24-000003";
-    const ORPHAN_ADSH: &str = "0000320193-24-000009";
 
     /// The channel holds every filing of a sample, so a pass never waits for a receiver.
     const SAMPLE_CHANNEL_CAPACITY: usize = 16;
@@ -205,34 +203,12 @@ mod tests {
     const TWO_BUCKETS: NonZeroU64 =
         NonZeroU64::new(2).expect("Given the literal two, the value should never be zero");
 
-    /// Builds a table whose rows give only `adsh` and `tag`.
-    fn rows_tsv(header: &str, rows: &[(&str, &str)]) -> String {
-        let rows: Vec<[(&str, &str); 2]> = rows
-            .iter()
-            .map(|&(adsh, tag)| [("adsh", adsh), ("tag", tag)])
-            .collect();
-        let rows: Vec<&[(&str, &str)]> = rows.iter().map(<[_; 2]>::as_slice).collect();
-        sample_tsv(header, &rows)
-    }
-
-    /// Opens a sample with a 10-K, an 8-K, and a 10-Q that has no row, and the given `num` rows.
-    /// `txt.tsv` holds one row of the 10-K.
+    /// Opens the split sample with the given `num` rows. `txt.tsv` holds one row of the 10-K.
     fn sample_archive(nums: &[(&str, &str)]) -> NotesArchive {
-        let mut builder = NotesZipBuilder::sample();
-        builder.member_mut("sub.tsv").content = sample_tsv(
-            SUB_HEADER,
-            &[
-                &[("adsh", ANNUAL_ADSH), ("form", "10-K")],
-                &[("adsh", CURRENT_ADSH), ("form", "8-K")],
-                &[("adsh", QUARTERLY_ADSH), ("form", "10-Q")],
-            ],
+        split_sample_archive(
+            adsh_tag_tsv(NUM_HEADER, nums),
+            adsh_tag_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]),
         )
-        .into_bytes();
-        builder.member_mut("num.tsv").content = rows_tsv(NUM_HEADER, nums).into_bytes();
-        builder.member_mut("txt.tsv").content =
-            rows_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]).into_bytes();
-        NotesArchive::open(&Bytes::from(builder.build()))
-            .expect("Given the sample members, the container checks should always pass")
     }
 
     /// The `num` rows of a sample out of order: one of the 8-K, one with no `sub` row, and two of
@@ -310,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn should_mark_each_filing_with_the_split_buckets() {
+    fn should_mark_each_filing_with_the_split_buckets_for_an_unsorted_file() {
         let archive = sample_archive(&unsorted_nums());
 
         let expected_result = vec![NotesSplit::Buckets, NotesSplit::Buckets];
@@ -362,6 +338,56 @@ mod tests {
             txt_rows: 1,
             pass_filings: vec![1, 1],
         });
+
+        let (_, result) = split(&archive, TWO_BUCKETS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filings_of_the_sorted_copy_when_txt_tsv_is_unsorted() {
+        let txts = [
+            (QUARTERLY_ADSH, "DocumentType"),
+            (ANNUAL_ADSH, "DocumentType"),
+        ];
+        let archive = split_sample_archive(
+            adsh_tag_tsv(NUM_HEADER, &[]),
+            adsh_tag_tsv(TXT_HEADER, &txts),
+        );
+        let sorted_copy = split_sample_archive(
+            adsh_tag_tsv(NUM_HEADER, &[]),
+            adsh_tag_tsv(TXT_HEADER, &[txts[1], txts[0]]),
+        );
+        let (sender, receiver) = sync_channel(SAMPLE_CHANNEL_CAPACITY);
+        stream_filings(&sorted_copy, &maps(&sorted_copy), &notes_source(), &sender)
+            .expect("Given a sorted sample, the stream should always finish");
+        drop(sender);
+
+        // The property under test is the equality with the stream of the sorted copy, so the
+        // expected filings come from that stream.
+        let expected_result = rows_by_adsh(receiver.into_iter().collect());
+
+        let (filings, _) = split(&archive, TWO_BUCKETS);
+        let result = rows_by_adsh(filings);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_failed_table_read_when_a_num_row_has_too_few_fields() {
+        let archive = split_sample_archive(
+            format!("{NUM_HEADER}\n{ANNUAL_ADSH}\tRevenues\n"),
+            adsh_tag_tsv(TXT_HEADER, &[]),
+        );
+
+        let expected_result = Err(NotesReaderError::FailedTableRead(
+            TableReadError::UnexpectedFieldCount {
+                table: NotesTable::Num,
+                line: 2,
+                expected: 16,
+                actual: 2,
+            },
+        ));
 
         let (_, result) = split(&archive, TWO_BUCKETS);
 
