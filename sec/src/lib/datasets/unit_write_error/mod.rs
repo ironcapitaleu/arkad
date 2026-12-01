@@ -62,7 +62,7 @@ pub enum UnitWriteError {
     },
 
     /// The filing machine rejected too many selected filings of the unit, so the writer writes no
-    /// part of it.
+    /// last part and no list row. A part that the writer flushed before stays in the attempt folder.
     #[error(
         "[TooManyRejectedFilings] The filing machine rejected {rejected} of the {selected} selected filings of the unit"
     )]

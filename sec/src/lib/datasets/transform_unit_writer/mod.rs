@@ -168,7 +168,7 @@ where
     /// - [`UnitWriteError::TooManyRejectedFilings`] if more than
     ///   [`REJECTED_FILINGS_MAX_PERCENT`] percent of the selected filings are rejected and at least
     ///   [`REJECTED_FILINGS_FLOOR`] are, or if every selected filing is rejected. The writer then
-    ///   writes no part.
+    ///   writes no last part.
     /// - The [`UnitWriteError`] of [`UnitWriter::finish`].
     pub async fn finish(self, source_rows: SourceRows) -> Result<Vec<WrittenUnit>, UnitWriteError> {
         let selected = self.written_filings + self.rejected_filings;
@@ -743,7 +743,13 @@ mod tests {
     async fn should_write_no_part_when_too_many_filings_are_rejected() {
         let (root, store) = temp_store();
         let mut writer = started(start(&store).await);
-        writer.reject_filing(&SourceCounts::rejected(10));
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        for _ in 0..3 {
+            writer.reject_filing(&SourceCounts::rejected(10));
+        }
         // The test checks the files after the error, not the error.
         let _ = writer.finish(SourceRows::default()).await;
 

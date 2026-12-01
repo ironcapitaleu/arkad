@@ -9,7 +9,7 @@ use crate::implementations::filing_machine::RejectedFiling;
 
 /// The receiver of each filing that the filing machine rejects, with the key of its unit.
 ///
-/// The writer calls it once per rejected filing, as the filing arrives, so it also sees the
+/// The writer loop of the pipeline calls it once per rejected filing, as the filing arrives, so it also sees the
 /// filings of a unit that fails. A library does not log, so the binary passes a hook that logs the filing and counts it.
 #[derive(Clone, Copy)]
 pub struct RejectionHook<'h>(pub &'h (dyn Fn(&str, &RejectedFiling) + Sync));

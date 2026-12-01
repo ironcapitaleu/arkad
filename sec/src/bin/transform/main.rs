@@ -220,7 +220,7 @@ async fn work(
         rejected_filings.fetch_add(1, Ordering::Relaxed);
         tracing::warn!(
             event = "filing_rejected",
-            message = "The filing machine rejected a filing, so the unit goes on without it",
+            message = "The filing machine rejected a filing, so the unit writes no row of it",
             context = %rejection_context(unit_key, &rejected.filing, &rejected.error),
         );
     };
@@ -307,7 +307,7 @@ async fn run_work<W: UnitWork>(
         task_index: task.task_index as usize,
         task_timeout: TASK_TIMEOUT,
     };
-    let mut context = json!({
+    let context = json!({
         "job_kind": spec.kind.as_str(),
         "plan_id": task.plan_id.to_string(),
         "task_index": task.task_index,
@@ -317,7 +317,7 @@ async fn run_work<W: UnitWork>(
         "all_units": all_units,
     });
     let result = run_task(&leases, &control, work, &spec).await;
-    context["rejected_filings"] = json!(rejected_filings.load(Ordering::Relaxed));
+    let context = add_rejected_filings(context, rejected_filings.load(Ordering::Relaxed));
     match result {
         Ok(outcome) => {
             let message = match outcome {
@@ -352,6 +352,12 @@ fn raw_reader<S: RawSource>(root: &Path) -> FilesystemRepository<Read, RawDocume
         .document_type::<RawDocument<S>>()
         .root(root)
         .build()
+}
+
+/// Adds the count of the rejected filings of the task to its context.
+fn add_rejected_filings(mut context: Value, rejected_filings: u64) -> Value {
+    context["rejected_filings"] = json!(rejected_filings);
+    context
 }
 
 /// Returns the context of a `filing_rejected` event: the unit key, the filing, and the error text.
@@ -475,6 +481,20 @@ mod tests {
         });
 
         let result = run_of(&variables).err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_count_of_rejected_filings_to_the_context_of_the_task() {
+        let context = json!({ "job_kind": "transform-daily" });
+
+        let expected_result = json!({
+            "job_kind": "transform-daily",
+            "rejected_filings": 2,
+        });
+
+        let result = add_rejected_filings(context, 2);
 
         assert_eq!(result, expected_result);
     }
