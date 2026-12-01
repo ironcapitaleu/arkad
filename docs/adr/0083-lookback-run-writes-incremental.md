@@ -65,9 +65,10 @@ Read on 2026-12-01 on `main` at `cd753ca`.
 - Under B, a binary built before the third value fails on the first raw document or
   `unit_manifests` row that holds the value.
 - A report of the corrections needs no third value. `unit_manifests` holds the `unit_key`, the
-  `ingestion_mode`, and the `written_at` of each unit. The scheduled run of `daily_filings` reads
-  the 4 filed dates that end yesterday. So a `filing_day` unit in mode `incremental` whose
-  `written_at` lies on or after the fifth day after its filed date is a correction.
+  `ingestion_mode`, and the `written_at` of each unit. Without a range, `transform-daily` reads the
+  four filed dates that end yesterday in New York. So a `filing_day` unit in mode `incremental` is
+  a correction if `written_at`, as a day in New York, is the fifth day after its filed date or
+  later.
 
 ## Consequences
 
