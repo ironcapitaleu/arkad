@@ -361,6 +361,7 @@ mod tests {
         let context = SeriesTaskContext {
             data: (),
             run: sample_run_columns(),
+            attempt: 0,
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
             required,
         };

@@ -10,7 +10,10 @@
 //!   state, which reads the rows of the entities of the task.
 //! - [`standardize_series`]: The [`StandardizeSeries`](standardize_series::StandardizeSeries)
 //!   state, which standardizes the series of each entity of the task.
+//! - [`write_series_unit`]: The [`WriteSeriesUnit`](write_series_unit::WriteSeriesUnit) state,
+//!   which writes the units of the task.
 
 pub mod compare_with_current;
 pub mod read_series_inputs;
 pub mod standardize_series;
+pub mod write_series_unit;
