@@ -367,7 +367,11 @@ lists the plans of `series` and reads the counted series units again. If a plan 
 plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
 no plan, and returns the generation of the lease
 ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
-the units that decide `unit_keys` after that check, under the lease. The plan:
+the units that decide `unit_keys` after that check, under the lease. If a read or the write of the
+plan fails after `acquire`, the step fails with `FailedAfterLease`, which holds the generation and
+the inner error. So `StaleSeriesPlan` and `FailedAfterLease` hold the generation, and the caller
+can delete the lease. An error before `acquire` holds no generation, because the step holds no
+lease. `SeriesPlanStepError::lease_generation` returns the generation of either error. The plan:
 
 | Field | Meaning |
 | ----- | ------- |
