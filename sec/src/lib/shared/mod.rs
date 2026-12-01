@@ -42,6 +42,7 @@
 //! - [`source_counts`]: Provides [`SourceCounts`](source_counts::SourceCounts), the source rows of one filing and the rows the parse dropped, by reason.
 //! - [`source_document`]: Provides [`SourceDocument`](source_document::SourceDocument), the raw document that the rows of one filing come from.
 //! - [`standardized_filing`]: Provides [`StandardizedFiling`](standardized_filing::StandardizedFiling), the as-is output of one filing with its candidates and its `Conflict` findings.
+//! - [`standardized_series`]: Provides [`StandardizedSeries`](standardized_series::StandardizedSeries), the outcome of the series rules for each entity of one series task.
 //! - [`stored_form_index`]: Provides [`StoredFormIndex`](stored_form_index::StoredFormIndex), the key, the SHA-256, and the text of one stored daily index or full index.
 //! - [`stored_submissions`]: Provides [`submissions_key`](stored_submissions::submissions_key), the key of the stored `submissions` document of a company, and [`industry_code`](stored_submissions::industry_code), which reads its SIC.
 //! - [`transform_version`]: Provides [`TRANSFORM_VERSION`](transform_version::TRANSFORM_VERSION), the version of the transform output that this build writes.
@@ -95,6 +96,7 @@ pub mod series_task;
 pub mod source_counts;
 pub mod source_document;
 pub mod standardized_filing;
+pub mod standardized_series;
 pub mod status_code;
 pub mod stored_form_index;
 pub mod stored_submissions;

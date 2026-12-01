@@ -370,10 +370,15 @@ The series step is a super-state per set of buckets, run once per task:
   from the unit that `kept_units` keeps for the filing. A base reads no unit of a series run,
   because it compares with no current row. The state keeps the path and the SHA-256 of each part
   it reads, for the `inputs` of the units of the task.
-- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
+- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time. It
+  passes no conflict to `standardize_series`, which would append the conflicts to its findings
+  unchanged. The `Conflict` rows pass through as rows, and `CompareWithCurrent` writes them again
+  with `step = series`.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
-  270 MB, within the 2 GiB of a series task.
+  270 MB, within the 2 GiB of a series task. The worker threads of `StandardizeSeries` borrow the
+  candidates, so a task holds them once. The `Conflict` rows and the current rows sit in the input
+  and in the output of the state, so a task holds them twice.
 
 ## Series Runs and Deltas
 
