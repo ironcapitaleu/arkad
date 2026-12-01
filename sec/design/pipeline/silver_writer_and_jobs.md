@@ -914,7 +914,7 @@ jobs, and are not in this list.
   is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
   candidates at once.
 - **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
-  task takes 14 seconds, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,
+  task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,
   496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
   row, a base run of 64 tasks reads 75 to 150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
