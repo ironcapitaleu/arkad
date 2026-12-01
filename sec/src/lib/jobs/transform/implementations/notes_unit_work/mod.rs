@@ -23,7 +23,9 @@ use crate::datasets::{
     write_task_manifest,
 };
 use crate::implementations::states::extract::store_notes_archive::notes_key;
-use crate::jobs::transform::{PlannedUnit, UnitOutcome, UnitWork, write_notes_filings};
+use crate::jobs::transform::{
+    PlannedUnit, RejectionHook, UnitOutcome, UnitWork, write_notes_filings,
+};
 use crate::shared::filing_context::FilingContext;
 use crate::shared::notes_archive::NotesArchive;
 use crate::shared::notes_period::NotesPeriod;
@@ -52,6 +54,8 @@ pub struct NotesUnitWork<'s, R, S> {
     pub attempt: TaskAttempt,
     /// The number of filing workers.
     pub workers: NonZeroUsize,
+    /// Receives each filing that the filing machine rejects.
+    pub on_rejected: RejectionHook<'s>,
 }
 
 #[async_trait]
@@ -78,7 +82,7 @@ where
     /// - [`NotesUnitError::FailedArchiveOpen`] if the Notes file fails a container check.
     /// - [`NotesUnitError::FailedPipeline`] if a filing does not reach the writer.
     /// - [`NotesUnitError::FailedUnitWrite`] if the writer does not start or finish the units, or
-    ///   does not write the list file.
+    ///   does not write the list file. The finish fails if too many filings are rejected.
     async fn write_unit(&self, unit: &PlannedUnit) -> Result<UnitOutcome, NotesUnitError> {
         let period = NotesPeriod::new(&unit.unit_key).map_err(NotesUnitError::InvalidUnitKey)?;
         let key = notes_key(period);
@@ -128,10 +132,18 @@ where
         };
         let archive = NotesArchive::open(&document.into_bytes())
             .map_err(NotesUnitError::FailedArchiveOpen)?;
-        let source_rows =
-            write_notes_filings(archive, source, self.context, self.workers, &mut writer)
-                .await
-                .map_err(NotesUnitError::FailedPipeline)?;
+        let source_rows = write_notes_filings(
+            archive,
+            source,
+            self.context,
+            self.workers,
+            &mut writer,
+            |rejected| {
+                self.on_rejected.report(&unit.unit_key, rejected);
+            },
+        )
+        .await
+        .map_err(NotesUnitError::FailedPipeline)?;
         let units = writer
             .finish(source_rows)
             .await
@@ -141,15 +153,18 @@ where
             task_index: self.task_index,
             attempt: self.attempt,
         };
+        let outcome = UnitOutcome::written(&units);
         write_task_manifest(self.datasets, &task, units, Timestamp::now())
             .await
             .map_err(NotesUnitError::FailedUnitWrite)?;
-        Ok(UnitOutcome::Written)
+        Ok(outcome)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::filesystem::{
@@ -162,6 +177,7 @@ mod tests {
 
     use super::*;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
+    use crate::implementations::filing_machine::RejectedFiling;
     use crate::shared::notes_archive::NotesArchiveError;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
@@ -174,6 +190,9 @@ mod tests {
 
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
+
+    /// A hook that ignores each rejected filing.
+    const fn ignore_rejected(_unit_key: &str, _rejected: &RejectedFiling) {}
 
     struct Stores {
         raw_root: TempDir,
@@ -224,6 +243,7 @@ mod tests {
                 is_bucket_split: false,
             },
             workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
         }
     }
 
@@ -244,7 +264,14 @@ mod tests {
         let (stores, _) = stores().await;
         let unit = unit("2025q3");
 
-        let expected_result = Ok(UnitOutcome::Written);
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 613),
+                ("candidates".to_owned(), 88),
+                ("filings".to_owned(), 1),
+                ("findings".to_owned(), 0),
+            ]),
+        });
 
         let result = work(&stores).write_unit(&unit).await;
 

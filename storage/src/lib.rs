@@ -63,7 +63,7 @@ pub use shared::{
     UsageKey, Window,
 };
 pub use traits::repository::{
-    AccountPlanRepository, ApiKeyRepository, LeaseRepository, ListRepository,
+    AccountPlanRepository, ApiKeyRepository, LeaseDeletion, LeaseRepository, ListRepository,
     MAX_ACTIVE_API_KEYS_PER_ACCOUNT, QuotaStore, ReadListRepository, ReadRepository,
     ReadWriteRepository, WriteRepository,
 };

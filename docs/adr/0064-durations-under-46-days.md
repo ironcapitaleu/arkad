@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28). Amendment 1: Accepted by the project lead on 2026-11-29 ([STA-621 comment `90fb4c38`](https://linear.app/state-machine/issue/STA-621#comment-90fb4c38), accessed 2026-11-29). |
+| Status | Accepted by the project lead on 2026-11-28 ([STA-489 comment `aa928dc9`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-aa928dc9), accessed 2026-11-28), and in its final wording ([STA-489 comment `ff3536e7`](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days#comment-ff3536e7), accessed 2026-11-28). Amendment 1: Accepted by the project lead on 2026-11-29 ([STA-621 comment `90fb4c38`](https://linear.app/state-machine/issue/STA-621#comment-90fb4c38), accessed 2026-11-29). Amendment 2: Accepted by the project lead on 2026-12-01 ([ironcapitaleu/arkad#774](https://github.com/ironcapitaleu/arkad/pull/774), accessed 2026-12-01). |
 | Date | 2026-11-28 |
 | Deciders | The project lead |
 | Ticket | [STA-489](https://linear.app/state-machine/issue/STA-489/design-decide-how-silver-treats-durations-under-46-days), accessed 2026-11-28 |
@@ -99,6 +99,32 @@ conflict share one start. The second option can name it. The project lead chose 
 to keep `xbrl` as it is.
 
 **Consequences.** A reader cannot tell a `Conflict` of an instant from a `Conflict` of a short
+duration with the same end by `periods`. The as-is facts of the filing and concept tell them
+apart.
+
+## Amendment 2: `SuspiciousPeriod` Has No Start
+
+Date: 2026-12-01.
+
+**Reason.** The series step writes a row of `findings` for each `SuspiciousPeriod`. The row takes
+its period from the value key of the finding (`Finding::SuspiciousPeriod`, field `key`). The value
+key holds no start, as for `Conflict` in Amendment 1. Decision 6 and Amendment 1 do not name
+`SuspiciousPeriod` among the kinds with a null start.
+
+**Decision.** `period_start` is null for every `SuspiciousPeriod` row, also for a value key of 0
+quarters. `Finding::SuspiciousPeriod` stays as it is.
+
+**Options.**
+
+| Option | `xbrl` changes | Row of a short value key |
+| ------ | -------------- | ------------------------ |
+| **Null for every `SuspiciousPeriod` (chosen)** | None | Names the end and 0 quarters. `filing_id` and `concepts` name the value key |
+| Add the `Period` to `Finding::SuspiciousPeriod` | A new field on a public variant, and each match and literal of it | Names the start |
+
+The project lead chose the first option on 2026-12-01, for the reason of Amendment 1: `xbrl` stays
+as it is.
+
+**Consequences.** A reader cannot tell a `SuspiciousPeriod` of an instant from one of a short
 duration with the same end by `periods`. The as-is facts of the filing and concept tell them
 apart.
 

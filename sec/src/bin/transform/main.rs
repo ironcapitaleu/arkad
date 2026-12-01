@@ -1,5 +1,6 @@
 mod constants;
 mod settings;
+mod task_events;
 
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module.
@@ -19,13 +20,17 @@ use std::fs;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
 use jiff::Timestamp;
 use sec::datasets::TaskAttempt;
+use sec::implementations::filing_machine::RejectedFiling;
 use sec::jobs::transform::{
     FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError, RawStoreListing,
-    TaskOutcome, TaskSpec, UnitOutcome, UnitWork, WrittenPlan, plan_transform, run_task,
+    RejectionHook, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, WrittenPlan,
+    plan_transform, run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
@@ -44,12 +49,13 @@ use xbrl::us_gaap::UsGaap;
 use constants::{
     CONTROL_ROOT_ENV_VAR, DATASET_ROOT_ENV_VAR, DEFAULT_CONTROL_ROOT, DEFAULT_DATASET_ROOT,
     JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
-    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
+    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNIT_SLOW_AFTER, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
+use task_events::{TimedWork, summary_context, unit_context};
 
 /// The roots of the three stores of a run.
 struct Roots {
@@ -188,7 +194,8 @@ async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
 
 /// Runs one task of the worker step with the unit work of `job`.
 ///
-/// A unit of `transform-notes` takes the ingestion mode of its Notes file.
+/// A unit of `transform-notes` takes the ingestion mode of its Notes file. The task logs one
+/// `filing_rejected` event per rejected filing, and counts them.
 async fn work(
     roots: &Roots,
     job: TransformJob,
@@ -211,6 +218,16 @@ async fn work(
         is_bucket_split: false,
     };
     let workers = thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
+    let rejected_filings = AtomicU64::new(0);
+    let log_rejected = |unit_key: &str, rejected: &RejectedFiling| {
+        rejected_filings.fetch_add(1, Ordering::Relaxed);
+        tracing::warn!(
+            event = "filing_rejected",
+            message = "The filing machine rejected a filing, so the unit writes no row of it",
+            context = %rejection_context(unit_key, &rejected.filing, &rejected.error),
+        );
+    };
+    let on_rejected = RejectionHook(&log_rejected);
     match job {
         TransformJob::Notes => {
             let raw_store = raw_reader(&roots.raw);
@@ -221,8 +238,18 @@ async fn work(
                 task_index: task.task_index,
                 attempt,
                 workers,
+                on_rejected,
             };
-            run_work(roots, job, all_units, task, execution_id, &work).await
+            run_work(
+                roots,
+                job,
+                all_units,
+                task,
+                execution_id,
+                &work,
+                &rejected_filings,
+            )
+            .await
         }
         TransformJob::Daily => {
             let work = FilingDayUnitWork {
@@ -237,8 +264,18 @@ async fn work(
                 task_index: task.task_index,
                 attempt,
                 workers,
+                on_rejected,
             };
-            run_work(roots, job, all_units, task, execution_id, &work).await
+            run_work(
+                roots,
+                job,
+                all_units,
+                task,
+                execution_id,
+                &work,
+                &rejected_filings,
+            )
+            .await
         }
     }
 }
@@ -253,16 +290,26 @@ const fn daily_ingestion_mode(all_units: bool) -> IngestionMode {
     }
 }
 
-/// Runs the task with `work`, and logs the outcome with `all_units`, so a log shows a worker step
-/// whose `ARKAD_UNITS` differs from the plan step.
-async fn run_work<W: UnitWork>(
+/// Runs the task with `work`, logs the unit event and `task_summary`, and fails if the unit
+/// failed.
+///
+/// The unit event is `unit_written`, `unit_skipped`, or `unit_failed`. A unit that runs past
+/// [`UNIT_SLOW_AFTER`] logs `unit_slow` while it runs. `task_summary` holds the count of
+/// `rejected_filings` that the hook of `work` counted. Each event holds `all_units`, so a log shows
+/// a worker step whose `ARKAD_UNITS` differs from the plan step.
+async fn run_work<W>(
     roots: &Roots,
     job: TransformJob,
     all_units: bool,
     task: &WorkTask,
     execution_id: Uuid,
     work: &W,
-) -> ExitCode {
+    rejected_filings: &AtomicU64,
+) -> ExitCode
+where
+    W: UnitWork,
+    W::Error: UnitFailure,
+{
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let control = WriteOnceFilesystemRepository::new(&roots.control);
     let spec = TaskSpec {
@@ -280,31 +327,72 @@ async fn run_work<W: UnitWork>(
         "execution_id": execution_id.to_string(),
         "all_units": all_units,
     });
-    match run_task(&leases, &control, work, &spec).await {
-        Ok(outcome) => {
-            let message = match outcome {
-                TaskOutcome::Finished(UnitOutcome::Written) => "The task wrote its unit",
-                TaskOutcome::Finished(UnitOutcome::Skipped) => {
-                    "The task skipped its unit, whose inputs did not change"
-                }
-                TaskOutcome::AlreadyRecorded => "An earlier attempt recorded the unit",
-            };
-            tracing::info!(
-                event = "transform_task_finished",
-                message = %message,
-                context = %context,
-            );
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            tracing::error!(
-                event = "transform_task_failed",
-                message = %error,
-                context = %context,
-            );
-            ExitCode::FAILURE
-        }
+    let log_slow = |unit_key: &str| {
+        let mut slow_context = context.clone();
+        slow_context["unit_key"] = json!(unit_key);
+        slow_context["seconds"] = json!(UNIT_SLOW_AFTER.as_secs());
+        tracing::warn!(
+            event = "unit_slow",
+            message = "The unit runs past its target time",
+            context = %slow_context,
+        );
+    };
+    let timed = TimedWork {
+        work,
+        slow_after: UNIT_SLOW_AFTER,
+        on_slow: &log_slow,
+        time: Mutex::new(None),
+    };
+    let result = run_task(&leases, &control, &timed, &spec).await;
+    let time = timed
+        .time
+        .into_inner()
+        .expect("Given no panic while the lock is held, the lock should never poison");
+    let unit = merge(context.clone(), unit_context(&result, time.as_ref()));
+    match &result {
+        Ok(TaskOutcome::Finished {
+            outcome: UnitOutcome::Written { .. },
+            ..
+        }) => tracing::info!(
+            event = "unit_written",
+            message = "The task wrote its unit",
+            context = %unit,
+        ),
+        Ok(TaskOutcome::Finished { .. }) => tracing::info!(
+            event = "unit_skipped",
+            message = "The task skipped its unit, whose inputs and transform version did not change",
+            context = %unit,
+        ),
+        Ok(TaskOutcome::AlreadyRecorded { .. }) => tracing::info!(
+            event = "unit_skipped",
+            message = "An earlier attempt recorded the unit",
+            context = %unit,
+        ),
+        Err(error) => tracing::error!(
+            event = "unit_failed",
+            message = %error,
+            context = %unit,
+        ),
     }
+    let rejected_filings = rejected_filings.load(Ordering::Relaxed);
+    tracing::info!(
+        event = "task_summary",
+        message = "The task ended",
+        context = %summary_context(context, &result, rejected_filings, time.as_ref()),
+    );
+    if result.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Adds every key of the object `extra` to the object `context`.
+fn merge(mut context: Value, extra: Value) -> Value {
+    if let (Some(context), Value::Object(extra)) = (context.as_object_mut(), extra) {
+        context.extend(extra);
+    }
+    context
 }
 
 /// Returns a reader of the raw documents of the source `S` under `root`.
@@ -314,6 +402,15 @@ fn raw_reader<S: RawSource>(root: &Path) -> FilesystemRepository<Read, RawDocume
         .document_type::<RawDocument<S>>()
         .root(root)
         .build()
+}
+
+/// Returns the context of a `filing_rejected` event: the unit key, the filing, and the error text.
+fn rejection_context(unit_key: &str, filing: &str, error: &dyn Display) -> Value {
+    json!({
+        "unit_key": unit_key,
+        "filing": filing,
+        "error": error.to_string(),
+    })
 }
 
 /// Adds the plan ID, the lease generation, and the number of units of a written plan to the
@@ -428,6 +525,21 @@ mod tests {
         });
 
         let result = run_of(&variables).err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_unit_the_filing_and_the_error_for_a_rejected_filing() {
+        let error = "[InvalidXml] The instance is not XML";
+
+        let expected_result = json!({
+            "unit_key": "2026-10-29",
+            "filing": "0001628280-26-068300",
+            "error": "[InvalidXml] The instance is not XML",
+        });
+
+        let result = rejection_context("2026-10-29", "0001628280-26-068300", &error);
 
         assert_eq!(result, expected_result);
     }

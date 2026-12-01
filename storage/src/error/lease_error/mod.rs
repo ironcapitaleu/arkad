@@ -1,17 +1,18 @@
 //! # Lease Error
 //!
 //! Provides [`LeaseError`], the error raised when a [`LeaseRepository`](crate::LeaseRepository)
-//! cannot take or read a lease.
+//! cannot take or read a lease, or a
+//! [`LeaseDeletion`](crate::LeaseDeletion) cannot delete one.
 
 use thiserror::Error;
 
 use super::ErrorKind;
 use super::backend_error::BackendError;
-use crate::shared::{JobKind, Lease};
+use crate::shared::{JobKind, Lease, LeaseGeneration};
 
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, PartialOrd, Hash, Eq, Ord)]
-/// Error occurring while taking or reading a lease.
+/// Error occurring while taking, reading, or deleting a lease.
 pub enum LeaseError {
     /// A plan holds the lease of the job kind, and the lease has not expired.
     #[error(
@@ -24,6 +25,17 @@ pub enum LeaseError {
         kind: JobKind,
         /// The lease that holds it.
         lease: Lease,
+    },
+
+    /// A lease of another generation holds the job kind, so the caller holds no lease to delete.
+    #[error(
+        "[StaleLeaseGeneration] Lease of job kind '{kind}' does not have the generation '{generation}'"
+    )]
+    StaleLeaseGeneration {
+        /// The job kind of the lease.
+        kind: JobKind,
+        /// The generation of the caller.
+        generation: LeaseGeneration,
     },
 
     /// The lease operation failed at the storage backend.
@@ -51,7 +63,9 @@ impl TryFrom<LeaseError> for BackendError {
     fn try_from(value: LeaseError) -> Result<Self, Self::Error> {
         match value {
             LeaseError::Backend(backend) => Ok(backend),
-            LeaseError::LeaseHeld { .. } => Err(ErrorKind::DowncastNotPossible),
+            LeaseError::LeaseHeld { .. } | LeaseError::StaleLeaseGeneration { .. } => {
+                Err(ErrorKind::DowncastNotPossible)
+            }
         }
     }
 }
@@ -101,6 +115,22 @@ mod tests {
         };
 
         let expected_result = "[LeaseHeld] Lease of job kind 'transform-notes' is held by plan 'plan-a' until '2026-11-22T10:00:00.5Z'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_job_kind_and_the_generation_when_the_generation_is_stale() {
+        let error = LeaseError::StaleLeaseGeneration {
+            kind: JobKind::new("series")
+                .expect("Given a valid hardcoded job kind, the creation should always succeed"),
+            generation: LeaseGeneration(3),
+        };
+
+        let expected_result =
+            "[StaleLeaseGeneration] Lease of job kind 'series' does not have the generation '3'";
 
         let result = error.to_string();
 
