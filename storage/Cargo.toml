@@ -12,7 +12,7 @@ readme = "../README.md"
 [dependencies]
 async-trait = "0.1.88"
 # `Crc32c` prints the checksum of a stored object in base64.
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1.11.1"
 crc32c = "0.6"
 futures-core = "0.3.34"
