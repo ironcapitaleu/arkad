@@ -9,6 +9,7 @@ use std::hash::{Hash, Hasher};
 use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::filing::EntityId;
 
+use crate::datasets::implementations::UnitInput;
 use crate::datasets::{FindingRow, StandardizedFactRow};
 use crate::error::State as StateError;
 use crate::shared::series_task::SeriesTask;
@@ -24,6 +25,8 @@ pub struct SeriesRows {
     /// The rows of each entity of the task, sorted by entity. An entity with no changed row has
     /// no rows.
     pub entities: Vec<EntityRows>,
+    /// The path and the SHA-256 of each part that the task read, for the `inputs` of its units.
+    pub inputs: Vec<UnitInput>,
 }
 
 /// The rows of one entity that a series task writes, each with `change` and `computed_at`.

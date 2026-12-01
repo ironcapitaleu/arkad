@@ -150,6 +150,7 @@ where
         self.output = Some(SeriesRows {
             task: self.input.task.clone(),
             entities: compared,
+            inputs: self.input.inputs.clone(),
         });
         Ok(())
     }
@@ -346,6 +347,7 @@ mod tests {
         let input = StandardizedSeries {
             task,
             entities: vec![entity],
+            inputs: Vec::new(),
         };
         let mut state = CompareWithCurrent::new(input, context);
         state.compute_output_data_async().await?;
