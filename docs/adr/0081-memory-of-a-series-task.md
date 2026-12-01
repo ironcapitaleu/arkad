@@ -36,15 +36,15 @@ candidate rows in 56 quarterly Notes units: 11,900 entities, 783,552 candidate r
 | **A (chosen): 4 GiB per task** | 2,304 MiB, 56% of the limit | None | 14 s with the write |
 | B: a read that holds fewer candidates at once | Not measured. The read alone peaks at 1,874 MiB | New read in `ReadSeriesInputs` and `StandardizeSeries` | Not measured |
 | C: fewer workers per task | Not measured. The read alone peaks at 1,874 MiB, so 2 GiB leaves 174 MiB for the rest | One constant | Longer |
-| E: more tasks per run, with more entity buckets | Not measured. A task holds the rows of fewer entities | A new bucket count in silver, and a new write of `candidates` | Not measured |
 | D: 2 GiB as before | 2,304 MiB, 113% of the limit | None | The task runs out of memory |
+| E: more tasks per run, with more entity buckets | Not measured. A task holds the rows of fewer entities | A new bucket count in silver, and a new write of `candidates` | Not measured |
 
 - A fits the measured peak with room for real data, whose rows are larger than the synthetic
   ones, and for the musl allocator, which is not measured.
 - B needs new code and a new measurement before production.
 - C cannot fit: the read alone takes 1,874 MiB of the 2 GiB.
-- E changes the layout of silver, and nobody has measured it.
 - D fails.
+- E changes the layout of silver, and nobody has measured it.
 
 ## Consequences
 
