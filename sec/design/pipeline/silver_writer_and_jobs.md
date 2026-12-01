@@ -464,11 +464,12 @@ the code:
 - `LeaseRepository::acquire(kind, plan_id, expires_at)` creates `leases/<kind>` in the control bucket
   if absent. It replaces the object if its expiry passed. Otherwise it returns `LeaseHeld` with
   the plan that holds it.
-- The plan step computes `expires_at`: the time of `acquire`, plus `ceil(units / parallel tasks)`
-  times the task timeout times the attempts per task, plus 20 minutes. The 20 minutes cover the
-  rest of the plan step, at most 10 minutes, and the start of the worker step. The series plan
-  step starts the lease at its clock read, before it reads the entities of the `candidates` units,
-  so for a series run the 10 minutes also cover those reads. For 80 Notes files,
+- The plan step computes `expires_at`: the time of the clock read that gives the plan ID, plus
+  `ceil(units / parallel tasks)` times the task timeout times the attempts per task, plus 20
+  minutes ([ADR 0032](../../../docs/adr/0032-one-writer-per-silver-unit-key.md), Amendment 2). The
+  20 minutes cover the rest of the plan step, at most 10 minutes, and the start of the worker step.
+  The series plan step reads the clock before it reads the entities of the `candidates` units, so
+  for a series run the 10 minutes also cover those reads. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
