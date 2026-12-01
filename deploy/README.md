@@ -11,11 +11,12 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `silver-daily` | A schedule, after `daily_filings` | `leased-job` for `transform-daily` |
-| `silver-backfill` | A person | `leased-job` for `transform-notes` |
+| `silver-daily` | A schedule, after `daily_filings` | `leased-job` for `transform-daily`, then for `series` |
+| `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
 
-[ADR 0034](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md) sets the chain, and
+A failed transform does not stop the series step. The path workflow then fails after the series
+step. [ADR 0034](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md) sets the chain, and
 [ADR 0085](../docs/adr/0085-one-workflow-runs-each-leased-job.md) sets `leased-job`.
 
 ### A Run of `leased-job`
@@ -23,8 +24,8 @@ workflow.
 1. It reads the Cloud Run job `<kind>-work`. If its parallel tasks, its attempts, or the memory of
    its container differ from the terms in the table below, the workflow fails. The plan step
    computes the expiry of the lease from the parallel tasks, the task timeout, and the attempts.
-2. It runs one task of `<kind>-plan`, with `ARKAD_JOB_STEP=plan` and the variables of the caller,
-   and a timeout of 10 minutes.
+2. It runs one task of `<kind>-plan`, with `ARKAD_JOB_STEP=plan`, the variables of both steps, and
+   the variables of the plan step. The task timeout is 10 minutes.
 3. It reads the object `leases/<kind>` of the control bucket and its GCS generation. It lists the
    plans of the job kind from the plan of the lease, and takes the plan with the highest name as
    the latest plan. The plan step writes the plan before it ends, so the latest plan is the plan
@@ -33,8 +34,11 @@ workflow.
    latest plan, or if it expires before one task timeout plus 1 minute from now
    ([ADR 0070, Amendment 3](../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
    It logs `worker_step_skipped` with the reason.
-5. It reads the plan, and runs `<kind>-work` with one task per unit, `ARKAD_JOB_STEP=work`,
-   `ARKAD_PLAN`, the variables of the caller, and the task timeout of the lease terms.
+5. It reads the task count of the plan, and runs `<kind>-work` with that many tasks,
+   `ARKAD_JOB_STEP=work`, `ARKAD_PLAN`, the variables of both steps, and the task timeout of the
+   lease terms. A transform plan has one task per entry of `units`. A series plan names its count
+   in `run_tasks`. The workflow reads `run_tasks` from the first KiB of the plan, because the
+   entities of a base plan can pass the 512 KB that a workflow holds in its variables.
 6. It deletes `leases/<kind>` with the generation of step 3, also after a failed read of the plan
    or a failed worker step. A lease that no longer exists counts as deleted. Then it fails if the
    read or the worker step failed.
@@ -44,10 +48,14 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 
 ### Job Kinds
 
-| Job kind | Variables of both steps | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
-| -------- | ----------------------- | -------------- | ------------ | -------- | ----------------------- |
-| `transform-daily` | `ARKAD_JOB_KIND=transform-daily`, and `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all` | 4 | 1 hour | 2 | 1 GiB |
-| `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | 10 | 1 hour | 2 | 2 GiB |
+| Job kind | Variables of both steps | Variables of the plan step | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
+| -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily`, and `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all` | None | 4 | 1 hour | 2 | 1 GiB |
+| `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 10 | 1 hour | 2 | 2 GiB |
+| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 16 | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
+
+Both path workflows take the argument `series_mode`. Any value other than `base` fails the
+workflow before its first step.
 
 The terms come from "Jobs and Steps" and "Time per Task" in
 [`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Two unit tests
@@ -99,6 +107,10 @@ start `leased-job`, and `roles/logging.logWriter`.
 
 ```bash
 gcloud workflows run silver-daily --location="$REGION" --data='{"units":"all"}'
+```
+
+```bash
+gcloud workflows run silver-backfill --location="$REGION" --data='{"series_mode":"base"}'
 ```
 
 ```bash

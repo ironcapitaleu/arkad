@@ -244,4 +244,53 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    /// Returns the lines of a workflow without their indentation.
+    fn unindented(workflow: &str) -> String {
+        workflow
+            .lines()
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Returns the lease terms of the series job as the lines a path workflow passes to
+    /// `leased-job`.
+    fn workflow_terms() -> String {
+        let terms = lease_terms();
+        format!(
+            "parallel_tasks: {}\ntask_timeout_seconds: {}\nattempts: {}\n",
+            terms.parallel_tasks,
+            terms.task_timeout.as_secs(),
+            terms.attempts_per_task,
+        )
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_series_job_in_silver_daily() {
+        let workflow = unindented(include_str!(
+            "../../../../deploy/workflows/silver-daily.yaml"
+        ));
+        let terms = workflow_terms();
+
+        let expected_result = true;
+
+        let result = workflow.contains(&terms);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_series_job_in_silver_backfill() {
+        let workflow = unindented(include_str!(
+            "../../../../deploy/workflows/silver-backfill.yaml"
+        ));
+        let terms = workflow_terms();
+
+        let expected_result = true;
+
+        let result = workflow.contains(&terms);
+
+        assert_eq!(result, expected_result);
+    }
 }
