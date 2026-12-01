@@ -14,7 +14,8 @@ use crate::jobs::plan::{PlanError, PlanId};
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SeriesPlanStepError {
-    /// The step failed to read the `unit_manifests` rows, or the entities of a unit.
+    /// The step failed to read the `unit_manifests` rows, or the entities of a unit, before it
+    /// took the lease.
     ///
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
