@@ -24,7 +24,7 @@ use crate::datasets::series_plan::{
 };
 use crate::datasets::{
     ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
-    UnitManifestRow, current_units, read_entities, series_units,
+    UnitManifestRow, UnitReadError, current_units, read_entities, series_units,
 };
 use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -32,7 +32,7 @@ use crate::shared::transform_version::TRANSFORM_VERSION;
 
 pub mod plan_step_error;
 
-pub use plan_step_error::{FailedAfterLease, SeriesPlanStepError};
+pub use plan_step_error::{AfterLeaseError, FailedAfterLease, SeriesPlanStepError};
 
 /// A plan that [`plan_series`] wrote, and the lease it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,8 +86,7 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///   The step then writes no plan, and the error holds the generation of the lease.
 /// - [`SeriesPlanStepError::FailedAfterLease`] if the step fails to read the `unit_manifests` rows,
 ///   to list the plans, or to write the new plan, after it takes the lease. The error holds the
-///   generation of the lease and the [`SeriesPlanStepError::FailedUnitRead`] or
-///   [`SeriesPlanStepError::FailedPlanStorage`] of the failure.
+///   generation of the lease and the [`AfterLeaseError`] of the failure.
 ///
 /// After `acquire`, every error leaves the lease held until it expires or the caller deletes it.
 /// [`SeriesPlanStepError::lease_generation`] returns the generation of the lease from each of these
@@ -112,7 +111,9 @@ where
     let computed_at = plan_id.planned_at();
     let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
     let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
-    let counted = counted_series_units(data).await?;
+    let counted = counted_series_units(data)
+        .await
+        .map_err(SeriesPlanStepError::FailedUnitRead)?;
     let then_inputs = then_candidates(control, kind, &counted).await?;
 
     let mut read = EntitiesByFiles::new();
@@ -142,31 +143,29 @@ where
         .acquire(kind, &plan_id.to_string(), expires_at)
         .await
         .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
+    // `None` means that the reads before the lease are stale.
     let under_lease = async {
         // Another run can plan, run, and free the lease between the reads and the acquire.
         let later_plan = latest_plan_id(control, kind)
             .await
-            .map_err(SeriesPlanStepError::FailedPlanStorage)?
+            .map_err(AfterLeaseError::FailedPlanStorage)?
             .is_some_and(|latest| latest >= plan_id);
-        if later_plan || counted_series_units(data).await? != counted {
-            return Err(SeriesPlanStepError::StaleSeriesPlan {
-                plan_id,
-                generation,
-            });
+        let counted_now = counted_series_units(data)
+            .await
+            .map_err(AfterLeaseError::FailedUnitRead)?;
+        if later_plan || counted_now != counted {
+            return Ok(None);
         }
 
-        let unit_keys = unit_keys(
-            mode,
-            &current_series_units(data).await?,
-            computed_at,
-            run_tasks,
-        );
+        let current = current_series_units(data)
+            .await
+            .map_err(AfterLeaseError::FailedUnitRead)?;
         let plan = SeriesPlan {
             plan_id,
             computed_at,
             mode,
             run_tasks,
-            unit_keys,
+            unit_keys: unit_keys(mode, &current, computed_at, run_tasks),
             transform_version: TRANSFORM_VERSION,
             inputs: candidates
                 .iter()
@@ -178,15 +177,18 @@ where
         };
         write_plan(control, kind, plan_id, &plan)
             .await
-            .map_err(SeriesPlanStepError::FailedPlanStorage)?;
-        Ok(plan)
+            .map_err(AfterLeaseError::FailedPlanStorage)?;
+        Ok(Some(plan))
     };
     match under_lease.await {
-        Ok(plan) => Ok(WrittenSeriesPlan { generation, plan }),
-        Err(error) if error.lease_generation().is_some() => Err(error),
+        Ok(Some(plan)) => Ok(WrittenSeriesPlan { generation, plan }),
+        Ok(None) => Err(SeriesPlanStepError::StaleSeriesPlan {
+            plan_id,
+            generation,
+        }),
         Err(error) => Err(SeriesPlanStepError::from(FailedAfterLease {
             generation,
-            error: Box::new(error),
+            error,
         })),
     }
 }
@@ -212,16 +214,14 @@ where
 
 /// Returns the units of the series runs that count, of `standardized_facts` and then of
 /// `findings`.
-async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, SeriesPlanStepError>
+async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, UnitReadError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
     let mut units = Vec::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let counted = series_units(data, dataset)
-            .await
-            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        let counted = series_units(data, dataset).await?;
         units.extend(counted);
     }
     Ok(units)
@@ -229,17 +229,14 @@ where
 
 /// Returns the current units of `standardized_facts` and `findings`, including those of runs that
 /// do not count.
-async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, SeriesPlanStepError>
+async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, UnitReadError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
     let mut units = CurrentUnits::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let current = current_units(data, dataset, None)
-            .await
-            .map_err(SeriesPlanStepError::FailedUnitRead)?;
-        units.extend(current);
+        units.extend(current_units(data, dataset, None).await?);
     }
     Ok(units)
 }
@@ -681,8 +678,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// A store that reads and lists through `inner` until `broken` is set, and then fails each
-    /// read and listing.
+    /// A store that reads, lists, and writes through `inner` until `broken` is set, and then fails
+    /// each read and listing.
     struct BreaksAtLease<'a> {
         inner: &'a WriteOnceFilesystemRepository,
         broken: &'a AtomicBool,
@@ -722,6 +719,15 @@ mod tests {
                 return Box::pin(stream::iter([Err(offline())]));
             }
             self.inner.list(filter)
+        }
+    }
+
+    #[async_trait]
+    impl WriteRepository for BreaksAtLease<'_> {
+        type Record = Blob;
+
+        async fn persist(&self, record: Blob) -> Result<(), WriteError> {
+            self.inner.persist(record).await
         }
     }
 
@@ -769,6 +775,30 @@ mod tests {
 
         let result =
             match plan_series(&stores.control, &data, &leases, &series(), terms(), false).await {
+                Err(SeriesPlanStepError::FailedAfterLease(failed)) => Some(failed.generation),
+                _ => None,
+            };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_lease_generation_when_the_plan_listing_fails_after_the_lease() {
+        let stores = stores();
+        let broken = AtomicBool::new(false);
+        let control = BreaksAtLease {
+            inner: &stores.control,
+            broken: &broken,
+        };
+        let leases = BreakOnAcquire {
+            leases: &stores.leases,
+            broken: &broken,
+        };
+
+        let expected_result = Some(LeaseGeneration(1));
+
+        let result =
+            match plan_series(&control, &stores.data, &leases, &series(), terms(), false).await {
                 Err(SeriesPlanStepError::FailedAfterLease(failed)) => Some(failed.generation),
                 _ => None,
             };

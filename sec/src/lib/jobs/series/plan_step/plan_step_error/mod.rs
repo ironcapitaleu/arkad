@@ -1,10 +1,7 @@
 //! # Plan Step Error
 //!
 //! Provides [`SeriesPlanStepError`], the error when the series plan step writes no plan, and
-//! [`FailedAfterLease`], an error of the step after it took the lease.
-
-use std::error::Error;
-use std::fmt;
+//! [`FailedAfterLease`] and [`AfterLeaseError`], an error of the step after it took the lease.
 
 use storage::{LeaseError, LeaseGeneration};
 use thiserror::Error;
@@ -86,26 +83,16 @@ impl SeriesPlanStepError {
 }
 
 /// An error of the series plan step after it took the lease, with the generation of the lease.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[error(
+    "[FailedAfterLease] Failed while the step held the lease of generation '{generation}', Caused by: {error}"
+)]
 pub struct FailedAfterLease {
     /// The generation of the lease, which the caller needs to delete the lease.
     pub generation: LeaseGeneration,
-    /// The error of the read or the write. It is boxed, because the type holds itself.
-    pub error: Box<SeriesPlanStepError>,
-}
-
-// Deviation: `Display` and `source()` are written by hand, because `#[error(transparent)]` of
-// `thiserror` takes one field, and this type holds the generation as well.
-impl fmt::Display for FailedAfterLease {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.error, f)
-    }
-}
-
-impl Error for FailedAfterLease {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.error.source()
-    }
+    /// The error of the read or the write.
+    #[source]
+    pub error: AfterLeaseError,
 }
 
 impl From<FailedAfterLease> for SeriesPlanStepError {
@@ -115,8 +102,27 @@ impl From<FailedAfterLease> for SeriesPlanStepError {
     }
 }
 
+/// The read or the write that failed after the series plan step took the lease.
+#[non_exhaustive]
+#[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AfterLeaseError {
+    /// The step failed to read the `unit_manifests` rows.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedUnitRead(UnitReadError),
+
+    /// The step failed to list the plans, or to write the new plan.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedPlanStorage(PlanError),
+}
+
 #[cfg(test)]
 mod tests {
+    use std::error::Error;
+
     use pretty_assertions::assert_eq;
     use storage::{BackendError, ReadError};
 
@@ -131,15 +137,15 @@ mod tests {
     fn after_lease() -> SeriesPlanStepError {
         SeriesPlanStepError::from(FailedAfterLease {
             generation: LeaseGeneration(7),
-            error: Box::new(SeriesPlanStepError::FailedUnitRead(failed_listing())),
+            error: AfterLeaseError::FailedUnitRead(failed_listing()),
         })
     }
 
     #[test]
-    fn should_print_the_inner_error_when_the_step_failed_after_the_lease() {
+    fn should_print_the_generation_and_the_inner_error_when_the_step_failed_after_the_lease() {
         let error = after_lease();
 
-        let expected_result = "[FailedManifestListing] Failed to list the unit manifests, Caused by: [UnreachableStorage] Storage backend is not reachable, Reason: 'bucket offline'";
+        let expected_result = "[FailedAfterLease] Failed while the step held the lease of generation '7', Caused by: [FailedManifestListing] Failed to list the unit manifests, Caused by: [UnreachableStorage] Storage backend is not reachable, Reason: 'bucket offline'";
 
         let result = error.to_string();
 
@@ -147,16 +153,14 @@ mod tests {
     }
 
     #[test]
-    fn should_expose_the_source_of_the_inner_error_when_the_step_failed_after_the_lease() {
+    fn should_expose_the_inner_error_as_source_when_the_step_failed_after_the_lease() {
         let error = after_lease();
 
-        let expected_result = Some(&ReadError::Backend(BackendError::unreachable_storage(
-            "bucket offline",
-        )));
+        let expected_result = Some(&AfterLeaseError::FailedUnitRead(failed_listing()));
 
         let result = error
             .source()
-            .and_then(|source| source.downcast_ref::<ReadError>());
+            .and_then(|source| source.downcast_ref::<AfterLeaseError>());
 
         assert_eq!(result, expected_result);
     }
