@@ -281,6 +281,12 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
   other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
+  `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
+  step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
+  Notes. It copies `accepted` from the Notes `filings` row to a kept instance filing and its
+  candidates. The caller passes only current units. `kept_units` returns the rank of the unit it
+  keeps per filing, so a reader of the `findings` of the same units keeps the `Conflict` rows of
+  that unit.
 
 ## Byte Form of `content_digest`
 
