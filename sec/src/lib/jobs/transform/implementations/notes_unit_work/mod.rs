@@ -153,15 +153,18 @@ where
             task_index: self.task_index,
             attempt: self.attempt,
         };
+        let outcome = UnitOutcome::written(&units);
         write_task_manifest(self.datasets, &task, units, Timestamp::now())
             .await
             .map_err(NotesUnitError::FailedUnitWrite)?;
-        Ok(UnitOutcome::Written)
+        Ok(outcome)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::filesystem::{
@@ -261,7 +264,14 @@ mod tests {
         let (stores, _) = stores().await;
         let unit = unit("2025q3");
 
-        let expected_result = Ok(UnitOutcome::Written);
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 613),
+                ("candidates".to_owned(), 88),
+                ("filings".to_owned(), 1),
+                ("findings".to_owned(), 0),
+            ]),
+        });
 
         let result = work(&stores).write_unit(&unit).await;
 

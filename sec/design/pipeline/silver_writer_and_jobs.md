@@ -865,6 +865,20 @@ and `filing_rejected` for each rejected filing.
 The summary of a run is the set of `task_summary` events with its `plan_id`. A task exits with an
 error if a unit failed. The workflow ends as failed if a step failed.
 
+In the `transform` binary, `run_work` logs these events. A task owns one unit, so `units_planned`
+is 1. `TimedWork` wraps the unit work: it logs `unit_slow` while the unit still runs, and records
+the time of the unit for `slowest_unit_seconds`. `UnitOutcome::Written` carries the rows per
+dataset, and `TaskOutcome` carries the unit key. The kind of a failed unit comes from
+`TaskError::failure_kind`:
+
+| Kind | Errors |
+| ---- | ------ |
+| `lease` | `LostLease` |
+| `transient` | A failed read of the lease, a store that fails to read or write a file, a closed channel, inputs of a day that changed between the two reads |
+| `bad_unit` | A missing plan, unit, or raw file, stored bytes with another size or SHA-256 than their metadata, a Notes file or day that fails a check, too many rejected filings, and every other error that fails the same way in each attempt, such as a part that fails to encode |
+
+A transient failure fails the unit at once. No layer retries a GCS request.
+
 ## Implementation Tickets
 
 Each ticket fits one PR under 400 reviewable lines (estimate). Proposed. The list gives the order.
@@ -903,9 +917,6 @@ jobs, and are not in this list.
   columns of every row. It decodes the other columns only for its own entities. The prototype found 99
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
-- **`MixedStarts`.** The contract lists it as a kind of `findings`. No function of `xbrl::core`
-  returns it. The series step writes the findings that its functions return, so silver holds no
-  `MixedStarts` row until `xbrl` has a function that returns one.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
 - **Time of a series task.** Not measured. Each task reads every `candidates` part whole, so a
   base run of 64 tasks reads all of `candidates` 64 times: about 75 to 150 GB (estimate: 58
