@@ -237,17 +237,17 @@ mod tests {
         let filings = vec![
             (
                 UnitPreference::MonthlyNotes,
-                vec![filing_row(Some(later_accepted_at()))],
+                vec![filing_row(Some(accepted_at()))],
             ),
             (
                 UnitPreference::QuarterlyNotes,
-                vec![filing_row(Some(accepted_at()))],
+                vec![filing_row(Some(later_accepted_at()))],
             ),
             (UnitPreference::Instance, vec![filing_row(None)]),
         ];
         let candidates = Vec::new();
 
-        let expected_result = vec![filing_row(Some(accepted_at())).filing];
+        let expected_result = vec![filing_row(Some(later_accepted_at())).filing];
 
         let result = current_filings_and_candidates(filings, candidates).0;
 
