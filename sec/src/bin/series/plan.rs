@@ -20,7 +20,7 @@ const PLAN_ATTEMPTS: u8 = 2;
 /// Error of a plan step that wrote no plan.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum PlanFailure {
-    /// `plan_series` fails. The step deleted the lease if it held one.
+    /// `plan_series` failed. If the step held the lease, it deleted the lease.
     ///
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
@@ -89,7 +89,11 @@ where
         tracing::warn!(
             event = "series_plan_stale",
             message = %error,
-            context = %serde_json::json!({ "attempt": attempt }),
+            context = %serde_json::json!({
+                "job_kind": kind.as_str(),
+                "asks_for_base": asks_for_base,
+                "attempt": attempt,
+            }),
         );
         attempt += 1;
     }
@@ -97,6 +101,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicU8, Ordering};
 
     use async_trait::async_trait;
@@ -109,15 +114,21 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::constants::SERIES_JOB_KIND;
     use crate::settings::lease_terms;
 
     /// A lease repository that stores a plan at the plan ID of the first `remaining`
-    /// acquires, as another plan step that read the clock in the same millisecond does.
+    /// acquires, as another plan step that read the clock in the same millisecond does. With
+    /// `breaks_plans`, each acquire puts a file where the folder of the plans goes, so the
+    /// listing of the plans after the lease fails.
     struct StaleAcquires {
         control: WriteOnceFilesystemRepository,
+        control_root: PathBuf,
         leases: FilesystemLeaseRepository,
         remaining: AtomicU8,
+        acquires: AtomicU8,
         delete_fails: bool,
+        breaks_plans: bool,
     }
 
     #[async_trait]
@@ -128,6 +139,12 @@ mod tests {
             plan_id: &str,
             expires_at: Timestamp,
         ) -> Result<LeaseGeneration, LeaseError> {
+            self.acquires.fetch_add(1, Ordering::SeqCst);
+            if self.breaks_plans {
+                std::fs::create_dir_all(self.control_root.join("plans"))
+                    .and_then(|()| std::fs::write(self.control_root.join("plans/series"), b""))
+                    .expect("Given a writable temp directory, the write should always succeed");
+            }
             if self.remaining.load(Ordering::SeqCst) > 0 {
                 self.remaining.fetch_sub(1, Ordering::SeqCst);
                 let same_id = PlanId::new(plan_id).expect(
@@ -175,7 +192,7 @@ mod tests {
         _data_root: TempDir,
     }
 
-    fn stores(remaining: u8, delete_fails: bool) -> Stores {
+    fn stores(remaining: u8, delete_fails: bool, breaks_plans: bool) -> Stores {
         let control_root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let data_root = TempDir::new()
@@ -184,9 +201,12 @@ mod tests {
             data: WriteOnceFilesystemRepository::new(data_root.path()),
             leases: StaleAcquires {
                 control: WriteOnceFilesystemRepository::new(control_root.path()),
+                control_root: control_root.path().to_path_buf(),
                 leases: FilesystemLeaseRepository::new(control_root.path()),
                 remaining: AtomicU8::new(remaining),
+                acquires: AtomicU8::new(0),
                 delete_fails,
+                breaks_plans,
             },
             _control_root: control_root,
             _data_root: data_root,
@@ -194,7 +214,7 @@ mod tests {
     }
 
     fn series() -> JobKind {
-        JobKind::new("series")
+        JobKind::new(SERIES_JOB_KIND)
             .expect("Given a valid hardcoded job kind, the creation should always succeed")
     }
 
@@ -226,7 +246,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_write_the_plan_under_a_new_lease_when_the_first_plan_is_stale() {
-        let stores = stores(1, false);
+        let stores = stores(1, false, false);
 
         let expected_result = Ok(LeaseGeneration(2));
 
@@ -237,7 +257,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_fail_when_the_second_plan_is_stale() {
-        let stores = stores(2, false);
+        let stores = stores(2, false, false);
 
         let expected_result = Some(LeaseGeneration(2));
 
@@ -248,7 +268,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_delete_the_lease_when_the_second_plan_is_stale() {
-        let stores = stores(2, false);
+        let stores = stores(2, false, false);
         plan(&stores)
             .await
             .expect_err("Given two stale acquires, the plan step should fail");
@@ -265,7 +285,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_return_failed_lease_deletion_when_the_delete_fails() {
-        let stores = stores(1, true);
+        let stores = stores(1, true, false);
 
         let expected_result = Some(LeaseGeneration(1));
 
@@ -275,6 +295,37 @@ mod tests {
             }) if matches!(*step, SeriesPlanStepError::StaleSeriesPlan { .. }) => Some(generation),
             _ => None,
         };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_delete_the_lease_when_the_step_fails_after_the_lease() {
+        let stores = stores(0, false, true);
+        plan(&stores)
+            .await
+            .expect_err("Given a broken plan folder, the plan step should fail");
+
+        let expected_result = None;
+
+        let result =
+            stores.leases.current(&series()).await.expect(
+                "Given a control store on disk, the read of the lease should always succeed",
+            );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_plan_once_when_the_step_fails_after_the_lease() {
+        let stores = stores(0, false, true);
+        plan(&stores)
+            .await
+            .expect_err("Given a broken plan folder, the plan step should fail");
+
+        let expected_result = 1;
+
+        let result = stores.leases.acquires.load(Ordering::SeqCst);
 
         assert_eq!(result, expected_result);
     }
