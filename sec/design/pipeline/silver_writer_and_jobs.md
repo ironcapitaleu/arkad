@@ -388,10 +388,12 @@ next by the `TryFrom` transitions:
   `incremental`. A retry skips a unit that an earlier attempt wrote with the
   same inputs, by rule 2 of a write.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
-  candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
-  270 MB, within the 2 GiB of a series task. The worker threads of `StandardizeSeries` borrow the
-  candidates, so a task holds them once. The `Conflict` rows and the current rows sit in the input
-  and in the output of the state, so a task holds them twice.
+  candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
+  task with 783,552 candidate rows peaks at 2,303 MiB: 1,870 MiB after the read, and the rest in
+  `StandardizeSeries`. That is more than the 2 GiB of a series task. The example `series_measure`
+  of `sec` measures it. The worker threads of `StandardizeSeries` borrow the candidates, so a task
+  holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
+  the state, so a task holds them twice.
 
 ## Series Runs and Deltas
 
@@ -906,10 +908,13 @@ jobs, and are not in this list.
   returns it. The series step writes the findings that its functions return, so silver holds no
   `MixedStarts` row until `xbrl` has a function that returns one.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Time of a series task.** Not measured. Each task reads every `candidates` part whole, so a
-  base run of 64 tasks reads all of `candidates` 64 times: about 75 to 150 GB (estimate: 58
-  million rows at 20 to 40 bytes each). The feature of the super-state measures one base task. If
-  its read takes more than a few minutes, a range read comes first.
+- **Memory of a series task.** A base task needs more than its 2 GiB (see
+  [The Super-State](#the-super-state)). The owner decides the fix: more memory per task, more
+  tasks per run, or a read that holds fewer candidates at once.
+- **Time of a series task.** On local disk, one base task takes 16 seconds, and its read 6.5
+  seconds. The read takes all 168 parts of the plan whole, 501 MB of synthetic data, to decode the
+  row groups of one of 64 buckets. At 20 to 40 bytes per row, a base run of 64 tasks reads 75 to
+  150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
 - **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
   fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
