@@ -77,8 +77,9 @@ impl<E: UnitFailure> TaskError<E> {
     ///
     /// The kind is [`FailureKind::Lease`] for a lost lease, and [`FailureKind::Transient`] for a
     /// failed read of the lease or a store that fails to read, list, or write a plan or a done
-    /// object. It is [`FailureKind::BadUnit`] for a missing plan or unit and every other plan
-    /// error, which fails the same way in each attempt, and the kind of the work error otherwise.
+    /// object. It is [`FailureKind::BadUnit`] for a missing plan or unit and for every other plan
+    /// error, which fails the same way in each attempt. A failed unit work gives the kind of its
+    /// error.
     pub fn failure_kind(&self) -> FailureKind {
         match self {
             Self::LostLease { .. } => FailureKind::Lease,
@@ -143,6 +144,7 @@ mod tests {
     use storage::{BackendError, ReadError};
 
     use super::*;
+    use crate::jobs::plan::done_key;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
@@ -258,6 +260,25 @@ mod tests {
             TaskError::FailedPlanStorage(PlanError::InvalidPlanJson {
                 key: "transform-notes/plans/2026-11-29T111500.250Z.json".to_owned(),
                 reason: "EOF while parsing".to_owned(),
+            });
+
+        let expected_result = FailureKind::BadUnit;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_unit_key_names_no_done_object() {
+        let kind = JobKind::new("transform-notes")
+            .expect("Given a hardcoded valid job kind, the creation should always succeed");
+        let source = done_key(&kind, plan_id(), "..")
+            .expect_err("Given the unit key '..', the done key should always be invalid");
+        let error: TaskError<TransientWork> =
+            TaskError::FailedPlanStorage(PlanError::InvalidUnitKey {
+                unit_key: "..".to_owned(),
+                source,
             });
 
         let expected_result = FailureKind::BadUnit;
