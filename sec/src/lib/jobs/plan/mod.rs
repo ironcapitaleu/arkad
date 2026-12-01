@@ -253,10 +253,10 @@ pub struct LeaseTerms {
 }
 
 impl LeaseTerms {
-    /// Returns the expiry of a lease taken at `acquired_at` for a plan of `units` units, one task
-    /// per unit.
+    /// Returns the expiry of a lease that starts at `starts_at`, the clock read that gives the plan
+    /// ID, for a plan of `units` units, one task per unit.
     ///
-    /// The expiry is `acquired_at`, plus `ceil(units / parallel tasks)` times the task timeout
+    /// The expiry is `starts_at`, plus `ceil(units / parallel tasks)` times the task timeout
     /// times the attempts per task, plus [`LEASE_MARGIN`].
     ///
     /// # Errors
@@ -287,7 +287,7 @@ impl LeaseTerms {
     ///
     /// assert_eq!(result, expected_result);
     /// ```
-    pub fn expires_at(&self, acquired_at: Timestamp, units: usize) -> Result<Timestamp, PlanError> {
+    pub fn expires_at(&self, starts_at: Timestamp, units: usize) -> Result<Timestamp, PlanError> {
         if !self.task_timeout.is_positive() {
             return Err(PlanError::InvalidTaskTimeout {
                 timeout: self.task_timeout.to_string(),
@@ -300,7 +300,7 @@ impl LeaseTerms {
             .and_then(|(waves, attempts)| waves.checked_mul(attempts))
             .and_then(|task_runs| self.task_timeout.checked_mul(task_runs))
             .and_then(|duration| duration.checked_add(LEASE_MARGIN))
-            .and_then(|duration| acquired_at.checked_add(duration).ok())
+            .and_then(|duration| starts_at.checked_add(duration).ok())
             .ok_or(PlanError::InvalidLeaseExpiry { units })
     }
 }
@@ -642,35 +642,35 @@ mod tests {
 
     #[test]
     fn should_cover_only_the_margin_when_the_plan_has_no_unit() {
-        let acquired_at = Timestamp::UNIX_EPOCH;
+        let starts_at = Timestamp::UNIX_EPOCH;
 
         let expected_result = Ok(Timestamp::UNIX_EPOCH + SignedDuration::from_mins(20));
 
-        let result = sample_terms().expires_at(acquired_at, 0);
+        let result = sample_terms().expires_at(starts_at, 0);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_count_a_whole_wave_when_the_units_do_not_fill_the_last_wave() {
-        let acquired_at = jiff::tz::TimeZone::UTC
+        let starts_at = jiff::tz::TimeZone::UTC
             .to_timestamp(date(2026, 11, 29).at(0, 0, 0, 0))
             .expect("Given a hardcoded date in range, the time should always build");
 
-        let expected_result = Ok(acquired_at + SignedDuration::from_mins(4 * 60 + 20));
+        let expected_result = Ok(starts_at + SignedDuration::from_mins(4 * 60 + 20));
 
-        let result = sample_terms().expires_at(acquired_at, 11);
+        let result = sample_terms().expires_at(starts_at, 11);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_return_invalid_lease_expiry_when_the_expiry_passes_the_last_timestamp() {
-        let acquired_at = Timestamp::MAX;
+        let starts_at = Timestamp::MAX;
 
         let expected_result = Err(PlanError::InvalidLeaseExpiry { units: 1 });
 
-        let result = sample_terms().expires_at(acquired_at, 1);
+        let result = sample_terms().expires_at(starts_at, 1);
 
         assert_eq!(result, expected_result);
     }
