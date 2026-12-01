@@ -750,22 +750,25 @@ flowchart LR
   the unit. It hashes each filing when it arrives.
 - **Bounded channels** of 2 × N filings cap the memory. The largest filing has 27,529 rows in
   `num.tsv` of `2025q3` (measured).
-- In the bucket split, the reader sends an end-of-pass message with the count of filings of the
-  pass. The writer flushes the part of the bucket when it received that many filings.
+- In the bucket split, the reader counts the filings of each pass. The writer checks the sum
+  after the last filing ([`transform_per_filing.md`](transform_per_filing.md), "The Split").
 
 `sec::jobs::transform::write_notes_filings` runs these threads for a Notes unit. The writer runs on
 the calling task and takes the rows through `TransformUnitWriter`. The counts of the reader reach
 the writer in this order:
 
-1. The reader thread reads `NotesMaps`, and returns the `StreamEnd` of `stream_filings` with the
-   count of `sub` rows. It sends no count on a channel.
+1. The reader thread reads `NotesMaps`, and runs `stream_filings`, or `bucket_filings` if the
+   writer has the split `buckets`. It returns the counts of the split with the count of `sub` rows
+   and of the filings it sent. It sends no count on a channel.
 2. Each filing worker ends when the channel from the reader closes, or when the writer is gone.
-   The channel to the writer closes when the last worker ends.
-3. The writer then joins the reader thread. On `StreamEnd::Finished`, it adds `as_is_facts` and
-   `filings` of the reader to `dropped_rows` of the two datasets. The rows of `num.tsv` and
-   `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`, give `source_rows`.
+   The channel to the writer closes when the last worker ends, and the reader thread ends.
+3. The writer then joins the reader thread. It checks that it took as many filings as the reader
+   sent. It adds `as_is_facts` and `filings` of the reader to `dropped_rows` of the two datasets.
+   The rows of `num.tsv` and `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`,
+   give `source_rows`.
 4. On `StreamEnd::Stopped`, the reader thread sends the restart message on the channel to the
-   writer, before it ends. Until the bucket split exists, the writer then fails the unit.
+   writer, and then runs `bucket_filings`. The writer restarts its units with the split `buckets`,
+   and drops each outcome of the stream that arrives after the restart message.
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an
 error, the writer stops at the first error it receives, drops its channel, and joins every thread

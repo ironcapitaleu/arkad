@@ -71,7 +71,8 @@ where
     /// Writes the four units of the Notes file of `unit`, and then the list file of the task.
     ///
     /// The unit has one input, the Notes file, with its key, SHA-256, requested URL, and time of
-    /// storage. Its ingestion mode is the one of the Notes file.
+    /// storage. Its ingestion mode is the one of the Notes file. The list file names the attempt of
+    /// the writer, with `-b` if the split switched to buckets.
     ///
     /// # Errors
     ///
@@ -144,6 +145,7 @@ where
         )
         .await
         .map_err(NotesUnitError::FailedPipeline)?;
+        let attempt = writer.attempt();
         let units = writer
             .finish(source_rows)
             .await
@@ -151,7 +153,7 @@ where
         let task = TaskLocation {
             execution_id: self.context.execution_id,
             task_index: self.task_index,
-            attempt: self.attempt,
+            attempt,
         };
         let outcome = UnitOutcome::written(&units);
         write_task_manifest(self.datasets, &task, units, Timestamp::now())
@@ -180,7 +182,9 @@ mod tests {
     use crate::implementations::filing_machine::RejectedFiling;
     use crate::shared::notes_archive::NotesArchiveError;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
-    use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
+    use crate::tests::fixtures::sample_notes_archive::{
+        NUM_HEADER, NotesZipBuilder, fixture_filing_members, sample_tsv,
+    };
     use crate::tests::fixtures::sample_raw_store::{
         SAMPLE_REQUESTED_URL, store_raw_file, store_raw_file_in_mode,
     };
@@ -451,6 +455,50 @@ mod tests {
             .path()
             .join(format!(
                 "unit_manifests/execution={EXECUTION_ID}/task=3-0.parquet"
+            ))
+            .exists();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_bucket_attempt_in_the_list_file_when_num_tsv_is_not_sorted() {
+        let (stores, _) = stores().await;
+        let mut members = fixture_filing_members();
+        let num = members
+            .iter_mut()
+            .find(|member| member.name == "num.tsv")
+            .expect("Given the fixture, it should always hold num.tsv");
+        let smaller_adsh = sample_tsv(
+            NUM_HEADER,
+            &[&[("adsh", "0000000000-26-000001"), ("tag", "Revenues")]],
+        );
+        let smaller_row = smaller_adsh
+            .lines()
+            .nth(1)
+            .expect("Given a sample with one row, the second line should always exist");
+        num.content
+            .extend_from_slice(format!("{smaller_row}\n").as_bytes());
+        let bytes = Bytes::from(NotesZipBuilder::with_members(members).build());
+        store_raw_file::<RawNotesArchive>(
+            stores.raw_root.path(),
+            notes_key(period("2025q2")),
+            &bytes,
+        )
+        .await;
+        work(&stores)
+            .write_unit(&unit("2025q2"))
+            .await
+            .expect("Given a Notes file out of order, the bucket split should write the unit");
+
+        let expected_result = true;
+
+        let result = stores
+            .dataset_root
+            .path()
+            .join(format!(
+                "unit_manifests/execution={}/task=0-0-b.parquet",
+                Uuid::nil()
             ))
             .exists();
 

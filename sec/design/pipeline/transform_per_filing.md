@@ -141,19 +141,28 @@ bucket split as the fallback.
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.
 - **Switch.** The reader thread that reads the first row out of order tells the join. The join
-  stops the stream and returns `StreamEnd::Stopped` with that row. The task runner then sends a
-  restart message to the writer. The writer drops what it holds and writes the bucket parts under
-  `<execution_id>-<attempt>-b`. The parts of the stream stay unread, as the contract says.
-  Rejected filings and dropped rows count again from zero.
+  stops the stream and returns `StreamEnd::Stopped` with that row. The reader thread of the task
+  then sends the restart message to the writer, and runs `bucket_filings`. The writer calls
+  `TransformUnitWriter::restart_with_buckets`: it drops what it holds, and writes the bucket parts
+  under `<execution_id>-<attempt>-b`. The list file of the task names the same attempt. The parts
+  of the stream stay unread, as the contract says. Rejected filings and dropped rows count again
+  from zero.
 - **The split of each filing.** Each message of the channel, a `SplitFiling`, carries the split
   of its filing, `stream` or `buckets`. The worker pairs each outcome with the split of its input, as
-  `WorkerOutcome`. Up to 2 × N stream filings can still sit in the channels and the
-  workers at the restart. The writer drops each outcome of `stream` that arrives after the restart
-  message, so no filing enters the bucket parts twice.
-- **Buckets.** K is the text size of `num.tsv` and `txt.tsv` from the ZIP index, divided by 256 MB
-  and rounded up. Each pass keeps the rows where `xxh3_64(adsh)` with seed 0, modulo K, equals the
-  pass number. It groups them by `adsh` and hands one filing at a time to the channel. It ends each
-  pass with the count of filings of the pass, as "Threads Inside a Transform Task" says.
+  `WorkerOutcome { split, outcome }`. Up to 2 × N stream filings can still sit in the channels and
+  the workers at the restart. Once the writer has the split `buckets`, it drops each outcome of
+  `stream`, so no filing enters the bucket parts twice. The hook of rejected filings can still
+  report a filing twice: once from the stream before the restart, and once from a pass.
+- **Buckets.** `bucket_count` gives K: the text size of `num.tsv` and `txt.tsv` from the ZIP index,
+  divided by 256 MB and rounded up. `bucket_of` gives the bucket of a filing: `xxh3_64(adsh)` with
+  seed 0, modulo K. Pass `p` reads both tables whole, on a thread each, and keeps the rows of
+  bucket `p`. It groups them by `adsh` and hands one filing at a time to the channel. It ends with
+  the count of filings of the pass, in `pass_filings` of `BucketEnd`.
+- **The count of filings.** After the last outcome, the task runner compares the filings that the
+  writer took, written and rejected, with the filings that the reader sent: each selected filing in
+  the stream, or the sum of `pass_filings`. If the two differ, the unit fails with
+  `UnexpectedFilingCount`. The writer writes a part per about 256 MB of rows, in both splits, so
+  a part can hold the filings of two passes.
 - **The filings of a pass.** A pass walks the selected `sub` rows of its bucket, so a filing with
   no `num` or `txt` row appears in exactly one pass. The count of a pass includes the filings that
   the machines reject, because each one still sends an outcome to the writer.
@@ -162,6 +171,9 @@ bucket split as the fallback.
   stays for a damaged file.
 - **A `sub` row with no `num` or `txt` row** still gives a filing. It writes a `filings` row and no
   fact.
+- **A rerun.** If the current unit of the key, in a dataset that does not skip, has
+  `split = buckets`, `TransformUnitWriter::start` starts with the bucket split. The reader then
+  skips the stream and runs `bucket_filings` at once.
 
 ### `NotesFilingInput`
 
@@ -492,7 +504,7 @@ Each ticket fits one PR under 400 reviewable lines (estimate). The list gives th
 2. FEATURE: the stream split of the Notes reader: the maps of `sub`, `dim`, and `tag`, the form
    selection, the merge of `num` and `txt` by `adsh`, `NotesFilingInput`, and the stop on the first
    row out of order.
-3. FEATURE: the bucket split of the Notes reader: K, the passes, the end-of-pass message, and the
+3. FEATURE: the bucket split of the Notes reader: K, the passes, the count of filings, and the
    restart message to the writer.
 4. FEATURE: the filing day reader and `InstanceFilingInput`.
 5. FEATURE: `ParseNotesFiling`, `ParseInstanceFiling`, `FilingContext`, and their errors.

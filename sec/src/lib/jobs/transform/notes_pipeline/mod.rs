@@ -16,18 +16,20 @@ use storage::implementations::repository::write_once::Blob;
 use storage::{ListRepository, ReadRepository, WriteRepository};
 use tokio::sync::mpsc::{self, Sender};
 
-use crate::datasets::implementations::TableRows;
+use crate::datasets::implementations::{NotesSplit, TableRows};
 use crate::datasets::{SourceRows, TransformUnitWriter};
 use crate::implementations::filing_machine::{FilingOutcome, RejectedFiling};
 use crate::jobs::transform::filing_workers::{
-    WriteFailure, WriterMessage, join_threads, spawn_workers, write_outcomes,
+    WriterMessage, join_threads, spawn_workers, write_outcomes,
 };
 use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_input::FilingInput;
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
 use crate::shared::notes_reader::{
-    NotesMaps, NotesReaderError, OutOfOrderRow, SplitFiling, StreamEnd, stream_filings,
+    NotesMaps, NotesReaderError, SplitFiling, StreamEnd, bucket_count, bucket_filings,
+    stream_filings,
 };
+use crate::shared::source_counts::SourceCounts;
 use crate::shared::source_document::SourceDocument;
 
 pub mod notes_pipeline_error;
@@ -38,24 +40,33 @@ pub use notes_pipeline_error::NotesPipelineError;
 ///
 /// The function runs these threads:
 ///
-/// 1. One reader thread reads the [`NotesMaps`] and runs [`stream_filings`], which reads `num.tsv` and `txt.tsv` on a thread
-///    each, and sends one [`SplitFiling`] per filing to a channel of 2 × `workers`.
+/// 1. One reader thread reads the [`NotesMaps`] and sends one [`SplitFiling`] per filing to a
+///    channel of 2 × `workers`. It runs [`stream_filings`], which reads `num.tsv` and `txt.tsv` on
+///    a thread each. If `writer` has the split [`NotesSplit::Buckets`], it runs [`bucket_filings`]
+///    instead.
 /// 2. `workers` filing workers each take one filing at a time, run
 ///    [`run_filing`](crate::implementations::filing_machine::run_filing) on it, and send the
-///    outcome to the writer, on a channel of 2 × `workers`.
+///    outcome with the split of the filing to the writer, on a channel of 2 × `workers`.
 /// 3. The writer, on the calling task, pushes the rows of each written filing to `writer`. It
 ///    counts each rejected filing in `writer`, and calls `on_rejected` with it.
 ///
-/// The reader thread returns the [`StreamEnd`]. Once the channel to the writer closes, the function
-/// joins the reader thread and adds the drop counts of [`StreamEnd::Finished`] to `writer`. If the
-/// reader stops at a row out of order, it sends the restart message on the channel to the writer.
+/// If the stream stops at a row out of order, the reader thread sends the restart message to the
+/// writer, and then runs [`bucket_filings`] with [`bucket_count()`] buckets. The writer then calls
+/// [`TransformUnitWriter::restart_with_buckets`], and drops each outcome of the stream that arrives
+/// after the restart message. `on_rejected` can receive a filing twice: once from the stream
+/// before the restart, and once from the bucket split.
+///
+/// Once the channel to the writer closes, the function joins the reader thread. It checks that
+/// `writer` took as many filings as the reader sent, and adds the drop counts of the reader to
+/// `writer`.
 ///
 /// # Errors
 ///
 /// Returns:
 /// - [`NotesPipelineError::FailedNotesRead`] if the reader fails to read the Notes file.
 /// - [`NotesPipelineError::FailedUnitWrite`] if `writer` does not take the rows of a filing.
-/// - [`NotesPipelineError::UnexpectedRowOrder`] if the reader stops at a row out of order.
+/// - [`NotesPipelineError::UnexpectedFilingCount`] if `writer` took another number of filings
+///   than the reader sent.
 ///
 /// If more than one error occurs, the function returns the first one the writer receives. After
 /// an error, `writer` holds part of the filings, so the caller must drop it and must not call
@@ -82,79 +93,112 @@ where
     let (filing_sender, filing_receiver) = sync_channel(capacity);
     let (writer_sender, mut writer_receiver) = mpsc::channel(capacity);
     let restart_sender = writer_sender.clone();
-    let reader =
-        thread::spawn(move || read_filings(&archive, &source, &filing_sender, &restart_sender));
+    let split = writer.split();
+    let reader = thread::spawn(move || {
+        read_filings(&archive, &source, split, &filing_sender, &restart_sender)
+    });
     let filing_workers = spawn_workers(
         filing_receiver,
         &writer_sender,
         context,
         workers,
-        |filing: SplitFiling| FilingInput::Notes(filing.input),
+        |filing: SplitFiling| (FilingInput::Notes(filing.input), Some(filing.split)),
     );
     drop(writer_sender);
-    let failure = write_outcomes(&mut writer_receiver, writer, |outcome| {
+    let written = write_outcomes(&mut writer_receiver, writer, |outcome| {
         if let FilingOutcome::Rejected(rejected) = outcome {
             on_rejected(rejected);
         }
     })
-    .await
-    .map(|failure| match failure {
-        WriteFailure::FailedUnitWrite(error) => NotesPipelineError::FailedUnitWrite(error),
-        WriteFailure::Restart(row) => unexpected_row_order(row),
-    });
+    .await;
     drop(writer_receiver);
     let end = join_threads(filing_workers, reader).await;
-    if let Some(error) = failure {
-        return Err(error);
+    written.map_err(NotesPipelineError::FailedUnitWrite)?;
+    let end = end.map_err(NotesPipelineError::FailedNotesRead)?;
+    let received = writer.selected_filings();
+    if received != end.sent_filings {
+        return Err(NotesPipelineError::UnexpectedFilingCount {
+            sent: end.sent_filings,
+            received,
+        });
     }
-    match end {
-        Ok((
+    writer.add_reader_drops(&end.as_is_facts, &end.filings);
+    Ok(SourceRows {
+        as_is_facts: vec![
+            table_rows(NotesTable::Num, end.num_rows),
+            table_rows(NotesTable::Txt, end.txt_rows),
+        ],
+        filings: vec![table_rows(NotesTable::Sub, end.sub_rows)],
+    })
+}
+
+/// The counts of the reader thread after its last filing.
+struct ReaderEnd {
+    /// The `num` and `txt` rows the reader dropped, for the `as_is_facts` dataset.
+    as_is_facts: SourceCounts,
+    /// The `sub` rows the reader dropped, for the `filings` dataset.
+    filings: SourceCounts,
+    /// Every row of `num.tsv`.
+    num_rows: u64,
+    /// Every row of `txt.tsv`.
+    txt_rows: u64,
+    /// Every row of `sub.tsv`.
+    sub_rows: u64,
+    /// The filings the split that finished sent to the filing workers.
+    sent_filings: u64,
+}
+
+/// Reads the maps of the Notes file and sends its filings to `filing_sender`: with the stream
+/// split, unless `split` is [`NotesSplit::Buckets`]. If the stream stops at a row out of order,
+/// sends the restart message to the writer, and runs the bucket split.
+///
+/// # Errors
+///
+/// Returns the [`NotesReaderError`] of [`NotesMaps::read`], of [`stream_filings`], or of
+/// [`bucket_filings`].
+fn read_filings(
+    archive: &NotesArchive,
+    source: &SourceDocument,
+    split: Option<NotesSplit>,
+    filing_sender: &SyncSender<SplitFiling>,
+    restart_sender: &Sender<WriterMessage>,
+) -> Result<ReaderEnd, NotesReaderError> {
+    let maps = NotesMaps::read(archive)?;
+    let selected = maps.selected().count() as u64;
+    let sub_rows = selected + maps.not_selected_sub_rows();
+    if split != Some(NotesSplit::Buckets) {
+        match stream_filings(archive, &maps, source, filing_sender)? {
             StreamEnd::Finished {
                 as_is_facts,
                 filings,
                 num_rows,
                 txt_rows,
-            },
-            sub_rows,
-        )) => {
-            writer.add_reader_drops(&as_is_facts, &filings);
-            Ok(SourceRows {
-                as_is_facts: vec![
-                    table_rows(NotesTable::Num, num_rows),
-                    table_rows(NotesTable::Txt, txt_rows),
-                ],
-                filings: vec![table_rows(NotesTable::Sub, sub_rows)],
-            })
+            } => {
+                return Ok(ReaderEnd {
+                    as_is_facts,
+                    filings,
+                    num_rows,
+                    txt_rows,
+                    sub_rows,
+                    sent_filings: selected,
+                });
+            }
+            StreamEnd::Stopped(_) => {
+                // A send fails only if the writer is gone. The first send of the bucket split
+                // then fails with a closed channel.
+                let _ = restart_sender.blocking_send(WriterMessage::Restart);
+            }
         }
-        Ok((StreamEnd::Stopped(row), _)) => Err(unexpected_row_order(row)),
-        Err(error) => Err(NotesPipelineError::FailedNotesRead(error)),
     }
-}
-
-/// Reads the maps of the Notes file and streams its filings to `filing_sender`. On a row out of
-/// order, sends the restart message to the writer.
-///
-/// # Returns
-///
-/// The [`StreamEnd`] and every row of `sub.tsv`.
-///
-/// # Errors
-///
-/// Returns the [`NotesReaderError`] of [`NotesMaps::read`] or of [`stream_filings`].
-fn read_filings(
-    archive: &NotesArchive,
-    source: &SourceDocument,
-    filing_sender: &SyncSender<SplitFiling>,
-    restart_sender: &Sender<WriterMessage>,
-) -> Result<(StreamEnd, u64), NotesReaderError> {
-    let maps = NotesMaps::read(archive)?;
-    let sub_rows = maps.selected().count() as u64 + maps.not_selected_sub_rows();
-    let end = stream_filings(archive, &maps, source, filing_sender)?;
-    if let StreamEnd::Stopped(row) = &end {
-        // A send fails only if the writer is gone, and then no one waits for the message.
-        let _ = restart_sender.blocking_send(WriterMessage::Restart(row.clone()));
-    }
-    Ok((end, sub_rows))
+    let end = bucket_filings(archive, &maps, source, bucket_count(archive), filing_sender)?;
+    Ok(ReaderEnd {
+        as_is_facts: end.as_is_facts,
+        filings: end.filings,
+        num_rows: end.num_rows,
+        txt_rows: end.txt_rows,
+        sub_rows,
+        sent_filings: end.pass_filings.iter().sum(),
+    })
 }
 
 /// Returns the `source_rows` entry of one table.
@@ -162,15 +206,6 @@ fn table_rows(table: NotesTable, rows: u64) -> TableRows {
     TableRows {
         table: table.member_name().to_owned(),
         rows,
-    }
-}
-
-/// Returns the error of a reader that stopped at a row out of order.
-fn unexpected_row_order(row: OutOfOrderRow) -> NotesPipelineError {
-    NotesPipelineError::UnexpectedRowOrder {
-        table: row.table,
-        adsh: row.adsh,
-        previous_adsh: row.previous_adsh,
     }
 }
 
@@ -185,13 +220,13 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::datasets::implementations::{DroppedRows, NotesSplit, UnitInput, UnitKind};
+    use crate::datasets::implementations::{DroppedRows, UnitInput, UnitKind};
     use crate::datasets::{
         SourceKind, TaskAttempt, TransformUnitStart, UnitSpec, UnitWriteError, WrittenUnit,
     };
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_notes_archive::{
-        NUM_HEADER, NotesZipBuilder, SUB_HEADER, SampleMember, fixture_filing_members, sample_tsv,
+        NotesZipBuilder, SUB_HEADER, SampleMember, fixture_filing_members, sample_tsv,
     };
     use crate::tests::fixtures::sample_source_document::notes_source;
 
@@ -311,7 +346,22 @@ mod tests {
     }
 
     /// The members of [`filings_of`], before the archive opens.
-    fn copies_of(mut members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
+    fn copies_of(members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
+        copies_in_order(members, count, false)
+    }
+
+    /// The members of [`filings_of`], with the copies of `num.tsv` in the reverse order of `adsh`.
+    fn unsorted_copies_of(members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
+        copies_in_order(members, count, true)
+    }
+
+    /// The members of [`filings_of`]. If `reverse_num` holds, the copies of `num.tsv` follow the
+    /// reverse order of `adsh`.
+    fn copies_in_order(
+        mut members: Vec<SampleMember>,
+        count: usize,
+        reverse_num: bool,
+    ) -> Vec<SampleMember> {
         for member in &mut members {
             if !["sub.tsv", "num.tsv", "txt.tsv"].contains(&member.name.as_str()) {
                 continue;
@@ -321,7 +371,12 @@ mod tests {
             let (header, rows) = table
                 .split_once('\n')
                 .expect("Given the fixture, each table should always have a header line");
-            let copies: String = (0..count)
+            let mut order: Vec<usize> = (0..count).collect();
+            if reverse_num && member.name == "num.tsv" {
+                order.reverse();
+            }
+            let copies: String = order
+                .into_iter()
                 .map(|copy| {
                     rows.replace(
                         "0001628280-26-068246",
@@ -332,6 +387,32 @@ mod tests {
             member.content = format!("{header}\n{copies}").into_bytes();
         }
         members
+    }
+
+    /// Runs [`read_filings`] on `archive` with `split`, and returns the split of each filing it
+    /// sent and the number of restart messages.
+    fn read_with(archive: &NotesArchive, split: Option<NotesSplit>) -> (Vec<NotesSplit>, usize) {
+        let (filing_sender, filing_receiver) = sync_channel(64);
+        let (restart_sender, mut restart_receiver) = mpsc::channel(1);
+        read_filings(
+            archive,
+            &notes_source(),
+            split,
+            &filing_sender,
+            &restart_sender,
+        )
+        .expect("Given a fixture with valid tables, the read should always succeed");
+        drop(filing_sender);
+        drop(restart_sender);
+        let splits = filing_receiver
+            .into_iter()
+            .map(|filing| filing.split)
+            .collect();
+        let mut restarts = 0;
+        while matches!(restart_receiver.try_recv(), Ok(WriterMessage::Restart)) {
+            restarts += 1;
+        }
+        (splits, restarts)
     }
 
     #[tokio::test]
@@ -420,25 +501,92 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_unexpected_row_order_when_num_tsv_is_not_sorted_by_adsh() {
-        let archive = fixture_with(
-            "num.tsv",
-            sample_tsv(
-                NUM_HEADER,
-                &[
-                    &[("adsh", "0001628280-26-068246"), ("tag", "Revenues")],
-                    &[("adsh", "0000000000-26-000001"), ("tag", "Revenues")],
-                ],
-            ),
+    async fn should_write_every_filing_with_the_bucket_split_when_num_tsv_is_not_sorted_by_adsh() {
+        let archive = open(unsorted_copies_of(fixture_filing_members(), 10));
+
+        let expected_result = vec![
+            (Some(NotesSplit::Buckets), 6130),
+            (Some(NotesSplit::Buckets), 10),
+            (Some(NotesSplit::Buckets), 880),
+            (Some(NotesSplit::Buckets), 0),
+        ];
+
+        let (_, units) = run(archive).await;
+        let result: Vec<(Option<NotesSplit>, u64)> = units
+            .into_iter()
+            .map(|unit| (unit.row.split, unit.row.row_count))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_content_of_the_sorted_copy_when_num_tsv_is_not_sorted_by_adsh() {
+        let unsorted = open(unsorted_copies_of(fixture_filing_members(), 10));
+        let (_, sorted_units) = run(filings_of(fixture_filing_members(), 10)).await;
+
+        // The property under test is the equality with the sorted copy, so the expected digests
+        // and counts come from the run of the sorted copy.
+        let expected_result: Vec<_> = sorted_units
+            .into_iter()
+            .map(|unit| {
+                (
+                    unit.row.content_digest,
+                    unit.row.source_rows,
+                    unit.row.dropped_rows,
+                )
+            })
+            .collect();
+
+        let (_, units) = run(unsorted).await;
+        let result: Vec<_> = units
+            .into_iter()
+            .map(|unit| {
+                (
+                    unit.row.content_digest,
+                    unit.row.source_rows,
+                    unit.row.dropped_rows,
+                )
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_send_one_restart_and_then_only_bucket_filings_when_num_tsv_is_not_sorted() {
+        let archive = open(unsorted_copies_of(fixture_filing_members(), 3));
+
+        let expected_result = (
+            vec![
+                NotesSplit::Buckets,
+                NotesSplit::Buckets,
+                NotesSplit::Buckets,
+            ],
+            1,
         );
 
-        let expected_result = Err(NotesPipelineError::UnexpectedRowOrder {
-            table: NotesTable::Num,
-            adsh: "0000000000-26-000001".to_owned(),
-            previous_adsh: "0001628280-26-068246".to_owned(),
-        });
+        // The `num` reader finds the row out of order before it sends its first group, so the
+        // stream sends no filing before the restart.
+        let result = read_with(&archive, Some(NotesSplit::Stream));
 
-        let (result, _) = run(archive).await;
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_start_with_the_bucket_split_when_the_writer_has_the_bucket_split() {
+        let archive = filings_of(fixture_filing_members(), 3);
+
+        let expected_result = (
+            vec![
+                NotesSplit::Buckets,
+                NotesSplit::Buckets,
+                NotesSplit::Buckets,
+            ],
+            0,
+        );
+
+        let result = read_with(&archive, Some(NotesSplit::Buckets));
 
         assert_eq!(result, expected_result);
     }

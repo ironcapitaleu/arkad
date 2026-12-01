@@ -6,7 +6,6 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::shared::notes_archive::NotesTable;
 use crate::shared::notes_reader::NotesReaderError;
 
 /// Error of a Notes unit whose filings did not all reach the writer.
@@ -25,18 +24,15 @@ pub enum NotesPipelineError {
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
 
-    /// A row of `num.tsv` or `txt.tsv` has a smaller `adsh` than the row before it, so the reader
-    /// sent the writer the restart message. The unit needs the bucket split.
+    /// The writer took another number of filings than the reader sent, written and rejected.
     #[error(
-        "[UnexpectedRowOrder] A row of '{table}' with adsh '{adsh}' follows adsh '{previous_adsh}'"
+        "[UnexpectedFilingCount] The reader sent {sent} filings, and the writer took {received}"
     )]
-    UnexpectedRowOrder {
-        /// The table of the row.
-        table: NotesTable,
-        /// The `adsh` of the row.
-        adsh: String,
-        /// The `adsh` of the row before it.
-        previous_adsh: String,
+    UnexpectedFilingCount {
+        /// The filings the reader sent.
+        sent: u64,
+        /// The filings the writer took.
+        received: u64,
     },
 }
 
