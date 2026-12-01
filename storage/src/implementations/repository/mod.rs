@@ -12,12 +12,14 @@
 //!   documents as files under a root directory.
 //! - `gcs`: The `GcsClient` of the GCS JSON API that the GCS backends share. Only the feature
 //!   `gcs` compiles it.
-//! - [`lease`]: The [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) storing each
-//!   lease as a file under a root directory, and the `GcsLeaseRepository` storing each lease as an
-//!   object of a GCS bucket, which only the feature `gcs` compiles.
-//! - [`write_once`]: The [`Blob`](write_once::Blob) and the
-//!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) storing
-//!   each blob once as a file under a root directory.
+//! - [`lease`]: Two lease stores.
+//!   [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) stores each lease as a file
+//!   under a root directory. `GcsLeaseRepository` stores each lease as an object of a GCS bucket.
+//!   Only the feature `gcs` compiles it.
+//! - [`write_once`]: The [`Blob`](write_once::Blob) and two write-once stores.
+//!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) stores each
+//!   blob once as a file under a root directory. `WriteOnceGcsRepository` stores each blob once as
+//!   an object of a GCS bucket. Only the feature `gcs` compiles it.
 
 pub mod filesystem;
 #[cfg(feature = "gcs")]
