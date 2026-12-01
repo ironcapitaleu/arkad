@@ -82,7 +82,7 @@ const DAILY_INDEX: &str = concat!(
 /// The `submissions` file of the filer.
 const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;
 
-/// The start time of every task. A fixed time fixes the `loaded_at` value in the expected rows.
+/// The start time of every task. A constant start time gives the expected rows a known `loaded_at`.
 const LOADED_AT: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// What silver holds after the first and after the second run.
