@@ -39,7 +39,8 @@ pub struct SeriesPlan {
     pub unit_keys: Vec<String>,
     /// The version of the binary that wrote the plan.
     pub transform_version: u32,
-    /// The current `candidates` and `filings` units, and the units of the current series rows.
+    /// The current `candidates`, `filings`, and `findings` units, and the units of the current
+    /// series rows.
     pub inputs: Vec<InputUnit>,
     /// The entities that the run computes.
     pub entities: Vec<PlannedEntity>,

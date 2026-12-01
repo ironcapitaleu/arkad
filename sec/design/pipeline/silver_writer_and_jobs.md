@@ -274,6 +274,9 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
   with the `schema_version` of the unit, so a unit of an older version reads into `R`.
+- `read_files::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does, for a unit
+  that a plan names by its files. `read_files_with_inputs` also returns the path and the SHA-256 of
+  each part, which a series unit lists in its `inputs`.
 - The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
   row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
   other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
@@ -353,7 +356,9 @@ The series step is a super-state per set of buckets, run once per task:
 | `WriteSeriesUnit` | The rows to write | The `unit_manifests` row of the unit |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
-  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads `filings` and the `Conflict` rows with a column projection, and keeps the
+  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
+  the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+  `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task.
 - `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
@@ -386,7 +391,7 @@ the inner error. An error before `acquire` holds no generation, because the step
 | `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
 | `unit_keys` | The unit key of each task, in task order: task `t` writes its units with the key at index `t`. See [Mode](#mode) for the keys ([ADR 0071](../../../docs/adr/0071-unit-keys-in-the-series-plan.md)) |
 | `transform_version` | The version of the binary |
-| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
+| `inputs` | The current `candidates`, `filings`, and `findings` units, and the units of the current series rows. The `findings` units hold the `Conflict` rows that the tasks copy. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
 | `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
 `sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
@@ -855,7 +860,8 @@ jobs, and are not in this list.
 
 - **Gap in the contract: the `Conflict` rows of an entity.** The series step copies the `Conflict`
   findings of each entity. `findings` sorts its filing rows by `filing_id`, with no entity bucket.
-  So each task of a base run reads every `Conflict` row of silver. The prototype found 99
+  So each task of a base run reads every `findings` part of silver, and decodes the entity
+  columns of every row. It decodes the other columns only for its own entities. The prototype found 99
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
 - **`MixedStarts`.** The contract lists it as a kind of `findings`. No function of `xbrl::core`

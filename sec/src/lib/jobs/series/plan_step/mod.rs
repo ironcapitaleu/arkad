@@ -53,8 +53,9 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///
 /// 1. It reads the system clock once. The time is the plan ID, the `computed_at` of the run, and
 ///    the start of the lease.
-/// 2. It reads the current `candidates` and `filings` units of both sources, and the units of the
-///    series runs that count.
+/// 2. It reads the current `candidates`, `filings`, and `findings` units of both sources, and the
+///    units of the series runs that count. The `findings` units hold the `Conflict` rows that the
+///    tasks copy.
 /// 3. "Then" is the `candidates` units in the `inputs` of the plan of the latest run that counts.
 ///    The plan ID of that plan is the `computed_at` of the run.
 /// 4. It reads the entities of each `candidates` unit of "now" and "then". A unit in both is read
@@ -111,6 +112,7 @@ where
     let computed_at = plan_id.planned_at();
     let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
     let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
+    let findings = current_of_both_sources(data, FindingRow::DATASET).await?;
     let counted = counted_series_units(data)
         .await
         .map_err(SeriesPlanStepError::FailedUnitRead)?;
@@ -170,6 +172,7 @@ where
             inputs: candidates
                 .iter()
                 .chain(&filings)
+                .chain(&findings)
                 .chain(&counted)
                 .map(InputUnit::from)
                 .collect(),
@@ -448,6 +451,33 @@ mod tests {
             .await
             .expect("Given a plan the step wrote, the read should always succeed")
             .map(|plan| (plan.mode, plan.run_tasks, plan.inputs, plan.entities));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_findings_units_after_the_filings_units_in_the_inputs() {
+        let stores = stores();
+        let findings = UnitManifestRow {
+            dataset: FindingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
+        let filings = UnitManifestRow {
+            dataset: FilingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
+        write_units(
+            &stores.data,
+            0,
+            0,
+            vec![findings.clone(), filings.clone()],
+            "2026-11-01T00:00:00Z",
+        )
+        .await;
+
+        let expected_result = vec![InputUnit::from(&filings), InputUnit::from(&findings)];
+
+        let result = planned(&stores).await.inputs;
 
         assert_eq!(result, expected_result);
     }
