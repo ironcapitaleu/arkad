@@ -10,10 +10,10 @@
 //!   that creates, finds, lists, and revokes API keys.
 //! - [`from_domain`]: The [`FromDomain`](from_domain::FromDomain) trait of a contract type that
 //!   converts from a domain type.
-//! - [`token_verifier`]: The [`TokenVerifier`](token_verifier::TokenVerifier) port that checks a
-//!   login token.
 //! - [`quota_store`]: The [`QuotaStore`](quota_store::QuotaStore) port that counts calls against
 //!   the daily and the per-minute limit.
+//! - [`token_verifier`]: The [`TokenVerifier`](token_verifier::TokenVerifier) port that checks a
+//!   login token.
 
 pub mod account_plan_repository;
 pub mod api_key_repository;

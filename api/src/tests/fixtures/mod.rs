@@ -15,10 +15,10 @@
 //! - [`fake_jwks_source`]: A fake
 //!   [`JwksSource`](crate::implementations::supabase_token_verifier::JwksSource) that serves the
 //!   key sets a test sets up.
-//! - [`fake_token_verifier`]: A fake [`TokenVerifier`](crate::traits::token_verifier::TokenVerifier)
-//!   that accepts the tokens a test sets up.
 //! - [`fake_quota_store`]: A fake [`QuotaStore`](crate::traits::quota_store::QuotaStore) that
 //!   counts in memory, and the clock that sets its time.
+//! - [`fake_token_verifier`]: A fake [`TokenVerifier`](crate::traits::token_verifier::TokenVerifier)
+//!   that accepts the tokens a test sets up.
 //! - [`sample_plan_limits`]: A valid value of `PLAN_LIMITS` with made-up numbers.
 //! - `test_signing_key`: A key pair that a test generates to sign login tokens. Only the unit tests
 //!   compile it, because it needs the dev-dependencies `aws-lc-rs` and `base64`.

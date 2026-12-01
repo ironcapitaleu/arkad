@@ -47,10 +47,6 @@ Facts on `main` at `9ae8add0`, from `grep -rlw <name> <crate> --include=*.rs`, r
 2. **The access domain lives in `api`.** The access types, records, and ports above move from
    `storage` to `api`, under `api::shared` and `api::traits`. They stay subtraits of the generic
    ports of `storage`. `api` depends on `storage`, and `storage` never depends on `api`.
-3. **The Postgres adapter of a port lives in the crate of the port.** It holds its own SQL. It
-   uses the generic Postgres client of `storage-postgres`, as `RawRepository` of `sec` uses the
-   generic `FilesystemRepository` of `storage`. `storage-postgres` holds no table and no SQL of a
-   single crate.
 
 This ADR supersedes ADR 0031, and it replaces the lead decision of 2026-10-25 for every port that
 one crate uses.
@@ -84,16 +80,19 @@ Read on 2026-12-01 on `main` at `9ae8add0`.
 
 ## Open Questions
 
-- ADR 0005, Decision 3, says that only a composition root names `storage-postgres`. The Postgres
-  adapters of Decision 3 above live in the library of `api`, so that library names
-  `storage-postgres`. STA-565 designs `storage-postgres` and decides whether ADR 0005 needs an
-  amendment.
+- Where the Postgres adapter of a port with one user lives. The plan of STA-653 puts it next to
+  its port, on a generic Postgres client of `storage-postgres`, as `RawRepository` of `sec` uses
+  the generic `FilesystemRepository` of `storage`. ADR 0005, Decision 3, says that only a
+  composition root names `storage-postgres`, so an adapter in the library of `api` conflicts with
+  it. STA-565 designs `storage-postgres`, decides this, and amends ADR 0005 if needed.
 
 ## Sources
 
 - `grep -rlw <name> sec xbrl api --include=*.rs` for each item of the table, on `main` at
   `9ae8add0`, run on 2026-12-01.
 - `sec/src/lib/shared/raw_repository/traits/raw_repository.rs` on `main` at `9ae8add0`.
+- Linear document "Access Control for `/v1`: Tokens, API Keys, and Quotas (Draft)", table
+  "Inputs", the row of the lead decision of 2026-10-25, read on 2026-11-15 as ADR 0031 records.
 - [ADR 0005](0005-storage-ports-crate.md), [ADR 0017](0017-resolver-ports-in-storage.md), and
   [ADR 0031](0031-account-id-in-storage.md).
 - ([STA-653](https://linear.app/state-machine/issue/STA-653), accessed 2026-12-01), "Description".

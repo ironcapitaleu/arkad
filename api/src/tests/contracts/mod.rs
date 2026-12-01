@@ -1,6 +1,6 @@
 //! # Contracts
 //!
-//! The checks that every implementor of a persistence trait passes, one module per trait.
+//! The checks that every implementor of a persistence port passes, one module per port.
 //!
 //! ## Modules
 //!
