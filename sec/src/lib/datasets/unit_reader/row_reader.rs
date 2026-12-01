@@ -1,8 +1,8 @@
 //! # Row Reader
 //!
 //! Provides [`read_rows()`], which reads the rows of one unit from the parts that its
-//! `unit_manifests` row names, and [`read_files()`], which reads them from the dataset, schema
-//! version, and parts of a unit.
+//! `unit_manifests` row names, and [`read_files()`] and [`read_files_with_inputs()`], which read them
+//! from the dataset, schema version, and parts of a unit.
 
 use bytes::Bytes;
 use parquet::arrow::arrow_reader::{
@@ -11,10 +11,10 @@ use parquet::arrow::arrow_reader::{
 use storage::ReadRepository;
 use storage::implementations::repository::filesystem::DocumentKey;
 use storage::implementations::repository::write_once::Blob;
-use storage::shared::Crc32c;
+use storage::shared::{Crc32c, Sha256Digest};
 
 use super::RowFilter;
-use crate::datasets::implementations::UnitFile;
+use crate::datasets::implementations::{UnitFile, UnitInput};
 use crate::datasets::{ArrowRow, UnitManifestRow, UnitReadError};
 
 /// Returns the rows of the unit that the filter keeps, as rows of type `R`.
@@ -121,6 +121,47 @@ where
     Ok(rows)
 }
 
+/// Returns the rows that the filter keeps of a unit of `dataset`, as [`read_files()`] does, with
+/// the input of each part for the `inputs` of a unit that the reader writes.
+///
+/// Each input names the path of the part and the SHA-256 of its bytes, and has no URL and no
+/// time of a raw document.
+///
+/// # Errors
+///
+/// Returns the errors of [`read_rows()`].
+pub async fn read_files_with_inputs<R, S>(
+    store: &S,
+    dataset: &str,
+    schema_version: u16,
+    files: &[UnitFile],
+    filter: &RowFilter,
+) -> Result<(Vec<R>, Vec<UnitInput>), UnitReadError>
+where
+    R: ArrowRow,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    if dataset != R::DATASET {
+        return Err(UnitReadError::UnexpectedDataset {
+            dataset: dataset.to_owned(),
+            expected: R::DATASET,
+        });
+    }
+    let mut rows = Vec::new();
+    let mut inputs = Vec::with_capacity(files.len());
+    for file in files {
+        let bytes = read_part(store, file).await?;
+        inputs.push(UnitInput {
+            key: file.path.clone(),
+            sha256: Sha256Digest::of(&bytes),
+            requested_url: None,
+            produced_at: None,
+        });
+        rows.extend(decode_part(&file.path, bytes, schema_version, filter)?);
+    }
+    Ok((rows, inputs))
+}
+
 /// Returns the bytes of one part, after a check of its size and CRC32C against its entry.
 ///
 /// # Errors
@@ -224,6 +265,45 @@ mod tests {
         filter: &RowFilter,
     ) -> Result<Vec<FakeRow>, UnitReadError> {
         read_rows::<FakeRow, _>(store, unit, filter).await
+    }
+
+    #[tokio::test]
+    async fn should_name_the_path_and_the_sha256_of_each_part_when_reading_with_inputs() {
+        let (_directory, store) = store();
+        let unit = unit_with_part(
+            &store,
+            notes_unit("2024q1", 1),
+            vec![fake_row(FILING_A, 3, None)],
+        )
+        .await;
+        let path = unit.files[0].path.clone();
+        let key = DocumentKey::new(&path)
+            .expect("Given a path that the writer built, the key should always form");
+        let bytes = store
+            .get(key)
+            .await
+            .expect("Given a part that the writer wrote, the read should always succeed")
+            .expect("Given a part that the writer wrote, the part should always exist")
+            .bytes;
+
+        let expected_result = Ok(vec![UnitInput {
+            key: path,
+            sha256: Sha256Digest::of(&bytes),
+            requested_url: None,
+            produced_at: None,
+        }]);
+
+        let result = read_files_with_inputs::<FakeRow, _>(
+            &store,
+            &unit.dataset,
+            unit.schema_version,
+            &unit.files,
+            &RowFilter::All,
+        )
+        .await
+        .map(|(_, inputs)| inputs);
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
