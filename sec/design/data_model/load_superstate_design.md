@@ -262,8 +262,8 @@ of `reqwest::Client` inside `SecClient`. It is:
 **Why sharing is a *correctness* requirement, not just efficiency.** The atomic multi-tier `ingest`
 (the strong contract — raw + graph + facts in one transaction) works *only* because the three tiers
 draw from the **same** pool: a transaction cannot span two pools. So a co-located
-`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` opens one
-`PgTransaction` over all three writes. Separate pools per tier ⇒ no cross-tier transaction ⇒ the weak contract by
+`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` opens one `PgTransaction`
+over all three writes. Separate pools per tier ⇒ no cross-tier transaction ⇒ the weak contract by
 construction. (Mirror of Extract: the *shared* rate limiter is what guarantees the SEC rate ceiling
 across all clients — sharing buys correctness there too.) A single bounded pool also caps total DB
 connections across all the concurrently-running company pipelines. The silver load of ADR 0001,

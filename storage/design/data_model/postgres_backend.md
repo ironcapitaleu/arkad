@@ -120,10 +120,18 @@ Each one holds a `PgPool` and its SQL as constants.
 | `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers |
 | `PgAccountPlanRepository` | `AccountPlanRepository` | `get` by account. An account without a subscription row is on `Free` |
 
-At `READ COMMITTED`, two transactions do not see each other's new rows. So without the lock, two
-calls of `persist` at once both count one key below the limit, and both insert. The lock makes the
-second call wait for the first. The Postgres tests of `PgApiKeyRepository` run two calls at once at
-the limit.
+At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the
+lock, two calls of `persist` at once both count one key below the limit, and both insert. The lock
+makes the second call wait for the first.
+
+- The lock runs as its own statement, before the count. Postgres takes the snapshot of a statement
+  when the statement starts. So a count in the same statement as the lock does not see the row that
+  the first call committed during the wait. The count and the insert can share one statement.
+- The lock takes two keys: a constant of `PgApiKeyRepository`, and `hashtext` of the account ID,
+  as in `pg_advisory_xact_lock(<constant>, hashtext($1::text))`. The constant keeps the lock apart
+  from other advisory locks in the shared database. A hash collision only makes two accounts wait
+  on each other.
+- The Postgres tests of `PgApiKeyRepository` run two calls at once at the limit.
 
 `main` builds one `PgPool` and passes it to each adapter. The middleware and the handlers hold the
 adapters as ports, so their tests keep using the fakes.
