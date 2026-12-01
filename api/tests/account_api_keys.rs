@@ -166,6 +166,65 @@ async fn should_store_the_digest_of_the_returned_key_when_a_login_token_creates_
 }
 
 #[tokio::test]
+async fn should_return_the_display_prefix_of_the_returned_key_when_a_login_token_creates_a_key() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let body = r#"{ "name": "CI pipeline" }"#;
+    // The key is random, so the expected prefix comes from the returned key. That forces the call
+    // before the definition of the expected result.
+    let response = post_api_key(state(&repository), "Bearer valid-token", body).await;
+    let data = body_json(response).await["data"].take();
+    let key_text = data["key"]
+        .as_str()
+        .expect("Given a created key, `key` should always be a string");
+    let returned_key = ApiKey::parse(key_text)
+        .expect("Given a key that the route generated, parsing it should always succeed");
+
+    let expected_result = json!(returned_key.display_prefix());
+
+    let result = data["display_prefix"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_write_created_at_in_whole_seconds_when_a_login_token_creates_a_key() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let body = r#"{ "name": "CI pipeline" }"#;
+
+    let expected_result = Some(0);
+
+    let response = post_api_key(state(&repository), "Bearer valid-token", body).await;
+    let data = body_json(response).await["data"].take();
+    let result = data["created_at"]
+        .as_str()
+        .and_then(|text| text.parse::<Timestamp>().ok())
+        .map(Timestamp::subsec_nanosecond);
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_name_the_content_type_as_the_invalid_parameter_when_the_body_has_no_json_type() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let request = Request::post(API_KEYS_PATH)
+        .header(AUTHORIZATION, "Bearer valid-token")
+        .body(Body::from(r#"{ "name": "CI pipeline" }"#))
+        .expect("Given a hardcoded method, path, and header, building the request should always succeed");
+
+    let expected_result = (StatusCode::BAD_REQUEST, json!("Content-Type"));
+
+    let response = api::router(InternalDocs::Disabled, state(&repository))
+        .oneshot(request)
+        .await
+        .expect("Given the router's infallible service, calling it should always succeed");
+    let status = response.status();
+    let problem = body_json(response).await;
+    let result = (status, problem["errors"][0]["parameter"].clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_answer_409_api_key_limit_reached_when_the_account_holds_ten_active_keys() {
     let repository = Arc::new(FakeApiKeyRepository::default());
     for number in 1..=10 {

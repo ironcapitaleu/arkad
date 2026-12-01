@@ -5,7 +5,7 @@
 | Status | Proposed. The project lead confirms |
 | Date | 2026-12-01 |
 | Deciders | The project lead |
-| Ticket | [STA-582](https://linear.app/state-machine/issue/STA-582) |
+| Ticket | [STA-582](https://linear.app/state-machine/issue/STA-582), accessed 2026-12-01 |
 
 ## Context
 
@@ -38,7 +38,9 @@ which runs before the `/v1` handlers.
    `403` with the new code `login_required`. A leaked API key cannot create more keys or revoke the
    keys of its owner.
 3. **The key routes add three error codes to the contract.**
-   - `400` `invalid_parameter` for a bad body or name, with the `errors` list of the contract.
+   - `400` `invalid_parameter` for every fault of the request: a missing JSON content type, a
+     body that is not the expected JSON or cannot be read in full, a bad name, or a bad key ID.
+     The `errors` list of the contract names the parameter.
    - `409` `api_key_limit_reached` when the account holds 10 active keys.
    - `404` `api_key_not_found` for a revoke of an unknown key or of the key of another account, as
      ADR 0060 sets.
@@ -62,7 +64,7 @@ Read on 2026-12-01 on the commit this PR branches from.
 
 - The contract document gets a section for the account routes, the three codes, and the answer to
   open question 6.
-- STA-583 uses the paths of Decision 1 and the code of Decision 3.
+- STA-583 uses the paths of Decision 1 and the codes of Decision 3.
 - The access middleware of STA-581 runs before every `/v1` handler. It must not ask an
   `/v1/account` call for API access of the plan. Whether these calls count toward the daily cap of
   login tokens stays open for STA-581.

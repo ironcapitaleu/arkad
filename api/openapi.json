@@ -762,7 +762,7 @@
       },
       "CreatedApiKey": {
         "type": "object",
-        "description": "A key that the account just created, with its full key.\n\nNo other response shows the full key. The type has no `Debug`, so no log can print the key.",
+        "description": "A key that the account just created, with its full key.\n\nNo other response shows the full key.",
         "required": [
           "key_id",
           "name",

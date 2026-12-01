@@ -141,9 +141,7 @@ impl ApiError {
             }
         }
     }
-}
 
-impl ApiError {
     /// Returns the bad parameter of an [`ApiError::InvalidParameter`], or `None` for every other
     /// error.
     #[must_use]
@@ -220,12 +218,25 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::traits::api_key_repository::MAX_ACTIVE_API_KEYS_PER_ACCOUNT;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
 
     #[test]
     const fn should_implement_auto_traits_for_api_error() {
         implements_auto_traits::<ApiError>();
+    }
+
+    #[test]
+    fn should_name_the_key_limit_in_the_detail_for_api_key_limit_reached() {
+        let error = ApiError::ApiKeyLimitReached;
+        let limit = format!("holds {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys");
+
+        let expected_result = true;
+
+        let result = error.detail().contains(&limit);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

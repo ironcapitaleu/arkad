@@ -37,6 +37,13 @@ const INVALID_NAME_REASON: &str = "must hold 1 to 100 characters and no control 
 /// The reason of an [`ApiError::InvalidParameter`] for a body that is not the expected JSON.
 const INVALID_BODY_REASON: &str = "must be a JSON object with a string field `name`";
 
+/// The reason of an [`ApiError::InvalidParameter`] for a request without a JSON content type.
+const INVALID_CONTENT_TYPE_REASON: &str = "must be `application/json`";
+
+/// The reason of an [`ApiError::InvalidParameter`] for a body that the server cannot read, such
+/// as a body above the size limit.
+const UNREADABLE_BODY_REASON: &str = "cannot be read in full";
+
 /// The store of the API keys, and the environment that each new key works in.
 #[derive(Clone)]
 pub struct ApiKeys {
@@ -66,7 +73,8 @@ pub struct CreateApiKeyRequest {
 
 /// A key that the account just created, with its full key.
 ///
-/// No other response shows the full key. The type has no `Debug`, so no log can print the key.
+/// No other response shows the full key.
+// No `Debug`, so `{:?}` of the type cannot print the key.
 #[derive(Clone, Serialize, ToSchema)]
 pub struct CreatedApiKey {
     /// The ID that names the key in the list and revoke calls.
@@ -102,7 +110,8 @@ pub struct CreatedApiKeyResponse {
 ///
 /// Returns:
 /// - [`ApiError::NotImplemented`] if the state holds no [`ApiKeys`].
-/// - [`ApiError::InvalidParameter`] if the body is not the expected JSON, or the name is invalid.
+/// - [`ApiError::InvalidParameter`] if the request has no JSON content type, if the body is not
+///   the expected JSON or cannot be read in full, or if the name is invalid.
 /// - [`ApiError::ApiKeyLimitReached`] if the account holds 10 active keys.
 /// - [`ApiError::InternalError`] if the key cannot be generated or stored. The handler logs the
 ///   cause, without the key.
@@ -128,10 +137,7 @@ pub async fn create_api_key(
     body: Result<Json<CreateApiKeyRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<CreatedApiKeyResponse>), ApiError> {
     let api_keys = api_keys.ok_or(ApiError::NotImplemented)?;
-    let Json(request) = body.map_err(|_| ApiError::InvalidParameter {
-        parameter: "body",
-        reason: INVALID_BODY_REASON,
-    })?;
+    let Json(request) = body.map_err(|rejection| invalid_body(&rejection))?;
     let name = ApiKeyName::new(request.name).map_err(|_| ApiError::InvalidParameter {
         parameter: "name",
         reason: INVALID_NAME_REASON,
@@ -179,6 +185,27 @@ pub async fn create_api_key(
         StatusCode::CREATED,
         Json(CreatedApiKeyResponse { data: created }),
     ))
+}
+
+/// Turns the rejection of a JSON body into the [`ApiError::InvalidParameter`] that names its
+/// cause.
+const fn invalid_body(rejection: &JsonRejection) -> ApiError {
+    match rejection {
+        JsonRejection::JsonDataError(_) | JsonRejection::JsonSyntaxError(_) => {
+            ApiError::InvalidParameter {
+                parameter: "body",
+                reason: INVALID_BODY_REASON,
+            }
+        }
+        JsonRejection::MissingJsonContentType(_) => ApiError::InvalidParameter {
+            parameter: "Content-Type",
+            reason: INVALID_CONTENT_TYPE_REASON,
+        },
+        _ => ApiError::InvalidParameter {
+            parameter: "body",
+            reason: UNREADABLE_BODY_REASON,
+        },
+    }
 }
 
 /// Logs a failure of a key route as an `error` event, because the client gets a `500`.
