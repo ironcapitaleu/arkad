@@ -272,7 +272,6 @@ impl Join<'_> {
 
 #[cfg(test)]
 mod tests {
-    use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use xbrl::adapter::edgar::notes::NotesFiling;
     use xbrl::adapter::edgar::notes::row::SubRow;
@@ -280,54 +279,20 @@ mod tests {
     use super::*;
     use crate::shared::notes_archive::TableReadError;
     use crate::tests::fixtures::sample_notes_archive::{
-        NUM_HEADER, NotesZipBuilder, SUB_HEADER, TXT_HEADER, sample_tsv,
+        ANNUAL_ADSH, CURRENT_ADSH, NUM_HEADER, ORPHAN_ADSH, QUARTERLY_ADSH, TXT_HEADER,
+        adsh_tag_tsv, split_sample_archive,
     };
     use crate::tests::fixtures::sample_source_document::notes_source;
-
-    const ANNUAL_ADSH: &str = "0000320193-24-000001";
-    const CURRENT_ADSH: &str = "0000320193-24-000002";
-    const QUARTERLY_ADSH: &str = "0000320193-24-000003";
-    const ORPHAN_ADSH: &str = "0000320193-24-000009";
 
     /// The channel holds every filing of a sample, so the stream never waits for a receiver.
     const SAMPLE_CHANNEL_CAPACITY: usize = 16;
 
-    /// Builds a table whose rows give only `adsh` and `tag`.
-    fn rows_tsv(header: &str, rows: &[(&str, &str)]) -> String {
-        let rows: Vec<[(&str, &str); 2]> = rows
-            .iter()
-            .map(|&(adsh, tag)| [("adsh", adsh), ("tag", tag)])
-            .collect();
-        let rows: Vec<&[(&str, &str)]> = rows.iter().map(<[_; 2]>::as_slice).collect();
-        sample_tsv(header, &rows)
-    }
-
-    /// Opens a sample with a 10-K, an 8-K, and a 10-Q that has no row, and the given `num` rows.
-    /// `txt.tsv` holds one row of the 10-K.
+    /// Opens the split sample with the given `num` rows. `txt.tsv` holds one row of the 10-K.
     fn sample_archive(nums: &[(&str, &str)]) -> NotesArchive {
-        sample_archive_with(
-            rows_tsv(NUM_HEADER, nums),
-            rows_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]),
+        split_sample_archive(
+            adsh_tag_tsv(NUM_HEADER, nums),
+            adsh_tag_tsv(TXT_HEADER, &[(ANNUAL_ADSH, "DocumentType")]),
         )
-    }
-
-    /// Opens a sample with a 10-K, an 8-K, and a 10-Q that has no row, and the given `num.tsv` and
-    /// `txt.tsv`.
-    fn sample_archive_with(num_tsv: String, txt_tsv: String) -> NotesArchive {
-        let mut builder = NotesZipBuilder::sample();
-        builder.member_mut("sub.tsv").content = sample_tsv(
-            SUB_HEADER,
-            &[
-                &[("adsh", ANNUAL_ADSH), ("form", "10-K")],
-                &[("adsh", CURRENT_ADSH), ("form", "8-K")],
-                &[("adsh", QUARTERLY_ADSH), ("form", "10-Q")],
-            ],
-        )
-        .into_bytes();
-        builder.member_mut("num.tsv").content = num_tsv.into_bytes();
-        builder.member_mut("txt.tsv").content = txt_tsv.into_bytes();
-        NotesArchive::open(&Bytes::from(builder.build()))
-            .expect("Given the sample members, the container checks should always pass")
     }
 
     /// The `num` rows of a sorted sample: two of the 10-K, one of the 8-K, and one with no `sub` row.
@@ -443,9 +408,9 @@ mod tests {
 
     #[test]
     fn should_stop_the_stream_when_a_txt_row_is_out_of_order() {
-        let archive = sample_archive_with(
-            rows_tsv(NUM_HEADER, &sorted_nums()),
-            rows_tsv(
+        let archive = split_sample_archive(
+            adsh_tag_tsv(NUM_HEADER, &sorted_nums()),
+            adsh_tag_tsv(
                 TXT_HEADER,
                 &[
                     (CURRENT_ADSH, "DocumentType"),
@@ -467,9 +432,9 @@ mod tests {
 
     #[test]
     fn should_fail_with_failed_table_read_when_a_num_row_has_too_few_fields() {
-        let archive = sample_archive_with(
+        let archive = split_sample_archive(
             format!("{NUM_HEADER}\n{ANNUAL_ADSH}\tRevenues\n"),
-            rows_tsv(TXT_HEADER, &[]),
+            adsh_tag_tsv(TXT_HEADER, &[]),
         );
 
         let expected_result = Err(NotesReaderError::FailedTableRead(
