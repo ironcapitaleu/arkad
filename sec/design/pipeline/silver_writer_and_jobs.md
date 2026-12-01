@@ -346,7 +346,9 @@ step on a filing with segment values and asserts that no output row carries a ru
 
 ### The Super-State
 
-The series step is a super-state per set of buckets, run once per task:
+The series step is a super-state per set of buckets, run once per task. `run_series_task` of
+`sec::implementations::series_machine` runs its four states in order, and moves from one to the
+next by the `TryFrom` transitions:
 
 | State | Input | Output |
 | ----- | ----- | ------ |
