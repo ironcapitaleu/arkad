@@ -100,7 +100,7 @@ struct BySource<R> {
     instance: Vec<R>,
 }
 
-/// What silver holds after one run.
+/// What silver holds after one run, and one line per task of its transform jobs.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     filings: BySource<FilingRow>,
@@ -313,8 +313,9 @@ async fn snapshot(
     }
 }
 
-/// Returns the job kind, the unit key, and the end of a task, and whether the control store holds
-/// the done object of the unit. For example `transform-daily 2026-10-29 written done=true`.
+/// Returns the job kind, the unit key, how the task ended (`written`, `skipped`, or
+/// `already_recorded`), and whether the control store holds the done object of the unit. For
+/// example `transform-daily 2026-10-29 written done=true`.
 fn task_line(kind: &JobKind, outcome: &TaskOutcome, done: bool) -> String {
     let (unit_key, end) = match outcome {
         TaskOutcome::Finished {
