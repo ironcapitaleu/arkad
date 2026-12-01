@@ -10,6 +10,7 @@ use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::filing::EntityId;
 use xbrl::core::series::SeriesOutcome;
 
+use crate::datasets::implementations::UnitInput;
 use crate::datasets::{FindingRow, StandardizedFactRow};
 use crate::error::State as StateError;
 use crate::shared::series_task::SeriesTask;
@@ -24,6 +25,8 @@ pub struct StandardizedSeries {
     pub task: SeriesTask,
     /// The outcome of each entity of the task, sorted by entity.
     pub entities: Vec<StandardizedEntity>,
+    /// The path and the SHA-256 of each part that the task read, for the `inputs` of its units.
+    pub inputs: Vec<UnitInput>,
 }
 
 /// The outcome of `standardize_series` for one entity, with the rows that the compare needs.

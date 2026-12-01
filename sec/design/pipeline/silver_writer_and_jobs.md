@@ -268,6 +268,9 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
   with the `schema_version` of the unit, so a unit of an older version reads into `R`.
+- `read_files_with_inputs::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does,
+  for a unit that a plan names by its files. It also returns the path and the SHA-256 of each part,
+  which a series unit lists in its `inputs`.
 - The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
   row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
   other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
@@ -358,7 +361,9 @@ The series step is a super-state per set of buckets, run once per task:
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
   filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
-  from the unit that `kept_units` keeps for the filing.
+  from the unit that `kept_units` keeps for the filing. A base reads no unit of a series run,
+  because it compares with no current row. The state keeps the path and the SHA-256 of each part
+  it reads, for the `inputs` of the units of the task.
 - `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time. It
   passes no conflict to `standardize_series`, which would append the conflicts to its findings
   unchanged. The `Conflict` rows pass through as rows, and `CompareWithCurrent` writes them again

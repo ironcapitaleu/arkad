@@ -82,7 +82,7 @@ pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWri
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
     CurrentUnits, RowFilter, current_units, current_units_as_of, read_entities, read_files,
-    read_rows, series_units,
+    read_files_with_inputs, read_rows, series_units,
 };
 pub use unit_write_error::UnitWriteError;
 pub use unit_writer::{UnitSpec, UnitStart, UnitWriter, WrittenUnit, input_digest};

@@ -155,6 +155,7 @@ where
         self.output = Some(StandardizedSeries {
             task: self.input.task.clone(),
             entities,
+            inputs: self.input.inputs.clone(),
         });
         Ok(())
     }
@@ -345,7 +346,12 @@ mod tests {
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
             required,
         };
-        let mut state = StandardizeSeries::new(SeriesInputs { task, entities }, context);
+        let input = SeriesInputs {
+            task,
+            entities,
+            inputs: Vec::new(),
+        };
+        let mut state = StandardizeSeries::new(input, context);
         state
             .compute_output_data_async()
             .await
