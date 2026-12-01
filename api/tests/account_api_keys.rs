@@ -361,7 +361,7 @@ async fn should_answer_403_login_required_when_the_credential_is_an_api_key() {
 }
 
 #[tokio::test]
-async fn should_answer_501_not_implemented_when_the_state_holds_no_key_store() {
+async fn should_answer_501_not_implemented_when_creating_and_the_state_holds_no_key_store() {
     let state = AppState::new(Arc::new(verifier()));
     let body = r#"{ "name": "CI pipeline" }"#;
 

@@ -344,7 +344,15 @@ pub async fn revoke_api_key(
         parameter: "key_id",
         reason: INVALID_KEY_ID_REASON,
     };
-    let Path(key_id) = key_id.map_err(|_| invalid_key_id)?;
+    let Path(key_id) = key_id.map_err(|rejection| match rejection {
+        PathRejection::FailedToDeserializePathParams(_) => invalid_key_id,
+        rejection => {
+            log_failure(&format!(
+                "[FailedApiKeyRevocation] Failed to read the key ID, Caused by: {rejection}"
+            ));
+            ApiError::InternalError
+        }
+    })?;
     let key_id: ApiKeyId = key_id.parse().map_err(|_| invalid_key_id)?;
     api_keys
         .repository
