@@ -205,6 +205,9 @@ impl GcsClient {
     /// Reads the generation of the live object, or returns `None` if the bucket holds no object
     /// of the name.
     ///
+    /// The generation comes from the `generation` field of the object resource. The docs of the
+    /// JSON API name no response header with the generation for a download.
+    ///
     /// # Errors
     ///
     /// Returns:

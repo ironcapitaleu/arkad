@@ -68,8 +68,8 @@ impl GcsLeaseRepository {
 
     /// Reads the live object of the lease of the job kind.
     ///
-    /// It reads the generation of the object, then downloads that generation. If a write replaced
-    /// the generation in between, the download finds none, and it reads again.
+    /// It reads the generation of the object, then downloads that generation. If the generation
+    /// no longer exists when the download runs, it reads again.
     async fn read_current(
         &self,
         name: &str,
@@ -250,20 +250,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_lease_and_its_generation_when_the_object_exists() {
-        let server =
-            FakeGcsServer::start(vec![generation_answer(7), lease_answer(&held_lease())]).await;
-        let repository = repository_of(&server);
-        let kind = transform_notes();
-
-        let expected_result = Ok(Some((held_lease(), LeaseGeneration(7))));
-
-        let result = repository.current(&kind).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
     async fn should_return_none_when_the_job_kind_has_no_lease_object() {
         let server = FakeGcsServer::start(vec![answer(404, "Not Found")]).await;
         let repository = repository_of(&server);
@@ -289,6 +275,24 @@ mod tests {
         let kind = transform_notes();
 
         let expected_result = Ok(Some((held_lease(), LeaseGeneration(8))));
+
+        let result = repository.current(&kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_object_disappears_between_the_two_reads() {
+        let server = FakeGcsServer::start(vec![
+            generation_answer(7),
+            answer(404, "Not Found"),
+            answer(404, "Not Found"),
+        ])
+        .await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = Ok(None);
 
         let result = repository.current(&kind).await;
 
@@ -359,20 +363,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_generation_of_gcs_when_the_acquire_creates_the_lease() {
-        let server =
-            FakeGcsServer::start(vec![answer(404, "Not Found"), generation_answer(1700)]).await;
-        let repository = repository_of(&server);
-        let kind = transform_notes();
-
-        let expected_result = Ok(LeaseGeneration(1700));
-
-        let result = repository.acquire(&kind, "plan-b", Timestamp::MAX).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
     async fn should_upload_with_if_generation_match_of_the_lease_when_it_expired() {
         let server = FakeGcsServer::start(vec![
             generation_answer(7),
@@ -431,7 +421,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_replace_the_lease_read_again_when_a_412_follows_and_it_expired() {
+    async fn should_replace_the_expired_lease_of_the_second_read_when_a_412_follows() {
         let server = FakeGcsServer::start(vec![
             answer(404, "Not Found"),
             answer(412, "{}"),
@@ -446,6 +436,27 @@ mod tests {
         let expected_result = Ok(LeaseGeneration(10));
 
         let result = repository.acquire(&kind, "plan-b", Timestamp::MAX).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_with_if_generation_match_of_the_second_read_when_a_412_follows() {
+        let server = FakeGcsServer::start(vec![
+            answer(404, "Not Found"),
+            answer(412, "{}"),
+            generation_answer(9),
+            lease_answer(&expired_lease()),
+            generation_answer(10),
+        ])
+        .await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=leases%2Ftransform-notes&ifGenerationMatch=9 HTTP/1.1";
+
+        let _generation = repository.acquire(&kind, "plan-b", Timestamp::MAX).await;
+        let result = server.requests()[4].request_line().to_owned();
 
         assert_eq!(result, expected_result);
     }
