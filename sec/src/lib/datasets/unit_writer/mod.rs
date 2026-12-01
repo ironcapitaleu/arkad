@@ -212,7 +212,16 @@ where
     ///
     /// The parts the writer wrote before stay in the store. No list file names them, so no reader
     /// reads them.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the writer already has the split [`NotesSplit::Buckets`] and has written a part,
+    /// because the next part would take the path of that part.
     pub fn restart_with_buckets(&mut self) {
+        assert!(
+            !self.spec.attempt.is_bucket_split || self.files.is_empty(),
+            "A writer on the bucket split must not restart after it wrote a part"
+        );
         self.spec.split = Some(NotesSplit::Buckets);
         self.spec.attempt.is_bucket_split = true;
         self.location.attempt = self.spec.attempt;
@@ -792,6 +801,23 @@ mod tests {
         let result = (unit.row.split, files);
 
         assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    #[should_panic(
+        expected = "A writer on the bucket split must not restart after it wrote a part"
+    )]
+    async fn should_panic_when_a_writer_on_the_bucket_split_restarts_after_a_part() {
+        let (_directory, store) = store();
+        let mut writer = writer(&store, spec(1, 1)).await;
+        writer.flush_bytes = 1;
+        writer.restart_with_buckets();
+        writer
+            .push_groups(vec![row(FILING_A, "Assets")])
+            .await
+            .expect("Given an empty attempt folder, the part write should always succeed");
+
+        writer.restart_with_buckets();
     }
 
     #[tokio::test]
