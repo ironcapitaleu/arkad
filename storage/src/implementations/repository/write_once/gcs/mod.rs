@@ -129,8 +129,8 @@ impl ListRepository for WriteOnceGcsRepository {
     ///
     /// Yields a [`ReadError::Backend`] item:
     /// - with the error of [`GcsClient::list_page`]. The stream ends after it.
-    /// - for an object whose name is not the key text of a [`DocumentKey`], such as `a//b` or
-    ///   `a/`. The stream continues after it.
+    /// - for an object whose name forms no [`DocumentKey`], such as `a:b`, or is not the
+    ///   canonical text of its key, such as `a//b` or `a/`. The stream continues after it.
     fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
         Box::pin(ListedObjects::new(&self.client, &filter, |blob| blob.key))
     }
@@ -201,22 +201,24 @@ impl<'a, T> ListedObjects<'a, T> {
         if self.cursor.as_deref() == Some(object.name.as_str()) {
             return None;
         }
-        let item = DocumentKey::new(&object.name)
-            .ok()
-            .filter(|key| key_text(key.as_path()) == object.name)
-            .map(|key| {
-                (self.to_item)(ListedBlob {
+        let invalid_name = |reason: String| {
+            Err(ReadError::Backend(BackendError::failed_operation(format!(
+                "GCS listed object '{}', which names no key: {reason}",
+                object.name
+            ))))
+        };
+        match DocumentKey::new(&object.name) {
+            Ok(key) if key_text(key.as_path()) == object.name => {
+                Some(Ok((self.to_item)(ListedBlob {
                     key,
                     size_in_bytes: object.size_in_bytes,
-                })
-            })
-            .ok_or_else(|| {
-                ReadError::Backend(BackendError::failed_operation(format!(
-                    "GCS listed object '{}', whose name is not the text of a key",
-                    object.name
-                )))
-            });
-        Some(item)
+                })))
+            }
+            Ok(_) => Some(invalid_name(
+                "the name is not the canonical text of a key".to_owned(),
+            )),
+            Err(error) => Some(invalid_name(error.to_string())),
+        }
     }
 }
 
@@ -522,19 +524,50 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_yield_an_error_and_continue_when_a_listed_name_is_not_the_text_of_a_key() {
+    async fn should_yield_an_error_and_continue_when_a_listed_name_is_not_canonical() {
         let body =
-            r#"{"items":[{"name":"notes/a/","size":"0"},{"name":"notes/b.parquet","size":"1"}]}"#;
+            r#"{"items":[{"name":"notes/a//b","size":"0"},{"name":"notes/b.parquet","size":"1"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, body)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
 
         let expected_result = vec![
             Err(ReadError::Backend(BackendError::failed_operation(
-                "GCS listed object 'notes/a/', whose name is not the text of a key",
+                "GCS listed object 'notes/a//b', which names no key: the name is not the canonical text of a key",
             ))),
             Ok(key("notes/b.parquet")),
         ];
+
+        let result = collect(store.list_keys(prefix)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_the_key_error_when_a_listed_name_forms_no_key() {
+        let body = r#"{"items":[{"name":"notes/a:b","size":"0"}]}"#;
+        let server = FakeGcsServer::start(vec![answer(200, body)]).await;
+        let store = store_of(&server);
+        let prefix = notes_prefix();
+
+        let expected_result = vec![Err(ReadError::Backend(BackendError::failed_operation(
+            "GCS listed object 'notes/a:b', which names no key: [ContainsNonPortableComponent] Document key 'notes/a:b' contains a component with '\\' or ':'",
+        )))];
+
+        let result = collect(store.list_keys(prefix)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_cursor_and_read_the_next_page_when_a_page_holds_only_the_cursor() {
+        let first = r#"{"items":[{"name":"notes/a.parquet","size":"1"}],"nextPageToken":"page-2"}"#;
+        let second = r#"{"items":[{"name":"notes/b.parquet","size":"1"}]}"#;
+        let server = FakeGcsServer::start(vec![answer(200, first), answer(200, second)]).await;
+        let store = store_of(&server);
+        let prefix = notes_prefix().starting_after(key("notes/a.parquet"));
+
+        let expected_result = vec![Ok(key("notes/b.parquet"))];
 
         let result = collect(store.list_keys(prefix)).await;
 
