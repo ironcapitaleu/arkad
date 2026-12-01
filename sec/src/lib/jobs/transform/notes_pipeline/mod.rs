@@ -65,8 +65,8 @@ pub use notes_pipeline_error::NotesPipelineError;
 /// Returns:
 /// - [`NotesPipelineError::FailedNotesRead`] if the reader fails to read the Notes file.
 /// - [`NotesPipelineError::FailedUnitWrite`] if `writer` does not take the rows of a filing.
-/// - [`NotesPipelineError::UnexpectedFilingCount`] if `writer` took another number of filings
-///   than the reader sent.
+/// - [`NotesPipelineError::UnexpectedFilingCount`] if `writer` took a different number of
+///   filings than the reader sent.
 ///
 /// If more than one error occurs, the function returns the first one the writer receives. After
 /// an error, `writer` holds part of the filings, so the caller must drop it and must not call
@@ -184,9 +184,10 @@ fn read_filings(
                 });
             }
             StreamEnd::Stopped(_) => {
-                // A send fails only if the writer is gone. The first send of the bucket split
-                // then fails with a closed channel.
-                let _ = restart_sender.blocking_send(WriterMessage::Restart);
+                // A send fails only if the writer is gone. Its error then reaches the caller first.
+                restart_sender
+                    .blocking_send(WriterMessage::Restart)
+                    .map_err(|_| NotesReaderError::ClosedChannel)?;
             }
         }
     }
@@ -347,20 +348,28 @@ mod tests {
 
     /// The members of [`filings_of`], before the archive opens.
     fn copies_of(members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
-        copies_in_order(members, count, false)
+        let order: Vec<usize> = (0..count).collect();
+        copies_in_order(members, count, &order)
     }
 
     /// The members of [`filings_of`], with the copies of `num.tsv` in the reverse order of `adsh`.
     fn unsorted_copies_of(members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
-        copies_in_order(members, count, true)
+        let order: Vec<usize> = (0..count).rev().collect();
+        copies_in_order(members, count, &order)
     }
 
-    /// The members of [`filings_of`]. If `reverse_num` holds, the copies of `num.tsv` follow the
-    /// reverse order of `adsh`.
+    /// The members of [`filings_of`], with the copy of the smallest `adsh` last in `num.tsv`. The
+    /// stream sends the other copies before it stops.
+    fn tail_unsorted_copies_of(members: Vec<SampleMember>, count: usize) -> Vec<SampleMember> {
+        let order: Vec<usize> = (1..count).chain([0]).collect();
+        copies_in_order(members, count, &order)
+    }
+
+    /// The members of [`filings_of`], with the copies of `num.tsv` in `num_order`.
     fn copies_in_order(
         mut members: Vec<SampleMember>,
         count: usize,
-        reverse_num: bool,
+        num_order: &[usize],
     ) -> Vec<SampleMember> {
         for member in &mut members {
             if !["sub.tsv", "num.tsv", "txt.tsv"].contains(&member.name.as_str()) {
@@ -371,10 +380,11 @@ mod tests {
             let (header, rows) = table
                 .split_once('\n')
                 .expect("Given the fixture, each table should always have a header line");
-            let mut order: Vec<usize> = (0..count).collect();
-            if reverse_num && member.name == "num.tsv" {
-                order.reverse();
-            }
+            let order: Vec<usize> = if member.name == "num.tsv" {
+                num_order.to_vec()
+            } else {
+                (0..count).collect()
+            };
             let copies: String = order
                 .into_iter()
                 .map(|copy| {
@@ -549,6 +559,95 @@ mod tests {
                 )
             })
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_content_of_the_sorted_copy_when_the_stream_sent_filings_before_the_restart()
+     {
+        let unsorted = open(tail_unsorted_copies_of(fixture_filing_members(), 10));
+        let (_, sorted_units) = run(filings_of(fixture_filing_members(), 10)).await;
+
+        // The property under test is the equality with the sorted copy, so the expected digests
+        // and counts come from the run of the sorted copy.
+        let expected_result: Vec<_> = sorted_units
+            .into_iter()
+            .map(|unit| {
+                (
+                    unit.row.content_digest,
+                    unit.row.source_rows,
+                    unit.row.dropped_rows,
+                )
+            })
+            .collect();
+
+        let (_, units) = run(unsorted).await;
+        let result: Vec<_> = units
+            .into_iter()
+            .map(|unit| {
+                (
+                    unit.row.content_digest,
+                    unit.row.source_rows,
+                    unit.row.dropped_rows,
+                )
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_filing_count_when_the_writer_took_another_number_of_filings()
+    {
+        let archive = open(fixture_filing_members());
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let store = WriteOnceFilesystemRepository::new(root.path());
+        let TransformUnitStart::Write(mut writer) = TransformUnitWriter::start(&store, spec())
+            .await
+            .expect("Given a store in a temp directory, the start should always succeed")
+        else {
+            panic!("Given an empty store, the writer should not skip");
+        };
+        let filing_before_the_pipeline = SourceCounts::default();
+        writer.reject_filing(&filing_before_the_pipeline);
+
+        let expected_result = Err(NotesPipelineError::UnexpectedFilingCount {
+            sent: 1,
+            received: 2,
+        });
+
+        let result = write_notes_filings(
+            archive,
+            notes_source(),
+            us_gaap_context(),
+            WORKERS,
+            &mut writer,
+            |_| {},
+        )
+        .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_closed_channel_when_the_writer_is_gone_at_the_restart() {
+        let archive = open(unsorted_copies_of(fixture_filing_members(), 3));
+        let (filing_sender, _filing_receiver) = sync_channel(64);
+        let (restart_sender, restart_receiver) = mpsc::channel(1);
+        drop(restart_receiver);
+
+        let expected_result = Err(NotesReaderError::ClosedChannel);
+
+        let result = read_filings(
+            &archive,
+            &notes_source(),
+            Some(NotesSplit::Stream),
+            &filing_sender,
+            &restart_sender,
+        )
+        .map(|end| end.sent_filings);
 
         assert_eq!(result, expected_result);
     }

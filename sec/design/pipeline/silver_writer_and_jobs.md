@@ -766,8 +766,8 @@ the writer in this order:
    sent. It adds `as_is_facts` and `filings` of the reader to `dropped_rows` of the two datasets.
    The rows of `num.tsv` and `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`,
    give `source_rows`.
-4. On `StreamEnd::Stopped`, the reader thread sends the restart message on the channel to the
-   writer, and then runs `bucket_filings`. The writer restarts its units with the split `buckets`,
+4. During step 1, on `StreamEnd::Stopped`, the reader thread sends the restart message on the
+   channel to the writer, and then runs `bucket_filings`. The writer restarts its units with the split `buckets`,
    and drops each outcome of the stream that arrives after the restart message.
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an

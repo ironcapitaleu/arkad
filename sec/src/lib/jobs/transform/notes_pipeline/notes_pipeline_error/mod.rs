@@ -24,7 +24,7 @@ pub enum NotesPipelineError {
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
 
-    /// The writer took another number of filings than the reader sent, written and rejected.
+    /// The writer took a different number of filings than the reader sent, written and rejected.
     #[error(
         "[UnexpectedFilingCount] The reader sent {sent} filings, and the writer took {received}"
     )]

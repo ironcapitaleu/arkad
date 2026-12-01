@@ -72,7 +72,7 @@ where
     ///
     /// The unit has one input, the Notes file, with its key, SHA-256, requested URL, and time of
     /// storage. Its ingestion mode is the one of the Notes file. The list file names the attempt of
-    /// the writer, with `-b` if the split switched to buckets.
+    /// the writer, with `-b` if the writer has the bucket split.
     ///
     /// # Errors
     ///
