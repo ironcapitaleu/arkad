@@ -155,7 +155,8 @@ struct ReaderEnd {
 /// # Errors
 ///
 /// Returns the [`NotesReaderError`] of [`NotesMaps::read`], of [`stream_filings`], or of
-/// [`bucket_filings`].
+/// [`bucket_filings`], and [`NotesReaderError::ClosedChannel`] if the writer is gone at the
+/// restart.
 fn read_filings(
     archive: &NotesArchive,
     source: &SourceDocument,
@@ -564,7 +565,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_give_the_content_of_the_sorted_copy_when_the_stream_sent_filings_before_the_restart()
+    async fn should_give_the_content_of_the_sorted_copy_when_the_stream_sent_filings_to_the_workers_before_the_restart()
      {
         let unsorted = open(tail_unsorted_copies_of(fixture_filing_members(), 10));
         let (_, sorted_units) = run(filings_of(fixture_filing_members(), 10)).await;
@@ -598,8 +599,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_unexpected_filing_count_when_the_writer_took_another_number_of_filings()
-    {
+    async fn should_return_unexpected_filing_count_when_the_writer_took_a_different_number_of_filings()
+     {
         let archive = open(fixture_filing_members());
         let root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");

@@ -33,7 +33,8 @@ pub enum NotesReaderError {
         adsh: String,
     },
 
-    /// The receiver of the channel of the filings is gone, so the reader cannot send a filing.
+    /// The receiver of the channel of the filings is gone, so the reader cannot send a filing, or
+    /// the writer is gone at the restart.
     #[error("[ClosedChannel] Failed to send a filing, the receiver of the channel is gone")]
     ClosedChannel,
 }
