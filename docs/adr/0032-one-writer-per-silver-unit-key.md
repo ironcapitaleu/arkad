@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27). The project owner accepted [Amendment 2](#amendment-2-the-lease-starts-at-the-clock-read) on 2026-12-01 ([STA-641 comment `f9c07681`](https://linear.app/state-machine/issue/STA-641#comment-f9c07681), accessed 2026-12-01) |
+| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27). The project owner accepted [Amendment 2](#amendment-2-the-lease-starts-at-the-clock-read) on 2026-12-01 ([STA-641 comment `0ae836f5`](https://linear.app/state-machine/issue/STA-641#comment-0ae836f5), accessed 2026-12-01) |
 | Date | 2026-11-16 |
 | Deciders | The project owner |
 | Ticket | [STA-463](https://linear.app/state-machine/issue/STA-463/design-silver-writer-and-transform-job-plan) |
@@ -125,8 +125,9 @@ decision 2 stands. For a series run, the 20 minutes also cover the reads before 
 - A series lease ends earlier than under decision 2, by the length of the reads. Cloud Run stops a
   plan step after its timeout of 10 minutes, so the reads and the rest of the plan step take at
   most 10 minutes of the 20.
-- If the timeout of a plan step plus the start of the worker step reaches 20 minutes, the margin
-  no longer covers them, and this amendment reopens.
+- If the timeout of a plan step plus the start of the worker step passes 19 minutes, the last
+  attempt of a task fails the check of decision 3, and this amendment reopens. The 20 minutes less
+  the 1 minute of clock skew bound them.
 
 ## Options Considered
 
