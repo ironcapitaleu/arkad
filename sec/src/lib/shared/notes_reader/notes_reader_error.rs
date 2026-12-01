@@ -34,8 +34,10 @@ pub enum NotesReaderError {
     },
 
     /// The reader cannot send a filing, because the receiver of the channel of the filings is gone,
-    /// or it cannot send the restart, because the writer is gone.
-    #[error("[ClosedChannel] Failed to send a filing, the receiver of the channel is gone")]
+    /// or it cannot send the restart message, because the writer is gone.
+    #[error(
+        "[ClosedChannel] Failed to send a filing or the restart message, the receiver of the channel is gone"
+    )]
     ClosedChannel,
 }
 
@@ -70,8 +72,7 @@ mod tests {
     fn should_display_the_action_when_the_receiver_of_the_channel_is_gone() {
         let error = NotesReaderError::ClosedChannel;
 
-        let expected_result =
-            "[ClosedChannel] Failed to send a filing, the receiver of the channel is gone";
+        let expected_result = "[ClosedChannel] Failed to send a filing or the restart message, the receiver of the channel is gone";
 
         let result = error.to_string();
 
