@@ -1,7 +1,8 @@
 //! # Current Facts
 //!
 //! Provides [`current_filings_and_candidates()`], which keeps one unit per filing of the `filings`
-//! and `candidates` rows that a read takes, and the [`UnitPreference`] that picks the unit.
+//! and `candidates` rows that a read takes, [`kept_units()`], the unit it keeps per filing, and the
+//! [`UnitPreference`] that picks the unit.
 //!
 //! A filing can sit in an instance unit and a Notes unit, and in a monthly and a quarterly Notes
 //! unit. The rule keeps the rows of the instance unit, else of the quarterly Notes unit, else of
@@ -57,17 +58,10 @@ pub fn current_filings_and_candidates(
     filings: Vec<(UnitPreference, Vec<FilingRow>)>,
     candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
 ) -> (Vec<Filing>, Vec<Candidate>) {
-    let mut kept_unit: BTreeMap<FilingId, UnitPreference> = BTreeMap::new();
+    let kept_unit = kept_units(&filings, &candidates);
     let mut notes_accepted: BTreeMap<FilingId, (UnitPreference, Timestamp)> = BTreeMap::new();
-    let mut keep = |filing: &FilingId, preference: UnitPreference| {
-        kept_unit
-            .entry(filing.clone())
-            .and_modify(|kept| *kept = (*kept).min(preference))
-            .or_insert(preference);
-    };
     for (preference, rows) in &filings {
         for row in rows {
-            keep(&row.filing.id, *preference);
             if let (UnitPreference::QuarterlyNotes | UnitPreference::MonthlyNotes, Some(accepted)) =
                 (preference, row.filing.accepted)
             {
@@ -76,11 +70,6 @@ pub fn current_filings_and_candidates(
                     .and_modify(|known| *known = (*known).min((*preference, accepted)))
                     .or_insert((*preference, accepted));
             }
-        }
-    }
-    for (preference, rows) in &candidates {
-        for row in rows {
-            keep(&row.candidate.source.filing, *preference);
         }
     }
     // Step 2 of the rule copies `accepted` only onto an instance filing and its candidates.
@@ -114,6 +103,35 @@ pub fn current_filings_and_candidates(
         }
     }
     (current_filings, current_candidates)
+}
+
+/// Returns the rank of the unit that [`current_filings_and_candidates()`] keeps for each filing:
+/// the lowest rank of a unit that holds a row of the filing in either dataset.
+///
+/// A reader of another dataset of the same units, such as the `Conflict` rows of `findings`, keeps
+/// the rows of a filing from the unit of this rank.
+#[must_use]
+pub fn kept_units(
+    filings: &[(UnitPreference, Vec<FilingRow>)],
+    candidates: &[(UnitPreference, Vec<CandidateRow>)],
+) -> BTreeMap<FilingId, UnitPreference> {
+    let mut kept: BTreeMap<FilingId, UnitPreference> = BTreeMap::new();
+    let mut keep = |filing: &FilingId, preference: UnitPreference| {
+        kept.entry(filing.clone())
+            .and_modify(|rank| *rank = (*rank).min(preference))
+            .or_insert(preference);
+    };
+    for (preference, rows) in filings {
+        for row in rows {
+            keep(&row.filing.id, *preference);
+        }
+    }
+    for (preference, rows) in candidates {
+        for row in rows {
+            keep(&row.candidate.source.filing, *preference);
+        }
+    }
+    kept
 }
 
 #[cfg(test)]
@@ -232,6 +250,21 @@ mod tests {
         let expected_result = vec![filing_row(Some(accepted_at())).filing];
 
         let result = current_filings_and_candidates(filings, candidates).0;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_lowest_rank_of_both_datasets_for_each_filing() {
+        let filings = vec![(UnitPreference::QuarterlyNotes, vec![filing_row(None)])];
+        let candidates = vec![(UnitPreference::Instance, vec![candidate_row("2")])];
+
+        let expected_result = BTreeMap::from([(
+            source(ACCESSION, date(2024, 11, 1)).filing,
+            UnitPreference::Instance,
+        )]);
+
+        let result = kept_units(&filings, &candidates);
 
         assert_eq!(result, expected_result);
     }
