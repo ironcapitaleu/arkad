@@ -92,16 +92,22 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 | Check, foreign key, or not-null violation | `23514`, `23503`, `23502` | `WriteError::FailedIntegrityCheck` | `ReadError::Backend(FailedOperation)` |
 | Bad data, such as a value out of range | Class `22` | `WriteError::FailedIntegrityCheck` | `ReadError::Backend(FailedOperation)` |
 | Serialization failure or deadlock | `40001`, `40P01` | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
+| Too many connections, out of resources | Class `53` | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Missing privilege or failed login | `42501`, class `28` | `WriteError::Backend(UnauthorizedAccess)` | `ReadError::Backend(UnauthorizedAccess)` |
 | Connection lost, server shutting down | Class `08`, `57P01` to `57P03` | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Pool timeout, closed connection, I/O error | None | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Any other error | Any other | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
 
-- The reason of each error reads `SQLSTATE <code>: <message>`, the text of the server.
-- The reason never holds the `detail` field of the server. That field holds the values of the row,
-  such as a key digest or an account ID.
+- The reason of each error reads `SQLSTATE <code>: <message>`, built from `DbError::code` and
+  `DbError::message`. It never uses the `Display` of `tokio_postgres::Error`, because that prints
+  the `detail` field. The `detail` field holds the values of the row, such as a key digest or an
+  account ID.
 - An empty result is no error. A read returns `Ok(None)`, as `ReadRepository::get` defines.
-- A caller retries a `40001` or a `40P01`. `storage-postgres` does not retry on its own.
+- The adapters run at `READ COMMITTED`, the default of Postgres. At that level Postgres raises no
+  `40001`. A deadlock, `40P01`, stays a `FailedOperation`, and no caller retries it.
+  `storage-postgres` does not retry on its own.
+- The SQLSTATE that Supavisor sends when it reaches its client limit is not measured. The first
+  adapter ticket measures it and adds its row.
 
 ## An Adapter in `api`
 

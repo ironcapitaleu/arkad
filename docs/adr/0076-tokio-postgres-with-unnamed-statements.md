@@ -52,8 +52,8 @@ Terms:
 3. **The services connect through the shared pooler in transaction mode**, port 6543. The
    Postgres tests of CI run through the local Supavisor in transaction mode, so a named statement
    fails in CI as it fails in production.
-4. **A statement that needs session state runs inside a transaction.** For example, the
-   `SET LOCAL synchronous_commit = off` of the quota count runs in the transaction of the count.
+4. **A statement that needs session state runs inside a transaction,** with `SET LOCAL` in place
+   of `SET`. Every other statement runs on its own, outside a transaction.
 
 ## Options Considered
 
@@ -102,14 +102,15 @@ it twice.
 
 | Option | Works through the transaction pooler | Extra round trips per statement | Compile-time checked SQL |
 | ------ | ------------------------------------ | ------------------------------- | ------------------------ |
-| **A (chosen): `tokio-postgres`, `query_typed`** | Yes, all three tests | None | No |
+| **A (chosen): `tokio-postgres`, `query_typed`** | Yes, all three tests | None outside a transaction | No |
 | B: `sqlx`, each statement in its own transaction | Yes, (b) and (c) | `BEGIN` and `COMMIT` | Yes, with `query!` and a database or offline data at build time |
 | C: `sqlx` through the session pooler or a direct connection | Not used | None | Yes |
 | D: `sqlx` through the dedicated pooler (PgBouncer) | Not measured | None | Yes |
 
-- A passes every test on every path, with one round trip per statement.
-- B adds two round trips to the quota count, which runs on every `/v1` call. A statement outside
-  a transaction still fails, and the compiler does not catch it.
+- A passes every test on every path. A statement outside a transaction takes one round trip.
+- B passes only inside a transaction, so it adds `BEGIN` and `COMMIT` to every statement,
+  including the quota count of every `/v1` call. A statement that a developer runs outside a
+  transaction still fails, and the compiler does not catch it.
 - C holds one server connection per client connection, so the instances share 90 connections on
   Small.
 - D needs IPv6 from Cloud Run, or the IPv4 add-on. Neither is checked.
@@ -121,6 +122,9 @@ it twice.
 - Each statement names the type of each parameter, such as `Type::UUID` or `Type::INT4`.
 - Session state does not survive between transactions: no `SET` outside a transaction, no session
   advisory lock, no `LISTEN`.
+- The quota count runs as one statement outside a transaction. If the load test of STA-319 turns
+  on `synchronous_commit = off` for it, the count needs a transaction for the `SET LOCAL`, and it
+  pays `BEGIN` and `COMMIT`, as B does.
 - The decision covers the API. The load step of ADR 0001 writes with `COPY` in one transaction.
   Whether `COPY` runs through the transaction pooler is not measured. The load ticket measures it,
   and it can use the session pooler instead.
@@ -139,8 +143,8 @@ it twice.
   ([STA-565 comment `03fa7b44`](https://linear.app/state-machine/issue/STA-565#comment-03fa7b44),
   accessed 2026-12-01).
 - `docker ps` on the local stack, 2026-12-01: `supabase_pooler_arkad` runs
-  `public.ecr.aws/supabase/supavisor:2.10.1`, port 54329 to 6543 in transaction mode and to 5432
-  in session mode.
+  `public.ecr.aws/supabase/supavisor:2.10.1`. Host port 54329 maps to 6543 when `pool_mode` is
+  `transaction`, and to 5432 when it is `session`.
 - ([Connect to your database](https://supabase.com/docs/guides/database/connecting-to-postgres),
   accessed 2026-12-01), the shared pooler, the dedicated pooler, and IPv4.
 - ([Disabling prepared statements](https://supabase.com/docs/guides/troubleshooting/disabling-prepared-statements-qL8lEL),

@@ -239,8 +239,9 @@ transaction (Unit of Work). The Load state sees none of this.
 
 ### 4.1 Connection pooling & sharing
 
-The repository's low-level "client" is a **connection pool** (`storage_postgres::PgPool`, see [`postgres_backend.md`](../../../storage/design/data_model/postgres_backend.md)) — the exact analog of
-`reqwest::Client` inside `SecClient`. It is:
+The repository's low-level "client" is a **connection pool** (`storage_postgres::PgPool`, see
+[`postgres_backend.md`](../../../storage/design/data_model/postgres_backend.md)) — the exact analog
+of `reqwest::Client` inside `SecClient`. It is:
 
 - **Sealed inside the adapter**, never in the state context. The context holds the *port*
   (the repository); the pool is an infrastructure detail. (This is why the DB "client" doesn't
@@ -261,7 +262,7 @@ The repository's low-level "client" is a **connection pool** (`storage_postgres:
 **Why sharing is a *correctness* requirement, not just efficiency.** The atomic multi-tier `ingest`
 (the strong contract — raw + graph + facts in one transaction) works *only* because the three tiers
 draw from the **same** pool: a transaction cannot span two pools. So a co-located
-`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` does one `pool.begin()` over
+`PostgresFinancialStatementRepository` holds one `PgPool`, and `ingest` opens one `PgTransaction` over
 all three writes. Separate pools per tier ⇒ no cross-tier transaction ⇒ the weak contract by
 construction. (Mirror of Extract: the *shared* rate limiter is what guarantees the SEC rate ceiling
 across all clients — sharing buys correctness there too.) A single bounded pool also caps total DB

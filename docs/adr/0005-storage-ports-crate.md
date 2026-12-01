@@ -72,7 +72,8 @@ of `storage-postgres`. So the library of `api` names `storage-postgres`, which D
 
 **Consequences.**
 
-- The library of `api` compiles the Postgres driver. A build of `sec` still compiles no driver.
+- The library of `api` compiles the Postgres driver. A crate without a Postgres adapter module,
+  such as `sec` today, compiles no driver.
 - A review checks that only the adapter modules and `main` name `storage-postgres`.
 - The tests of every other module of `api` keep using the fakes of the ports.
 
