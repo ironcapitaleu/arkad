@@ -73,17 +73,37 @@ pub enum TaskError<E> {
 }
 
 impl<E: UnitFailure> TaskError<E> {
-    /// Returns the kind of the failure for the run summary: [`FailureKind::Lease`] for a lost
-    /// lease, [`FailureKind::Transient`] for a failed read of the lease or the plan storage,
-    /// [`FailureKind::BadUnit`] for a missing plan or unit, and the kind of the work error
-    /// otherwise.
+    /// Returns the kind of the failure for the run summary.
+    ///
+    /// The kind is [`FailureKind::Lease`] for a lost lease, and [`FailureKind::Transient`] for a
+    /// failed read of the lease or a store that fails to read, list, or write a plan or a done
+    /// object. It is [`FailureKind::BadUnit`] for a missing plan or unit and every other plan
+    /// error, which fails the same way in each attempt, and the kind of the work error otherwise.
     pub fn failure_kind(&self) -> FailureKind {
         match self {
             Self::LostLease { .. } => FailureKind::Lease,
-            Self::FailedLeaseRead(_) | Self::FailedPlanStorage(_) => FailureKind::Transient,
+            Self::FailedLeaseRead(_) => FailureKind::Transient,
+            Self::FailedPlanStorage(error) => plan_failure_kind(error),
             Self::MissingPlan { .. } | Self::MissingUnit { .. } => FailureKind::BadUnit,
             Self::FailedUnitWork { source, .. } => source.failure_kind(),
         }
+    }
+}
+
+/// Returns [`FailureKind::Transient`] if the store fails to read, list, or write a plan or a done
+/// object, and [`FailureKind::BadUnit`] for every other plan error.
+const fn plan_failure_kind(error: &PlanError) -> FailureKind {
+    match error {
+        PlanError::FailedPlanRead { .. }
+        | PlanError::FailedPlanListing { .. }
+        | PlanError::FailedPlanWrite { .. }
+        | PlanError::FailedDoneObjectRead { .. }
+        | PlanError::FailedDoneObjectWrite { .. } => FailureKind::Transient,
+        PlanError::InvalidPlanJson { .. }
+        | PlanError::InvalidUnitKey { .. }
+        | PlanError::FailedPlanEncoding { .. }
+        | PlanError::InvalidTaskTimeout { .. }
+        | PlanError::InvalidLeaseExpiry { .. } => FailureKind::BadUnit,
     }
 }
 
@@ -120,6 +140,7 @@ impl Display for LostLeaseReason {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use storage::{BackendError, ReadError};
 
     use super::*;
 
@@ -217,13 +238,29 @@ mod tests {
     }
 
     #[test]
-    fn should_return_transient_when_the_plan_storage_fails() {
+    fn should_return_transient_when_the_store_fails_to_read_the_plan() {
         let error: TaskError<TransientWork> =
-            TaskError::FailedPlanStorage(PlanError::FailedPlanEncoding {
-                reason: "key must be a string".to_owned(),
+            TaskError::FailedPlanStorage(PlanError::FailedPlanRead {
+                key: "transform-notes/plans/2026-11-29T111500.250Z.json".to_owned(),
+                source: ReadError::Backend(BackendError::unreachable_storage("timeout")),
             });
 
         let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_stored_plan_is_no_json() {
+        let error: TaskError<TransientWork> =
+            TaskError::FailedPlanStorage(PlanError::InvalidPlanJson {
+                key: "transform-notes/plans/2026-11-29T111500.250Z.json".to_owned(),
+                reason: "EOF while parsing".to_owned(),
+            });
+
+        let expected_result = FailureKind::BadUnit;
 
         let result = error.failure_kind();
 

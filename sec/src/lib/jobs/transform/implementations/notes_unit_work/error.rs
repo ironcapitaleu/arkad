@@ -63,8 +63,8 @@ pub enum NotesUnitError {
 
 impl UnitFailure for NotesUnitError {
     /// Returns [`FailureKind::Transient`] for a failed store read or write and a closed channel,
-    /// and [`FailureKind::BadUnit`] for a Notes file that fails a check or has too many rejected
-    /// filings.
+    /// and [`FailureKind::BadUnit`] for every other error, which fails the same way in each
+    /// attempt.
     fn failure_kind(&self) -> FailureKind {
         match self {
             Self::FailedNotesFileRead { source, .. }

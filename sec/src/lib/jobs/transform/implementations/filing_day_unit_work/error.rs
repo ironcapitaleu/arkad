@@ -53,8 +53,8 @@ pub enum FilingDayUnitError {
 
 impl UnitFailure for FilingDayUnitError {
     /// Returns [`FailureKind::Transient`] for a failed store read or write, a closed channel, and
-    /// inputs that changed between the two reads. Returns [`FailureKind::BadUnit`] for a day that
-    /// fails a check or has too many rejected filings.
+    /// inputs that changed between the two reads. Returns [`FailureKind::BadUnit`] for every other
+    /// error, which fails the same way in each attempt.
     fn failure_kind(&self) -> FailureKind {
         match self {
             Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
