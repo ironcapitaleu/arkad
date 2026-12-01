@@ -96,8 +96,8 @@ flowchart TB
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
-Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes (`AGENTS.md`,
-"Open-Closed Principle"):
+Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No existing trait changes
+(`AGENTS.md`, "Open-Closed Principle"):
 
 - **Writes go through `WriteRepository::persist`.** Each write-once repository writes each blob once.
   If the blob exists, `persist` returns `WriteError::ConflictingWrite` and changes nothing. The
@@ -111,6 +111,11 @@ Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes
   design.
 - **`LeaseRepository`** has `acquire` and `current`. The workflow deletes a lease through the GCS API.
   See [One Writer per Unit Key](#one-writer-per-unit-key).
+- **`LeaseDeletion`** has `delete`, which deletes the lease of a job kind if the lease has the
+  generation of the caller. Otherwise it fails with `StaleLeaseGeneration` and changes nothing. A
+  binary whose plan step fails after it took the lease deletes the lease through this trait. The
+  filesystem backend writes the marker `leases/<kind>/<n>.deleted`, so a generation never
+  repeats.
 
 The GCS backend sets `ifGenerationMatch=0` on each object write, and `ifGenerationMatch=<generation>`
 when it replaces an expired lease. The bucket mount shows no generation, so silver does not use
