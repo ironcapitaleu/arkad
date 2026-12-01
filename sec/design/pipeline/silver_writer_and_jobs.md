@@ -489,13 +489,16 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   is a hint, and the job does not rely on it.
 - The workflow passes `ARKAD_PLAN`, the plan ID, to the worker step.
 - `transform` and `series` read `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and
-  `ARKAD_JOB_STEP`. In the worker step, the binary also reads `ARKAD_PLAN`. `transform` also reads `ARKAD_UNITS`,
-  and `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
+  `ARKAD_JOB_STEP`. In the worker step, the binary also reads `ARKAD_PLAN`. `transform` also reads
+  `ARKAD_JOB_KIND` and `ARKAD_UNITS`, and `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
   `checks`. Each binary passes the values to the runner and to the source as arguments. The runner,
   the source, and the states read no environment variable.
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
   machine per filing and runs them on its threads. No machine forks or joins.
-- The binary `transform` runs `transform-notes`. Until the GCS backends exist, it reads and
+- The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
+  `transform-daily`. A run without the variable fails at startup. The lease terms of
+  `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
+  timeout of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
   writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
   `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
@@ -504,6 +507,11 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
 - The Notes listing hands out every stored Notes file, so `ARKAD_UNITS` changes no plan of
   `transform-notes`.
+- For `transform-daily`, `ARKAD_UNITS=all` lists every stored filing, and the worker step writes in
+  the ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window
+  that ends yesterday in New York, and the worker step writes in the mode `incremental`. The plan
+  does not hold the mode, so the workflow passes the same `ARKAD_UNITS` to both steps. A value
+  other than `all` fails either step at startup. The worker step logs `all_units`.
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
   number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
   with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step

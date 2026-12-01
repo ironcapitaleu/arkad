@@ -439,7 +439,7 @@ mod tests {
         write_blob(&store, "plans/transform-notes/2026-11-29T111500.250Z.json").await;
         write_blob(&store, "plans/transform-notes/2026-11-30T080000.000Z.json").await;
         write_blob(&store, "plans/transform-notes/2026-11-28T235959.999Z.json").await;
-        write_blob(&store, "plans/transform-days/2026-12-01T000000.000Z.json").await;
+        write_blob(&store, "plans/transform-daily/2026-12-01T000000.000Z.json").await;
         let kind = transform_notes();
 
         let expected_result = Ok(Some(
