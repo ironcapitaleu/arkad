@@ -121,6 +121,10 @@ name = "notes_backfill"
 path = "examples/notes_backfill/main.rs"
 required-features = ["tracing-logging"]
 
+[[example]]
+name = "series_measure"
+path = "examples/series_measure/main.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 
