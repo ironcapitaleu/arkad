@@ -70,3 +70,8 @@ not its pass. So the writer cannot tell where a pass ends.
   boundaries blur at the writer. Which shape?": "Count as a check", in the session of 2026-12-01.
 - `PART_FLUSH_BYTES = 256_000_000` in `sec/src/lib/datasets/unit_writer/constants.rs` at commit
   `e976a3a2f38da18d5a571d6d91c6a7abba0f3d8b`.
+- The channels of 2 × N filings: `let capacity = 2 * workers.get();` in
+  `sec/src/lib/jobs/transform/notes_pipeline/mod.rs` at commit
+  `e976a3a2f38da18d5a571d6d91c6a7abba0f3d8b`.
+- The sorted rows of each part: the rustdoc of `write_part` in
+  `sec/src/lib/datasets/part_writer/mod.rs` at commit `e976a3a2f38da18d5a571d6d91c6a7abba0f3d8b`.
