@@ -88,7 +88,7 @@ flowchart TB
 | ---- | ----- | ----- |
 | Silver backend | `storage`, module `write_once` | `Blob`, `ListedBlob`, and `WriteOnceFilesystemRepository`, a write-once backend of the existing `WriteRepository`, `ReadRepository`, and `ListRepository`. Silver stores its Parquet parts and control objects as blobs |
 | Lease port | `storage` | `LeaseRepository`, a standalone trait, with `FakeLeaseRepository` and `FilesystemLeaseRepository` |
-| GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
+| GCS backend | `storage`, behind the cargo feature `gcs` | `WriteOnceGcsRepository` in module `write_once::gcs`, and `GcsLeaseRepository` in module `lease::gcs`, on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
@@ -96,8 +96,8 @@ flowchart TB
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
-Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes (`AGENTS.md`,
-"Open-Closed Principle"):
+Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No existing trait changes
+(`AGENTS.md`, "Open-Closed Principle"):
 
 - **Writes go through `WriteRepository::persist`.** Each write-once repository writes each blob once.
   If the blob exists, `persist` returns `WriteError::ConflictingWrite` and changes nothing. The
@@ -111,6 +111,11 @@ Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes
   design.
 - **`LeaseRepository`** has `acquire` and `current`. The workflow deletes a lease through the GCS API.
   See [One Writer per Unit Key](#one-writer-per-unit-key).
+- **`LeaseDeletion`** has `delete`, which deletes the lease of a job kind if the lease has the
+  generation of the caller. Otherwise it fails with `StaleLeaseGeneration` and changes nothing. A
+  binary whose plan step fails after it took the lease deletes the lease through this trait. The
+  filesystem backend writes the marker `leases/<kind>/<n>.deleted`, so a generation never
+  repeats.
 
 The GCS backend sets `ifGenerationMatch=0` on each object write, and `ifGenerationMatch=<generation>`
 when it replaces an expired lease. The bucket mount shows no generation, so silver does not use
@@ -247,8 +252,9 @@ of one task.
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
-`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
-the end. `candidates` and `findings` get neither count.
+`SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
+fails the unit if too many filings are rejected. The caller gives the `source_rows` of
+`as_is_facts` and `filings` at the end. `candidates` and `findings` get neither count.
 
 ### The Silver Reader
 
@@ -372,7 +378,11 @@ lists the plans of `series` and reads the counted series units again. If a plan 
 plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
 no plan, and returns the generation of the lease
 ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
-the units that decide `unit_keys` after that check, under the lease. The plan:
+the units that decide `unit_keys` after that check, under the lease. If a read or the write of the
+plan fails after `acquire`, the step fails with `FailedAfterLease`, which holds the generation and
+the inner error. An error before `acquire` holds no generation, because the step holds no lease.
+`SeriesPlanStepError::lease_generation` returns the generation of `StaleSeriesPlan` and
+`FailedAfterLease`, so the caller can delete the lease. The plan:
 
 | Field | Meaning |
 | ----- | ------- |
@@ -515,8 +525,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
-  writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
+  timeout of 1 hour and 2 attempts per task. It reads and writes through the filesystem
+  backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
   `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
@@ -551,8 +561,8 @@ chain of ADR 0034, and it takes no lease, because one person starts it by hand.
   and `transform_version` skips the unit by rule 2.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
-- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. Until
-  the GCS backend exists, the binary writes through `WriteOnceFilesystemRepository`.
+- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. The
+  binary writes through `WriteOnceFilesystemRepository`.
 - The `ingestion_mode` of the unit is `backfill`, because the job loads the whole release.
 
 ### Where Units Come From
@@ -703,8 +713,8 @@ the writer in this order:
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an
 error, the writer stops at the first error it receives, drops its channel, and joins every thread
-before it returns. Until rejected filings have their own handling, the writer fails the unit on the
-first rejected filing.
+before it returns. A rejected filing is no error of the loop: the writer counts it, and goes on
+([`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings").
 
 `sec::jobs::transform::write_filing_day` runs the same threads for a `filing_day` unit, with the
 filing workers and the writer loop of the Notes unit:
@@ -712,9 +722,9 @@ filing workers and the writer loop of the Notes unit:
 - The one reader is `read_filing_day`. It is async, and blocks its thread on each send. So it runs
   with `block_on` on a thread of its own, with a current-thread runtime for its reads. Each channel
   message is an `InstanceFilingInput`.
-- The writer counts `source_rows` itself: the fact elements of each written instance as
-  `instance_facts` for `as_is_facts`, and one row per written instance as `instances` for
-  `filings`. The reader drops no row before a parse, so the unit gets no reader drops.
+- The writer counts `source_rows` itself: the fact elements of each instance as `instance_facts`
+  for `as_is_facts`, and one row per instance as `instances` for `filings`. A rejected instance
+  counts too, so its drops balance the count. The reader drops no row before a parse, so the unit gets no reader drops.
 - The function returns the `FilingDayEnd` of the reader, so the caller can compare its inputs with
   the inputs it started the writer with.
 - `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of
@@ -801,6 +811,20 @@ The task also logs `unit_written`, `unit_skipped`, `unit_failed`, and `unit_slow
 and `filing_rejected` for each rejected filing.
 The summary of a run is the set of `task_summary` events with its `plan_id`. A task exits with an
 error if a unit failed. The workflow ends as failed if a step failed.
+
+In the `transform` binary, `run_work` logs these events. A task owns one unit, so `units_planned`
+is 1. `TimedWork` wraps the unit work: it logs `unit_slow` while the unit still runs, and records
+the time of the unit for `slowest_unit_seconds`. `UnitOutcome::Written` carries the rows per
+dataset, and `TaskOutcome` carries the unit key. The kind of a failed unit comes from
+`TaskError::failure_kind`:
+
+| Kind | Errors |
+| ---- | ------ |
+| `lease` | `LostLease` |
+| `transient` | A failed read of the lease, a store that fails to read or write a file, a closed channel, inputs of a day that changed between the two reads |
+| `bad_unit` | A missing plan, unit, or raw file, stored bytes with another size or SHA-256 than their metadata, a Notes file or day that fails a check, too many rejected filings, and every other error that fails the same way in each attempt, such as a part that fails to encode |
+
+A transient failure fails the unit at once. No layer retries a GCS request.
 
 ## Implementation Tickets
 
