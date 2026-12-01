@@ -10,6 +10,7 @@
 use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroUsize;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
@@ -68,45 +69,47 @@ impl<D> StandardizeSeries<D> {
 }
 
 /// Returns the outcome of each entity, in the order of `entities`. Runs on at most `workers`
-/// threads, and each thread takes the next entity when it ends one.
+/// threads, and each thread takes the next entity when it ends one. Each thread writes the
+/// outcome of entity `i` into slot `i`, so the order does not depend on the threads.
+///
+/// # Panics
+///
+/// Panics if a worker thread panics.
 fn standardize_entities(
     entities: &[EntityInputs],
     workers: NonZeroUsize,
     required: &[CanonicalElementKind],
 ) -> Vec<SeriesOutcome> {
     let next = AtomicUsize::new(0);
-    let mut outcomes: Vec<(usize, SeriesOutcome)> = thread::scope(|scope| {
-        let threads: Vec<_> = (0..workers.get().min(entities.len()))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let index = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(inputs) = entities.get(index) else {
-                            return done;
-                        };
-                        let outcome = standardize_series(
-                            &inputs.candidates,
-                            &inputs.filings,
-                            Vec::new(),
-                            required,
-                        );
-                        done.push((index, outcome));
-                    }
-                })
-            })
-            .collect();
-        threads
-            .into_iter()
-            .flat_map(|thread| {
-                thread
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
+    let slots: Vec<OnceLock<SeriesOutcome>> = entities.iter().map(|_| OnceLock::new()).collect();
+    thread::scope(|scope| {
+        for _ in 0..workers.get().min(entities.len()) {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let (Some(inputs), Some(slot)) = (entities.get(index), slots.get(index)) else {
+                        return;
+                    };
+                    let outcome = standardize_series(
+                        &inputs.candidates,
+                        &inputs.filings,
+                        Vec::new(),
+                        required,
+                    );
+                    // Each index comes from the counter once, so the slot is empty.
+                    let _ = slot.set(outcome);
+                }
+            });
+        }
     });
-    outcomes.sort_by_key(|(index, _)| *index);
-    outcomes.into_iter().map(|(_, outcome)| outcome).collect()
+    slots
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner().expect(
+                "Given scoped threads that ended without a panic, each slot should hold an outcome",
+            )
+        })
+        .collect()
 }
 
 #[async_trait]
@@ -116,36 +119,42 @@ where
 {
     /// Runs `standardize_series` on each entity, and stores the [`StandardizedSeries`] as output.
     ///
+    /// The worker threads borrow the candidates and filings of the input, so the state copies
+    /// only the `Conflict` rows and the current rows into the output.
+    ///
     /// # Errors
     ///
     /// Never returns an error, since `standardize_series` returns none.
     ///
     /// # Panics
     ///
-    /// Panics if a worker thread panics.
+    /// - Panics if a worker thread panics.
+    /// - Panics if called inside a `current_thread` runtime, since `block_in_place` needs a
+    ///   multi-thread runtime.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
-        let entities = self.input.entities.clone();
-        let workers = self.context.workers;
-        let required = self.context.required.clone();
-        let outcomes = tokio::task::spawn_blocking(move || {
-            let outcomes = standardize_entities(&entities, workers, &required);
-            entities
-                .into_iter()
-                .zip(outcomes)
-                .map(|(inputs, outcome)| StandardizedEntity {
-                    entity: inputs.entity,
-                    outcome,
-                    conflicts: inputs.conflicts,
-                    current_facts: inputs.current_facts,
-                    current_findings: inputs.current_findings,
-                })
-                .collect()
-        })
-        .await
-        .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()));
+        let outcomes = tokio::task::block_in_place(|| {
+            standardize_entities(
+                &self.input.entities,
+                self.context.workers,
+                &self.context.required,
+            )
+        });
+        let entities = self
+            .input
+            .entities
+            .iter()
+            .zip(outcomes)
+            .map(|(inputs, outcome)| StandardizedEntity {
+                entity: inputs.entity.clone(),
+                outcome,
+                conflicts: inputs.conflicts.clone(),
+                current_facts: inputs.current_facts.clone(),
+                current_findings: inputs.current_findings.clone(),
+            })
+            .collect();
         self.output = Some(StandardizedSeries {
             task: self.input.task.clone(),
-            entities: outcomes,
+            entities,
         });
         Ok(())
     }
@@ -168,6 +177,7 @@ where
     /// # Panics
     ///
     /// - Panics if the async computation returns an error.
+    /// - Panics if a worker thread panics.
     /// - Panics if called inside a `current_thread` runtime, since `block_in_place` needs a
     ///   multi-thread runtime.
     fn compute_output_data(&mut self) {
@@ -315,6 +325,14 @@ mod tests {
     }
 
     async fn standardized(entities: Vec<EntityInputs>, workers: usize) -> Vec<StandardizedEntity> {
+        standardized_with(entities, workers, Vec::new()).await
+    }
+
+    async fn standardized_with(
+        entities: Vec<EntityInputs>,
+        workers: usize,
+        required: Vec<CanonicalElementKind>,
+    ) -> Vec<StandardizedEntity> {
         let task = task(
             &entities
                 .iter()
@@ -325,7 +343,7 @@ mod tests {
             data: (),
             run: sample_run_columns(),
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
-            required: Vec::new(),
+            required,
         };
         let mut state = StandardizeSeries::new(SeriesInputs { task, entities }, context);
         state
@@ -339,7 +357,7 @@ mod tests {
             .entities
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn should_keep_the_order_of_the_entities_when_two_workers_run() {
         let entities = vec![inputs_of(apple()), inputs_of(microsoft())];
 
@@ -354,7 +372,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn should_pass_the_conflict_rows_through_unchanged() {
         let conflict = FindingRow {
             kind: FindingKind::Conflict,
@@ -385,7 +403,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn should_give_no_entity_outcome_when_the_task_has_no_entity() {
         let entities = Vec::new();
 
@@ -396,7 +414,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn should_give_one_fact_when_two_candidates_differ_only_by_scope() {
         let base = inputs_of(apple());
         let scoped = Candidate {
@@ -453,20 +471,18 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn should_give_no_two_facts_with_one_row_key_for_the_fixture_filing() {
         let inputs = fixture_filing_inputs().await;
         let required = UsGaap::new().required_concepts();
 
         let expected_result: Vec<Vec<u8>> = Vec::new();
 
-        let outcome =
-            standardize_series(&inputs.candidates, &inputs.filings, Vec::new(), &required);
         let mut keys = BTreeSet::new();
-        let result: Vec<Vec<u8>> = outcome
-            .series
-            .facts
+        let result: Vec<Vec<u8>> = standardized_with(vec![inputs], 1, required)
+            .await
             .into_iter()
+            .flat_map(|entity| entity.outcome.series.facts)
             .map(|fact| {
                 let row = StandardizedFactRow {
                     fact,
