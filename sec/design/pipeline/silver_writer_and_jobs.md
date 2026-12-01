@@ -353,7 +353,8 @@ The series step is a super-state per set of buckets, run once per task:
   of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
   the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
-  rows of the entities of the task.
+  rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
+  filing, the `Conflict` rows with `step = filing`, and the rows with `step = series`.
 - `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about

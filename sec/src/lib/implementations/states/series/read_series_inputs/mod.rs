@@ -1,0 +1,506 @@
+//! # Read Series Inputs State
+//!
+//! Provides the [`ReadSeriesInputs`] state, which reads the rows of the entities of one series
+//! task from the units of its plan.
+//!
+//! ## Modules
+//!
+//! - [`constants`]: State metadata such as [`STATE_NAME`].
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::hash::Hash;
+
+use async_trait::async_trait;
+use serde::Serialize;
+use serde::ser::{SerializeStruct, Serializer};
+use state_maschine::prelude::State as SMState;
+use storage::ReadRepository;
+use storage::implementations::repository::filesystem::DocumentKey;
+use storage::implementations::repository::write_once::Blob;
+use xbrl::core::filing::EntityId;
+
+use crate::datasets::{
+    ArrowRow, CandidateRow, FilingRow, FindingKind, FindingRow, FindingStep, RowFilter,
+    StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates, read_files,
+};
+use crate::error::State as StateError;
+use crate::error::state_machine::state::FailedSeriesInputRead;
+use crate::jobs::series::InputUnit;
+use crate::shared::series_inputs::{EntityInputs, SeriesInputs};
+use crate::shared::series_task::{SeriesTask, SeriesTaskContext};
+use crate::traits::state_machine::state::State;
+
+pub mod constants;
+
+pub use constants::STATE_NAME;
+
+/// Reads the rows of the entities of one series task from the units of its plan.
+///
+/// - `candidates` and `standardized_facts`: it decodes only the row groups of the buckets of the
+///   task, and keeps the rows of the entities of the task.
+/// - `filings` and `findings`: it decodes the other columns only for the rows of the entities of
+///   the task.
+/// - It keeps the `filings` and `candidates` rows of one unit per filing, by
+///   [`current_filings_and_candidates`].
+/// - It keeps the `Conflict` rows with `step = filing`, and the rows with `step = series`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ReadSeriesInputs<D> {
+    input: SeriesTask,
+    context: SeriesTaskContext<D>,
+    output: Option<SeriesInputs>,
+}
+
+impl<D> ReadSeriesInputs<D> {
+    /// Creates a new [`ReadSeriesInputs`] state, with no output computed yet.
+    #[must_use]
+    pub const fn new(input: SeriesTask, context: SeriesTaskContext<D>) -> Self {
+        Self {
+            input,
+            context,
+            output: None,
+        }
+    }
+
+    /// Consumes the state and returns its input, optional output, and context.
+    #[must_use]
+    pub fn into_parts(self) -> (SeriesTask, Option<SeriesInputs>, SeriesTaskContext<D>) {
+        (self.input, self.output, self.context)
+    }
+}
+
+/// The rows of the task, by dataset, before the rows are grouped by entity.
+#[derive(Default)]
+struct TaskRows {
+    filings: Vec<(UnitPreference, Vec<FilingRow>)>,
+    candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
+    findings: Vec<FindingRow>,
+    facts: Vec<StandardizedFactRow>,
+}
+
+impl<D> ReadSeriesInputs<D>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    /// Reads the rows of the entities of the task from each unit of the plan.
+    async fn read_task_rows(&self) -> Result<TaskRows, FailedSeriesInputRead> {
+        let entities: BTreeSet<EntityId> = self.input.entities().keys().cloned().collect();
+        let buckets = RowFilter::EntityBuckets(self.input.buckets());
+        let by_entity = RowFilter::Entities(entities.clone());
+        let mut rows = TaskRows::default();
+        for unit in &self.input.plan().inputs {
+            let preference = UnitPreference::of(unit.source, &unit.unit_key);
+            match unit.dataset.as_str() {
+                CandidateRow::DATASET => {
+                    let mut read: Vec<CandidateRow> = self.read(unit, &buckets).await?;
+                    read.retain(|row| entities.contains(&row.candidate.entity));
+                    rows.candidates.push((preference, read));
+                }
+                FilingRow::DATASET => {
+                    rows.filings
+                        .push((preference, self.read(unit, &by_entity).await?));
+                }
+                FindingRow::DATASET => rows.findings.extend(self.read(unit, &by_entity).await?),
+                StandardizedFactRow::DATASET => {
+                    let read: Vec<StandardizedFactRow> = self.read(unit, &buckets).await?;
+                    rows.facts.extend(
+                        read.into_iter()
+                            .filter(|row| entities.contains(&row.fact.entity)),
+                    );
+                }
+                other => {
+                    return Err(Self::failed(
+                        unit,
+                        UnitReadError::UnexpectedDataset {
+                            dataset: other.to_owned(),
+                            expected: "candidates, filings, findings, or standardized_facts",
+                        },
+                    ));
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Reads the rows of one unit that the filter keeps.
+    async fn read<R: ArrowRow>(
+        &self,
+        unit: &InputUnit,
+        filter: &RowFilter,
+    ) -> Result<Vec<R>, FailedSeriesInputRead> {
+        read_files(
+            &self.context.data,
+            &unit.dataset,
+            unit.schema_version,
+            &unit.files,
+            filter,
+        )
+        .await
+        .map_err(|source| Self::failed(unit, source))
+    }
+
+    fn failed(unit: &InputUnit, source: UnitReadError) -> FailedSeriesInputRead {
+        FailedSeriesInputRead {
+            state_name: STATE_NAME.to_owned(),
+            unit_key: unit.unit_key.clone(),
+            source,
+        }
+    }
+}
+
+/// Groups the rows of the task by entity, with empty inputs for an entity without rows.
+fn group_by_entity(task: &SeriesTask, rows: TaskRows) -> Vec<EntityInputs> {
+    let mut by_entity: BTreeMap<EntityId, EntityInputs> = task
+        .entities()
+        .keys()
+        .map(|entity| {
+            let inputs = EntityInputs {
+                entity: entity.clone(),
+                candidates: Vec::new(),
+                filings: Vec::new(),
+                conflicts: Vec::new(),
+                current_facts: Vec::new(),
+                current_findings: Vec::new(),
+            };
+            (entity.clone(), inputs)
+        })
+        .collect();
+    let (filings, candidates) = current_filings_and_candidates(rows.filings, rows.candidates);
+    for filing in filings {
+        if let Some(inputs) = by_entity.get_mut(&filing.entity) {
+            inputs.filings.push(filing);
+        }
+    }
+    for candidate in candidates {
+        if let Some(inputs) = by_entity.get_mut(&candidate.entity) {
+            inputs.candidates.push(candidate);
+        }
+    }
+    for row in rows.facts {
+        if let Some(inputs) = by_entity.get_mut(&row.fact.entity) {
+            inputs.current_facts.push(row);
+        }
+    }
+    for row in rows.findings {
+        let Some(inputs) = by_entity.get_mut(&row.entity) else {
+            continue;
+        };
+        match row.step {
+            FindingStep::Filing if row.kind == FindingKind::Conflict => inputs.conflicts.push(row),
+            FindingStep::Series { .. } => inputs.current_findings.push(row),
+            FindingStep::Filing => {}
+        }
+    }
+    by_entity.into_values().collect()
+}
+
+#[async_trait]
+impl<D> State for ReadSeriesInputs<D>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob> + fmt::Debug + Clone + Ord + Hash + Unpin,
+{
+    /// Reads the rows of the entities of the task, and stores the [`SeriesInputs`] as output.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StateError::FailedSeriesInputRead`] if a unit of the plan belongs to another
+    /// dataset, or the store fails to read one of its parts.
+    async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
+        let rows = self.read_task_rows().await?;
+        self.output = Some(SeriesInputs {
+            task: self.input.clone(),
+            entities: group_by_entity(&self.input, rows),
+        });
+        Ok(())
+    }
+}
+
+impl<D> SMState for ReadSeriesInputs<D>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob> + fmt::Debug + Clone + Ord + Hash + Unpin,
+{
+    type InputData = SeriesTask;
+    type OutputData = SeriesInputs;
+    type Context = SeriesTaskContext<D>;
+
+    fn state_name(&self) -> impl ToString {
+        STATE_NAME
+    }
+
+    /// Blocking wrapper around [`compute_output_data_async`](crate::traits::state_machine::state::State::compute_output_data_async).
+    ///
+    /// # Panics
+    ///
+    /// - Panics if the async computation returns an error.
+    /// - Panics if called inside a `current_thread` runtime, since `block_in_place` needs a
+    ///   multi-thread runtime.
+    fn compute_output_data(&mut self) {
+        let result = if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            tokio::task::block_in_place(|| handle.block_on(self.compute_output_data_async()))
+        } else {
+            tokio::runtime::Runtime::new()
+                .expect("Failed to create tokio runtime for blocking compute")
+                .block_on(self.compute_output_data_async())
+        };
+
+        if let Err(e) = result {
+            panic!("compute_output_data failed: {e}")
+        }
+    }
+
+    fn context_data(&self) -> &Self::Context {
+        &self.context
+    }
+
+    fn input_data(&self) -> &Self::InputData {
+        &self.input
+    }
+
+    fn output_data(&self) -> Option<&Self::OutputData> {
+        self.output.as_ref()
+    }
+}
+
+impl<D> fmt::Display for ReadSeriesInputs<D> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "`{STATE_NAME}` State Summary\n\
+             ---------------------------\n\
+             Input Data:\n\tPlan: {}, Task: {}, Entities: {}\n\
+             Output Data:\n\t{}",
+            self.input.plan().plan_id,
+            self.input.task_index(),
+            self.input.entities().len(),
+            self.output.as_ref().map_or_else(
+                || "None".to_owned(),
+                |output| format!("Entities read: {}", output.entities.len())
+            )
+        )
+    }
+}
+
+/// Writes the plan ID, the task index, and the number of entities of the task. It writes no row.
+impl<D> Serialize for ReadSeriesInputs<D> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut state = serializer.serialize_struct("ReadSeriesInputs", 3)?;
+        state.serialize_field("plan_id", &self.input.plan().plan_id.to_string())?;
+        state.serialize_field("task_index", &self.input.task_index())?;
+        state.serialize_field("entities_count", &self.input.entities().len())?;
+        state.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+
+    use jiff::civil::date;
+    use pretty_assertions::assert_eq;
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use xbrl::core::candidate::Candidate;
+    use xbrl::core::fact::FilingSource;
+    use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source};
+
+    use super::*;
+    use crate::datasets::implementations::run_columns::sample_run_columns;
+    use crate::datasets::series_plan::SeriesMode;
+    use crate::datasets::unit_reader::fixtures::{notes_unit, store, time, unit_with_part};
+    use crate::datasets::{FindingChange, UnitManifestRow};
+    use crate::jobs::series::{PlannedEntity, SeriesPlan};
+    use crate::shared::entity_bucket::entity_bucket;
+    use crate::shared::plan_id::PlanId;
+
+    const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
+
+    fn apple_source() -> FilingSource {
+        source("0000320193-24-000123", date(2024, 11, 1))
+    }
+
+    fn other_entity() -> EntityId {
+        EntityId::new("cik", "0000789019")
+            .expect("Given a hardcoded scheme and ID, the creation should always succeed")
+    }
+
+    fn candidate_row(candidate: Candidate) -> CandidateRow {
+        CandidateRow {
+            entity_bucket: entity_bucket(&candidate.entity),
+            candidate,
+            run: sample_run_columns(),
+        }
+    }
+
+    fn finding(kind: FindingKind, step: FindingStep) -> FindingRow {
+        FindingRow {
+            kind,
+            entity: apple(),
+            concepts: vec!["Revenues".to_owned()],
+            periods: Vec::new(),
+            subject: None,
+            reason: None,
+            filing: Some(apple_source().filing),
+            confirmed_by: None,
+            confidence: None,
+            step,
+            run: sample_run_columns(),
+        }
+    }
+
+    fn series_step() -> FindingStep {
+        FindingStep::Series {
+            change: FindingChange::New,
+            computed_at: time("2026-11-02T00:00:00Z"),
+        }
+    }
+
+    /// Writes the rows as a Notes unit of the dataset of `R`, and returns its input of the plan.
+    async fn input<R: ArrowRow + crate::datasets::PartOrder>(
+        store: &WriteOnceFilesystemRepository,
+        execution: u128,
+        rows: Vec<R>,
+    ) -> InputUnit {
+        let unit = UnitManifestRow {
+            dataset: R::DATASET.to_owned(),
+            ..notes_unit("2024q4", execution)
+        };
+        InputUnit::from(&unit_with_part(store, unit, rows).await)
+    }
+
+    /// Returns the task 0 of a plan of one task that computes Apple and reads `inputs`.
+    fn apple_task(inputs: Vec<InputUnit>) -> SeriesTask {
+        let computed_at = time(COMPUTED_AT);
+        let plan = SeriesPlan {
+            plan_id: PlanId::at(computed_at),
+            computed_at,
+            mode: SeriesMode::Base,
+            run_tasks: 1,
+            unit_keys: vec!["base-t0".to_owned()],
+            transform_version: 1,
+            inputs,
+            entities: vec![PlannedEntity::from(&apple())],
+        };
+        SeriesTask::new(plan, 0)
+            .expect("Given task 0 of a plan of one task, the task should always build")
+    }
+
+    fn context(
+        store: WriteOnceFilesystemRepository,
+    ) -> SeriesTaskContext<WriteOnceFilesystemRepository> {
+        SeriesTaskContext {
+            data: store,
+            run: sample_run_columns(),
+            workers: NonZeroUsize::MIN,
+            required: Vec::new(),
+        }
+    }
+
+    async fn read(
+        task: SeriesTask,
+        store: WriteOnceFilesystemRepository,
+    ) -> Result<Vec<EntityInputs>, StateError> {
+        let mut state = ReadSeriesInputs::new(task, context(store));
+        state.compute_output_data_async().await?;
+        Ok(state
+            .into_parts()
+            .1
+            .expect("Given a computed state, the output should always be present")
+            .entities)
+    }
+
+    #[tokio::test]
+    async fn should_keep_only_the_candidates_of_the_entities_of_the_task() {
+        let (_directory, store) = store();
+        let other = Candidate {
+            entity: other_entity(),
+            ..candidate(&apple_source(), "2")
+        };
+        let rows = vec![
+            candidate_row(candidate(&apple_source(), "1")),
+            candidate_row(other),
+        ];
+        let task = apple_task(vec![input(&store, 1, rows).await]);
+
+        let expected_result = vec![vec![candidate(&apple_source(), "1")]];
+
+        let result: Vec<Vec<Candidate>> = read(task, store)
+            .await
+            .expect("Given a stored candidates unit, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.candidates)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_split_the_findings_into_conflicts_and_current_findings() {
+        let (_directory, store) = store();
+        let rows = vec![
+            finding(FindingKind::Conflict, FindingStep::Filing),
+            finding(FindingKind::UnmappedRow, FindingStep::Filing),
+            finding(FindingKind::MissingReport, series_step()),
+        ];
+        let task = apple_task(vec![input(&store, 1, rows).await]);
+
+        let expected_result = vec![(
+            vec![finding(FindingKind::Conflict, FindingStep::Filing)],
+            vec![finding(FindingKind::MissingReport, series_step())],
+        )];
+
+        let result: Vec<(Vec<FindingRow>, Vec<FindingRow>)> = read(task, store)
+            .await
+            .expect("Given a stored findings unit, the read should always succeed")
+            .into_iter()
+            .map(|inputs| (inputs.conflicts, inputs.current_findings))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_empty_inputs_to_an_entity_without_rows() {
+        let (_directory, store) = store();
+        let task = apple_task(Vec::new());
+
+        let expected_result = Ok(vec![EntityInputs {
+            entity: apple(),
+            candidates: Vec::new(),
+            filings: Vec::new(),
+            conflicts: Vec::new(),
+            current_facts: Vec::new(),
+            current_findings: Vec::new(),
+        }]);
+
+        let result = read(task, store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_series_input_read_when_a_part_is_missing() {
+        let (_directory, store) = store();
+        let (_other_directory, other_store) = crate::datasets::unit_reader::fixtures::store();
+        let rows = vec![candidate_row(candidate(&apple_source(), "1"))];
+        let unit = input(&other_store, 1, rows).await;
+        let path = unit.files[0].path.clone();
+        let task = apple_task(vec![unit]);
+
+        let expected_result = Err(StateError::FailedSeriesInputRead(Box::new(
+            FailedSeriesInputRead {
+                state_name: STATE_NAME.to_owned(),
+                unit_key: "2024q4".to_owned(),
+                source: UnitReadError::MissingPartFile { path },
+            },
+        )));
+
+        let result = read(task, store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    #[test]
+    const fn should_implement_auto_traits_for_read_series_inputs() {
+        implements_auto_traits::<ReadSeriesInputs<WriteOnceFilesystemRepository>>();
+    }
+}
