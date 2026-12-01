@@ -7,14 +7,20 @@
 //!
 //! - [`filesystem`]: The [`WriteOnceFilesystemRepository`] storing each blob once as a file under
 //!   a root directory.
+//! - `gcs`: The `WriteOnceGcsRepository` storing each blob once as an object of a GCS bucket.
+//!   Only the feature `gcs` compiles it.
 
 use bytes::Bytes;
 
 use crate::implementations::repository::filesystem::DocumentKey;
 
 pub mod filesystem;
+#[cfg(feature = "gcs")]
+pub mod gcs;
 
 pub use filesystem::WriteOnceFilesystemRepository;
+#[cfg(feature = "gcs")]
+pub use gcs::WriteOnceGcsRepository;
 
 /// One blob: its key and its bytes.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
