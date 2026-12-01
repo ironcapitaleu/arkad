@@ -509,6 +509,54 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the lines of a workflow without their indentation.
+    fn unindented(workflow: &str) -> String {
+        workflow
+            .lines()
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Returns the lease terms of `job` as the lines a path workflow passes to `leased-job`.
+    fn workflow_terms(job: TransformJob) -> String {
+        let terms = job.lease_terms();
+        format!(
+            "parallel_tasks: {}\ntask_timeout_seconds: {}\nattempts: {}\n",
+            terms.parallel_tasks,
+            terms.task_timeout.as_secs(),
+            terms.attempts_per_task,
+        )
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_daily_job_in_silver_daily() {
+        let workflow = unindented(include_str!(
+            "../../../../deploy/workflows/silver-daily.yaml"
+        ));
+        let terms = workflow_terms(TransformJob::Daily);
+
+        let expected_result = true;
+
+        let result = workflow.contains(&terms);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_notes_job_in_silver_backfill() {
+        let workflow = unindented(include_str!(
+            "../../../../deploy/workflows/silver-backfill.yaml"
+        ));
+        let terms = workflow_terms(TransformJob::Notes);
+
+        let expected_result = true;
+
+        let result = workflow.contains(&terms);
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_say_that_the_variable_is_unset_when_the_setting_is_missing() {
         let error = SettingError::MissingSetting {

@@ -67,32 +67,39 @@ main:
         switch:
           - condition: ${latest_plan != lease.plan_id}
             next: end_with_other_plan
+    # `time.parse` takes at most 6 digits after the second, and a lease can hold 9. The check drops
+    # the fraction, so it compares an expiry that is at most 1 second early.
     - check_lease_expiry:
         switch:
-          - condition: ${time.parse(lease.expires_at) <= sys.now() + terms.task_timeout_seconds + clock_skew_seconds}
+          - condition: ${time.parse(text.replace_all_regex(lease.expires_at, "\\.[0-9]+", "")) <= sys.now() + terms.task_timeout_seconds + clock_skew_seconds}
             next: end_with_expiring_lease
-    - read_plan:
-        call: googleapis.storage.v1.objects.get
-        args:
-          bucket: ${control_bucket}
-          object: ${text.url_encode(plans_prefix + lease.plan_id + ".json")}
-          alt: media
-        result: plan_body
-    - count_tasks:
+    - init_worker_step:
         assign:
-          - plan: ${as_map(plan_body)}
-          - tasks: ${len(plan.units)}
+          - tasks: 0
           - worker_error: null
+    # The lease holds from here on, so every error until the delete keeps the lease to delete.
     - worker_step:
         try:
-          call: run_job
-          args:
-            project: ${project}
-            location: ${location}
-            job: ${work_job}
-            env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "work"}], env), [{"name": "ARKAD_PLAN", "value": lease.plan_id}])}'
-            task_count: ${tasks}
-            timeout_seconds: ${terms.task_timeout_seconds}
+          steps:
+            - read_plan:
+                call: googleapis.storage.v1.objects.get
+                args:
+                  bucket: ${control_bucket}
+                  object: ${text.url_encode(plans_prefix + lease.plan_id + ".json")}
+                  alt: media
+                result: plan_body
+            - count_tasks:
+                assign:
+                  - tasks: ${len(as_map(plan_body).units)}
+            - run_worker_job:
+                call: run_job
+                args:
+                  project: ${project}
+                  location: ${location}
+                  job: ${work_job}
+                  env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "work"}], env), [{"name": "ARKAD_PLAN", "value": lease.plan_id}])}'
+                  task_count: ${tasks}
+                  timeout_seconds: ${terms.task_timeout_seconds}
         except:
           as: error
           steps:
@@ -126,7 +133,7 @@ main:
         args:
           kind: ${kind}
           reason: lease_names_another_plan
-          message: ${"The lease names plan " + lease.plan_id + ", and the latest plan is " + latest_plan}
+          message: ${"The lease names plan " + lease.plan_id + ", and the latest plan is " + default(latest_plan, "none")}
         result: outcome
         next: end_run
     - end_with_expiring_lease:
@@ -140,8 +147,9 @@ main:
         return: ${outcome}
 
 # Fails the workflow if the worker job runs with other terms than the lease terms of its job kind.
-# The plan step computes the expiry of the lease from these terms, so a job with other terms can
-# outlive its lease.
+# The plan step computes the expiry of the lease from the parallel tasks, the task timeout, and the
+# attempts, so a job with other values can outlive its lease. The memory check finds a job whose
+# memory differs from the design.
 check_job_terms:
   params: [project, location, job, terms]
   steps:
@@ -313,17 +321,17 @@ delete_lease:
         except:
           as: error
           steps:
-            - check_not_found:
+            - raise_unless_not_found:
                 switch:
-                  - condition: ${default(map.get(error, "code"), 0) == 404}
-                    next: raise_worker_error
-            - raise_delete_error:
-                raise:
-                  event: lease_delete_failed
-                  message: ${"Failed to delete the lease " + object + " of generation " + generation}
-                  context:
-                    delete_error: ${error}
-                    worker_error: ${worker_error}
+                  - condition: ${default(map.get(error, "code"), 0) != 404}
+                    steps:
+                      - raise_delete_error:
+                          raise:
+                            event: lease_delete_failed
+                            message: ${"Failed to delete the lease " + object + " of generation " + generation}
+                            context:
+                              delete_error: ${error}
+                              worker_error: ${worker_error}
     - raise_worker_error:
         switch:
           - condition: ${worker_error != null}

@@ -21,7 +21,8 @@ workflow.
 ### A Run of `leased-job`
 
 1. It reads the Cloud Run job `<kind>-work`. If its parallel tasks, its attempts, or the memory of
-   its container differ from the lease terms, the workflow fails.
+   its container differ from the terms in the table below, the workflow fails. The plan step
+   computes the expiry of the lease from the parallel tasks, the task timeout, and the attempts.
 2. It runs one task of `<kind>-plan`, with `ARKAD_JOB_STEP=plan` and the variables of the caller,
    and a timeout of 10 minutes.
 3. It reads the object `leases/<kind>` of the control bucket and its GCS generation. It lists the
@@ -34,8 +35,9 @@ workflow.
    It logs `worker_step_skipped` with the reason.
 5. It reads the plan, and runs `<kind>-work` with one task per unit, `ARKAD_JOB_STEP=work`,
    `ARKAD_PLAN`, the variables of the caller, and the task timeout of the lease terms.
-6. It deletes `leases/<kind>` with the generation of step 3, also after a failed worker step. A
-   lease that no longer exists counts as deleted. Then it fails if the worker step failed.
+6. It deletes `leases/<kind>` with the generation of step 3, also after a failed read of the plan
+   or a failed worker step. A lease that no longer exists counts as deleted. Then it fails if the
+   read or the worker step failed.
 
 The lease object is the object that `GcsLeaseRepository` of `storage` writes: the JSON of a
 `Lease` at `leases/<kind>`, with the generation that GCS gives it.
@@ -44,11 +46,12 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 
 | Job kind | Variables of both steps | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
 | -------- | ----------------------- | -------------- | ------------ | -------- | ----------------------- |
-| `transform-daily` | `ARKAD_JOB_KIND=transform-daily`, and `ARKAD_UNITS=all` if the argument `units` is `all` | 4 | 1 hour | 2 | 1 GiB |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily`, and `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all` | 4 | 1 hour | 2 | 1 GiB |
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | 10 | 1 hour | 2 | 2 GiB |
 
 The terms come from "Jobs and Steps" and "Time per Task" in
-[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md).
+[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). A unit test of
+each binary checks that the path workflows pass its parallel tasks, task timeout, and attempts.
 
 ### Cloud Run Jobs
 

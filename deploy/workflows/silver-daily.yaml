@@ -13,9 +13,16 @@ main:
           - env:
               - name: ARKAD_JOB_KIND
                 value: transform-daily
+    - default_input:
+        switch:
+          - condition: ${input == null}
+            steps:
+              - empty_input:
+                  assign:
+                    - input: {}
     - read_units:
         switch:
-          - condition: ${input != null and map.get(input, "units") != null}
+          - condition: ${map.get(input, "units") != null}
             steps:
               - add_units:
                   assign:
