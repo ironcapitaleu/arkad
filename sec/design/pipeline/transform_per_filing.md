@@ -422,6 +422,14 @@ A filing is rejected when its filing machine returns an error
   second clause fails a day of 2 filings that a broken parser rejects in full.
 - A failure of this kind is a bad unit in the failure table of the job design.
 
+In the code, the writer loop of the task runner hands each `Rejected` outcome to
+`TransformUnitWriter::reject_filing`, which adds its counts to `dropped_rows`.
+`TransformUnitWriter::finish` checks the threshold before it writes the last parts, and returns
+`UnitWriteError::TooManyRejectedFilings`. The writer loop also calls the `RejectionHook` of the unit
+work with the unit key and the filing, as the filing arrives. A library does not log, so the
+binary passes a hook that logs `filing_rejected` and counts the filing. So the log names each
+rejected filing of a unit that fails, too.
+
 | Failure | Example | Result |
 | ------- | ------- | ------ |
 | Transient | A raw store read times out | The unit fails, in the reader. The machine does no I/O, so a transient error never rejects a filing |
