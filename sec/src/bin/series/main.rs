@@ -5,6 +5,8 @@ mod settings;
 // compiles each shared file into this binary as a private module.
 #[path = "../shared/json_log.rs"]
 mod json_log;
+#[path = "../shared/setting.rs"]
+mod setting;
 // This binary uses only `root_or_default`, so the raw writers would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
@@ -66,14 +68,18 @@ async fn main() -> ExitCode {
     };
     let step = match JobStep::from_variables(&variables) {
         Ok(step) => step,
-        Err(error) => return startup_failed(&error, &json!({})),
+        Err(error) => return failed("series_startup_failed", &error, &json!({})),
     };
     for root in [&roots.datasets, &roots.control] {
         if let Err(error) = fs::create_dir_all(root) {
             let message = format!(
                 "[FailedRootCreation] Failed to create the root directory, Reason: '{error}'"
             );
-            return startup_failed(&message, &json!({ "root": root.display().to_string() }));
+            return failed(
+                "series_startup_failed",
+                &message,
+                &json!({ "root": root.display().to_string() }),
+            );
         }
     }
     match step {
@@ -106,21 +112,10 @@ async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
             context["mode"] = json!(written.plan.mode);
             context["run_tasks"] = json!(written.plan.run_tasks);
             context["entities"] = json!(written.plan.entities.len());
-            tracing::info!(
-                event = "series_plan_written",
-                message = "Wrote the plan",
-                context = %context,
-            );
+            tracing::info!(event = "series_plan_written", message = "Wrote the plan", context = %context);
             ExitCode::SUCCESS
         }
-        Err(error) => {
-            tracing::error!(
-                event = "series_plan_failed",
-                message = %error,
-                context = %context,
-            );
-            ExitCode::FAILURE
-        }
+        Err(error) => failed("series_plan_failed", &error, &context),
     }
 }
 
@@ -160,21 +155,11 @@ async fn work(roots: &Roots, task: &WorkTask, execution_id: Uuid) -> ExitCode {
             log_context["fact_rows"] = json!(written.fact_rows);
             log_context["finding_rows"] = json!(written.finding_rows);
             log_context["skipped_units"] = json!(written.skipped_units);
-            tracing::info!(
-                event = "series_task_finished",
-                message = "The task wrote its units",
-                context = %log_context,
-            );
+            let message = "The task wrote its units";
+            tracing::info!(event = "series_task_finished", message = message, context = %log_context);
             ExitCode::SUCCESS
         }
-        Err(error) => {
-            tracing::error!(
-                event = "series_task_failed",
-                message = %error,
-                context = %log_context,
-            );
-            ExitCode::FAILURE
-        }
+        Err(error) => failed("series_task_failed", &error, &log_context),
     }
 }
 
@@ -184,12 +169,8 @@ fn series() -> JobKind {
         .expect("Given a hardcoded valid job kind, the creation should always succeed")
 }
 
-/// Logs a failed start and returns the failure.
-fn startup_failed(message: &dyn Display, context: &Value) -> ExitCode {
-    tracing::error!(
-        event = "series_startup_failed",
-        message = %message,
-        context = %context,
-    );
+/// Logs the error as the event, and returns the failure.
+fn failed(event: &str, message: &dyn Display, context: &Value) -> ExitCode {
+    tracing::error!(event = event, message = %message, context = %context);
     ExitCode::FAILURE
 }

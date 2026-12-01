@@ -1,9 +1,6 @@
 //! # Settings
 //!
-//! Provides the step of a run, as the environment variables name it, and the [`SettingError`] of
-//! a variable that is unset or does not parse.
-
-use std::fmt::{self, Display, Formatter};
+//! Provides the step of a run, as the environment variables name it.
 
 use sec::jobs::plan::{LeaseTerms, PlanId};
 
@@ -11,6 +8,7 @@ use crate::constants::{
     ATTEMPTS_PER_TASK, JOB_STEP_ENV_VAR, PARALLEL_TASKS, PLAN_ENV_VAR, SERIES_MODE_ENV_VAR,
     TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR, TASK_INDEX_ENV_VAR, TASK_TIMEOUT,
 };
+use crate::setting::{SettingError, invalid, number, parsed, required};
 
 /// The values of the environment variables that the binary reads. `None` is an unset variable.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -54,37 +52,6 @@ pub struct WorkTask {
     pub attempt: u32,
 }
 
-/// Error of a variable that is unset or does not parse.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SettingError {
-    /// A required variable is unset.
-    MissingSetting {
-        /// The name of the variable.
-        variable: &'static str,
-    },
-    /// A variable holds a value that does not parse.
-    InvalidSetting {
-        /// The name of the variable.
-        variable: &'static str,
-        /// The value of the variable.
-        value: String,
-    },
-}
-
-impl Display for SettingError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingSetting { variable } => {
-                write!(f, "[MissingSetting] Variable '{variable}' is unset")
-            }
-            Self::InvalidSetting { variable, value } => write!(
-                f,
-                "[InvalidSetting] Variable '{variable}' holds no valid value, Input: '{value}'"
-            ),
-        }
-    }
-}
-
 impl JobStep {
     /// Returns the step that `variables` name.
     ///
@@ -123,42 +90,6 @@ pub const fn lease_terms() -> LeaseTerms {
         parallel_tasks: PARALLEL_TASKS,
         task_timeout: TASK_TIMEOUT,
         attempts_per_task: ATTEMPTS_PER_TASK,
-    }
-}
-
-/// Returns the value of a required variable.
-fn required<'v>(
-    variable: &'static str,
-    value: Option<&'v String>,
-) -> Result<&'v str, SettingError> {
-    value
-        .map(String::as_str)
-        .ok_or(SettingError::MissingSetting { variable })
-}
-
-/// Returns the parsed value of a required variable.
-fn parsed<T>(
-    variable: &'static str,
-    value: Option<&String>,
-    parse: impl FnOnce(&str) -> Option<T>,
-) -> Result<T, SettingError> {
-    let value = required(variable, value)?;
-    parse(value).ok_or_else(|| invalid(variable, value))
-}
-
-/// Returns the number in a required variable.
-fn number<T: std::str::FromStr>(
-    variable: &'static str,
-    value: Option<&String>,
-) -> Result<T, SettingError> {
-    parsed(variable, value, |value| value.parse().ok())
-}
-
-/// Returns the error of a variable whose value does not parse.
-fn invalid(variable: &'static str, value: &str) -> SettingError {
-    SettingError::InvalidSetting {
-        variable,
-        value: value.to_owned(),
     }
 }
 
@@ -205,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn should_reject_a_task_index_above_u16_when_the_step_is_work() {
+    fn should_return_invalid_setting_when_the_task_index_is_above_u16() {
         let variables = Variables {
             task_index: Some("65536".to_owned()),
             ..work_variables()
@@ -271,6 +202,43 @@ mod tests {
             variable: SERIES_MODE_ENV_VAR,
             value: "delta".to_owned(),
         });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_job_step_is_unknown() {
+        let variables = Variables {
+            job_step: Some("run".to_owned()),
+            ..Variables::default()
+        };
+
+        let expected_result = Err(SettingError::InvalidSetting {
+            variable: JOB_STEP_ENV_VAR,
+            value: "run".to_owned(),
+        });
+
+        let result = JobStep::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_attempt_zero_when_the_task_attempt_is_unset() {
+        let variables = Variables {
+            task_attempt: None,
+            ..work_variables()
+        };
+
+        let expected_result = Ok(JobStep::Work(WorkTask {
+            plan_id: PlanId::new("2026-11-29T111500.250Z")
+                .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
+            task_index: 3,
+            task_count: 64,
+            attempt: 0,
+        }));
 
         let result = JobStep::from_variables(&variables);
 
