@@ -167,8 +167,8 @@ pub enum InvalidSeriesTask {
         #[source]
         source: InvalidValue,
     },
-    /// A `candidates` or `filings` unit of the plan has no source, so no unit per filing can be
-    /// picked.
+    /// A `candidates` or `filings` unit of the plan has no source, so the current facts rule
+    /// cannot rank the unit.
     #[error("[MissingInputSource] Unit '{unit_key}' of '{dataset}' in the plan has no source")]
     MissingInputSource {
         /// The dataset of the unit.
@@ -271,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn should_return_task_index_out_of_range_when_the_plan_has_fewer_tasks() {
+    fn should_return_invalid_task_index_when_the_plan_has_fewer_tasks() {
         let task_index = 2;
 
         let expected_result = Err(InvalidSeriesTask::InvalidTaskIndex {
@@ -301,6 +301,31 @@ mod tests {
 
         let expected_result = Err(InvalidSeriesTask::MissingInputSource {
             dataset: "candidates".to_owned(),
+            unit_key: "2024q1".to_owned(),
+        });
+
+        let result = SeriesTask::new(plan, 0).map(|task| task.task_index());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_input_source_when_a_filings_unit_has_no_source() {
+        let unit = InputUnit {
+            dataset: "filings".to_owned(),
+            source: None,
+            unit_kind: UnitKind::NotesFile,
+            unit_key: "2024q1".to_owned(),
+            schema_version: 1,
+            files: Vec::new(),
+        };
+        let plan = SeriesPlan {
+            inputs: vec![unit],
+            ..plan()
+        };
+
+        let expected_result = Err(InvalidSeriesTask::MissingInputSource {
+            dataset: "filings".to_owned(),
             unit_key: "2024q1".to_owned(),
         });
 
