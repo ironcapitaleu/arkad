@@ -751,7 +751,7 @@ flowchart LR
 - **Bounded channels** of 2 × N filings cap the memory. The largest filing has 27,529 rows in
   `num.tsv` of `2025q3` (measured).
 - In the bucket split, the reader counts the filings of each pass. The writer checks the sum
-  after the last filing ([`transform_per_filing.md`](transform_per_filing.md), "The Split").
+  after the last filing ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md)).
 
 `sec::jobs::transform::write_notes_filings` runs these threads for a Notes unit. The writer runs on
 the calling task and takes the rows through `TransformUnitWriter`. The counts of the reader reach

@@ -162,7 +162,8 @@ bucket split as the fallback.
   writer took, written and rejected, with the filings that the reader sent: each selected filing in
   the stream, or the sum of `pass_filings`. If the two differ, the unit fails with
   `UnexpectedFilingCount`. The writer writes a part per about 256 MB of rows, in both splits, so
-  a part can hold the filings of two passes.
+  a part can hold the filings of two passes
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md)).
 - **The filings of a pass.** A pass walks the selected `sub` rows of its bucket, so a filing with
   no `num` or `txt` row appears in exactly one pass. The count of a pass includes the filings that
   the machines reject, because each one still sends an outcome to the writer.
