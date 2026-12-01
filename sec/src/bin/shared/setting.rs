@@ -72,3 +72,35 @@ pub fn invalid(variable: &'static str, value: &str) -> SettingError {
         value: value.to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_print_the_value_when_the_setting_is_invalid() {
+        let error = invalid("ARKAD_JOB_STEP", "run");
+
+        let expected_result =
+            "[InvalidSetting] Variable 'ARKAD_JOB_STEP' holds no valid value, Input: 'run'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_say_that_the_variable_is_unset_when_the_setting_is_missing() {
+        let error = SettingError::MissingSetting {
+            variable: "ARKAD_PLAN",
+        };
+
+        let expected_result = "[MissingSetting] Variable 'ARKAD_PLAN' is unset";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+}
