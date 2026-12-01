@@ -355,7 +355,7 @@ next by the `TryFrom` transitions:
 | `ReadSeriesInputs` | The plan, the task index | The candidates, filings, conflicts, and current series rows of the entities of the task |
 | `StandardizeSeries` | The inputs per entity | One `SeriesOutcome` per entity |
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
-| `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key and the row counts of the units it wrote |
+| `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
   of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
