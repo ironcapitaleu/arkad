@@ -1,25 +1,70 @@
 //! # Settings
 //!
-//! Provides [`JobStep`], the step that the environment of a run names, and the parsers of its
-//! variables. Each parser takes the value of a variable, so a test needs no environment.
+//! Provides [`TransformJob`] and [`JobStep`], the job and the step that the environment of a run
+//! names, and the parsers of its variables. Each parser takes the value of a variable, so a test
+//! needs no environment.
 
 use std::fmt::{self, Display, Formatter};
 
-use sec::jobs::plan::PlanId;
+use sec::jobs::plan::{LeaseTerms, PlanId};
 
 use crate::constants::{
-    JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR, TASK_INDEX_ENV_VAR,
-    UNITS_ENV_VAR,
+    ATTEMPTS_PER_TASK, DAILY_JOB_KIND, DAILY_PARALLEL_TASKS, JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR,
+    NOTES_JOB_KIND, NOTES_PARALLEL_TASKS, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
+    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
 };
+
+/// The job of a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransformJob {
+    /// `transform-notes`: one unit per Notes file.
+    Notes,
+    /// `transform-daily`: one unit per filed date.
+    Daily,
+}
+
+impl TransformJob {
+    /// Returns the job that `ARKAD_JOB_KIND` names.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SettingError::MissingSetting`] if the variable is unset, and
+    /// [`SettingError::InvalidSetting`] if it names no job.
+    pub fn from_variables(variables: &Variables) -> Result<Self, SettingError> {
+        match required(JOB_KIND_ENV_VAR, variables.job_kind.as_ref())? {
+            NOTES_JOB_KIND => Ok(Self::Notes),
+            DAILY_JOB_KIND => Ok(Self::Daily),
+            value => Err(invalid(JOB_KIND_ENV_VAR, value)),
+        }
+    }
+
+    /// Returns the job kind, which names the lease and the folder of the plans.
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Notes => NOTES_JOB_KIND,
+            Self::Daily => DAILY_JOB_KIND,
+        }
+    }
+
+    /// Returns the settings of the worker step of the job: its parallel tasks, a task timeout of
+    /// 1 hour, and 2 attempts per task.
+    pub const fn lease_terms(self) -> LeaseTerms {
+        LeaseTerms {
+            parallel_tasks: match self {
+                Self::Notes => NOTES_PARALLEL_TASKS,
+                Self::Daily => DAILY_PARALLEL_TASKS,
+            },
+            task_timeout: TASK_TIMEOUT,
+            attempts_per_task: ATTEMPTS_PER_TASK,
+        }
+    }
+}
 
 /// The step of a run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobStep {
-    /// The plan step, with the units it takes.
-    Plan {
-        /// Whether `ARKAD_UNITS` is `all`.
-        all_units: bool,
-    },
+    /// The plan step.
+    Plan,
     /// One task of the worker step.
     Work(WorkTask),
 }
@@ -71,6 +116,8 @@ impl Display for SettingError {
 /// The values of the variables of a run. A field is `None` if its variable is unset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Variables {
+    /// `ARKAD_JOB_KIND`.
+    pub job_kind: Option<String>,
     /// `ARKAD_JOB_STEP`.
     pub job_step: Option<String>,
     /// `ARKAD_UNITS`.
@@ -88,7 +135,7 @@ pub struct Variables {
 impl JobStep {
     /// Returns the step that `variables` name.
     ///
-    /// The plan step reads `ARKAD_UNITS`: `all`, or unset. A task of the worker step reads
+    /// A task of the worker step reads
     /// `ARKAD_PLAN`, `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and `CLOUD_RUN_TASK_ATTEMPT`.
     /// An unset attempt is 0.
     ///
@@ -98,11 +145,7 @@ impl JobStep {
     /// [`SettingError::InvalidSetting`] for the first variable whose value does not parse.
     pub fn from_variables(variables: &Variables) -> Result<Self, SettingError> {
         match required(JOB_STEP_ENV_VAR, variables.job_step.as_ref())? {
-            "plan" => match variables.units.as_deref() {
-                None => Ok(Self::Plan { all_units: false }),
-                Some("all") => Ok(Self::Plan { all_units: true }),
-                Some(value) => Err(invalid(UNITS_ENV_VAR, value)),
-            },
+            "plan" => Ok(Self::Plan),
             "work" => Ok(Self::Work(WorkTask {
                 plan_id: parsed(PLAN_ENV_VAR, variables.plan.as_ref(), |plan| {
                     PlanId::new(plan).ok()
@@ -116,6 +159,19 @@ impl JobStep {
             })),
             value => Err(invalid(JOB_STEP_ENV_VAR, value)),
         }
+    }
+}
+
+/// Returns whether `ARKAD_UNITS` is `all`. Unset means no. Both steps read the variable.
+///
+/// # Errors
+///
+/// Returns [`SettingError::InvalidSetting`] if the variable holds another value.
+pub fn all_units(variables: &Variables) -> Result<bool, SettingError> {
+    match variables.units.as_deref() {
+        None => Ok(false),
+        Some("all") => Ok(true),
+        Some(value) => Err(invalid(UNITS_ENV_VAR, value)),
     }
 }
 
@@ -161,6 +217,13 @@ mod tests {
     fn plan_id() -> PlanId {
         PlanId::new("2026-11-29T111500.250Z")
             .expect("Given a hardcoded valid plan ID, parsing should always succeed")
+    }
+
+    fn job_variables(job_kind: Option<&str>) -> Variables {
+        Variables {
+            job_kind: job_kind.map(str::to_owned),
+            ..Variables::default()
+        }
     }
 
     fn work_variables() -> Variables {
@@ -284,10 +347,10 @@ mod tests {
     }
 
     #[test]
-    fn should_take_every_unit_when_the_units_are_all() {
-        let variables = plan_variables(Some("all"));
+    fn should_return_the_plan_step_when_the_step_is_plan() {
+        let variables = plan_variables(None);
 
-        let expected_result = Ok(JobStep::Plan { all_units: true });
+        let expected_result = Ok(JobStep::Plan);
 
         let result = JobStep::from_variables(&variables);
 
@@ -295,12 +358,23 @@ mod tests {
     }
 
     #[test]
-    fn should_return_the_plan_step_without_all_units_when_the_units_are_unset() {
+    fn should_return_true_when_the_units_are_all() {
+        let variables = plan_variables(Some("all"));
+
+        let expected_result = Ok(true);
+
+        let result = all_units(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_false_when_the_units_are_unset() {
         let variables = plan_variables(None);
 
-        let expected_result = Ok(JobStep::Plan { all_units: false });
+        let expected_result = Ok(false);
 
-        let result = JobStep::from_variables(&variables);
+        let result = all_units(&variables);
 
         assert_eq!(result, expected_result);
     }
@@ -314,7 +388,7 @@ mod tests {
             value: "new".to_owned(),
         });
 
-        let result = JobStep::from_variables(&variables);
+        let result = all_units(&variables);
 
         assert_eq!(result, expected_result);
     }
@@ -360,6 +434,77 @@ mod tests {
             "[InvalidSetting] Variable 'CLOUD_RUN_TASK_INDEX' holds no valid value, Input: 'first'";
 
         let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_daily_job_when_the_job_kind_is_transform_daily() {
+        let variables = job_variables(Some("transform-daily"));
+
+        let expected_result = Ok(TransformJob::Daily);
+
+        let result = TransformJob::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_notes_job_when_the_job_kind_is_transform_notes() {
+        let variables = job_variables(Some("transform-notes"));
+
+        let expected_result = Ok(TransformJob::Notes);
+
+        let result = TransformJob::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_setting_when_the_job_kind_is_unset() {
+        let variables = job_variables(None);
+
+        let expected_result = Err(SettingError::MissingSetting {
+            variable: "ARKAD_JOB_KIND",
+        });
+
+        let result = TransformJob::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_job_kind_names_no_job() {
+        let variables = job_variables(Some("series"));
+
+        let expected_result = Err(SettingError::InvalidSetting {
+            variable: "ARKAD_JOB_KIND",
+            value: "series".to_owned(),
+        });
+
+        let result = TransformJob::from_variables(&variables);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_run_four_tasks_at_once_for_the_daily_job() {
+        let job = TransformJob::Daily;
+
+        let expected_result = 4;
+
+        let result = job.lease_terms().parallel_tasks.get();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_run_ten_tasks_at_once_for_the_notes_job() {
+        let job = TransformJob::Notes;
+
+        let expected_result = 10;
+
+        let result = job.lease_terms().parallel_tasks.get();
 
         assert_eq!(result, expected_result);
     }
