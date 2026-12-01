@@ -617,10 +617,7 @@ mod tests {
             series_input(&store, 1, vec![apple_fact, other_fact]).await,
         ]);
 
-        let expected_result = vec![vec![fact_row(standardized(
-            candidate(&apple_source(), "1").period,
-            "1",
-        ))]];
+        let expected_result = vec![vec![fact_row(standardized(period, "1"))]];
 
         let result: Vec<Vec<StandardizedFactRow>> = read(task, store)
             .await

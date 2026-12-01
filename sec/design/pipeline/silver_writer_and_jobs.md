@@ -275,7 +275,9 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
   step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
   Notes. It copies `accepted` from the Notes `filings` row to a kept instance filing and its
-  candidates. The caller passes only current units.
+  candidates. The caller passes only current units. `kept_units` returns the rank of the unit it
+  keeps per filing, so a reader of the `findings` of the same units keeps the `Conflict` rows of
+  that unit.
 
 ## Byte Form of `content_digest`
 
@@ -355,14 +357,17 @@ The series step is a super-state per set of buckets, run once per task:
   the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
-  filing, the `Conflict` rows with `step = filing`, and the rows with `step = series`.
+  filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
+  from the unit that `kept_units` keeps for the filing.
 - `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time. It
   passes no conflict to `standardize_series`, which would append the conflicts to its findings
   unchanged. The `Conflict` rows pass through as rows, and `CompareWithCurrent` writes them again
   with `step = series`.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
-  270 MB, within the 2 GiB of a series task.
+  270 MB, within the 2 GiB of a series task. The worker threads of `StandardizeSeries` borrow the
+  candidates, so a task holds them once. The `Conflict` rows and the current rows sit in the input
+  and in the output of the state, so a task holds them twice.
 
 ## Series Runs and Deltas
 
