@@ -52,7 +52,8 @@ pub enum ApiError {
     /// A parameter of the request is missing, malformed, or out of range.
     #[error("[InvalidParameter] Parameter '{parameter}' is invalid, Reason: '{reason}'")]
     InvalidParameter {
-        /// The name of the parameter, or `body` for a body that is not the expected JSON.
+        /// The name of the parameter, `body` for a body that is not the expected JSON, or
+        /// `Content-Type` for a request without a JSON content type.
         parameter: &'static str,
         /// Why the value fails, for people.
         reason: &'static str,
@@ -230,11 +231,12 @@ mod tests {
     #[test]
     fn should_name_the_key_limit_in_the_detail_for_api_key_limit_reached() {
         let error = ApiError::ApiKeyLimitReached;
-        let limit = format!("holds {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys");
 
-        let expected_result = true;
+        let expected_result = format!(
+            "The account already holds {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys. Revoke one to create another."
+        );
 
-        let result = error.detail().contains(&limit);
+        let result = error.detail();
 
         assert_eq!(result, expected_result);
     }

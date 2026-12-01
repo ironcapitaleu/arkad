@@ -47,7 +47,8 @@ pub struct Problem {
 /// One bad parameter of an `invalid_parameter` [`Problem`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct ParameterError {
-    /// The name of the parameter, or `body` for a body that is not the expected JSON.
+    /// The name of the parameter, `body` for a body that is not the expected JSON, or
+    /// `Content-Type` for a request without a JSON content type.
     #[schema(example = "name")]
     pub parameter: String,
     /// Why the value fails, for people.

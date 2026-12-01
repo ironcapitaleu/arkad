@@ -41,8 +41,8 @@ const INVALID_BODY_REASON: &str = "must be a JSON object with a string field `na
 const INVALID_CONTENT_TYPE_REASON: &str = "must be `application/json`";
 
 /// The reason of an [`ApiError::InvalidParameter`] for a body that the server cannot read, such
-/// as a body above the size limit.
-const UNREADABLE_BODY_REASON: &str = "cannot be read in full";
+/// as a body above the size limit of axum.
+const UNREADABLE_BODY_REASON: &str = "cannot be read in full, or is larger than 2 MB";
 
 /// The store of the API keys, and the environment that each new key works in.
 #[derive(Clone)]
@@ -123,7 +123,7 @@ pub struct CreatedApiKeyResponse {
     request_body = CreateApiKeyRequest,
     responses(
         (status = 201, description = "The key, with its full key", body = CreatedApiKeyResponse),
-        (status = 400, description = "The body or the name is invalid", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "The content type, the body, or the name is invalid", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The account holds 10 active keys", body = Problem, content_type = "application/problem+json"),
