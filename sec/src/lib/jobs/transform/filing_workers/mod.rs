@@ -16,11 +16,9 @@ use tokio::runtime::Builder;
 use tokio::sync::mpsc::{self, Sender};
 
 use crate::datasets::{TransformUnitWriter, UnitWriteError};
-use crate::error::StateMachine as StateMachineError;
 use crate::implementations::filing_machine::{FilingOutcome, run_filing};
 use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_input::FilingInput;
-use crate::shared::filing_rows::FilingRows;
 use crate::shared::notes_reader::OutOfOrderRow;
 
 /// One message of the channel from the filing workers and the reader to the writer.
@@ -35,13 +33,6 @@ pub enum WriterMessage {
 pub enum WriteFailure {
     /// The writer did not take the rows of a filing.
     FailedUnitWrite(UnitWriteError),
-    /// The filing machine rejected a filing.
-    RejectedFiling {
-        /// The accession number of the filing.
-        filing: String,
-        /// The error of the state or the transition that failed.
-        error: StateMachineError,
-    },
     /// The Notes reader sent the restart message.
     Restart(OutOfOrderRow),
 }
@@ -69,8 +60,9 @@ pub fn spawn_workers<T: Send + 'static>(
         .collect()
 }
 
-/// Pushes the rows of each written filing of `receiver` to `writer`, and calls `on_written` with
-/// them first. Stops at the end of the channel, or at the first failure.
+/// Hands the outcome of each filing of `receiver` to `writer`, and calls `on_filing` with it first.
+/// The writer pushes the rows of a written filing, and counts a rejected filing. Stops at the end
+/// of the channel, or at the first failure.
 ///
 /// # Returns
 ///
@@ -78,7 +70,7 @@ pub fn spawn_workers<T: Send + 'static>(
 pub async fn write_outcomes<S>(
     receiver: &mut mpsc::Receiver<WriterMessage>,
     writer: &mut TransformUnitWriter<'_, S>,
-    mut on_written: impl FnMut(&FilingRows),
+    mut on_filing: impl FnMut(&FilingOutcome),
 ) -> Option<WriteFailure>
 where
     S: WriteRepository<Record = Blob>
@@ -87,17 +79,16 @@ where
 {
     while let Some(message) = receiver.recv().await {
         match message {
-            WriterMessage::Filing(FilingOutcome::Written(rows)) => {
-                on_written(&rows);
-                if let Err(error) = writer.push_filing(*rows).await {
-                    return Some(WriteFailure::FailedUnitWrite(error));
+            WriterMessage::Filing(outcome) => {
+                on_filing(&outcome);
+                match outcome {
+                    FilingOutcome::Written(rows) => {
+                        if let Err(error) = writer.push_filing(*rows).await {
+                            return Some(WriteFailure::FailedUnitWrite(error));
+                        }
+                    }
+                    FilingOutcome::Rejected(rejected) => writer.reject_filing(&rejected.counts),
                 }
-            }
-            WriterMessage::Filing(FilingOutcome::Rejected(rejected)) => {
-                return Some(WriteFailure::RejectedFiling {
-                    filing: rejected.filing,
-                    error: rejected.error,
-                });
             }
             WriterMessage::Restart(row) => return Some(WriteFailure::Restart(row)),
         }

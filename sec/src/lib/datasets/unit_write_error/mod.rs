@@ -61,6 +61,18 @@ pub enum UnitWriteError {
         reason: String,
     },
 
+    /// The filing machine rejected too many selected filings of the unit, so the writer writes no
+    /// last part and no list row. A part that the writer flushed before stays in the attempt folder.
+    #[error(
+        "[TooManyRejectedFilings] The filing machine rejected {rejected} of the {selected} selected filings of the unit"
+    )]
+    TooManyRejectedFilings {
+        /// The number of rejected filings.
+        rejected: u64,
+        /// The number of selected filings: the written and the rejected filings.
+        selected: u64,
+    },
+
     /// The store did not write the list file, for example because a blob exists at its key.
     #[error("[FailedManifestWrite] Failed to write the unit manifests, Caused by: {source}")]
     FailedManifestWrite {
