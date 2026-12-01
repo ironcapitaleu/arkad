@@ -796,9 +796,11 @@ mod tests {
     async fn should_drop_the_counts_of_a_rejected_filing_when_the_writer_restarts() {
         let (_root, store) = temp_store();
         let mut writer = started(start(&store).await);
-        writer.reject_filing(&SourceCounts::rejected(10));
+        let rejected_before_the_restart = SourceCounts::rejected(10);
+        let rejected_after_the_restart = SourceCounts::rejected(0);
+        writer.reject_filing(&rejected_before_the_restart);
         writer.restart_with_buckets();
-        writer.reject_filing(&SourceCounts::rejected(0));
+        writer.reject_filing(&rejected_after_the_restart);
         writer
             .push_filing(fixture_filing().await)
             .await
