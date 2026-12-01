@@ -22,7 +22,8 @@ use xbrl::core::filing::EntityId;
 
 use crate::datasets::{
     ArrowRow, CandidateRow, FilingRow, FindingKind, FindingRow, FindingStep, RowFilter,
-    StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates, read_files,
+    StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates, kept_units,
+    read_files,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedSeriesInputRead;
@@ -38,12 +39,14 @@ pub use constants::STATE_NAME;
 /// Reads the rows of the entities of one series task from the units of its plan.
 ///
 /// - `candidates` and `standardized_facts`: it decodes only the row groups of the buckets of the
-///   task, and keeps the rows of the entities of the task.
+///   task.
 /// - `filings` and `findings`: it decodes the other columns only for the rows of the entities of
 ///   the task.
 /// - It keeps the `filings` and `candidates` rows of one unit per filing, by
 ///   [`current_filings_and_candidates`].
-/// - It keeps the `Conflict` rows with `step = filing`, and the rows with `step = series`.
+/// - It keeps the rows of the entities of the task.
+/// - It keeps the `Conflict` rows with `step = filing` of the unit that holds the kept filing, by
+///   [`kept_units`], and the rows with `step = series`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReadSeriesInputs<D> {
     input: SeriesTask,
@@ -74,7 +77,7 @@ impl<D> ReadSeriesInputs<D> {
 struct TaskRows {
     filings: Vec<(UnitPreference, Vec<FilingRow>)>,
     candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
-    findings: Vec<FindingRow>,
+    findings: Vec<(Option<UnitPreference>, Vec<FindingRow>)>,
     facts: Vec<StandardizedFactRow>,
 }
 
@@ -101,21 +104,24 @@ where
             };
             match unit.dataset.as_str() {
                 CandidateRow::DATASET => {
-                    let mut read: Vec<CandidateRow> = self.read(unit, &buckets).await?;
-                    read.retain(|row| entities.contains(&row.candidate.entity));
-                    rows.candidates.push((preference(), read));
+                    rows.candidates
+                        .push((preference(), self.read(unit, &buckets).await?));
                 }
                 FilingRow::DATASET => {
                     rows.filings
                         .push((preference(), self.read(unit, &by_entity).await?));
                 }
-                FindingRow::DATASET => rows.findings.extend(self.read(unit, &by_entity).await?),
+                FindingRow::DATASET => {
+                    // A series unit has no source, and holds no `Conflict` row with
+                    // `step = filing`.
+                    let preference = unit
+                        .source
+                        .map(|source| UnitPreference::of(source, &unit.unit_key));
+                    rows.findings
+                        .push((preference, self.read(unit, &by_entity).await?));
+                }
                 StandardizedFactRow::DATASET => {
-                    let read: Vec<StandardizedFactRow> = self.read(unit, &buckets).await?;
-                    rows.facts.extend(
-                        read.into_iter()
-                            .filter(|row| entities.contains(&row.fact.entity)),
-                    );
+                    rows.facts.extend(self.read(unit, &buckets).await?);
                 }
                 other => {
                     return Err(Self::failed(
@@ -174,6 +180,7 @@ fn group_by_entity(task: &SeriesTask, rows: TaskRows) -> Vec<EntityInputs> {
             (entity.clone(), inputs)
         })
         .collect();
+    let kept = kept_units(&rows.filings, &rows.candidates);
     let (filings, candidates) = current_filings_and_candidates(rows.filings, rows.candidates);
     for filing in filings {
         if let Some(inputs) = by_entity.get_mut(&filing.entity) {
@@ -190,14 +197,21 @@ fn group_by_entity(task: &SeriesTask, rows: TaskRows) -> Vec<EntityInputs> {
             inputs.current_facts.push(row);
         }
     }
-    for row in rows.findings {
-        let Some(inputs) = by_entity.get_mut(&row.entity) else {
-            continue;
-        };
-        match row.step {
-            FindingStep::Filing if row.kind == FindingKind::Conflict => inputs.conflicts.push(row),
-            FindingStep::Series { .. } => inputs.current_findings.push(row),
-            FindingStep::Filing => {}
+    for (preference, findings) in rows.findings {
+        for row in findings {
+            let Some(inputs) = by_entity.get_mut(&row.entity) else {
+                continue;
+            };
+            // A `Conflict` row counts only from the unit that holds the kept filing.
+            let of_kept_unit = preference.is_some()
+                && row.filing.as_ref().and_then(|filing| kept.get(filing)) == preference.as_ref();
+            match row.step {
+                FindingStep::Filing if row.kind == FindingKind::Conflict && of_kept_unit => {
+                    inputs.conflicts.push(row);
+                }
+                FindingStep::Series { .. } => inputs.current_findings.push(row),
+                FindingStep::Filing => {}
+            }
         }
     }
     by_entity.into_values().collect()
@@ -309,13 +323,15 @@ mod tests {
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use xbrl::core::candidate::Candidate;
     use xbrl::core::fact::FilingSource;
-    use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source};
+    use xbrl::core::standardized::StandardizedFact;
+    use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
 
     use super::*;
+    use crate::datasets::implementations::UnitKind;
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::series_plan::SeriesMode;
     use crate::datasets::unit_reader::fixtures::{notes_unit, store, time, unit_with_part};
-    use crate::datasets::{FindingChange, UnitManifestRow};
+    use crate::datasets::{FactChange, FindingChange, SourceKind, UnitManifestRow};
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
     use crate::shared::entity_bucket::entity_bucket;
     use crate::shared::plan_id::PlanId;
@@ -326,9 +342,16 @@ mod tests {
         source("0000320193-24-000123", date(2024, 11, 1))
     }
 
+    /// Returns an entity other than Apple in the bucket of Apple, so the bucket filter keeps its
+    /// rows, and only the filter by entity drops them.
     fn other_entity() -> EntityId {
-        EntityId::new("cik", "0000789019")
-            .expect("Given a hardcoded scheme and ID, the creation should always succeed")
+        (0_u64..10_000)
+            .map(|number| {
+                EntityId::new("cik", format!("{number:010}"))
+                    .expect("Given a ten-digit ID, the creation should always succeed")
+            })
+            .find(|entity| *entity != apple() && entity_bucket(entity) == entity_bucket(&apple()))
+            .expect("Given 64 buckets, another entity of the bucket should always exist")
     }
 
     fn candidate_row(candidate: Candidate) -> CandidateRow {
@@ -355,6 +378,15 @@ mod tests {
         }
     }
 
+    fn fact_row(fact: StandardizedFact) -> StandardizedFactRow {
+        StandardizedFactRow {
+            fact,
+            change: FactChange::New,
+            computed_at: time("2026-11-02T00:00:00Z"),
+            run: sample_run_columns(),
+        }
+    }
+
     fn series_step() -> FindingStep {
         FindingStep::Series {
             change: FindingChange::New,
@@ -368,9 +400,47 @@ mod tests {
         execution: u128,
         rows: Vec<R>,
     ) -> InputUnit {
+        unit_input(store, notes_unit("2024q4", execution), rows).await
+    }
+
+    /// Writes the rows as a `filing_day` unit of the dataset of `R`, and returns its input.
+    async fn instance_input<R: ArrowRow + crate::datasets::PartOrder>(
+        store: &WriteOnceFilesystemRepository,
+        execution: u128,
+        rows: Vec<R>,
+    ) -> InputUnit {
+        let unit = UnitManifestRow {
+            source: Some(SourceKind::Instance),
+            unit_kind: UnitKind::FilingDay,
+            unit_key: "2024-11-01".to_owned(),
+            ..notes_unit("2024-11-01", execution)
+        };
+        unit_input(store, unit, rows).await
+    }
+
+    /// Writes the rows as a `series_base` unit of the dataset of `R`, and returns its input.
+    async fn series_input<R: ArrowRow + crate::datasets::PartOrder>(
+        store: &WriteOnceFilesystemRepository,
+        execution: u128,
+        rows: Vec<R>,
+    ) -> InputUnit {
+        let unit = UnitManifestRow {
+            source: None,
+            unit_kind: UnitKind::SeriesBase,
+            unit_key: "base-t0".to_owned(),
+            ..notes_unit("base-t0", execution)
+        };
+        unit_input(store, unit, rows).await
+    }
+
+    async fn unit_input<R: ArrowRow + crate::datasets::PartOrder>(
+        store: &WriteOnceFilesystemRepository,
+        unit: UnitManifestRow,
+        rows: Vec<R>,
+    ) -> InputUnit {
         let unit = UnitManifestRow {
             dataset: R::DATASET.to_owned(),
-            ..notes_unit("2024q4", execution)
+            ..unit
         };
         InputUnit::from(&unit_with_part(store, unit, rows).await)
     }
@@ -444,12 +514,16 @@ mod tests {
     #[tokio::test]
     async fn should_split_the_findings_into_conflicts_and_current_findings() {
         let (_directory, store) = store();
+        let candidates = vec![candidate_row(candidate(&apple_source(), "1"))];
         let rows = vec![
             finding(FindingKind::Conflict, FindingStep::Filing),
             finding(FindingKind::UnmappedRow, FindingStep::Filing),
             finding(FindingKind::MissingReport, series_step()),
         ];
-        let task = apple_task(vec![input(&store, 1, rows).await]);
+        let task = apple_task(vec![
+            input(&store, 1, candidates).await,
+            input(&store, 2, rows).await,
+        ]);
 
         let expected_result = vec![(
             vec![finding(FindingKind::Conflict, FindingStep::Filing)],
@@ -462,6 +536,128 @@ mod tests {
             .into_iter()
             .map(|inputs| (inputs.conflicts, inputs.current_findings))
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the inputs of a filing in an instance unit and a Notes unit, with one `Conflict`
+    /// row in the `findings` unit of each. The Notes row names the concept `NotesOnly`.
+    async fn filing_in_two_units(store: &WriteOnceFilesystemRepository) -> Vec<InputUnit> {
+        let notes_conflict = FindingRow {
+            concepts: vec!["NotesOnly".to_owned()],
+            ..finding(FindingKind::Conflict, FindingStep::Filing)
+        };
+        vec![
+            input(
+                store,
+                1,
+                vec![candidate_row(candidate(&apple_source(), "1"))],
+            )
+            .await,
+            instance_input(
+                store,
+                2,
+                vec![candidate_row(candidate(&apple_source(), "2"))],
+            )
+            .await,
+            input(store, 3, vec![notes_conflict]).await,
+            instance_input(
+                store,
+                4,
+                vec![finding(FindingKind::Conflict, FindingStep::Filing)],
+            )
+            .await,
+        ]
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_conflict_of_the_kept_unit_when_two_units_hold_the_filing() {
+        let (_directory, store) = store();
+        let task = apple_task(filing_in_two_units(&store).await);
+
+        let expected_result = vec![vec![finding(FindingKind::Conflict, FindingStep::Filing)]];
+
+        let result: Vec<Vec<FindingRow>> = read(task, store)
+            .await
+            .expect("Given stored units, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.conflicts)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_candidates_of_the_kept_unit_when_two_units_hold_the_filing() {
+        let (_directory, store) = store();
+        let task = apple_task(filing_in_two_units(&store).await);
+
+        let expected_result = vec![vec![candidate(&apple_source(), "2")]];
+
+        let result: Vec<Vec<Candidate>> = read(task, store)
+            .await
+            .expect("Given stored units, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.candidates)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_only_the_current_facts_of_the_entities_of_the_task() {
+        let (_directory, store) = store();
+        let period = candidate(&apple_source(), "1").period;
+        let apple_fact = fact_row(standardized(period, "1"));
+        let other_fact = fact_row(StandardizedFact {
+            entity: other_entity(),
+            ..standardized(period, "2")
+        });
+        let task = apple_task(vec![
+            series_input(&store, 1, vec![apple_fact, other_fact]).await,
+        ]);
+
+        let expected_result = vec![vec![fact_row(standardized(
+            candidate(&apple_source(), "1").period,
+            "1",
+        ))]];
+
+        let result: Vec<Vec<StandardizedFactRow>> = read(task, store)
+            .await
+            .expect("Given a stored series unit, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.current_facts)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_dataset_when_the_plan_names_another_dataset() {
+        let (_directory, store) = store();
+        let unit = InputUnit {
+            dataset: "as_is_facts".to_owned(),
+            ..input(
+                &store,
+                1,
+                vec![candidate_row(candidate(&apple_source(), "1"))],
+            )
+            .await
+        };
+        let task = apple_task(vec![unit]);
+
+        let expected_result = Err(StateError::FailedSeriesInputRead(Box::new(
+            FailedSeriesInputRead {
+                state_name: STATE_NAME.to_owned(),
+                unit_key: "2024q4".to_owned(),
+                source: UnitReadError::UnexpectedDataset {
+                    dataset: "as_is_facts".to_owned(),
+                    expected: "candidates, filings, findings, or standardized_facts",
+                },
+            },
+        )));
+
+        let result = read(task, store).await;
 
         assert_eq!(result, expected_result);
     }

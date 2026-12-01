@@ -12,6 +12,7 @@ use state_maschine::prelude::{Context as SMContext, StateData as SMStateData};
 use thiserror::Error;
 use xbrl::core::elements::CanonicalElementKind;
 use xbrl::core::filing::EntityId;
+use xbrl::core::invalid_value::InvalidValue;
 
 use crate::datasets::{ArrowRow, CandidateRow, FilingRow, RunColumns};
 use crate::error::State as StateError;
@@ -35,14 +36,14 @@ impl SeriesTask {
     /// # Errors
     ///
     /// Returns:
-    /// - [`InvalidSeriesTask::TaskIndexOutOfRange`] if the plan has no task of that index.
-    /// - [`InvalidSeriesTask::InvalidPlannedEntity`] if an entity of the task is no valid
+    /// - [`InvalidSeriesTask::InvalidTaskIndex`] if the plan has no task of that index.
+    /// - [`InvalidSeriesTask::InvalidPlannedEntity`] if an entity of the task is not a valid
     ///   entity ID.
     /// - [`InvalidSeriesTask::MissingInputSource`] if a `candidates` or `filings` unit of the plan
     ///   has no source.
     pub fn new(plan: SeriesPlan, task_index: u16) -> Result<Self, InvalidSeriesTask> {
         if task_index >= plan.run_tasks {
-            return Err(InvalidSeriesTask::TaskIndexOutOfRange {
+            return Err(InvalidSeriesTask::InvalidTaskIndex {
                 task_index,
                 run_tasks: plan.run_tasks,
             });
@@ -63,9 +64,9 @@ impl SeriesTask {
             .map(|entity| {
                 EntityId::new(&entity.entity_scheme, &entity.entity_id)
                     .map(|id| (id, entity.entity_bucket))
-                    .map_err(|error| InvalidSeriesTask::InvalidPlannedEntity {
+                    .map_err(|source| InvalidSeriesTask::InvalidPlannedEntity {
                         entity_id: entity.entity_id.clone(),
-                        reason: error.to_string(),
+                        source,
                     })
             })
             .collect::<Result<_, _>>()?;
@@ -148,22 +149,23 @@ impl StateData for SeriesTask {
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum InvalidSeriesTask {
     /// The task index is not below the task count of the plan.
-    #[error("[TaskIndexOutOfRange] Task '{task_index}' is not below the task count '{run_tasks}'")]
-    TaskIndexOutOfRange {
+    #[error("[InvalidTaskIndex] Task '{task_index}' is not below the task count '{run_tasks}'")]
+    InvalidTaskIndex {
         /// The index of the task.
         task_index: u16,
         /// The task count of the plan.
         run_tasks: u16,
     },
-    /// An entity of the plan is no valid entity ID.
+    /// An entity of the plan is not a valid entity ID.
     #[error(
-        "[InvalidPlannedEntity] Planned entity '{entity_id}' is no valid entity ID, Reason: '{reason}'"
+        "[InvalidPlannedEntity] Planned entity '{entity_id}' is not a valid entity ID, Caused by: {source}"
     )]
     InvalidPlannedEntity {
         /// The ID of the entity, as the plan holds it.
         entity_id: String,
         /// Why the ID is not valid.
-        reason: String,
+        #[source]
+        source: InvalidValue,
     },
     /// A `candidates` or `filings` unit of the plan has no source, so no unit per filing can be
     /// picked.
@@ -217,6 +219,7 @@ where
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use xbrl::core::invalid_value::InvalidValueReason;
 
     use super::*;
     use crate::datasets::implementations::UnitKind;
@@ -271,7 +274,7 @@ mod tests {
     fn should_return_task_index_out_of_range_when_the_plan_has_fewer_tasks() {
         let task_index = 2;
 
-        let expected_result = Err(InvalidSeriesTask::TaskIndexOutOfRange {
+        let expected_result = Err(InvalidSeriesTask::InvalidTaskIndex {
             task_index: 2,
             run_tasks: 2,
         });
@@ -313,12 +316,12 @@ mod tests {
             ..plan()
         };
 
-        let expected_result = true;
+        let expected_result = Err(InvalidSeriesTask::InvalidPlannedEntity {
+            entity_id: String::new(),
+            source: InvalidValue::new("EntityId", InvalidValueReason::Empty, ""),
+        });
 
-        let result = matches!(
-            SeriesTask::new(plan, 0),
-            Err(InvalidSeriesTask::InvalidPlannedEntity { .. })
-        );
+        let result = SeriesTask::new(plan, 0).map(|task| task.task_index());
 
         assert_eq!(result, expected_result);
     }
