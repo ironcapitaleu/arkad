@@ -1,7 +1,8 @@
 //! # Plan Step Error
 //!
 //! Provides [`SeriesPlanStepError`], the error when the series plan step writes no plan, and
-//! [`FailedAfterLease`] and [`AfterLeaseError`], an error of the step after it took the lease.
+//! [`FailedAfterLease`] with its [`AfterLeaseError`], the error of the step after it took the
+//! lease.
 
 use storage::{LeaseError, LeaseGeneration};
 use thiserror::Error;
@@ -19,7 +20,7 @@ pub enum SeriesPlanStepError {
     #[error(transparent)]
     FailedUnitRead(UnitReadError),
 
-    /// The step failed to find, read, or write a plan.
+    /// The step failed to read the plan of the latest run that counts, before it took the lease.
     ///
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
