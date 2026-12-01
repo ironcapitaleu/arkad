@@ -14,9 +14,10 @@
 //!   `gcs` compiles it.
 //! - [`lease`]: The [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) storing each
 //!   lease as a file under a root directory.
-//! - [`write_once`]: The [`Blob`](write_once::Blob) and the
-//!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) storing
-//!   each blob once as a file under a root directory.
+//! - [`write_once`]: The [`Blob`](write_once::Blob) and two write-once stores.
+//!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) stores each
+//!   blob once as a file under a root directory. `WriteOnceGcsRepository` stores each blob once as
+//!   an object of a GCS bucket. Only the feature `gcs` compiles it.
 
 pub mod filesystem;
 #[cfg(feature = "gcs")]
