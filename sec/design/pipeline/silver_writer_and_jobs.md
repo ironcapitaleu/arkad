@@ -390,7 +390,8 @@ next by the `TryFrom` transitions:
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
   task with 783,552 candidate rows peaks at 2,304 MiB. The read alone, in its own process, peaks at
-  1,874 MiB. That is more than the 2 GiB of a series task. The example `series_measure` of `sec`
+  1,874 MiB. A series task gets 4 GiB
+  ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). The example `series_measure` of `sec`
   gives these numbers. The worker threads of `StandardizeSeries` borrow the candidates, so a task
   holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
   the state, so a task holds them twice.
@@ -819,7 +820,7 @@ holds the measurement.
 | --- | ------------ | ------ | -------------- |
 | `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
 | `transform`, days | 1 hour | 1 GiB | 4 |
-| `series`, work | 30 minutes | 2 GiB. Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 16 |
+| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 16 |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling
@@ -908,10 +909,10 @@ jobs, and are not in this list.
   returns it. The series step writes the findings that its functions return, so silver holds no
   `MixedStarts` row until `xbrl` has a function that returns one.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Memory of a series task.** On synthetic data, with the glibc allocator and 4 workers, a base
-  task needs more than its 2 GiB (see [The Super-State](#the-super-state)). The static musl
-  binary is not measured, and the peak grows with the worker count. The owner decides the fix:
-  more memory per task, more tasks per run, or a read that holds fewer candidates at once.
+- **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
+  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static musl binary
+  is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
+  candidates at once.
 - **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
   task takes 14 seconds, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,
   496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
