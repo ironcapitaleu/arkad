@@ -85,20 +85,29 @@ where
     /// Reads the rows of the entities of the task from each unit of the plan.
     async fn read_task_rows(&self) -> Result<TaskRows, FailedSeriesInputRead> {
         let entities: BTreeSet<EntityId> = self.input.entities().keys().cloned().collect();
+        let mut rows = TaskRows::default();
+        // A task without an entity has no row to read.
+        if entities.is_empty() {
+            return Ok(rows);
+        }
         let buckets = RowFilter::EntityBuckets(self.input.buckets());
         let by_entity = RowFilter::Entities(entities.clone());
-        let mut rows = TaskRows::default();
         for unit in &self.input.plan().inputs {
-            let preference = UnitPreference::of(unit.source, &unit.unit_key);
+            let preference = || {
+                let source = unit.source.expect(
+                    "Given a task that SeriesTask::new checked, a candidates or filings unit should always have a source",
+                );
+                UnitPreference::of(source, &unit.unit_key)
+            };
             match unit.dataset.as_str() {
                 CandidateRow::DATASET => {
                     let mut read: Vec<CandidateRow> = self.read(unit, &buckets).await?;
                     read.retain(|row| entities.contains(&row.candidate.entity));
-                    rows.candidates.push((preference, read));
+                    rows.candidates.push((preference(), read));
                 }
                 FilingRow::DATASET => {
                     rows.filings
-                        .push((preference, self.read(unit, &by_entity).await?));
+                        .push((preference(), self.read(unit, &by_entity).await?));
                 }
                 FindingRow::DATASET => rows.findings.extend(self.read(unit, &by_entity).await?),
                 StandardizedFactRow::DATASET => {

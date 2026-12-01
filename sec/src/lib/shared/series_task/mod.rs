@@ -13,7 +13,7 @@ use thiserror::Error;
 use xbrl::core::elements::CanonicalElementKind;
 use xbrl::core::filing::EntityId;
 
-use crate::datasets::RunColumns;
+use crate::datasets::{ArrowRow, CandidateRow, FilingRow, RunColumns};
 use crate::error::State as StateError;
 use crate::jobs::series::SeriesPlan;
 use crate::traits::state_machine::state::{Context, StateData};
@@ -38,11 +38,22 @@ impl SeriesTask {
     /// - [`InvalidSeriesTask::TaskIndexOutOfRange`] if the plan has no task of that index.
     /// - [`InvalidSeriesTask::InvalidPlannedEntity`] if an entity of the task is no valid
     ///   entity ID.
+    /// - [`InvalidSeriesTask::MissingInputSource`] if a `candidates` or `filings` unit of the plan
+    ///   has no source.
     pub fn new(plan: SeriesPlan, task_index: u16) -> Result<Self, InvalidSeriesTask> {
         if task_index >= plan.run_tasks {
             return Err(InvalidSeriesTask::TaskIndexOutOfRange {
                 task_index,
                 run_tasks: plan.run_tasks,
+            });
+        }
+        if let Some(unit) = plan.inputs.iter().find(|unit| {
+            unit.source.is_none()
+                && [CandidateRow::DATASET, FilingRow::DATASET].contains(&unit.dataset.as_str())
+        }) {
+            return Err(InvalidSeriesTask::MissingInputSource {
+                dataset: unit.dataset.clone(),
+                unit_key: unit.unit_key.clone(),
             });
         }
         let entities = plan
@@ -154,6 +165,15 @@ pub enum InvalidSeriesTask {
         /// Why the ID is not valid.
         reason: String,
     },
+    /// A `candidates` or `filings` unit of the plan has no source, so no unit per filing can be
+    /// picked.
+    #[error("[MissingInputSource] Unit '{unit_key}' of '{dataset}' in the plan has no source")]
+    MissingInputSource {
+        /// The dataset of the unit.
+        dataset: String,
+        /// The key of the unit.
+        unit_key: String,
+    },
 }
 
 /// The context of the states of one series task: the data store, the run columns, the worker
@@ -199,9 +219,10 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::datasets::implementations::UnitKind;
     use crate::datasets::series_plan::SeriesMode;
     use crate::datasets::unit_reader::fixtures::time;
-    use crate::jobs::series::PlannedEntity;
+    use crate::jobs::series::{InputUnit, PlannedEntity};
     use crate::shared::plan_id::PlanId;
 
     fn planned(entity_id: &str, entity_bucket: u8) -> PlannedEntity {
@@ -256,6 +277,31 @@ mod tests {
         });
 
         let result = SeriesTask::new(plan(), task_index).map(|task| task.task_index());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_input_source_when_a_candidates_unit_has_no_source() {
+        let unit = InputUnit {
+            dataset: "candidates".to_owned(),
+            source: None,
+            unit_kind: UnitKind::NotesFile,
+            unit_key: "2024q1".to_owned(),
+            schema_version: 1,
+            files: Vec::new(),
+        };
+        let plan = SeriesPlan {
+            inputs: vec![unit],
+            ..plan()
+        };
+
+        let expected_result = Err(InvalidSeriesTask::MissingInputSource {
+            dataset: "candidates".to_owned(),
+            unit_key: "2024q1".to_owned(),
+        });
+
+        let result = SeriesTask::new(plan, 0).map(|task| task.task_index());
 
         assert_eq!(result, expected_result);
     }
