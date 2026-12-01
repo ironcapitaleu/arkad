@@ -353,3 +353,45 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 }
+
+/// A series task and a context for the tests of the series states and transitions.
+#[cfg(test)]
+pub(crate) mod fixtures {
+    use std::num::NonZeroUsize;
+
+    use super::{SeriesTask, SeriesTaskContext};
+    use crate::datasets::implementations::run_columns::sample_run_columns;
+    use crate::datasets::series_plan::SeriesMode;
+    use crate::jobs::series::SeriesPlan;
+    use crate::shared::plan_id::PlanId;
+
+    /// Returns the task 0 of a base plan of one task with no entity and no input.
+    pub fn empty_task() -> SeriesTask {
+        let computed_at = "2026-11-29T11:02:08.713Z"
+            .parse()
+            .expect("Given a valid hardcoded time, the parse should always succeed");
+        let plan = SeriesPlan {
+            plan_id: PlanId::at(computed_at),
+            computed_at,
+            mode: SeriesMode::Base,
+            run_tasks: 1,
+            unit_keys: vec!["base-t0".to_owned()],
+            transform_version: 1,
+            inputs: Vec::new(),
+            entities: Vec::new(),
+        };
+        SeriesTask::new(plan, 0)
+            .expect("Given task 0 of a plan of one task, the task should always build")
+    }
+
+    /// Returns a context with no store, one worker, and no required concept.
+    pub fn context() -> SeriesTaskContext<()> {
+        SeriesTaskContext {
+            data: (),
+            run: sample_run_columns(),
+            attempt: 0,
+            workers: NonZeroUsize::MIN,
+            required: Vec::new(),
+        }
+    }
+}

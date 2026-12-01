@@ -352,14 +352,16 @@ step on a filing with segment values and asserts that no output row carries a ru
 
 ### The Super-State
 
-The series step is a super-state per set of buckets, run once per task:
+The series step is a super-state per set of buckets, run once per task. `run_series_task` of
+`sec::implementations::series_machine` runs its four states in order, and moves from one to the
+next by the `TryFrom` transitions:
 
 | State | Input | Output |
 | ----- | ----- | ------ |
 | `ReadSeriesInputs` | The plan, the task index | The candidates, filings, conflicts, and current series rows of the entities of the task |
 | `StandardizeSeries` | The inputs per entity | One `SeriesOutcome` per entity |
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
-| `WriteSeriesUnit` | The rows to write | The `unit_manifests` row of the unit |
+| `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
   of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
@@ -891,9 +893,6 @@ jobs, and are not in this list.
   columns of every row. It decodes the other columns only for its own entities. The prototype found 99
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
-- **`MixedStarts`.** The contract lists it as a kind of `findings`. No function of `xbrl::core`
-  returns it. The series step writes the findings that its functions return, so silver holds no
-  `MixedStarts` row until `xbrl` has a function that returns one.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
 - **Time of a series task.** Not measured. Each task reads every `candidates` part whole, so a
   base run of 64 tasks reads all of `candidates` 64 times: about 75 to 150 GB (estimate: 58
