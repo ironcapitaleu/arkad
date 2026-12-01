@@ -10,6 +10,7 @@ use storage::{JobKind, LeaseError};
 use thiserror::Error;
 
 use crate::jobs::plan::{PlanError, PlanId};
+use crate::jobs::transform::{FailureKind, UnitFailure};
 
 /// Error of a worker task that did not record its unit. `E` is the error of its
 /// [`UnitWork`](crate::jobs::transform::UnitWork).
@@ -69,6 +70,21 @@ pub enum TaskError<E> {
         #[source]
         source: E,
     },
+}
+
+impl<E: UnitFailure> TaskError<E> {
+    /// Returns the kind of the failure for the run summary: [`FailureKind::Lease`] for a lost
+    /// lease, [`FailureKind::Transient`] for a failed read of the lease or the plan storage,
+    /// [`FailureKind::BadUnit`] for a missing plan or unit, and the kind of the work error
+    /// otherwise.
+    pub fn failure_kind(&self) -> FailureKind {
+        match self {
+            Self::LostLease { .. } => FailureKind::Lease,
+            Self::FailedLeaseRead(_) | Self::FailedPlanStorage(_) => FailureKind::Transient,
+            Self::MissingPlan { .. } | Self::MissingUnit { .. } => FailureKind::BadUnit,
+            Self::FailedUnitWork { source, .. } => source.failure_kind(),
+        }
+    }
 }
 
 /// Why the lease of a job kind does not cover a worker task.

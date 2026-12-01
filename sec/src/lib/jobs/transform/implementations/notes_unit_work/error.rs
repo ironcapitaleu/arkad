@@ -9,9 +9,11 @@ use storage::ReadError;
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::jobs::transform::NotesPipelineError;
+use crate::jobs::transform::failure_kind::{read_failure_kind, write_failure_kind};
+use crate::jobs::transform::{FailureKind, NotesPipelineError, UnitFailure};
 use crate::shared::notes_archive::NotesArchiveError;
 use crate::shared::notes_period::NotesPeriodError;
+use crate::shared::notes_reader::NotesReaderError;
 
 /// Error of a Notes unit that the work neither wrote nor skipped.
 #[non_exhaustive]
@@ -57,6 +59,26 @@ pub enum NotesUnitError {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
+}
+
+impl UnitFailure for NotesUnitError {
+    /// Returns [`FailureKind::Transient`] for a failed store read or write and a closed channel,
+    /// and [`FailureKind::BadUnit`] for a Notes file that fails a check or has too many rejected
+    /// filings.
+    fn failure_kind(&self) -> FailureKind {
+        match self {
+            Self::FailedNotesFileRead { source, .. }
+            | Self::FailedArchiveOpen(NotesArchiveError::FailedArchiveRead(source)) => {
+                read_failure_kind(source)
+            }
+            Self::FailedPipeline(NotesPipelineError::FailedUnitWrite(error))
+            | Self::FailedUnitWrite(error) => write_failure_kind(error),
+            Self::FailedPipeline(NotesPipelineError::FailedNotesRead(
+                NotesReaderError::ClosedChannel,
+            )) => FailureKind::Transient,
+            _ => FailureKind::BadUnit,
+        }
+    }
 }
 
 #[cfg(test)]

@@ -8,7 +8,9 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::jobs::transform::FilingDayPipelineError;
+use crate::jobs::transform::failure_kind::{read_failure_kind, write_failure_kind};
+use crate::jobs::transform::{FailureKind, FilingDayPipelineError, UnitFailure};
+use crate::shared::filing_day_reader::FilingDayReaderError;
 
 /// Error of a filing day unit that the work neither wrote nor skipped.
 #[non_exhaustive]
@@ -47,6 +49,26 @@ pub enum FilingDayUnitError {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
+}
+
+impl UnitFailure for FilingDayUnitError {
+    /// Returns [`FailureKind::Transient`] for a failed store read or write, a closed channel, and
+    /// inputs that changed between the two reads. Returns [`FailureKind::BadUnit`] for a day that
+    /// fails a check or has too many rejected filings.
+    fn failure_kind(&self) -> FailureKind {
+        match self {
+            Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::FailedDocumentRead { source, .. },
+            )) => read_failure_kind(source),
+            Self::FailedPipeline(FilingDayPipelineError::FailedUnitWrite(error))
+            | Self::FailedUnitWrite(error) => write_failure_kind(error),
+            Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::ClosedChannel,
+            ))
+            | Self::UnexpectedInputChange { .. } => FailureKind::Transient,
+            _ => FailureKind::BadUnit,
+        }
+    }
 }
 
 #[cfg(test)]

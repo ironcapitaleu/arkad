@@ -1,5 +1,6 @@
 mod constants;
 mod settings;
+mod task_events;
 
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module.
@@ -19,6 +20,7 @@ use std::fs;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
@@ -27,8 +29,8 @@ use sec::datasets::TaskAttempt;
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::jobs::transform::{
     FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError, RawStoreListing,
-    RejectionHook, TaskOutcome, TaskSpec, UnitOutcome, UnitWork, WrittenPlan, plan_transform,
-    run_task,
+    RejectionHook, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, WrittenPlan,
+    plan_transform, run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
@@ -47,12 +49,13 @@ use xbrl::us_gaap::UsGaap;
 use constants::{
     CONTROL_ROOT_ENV_VAR, DATASET_ROOT_ENV_VAR, DEFAULT_CONTROL_ROOT, DEFAULT_DATASET_ROOT,
     JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
-    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
+    TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNIT_SLOW_AFTER, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
+use task_events::{TimedWork, summary_context, unit_context};
 
 /// The roots of the three stores of a run.
 struct Roots {
@@ -287,10 +290,14 @@ const fn daily_ingestion_mode(all_units: bool) -> IngestionMode {
     }
 }
 
-/// Runs the task with `work`, and logs the outcome with `all_units`, so a log shows a worker step
-/// whose `ARKAD_UNITS` differs from the plan step. The log also holds the count of
-/// `rejected_filings` that the hook of `work` counted.
-async fn run_work<W: UnitWork>(
+/// Runs the task with `work`, logs the unit event and `task_summary`, and fails if the unit
+/// failed.
+///
+/// The unit event is `unit_written`, `unit_skipped`, or `unit_failed`. A unit that runs past
+/// [`UNIT_SLOW_AFTER`] logs `unit_slow` while it runs. `task_summary` holds the count of
+/// `rejected_filings` that the hook of `work` counted. Each event holds `all_units`, so a log shows
+/// a worker step whose `ARKAD_UNITS` differs from the plan step.
+async fn run_work<W>(
     roots: &Roots,
     job: TransformJob,
     all_units: bool,
@@ -298,7 +305,11 @@ async fn run_work<W: UnitWork>(
     execution_id: Uuid,
     work: &W,
     rejected_filings: &AtomicU64,
-) -> ExitCode {
+) -> ExitCode
+where
+    W: UnitWork,
+    W::Error: UnitFailure,
+{
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let control = WriteOnceFilesystemRepository::new(&roots.control);
     let spec = TaskSpec {
@@ -316,33 +327,72 @@ async fn run_work<W: UnitWork>(
         "execution_id": execution_id.to_string(),
         "all_units": all_units,
     });
-    let result = run_task(&leases, &control, work, &spec).await;
-    let context = add_rejected_filings(context, rejected_filings.load(Ordering::Relaxed));
-    match result {
-        Ok(outcome) => {
-            let message = match outcome {
-                TaskOutcome::Finished(UnitOutcome::Written) => "The task wrote its unit",
-                TaskOutcome::Finished(UnitOutcome::Skipped) => {
-                    "The task skipped its unit, whose inputs did not change"
-                }
-                TaskOutcome::AlreadyRecorded => "An earlier attempt recorded the unit",
-            };
-            tracing::info!(
-                event = "transform_task_finished",
-                message = %message,
-                context = %context,
-            );
-            ExitCode::SUCCESS
-        }
-        Err(error) => {
-            tracing::error!(
-                event = "transform_task_failed",
-                message = %error,
-                context = %context,
-            );
-            ExitCode::FAILURE
-        }
+    let log_slow = |unit_key: &str| {
+        let mut slow_context = context.clone();
+        slow_context["unit_key"] = json!(unit_key);
+        slow_context["seconds"] = json!(UNIT_SLOW_AFTER.as_secs());
+        tracing::warn!(
+            event = "unit_slow",
+            message = "The unit runs past its target time",
+            context = %slow_context,
+        );
+    };
+    let timed = TimedWork {
+        work,
+        slow_after: UNIT_SLOW_AFTER,
+        on_slow: &log_slow,
+        time: Mutex::new(None),
+    };
+    let result = run_task(&leases, &control, &timed, &spec).await;
+    let time = timed
+        .time
+        .into_inner()
+        .expect("Given no panic while the lock is held, the lock should never poison");
+    let unit = merge(context.clone(), unit_context(&result, time.as_ref()));
+    match &result {
+        Ok(TaskOutcome::Finished {
+            outcome: UnitOutcome::Written { .. },
+            ..
+        }) => tracing::info!(
+            event = "unit_written",
+            message = "The task wrote its unit",
+            context = %unit,
+        ),
+        Ok(TaskOutcome::Finished { .. }) => tracing::info!(
+            event = "unit_skipped",
+            message = "The task skipped its unit, whose inputs did not change",
+            context = %unit,
+        ),
+        Ok(TaskOutcome::AlreadyRecorded { .. }) => tracing::info!(
+            event = "unit_skipped",
+            message = "An earlier attempt recorded the unit",
+            context = %unit,
+        ),
+        Err(error) => tracing::error!(
+            event = "unit_failed",
+            message = %error,
+            context = %unit,
+        ),
     }
+    let rejected_filings = rejected_filings.load(Ordering::Relaxed);
+    tracing::info!(
+        event = "task_summary",
+        message = "The task ended",
+        context = %summary_context(context, &result, rejected_filings, time.as_ref()),
+    );
+    if result.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Adds every key of the object `extra` to the object `context`.
+fn merge(mut context: Value, extra: Value) -> Value {
+    if let (Some(context), Value::Object(extra)) = (context.as_object_mut(), extra) {
+        context.extend(extra);
+    }
+    context
 }
 
 /// Returns a reader of the raw documents of the source `S` under `root`.
@@ -352,12 +402,6 @@ fn raw_reader<S: RawSource>(root: &Path) -> FilesystemRepository<Read, RawDocume
         .document_type::<RawDocument<S>>()
         .root(root)
         .build()
-}
-
-/// Adds the count of the rejected filings of the task to its context.
-fn add_rejected_filings(mut context: Value, rejected_filings: u64) -> Value {
-    context["rejected_filings"] = json!(rejected_filings);
-    context
 }
 
 /// Returns the context of a `filing_rejected` event: the unit key, the filing, and the error text.
@@ -481,20 +525,6 @@ mod tests {
         });
 
         let result = run_of(&variables).err();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_add_the_count_of_rejected_filings_to_the_context_of_the_task() {
-        let context = json!({ "job_kind": "transform-daily" });
-
-        let expected_result = json!({
-            "job_kind": "transform-daily",
-            "rejected_filings": 2,
-        });
-
-        let result = add_rejected_filings(context, 2);
 
         assert_eq!(result, expected_result);
     }
