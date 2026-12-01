@@ -163,7 +163,8 @@ pub struct FindingPeriod {
     /// The quarters of the period, 0 for an instant and for a short duration.
     pub quarters: u16,
     /// The exact start of a value of a short duration, 45 days or less. `None` for every other
-    /// period, and for `Conflict`, `Gap`, `MissingRequired`, `MissingReport`, and `MixedStarts`.
+    /// period, and for `Conflict`, `SuspiciousPeriod`, `Gap`, `MissingRequired`, `MissingReport`,
+    /// and `MixedStarts`.
     pub period_start: Option<Date>,
 }
 
