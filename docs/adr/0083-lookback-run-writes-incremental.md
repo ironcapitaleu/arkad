@@ -31,7 +31,8 @@ Facts on `main` at `cd753ca`, read on 2026-12-01:
 - `UnitWriter` skips a unit if the current unit of its key has the same `input_digest` and
   `transform_version`. The mode is not part of the digest.
 - `daily_filings` takes a range of filed dates through `ARKAD_FROM` and `ARKAD_TO`.
-  `transform-daily` takes the four filed dates that end yesterday, or every stored filing with
+  `transform-daily` takes the four filed dates that end yesterday in New York, or every stored
+  filing with
   `ARKAD_UNITS=all`. With `all`, each unit it writes has the job mode `backfill`.
 - 72 files name `IngestionMode`, 68 of them `.rs` files.
 
@@ -97,6 +98,8 @@ Read on 2026-12-01 on `main` at `cd753ca`.
 - `sec/src/lib/implementations/extraction/all/mod.rs` at `cd753ca`: `BackfillAll`, the mode of
   the catch-up.
 - `sec/src/bin/transform/main.rs` at `cd753ca`: `listing_of` and `daily_ingestion_mode`.
+- `sec/src/lib/jobs/transform/implementations/raw_store_listing/mod.rs` at `cd753ca`:
+  `FILING_WINDOW_DAYS` and the window of filed dates.
 - `sec/src/bin/daily_filings/dates.rs` at `cd753ca`: `ARKAD_FROM` and `ARKAD_TO`.
 - `git grep -l 'IngestionMode' cd753ca | wc -l` gave 72, and with `-- '*.rs'` gave 68, on
   2026-12-01.
