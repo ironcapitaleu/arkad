@@ -3,8 +3,9 @@
 //! Provides [`run_series_task`], which runs the four states of the series step on one task.
 //!
 //! The machine runs `ReadSeriesInputs`, `StandardizeSeries`, `CompareWithCurrent`, and
-//! `WriteSeriesUnit`, and moves from one state to the next by the `TryFrom` transitions, with no
-//! event stream. Each error of a state or a transition fails the task.
+//! `WriteSeriesUnit`, and moves from one state to the next by the `TryFrom` transitions. It sends
+//! no events, so no state data enters event JSON. Each error of a state or a transition fails the
+//! task.
 
 use std::fmt;
 use std::hash::Hash;
@@ -31,7 +32,8 @@ use crate::traits::state_machine::state::State;
 ///
 /// # Panics
 ///
-/// Never panics: `WriteSeriesUnit` holds an output once it computes without an error.
+/// Panics if `WriteSeriesUnit` returns `Ok` without an output. Its `compute_output_data_async`
+/// sets the output on every `Ok`.
 pub async fn run_series_task<D>(
     task: SeriesTask,
     context: SeriesTaskContext<D>,
@@ -77,8 +79,10 @@ mod tests {
     use crate::datasets::unit_reader::fixtures::{notes_unit, store, unit_with_part};
     use crate::datasets::{
         ArrowRow, CandidateRow, FilingRow, FindingRow, StandardizedFactRow, UnitManifestRow,
-        current_units,
+        UnitReadError, current_units,
     };
+    use crate::error::state_machine::state::{FailedSeriesInputRead, State as StateError};
+    use crate::implementations::states::series::read_series_inputs::STATE_NAME as READ_STATE_NAME;
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -113,8 +117,8 @@ mod tests {
     }
 
     /// Writes the candidates and the filing of the fixture filing as two Notes units, and returns
-    /// the task 0 of a base plan of one task that computes its entity.
-    async fn one_bucket_task(store: &WriteOnceFilesystemRepository) -> SeriesTask {
+    /// a base plan of one task that computes its entity.
+    async fn one_bucket_plan(store: &WriteOnceFilesystemRepository) -> SeriesPlan {
         let filing = fixture_filing().await;
         let entity = filing.parsed.filing.entity.clone();
         let candidates = filing
@@ -140,7 +144,7 @@ mod tests {
         let computed_at: Timestamp = "2026-11-29T11:02:08.713Z"
             .parse()
             .expect("Given a valid hardcoded time, the parse should always succeed");
-        let plan = SeriesPlan {
+        SeriesPlan {
             plan_id: PlanId::at(computed_at),
             computed_at,
             mode: SeriesMode::Base,
@@ -149,9 +153,26 @@ mod tests {
             transform_version: 1,
             inputs: vec![InputUnit::from(&candidates), InputUnit::from(&filings)],
             entities: vec![PlannedEntity::from(&entity)],
-        };
+        }
+    }
+
+    /// Returns the task 0 of the plan.
+    fn first_task(plan: SeriesPlan) -> SeriesTask {
         SeriesTask::new(plan, 0)
             .expect("Given task 0 of a plan of one task, the task should always build")
+    }
+
+    /// Returns a context of the store with one worker and the required concepts of US GAAP.
+    fn context(
+        store: WriteOnceFilesystemRepository,
+    ) -> SeriesTaskContext<WriteOnceFilesystemRepository> {
+        SeriesTaskContext {
+            data: store,
+            run: sample_run_columns(),
+            attempt: 0,
+            workers: NonZeroUsize::MIN,
+            required: UsGaap::new().required_concepts(),
+        }
     }
 
     /// Returns the kind, key, and row count of each current unit of the dataset.
@@ -168,17 +189,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_units_of_one_bucket_from_the_plan() {
+    async fn should_write_both_units_of_the_task_for_one_bucket_of_the_fixture_filing() {
         let (_directory, store) = store();
-        let task = one_bucket_task(&store).await;
-        let context = SeriesTaskContext {
-            data: store.clone(),
-            run: sample_run_columns(),
-            attempt: 0,
-            workers: NonZeroUsize::MIN,
-            required: UsGaap::new().required_concepts(),
-        };
-        run_series_task(task, context)
+        let task = first_task(one_bucket_plan(&store).await);
+        run_series_task(task, context(store.clone()))
             .await
             .expect("Given the units of the fixture filing, the series task should succeed");
 
@@ -192,6 +206,27 @@ mod tests {
             units_of(&store, StandardizedFactRow::DATASET).await,
             units_of(&store, FindingRow::DATASET).await,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_read_error_when_an_input_part_is_missing() {
+        let (_directory, empty_store) = store();
+        let (_other_directory, other_store) = store();
+        let plan = one_bucket_plan(&other_store).await;
+        let path = plan.inputs[0].files[0].path.clone();
+        let task = first_task(plan);
+
+        let expected_result = Err(StateMachineError::State(StateError::FailedSeriesInputRead(
+            Box::new(FailedSeriesInputRead {
+                state_name: READ_STATE_NAME.to_owned(),
+                unit_key: "2024q1".to_owned(),
+                source: UnitReadError::MissingPartFile { path },
+            }),
+        )));
+
+        let result = run_series_task(task, context(empty_store)).await;
 
         assert_eq!(result, expected_result);
     }
