@@ -1,8 +1,8 @@
 //! # Current Facts
 //!
 //! Provides [`current_filings_and_candidates()`], which keeps one unit per filing of the `filings`
-//! and `candidates` rows that a read takes, [`kept_units()`], the unit it keeps per filing, and the
-//! [`UnitPreference`] that picks the unit.
+//! and `candidates` rows that a read takes. [`kept_units()`] returns the rank of the unit it keeps
+//! per filing, and [`UnitPreference`] is the rank.
 //!
 //! A filing can sit in an instance unit and a Notes unit, and in a monthly and a quarterly Notes
 //! unit. The rule keeps the rows of the instance unit, else of the quarterly Notes unit, else of
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_lowest_rank_of_both_datasets_for_each_filing() {
+    fn should_keep_the_lowest_rank_of_both_datasets() {
         let filings = vec![(UnitPreference::QuarterlyNotes, vec![filing_row(None)])];
         let candidates = vec![(UnitPreference::Instance, vec![candidate_row("2")])];
 
