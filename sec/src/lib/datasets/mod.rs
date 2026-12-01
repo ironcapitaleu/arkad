@@ -18,7 +18,7 @@
 //!   [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
-//!   [`kept_units()`], the unit it keeps, and its [`UnitPreference`].
+//!   [`kept_units()`], the rank of that unit, and [`UnitPreference`].
 //! - [`part_writer`]: [`write_part()`] and the [`PartLocation`] of a part.
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
