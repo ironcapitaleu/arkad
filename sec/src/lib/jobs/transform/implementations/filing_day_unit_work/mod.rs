@@ -140,10 +140,11 @@ where
             task_index: self.task_index,
             attempt: self.attempt,
         };
+        let outcome = UnitOutcome::written(&units);
         write_task_manifest(self.datasets, &task, units, Timestamp::now())
             .await
             .map_err(FilingDayUnitError::FailedUnitWrite)?;
-        Ok(UnitOutcome::Written)
+        Ok(outcome)
     }
 }
 
@@ -190,6 +191,7 @@ fn check_inputs(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
@@ -314,7 +316,14 @@ mod tests {
         let roots = roots().await;
         let unit = unit(&DAY.to_string());
 
-        let expected_result = Ok(UnitOutcome::Written);
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 613),
+                ("candidates".to_owned(), 88),
+                ("filings".to_owned(), 1),
+                ("findings".to_owned(), 0),
+            ]),
+        });
 
         let result = work(&roots).write_unit(&unit).await;
 
@@ -352,7 +361,14 @@ mod tests {
             ..roots
         };
 
-        let expected_result = Ok(UnitOutcome::Written);
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 1226),
+                ("candidates".to_owned(), 176),
+                ("filings".to_owned(), 2),
+                ("findings".to_owned(), 0),
+            ]),
+        });
 
         let result = work_of_execution(&late, Uuid::from_u128(1))
             .write_unit(&unit)
