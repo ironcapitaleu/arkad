@@ -15,8 +15,10 @@ workflow.
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
 
-A failed transform does not stop the series step. The path workflow then fails after the series
-step. [ADR 0034](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md) sets the chain, and
+A failed transform does not stop the series step, also after a busy transform lease
+([ADR 0034, Amendment 1](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md#amendment-1-a-busy-lease-stops-only-its-job-kind)).
+The path workflow then fails after the series step. If both fail, the error
+`silver_steps_failed` holds both errors. [ADR 0034](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md) sets the chain, and
 [ADR 0085](../docs/adr/0085-one-workflow-runs-each-leased-job.md) sets `leased-job`.
 
 ### A Run of `leased-job`
@@ -55,7 +57,7 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 | `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 16 | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
 
 Both path workflows take the argument `series_mode`. Any value other than `base` fails the
-workflow before its first step.
+workflow before the transform starts.
 
 The terms come from "Jobs and Steps" and "Time per Task" in
 [`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Two unit tests

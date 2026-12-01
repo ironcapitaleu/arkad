@@ -4,7 +4,9 @@
 # Argument, optional, as a map:
 #   series_mode: `base` to ask the series step for a base run. Unset lets the plan step choose.
 #
-# A failed transform does not stop the series step. The workflow then fails after the series step.
+# A failed transform does not stop the series step, also after a busy transform lease (ADR 0034,
+# Amendment 1). The workflow then fails after the series step. If both steps fail, the error holds
+# both errors.
 main:
   params: [input]
   steps:
@@ -54,12 +56,29 @@ main:
                 assign:
                   - transform_error: ${error}
     - series:
-        call: run_series
-        args:
-          project: ${project}
-          location: ${location}
-          plan_env: ${series_plan_env}
-        result: series
+        try:
+          call: run_series
+          args:
+            project: ${project}
+            location: ${location}
+            plan_env: ${series_plan_env}
+          result: series
+        except:
+          as: error
+          steps:
+            - raise_both_errors:
+                switch:
+                  - condition: ${transform_error != null}
+                    steps:
+                      - raise_silver_steps_failed:
+                          raise:
+                            event: silver_steps_failed
+                            message: The transform step and the series step failed
+                            context:
+                              transform_error: ${transform_error}
+                              series_error: ${error}
+            - raise_series_error:
+                raise: ${error}
     - raise_transform_error:
         switch:
           - condition: ${transform_error != null}
@@ -72,7 +91,7 @@ main:
           series: ${series}
 
 # Returns the variables of the series plan step: `ARKAD_SERIES_MODE=base` if the argument
-# `series_mode` is `base`, and none if it is unset. Fails on any other value, before any step runs.
+# `series_mode` is `base`, and none if it is unset. Fails on any other value, before the transform starts.
 series_mode_env:
   params: [input]
   steps:
@@ -94,7 +113,7 @@ series_mode_env:
     - raise_unknown_mode:
         raise:
           event: unknown_series_mode
-          message: ${"The series mode " + mode + " is not base"}
+          message: ${"The series mode " + json.encode_to_string(mode) + " is not base"}
 
 # Starts `leased-job` for the job kind `series`, and returns its result.
 run_series:
