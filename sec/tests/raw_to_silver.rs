@@ -85,7 +85,7 @@ const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;
 
 /// The start time of every task. A constant start time gives the expected rows a known `loaded_at`.
 const LOADED_AT: Timestamp = Timestamp::UNIX_EPOCH;
-
+/// The snapshot after the first and after the second run.
 /// What silver holds after the first and after the second run.
 static SILVER: LazyLock<(Snapshot, Snapshot)> = LazyLock::new(|| {
     tokio::runtime::Runtime::new()
