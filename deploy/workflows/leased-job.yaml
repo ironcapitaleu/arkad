@@ -77,7 +77,7 @@ main:
         assign:
           - tasks: 0
           - worker_error: null
-    # The lease holds from here on, so every error until the delete keeps the lease to delete.
+    # From here on, the run holds the lease, so each error leads to the delete of the lease.
     - worker_step:
         try:
           steps:

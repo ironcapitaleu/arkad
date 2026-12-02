@@ -50,8 +50,9 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | 10 | 1 hour | 2 | 2 GiB |
 
 The terms come from "Jobs and Steps" and "Time per Task" in
-[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). A unit test of
-each binary checks that the path workflows pass its parallel tasks, task timeout, and attempts.
+[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Two unit tests
+of the `transform` binary check that `silver-daily` and `silver-backfill` pass its parallel tasks,
+task timeout, and attempts.
 
 ### Cloud Run Jobs
 

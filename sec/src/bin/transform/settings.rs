@@ -509,13 +509,22 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the lines of a workflow without their indentation.
-    fn unindented(workflow: &str) -> String {
-        workflow
+    /// Returns the lease terms that `workflow` passes to `leased-job` for the job kind `kind`, as
+    /// three lines without indentation, or an empty text if the workflow passes none.
+    fn passed_terms(workflow: &str, kind: &str) -> String {
+        let unindented = workflow
             .lines()
             .map(str::trim)
             .collect::<Vec<_>>()
-            .join("\n")
+            .join("\n");
+        unindented
+            .split_once(&format!("kind: {kind}\n"))
+            .and_then(|(_, rest)| rest.split_once("parallel_tasks:"))
+            .map(|(_, rest)| {
+                let lines = rest.lines().take(3).collect::<Vec<_>>().join("\n");
+                format!("parallel_tasks:{lines}\n")
+            })
+            .unwrap_or_default()
     }
 
     /// Returns the lease terms of `job` as the lines a path workflow passes to `leased-job`.
@@ -530,29 +539,23 @@ mod tests {
     }
 
     #[test]
-    fn should_pass_the_lease_terms_of_the_daily_job_in_silver_daily() {
-        let workflow = unindented(include_str!(
-            "../../../../deploy/workflows/silver-daily.yaml"
-        ));
-        let terms = workflow_terms(TransformJob::Daily);
+    fn should_pass_the_lease_terms_of_the_daily_job_for_silver_daily() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-daily.yaml");
 
-        let expected_result = true;
+        let expected_result = workflow_terms(TransformJob::Daily);
 
-        let result = workflow.contains(&terms);
+        let result = passed_terms(workflow, "transform-daily");
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_pass_the_lease_terms_of_the_notes_job_in_silver_backfill() {
-        let workflow = unindented(include_str!(
-            "../../../../deploy/workflows/silver-backfill.yaml"
-        ));
-        let terms = workflow_terms(TransformJob::Notes);
+    fn should_pass_the_lease_terms_of_the_notes_job_for_silver_backfill() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-backfill.yaml");
 
-        let expected_result = true;
+        let expected_result = workflow_terms(TransformJob::Notes);
 
-        let result = workflow.contains(&terms);
+        let result = passed_terms(workflow, "transform-notes");
 
         assert_eq!(result, expected_result);
     }
