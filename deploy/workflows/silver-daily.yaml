@@ -19,6 +19,7 @@ main:
           - env:
               - name: ARKAD_JOB_KIND
                 value: transform-daily
+          - transform_plan_env: []
           - transform: null
           - transform_error: null
     - default_input:
@@ -34,7 +35,7 @@ main:
             steps:
               - add_units:
                   assign:
-                    - env: '${list.concat(env, [{"name": "ARKAD_UNITS", "value": input.units}])}'
+                    - transform_plan_env: '${[{"name": "ARKAD_UNITS", "value": input.units}]}'
     - read_series_mode:
         call: series_mode_env
         args:
@@ -52,6 +53,7 @@ main:
             argument:
               kind: transform-daily
               env: ${env}
+              plan_env: ${transform_plan_env}
               tasks_from: units
               terms:
                 parallel_tasks: 4
