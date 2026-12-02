@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
