@@ -2,9 +2,9 @@
 //!
 //! Provides [`run_task`], which runs one task of the worker step of a transform job. Task `i`
 //! checks the lease of its job kind, reads unit `i` of the plan, writes the unit through its
-//! [`UnitWork`], and records the result as the done object of the unit. [`read_ingestion_mode`]
-//! checks the lease and reads the ingestion mode of the plan of a task. A unit work that writes
-//! every unit in one mode gets the mode from this function.
+//! [`UnitWork`], and records the result as the done object of the unit. [`read_plan_run`] checks
+//! the lease and reads the [`PlanRun`] of the plan of a task: its ingestion mode and its range. A
+//! unit work that writes every unit in one mode gets the mode from this function.
 //!
 //! ## Modules
 //!
@@ -19,7 +19,7 @@ use storage::{JobKind, LeaseRepository, ReadRepository, WriteRepository};
 use constants::CLOCK_SKEW_MARGIN;
 
 use crate::jobs::plan::{PlanId, is_unit_done, read_plan, record_unit_done};
-use crate::jobs::transform::{TransformPlan, UnitOutcome, UnitWork};
+use crate::jobs::transform::{FiledDateRange, TransformPlan, UnitOutcome, UnitWork};
 
 pub mod constants;
 pub mod task_error;
@@ -38,6 +38,16 @@ pub struct TaskSpec {
     pub task_index: usize,
     /// The time after which the platform stops an attempt of the task.
     pub task_timeout: SignedDuration,
+}
+
+/// The fields of the run of a plan, for a unit work that writes every unit in the mode of its
+/// plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PlanRun {
+    /// The ingestion mode in which the work writes every unit.
+    pub ingestion_mode: IngestionMode,
+    /// The range of filed dates that the plan step listed, or `None` if it listed no range.
+    pub filed_date_range: Option<FiledDateRange>,
 }
 
 /// How a worker task ended.
@@ -134,7 +144,7 @@ where
     })
 }
 
-/// Checks the lease as [`run_task`] does, then reads the ingestion mode of the plan of `task`.
+/// Checks the lease as [`run_task`] does, then reads the [`PlanRun`] of the plan of `task`.
 ///
 /// # Errors
 ///
@@ -143,11 +153,11 @@ where
 /// - [`TaskError::FailedPlanStorage`] if the store fails to read the plan.
 /// - [`TaskError::MissingPlan`] if the store holds no plan of the ID.
 /// - [`TaskError::MissingIngestionMode`] if the plan holds no ingestion mode.
-pub async fn read_ingestion_mode<L, S, E>(
+pub async fn read_plan_run<L, S, E>(
     leases: &L,
     store: &S,
     task: &TaskSpec,
-) -> Result<IngestionMode, TaskError<E>>
+) -> Result<PlanRun, TaskError<E>>
 where
     L: LeaseRepository,
     S: ReadRepository<Key = DocumentKey, Record = Blob>,
@@ -159,8 +169,12 @@ where
         .ok_or(TaskError::MissingPlan {
             plan_id: task.plan_id,
         })?;
-    plan.ingestion_mode.ok_or(TaskError::MissingIngestionMode {
+    let ingestion_mode = plan.ingestion_mode.ok_or(TaskError::MissingIngestionMode {
         plan_id: task.plan_id,
+    })?;
+    Ok(PlanRun {
+        ingestion_mode,
+        filed_date_range: plan.filed_date_range,
     })
 }
 
@@ -318,6 +332,7 @@ mod tests {
                 },
             ],
             ingestion_mode: None,
+            filed_date_range: None,
         };
         write_plan(&stores.store, &transform_notes(), plan_id(), &plan)
             .await
@@ -344,11 +359,12 @@ mod tests {
             .expect("Given a job kind without a lease, the acquire should always succeed");
     }
 
-    /// Writes the plan of `task`, one filed date with `ingestion_mode`.
+    /// Writes the plan of `task`, one filed date with `ingestion_mode` and `filed_date_range`.
     async fn write_daily_plan(
         stores: &Stores,
         task: &TaskSpec,
         ingestion_mode: Option<IngestionMode>,
+        filed_date_range: Option<FiledDateRange>,
     ) {
         let plan = TransformPlan {
             units: vec![PlannedUnit {
@@ -356,6 +372,7 @@ mod tests {
                 size_in_bytes: 0,
             }],
             ingestion_mode,
+            filed_date_range,
         };
         write_plan(&stores.store, &task.kind, plan_id(), &plan)
             .await
@@ -685,12 +702,46 @@ mod tests {
         let stores = stores().await;
         let task = daily_task();
         take_daily_lease(&stores, &task).await;
-        write_daily_plan(&stores, &task, Some(IngestionMode::Backfill)).await;
+        write_daily_plan(&stores, &task, Some(IngestionMode::Backfill), None).await;
 
-        let expected_result = Ok(IngestionMode::Backfill);
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Backfill,
+            filed_date_range: None,
+        });
 
         let result =
-            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_range_of_the_plan_when_the_plan_holds_a_range() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        let range = FiledDateRange {
+            first_day: jiff::civil::date(2026, 10, 1),
+            last_day: jiff::civil::date(2026, 10, 30),
+        };
+        write_daily_plan(
+            &stores,
+            &task,
+            Some(IngestionMode::Incremental),
+            Some(range),
+        )
+        .await;
+
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Incremental,
+            filed_date_range: Some(FiledDateRange {
+                first_day: jiff::civil::date(2026, 10, 1),
+                last_day: jiff::civil::date(2026, 10, 30),
+            }),
+        });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }
@@ -700,12 +751,12 @@ mod tests {
         let stores = stores().await;
         let task = daily_task();
         take_daily_lease(&stores, &task).await;
-        write_daily_plan(&stores, &task, None).await;
+        write_daily_plan(&stores, &task, None, None).await;
 
         let expected_result = Err(TaskError::MissingIngestionMode { plan_id: plan_id() });
 
         let result =
-            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }
@@ -719,7 +770,7 @@ mod tests {
         let expected_result = Err(TaskError::MissingPlan { plan_id: plan_id() });
 
         let result =
-            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }
@@ -728,7 +779,7 @@ mod tests {
     async fn should_return_lost_lease_when_the_plan_holds_no_mode_and_no_lease_is_stored() {
         let stores = stores().await;
         let task = daily_task();
-        write_daily_plan(&stores, &task, None).await;
+        write_daily_plan(&stores, &task, None, None).await;
 
         let expected_result = Err(TaskError::LostLease {
             kind: task.kind.clone(),
@@ -737,7 +788,7 @@ mod tests {
         });
 
         let result =
-            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }
