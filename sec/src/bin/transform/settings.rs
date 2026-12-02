@@ -759,6 +759,20 @@ mod tests {
     }
 
     #[test]
+    fn should_pass_the_range_variables_of_the_binary_for_silver_daily() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-daily.yaml");
+
+        let expected_result = (true, true);
+
+        let result = (
+            workflow.contains(&format!(r#""name": "{FROM_ENV_VAR}""#)),
+            workflow.contains(&format!(r#""name": "{TO_ENV_VAR}""#)),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_pass_the_lease_terms_of_the_notes_job_for_silver_backfill() {
         let workflow = include_str!("../../../../deploy/workflows/silver-backfill.yaml");
 
