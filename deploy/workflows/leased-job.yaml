@@ -5,6 +5,10 @@
 #   kind:   the job kind, such as `transform-daily`. The plan step runs the Cloud Run job
 #           `<kind>-plan`, and the worker step runs `<kind>-work`.
 #   env:    a list of `{name, value}`, the variables of both steps, such as `ARKAD_JOB_KIND`.
+#   plan_env: optional, a list of `{name, value}`, the variables of the plan step only, such as
+#           `ARKAD_UNITS` or `ARKAD_SERIES_MODE`.
+#   tasks_from: how the plan names its task count. `units`: one task per entry of `units`.
+#           `run_tasks`: the number in the key `run_tasks`.
 #   terms:  the lease terms of the job kind: `parallel_tasks`, `task_timeout_seconds`, `attempts`,
 #           and the `memory` of a worker task, such as `2Gi`.
 #
@@ -23,6 +27,8 @@ main:
           - control_bucket: ${sys.get_env("ARKAD_CONTROL_BUCKET")}
           - kind: ${args.kind}
           - env: ${args.env}
+          - plan_env: ${default(map.get(args, "plan_env"), [])}
+          - tasks_from: ${args.tasks_from}
           - terms: ${args.terms}
           - plan_job: ${kind + "-plan"}
           - work_job: ${kind + "-work"}
@@ -30,6 +36,14 @@ main:
           - plans_prefix: ${"plans/" + kind + "/"}
           - plan_step_timeout_seconds: 600
           - clock_skew_seconds: 60
+    - check_tasks_from:
+        switch:
+          - condition: ${not(tasks_from in ["units", "run_tasks"])}
+            steps:
+              - raise_unknown_tasks_from:
+                  raise:
+                    event: unknown_task_count_source
+                    message: ${"The task count source " + json.encode_to_string(tasks_from) + " is neither units nor run_tasks"}
     - check_work_job:
         call: check_job_terms
         args:
@@ -43,7 +57,7 @@ main:
           project: ${project}
           location: ${location}
           job: ${plan_job}
-          env: '${list.concat([{"name": "ARKAD_JOB_STEP", "value": "plan"}], env)}'
+          env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "plan"}], env), plan_env)}'
           task_count: 1
           timeout_seconds: ${plan_step_timeout_seconds}
     - read_lease:
@@ -81,16 +95,13 @@ main:
     - worker_step:
         try:
           steps:
-            - read_plan:
-                call: googleapis.storage.v1.objects.get
+            - count_tasks:
+                call: task_count
                 args:
                   bucket: ${control_bucket}
-                  object: ${text.url_encode(plans_prefix + lease.plan_id + ".json")}
-                  alt: media
-                result: plan_body
-            - count_tasks:
-                assign:
-                  - tasks: ${len(as_map(plan_body).units)}
+                  object: ${plans_prefix + lease.plan_id + ".json"}
+                  tasks_from: ${tasks_from}
+                result: tasks
             - run_worker_job:
                 call: run_job
                 args:
@@ -340,6 +351,72 @@ delete_lease:
                   raise: ${worker_error}
     - done:
         return: null
+
+# Returns the task count of the plan in `object`.
+#
+# `units`: the plan is `{"units": [...]}`, with one task per unit. The step reads the whole plan.
+# `run_tasks`: the plan is a series plan. Its JSON holds the keys in the order of the fields of
+# `SeriesPlan`, so `run_tasks` is the fourth key, after `plan_id`, `computed_at`, and `mode`. The
+# step reads only the first KiB, because the entities of a base plan can pass the 512 KB that a
+# workflow holds in its variables. The read goes through the XML API, which can serve the object
+# as bytes, so the workflow does not parse the first KiB as JSON.
+task_count:
+  params: [bucket, object, tasks_from]
+  steps:
+    - choose:
+        switch:
+          - condition: ${tasks_from == "units"}
+            next: read_whole_plan
+          - condition: ${tasks_from == "run_tasks"}
+            next: read_plan_start
+    # `main` checks `tasks_from` before the plan step. This step guards a direct call.
+    - raise_unknown_source:
+        raise:
+          event: unknown_task_count_source
+          message: ${"The task count source " + json.encode_to_string(tasks_from) + " is neither units nor run_tasks"}
+    - read_whole_plan:
+        call: googleapis.storage.v1.objects.get
+        args:
+          bucket: ${bucket}
+          object: ${text.url_encode(object)}
+          alt: media
+        result: body
+    - count_units:
+        return: ${len(as_map(body).units)}
+    - read_plan_start:
+        call: http.get
+        args:
+          url: ${"https://storage.googleapis.com/" + bucket + "/" + object}
+          query:
+            response-content-type: application/octet-stream
+          headers:
+            Range: bytes=0-1023
+          auth:
+            type: OAuth2
+        result: response
+    - decode_plan_start:
+        assign:
+          - plan_start: ${response.body}
+    - decode_bytes:
+        switch:
+          - condition: ${get_type(plan_start) == "bytes"}
+            steps:
+              - to_text:
+                  assign:
+                    - plan_start: ${text.decode(plan_start)}
+    - find_run_tasks:
+        assign:
+          - matches: ${text.find_all_regex(plan_start, "\"run_tasks\":[0-9]+")}
+    - check_found:
+        switch:
+          - condition: ${len(matches) == 0}
+            steps:
+              - raise_missing_run_tasks:
+                  raise:
+                    event: missing_run_tasks
+                    message: ${"The first KiB of the plan " + object + " holds no run_tasks"}
+    - read_number:
+        return: ${int(text.replace_all(matches[0].match, "\"run_tasks\":", ""))}
 
 # Logs why the run ends without a worker step, and returns the outcome.
 end_without_worker_step:
