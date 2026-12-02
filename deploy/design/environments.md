@@ -234,8 +234,9 @@ The stores of a job come from its variables. Their values follow what the binari
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
 
 A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
-path. The mount has no hard links, so on Cloud Run `transform` and `series` fail at startup if the
-datasets or the control store name a path.
+path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
+and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` names a path
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
 
 Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
 ([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). A store client

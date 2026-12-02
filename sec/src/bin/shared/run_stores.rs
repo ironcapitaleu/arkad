@@ -73,11 +73,13 @@ pub enum RunStoresError {
     /// Cloud Run runs the task, and a write-once store names a path. A path on Cloud Run is a
     /// bucket mount, which has no hard links.
     #[error(
-        "[MissingGcsLocation] Cloud Run runs the task, but '{variable}' names a path and no 'gs://' location"
+        "[MissingGcsLocation] Cloud Run runs the task, but '{variable}' names the path '{path}' and no 'gs://' location"
     )]
     MissingGcsLocation {
         /// The name of the variable.
         variable: &'static str,
+        /// The path that the variable names, or the default path if it is unset or empty.
+        path: String,
     },
     /// A `gs://` location names a prefix, and the GCS stores write at the root of the bucket.
     #[error(
@@ -148,16 +150,18 @@ pub struct RunStores {
 impl RunStores {
     /// Builds the stores that `variables` name.
     ///
-    /// An unset or empty variable names [`DEFAULT_DATASET_ROOT`] or [`DEFAULT_CONTROL_ROOT`]. A
-    /// path builds a filesystem store and creates its root. `gs://bucket` builds a GCS store, whose
-    /// client takes its token as [`RunToken::new`] says. Building sends no request.
+    /// An unset or empty variable names [`DEFAULT_DATASET_ROOT`] or [`DEFAULT_CONTROL_ROOT`]. Both
+    /// locations are checked before any root is created. A path builds a filesystem store and
+    /// creates its root. `gs://bucket` builds a GCS store, whose client takes its token as
+    /// [`RunToken::new`] says. Only a GCS store reads `ARKAD_GCS_STORAGE_URL`. Building sends no
+    /// request.
     ///
     /// # Errors
     ///
     /// Returns:
     /// - [`RunStoresError::InvalidStoreLocation`] if a variable names no valid location.
-    /// - [`RunStoresError::InvalidSetting`] if a variable is no Unicode text, or
-    ///   `ARKAD_GCS_STORAGE_URL` holds no valid URL.
+    /// - [`RunStoresError::InvalidSetting`] if a variable is no Unicode text, or a location names
+    ///   `gs://` and `ARKAD_GCS_STORAGE_URL` holds no valid URL.
     /// - [`RunStoresError::MissingGcsLocation`] if the run is on Cloud Run and a variable names a
     ///   path.
     /// - [`RunStoresError::UnsupportedPrefix`] if a `gs://` location names a prefix.
@@ -176,9 +180,11 @@ impl RunStores {
             variables.control.clone(),
             DEFAULT_CONTROL_ROOT,
         )?;
-        let mut clients = GcsClients::new(variables)?;
-        let datasets = BlobStore::new(DATASET_ROOT_ENV_VAR, datasets, &mut clients)?;
-        let control = BlobStore::new(CONTROL_ROOT_ENV_VAR, control, &mut clients)?;
+        check(DATASET_ROOT_ENV_VAR, &datasets, variables.on_cloud_run)?;
+        check(CONTROL_ROOT_ENV_VAR, &control, variables.on_cloud_run)?;
+        let mut clients = GcsClients::new(variables);
+        let datasets = BlobStore::new(datasets, &mut clients)?;
+        let control = BlobStore::new(control, &mut clients)?;
         let leases = match &control.location {
             StoreLocation::Filesystem(root) => {
                 LeaseStore::Filesystem(FilesystemLeaseRepository::new(root))
@@ -231,6 +237,35 @@ fn location_of(
         .map_err(|source| RunStoresError::InvalidStoreLocation { variable, source })
 }
 
+/// Checks that `location`, the value of `variable`, can hold a write-once store.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`RunStoresError::MissingGcsLocation`] if `on_cloud_run` is set and the location is a path.
+/// - [`RunStoresError::UnsupportedPrefix`] if the location names a prefix.
+fn check(
+    variable: &'static str,
+    location: &StoreLocation,
+    on_cloud_run: bool,
+) -> Result<(), RunStoresError> {
+    match location {
+        StoreLocation::Filesystem(path) if on_cloud_run => {
+            Err(RunStoresError::MissingGcsLocation {
+                variable,
+                path: path.display().to_string(),
+            })
+        }
+        StoreLocation::Gcs { bucket, prefix } if !prefix.is_empty() => {
+            Err(RunStoresError::UnsupportedPrefix {
+                variable,
+                location: gcs_text(bucket, prefix),
+            })
+        }
+        StoreLocation::Filesystem(_) | StoreLocation::Gcs { .. } => Ok(()),
+    }
+}
+
 /// Returns the text of the location of `bucket` and `prefix`, as `gs://bucket/prefix`.
 fn gcs_text(bucket: &str, prefix: &str) -> String {
     if prefix.is_empty() {
@@ -240,33 +275,42 @@ fn gcs_text(bucket: &str, prefix: &str) -> String {
     }
 }
 
-/// Builds the GCS clients of a run. All clients share one token source.
+/// Builds the GCS clients of a run. All clients share one storage URL and one token source, which
+/// the first client creates.
 struct GcsClients {
-    storage_url: Url,
+    storage_url_value: Option<String>,
     on_cloud_run: bool,
-    token: Option<Arc<RunToken>>,
+    shared: Option<(Url, Arc<RunToken>)>,
 }
 
 impl GcsClients {
-    /// Reads the storage URL. Creates no token source until a client needs one.
-    fn new(variables: &StoreVariables) -> Result<Self, SettingError> {
-        Ok(Self {
-            storage_url: storage_url(variables.gcs_storage_url.as_ref())?,
+    /// Keeps the variables. Reads no URL and creates no token source.
+    fn new(variables: &StoreVariables) -> Self {
+        Self {
+            storage_url_value: variables.gcs_storage_url.clone(),
             on_cloud_run: variables.on_cloud_run,
-            token: None,
-        })
+            shared: None,
+        }
     }
 
     /// Returns a client of `bucket`.
-    fn client(&mut self, bucket: &str) -> Result<GcsClient, BackendError> {
-        let token = match &self.token {
-            Some(token) => Arc::clone(token),
-            None => Arc::clone(
-                self.token
-                    .insert(Arc::new(RunToken::new(self.on_cloud_run)?)),
-            ),
-        };
-        GcsClient::new(bucket, self.storage_url.clone(), token)
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunStoresError::InvalidSetting`] with the error of [`storage_url`], and
+    /// [`RunStoresError::FailedClientCreation`] with the error of [`RunToken::new`] or
+    /// [`GcsClient::new`].
+    fn client(&mut self, bucket: &str) -> Result<GcsClient, RunStoresError> {
+        if self.shared.is_none() {
+            let url = storage_url(self.storage_url_value.as_ref())?;
+            let token = Arc::new(RunToken::new(self.on_cloud_run)?);
+            self.shared = Some((url, token));
+        }
+        let (url, token) = self
+            .shared
+            .clone()
+            .expect("Given the branch above, the shared URL and token should always be set");
+        Ok(GcsClient::new(bucket, url, token)?)
     }
 }
 
@@ -289,28 +333,15 @@ enum BlobBackend {
 }
 
 impl BlobStore {
-    /// Builds the store of `location`, the value of `variable`.
-    fn new(
-        variable: &'static str,
-        location: StoreLocation,
-        clients: &mut GcsClients,
-    ) -> Result<Self, RunStoresError> {
+    /// Builds the store of `location`, which [`check`] accepted.
+    fn new(location: StoreLocation, clients: &mut GcsClients) -> Result<Self, RunStoresError> {
         let backend = match &location {
-            StoreLocation::Filesystem(_) if clients.on_cloud_run => {
-                return Err(RunStoresError::MissingGcsLocation { variable });
-            }
             StoreLocation::Filesystem(root) => {
                 fs::create_dir_all(root).map_err(|error| RunStoresError::FailedRootCreation {
                     root: root.display().to_string(),
                     reason: error.to_string(),
                 })?;
                 BlobBackend::Filesystem(WriteOnceFilesystemRepository::new(root))
-            }
-            StoreLocation::Gcs { bucket, prefix } if !prefix.is_empty() => {
-                return Err(RunStoresError::UnsupportedPrefix {
-                    variable,
-                    location: gcs_text(bucket, prefix),
-                });
             }
             StoreLocation::Gcs { bucket, .. } => BlobBackend::Gcs(Arc::new(
                 WriteOnceGcsRepository::new(clients.client(bucket)?),
@@ -597,7 +628,7 @@ mod tests {
             ..gcs_variables(true)
         };
 
-        let expected_result = "[MissingGcsLocation] Cloud Run runs the task, but 'ARKAD_DATASET_ROOT' names a path and no 'gs://' location";
+        let expected_result = "[MissingGcsLocation] Cloud Run runs the task, but 'ARKAD_DATASET_ROOT' names the path '/mnt/datasets' and no 'gs://' location";
 
         let result = RunStores::new(&variables)
             .expect_err("Given a path on Cloud Run, the build should fail")
@@ -613,7 +644,7 @@ mod tests {
             ..gcs_variables(true)
         };
 
-        let expected_result = "[MissingGcsLocation] Cloud Run runs the task, but 'ARKAD_CONTROL_ROOT' names a path and no 'gs://' location";
+        let expected_result = "[MissingGcsLocation] Cloud Run runs the task, but 'ARKAD_CONTROL_ROOT' names the path 'control' and no 'gs://' location";
 
         let result = RunStores::new(&variables)
             .expect_err("Given the default path on Cloud Run, the build should fail")
@@ -683,12 +714,60 @@ mod tests {
             ..StoreVariables::default()
         };
 
-        let expected_result = true;
+        let expected_result = Some(file.join("datasets").display().to_string());
 
-        let result = matches!(
-            RunStores::new(&variables),
-            Err(RunStoresError::FailedRootCreation { .. })
-        );
+        let result = match RunStores::new(&variables) {
+            Err(RunStoresError::FailedRootCreation { root, .. }) => Some(root),
+            _ => None,
+        };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_filesystem_stores_when_the_storage_url_is_empty_and_no_store_names_a_bucket() {
+        let temporary = temporary_directory();
+        let variables = StoreVariables {
+            datasets: Some(temporary.path().join("datasets").into()),
+            control: Some(temporary.path().join("control").into()),
+            gcs_storage_url: Some(String::new()),
+            on_cloud_run: false,
+        };
+
+        let expected_result = ["filesystem", "filesystem", "filesystem"];
+
+        let stores = RunStores::new(&variables)
+            .expect("Given no bucket, the build should not read the storage URL");
+        let result = backends(&stores);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_root_when_the_control_location_names_a_prefix() {
+        let temporary = temporary_directory();
+        let variables = StoreVariables {
+            datasets: Some(temporary.path().join("datasets").into()),
+            control: Some("gs://arkad-dev-control/silver".into()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = RunStores::new(&variables);
+        let result = temporary.path().join("datasets").exists();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_order_two_stores_by_their_location_when_the_buckets_differ() {
+        let first = RunStores::new(&gcs_variables(false))
+            .expect("Given two valid buckets, the stores should build without a request");
+
+        let expected_result = Ordering::Less;
+
+        let result = first.control.cmp(&first.datasets);
 
         assert_eq!(result, expected_result);
     }

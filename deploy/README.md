@@ -103,7 +103,7 @@ generation.
 | `ARKAD_DATASET_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The datasets: a path, or `gs://<bucket>`. `datasets` if unset or empty |
 | `ARKAD_CONTROL_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The plans, the done objects, and the leases: a path, or `gs://<bucket>`. `control` if unset or empty |
 | `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. It names the bucket of `ARKAD_CONTROL_ROOT` |
-| `ARKAD_GCS_STORAGE_URL` | No job. A local run against an emulator sets it | The base URL of the GCS JSON API, such as `http://localhost:4443`. If the variable is unset, a store client reaches `https://storage.googleapis.com`. An empty value fails |
+| `ARKAD_GCS_STORAGE_URL` | No job. A local run against an emulator sets it | The base URL of the GCS JSON API, such as `http://localhost:4443`. If the variable is unset, a store client reaches `https://storage.googleapis.com`. If a store names `gs://`, an empty value fails at startup |
 
 The workflows read the project and the region from the built-in variables
 `GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.

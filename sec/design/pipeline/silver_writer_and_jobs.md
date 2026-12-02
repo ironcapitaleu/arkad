@@ -577,15 +577,16 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty. `ARKAD_CONTROL_ROOT` names
   the plans, the done objects, and the leases, `control` if unset or empty. Each names a path or
   `gs://bucket`, and the scheme picks the backend
-  ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md)):
+  ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md), with
+  Amendment 1):
 
   | Location | Datasets and control store | Leases |
   | -------- | -------------------------- | ------ |
   | A path | `WriteOnceFilesystemRepository` | `FilesystemLeaseRepository` under the path |
   | `gs://bucket` | `WriteOnceGcsRepository` | `GcsLeaseRepository`, the object `leases/<kind>` of the bucket |
 
-  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. These
-  values fail at startup:
+  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. Both
+  locations are checked before a root is created. These values fail at startup:
   - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The raw store has no GCS
     backend.
   - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
