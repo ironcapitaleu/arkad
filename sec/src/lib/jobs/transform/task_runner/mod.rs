@@ -2,7 +2,9 @@
 //!
 //! Provides [`run_task`], which runs one task of the worker step of a transform job. Task `i`
 //! checks the lease of its job kind, reads unit `i` of the plan, writes the unit through its
-//! [`UnitWork`], and records the result as the done object of the unit.
+//! [`UnitWork`], and records the result as the done object of the unit. [`read_ingestion_mode`]
+//! checks the lease and reads the ingestion mode of the plan of a task. A unit work that writes
+//! every unit in one mode gets the mode from this function.
 //!
 //! ## Modules
 //!
@@ -10,7 +12,7 @@
 //! - [`constants`]: The margin a task keeps before the expiry of its lease.
 
 use jiff::{SignedDuration, Timestamp};
-use storage::implementations::repository::filesystem::DocumentKey;
+use storage::implementations::repository::filesystem::{DocumentKey, IngestionMode};
 use storage::implementations::repository::write_once::Blob;
 use storage::{JobKind, LeaseRepository, ReadRepository, WriteRepository};
 
@@ -129,6 +131,36 @@ where
     Ok(TaskOutcome::Finished {
         unit_key: unit.unit_key,
         outcome,
+    })
+}
+
+/// Checks the lease as [`run_task`] does, then reads the ingestion mode of the plan of `task`.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`TaskError::LostLease`] or [`TaskError::FailedLeaseRead`] as [`run_task`] does.
+/// - [`TaskError::FailedPlanStorage`] if the store fails to read the plan.
+/// - [`TaskError::MissingPlan`] if the store holds no plan of the ID.
+/// - [`TaskError::MissingIngestionMode`] if the plan holds no ingestion mode.
+pub async fn read_ingestion_mode<L, S, E>(
+    leases: &L,
+    store: &S,
+    task: &TaskSpec,
+) -> Result<IngestionMode, TaskError<E>>
+where
+    L: LeaseRepository,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    check_lease(leases, task, Timestamp::now()).await?;
+    let plan: TransformPlan = read_plan(store, &task.kind, task.plan_id)
+        .await
+        .map_err(TaskError::FailedPlanStorage)?
+        .ok_or(TaskError::MissingPlan {
+            plan_id: task.plan_id,
+        })?;
+    plan.ingestion_mode.ok_or(TaskError::MissingIngestionMode {
+        plan_id: task.plan_id,
     })
 }
 
@@ -285,11 +317,49 @@ mod tests {
                     size_in_bytes: 100,
                 },
             ],
+            ingestion_mode: None,
         };
         write_plan(&stores.store, &transform_notes(), plan_id(), &plan)
             .await
             .expect("Given an empty store, the write of the plan should always succeed");
         stores
+    }
+
+    /// Returns task 0 of the plan of `transform-daily`.
+    fn daily_task() -> TaskSpec {
+        TaskSpec {
+            kind: JobKind::new("transform-daily")
+                .expect("Given a valid hardcoded job kind, the creation should always succeed"),
+            ..task(0)
+        }
+    }
+
+    /// Takes the lease of the job kind of `task` for its plan, for 3 hours.
+    async fn take_daily_lease(stores: &Stores, task: &TaskSpec) {
+        let expires_at = Timestamp::now() + SignedDuration::from_hours(3);
+        stores
+            .leases
+            .acquire(&task.kind, &plan_id().to_string(), expires_at)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
+    }
+
+    /// Writes the plan of `task`, one filed date with `ingestion_mode`.
+    async fn write_daily_plan(
+        stores: &Stores,
+        task: &TaskSpec,
+        ingestion_mode: Option<IngestionMode>,
+    ) {
+        let plan = TransformPlan {
+            units: vec![PlannedUnit {
+                unit_key: "2026-10-27".to_owned(),
+                size_in_bytes: 0,
+            }],
+            ingestion_mode,
+        };
+        write_plan(&stores.store, &task.kind, plan_id(), &plan)
+            .await
+            .expect("Given an empty store, the write of the plan should always succeed");
     }
 
     async fn take_lease(stores: &Stores, plan_id: &str, expires_at: Timestamp) {
@@ -606,6 +676,68 @@ mod tests {
         });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_ingestion_mode_of_the_plan_when_the_plan_holds_a_mode() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        write_daily_plan(&stores, &task, Some(IngestionMode::Backfill)).await;
+
+        let expected_result = Ok(IngestionMode::Backfill);
+
+        let result =
+            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_ingestion_mode_when_the_plan_holds_no_mode() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        write_daily_plan(&stores, &task, None).await;
+
+        let expected_result = Err(TaskError::MissingIngestionMode { plan_id: plan_id() });
+
+        let result =
+            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_plan_when_the_store_holds_no_plan_of_the_task() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+
+        let expected_result = Err(TaskError::MissingPlan { plan_id: plan_id() });
+
+        let result =
+            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_lost_lease_when_the_plan_holds_no_mode_and_no_lease_is_stored() {
+        let stores = stores().await;
+        let task = daily_task();
+        write_daily_plan(&stores, &task, None).await;
+
+        let expected_result = Err(TaskError::LostLease {
+            kind: task.kind.clone(),
+            plan_id: plan_id(),
+            reason: LostLeaseReason::MissingLease,
+        });
+
+        let result =
+            read_ingestion_mode::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }

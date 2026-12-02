@@ -85,8 +85,8 @@ const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;
 
 /// The start time of every task. A constant start time gives the expected rows a known `loaded_at`.
 const LOADED_AT: Timestamp = Timestamp::UNIX_EPOCH;
+
 /// The snapshot after the first and after the second run.
-/// What silver holds after the first and after the second run.
 static SILVER: LazyLock<(Snapshot, Snapshot)> = LazyLock::new(|| {
     tokio::runtime::Runtime::new()
         .expect("Given a fresh test process, the creation of a runtime should always succeed")
@@ -180,7 +180,7 @@ impl Stores<'_> {
             on_rejected: RejectionHook(&ignore_rejected),
         };
         let mut tasks = self
-            .transform("transform-notes", Listing::NotesFiles, &notes)
+            .transform("transform-notes", Listing::NotesFiles, None, &notes)
             .await;
         let daily = FilingDayUnitWork {
             stores: FilingDayStores {
@@ -197,26 +197,45 @@ impl Stores<'_> {
             on_rejected: RejectionHook(&ignore_rejected),
         };
         tasks.extend(
-            self.transform("transform-daily", Listing::AllFilings, &daily)
-                .await,
+            self.transform(
+                "transform-daily",
+                Listing::AllFilings,
+                Some(IngestionMode::Backfill),
+                &daily,
+            )
+            .await,
         );
         self.series(execution(run, 3)).await;
         tasks
     }
 
-    /// Runs the plan step of the transform job `kind` and each task of its plan with `work`. Then
-    /// deletes the lease, as the workflow does after the worker step. Returns one line per task.
-    async fn transform<W>(&self, kind: &str, listing: Listing, work: &W) -> Vec<String>
+    /// Runs the plan step of the transform job `kind` with `ingestion_mode`, and each task of its
+    /// plan with `work`. Then deletes the lease, as the workflow does after the worker step. Returns
+    /// one line per task.
+    async fn transform<W>(
+        &self,
+        kind: &str,
+        listing: Listing,
+        ingestion_mode: Option<IngestionMode>,
+        work: &W,
+    ) -> Vec<String>
     where
         W: UnitWork,
         W::Error: UnitFailure + std::fmt::Debug,
     {
         let kind = job_kind(kind);
         let source = RawStoreListing::new(self.raw, listing);
-        let written = plan_transform(&source, &self.leases, &self.control, &kind, terms())
-            .await
-            .expect("Given no held lease, the plan step should always succeed")
-            .expect("Given a raw store with the fixture filing, the plan should hold a unit");
+        let written = plan_transform(
+            &source,
+            &self.leases,
+            &self.control,
+            &kind,
+            terms(),
+            ingestion_mode,
+        )
+        .await
+        .expect("Given no held lease, the plan step should always succeed")
+        .expect("Given a raw store with the fixture filing, the plan should hold a unit");
         let mut tasks = Vec::new();
         for task_index in 0..written.plan.units.len() {
             let spec = TaskSpec {
