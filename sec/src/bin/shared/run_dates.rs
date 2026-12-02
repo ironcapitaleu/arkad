@@ -32,7 +32,7 @@ pub const TO_ENV_VAR: &str = "ARKAD_TO";
 pub const PREVIOUS_DAY_KEYWORD: &str = "yesterday";
 
 /// The error when [`FROM_ENV_VAR`] and [`TO_ENV_VAR`] give no valid dates to run.
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum InvalidRunDates {
     /// [`FROM_ENV_VAR`] is unset or empty.
     #[error(

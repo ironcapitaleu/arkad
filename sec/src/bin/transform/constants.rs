@@ -26,10 +26,11 @@ pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 /// The environment variable that names the units of the job: `all`, or unset.
 ///
 /// Only the plan step reads the variable. For `transform-daily`, `all` takes every filing of every
-/// stored daily index, and the plan holds the ingestion mode `backfill`. Unset takes the filed
-/// dates of the window of `daily_filings`, and the plan holds the mode `incremental`. The worker
-/// step takes the mode from the plan. The Notes listing hands out every stored Notes file, so the
-/// value changes no plan of `transform-notes`.
+/// stored daily index, and the plan holds the ingestion mode `backfill`. Unset takes the range of
+/// `ARKAD_FROM` and `ARKAD_TO`, or else the filed dates of the window of `daily_filings`, and the
+/// plan holds the mode `incremental`. `all` with a range fails the plan step. The worker step takes
+/// the mode from the plan. The Notes listing hands out every stored Notes file, so the value
+/// changes no plan of `transform-notes`.
 pub const UNITS_ENV_VAR: &str = "ARKAD_UNITS";
 
 /// The environment variable of Cloud Run that names the index of the task, from 0.
