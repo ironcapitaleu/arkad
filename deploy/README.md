@@ -1,0 +1,106 @@
+# Deployment
+
+This folder holds the files that deploy the jobs of the data pipeline to Google Cloud
+([ADR 0084](../docs/adr/0084-deployment-files-in-deploy.md)). No file holds a project ID, a
+secret, or a key. The deploy commands pass each value as a variable.
+
+## Workflows
+
+`workflows/` holds one Cloud Workflows workflow per file. The file name is the name of the
+workflow.
+
+| Workflow | Started by | Runs |
+| -------- | ---------- | ---- |
+| `silver-daily` | A schedule, after `daily_filings` | `leased-job` for `transform-daily` |
+| `silver-backfill` | A person | `leased-job` for `transform-notes` |
+| `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
+
+[ADR 0034](../docs/adr/0034-transform-jobs-chained-by-a-workflow.md) sets the chain, and
+[ADR 0085](../docs/adr/0085-one-workflow-runs-each-leased-job.md) sets `leased-job`.
+
+### A Run of `leased-job`
+
+1. It reads the Cloud Run job `<kind>-work`. If its parallel tasks, its attempts, or the memory of
+   its container differ from the terms in the table below, the workflow fails. The plan step
+   computes the expiry of the lease from the parallel tasks, the task timeout, and the attempts.
+2. It runs one task of `<kind>-plan`, with `ARKAD_JOB_STEP=plan` and the variables of the caller,
+   and a timeout of 10 minutes.
+3. It reads the object `leases/<kind>` of the control bucket and its GCS generation. It lists the
+   plans of the job kind from the plan of the lease, and takes the plan with the highest name as
+   the latest plan. The plan step writes the plan before it ends, so the latest plan is the plan
+   it logged.
+4. It ends without a worker step if the lease does not exist, if it names another plan than the
+   latest plan, or if it expires before one task timeout plus 1 minute from now
+   ([ADR 0070, Amendment 3](../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
+   It logs `worker_step_skipped` with the reason.
+5. It reads the plan, and runs `<kind>-work` with one task per unit, `ARKAD_JOB_STEP=work`,
+   `ARKAD_PLAN`, the variables of the caller, and the task timeout of the lease terms.
+6. It deletes `leases/<kind>` with the generation of step 3, also after a failed read of the plan
+   or a failed worker step. A lease that no longer exists counts as deleted. Then it fails if the
+   read or the worker step failed.
+
+The lease object is the object that `GcsLeaseRepository` of `storage` writes: the JSON of a
+`Lease` at `leases/<kind>`, with the generation that GCS gives it.
+
+### Job Kinds
+
+| Job kind | Variables of both steps | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
+| -------- | ----------------------- | -------------- | ------------ | -------- | ----------------------- |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily`, and `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all` | 4 | 1 hour | 2 | 1 GiB |
+| `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | 10 | 1 hour | 2 | 2 GiB |
+
+The terms come from "Jobs and Steps" and "Time per Task" in
+[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Two unit tests
+of the `transform` binary check that `silver-daily` and `silver-backfill` pass its parallel tasks,
+task timeout, and attempts.
+
+### Cloud Run Jobs
+
+Each job kind needs two Cloud Run jobs in the region of the workflows, from the image of its
+binary:
+
+- `<kind>-plan`: 512 MiB.
+- `<kind>-work`: the parallel tasks, the memory, and the attempts of the table above. Cloud Run
+  counts retries, so set `--max-retries` to the attempts minus 1.
+
+Both jobs mount the raw store, the datasets, and the control bucket, as the variables
+`ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT` of the binary name them.
+
+### Variables
+
+| Variable | Set on | Meaning |
+| -------- | ------ | ------- |
+| `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json` |
+
+The workflows read the project and the region from the built-in variables
+`GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.
+
+### Deploy
+
+Deploy `leased-job` first, because the other two start it:
+
+```bash
+gcloud workflows deploy leased-job --source=deploy/workflows/leased-job.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT" --set-env-vars=ARKAD_CONTROL_BUCKET="$CONTROL_BUCKET"
+```
+
+```bash
+gcloud workflows deploy silver-daily --source=deploy/workflows/silver-daily.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
+```
+
+```bash
+gcloud workflows deploy silver-backfill --source=deploy/workflows/silver-backfill.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
+```
+
+The service account needs these roles: `roles/run.developer` to read and run the jobs and to set
+their overrides, `roles/storage.objectAdmin` on the control bucket, `roles/workflows.invoker` to
+start `leased-job`, and `roles/logging.logWriter`.
+
+### Run by Hand
+
+```bash
+gcloud workflows run silver-daily --location="$REGION" --data='{"units":"all"}'
+```
+
+```bash
+gcloud workflows run silver-backfill --location="$REGION"
+```

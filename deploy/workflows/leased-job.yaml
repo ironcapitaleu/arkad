@@ -1,0 +1,376 @@
+# Runs one job kind that takes a lease: the plan step, the lease check, the worker step, and the
+# lease delete. `silver-daily` and `silver-backfill` call it once per job kind.
+#
+# Argument, as a map:
+#   kind:   the job kind, such as `transform-daily`. The plan step runs the Cloud Run job
+#           `<kind>-plan`, and the worker step runs `<kind>-work`.
+#   env:    a list of `{name, value}`, the variables of both steps, such as `ARKAD_JOB_KIND`.
+#   terms:  the lease terms of the job kind: `parallel_tasks`, `task_timeout_seconds`, `attempts`,
+#           and the `memory` of a worker task, such as `2Gi`.
+#
+# Environment variable of the workflow:
+#   ARKAD_CONTROL_BUCKET: the bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`.
+#
+# Result: a map with `kind`, `worker_step` (true or false), and `reason`. With a worker step, it
+# also holds `plan_id` and `tasks`. A failed step fails the workflow.
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - control_bucket: ${sys.get_env("ARKAD_CONTROL_BUCKET")}
+          - kind: ${args.kind}
+          - env: ${args.env}
+          - terms: ${args.terms}
+          - plan_job: ${kind + "-plan"}
+          - work_job: ${kind + "-work"}
+          - lease_object: ${"leases/" + kind}
+          - plans_prefix: ${"plans/" + kind + "/"}
+          - plan_step_timeout_seconds: 600
+          - clock_skew_seconds: 60
+    - check_work_job:
+        call: check_job_terms
+        args:
+          project: ${project}
+          location: ${location}
+          job: ${work_job}
+          terms: ${terms}
+    - plan_step:
+        call: run_job
+        args:
+          project: ${project}
+          location: ${location}
+          job: ${plan_job}
+          env: '${list.concat([{"name": "ARKAD_JOB_STEP", "value": "plan"}], env)}'
+          task_count: 1
+          timeout_seconds: ${plan_step_timeout_seconds}
+    - read_lease:
+        call: read_lease
+        args:
+          bucket: ${control_bucket}
+          object: ${lease_object}
+        result: lease
+    - check_lease_exists:
+        switch:
+          - condition: ${lease == null}
+            next: end_without_lease
+    - read_latest_plan_id:
+        call: latest_plan_id
+        args:
+          bucket: ${control_bucket}
+          prefix: ${plans_prefix}
+          start_plan_id: ${lease.plan_id}
+        result: latest_plan
+    - check_lease_plan:
+        switch:
+          - condition: ${latest_plan != lease.plan_id}
+            next: end_with_other_plan
+    # `time.parse` takes at most 6 digits after the second, and a lease can hold 9. The check drops
+    # the fraction, so it compares an expiry that is at most 1 second early.
+    - check_lease_expiry:
+        switch:
+          - condition: ${time.parse(text.replace_all_regex(lease.expires_at, "\\.[0-9]+", "")) <= sys.now() + terms.task_timeout_seconds + clock_skew_seconds}
+            next: end_with_expiring_lease
+    - init_worker_step:
+        assign:
+          - tasks: 0
+          - worker_error: null
+    # From here on, the run holds the lease, so each error leads to the delete of the lease.
+    - worker_step:
+        try:
+          steps:
+            - read_plan:
+                call: googleapis.storage.v1.objects.get
+                args:
+                  bucket: ${control_bucket}
+                  object: ${text.url_encode(plans_prefix + lease.plan_id + ".json")}
+                  alt: media
+                result: plan_body
+            - count_tasks:
+                assign:
+                  - tasks: ${len(as_map(plan_body).units)}
+            - run_worker_job:
+                call: run_job
+                args:
+                  project: ${project}
+                  location: ${location}
+                  job: ${work_job}
+                  env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "work"}], env), [{"name": "ARKAD_PLAN", "value": lease.plan_id}])}'
+                  task_count: ${tasks}
+                  timeout_seconds: ${terms.task_timeout_seconds}
+        except:
+          as: error
+          steps:
+            - keep_worker_error:
+                assign:
+                  - worker_error: ${error}
+    - delete_lease:
+        call: delete_lease
+        args:
+          bucket: ${control_bucket}
+          object: ${lease_object}
+          generation: ${lease.generation}
+          worker_error: ${worker_error}
+    - end_after_worker_step:
+        return:
+          kind: ${kind}
+          worker_step: true
+          reason: worker_step_finished
+          plan_id: ${lease.plan_id}
+          tasks: ${tasks}
+    - end_without_lease:
+        call: end_without_worker_step
+        args:
+          kind: ${kind}
+          reason: no_lease
+          message: The plan step left no lease, so the run has no unit
+        result: outcome
+        next: end_run
+    - end_with_other_plan:
+        call: end_without_worker_step
+        args:
+          kind: ${kind}
+          reason: lease_names_another_plan
+          message: ${"The lease names plan " + lease.plan_id + ", and the latest plan is " + default(latest_plan, "none")}
+        result: outcome
+        next: end_run
+    - end_with_expiring_lease:
+        call: end_without_worker_step
+        args:
+          kind: ${kind}
+          reason: lease_expires_too_soon
+          message: ${"The lease expires at " + lease.expires_at + ", before one task timeout plus 1 minute from now"}
+        result: outcome
+    - end_run:
+        return: ${outcome}
+
+# Fails the workflow if the worker job runs with other terms than the lease terms of its job kind.
+# The plan step computes the expiry of the lease from the parallel tasks, the task timeout, and the
+# attempts, so a job with other values can outlive its lease. The memory check finds a job whose
+# memory differs from the design.
+check_job_terms:
+  params: [project, location, job, terms]
+  steps:
+    - get_job:
+        call: googleapis.run.v1.namespaces.jobs.get
+        args:
+          name: ${"namespaces/" + project + "/jobs/" + job}
+          location: ${location}
+        result: definition
+    - read_terms:
+        assign:
+          - execution: ${map.get(definition, ["spec", "template", "spec"])}
+          - task: ${map.get(execution, ["template", "spec"])}
+          - parallel_tasks: ${map.get(execution, "parallelism")}
+          - max_retries: ${default(map.get(task, "maxRetries"), 3)}
+          - memory: ${map.get(task.containers[0], ["resources", "limits", "memory"])}
+    - compare_terms:
+        switch:
+          - condition: ${parallel_tasks != terms.parallel_tasks or max_retries + 1 != terms.attempts or memory != terms.memory}
+            steps:
+              - raise_terms_mismatch:
+                  raise:
+                    event: job_terms_mismatch
+                    message: ${"The Cloud Run job " + job + " does not run with the lease terms of its job kind"}
+                    context:
+                      job: ${job}
+                      parallel_tasks: ${parallel_tasks}
+                      attempts: ${max_retries + 1}
+                      memory: ${memory}
+                      expected: ${terms}
+
+# Runs one execution of a Cloud Run job and waits for its end. Fails if a task of the execution did
+# not succeed. The wait has the longest timeout of the connector, one year, because a worker step
+# can run for longer than a day. The task timeout of the execution ends each task before that.
+run_job:
+  params: [project, location, job, env, task_count, timeout_seconds]
+  steps:
+    - run:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: ${"namespaces/" + project + "/jobs/" + job}
+          location: ${location}
+          body:
+            overrides:
+              containerOverrides:
+                - env: ${env}
+              taskCount: ${task_count}
+              timeoutSeconds: ${timeout_seconds}
+          connector_params:
+            timeout: 31536000
+        result: execution
+    - check_succeeded_tasks:
+        switch:
+          - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) != task_count}
+            steps:
+              - raise_failed_execution:
+                  raise:
+                    event: job_execution_failed
+                    message: ${"An execution of the Cloud Run job " + job + " ended with tasks that did not succeed"}
+                    context:
+                      job: ${job}
+                      tasks: ${task_count}
+                      succeeded_tasks: ${default(map.get(execution, ["status", "succeededCount"]), 0)}
+                      failed_tasks: ${default(map.get(execution, ["status", "failedCount"]), 0)}
+    - done:
+        return: ${execution}
+
+# Returns the lease object of a job kind as a map with `plan_id`, `expires_at`, and the GCS
+# `generation`, or null if the object does not exist. The second read takes the generation of the
+# first, so the content and the generation belong to the same lease.
+read_lease:
+  params: [bucket, object]
+  steps:
+    - read:
+        try:
+          steps:
+            - read_metadata:
+                call: googleapis.storage.v1.objects.get
+                args:
+                  bucket: ${bucket}
+                  object: ${text.url_encode(object)}
+                result: metadata
+            - read_content:
+                call: googleapis.storage.v1.objects.get
+                args:
+                  bucket: ${bucket}
+                  object: ${text.url_encode(object)}
+                  generation: ${metadata.generation}
+                  alt: media
+                result: body
+        except:
+          as: error
+          steps:
+            - check_not_found:
+                switch:
+                  - condition: ${default(map.get(error, "code"), 0) == 404}
+                    steps:
+                      - return_no_lease:
+                          return: null
+            - raise_read_error:
+                raise: ${error}
+    - build:
+        assign:
+          - content: ${as_map(body)}
+    - done:
+        return:
+          plan_id: ${content.plan_id}
+          expires_at: ${content.expires_at}
+          generation: ${metadata.generation}
+
+# Returns the plan ID of the latest plan of a job kind, the plan with the highest name. The list
+# starts at the plan of the lease, so it reads only that plan and the plans after it.
+latest_plan_id:
+  params: [bucket, prefix, start_plan_id]
+  steps:
+    - init:
+        assign:
+          - latest: null
+          - start_offset: ${prefix + start_plan_id + ".json"}
+    - list_first_page:
+        call: googleapis.storage.v1.objects.list
+        args:
+          bucket: ${bucket}
+          prefix: ${prefix}
+          delimiter: /
+          startOffset: ${start_offset}
+        result: page
+        next: take_last_plan
+    - list_next_page:
+        call: googleapis.storage.v1.objects.list
+        args:
+          bucket: ${bucket}
+          prefix: ${prefix}
+          delimiter: /
+          startOffset: ${start_offset}
+          pageToken: ${page.nextPageToken}
+        result: page
+    - take_last_plan:
+        for:
+          value: item
+          in: ${default(map.get(page, "items"), [])}
+          steps:
+            - keep_plan:
+                switch:
+                  - condition: ${text.match_regex(item.name, "\\.json$")}
+                    steps:
+                      - keep_name:
+                          assign:
+                            - latest: ${text.replace_all(text.replace_all(item.name, prefix, ""), ".json", "")}
+    - next_page:
+        switch:
+          - condition: ${map.get(page, "nextPageToken") != null}
+            next: list_next_page
+    - done:
+        return: ${latest}
+
+# Deletes the lease object if it still has the generation of the run. A lease that no longer exists
+# counts as deleted. Then fails with the error of the worker step, if it failed.
+delete_lease:
+  params: [bucket, object, generation, worker_error]
+  steps:
+    - delete:
+        try:
+          call: googleapis.storage.v1.objects.delete
+          args:
+            bucket: ${bucket}
+            object: ${text.url_encode(object)}
+            ifGenerationMatch: ${generation}
+        except:
+          as: error
+          steps:
+            - raise_unless_not_found:
+                switch:
+                  - condition: ${default(map.get(error, "code"), 0) != 404}
+                    steps:
+                      - raise_delete_error:
+                          raise:
+                            event: lease_delete_failed
+                            message: ${"Failed to delete the lease " + object + " of generation " + generation}
+                            context:
+                              delete_error: ${error}
+                              worker_error: ${worker_error}
+    - raise_worker_error:
+        switch:
+          - condition: ${worker_error != null}
+            steps:
+              - raise_worker_step_error:
+                  raise: ${worker_error}
+    - done:
+        return: null
+
+# Logs why the run ends without a worker step, and returns the outcome.
+end_without_worker_step:
+  params: [kind, reason, message]
+  steps:
+    - log:
+        call: sys.log
+        args:
+          severity: INFO
+          json:
+            event: worker_step_skipped
+            message: ${message}
+            context:
+              job_kind: ${kind}
+              reason: ${reason}
+    - done:
+        return:
+          kind: ${kind}
+          worker_step: false
+          reason: ${reason}
+
+# Returns a JSON object of a GCS media read as a map. The connector returns a map for an object
+# of type `application/json`, and bytes for any other type.
+as_map:
+  params: [body]
+  steps:
+    - check_type:
+        switch:
+          - condition: ${get_type(body) == "map"}
+            steps:
+              - return_map:
+                  return: ${body}
+    - decode:
+        return: ${json.decode(body)}
