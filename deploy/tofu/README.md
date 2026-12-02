@@ -1,0 +1,89 @@
+# OpenTofu
+
+This folder holds the one root configuration of OpenTofu for every environment
+([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). No file holds a
+project ID or a value of one environment. Each value comes from a variable.
+[`../design/environments.md`](../design/environments.md) describes the environments, the layout,
+and the state.
+
+| File | Holds |
+| ---- | ----- |
+| `bootstrap.sh` | The script that prepares a project, one run per project |
+| `versions.tf` | The OpenTofu version and the provider versions |
+| `.terraform.lock.hcl` | The checksums of the providers. Commit it after each provider upgrade |
+| `providers.tf` | The `gcs` backend and the `google` provider |
+| `variables.tf` | The inputs, with their validations |
+
+## Variables
+
+| Variable | Example | Meaning |
+| -------- | ------- | ------- |
+| `environment` | `development` | The name of the environment. Only resource names read it |
+| `project_id` | `arkad-dev-516509` | The project of the environment |
+| `region` | `europe-west6` | The region of every resource |
+
+No variable has a default. An empty value fails the plan with the name of the variable.
+
+## Bootstrap
+
+The owner runs the bootstrap once per project, after creating the project by hand
+([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)). It needs `gcloud`, OpenTofu
+1.10.0 or later, and a login as an owner of the project.
+
+1. Log in to `gcloud`, and give OpenTofu the same login:
+
+   ```bash
+   gcloud auth login
+   ```
+
+   ```bash
+   gcloud auth application-default login
+   ```
+
+2. Run the script with the project ID and the region. It enables the APIs and creates the state
+   bucket `<project_id>-tofu-state` ([ADR 0086](../../docs/adr/0086-opentofu-state-in-gcs.md)).
+
+   ```bash
+   deploy/tofu/bootstrap.sh arkad-dev-516509 europe-west6
+   ```
+
+The script changes nothing that exists. If the bucket exists, the script checks its versioning,
+its uniform access, and its public access prevention. If one is missing, the script fails and
+prints the command that adds it.
+
+The bucket has these settings:
+
+- Location in the region, uniform bucket-level access, and public access prevention.
+- Object versioning on, so an old state can be restored.
+- A lifecycle rule that deletes every version under `plans/` 7 days after it is created.
+
+## Plan and Apply
+
+Run the commands in `deploy/tofu/`.
+
+1. Connect the configuration to the state bucket of the project:
+
+   ```bash
+   tofu init -backend-config=bucket=arkad-dev-516509-tofu-state
+   ```
+
+2. Export the values of the GitHub environment:
+
+   ```bash
+   export TF_VAR_environment=development TF_VAR_project_id=arkad-dev-516509 TF_VAR_region=europe-west6
+   ```
+
+3. Write the plan, and read it:
+
+   ```bash
+   tofu plan -out=tfplan
+   ```
+
+4. Apply the plan:
+
+   ```bash
+   tofu apply tfplan
+   ```
+
+To work on another environment, run `tofu init -reconfigure` with the bucket of its project, and
+export its values.
