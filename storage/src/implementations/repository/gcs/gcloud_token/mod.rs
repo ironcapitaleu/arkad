@@ -93,7 +93,7 @@ impl GcloudToken {
             .await
             .map_err(|_| {
                 BackendError::failed_operation(format!(
-                    "'{program}' printed no access token within {} seconds",
+                    "'{program}' printed no access token within the time limit of {} s",
                     self.timeout.as_secs()
                 ))
             })?
@@ -317,7 +317,7 @@ mod tests {
         token.timeout = Duration::from_secs(1);
 
         let expected_result = Err(BackendError::failed_operation(
-            "'sh' printed no access token within 1 seconds",
+            "'sh' printed no access token within the time limit of 1 s",
         ));
 
         let result = token.access_token().await;
