@@ -1,8 +1,8 @@
 //! # Run Dates
 //!
-//! Provides [`run_range`] and [`run_dates`], which turn the values of [`FROM_ENV_VAR`] and
-//! [`TO_ENV_VAR`] into the first and the last date of one run, or into each date of it, and the
-//! names of the two variables.
+//! Provides [`run_range`], which turns the values of [`FROM_ENV_VAR`] and [`TO_ENV_VAR`] into the
+//! first and the last date of one run, and [`run_dates`], which turns them into each date of the
+//! run. Also provides the names of the two variables.
 //!
 //! Every date is a day in New York (`America/New_York`). The SEC's days are Eastern. It publishes
 //! the daily index of a day in the evening of that day or later, so the index of today can be

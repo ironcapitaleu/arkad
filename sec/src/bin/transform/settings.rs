@@ -202,8 +202,9 @@ impl JobStep {
 /// `ARKAD_FROM`, and `ARKAD_TO`.
 ///
 /// `ARKAD_UNITS=all` lists every stored document. `ARKAD_FROM`, and optionally `ARKAD_TO`, list a
-/// range. Each of the two takes the form of `daily_filings`: a date, `yesterday`, or `yesterday-N`. An unset `ARKAD_TO`
-/// means yesterday. If none is set, the step lists the window. An empty value counts as unset.
+/// range. Each variable takes the form of `daily_filings`: a date, `yesterday`, or `yesterday-N`.
+/// An unset `ARKAD_TO` means yesterday. If none is set, the step lists the window. An empty value
+/// counts as unset.
 ///
 /// # Errors
 ///
