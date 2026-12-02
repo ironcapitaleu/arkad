@@ -21,13 +21,14 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use tokio::process::Command;
 
 use super::constants::{
-    GCLOUD_PROGRAM, GCLOUD_TOKEN_ARGUMENTS, GCLOUD_TOKEN_KEEP, MAX_ERROR_BODY_CHARACTERS,
+    GCLOUD_PROGRAM, GCLOUD_TIMEOUT, GCLOUD_TOKEN_ARGUMENTS, GCLOUD_TOKEN_KEEP,
+    MAX_ERROR_BODY_CHARACTERS,
 };
 use super::traits::AccessTokenSource;
 use crate::error::BackendError;
@@ -38,10 +39,11 @@ use crate::error::BackendError;
 /// The helper prints a token that stays valid for at least 10 minutes, and refreshes it if
 /// needed. So a kept token is valid for at least 5 more minutes on each use. The first call and
 /// each call after the 5 minutes run `gcloud`. Two calls at the same time can both run it. The
-/// later run replaces the kept token.
+/// later run replaces the kept token. A run that prints no token within 60 seconds is killed.
 pub struct GcloudToken {
     program: OsString,
     arguments: Vec<OsString>,
+    timeout: Duration,
     kept: Mutex<Option<KeptToken>>,
 }
 
@@ -67,6 +69,7 @@ impl GcloudToken {
         Self {
             program: program.into(),
             arguments: arguments.into_iter().map(Into::into).collect(),
+            timeout: GCLOUD_TIMEOUT,
             kept: Mutex::new(None),
         }
     }
@@ -82,10 +85,18 @@ impl GcloudToken {
     /// Runs the program and returns the token it prints.
     async fn fetch(&self) -> Result<String, BackendError> {
         let program = self.program.to_string_lossy();
-        let output = Command::new(&self.program)
+        let run = Command::new(&self.program)
             .args(&self.arguments)
-            .output()
+            .kill_on_drop(true)
+            .output();
+        let output = tokio::time::timeout(self.timeout, run)
             .await
+            .map_err(|_| {
+                BackendError::failed_operation(format!(
+                    "'{program}' printed no access token within {} seconds",
+                    self.timeout.as_secs()
+                ))
+            })?
             .map_err(|error| {
                 BackendError::failed_operation(format!(
                     "Failed to run '{program}' for an access token: {error}"
@@ -98,7 +109,7 @@ impl GcloudToken {
                 .take(MAX_ERROR_BODY_CHARACTERS)
                 .collect();
             return Err(BackendError::unauthorized_access(format!(
-                "'{program}' failed to print an access token, with {}: {message}",
+                "'{program}' failed to print an access token, {}, stderr: '{message}'",
                 output.status
             )));
         }
@@ -132,7 +143,7 @@ impl AccessTokenSource for GcloudToken {
     ///
     /// Returns:
     /// - [`BackendError::FailedOperation`] if the program cannot start, for example because no
-    ///   `gcloud` is on the `PATH`.
+    ///   `gcloud` is on the `PATH`, or prints no token within 60 seconds.
     /// - [`BackendError::UnauthorizedAccess`] if the program fails, for example because no login
     ///   is active, or prints no token.
     async fn access_token(&self) -> Result<String, BackendError> {
@@ -155,6 +166,7 @@ impl fmt::Debug for GcloudToken {
         f.debug_struct("GcloudToken")
             .field("program", &self.program)
             .field("arguments", &self.arguments)
+            .field("timeout", &self.timeout)
             .field("kept", &self.lock().is_some())
             .finish_non_exhaustive()
     }
@@ -234,7 +246,7 @@ mod tests {
             script("echo 'You do not currently have an active account selected.' >&2; exit 1");
 
         let expected_result = Err(BackendError::unauthorized_access(
-            "'sh' failed to print an access token, with exit status: 1: You do not currently have an active account selected.",
+            "'sh' failed to print an access token, exit status: 1, stderr: 'You do not currently have an active account selected.'",
         ));
 
         let result = token.access_token().await;
@@ -273,11 +285,52 @@ mod tests {
         let token = script(&format!("echo {FAKE_ACCESS_TOKEN}"));
 
         let expected_result = format!(
-            "GcloudToken {{ program: \"sh\", arguments: [\"-c\", \"echo {FAKE_ACCESS_TOKEN}\"], kept: true, .. }}"
+            "GcloudToken {{ program: \"sh\", arguments: [\"-c\", \"echo {FAKE_ACCESS_TOKEN}\"], timeout: 60s, kept: true, .. }}"
         );
 
         let _token = token.access_token().await;
         let result = format!("{token:?}");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_no_token_when_the_keep_time_has_passed() {
+        let token = script(&format!("echo {FAKE_ACCESS_TOKEN}"));
+        let _token = token.access_token().await;
+        let later = Instant::now() + GCLOUD_TOKEN_KEEP;
+
+        let expected_result = None;
+
+        let result = token.kept_value(later);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_gcloud_prints_no_token_within_the_timeout() {
+        let mut token = script("sleep 5");
+        token.timeout = Duration::from_millis(100);
+
+        let expected_result = Err(BackendError::failed_operation(
+            "'sh' printed no access token within 0 seconds",
+        ));
+
+        let result = token.access_token().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_500_characters_of_stderr_when_gcloud_fails_with_a_long_message() {
+        let token = script("printf 'x%.0s' $(seq 600) >&2; exit 1");
+
+        let expected_result = Err(BackendError::unauthorized_access(format!(
+            "'sh' failed to print an access token, exit status: 1, stderr: '{}'",
+            "x".repeat(500)
+        )));
+
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
