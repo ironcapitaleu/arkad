@@ -128,9 +128,9 @@ package.
 
 `GcsClient` takes its access token from an `AccessTokenSource`, which the binary passes in. On Cloud
 Run the binary passes a `MetadataToken`. `MetadataToken` takes the token of the default service
-account from the metadata server, and keeps it until 5 minutes before it expires. Elsewhere the
-binary passes a `GcloudToken`, which runs `gcloud config config-helper` and keeps the token for 5
-minutes. The runtime image has no `gcloud`. Each upload sends
+account from the metadata server, and keeps it until 5 minutes before it expires. A run outside
+Cloud Run can pass a `GcloudToken`, which runs `gcloud config config-helper` and keeps the token
+for 5 minutes. The runtime image has no `gcloud`. Each upload sends
 the CRC32C of its bytes in the header `X-Goog-Hash`. If a generation precondition fails, GCS answers
 412, and the client returns `UploadOutcome::PreconditionFailed`. The client retries no request.
 
