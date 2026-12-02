@@ -238,8 +238,10 @@ path. A mount has no hard links, so the write-once stores cannot use one. On Clo
 and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` names a path
 ([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
 
-Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
-([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). A store client
+Each store variable holds a location. The scheme picks the backend
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
+`ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`, with no prefix.
+`ARKAD_STORAGE_ROOT` takes a path only. A store client
 built from the shared GCS settings of the binaries takes its access token from the metadata server
 when `CLOUD_RUN_JOB` is set, and from the active `gcloud` login otherwise.
 `ARKAD_GCS_STORAGE_URL` points such a client at an emulator, such as `http://localhost:4443`. The

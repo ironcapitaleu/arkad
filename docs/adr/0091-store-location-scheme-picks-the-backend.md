@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7), accessed 2026-12-02). Amendment 1: Proposed. The owner confirms it |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
@@ -37,7 +37,7 @@ variables, and the OpenTofu root that sets their values. A store variable is one
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms it |
+| Status | Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Ticket | [STA-670](https://linear.app/state-machine/issue/STA-670), accessed 2026-12-02 |
 

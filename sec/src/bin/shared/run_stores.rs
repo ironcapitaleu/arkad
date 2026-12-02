@@ -301,15 +301,13 @@ impl GcsClients {
     /// [`RunStoresError::FailedClientCreation`] with the error of [`RunToken::new`] or
     /// [`GcsClient::new`].
     fn client(&mut self, bucket: &str) -> Result<GcsClient, RunStoresError> {
-        if self.shared.is_none() {
+        let (url, token) = if let Some(shared) = &self.shared {
+            shared.clone()
+        } else {
             let url = storage_url(self.storage_url_value.as_ref())?;
             let token = Arc::new(RunToken::new(self.on_cloud_run)?);
-            self.shared = Some((url, token));
-        }
-        let (url, token) = self
-            .shared
-            .clone()
-            .expect("Given the branch above, the shared URL and token should always be set");
+            self.shared.insert((url, token)).clone()
+        };
         Ok(GcsClient::new(bucket, url, token)?)
     }
 }
@@ -697,6 +695,24 @@ mod tests {
 
         let result = RunStores::new(&variables)
             .expect_err("Given an empty storage URL, the build should fail")
+            .to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_a_store_variable_is_not_unicode() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let variables = StoreVariables {
+            datasets: Some(OsString::from_vec(vec![0xff])),
+            ..gcs_variables(false)
+        };
+
+        let expected_result = "[InvalidSetting] Variable 'ARKAD_DATASET_ROOT' holds no valid value, Input: '\u{fffd}'";
+
+        let result = RunStores::new(&variables)
+            .expect_err("Given a value that is not Unicode, the build should fail")
             .to_string();
 
         assert_eq!(result, expected_result);
