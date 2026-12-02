@@ -369,6 +369,7 @@ task_count:
             next: read_whole_plan
           - condition: ${tasks_from == "run_tasks"}
             next: read_plan_start
+    # `main` checks `tasks_from` before the plan step. This step guards a direct call.
     - raise_unknown_source:
         raise:
           event: unknown_task_count_source
