@@ -238,8 +238,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 ## Deploy Path
 
 1. A pull request that touches `deploy/tofu/` runs `tofu fmt -check`, `tofu validate`, `checkov`,
-   `tflint`, and `tofu plan -lock=false` for development as `planner`. The plan fails on a delete
-   of a resource that holds data, as step 3 says, so such a change cannot merge.
+   `tflint`, and `tofu plan -lock=false -out=tfplan` for development as `planner`. The job fails
+   on a delete of a resource that holds data, with the check of step 3, so such a change cannot
+   merge.
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
@@ -247,9 +248,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
    `google_storage_bucket` or a `google_artifact_registry_repository` has `delete` in its actions,
    which covers a replace. Both kinds hold data that no other place holds. To remove such a
-   resource on purpose, one release drops every use of it. Then the owner empties it and removes
-   it by hand in each environment. Then the next release drops the resource from the code, and
-   the plan has no delete. Job 1
+   resource on purpose, one release drops every use of it. The next release replaces its block
+   with a `removed` block with `lifecycle { destroy = false }`, so OpenTofu forgets it and deletes
+   nothing. Then the owner empties it and removes it by hand in each environment. Job 1
    copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
    and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
    repository can read the log, and the plan holds the values of the state. No workflow artifact
@@ -259,8 +260,8 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
    later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
-   rollback that deletes a bucket. To roll back past a tag that added a bucket or upgraded a
-   provider, roll forward with a new tag instead. The cleanup policy of production
+   rollback that deletes a bucket or a registry repository. To roll back past a tag that added a
+   bucket or a registry repository, or upgraded a provider, roll forward with a new tag instead. The cleanup policy of production
    keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
    versions of each binary and deletes older versions after 30 days. These numbers are a start
    value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
