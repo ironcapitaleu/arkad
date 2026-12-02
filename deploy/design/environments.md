@@ -238,14 +238,18 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 ## Deploy Path
 
 1. A pull request that touches `deploy/tofu/` runs `tofu fmt -check`, `tofu validate`, `checkov`,
-   `tflint`, and `tofu plan -lock=false` for development as `planner`.
+   `tflint`, and `tofu plan -lock=false` for development as `planner`. The plan fails on a delete
+   of a resource that holds data, as step 3 says, so such a change cannot merge.
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
-   `google_storage_bucket` has `delete` in its actions, which covers a replace. To remove a bucket
-   on purpose, the owner empties it and removes it by hand first, so the plan has no delete. Job 1
+   `google_storage_bucket` or a `google_artifact_registry_repository` has `delete` in its actions,
+   which covers a replace. Both kinds hold data that no other place holds. To remove such a
+   resource on purpose, one release drops every use of it. Then the owner empties it and removes
+   it by hand in each environment. Then the next release drops the resource from the code, and
+   the plan has no delete. Job 1
    copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
    and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
    repository can read the log, and the plan holds the values of the state. No workflow artifact
