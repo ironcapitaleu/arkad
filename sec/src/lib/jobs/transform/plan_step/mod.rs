@@ -2,8 +2,8 @@
 //!
 //! Provides [`plan_transform`], the plan step of a transform job. It takes the references of a
 //! [`RawDocumentSource`], groups them into units, carries over the unfinished units of the latest
-//! plan, takes the lease, writes the plan with the ingestion mode of the run, and then acknowledges
-//! the references.
+//! plan, takes the lease, writes the plan with the ingestion mode and the range of the run, and
+//! then acknowledges the references.
 //!
 //! ## Modules
 //!
@@ -19,7 +19,9 @@ use storage::{
 };
 
 use crate::jobs::plan::{LeaseTerms, PlanId, is_unit_done, latest_plan_id, read_plan, write_plan};
-use crate::jobs::transform::{PlannedUnit, RawDocumentRef, RawDocumentSource, TransformPlan};
+use crate::jobs::transform::{
+    FiledDateRange, PlannedUnit, RawDocumentRef, RawDocumentSource, TransformPlan,
+};
 
 pub mod plan_step_error;
 
@@ -45,10 +47,12 @@ pub struct WrittenPlan {
 /// 3. It sorts the units by size, largest first, then by unit key.
 /// 4. It reads the system clock. The time names the plan and starts the lease.
 /// 5. It takes the lease of `kind` for the new plan, until the expiry that `terms` give.
-/// 6. It writes the plan with `ingestion_mode`, and then acknowledges the references of the take.
+/// 6. It writes the plan with `ingestion_mode` and `filed_date_range`, and then acknowledges the
+///    references of the take.
 ///
 /// `ingestion_mode` is the mode in which the worker step writes every unit, or `None` if each unit
-/// takes the mode of its raw documents.
+/// takes the mode of its raw documents. `filed_date_range` is the range of filed dates that
+/// `source` lists, or `None` if it lists no range.
 ///
 /// # Returns
 ///
@@ -79,6 +83,7 @@ pub async fn plan_transform<D, L, S>(
     kind: &JobKind,
     terms: LeaseTerms,
     ingestion_mode: Option<IngestionMode>,
+    filed_date_range: Option<FiledDateRange>,
 ) -> Result<Option<WrittenPlan>, PlanStepError>
 where
     D: RawDocumentSource,
@@ -93,6 +98,7 @@ where
     let plan = TransformPlan {
         units: ordered(units),
         ingestion_mode,
+        filed_date_range,
     };
     if plan.units.is_empty() {
         source
@@ -319,6 +325,7 @@ mod tests {
         let plan = TransformPlan {
             units: units.iter().map(|key| unit(key, 100)).collect(),
             ingestion_mode: None,
+            filed_date_range: None,
         };
         write_plan(store, &kind, plan_id, &plan)
             .await
@@ -343,6 +350,7 @@ mod tests {
             &stores.store,
             &transform_notes(),
             terms(),
+            None,
             None,
         )
         .await
@@ -388,6 +396,7 @@ mod tests {
         let expected_result = TransformPlan {
             units: vec![unit("2024q2", 100)],
             ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -404,6 +413,7 @@ mod tests {
         let expected_result = TransformPlan {
             units: vec![unit("2024q1", 100)],
             ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -423,6 +433,7 @@ mod tests {
         let expected_result = TransformPlan {
             units: vec![unit("2024q1", 10)],
             ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -479,6 +490,7 @@ mod tests {
         let expected_result = TransformPlan {
             units: vec![unit("2010q1", 50), unit("2010q2", 40)],
             ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -507,6 +519,7 @@ mod tests {
                 unit("2024q3", 50),
             ],
             ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -526,6 +539,7 @@ mod tests {
         let expected_result = Ok(Some(TransformPlan {
             units: vec![unit("2024q1", 10)],
             ingestion_mode: None,
+            filed_date_range: None,
         }));
 
         let result = read_plan(&stores.store, &transform_notes(), plan_id).await;
@@ -631,6 +645,7 @@ mod tests {
             &transform_notes(),
             zero_timeout,
             None,
+            None,
         )
         .await;
 
@@ -648,6 +663,7 @@ mod tests {
         let expected_result = Some(TransformPlan {
             units: vec![unit("2024q1", 10)],
             ingestion_mode: None,
+            filed_date_range: None,
         });
 
         let result = match run(&source, &stores).await {
@@ -669,6 +685,7 @@ mod tests {
             &transform_notes(),
             terms(),
             Some(IngestionMode::Backfill),
+            None,
         )
         .await
         .expect("Given a free lease and a readable store, the step should always succeed")
@@ -678,6 +695,7 @@ mod tests {
         let expected_result = Ok(Some(TransformPlan {
             units: vec![unit("2024q1", 10)],
             ingestion_mode: Some(IngestionMode::Backfill),
+            filed_date_range: None,
         }));
 
         let result = read_plan(&stores.store, &transform_notes(), plan_id).await;

@@ -8,6 +8,10 @@ mod task_events;
 mod json_log;
 #[path = "../shared/new_york_clock.rs"]
 mod new_york_clock;
+// This binary uses only `run_range`, so `run_dates` would fire `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/run_dates.rs"]
+mod run_dates;
 // This binary uses only `root_or_default` and the variable of the raw store, so the raw writers
 // would fire `dead_code`.
 #[allow(dead_code)]
@@ -29,9 +33,9 @@ use jiff::Timestamp;
 use sec::datasets::TaskAttempt;
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::jobs::transform::{
-    FilingDayStores, FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitWork, PlanStepError,
-    RawStoreListing, RejectionHook, TaskError, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome,
-    UnitWork, WrittenPlan, plan_transform, read_ingestion_mode, run_task,
+    FiledDateRange, FilingDayStores, FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitWork,
+    PlanStepError, RawStoreListing, RejectionHook, TaskError, TaskOutcome, TaskSpec, UnitFailure,
+    UnitOutcome, UnitWork, WrittenPlan, plan_transform, read_plan_run, run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
@@ -54,7 +58,8 @@ use constants::{
 };
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
-use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
+use run_dates::{FROM_ENV_VAR, TO_ENV_VAR};
+use settings::{JobStep, PlanUnits, SettingError, TransformJob, Variables, WorkTask, plan_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
 use task_events::{TimedWork, UnitTime, summary_context, unit_context};
 
@@ -71,10 +76,10 @@ struct Run {
     step: Step,
 }
 
-/// The step of a run. Only the plan step reads `ARKAD_UNITS`.
+/// The step of a run. Only the plan step reads `ARKAD_UNITS`, `ARKAD_FROM`, and `ARKAD_TO`.
 enum Step {
-    /// The plan step, and whether it takes all units.
-    Plan { all_units: bool },
+    /// The plan step, and what it lists.
+    Plan(PlanUnits),
     /// One task of the worker step.
     Work(WorkTask),
 }
@@ -91,6 +96,8 @@ async fn main() -> ExitCode {
         job_kind: env::var(JOB_KIND_ENV_VAR).ok(),
         job_step: env::var(JOB_STEP_ENV_VAR).ok(),
         units: env::var(UNITS_ENV_VAR).ok(),
+        from: env::var(FROM_ENV_VAR).ok(),
+        to: env::var(TO_ENV_VAR).ok(),
         plan: env::var(PLAN_ENV_VAR).ok(),
         task_index: env::var(TASK_INDEX_ENV_VAR).ok(),
         task_count: env::var(TASK_COUNT_ENV_VAR).ok(),
@@ -101,7 +108,8 @@ async fn main() -> ExitCode {
         datasets: root_or_default(env::var_os(DATASET_ROOT_ENV_VAR), DEFAULT_DATASET_ROOT),
         control: root_or_default(env::var_os(CONTROL_ROOT_ENV_VAR), DEFAULT_CONTROL_ROOT),
     };
-    let run = match run_of(&variables) {
+    let now = Timestamp::now();
+    let run = match run_of(&variables, now) {
         Ok(run) => run,
         Err(error) => return startup_failed(&error, &json!({})),
     };
@@ -114,24 +122,22 @@ async fn main() -> ExitCode {
         }
     }
     match run.step {
-        Step::Plan { all_units } => plan(&roots, run.job, all_units).await,
+        Step::Plan(units) => plan(&roots, run.job, units, now).await,
         // Each task names its own execution, so a task never writes into the folder of another.
         Step::Work(task) => work(&roots, run.job, &task, Uuid::new_v4()).await,
     }
 }
 
-/// Returns the job and the step that `variables` name. The plan step also takes the units of
-/// `ARKAD_UNITS`.
+/// Returns the job and the step that `variables` name at the time `now`. The plan step also takes
+/// the units of `ARKAD_UNITS`, `ARKAD_FROM`, and `ARKAD_TO`.
 ///
 /// # Errors
 ///
 /// Returns the [`SettingError`] of the first variable that is unset or does not parse.
-fn run_of(variables: &Variables) -> Result<Run, SettingError> {
+fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
     let job = TransformJob::from_variables(variables)?;
     let step = match JobStep::from_variables(variables)? {
-        JobStep::Plan => Step::Plan {
-            all_units: all_units(variables)?,
-        },
+        JobStep::Plan => Step::Plan(plan_units(variables, now)?),
         JobStep::Work(task) => Step::Work(task),
     };
     Ok(Run { job, step })
@@ -145,14 +151,15 @@ fn job_kind(job: TransformJob) -> JobKind {
 
 /// Returns what the plan step of `job` takes from the raw store.
 ///
-/// `transform-notes` takes every stored Notes file. `transform-daily` takes every stored filing with
-/// `all_units`, and otherwise the filed dates of the window of `daily_filings`, which ends
-/// yesterday in New York at the time `now`.
-fn listing_of(job: TransformJob, all_units: bool, now: Timestamp) -> Listing {
-    match job {
-        TransformJob::Notes => Listing::NotesFiles,
-        TransformJob::Daily if all_units => Listing::AllFilings,
-        TransformJob::Daily => Listing::FilingWindow {
+/// `transform-notes` takes every stored Notes file, whatever `units` say. `transform-daily` takes
+/// every stored filing, the filed dates of a range, or the filed dates of the window of
+/// `daily_filings`, which ends yesterday in New York at the time `now`.
+fn listing_of(job: TransformJob, units: PlanUnits, now: Timestamp) -> Listing {
+    match (job, units) {
+        (TransformJob::Notes, _) => Listing::NotesFiles,
+        (TransformJob::Daily, PlanUnits::All) => Listing::AllFilings,
+        (TransformJob::Daily, PlanUnits::Range(range)) => Listing::FilingRange(range),
+        (TransformJob::Daily, PlanUnits::Window) => Listing::FilingWindow {
             last_day: previous_day_in_new_york(now),
         },
     }
@@ -161,30 +168,62 @@ fn listing_of(job: TransformJob, all_units: bool, now: Timestamp) -> Listing {
 /// Returns the ingestion mode that the plan of `job` holds.
 ///
 /// `transform-notes` holds none, as each unit takes the mode of its Notes file. `transform-daily`
-/// holds `backfill` with `all_units`, and `incremental` otherwise.
-const fn plan_ingestion_mode(job: TransformJob, all_units: bool) -> Option<IngestionMode> {
-    match job {
-        TransformJob::Notes => None,
-        TransformJob::Daily if all_units => Some(IngestionMode::Backfill),
-        TransformJob::Daily => Some(IngestionMode::Incremental),
+/// holds `backfill` for all units, and `incremental` for the window or a range.
+const fn plan_ingestion_mode(job: TransformJob, units: PlanUnits) -> Option<IngestionMode> {
+    match (job, units) {
+        (TransformJob::Notes, _) => None,
+        (TransformJob::Daily, PlanUnits::All) => Some(IngestionMode::Backfill),
+        (TransformJob::Daily, PlanUnits::Window | PlanUnits::Range(_)) => {
+            Some(IngestionMode::Incremental)
+        }
+    }
+}
+
+/// Returns the name of `units` in the logs: `all`, `window`, or `range`.
+const fn units_name(units: PlanUnits) -> &'static str {
+    match units {
+        PlanUnits::All => "all",
+        PlanUnits::Window => "window",
+        PlanUnits::Range(_) => "range",
+    }
+}
+
+/// Returns the range of filed dates that the plan of `job` holds: the range of `units` for
+/// `transform-daily`, and none otherwise.
+const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRange> {
+    match (job, units) {
+        (TransformJob::Daily, PlanUnits::Range(range)) => Some(range),
+        _ => None,
     }
 }
 
 /// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
 /// also ends with success, so the worker step runs it.
-async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
+async fn plan(roots: &Roots, job: TransformJob, units: PlanUnits, now: Timestamp) -> ExitCode {
     let kind = job_kind(job);
-    let source = RawStoreListing::new(&roots.raw, listing_of(job, all_units, Timestamp::now()));
+    let source = RawStoreListing::new(&roots.raw, listing_of(job, units, now));
     let leases = FilesystemLeaseRepository::new(&roots.control);
     let store = WriteOnceFilesystemRepository::new(&roots.control);
-    let ingestion_mode = plan_ingestion_mode(job, all_units);
+    let ingestion_mode = plan_ingestion_mode(job, units);
+    let filed_date_range = plan_range(job, units);
     let context = json!({
         "job_kind": kind.as_str(),
-        "all_units": all_units,
+        "units": units_name(units),
         "ingestion_mode": ingestion_mode.map(|mode| mode.to_string()),
+        "filed_date_range": filed_date_range,
     });
     let terms = job.lease_terms();
-    match plan_transform(&source, &leases, &store, &kind, terms, ingestion_mode).await {
+    match plan_transform(
+        &source,
+        &leases,
+        &store,
+        &kind,
+        terms,
+        ingestion_mode,
+        filed_date_range,
+    )
+    .await
+    {
         Ok(Some(written)) => {
             tracing::info!(
                 event = "transform_plan_written",
@@ -225,8 +264,8 @@ async fn plan(roots: &Roots, job: TransformJob, all_units: bool) -> ExitCode {
 /// Runs one task of the worker step with the unit work of `job`.
 ///
 /// A unit of `transform-notes` takes the ingestion mode of its Notes file. A unit of
-/// `transform-daily` takes the ingestion mode of the plan. If the task cannot read that mode, it
-/// fails before its unit starts. The task logs one `filing_rejected` event per rejected filing,
+/// `transform-daily` takes the ingestion mode of the plan, and the task logs the mode and the range
+/// of the plan. If the task cannot read the mode, it fails before its unit starts. The task logs one `filing_rejected` event per rejected filing,
 /// and counts them.
 async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: Uuid) -> ExitCode {
     let datasets = WriteOnceFilesystemRepository::new(&roots.datasets);
@@ -280,15 +319,18 @@ async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: U
         TransformJob::Daily => {
             let leases = FilesystemLeaseRepository::new(&roots.control);
             let control = WriteOnceFilesystemRepository::new(&roots.control);
-            let ingestion_mode = match read_ingestion_mode(&leases, &control, &spec).await {
-                Ok(ingestion_mode) => ingestion_mode,
+            let run = match read_plan_run(&leases, &control, &spec).await {
+                Ok(run) => run,
                 Err(error) => {
                     let result: Result<TaskOutcome, TaskError<FilingDayUnitError>> = Err(error);
                     return report(task_context, &result, None, 0);
                 }
             };
-            let mode = json!({ "ingestion_mode": ingestion_mode.to_string() });
-            let task_context = merge(task_context, mode);
+            let fields = json!({
+                "ingestion_mode": run.ingestion_mode.to_string(),
+                "filed_date_range": run.filed_date_range,
+            });
+            let task_context = merge(task_context, fields);
             let work = FilingDayUnitWork {
                 stores: FilingDayStores {
                     daily_indexes: raw_reader(&roots.raw),
@@ -297,7 +339,7 @@ async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: U
                 },
                 datasets: &datasets,
                 context,
-                ingestion_mode,
+                ingestion_mode: run.ingestion_mode,
                 task_index: task.task_index,
                 attempt,
                 workers,
@@ -457,7 +499,7 @@ fn startup_failed(message: &dyn Display, context: &Value) -> ExitCode {
 mod tests {
     use pretty_assertions::assert_eq;
     use sec::jobs::plan::{PlanId, write_plan};
-    use sec::jobs::transform::{PlannedUnit, TransformPlan};
+    use sec::jobs::transform::{PlanRun, PlannedUnit, TransformPlan};
     use storage::{LeaseGeneration, LeaseRepository};
     use tempfile::TempDir;
 
@@ -465,28 +507,37 @@ mod tests {
 
     const NOW: &str = "2026-11-29T03:00:00Z";
 
+    fn now() -> Timestamp {
+        NOW.parse()
+            .expect("Given a hardcoded valid timestamp, parsing should always succeed")
+    }
+
+    /// The range of 1 October through 30 October 2026.
+    fn october() -> FiledDateRange {
+        FiledDateRange {
+            first_day: jiff::civil::date(2026, 10, 1),
+            last_day: jiff::civil::date(2026, 10, 30),
+        }
+    }
+
     #[test]
     fn should_list_the_notes_files_for_the_notes_job() {
-        let now: Timestamp = NOW
-            .parse()
-            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+        let units = PlanUnits::Range(october());
 
         let expected_result = Listing::NotesFiles;
 
-        let result = listing_of(TransformJob::Notes, true, now);
+        let result = listing_of(TransformJob::Notes, units, now());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_list_every_filing_when_the_daily_job_takes_all_units() {
-        let now: Timestamp = NOW
-            .parse()
-            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+        let units = PlanUnits::All;
 
         let expected_result = Listing::AllFilings;
 
-        let result = listing_of(TransformJob::Daily, true, now);
+        let result = listing_of(TransformJob::Daily, units, now());
 
         assert_eq!(result, expected_result);
     }
@@ -494,48 +545,82 @@ mod tests {
     #[test]
     fn should_end_the_window_yesterday_in_new_york_when_the_daily_job_takes_the_window() {
         // 03:00 UTC is 22:00 of the day before in New York, so yesterday there is 27 November.
-        let now: Timestamp = NOW
-            .parse()
-            .expect("Given a hardcoded valid timestamp, parsing should always succeed");
+        let units = PlanUnits::Window;
 
         let expected_result = Listing::FilingWindow {
             last_day: jiff::civil::date(2026, 11, 27),
         };
 
-        let result = listing_of(TransformJob::Daily, false, now);
+        let result = listing_of(TransformJob::Daily, units, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_range_when_the_daily_job_takes_a_range() {
+        let units = PlanUnits::Range(october());
+
+        let expected_result = Listing::FilingRange(FiledDateRange {
+            first_day: jiff::civil::date(2026, 10, 1),
+            last_day: jiff::civil::date(2026, 10, 30),
+        });
+
+        let result = listing_of(TransformJob::Daily, units, now());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_plan_the_mode_backfill_when_the_daily_job_takes_all_units() {
-        let all_units = true;
+        let units = PlanUnits::All;
 
         let expected_result = Some(IngestionMode::Backfill);
 
-        let result = plan_ingestion_mode(TransformJob::Daily, all_units);
+        let result = plan_ingestion_mode(TransformJob::Daily, units);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_plan_the_mode_incremental_when_the_daily_job_takes_the_window() {
-        let all_units = false;
+        let units = PlanUnits::Window;
 
         let expected_result = Some(IngestionMode::Incremental);
 
-        let result = plan_ingestion_mode(TransformJob::Daily, all_units);
+        let result = plan_ingestion_mode(TransformJob::Daily, units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_plan_the_mode_incremental_when_the_daily_job_takes_a_range() {
+        let units = PlanUnits::Range(october());
+
+        let expected_result = Some(IngestionMode::Incremental);
+
+        let result = plan_ingestion_mode(TransformJob::Daily, units);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_plan_no_mode_for_the_notes_job() {
-        let all_units = true;
+        let units = PlanUnits::All;
 
         let expected_result = None;
 
-        let result = plan_ingestion_mode(TransformJob::Notes, all_units);
+        let result = plan_ingestion_mode(TransformJob::Notes, units);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_plan_no_range_for_the_notes_job() {
+        let units = PlanUnits::Range(october());
+
+        let expected_result = None;
+
+        let result = plan_range(TransformJob::Notes, units);
 
         assert_eq!(result, expected_result);
     }
@@ -548,7 +633,7 @@ mod tests {
             plan: Some("2026-11-29T111500.250Z".to_owned()),
             task_index: Some("0".to_owned()),
             task_count: Some("1".to_owned()),
-            task_attempt: None,
+            ..Variables::default()
         }
     }
 
@@ -564,19 +649,22 @@ mod tests {
             value: "some".to_owned(),
         });
 
-        let result = run_of(&variables).err();
+        let result = run_of(&variables, now()).err();
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_start_the_worker_step_when_it_names_other_units() {
-        let variables = daily_work_variables(Some("some"));
+    fn should_start_the_worker_step_when_it_names_other_units_and_an_invalid_range() {
+        let variables = Variables {
+            from: Some("someday".to_owned()),
+            ..daily_work_variables(Some("some"))
+        };
 
         let expected_result = true;
 
         let result = matches!(
-            run_of(&variables),
+            run_of(&variables, now()),
             Ok(Run {
                 step: Step::Work(_),
                 ..
@@ -586,10 +674,10 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Writes the plan of `transform-daily` that the plan step writes with `all_units`, takes its
-    /// lease, and returns the ingestion mode that task 0 of the worker step reads from it, or the
+    /// Writes the plan of `transform-daily` that the plan step writes for `units`, takes its
+    /// lease, and returns the [`PlanRun`] that task 0 of the worker step reads from it, or the
     /// text of its error.
-    async fn planned_mode(all_units: bool) -> Result<IngestionMode, String> {
+    async fn planned_run(units: PlanUnits) -> Result<PlanRun, String> {
         let root = TempDir::new()
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let control = WriteOnceFilesystemRepository::new(root.path());
@@ -607,7 +695,8 @@ mod tests {
                 unit_key: "2026-10-27".to_owned(),
                 size_in_bytes: 0,
             }],
-            ingestion_mode: plan_ingestion_mode(TransformJob::Daily, all_units),
+            ingestion_mode: plan_ingestion_mode(TransformJob::Daily, units),
+            filed_date_range: plan_range(TransformJob::Daily, units),
         };
         write_plan(&control, &spec.kind, spec.plan_id, &plan)
             .await
@@ -617,29 +706,53 @@ mod tests {
             .acquire(&spec.kind, &spec.plan_id.to_string(), expires_at)
             .await
             .expect("Given a job kind without a lease, the acquire should always succeed");
-        read_ingestion_mode(&leases, &control, &spec)
+        read_plan_run(&leases, &control, &spec)
             .await
             .map_err(|error: TaskError<FilingDayUnitError>| error.to_string())
     }
 
     #[tokio::test]
     async fn should_read_the_mode_backfill_from_the_plan_when_the_plan_step_took_all_units() {
-        let all_units = true;
+        let units = PlanUnits::All;
 
-        let expected_result = Ok(IngestionMode::Backfill);
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Backfill,
+            filed_date_range: None,
+        });
 
-        let result = planned_mode(all_units).await;
+        let result = planned_run(units).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_read_the_mode_incremental_from_the_plan_when_the_plan_step_took_the_window() {
-        let all_units = false;
+        let units = PlanUnits::Window;
 
-        let expected_result = Ok(IngestionMode::Incremental);
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Incremental,
+            filed_date_range: None,
+        });
 
-        let result = planned_mode(all_units).await;
+        let result = planned_run(units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_mode_incremental_and_the_range_from_the_plan_when_the_plan_step_took_a_range()
+     {
+        let units = PlanUnits::Range(october());
+
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Incremental,
+            filed_date_range: Some(FiledDateRange {
+                first_day: jiff::civil::date(2026, 10, 1),
+                last_day: jiff::civil::date(2026, 10, 30),
+            }),
+        });
+
+        let result = planned_run(units).await;
 
         assert_eq!(result, expected_result);
     }
@@ -671,6 +784,7 @@ mod tests {
                     size_in_bytes: 100,
                 }],
                 ingestion_mode: None,
+                filed_date_range: None,
             },
         };
 

@@ -560,7 +560,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The workflow passes `ARKAD_PLAN`, the plan ID, to the worker step.
 - `transform` and `series` read `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and
   `ARKAD_JOB_STEP`. In the worker step, the binary also reads `ARKAD_PLAN`. `transform` also reads
-  `ARKAD_JOB_KIND`, and its plan step reads `ARKAD_UNITS`. `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
+  `ARKAD_JOB_KIND`, and its plan step reads `ARKAD_UNITS`, `ARKAD_FROM`, and `ARKAD_TO`. `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
   `checks`. Each binary passes the values to the runner and to the source as arguments. The runner,
   the source, and the states read no environment variable.
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
@@ -575,17 +575,32 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
-- The Notes listing hands out every stored Notes file, so `ARKAD_UNITS` changes no plan of
-  `transform-notes`.
-- For `transform-daily`, `ARKAD_UNITS=all` lists every stored filing, and the plan holds the
-  ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window that
-  ends yesterday in New York, and the plan holds the mode `incremental`. A value other than `all`
-  fails the plan step at startup. The plan step logs `all_units` and `ingestion_mode`.
-- The worker step of `transform-daily` takes the ingestion mode from the field `ingestion_mode` of
-  the plan, and reads no `ARKAD_UNITS`. A task checks the lease before it reads the mode, as
+- The Notes listing hands out every stored Notes file, so `ARKAD_UNITS`, `ARKAD_FROM`, and
+  `ARKAD_TO` change no plan of `transform-notes`. The plan step of `transform-notes` still parses
+  them, so a value that fails the plan step of `transform-daily` fails it too.
+- The plan step of `transform-daily` lists one of three sets of filings:
+
+  | Variables | Lists | Ingestion mode | Range in the plan |
+  | --------- | ----- | -------------- | ----------------- |
+  | None set | The window of four filed dates that ends yesterday in New York | `incremental` | None |
+  | `ARKAD_UNITS=all` | Every stored filing | `backfill` | None |
+  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The filed dates of the range | `incremental` | `filed_date_range` |
+
+  `ARKAD_FROM` and `ARKAD_TO` take the form of `daily_filings`: a date, `yesterday`, or
+  `yesterday-N`. An unset `ARKAD_TO` means yesterday. A lookback run sets the same range for
+  `daily_filings` and then for `transform-daily`, so it loads the filings that the SEC added to
+  past daily indexes ([ADR 0083](../../../docs/adr/0083-lookback-run-writes-incremental.md)). A
+  value of `ARKAD_UNITS` other than `all`, a range that does not parse, or `ARKAD_UNITS=all` with
+  a range fails the plan step at startup. The plan step logs `units` (`window`, `all`, or
+  `range`), `ingestion_mode`, and `filed_date_range`.
+- A plan of a range also holds the units that it carries over from the latest plan, so it can hold
+  filed dates outside the range.
+- The worker step of `transform-daily` takes the ingestion mode and the range from the fields
+  `ingestion_mode` and `filed_date_range` of the plan, and reads none of `ARKAD_UNITS`,
+  `ARKAD_FROM`, and `ARKAD_TO`. A task checks the lease before it reads the mode, as
   `run_task` does, so a lost lease fails as `LostLease`. A plan without the field fails each task with
   `MissingIngestionMode` before its unit starts, so the next plan carries the units over. The
-  worker step logs `ingestion_mode`. A plan of `transform-notes` holds no mode, because each unit
+  worker step logs `ingestion_mode` and `filed_date_range`. A plan of `transform-notes` holds no mode, because each unit
   takes the mode of its Notes file
   ([ADR 0070, Amendment 4](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-4-a-plan-holds-the-ingestion-mode-of-its-run)).
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
@@ -644,7 +659,7 @@ queue messages, the position of the write log, or nothing for the listing
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |
-| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, and a full replay |
+| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the filed dates of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
 | Raw write log | The entries of the write log of the raw store: from a checkpoint or, with `ARKAD_UNITS=all`, from the start | Normal runs and a full replay |
 | Queue | The messages that extract publishes for each stored document | Normal runs |
 
@@ -714,7 +729,7 @@ and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
-each unit is the mode of the plan, which the caller reads with `read_ingestion_mode` and gives.
+each unit is the mode of the plan, which the caller reads with `read_plan_run` and gives.
 
 Each read skips a filing of the daily index whose instance the store does not hold, so the unit
 holds the other filings of the day. If the store holds no daily index of the date, the unit fails
@@ -728,11 +743,12 @@ date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For exam
 {"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}
 ```
 
-A plan of `transform-daily` also holds the field `ingestion_mode`, the mode of its run. A plan of
-`transform-notes` has no such field. For example:
+A plan of `transform-daily` also holds the field `ingestion_mode`, the mode of its run, and a
+plan of a range holds the field `filed_date_range`. A plan of `transform-notes` has neither field.
+For example:
 
 ```json
-{"units":[{"unit_key":"2026-10-27","size_in_bytes":0}],"ingestion_mode":"incremental"}
+{"units":[{"unit_key":"2026-10-27","size_in_bytes":0}],"ingestion_mode":"incremental","filed_date_range":{"first_day":"2026-10-01","last_day":"2026-10-30"}}
 ```
 
 A reference only names a key. The worker task builds the unit from every document of that key in

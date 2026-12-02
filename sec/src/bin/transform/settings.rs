@@ -1,18 +1,22 @@
 //! # Settings
 //!
-//! Provides [`TransformJob`] and [`JobStep`], the job and the step that the environment of a run
-//! names, and the parsers of its variables. Each parser takes the value of a variable, so a test
+//! Provides [`TransformJob`], [`JobStep`], and [`PlanUnits`], the job, the step, and the units of
+//! the plan step that the environment of a run names, and the parsers of its variables. Each parser takes the value of a variable, so a test
 //! needs no environment.
 
+use std::ffi::OsString;
 use std::fmt::{self, Display, Formatter};
 
+use jiff::Timestamp;
 use sec::jobs::plan::{LeaseTerms, PlanId};
+use sec::jobs::transform::FiledDateRange;
 
 use crate::constants::{
     ATTEMPTS_PER_TASK, DAILY_JOB_KIND, DAILY_PARALLEL_TASKS, JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR,
     NOTES_JOB_KIND, NOTES_PARALLEL_TASKS, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
 };
+use crate::run_dates::{FROM_ENV_VAR, InvalidRunDates, TO_ENV_VAR, run_range};
 
 /// The job of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +86,18 @@ pub struct WorkTask {
     pub attempt: u32,
 }
 
+/// What the plan step lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlanUnits {
+    /// The window of filed dates that ends yesterday in New York: neither `ARKAD_UNITS` nor
+    /// `ARKAD_FROM` is set.
+    Window,
+    /// Every stored document: `ARKAD_UNITS=all`.
+    All,
+    /// The filed dates of the range of `ARKAD_FROM` and `ARKAD_TO`.
+    Range(FiledDateRange),
+}
+
 /// A variable of a run that is unset, or holds a value that does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingError {
@@ -97,6 +113,17 @@ pub enum SettingError {
         /// The value of the variable.
         value: String,
     },
+    /// Two variables are set that exclude each other.
+    ConflictingSettings {
+        /// The name of the first variable.
+        variable: &'static str,
+        /// The name of the second variable.
+        other: &'static str,
+    },
+    /// `ARKAD_FROM` and `ARKAD_TO` give no valid range.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    InvalidRange(InvalidRunDates),
 }
 
 impl Display for SettingError {
@@ -109,6 +136,11 @@ impl Display for SettingError {
                 f,
                 "[InvalidSetting] Variable '{variable}' holds no valid value, Input: '{value}'"
             ),
+            Self::ConflictingSettings { variable, other } => write!(
+                f,
+                "[ConflictingSettings] Variables '{variable}' and '{other}' are both set, set only one"
+            ),
+            Self::InvalidRange(source) => write!(f, "{source}"),
         }
     }
 }
@@ -122,6 +154,10 @@ pub struct Variables {
     pub job_step: Option<String>,
     /// `ARKAD_UNITS`.
     pub units: Option<String>,
+    /// `ARKAD_FROM`.
+    pub from: Option<String>,
+    /// `ARKAD_TO`.
+    pub to: Option<String>,
     /// `ARKAD_PLAN`.
     pub plan: Option<String>,
     /// `CLOUD_RUN_TASK_INDEX`.
@@ -162,17 +198,53 @@ impl JobStep {
     }
 }
 
-/// Returns whether `ARKAD_UNITS` is `all`. Unset means no. Only the plan step reads the variable.
+/// Returns what the plan step lists at the time `now`. Only the plan step reads `ARKAD_UNITS`,
+/// `ARKAD_FROM`, and `ARKAD_TO`.
+///
+/// `ARKAD_UNITS=all` lists every stored document. `ARKAD_FROM`, and optionally `ARKAD_TO`, list a
+/// range. Each variable takes the form of `daily_filings`: a date, `yesterday`, or `yesterday-N`.
+/// An unset `ARKAD_TO` means yesterday. If none is set, the step lists the window. An empty value
+/// counts as unset.
 ///
 /// # Errors
 ///
-/// Returns [`SettingError::InvalidSetting`] if the variable holds another value.
-pub fn all_units(variables: &Variables) -> Result<bool, SettingError> {
-    match variables.units.as_deref() {
-        None => Ok(false),
-        Some("all") => Ok(true),
-        Some(value) => Err(invalid(UNITS_ENV_VAR, value)),
+/// Returns:
+/// - [`SettingError::InvalidSetting`] if `ARKAD_UNITS` holds another value than `all`.
+/// - [`SettingError::ConflictingSettings`] if `ARKAD_UNITS=all` and a range are both set.
+/// - [`SettingError::InvalidRange`] if `ARKAD_FROM` and `ARKAD_TO` give no valid range.
+pub fn plan_units(variables: &Variables, now: Timestamp) -> Result<PlanUnits, SettingError> {
+    let all_units = match variables.units.as_deref() {
+        None => false,
+        Some("all") => true,
+        Some(value) => return Err(invalid(UNITS_ENV_VAR, value)),
+    };
+    let from = non_empty(variables.from.as_ref());
+    let to = non_empty(variables.to.as_ref());
+    match (from, to) {
+        (None, None) if all_units => Ok(PlanUnits::All),
+        (None, None) => Ok(PlanUnits::Window),
+        (from, _) if all_units => Err(SettingError::ConflictingSettings {
+            variable: UNITS_ENV_VAR,
+            other: if from.is_some() {
+                FROM_ENV_VAR
+            } else {
+                TO_ENV_VAR
+            },
+        }),
+        (from, to) => {
+            let (first_day, last_day) =
+                run_range(from, to, now).map_err(SettingError::InvalidRange)?;
+            Ok(PlanUnits::Range(FiledDateRange {
+                first_day,
+                last_day,
+            }))
+        }
     }
+}
+
+/// Returns the value of a variable as an [`OsString`], or `None` if it is unset or empty.
+fn non_empty(value: Option<&String>) -> Option<OsString> {
+    value.filter(|value| !value.is_empty()).map(OsString::from)
 }
 
 /// Returns the value of a variable that must be set.
@@ -357,24 +429,51 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// 03:00 UTC on 2026-11-29, which is 22:00 on 2026-11-28 in New York, so yesterday there is
+    /// 2026-11-27.
+    fn now() -> Timestamp {
+        "2026-11-29T03:00:00Z"
+            .parse()
+            .expect("Given a hardcoded RFC 3339 time, parsing should always succeed")
+    }
+
+    fn range_variables(units: Option<&str>, from: Option<&str>, to: Option<&str>) -> Variables {
+        Variables {
+            from: from.map(str::to_owned),
+            to: to.map(str::to_owned),
+            ..plan_variables(units)
+        }
+    }
+
     #[test]
-    fn should_return_true_when_the_units_are_all() {
+    fn should_list_every_stored_document_when_the_units_are_all() {
         let variables = plan_variables(Some("all"));
 
-        let expected_result = Ok(true);
+        let expected_result = Ok(PlanUnits::All);
 
-        let result = all_units(&variables);
+        let result = plan_units(&variables, now());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_return_false_when_the_units_are_unset() {
+    fn should_list_the_window_when_no_variable_of_the_units_is_set() {
         let variables = plan_variables(None);
 
-        let expected_result = Ok(false);
+        let expected_result = Ok(PlanUnits::Window);
 
-        let result = all_units(&variables);
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_window_when_the_range_variables_are_empty() {
+        let variables = range_variables(None, Some(""), Some(""));
+
+        let expected_result = Ok(PlanUnits::Window);
+
+        let result = plan_units(&variables, now());
 
         assert_eq!(result, expected_result);
     }
@@ -388,7 +487,117 @@ mod tests {
             value: "new".to_owned(),
         });
 
-        let result = all_units(&variables);
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_range_from_the_first_date_through_yesterday_when_to_is_unset() {
+        let variables = range_variables(None, Some("2026-11-20"), None);
+
+        let expected_result = Ok(PlanUnits::Range(FiledDateRange {
+            first_day: jiff::civil::date(2026, 11, 20),
+            last_day: jiff::civil::date(2026, 11, 27),
+        }));
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_range_of_the_keywords_when_from_and_to_name_days_before_yesterday() {
+        let variables = range_variables(None, Some("yesterday-29"), Some("yesterday-1"));
+
+        let expected_result = Ok(PlanUnits::Range(FiledDateRange {
+            first_day: jiff::civil::date(2026, 10, 29),
+            last_day: jiff::civil::date(2026, 11, 26),
+        }));
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_conflicting_settings_when_the_units_are_all_and_a_range_is_set() {
+        let variables = range_variables(Some("all"), Some("2026-11-20"), None);
+
+        let expected_result = Err(SettingError::ConflictingSettings {
+            variable: "ARKAD_UNITS",
+            other: "ARKAD_FROM",
+        });
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_to_when_the_units_are_all_and_only_to_is_set() {
+        let variables = range_variables(Some("all"), None, Some("yesterday"));
+
+        let expected_result = Err(SettingError::ConflictingSettings {
+            variable: "ARKAD_UNITS",
+            other: "ARKAD_TO",
+        });
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_inner_error_unchanged_for_an_invalid_range() {
+        let error = SettingError::InvalidRange(InvalidRunDates::MissingStartDate);
+
+        let expected_result = "[MissingStartDate] ARKAD_FROM is unset or empty, set ARKAD_FROM and optionally ARKAD_TO to a date (YYYY-MM-DD), 'yesterday' or 'yesterday-N'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_start_date_when_only_to_is_set() {
+        let variables = range_variables(None, None, Some("2026-11-20"));
+
+        let expected_result = Err(SettingError::InvalidRange(
+            InvalidRunDates::MissingStartDate,
+        ));
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_date_order_when_from_comes_after_to() {
+        let variables = range_variables(None, Some("2026-11-21"), Some("2026-11-20"));
+
+        let expected_result = Err(SettingError::InvalidRange(
+            InvalidRunDates::InvalidDateOrder {
+                from: jiff::civil::date(2026, 11, 21),
+                to: jiff::civil::date(2026, 11, 20),
+            },
+        ));
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_both_variables_when_the_settings_conflict() {
+        let error = SettingError::ConflictingSettings {
+            variable: "ARKAD_UNITS",
+            other: "ARKAD_FROM",
+        };
+
+        let expected_result = "[ConflictingSettings] Variables 'ARKAD_UNITS' and 'ARKAD_FROM' are both set, set only one";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }
@@ -545,6 +754,20 @@ mod tests {
         let expected_result = workflow_terms(TransformJob::Daily);
 
         let result = passed_terms(workflow, "transform-daily");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_the_range_variables_of_the_binary_for_silver_daily() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-daily.yaml");
+
+        let expected_result = (true, true);
+
+        let result = (
+            workflow.contains(&format!(r#""name": "{FROM_ENV_VAR}""#)),
+            workflow.contains(&format!(r#""name": "{TO_ENV_VAR}""#)),
+        );
 
         assert_eq!(result, expected_result);
     }

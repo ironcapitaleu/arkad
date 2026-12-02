@@ -232,6 +232,7 @@ impl Stores<'_> {
             &kind,
             terms(),
             ingestion_mode,
+            None,
         )
         .await
         .expect("Given no held lease, the plan step should always succeed")
