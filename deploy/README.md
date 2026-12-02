@@ -4,6 +4,20 @@ This folder holds the files that deploy the jobs of the data pipeline to Google 
 ([ADR 0084](../docs/adr/0084-deployment-files-in-deploy.md)). No file holds a project ID, a
 secret, or a key. The deploy commands pass each value as a variable.
 
+[`design/environments.md`](design/environments.md) describes the environments `development` and `production`,
+their identities, and the path from a merge to a running job.
+
+## Agent Sessions
+
+An agent session in the cloud environment `arkad` reaches the dev project through the network
+secret "GCP access token" ([ADR 0089](../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)).
+The environment sets `CLOUDSDK_CORE_PROJECT` to the dev project and `CLOUDSDK_AUTH_ACCESS_TOKEN`
+to a placeholder that the proxy replaces. So `gcloud` works with no login step:
+
+```bash
+gcloud storage buckets list
+```
+
 ## Workflows
 
 `workflows/` holds one Cloud Workflows workflow per file. The file name is the name of the
@@ -74,10 +88,11 @@ binary:
 - `<kind>-work`: the parallel tasks, the memory, and the attempts of the table above. Cloud Run
   counts retries, so set `--max-retries` to the attempts minus 1.
 
-Both jobs mount the raw store, the datasets, and the control bucket, as the variables
-`ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT` of the binary name them. Both
-jobs also set `ARKAD_CONTROL_BUCKET`, so the binary takes the lease through the GCS API, where
-step 3 reads it with its generation.
+Both jobs set `ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT`. They also set
+`ARKAD_CONTROL_BUCKET`, so the binary takes the lease through the GCS API, where step 3 reads it
+with its generation. [`design/environments.md`](design/environments.md), "Data Path from Bronze to
+Silver", names the values of the three roots. A Cloud Storage mount has no hard links, so the
+write-once stores of the datasets and the control store fail through it.
 
 ### Variables
 
