@@ -237,6 +237,9 @@ A job mounts a bucket as a Cloud Storage volume while its variable holds a path.
 hard links, so the write-once stores of the datasets and the control store fail through it. The
 silver path runs in GCP only once the binaries take `gs://` for the datasets and the control store.
 
+Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)).
+
 ## Deploy Path
 
 1. A pull request that touches `deploy/tofu/` runs `tofu fmt -check`, `tofu validate`, `checkov`,

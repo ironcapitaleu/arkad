@@ -10,6 +10,11 @@ mod json_log;
 mod lease_store;
 #[path = "../shared/setting.rs"]
 mod setting;
+// `main` does not read the store locations yet, so `store_location` would fire `dead_code`. Its
+// tests run in this binary.
+#[allow(dead_code)]
+#[path = "../shared/store_location.rs"]
+mod store_location;
 // This binary uses only `root_or_default`, so the raw writers would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
