@@ -12,6 +12,7 @@
 //!   `cargo test -p sec --test extract_filing -- --ignored`.
 
 use std::path::Path;
+use std::time::Duration;
 
 use jiff::civil::date;
 use pretty_assertions::assert_eq;
@@ -31,7 +32,7 @@ use sec::shared::filing_ref::FilingRef;
 use sec::shared::form::{Form, ParsedForm};
 use sec::shared::http_client::implementations::reqwest_client::ReqwestClient;
 use sec::shared::http_client::implementations::sec_client::SecClient;
-use sec::shared::http_client::{Executes, SecClient as SecClientTrait};
+use sec::shared::http_client::{Executes, RetryPolicy, SecClient as SecClientTrait};
 use sec::shared::raw_document::RawDocument;
 use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
 use sec::shared::request::implementations::sec_request::{FilingDocumentSet, FilingIndex};
@@ -238,8 +239,19 @@ fn missing_filing() -> FilingRef {
 }
 
 /// Returns a fake SEC client that answers the folder index of [`missing_filing`] with `status`.
+///
+/// The client retries as the live client does, with the attempts of [`RetryPolicy::default`] and
+/// no waits.
 fn missing_folder_client(status: u16) -> RoutingSecClient {
-    RoutingSecClient::new().route(MISSING_FOLDER_INDEX_URL, status, "text/html", b"")
+    let retry_policy = RetryPolicy {
+        first_wait: Duration::ZERO,
+        max_wait: Duration::ZERO,
+        ..RetryPolicy::default()
+    };
+    // The fake answers 404 to a URL without a route, so the 503 test is the one that checks the URL.
+    RoutingSecClient::new()
+        .route(MISSING_FOLDER_INDEX_URL, status, "text/html", b"")
+        .with_retry_policy(retry_policy)
 }
 
 /// Runs the machine for [`missing_filing`] with `sec_client`, and returns the name of the state it
