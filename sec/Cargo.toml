@@ -30,7 +30,9 @@ futures-util = "0.3"
 reqwest = { version = "0.13", features = ["gzip", "json"] }
 governor = "0.10.4"
 state_maschine = { path = "../state_maschine" }
-storage = { path = "../storage" }
+# `gcs` compiles `GcsLeaseRepository`, through which `transform` and `series` take the lease on
+# Cloud Run. Cargo turns the feature on for every binary of `sec` (ADR 0040).
+storage = { path = "../storage", features = ["gcs"] }
 xbrl = { path = "../xbrl" }
 uuid = { version = "1.23.2", features = ["v4"] }
 # No default features: the entity bucket of a row needs only the 64-bit XXH3 hash.

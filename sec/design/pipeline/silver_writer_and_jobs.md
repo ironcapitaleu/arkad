@@ -115,7 +115,8 @@ Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No exist
   generation of the caller. Otherwise it fails with `StaleLeaseGeneration` and changes nothing. A
   binary whose plan step fails after it took the lease deletes the lease through this trait. The
   filesystem backend writes the marker `leases/<kind>/<n>.deleted`, so a generation never
-  repeats.
+  repeats. The GCS backend deletes the object with `ifGenerationMatch=<generation>`. GCS answers
+  412 if the object has another generation, and 404 if no object exists.
 
 The GCS backend sets `ifGenerationMatch=0` on each object write, and `ifGenerationMatch=<generation>`
 when it replaces an expired lease. The bucket mount shows no generation, so silver does not use
@@ -568,10 +569,15 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. It reads and writes through the filesystem
-  backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
+  timeout of 1 hour and 2 attempts per task. It reads and writes the raw store, the datasets, and
+  the plans through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
   is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
-  `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
+  `ARKAD_CONTROL_ROOT` names the plans, `control` if unset or empty.
+- `transform` and `series` take, read, and delete the lease through `GcsLeaseRepository` if
+  `ARKAD_CONTROL_BUCKET` names the control bucket. The workflow reads the lease there with its GCS
+  generation. If the variable is unset or empty, a task on Cloud Run, where `CLOUD_RUN_JOB` is
+  set, fails at startup with `MissingControlBucket`. A local run then keeps the lease as a file of
+  `FilesystemLeaseRepository` under `ARKAD_CONTROL_ROOT`.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.

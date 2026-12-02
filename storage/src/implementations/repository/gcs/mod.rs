@@ -6,7 +6,7 @@
 //!
 //! ## Modules
 //!
-//! - [`client`]: The [`GcsClient`] that uploads, downloads, and lists the objects of one bucket, and reads their generations.
+//! - [`client`]: The [`GcsClient`] that uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations.
 //! - [`constants`]: The endpoints, header names, and time limits of the client.
 //! - [`metadata_token`]: The [`MetadataToken`] that the metadata server of Cloud Run gives.
 //! - [`traits`]: The [`AccessTokenSource`] that the code that builds a client chooses.
@@ -18,7 +18,7 @@ pub mod constants;
 pub mod metadata_token;
 pub mod traits;
 
-pub use client::{GcsClient, ListedObject, ObjectPage, UploadOutcome};
+pub use client::{DeleteOutcome, GcsClient, ListedObject, ObjectPage, UploadOutcome};
 pub use metadata_token::MetadataToken;
 /// The URL type that [`GcsClient::new`] and [`MetadataToken::new`] take.
 pub use reqwest::Url;

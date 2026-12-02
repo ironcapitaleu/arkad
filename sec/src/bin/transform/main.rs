@@ -6,6 +6,8 @@ mod task_events;
 // compiles each shared file into this binary as a private module.
 #[path = "../shared/json_log.rs"]
 mod json_log;
+#[path = "../shared/lease_store.rs"]
+mod lease_store;
 #[path = "../shared/new_york_clock.rs"]
 mod new_york_clock;
 // This binary uses only `run_range`, so `run_dates` would fire `dead_code`.
@@ -44,7 +46,6 @@ use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
 use storage::JobKind;
 use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode, Read};
-use storage::implementations::repository::lease::FilesystemLeaseRepository;
 use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
 use uuid::Uuid;
 use xbrl::core::taxonomy::Taxonomy;
@@ -57,6 +58,7 @@ use constants::{
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNIT_SLOW_AFTER, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
+use lease_store::{CLOUD_RUN_JOB_ENV_VAR, CONTROL_BUCKET_ENV_VAR, LeaseStore, bucket_of};
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR};
 use settings::{JobStep, PlanUnits, SettingError, TransformJob, Variables, WorkTask, plan_units};
@@ -88,7 +90,9 @@ enum Step {
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///
 /// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
-/// `ARKAD_CONTROL_ROOT` the plans and the leases.
+/// `ARKAD_CONTROL_ROOT` the plans. `ARKAD_CONTROL_BUCKET` names the bucket of the leases. If it is
+/// unset or empty, a local run keeps the leases as files under `ARKAD_CONTROL_ROOT`, and a run on
+/// Cloud Run fails at startup.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -121,10 +125,17 @@ async fn main() -> ExitCode {
             return startup_failed(&message, &json!({ "root": root.display().to_string() }));
         }
     }
+    let bucket = bucket_of(env::var(CONTROL_BUCKET_ENV_VAR).ok());
+    let on_cloud_run = env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some();
+    let bucket_context = json!({ "bucket": bucket });
+    let leases = match LeaseStore::new(bucket, on_cloud_run, &roots.control) {
+        Ok(leases) => leases,
+        Err(error) => return startup_failed(&error, &bucket_context),
+    };
     match run.step {
-        Step::Plan(units) => plan(&roots, run.job, units, now).await,
+        Step::Plan(units) => plan(&roots, &leases, run.job, units, now).await,
         // Each task names its own execution, so a task never writes into the folder of another.
-        Step::Work(task) => work(&roots, run.job, &task, Uuid::new_v4()).await,
+        Step::Work(task) => work(&roots, &leases, run.job, &task, Uuid::new_v4()).await,
     }
 }
 
@@ -199,10 +210,15 @@ const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRang
 
 /// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
 /// also ends with success, so the worker step runs it.
-async fn plan(roots: &Roots, job: TransformJob, units: PlanUnits, now: Timestamp) -> ExitCode {
+async fn plan(
+    roots: &Roots,
+    leases: &LeaseStore,
+    job: TransformJob,
+    units: PlanUnits,
+    now: Timestamp,
+) -> ExitCode {
     let kind = job_kind(job);
     let source = RawStoreListing::new(&roots.raw, listing_of(job, units, now));
-    let leases = FilesystemLeaseRepository::new(&roots.control);
     let store = WriteOnceFilesystemRepository::new(&roots.control);
     let ingestion_mode = plan_ingestion_mode(job, units);
     let filed_date_range = plan_range(job, units);
@@ -215,7 +231,7 @@ async fn plan(roots: &Roots, job: TransformJob, units: PlanUnits, now: Timestamp
     let terms = job.lease_terms();
     match plan_transform(
         &source,
-        &leases,
+        leases,
         &store,
         &kind,
         terms,
@@ -267,7 +283,13 @@ async fn plan(roots: &Roots, job: TransformJob, units: PlanUnits, now: Timestamp
 /// `transform-daily` takes the ingestion mode of the plan, and the task logs the mode and the range
 /// of the plan. If the task cannot read the mode, it fails before its unit starts. The task logs one `filing_rejected` event per rejected filing,
 /// and counts them.
-async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: Uuid) -> ExitCode {
+async fn work(
+    roots: &Roots,
+    leases: &LeaseStore,
+    job: TransformJob,
+    task: &WorkTask,
+    execution_id: Uuid,
+) -> ExitCode {
     let datasets = WriteOnceFilesystemRepository::new(&roots.datasets);
     let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
     let registry = Registry::new(vec![plugin])
@@ -314,12 +336,11 @@ async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: U
                 workers,
                 on_rejected,
             };
-            run_work(roots, &spec, task_context, &work, &rejected_filings).await
+            run_work(roots, leases, &spec, task_context, &work, &rejected_filings).await
         }
         TransformJob::Daily => {
-            let leases = FilesystemLeaseRepository::new(&roots.control);
             let control = WriteOnceFilesystemRepository::new(&roots.control);
-            let run = match read_plan_run(&leases, &control, &spec).await {
+            let run = match read_plan_run(leases, &control, &spec).await {
                 Ok(run) => run,
                 Err(error) => {
                     let result: Result<TaskOutcome, TaskError<FilingDayUnitError>> = Err(error);
@@ -345,7 +366,7 @@ async fn work(roots: &Roots, job: TransformJob, task: &WorkTask, execution_id: U
                 workers,
                 on_rejected,
             };
-            run_work(roots, &spec, task_context, &work, &rejected_filings).await
+            run_work(roots, leases, &spec, task_context, &work, &rejected_filings).await
         }
     }
 }
@@ -366,6 +387,7 @@ fn task_spec(job: TransformJob, task: &WorkTask) -> TaskSpec {
 /// task, and each event of the task holds it.
 async fn run_work<W>(
     roots: &Roots,
+    leases: &LeaseStore,
     spec: &TaskSpec,
     context: Value,
     work: &W,
@@ -375,7 +397,6 @@ where
     W: UnitWork,
     W::Error: UnitFailure,
 {
-    let leases = FilesystemLeaseRepository::new(&roots.control);
     let control = WriteOnceFilesystemRepository::new(&roots.control);
     let log_slow = |unit_key: &str| {
         let mut slow_context = context.clone();
@@ -393,7 +414,7 @@ where
         on_slow: &log_slow,
         time: Mutex::new(None),
     };
-    let result = run_task(&leases, &control, &timed, spec).await;
+    let result = run_task(leases, &control, &timed, spec).await;
     let time = timed
         .time
         .into_inner()
@@ -500,6 +521,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use sec::jobs::plan::{PlanId, write_plan};
     use sec::jobs::transform::{PlanRun, PlannedUnit, TransformPlan};
+    use storage::implementations::repository::lease::FilesystemLeaseRepository;
     use storage::{LeaseGeneration, LeaseRepository};
     use tempfile::TempDir;
 

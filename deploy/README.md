@@ -75,13 +75,15 @@ binary:
   counts retries, so set `--max-retries` to the attempts minus 1.
 
 Both jobs mount the raw store, the datasets, and the control bucket, as the variables
-`ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT` of the binary name them.
+`ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT` of the binary name them. Both
+jobs also set `ARKAD_CONTROL_BUCKET`, so the binary takes the lease through the GCS API, where
+step 3 reads it with its generation.
 
 ### Variables
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json` |
+| `ARKAD_CONTROL_BUCKET` | `leased-job`, and the jobs `<kind>-plan` and `<kind>-work` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. The binaries `transform` and `series` take, read, and delete the lease in this bucket. If the variable is unset or empty, a job on Cloud Run fails at startup, and a local run keeps the lease as files under `ARKAD_CONTROL_ROOT` |
 
 The workflows read the project and the region from the built-in variables
 `GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.

@@ -43,17 +43,18 @@ use bytes::Bytes;
 use jiff::Timestamp;
 
 use crate::error::{BackendError, LeaseError};
-use crate::implementations::repository::gcs::{GcsClient, UploadOutcome};
+use crate::implementations::repository::gcs::{DeleteOutcome, GcsClient, UploadOutcome};
 use crate::implementations::repository::lease::filesystem::LEASES_DIRECTORY;
 use crate::shared::{JobKind, Lease, LeaseGeneration};
-use crate::traits::repository::LeaseRepository;
+use crate::traits::repository::{LeaseDeletion, LeaseRepository};
 
 /// Stores the lease of each job kind as a JSON object of one GCS bucket.
 ///
 /// The lease of a job kind lives in the object `leases/<kind>`. Its [`LeaseGeneration`] is the
 /// generation GCS gave the object. `acquire` writes a new lease with `ifGenerationMatch=0`, and
 /// replaces an expired lease with `ifGenerationMatch=<generation>`. So of two acquires at the same
-/// time, only one writes. The other reads the new lease again.
+/// time, only one writes. The other reads the new lease again. `delete` deletes the object with
+/// `ifGenerationMatch=<generation>`, so it never deletes a lease of another generation.
 #[derive(Debug)]
 pub struct GcsLeaseRepository {
     client: GcsClient,
@@ -148,6 +149,27 @@ impl LeaseRepository for GcsLeaseRepository {
     }
 }
 
+#[async_trait]
+impl LeaseDeletion for GcsLeaseRepository {
+    /// Deletes the lease of the job kind, as the contract of [`LeaseDeletion::delete`] says.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`LeaseError::StaleLeaseGeneration`] if GCS answers 412, because the object has another
+    ///   generation.
+    /// - [`LeaseError::Backend`] with the error of the [`GcsClient`].
+    async fn delete(&self, kind: &JobKind, generation: LeaseGeneration) -> Result<(), LeaseError> {
+        match self.client.delete(&object_name(kind), generation.0).await? {
+            DeleteOutcome::Deleted | DeleteOutcome::Missing => Ok(()),
+            DeleteOutcome::PreconditionFailed => Err(LeaseError::StaleLeaseGeneration {
+                kind: kind.clone(),
+                generation,
+            }),
+        }
+    }
+}
+
 /// Returns the name of the object that holds the lease of the job kind.
 fn object_name(kind: &JobKind) -> String {
     format!("{LEASES_DIRECTORY}/{kind}")
@@ -217,6 +239,12 @@ mod tests {
     #[test]
     const fn should_implement_lease_repository_for_gcs_lease_repository() {
         implements_lease_repository::<GcsLeaseRepository>();
+    }
+
+    const fn implements_lease_deletion<T: LeaseDeletion>() {}
+    #[test]
+    const fn should_implement_lease_deletion_for_gcs_lease_repository() {
+        implements_lease_deletion::<GcsLeaseRepository>();
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -457,6 +485,77 @@ mod tests {
 
         let _generation = repository.acquire(&kind, "plan-b", Timestamp::MAX).await;
         let result = server.requests()[4].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_delete_with_if_generation_match_of_the_lease_when_deleting() {
+        let server = FakeGcsServer::start(vec![answer(204, "")]).await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = "DELETE /storage/v1/b/fake-bucket/o/leases%2Ftransform-notes?ifGenerationMatch=7 HTTP/1.1";
+
+        let _deleted = repository.delete(&kind, LeaseGeneration(7)).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_gcs_deleted_the_lease_of_the_generation() {
+        let server = FakeGcsServer::start(vec![answer(204, "")]).await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = Ok(());
+
+        let result = repository.delete(&kind, LeaseGeneration(7)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_the_job_kind_has_no_lease_object_to_delete() {
+        let server = FakeGcsServer::start(vec![answer(404, "Not Found")]).await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = Ok(());
+
+        let result = repository.delete(&kind, LeaseGeneration(7)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_lease_generation_when_gcs_answers_412_to_the_delete() {
+        let server = FakeGcsServer::start(vec![answer(412, "{}")]).await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = Err(LeaseError::StaleLeaseGeneration {
+            kind: transform_notes(),
+            generation: LeaseGeneration(7),
+        });
+
+        let result = repository.delete(&kind, LeaseGeneration(7)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_backend_error_when_gcs_answers_503_to_the_delete() {
+        let server = FakeGcsServer::start(vec![answer(503, "busy")]).await;
+        let repository = repository_of(&server);
+        let kind = transform_notes();
+
+        let expected_result = Err(LeaseError::Backend(BackendError::failed_operation(
+            "GCS answered status 503 to the delete of object 'leases/transform-notes' in bucket 'fake-bucket', with the body busy",
+        )));
+
+        let result = repository.delete(&kind, LeaseGeneration(7)).await;
 
         assert_eq!(result, expected_result);
     }
