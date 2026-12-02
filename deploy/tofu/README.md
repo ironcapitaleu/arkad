@@ -27,8 +27,8 @@ No variable has a default. An empty value fails the plan with the name of the va
 ## Bootstrap
 
 The owner runs the bootstrap once per project, after creating the project by hand
-([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)). It needs `gcloud`, OpenTofu
-1.10.0 or later, and a login as an owner of the project.
+([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)). It needs `gcloud` and a login
+as an owner of the project.
 
 1. Log in to `gcloud`, and give OpenTofu the same login:
 
@@ -40,16 +40,23 @@ The owner runs the bootstrap once per project, after creating the project by han
    gcloud auth application-default login
    ```
 
-2. Run the script with the project ID and the region. It enables the APIs and creates the state
+2. Remove every role on the project from an identity that must not reach the state. In
+   development, remove the storage role of the agent account
+   ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)):
+
+   ```bash
+   gcloud projects remove-iam-policy-binding arkad-dev-516509 --member=serviceAccount:<agent account email> --role=roles/storage.admin
+   ```
+
+3. Run the script with the project ID and the region. It enables the APIs and creates the state
    bucket `<project_id>-tofu-state` ([ADR 0086](../../docs/adr/0086-opentofu-state-in-gcs.md)).
 
    ```bash
    deploy/tofu/bootstrap.sh arkad-dev-516509 europe-west6
    ```
 
-The script changes nothing that exists. If the bucket exists, the script checks its versioning,
-its uniform access, and its public access prevention. If one is missing, the script fails and
-prints the command that adds it.
+The script changes nothing that exists. If the bucket exists, the script checks each setting of
+the list below. If one is missing, the script fails and prints how to add it.
 
 The bucket has these settings:
 
@@ -57,7 +64,11 @@ The bucket has these settings:
 - Object versioning on, so an old state can be restored.
 - A lifecycle rule that deletes every version under `plans/` 7 days after it is created.
 
-## Plan and Apply
+## First Apply
+
+The owner applies by hand once per project, after the bootstrap. It needs OpenTofu 1.10.0 or
+later. From then on, GitHub Actions plans and applies, and nobody applies by hand
+([`environments.md`](../design/environments.md), "State").
 
 Run the commands in `deploy/tofu/`.
 
@@ -84,6 +95,3 @@ Run the commands in `deploy/tofu/`.
    ```bash
    tofu apply tfplan
    ```
-
-To work on another environment, run `tofu init -reconfigure` with the bucket of its project, and
-export its values.

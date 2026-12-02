@@ -40,8 +40,8 @@ main() {
   gcloud services enable "${APIS[@]}" --project="${project_id}"
 
   if gcloud storage buckets describe "${bucket}" --format='value(name)' >/dev/null 2>&1; then
-    echo "The bucket ${bucket} exists. Checking it, the script changes nothing"
-    check_bucket "${bucket}"
+    echo "The bucket ${bucket} exists. The script checks it and changes nothing"
+    check_bucket "${region}" "${bucket}"
   else
     create_bucket "${project_id}" "${region}" "${bucket}"
   fi
@@ -55,6 +55,8 @@ create_bucket() {
   local bucket="$3"
   local lifecycle_file
   lifecycle_file="$(mktemp)"
+  # shellcheck disable=SC2064 # The trap must hold the path of this call.
+  trap "rm -f '${lifecycle_file}'" EXIT
   printf '%s\n' "${LIFECYCLE}" >"${lifecycle_file}"
 
   echo "Creating the bucket ${bucket} in ${region}"
@@ -64,27 +66,42 @@ create_bucket() {
     --uniform-bucket-level-access \
     --public-access-prevention \
     --lifecycle-file="${lifecycle_file}"
-  rm -f "${lifecycle_file}"
 
   echo "Turning on object versioning"
   gcloud storage buckets update "${bucket}" --versioning
 }
 
-# Fails if the bucket lacks a setting that create_bucket sets. It prints the command that adds it.
+# Fails if the bucket lacks a setting that create_bucket sets. It prints how to add the setting.
 check_bucket() {
-  local bucket="$1"
+  local region="$1"
+  local bucket="$2"
   local settings
+  local lifecycle
+  local expected_location
   settings="$(gcloud storage buckets describe "${bucket}" \
-    --format='csv[no-heading](versioning_enabled,uniform_bucket_level_access,public_access_prevention)')"
-  echo "Versioning, uniform access, public access prevention: ${settings}"
+    --format='csv[no-heading](versioning_enabled,uniform_bucket_level_access,public_access_prevention,location)')"
+  lifecycle="$(gcloud storage buckets describe "${bucket}" --format='json(lifecycle_config)')"
+  expected_location="$(printf '%s' "${region}" | tr '[:lower:]' '[:upper:]')"
+  echo "Versioning, uniform access, public access prevention, location: ${settings}"
+
   case "${settings}" in
-    [Tt]rue,[Tt]rue,enforced) ;;
+    [Tt]rue,[Tt]rue,enforced,*) ;;
     *)
       echo "The bucket ${bucket} lacks a setting. Add it by hand:" >&2
       echo "gcloud storage buckets update ${bucket} --versioning --uniform-bucket-level-access --public-access-prevention" >&2
       exit 1
       ;;
   esac
+  if [[ "$(printf '%s' "${settings##*,}" | tr '[:lower:]' '[:upper:]')" != "${expected_location}" ]]; then
+    echo "The bucket ${bucket} is not in ${region}. GCS cannot move a bucket. Move the state by hand." >&2
+    exit 1
+  fi
+  if ! grep -q '"plans/"' <<<"${lifecycle}" || ! grep -Eq '"age": *7([^0-9]|$)' <<<"${lifecycle}"; then
+    echo "The bucket ${bucket} lacks the lifecycle rule for plans/. Write this rule to a file:" >&2
+    echo "${LIFECYCLE}" >&2
+    echo "Then run: gcloud storage buckets update ${bucket} --lifecycle-file=<file>" >&2
+    exit 1
+  fi
 }
 
 main "$@"
