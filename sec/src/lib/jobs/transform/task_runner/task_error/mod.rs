@@ -50,6 +50,14 @@ pub enum TaskError<E> {
         plan_id: PlanId,
     },
 
+    /// The plan holds no ingestion mode, but the work of the job kind writes every unit in the mode
+    /// of its plan.
+    #[error("[MissingIngestionMode] The plan '{plan_id}' holds no ingestion mode")]
+    MissingIngestionMode {
+        /// The ID of the plan.
+        plan_id: PlanId,
+    },
+
     /// The plan has no unit at the index of the task.
     #[error("[MissingUnit] Task {task_index} has no unit in the plan '{plan_id}' of {units} units")]
     MissingUnit {
@@ -77,7 +85,7 @@ impl<E: UnitFailure> TaskError<E> {
     ///
     /// The kind is [`FailureKind::Lease`] for a lost lease, and [`FailureKind::Transient`] for a
     /// failed read of the lease or a store that fails to read, list, or write a plan or a done
-    /// object. It is [`FailureKind::BadUnit`] for a missing plan or unit and for every other plan
+    /// object. It is [`FailureKind::BadUnit`] for a missing plan, unit, or ingestion mode and for every other plan
     /// error, which fails the same way in each attempt. A failed unit work gives the kind of its
     /// error.
     pub fn failure_kind(&self) -> FailureKind {
@@ -85,7 +93,9 @@ impl<E: UnitFailure> TaskError<E> {
             Self::LostLease { .. } => FailureKind::Lease,
             Self::FailedLeaseRead(_) => FailureKind::Transient,
             Self::FailedPlanStorage(error) => plan_failure_kind(error),
-            Self::MissingPlan { .. } | Self::MissingUnit { .. } => FailureKind::BadUnit,
+            Self::MissingPlan { .. }
+            | Self::MissingIngestionMode { .. }
+            | Self::MissingUnit { .. } => FailureKind::BadUnit,
             Self::FailedUnitWork { source, .. } => source.failure_kind(),
         }
     }
@@ -217,6 +227,18 @@ mod tests {
     #[test]
     fn should_return_bad_unit_when_the_plan_is_not_stored() {
         let error: TaskError<TransientWork> = TaskError::MissingPlan { plan_id: plan_id() };
+
+        let expected_result = FailureKind::BadUnit;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_plan_holds_no_ingestion_mode() {
+        let error: TaskError<TransientWork> =
+            TaskError::MissingIngestionMode { plan_id: plan_id() };
 
         let expected_result = FailureKind::BadUnit;
 

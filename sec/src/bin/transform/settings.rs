@@ -162,7 +162,7 @@ impl JobStep {
     }
 }
 
-/// Returns whether `ARKAD_UNITS` is `all`. Unset means no. Both steps read the variable.
+/// Returns whether `ARKAD_UNITS` is `all`. Unset means no. Only the plan step reads the variable.
 ///
 /// # Errors
 ///

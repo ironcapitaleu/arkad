@@ -54,7 +54,7 @@ pub enum PlanStepError {
     )]
     FailedAcknowledgement {
         /// The written plan, so the caller can still run it or delete its lease.
-        written: WrittenPlan,
+        written: Box<WrittenPlan>,
         /// The error of the source.
         #[source]
         source: RawDocumentSourceError,
