@@ -83,7 +83,7 @@ step 3 reads it with its generation.
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_CONTROL_BUCKET` | `leased-job`, and the jobs `<kind>-plan` and `<kind>-work` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. The binaries `transform` and `series` take, read, and delete the lease in this bucket. If the variable is unset or empty, they keep the lease as files under `ARKAD_CONTROL_ROOT` |
+| `ARKAD_CONTROL_BUCKET` | `leased-job`, and the jobs `<kind>-plan` and `<kind>-work` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. The binaries `transform` and `series` take, read, and delete the lease in this bucket. If the variable is unset or empty, a job on Cloud Run fails at startup, and a local run keeps the lease as files under `ARKAD_CONTROL_ROOT` |
 
 The workflows read the project and the region from the built-in variables
 `GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.

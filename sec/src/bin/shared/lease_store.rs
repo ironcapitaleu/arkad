@@ -14,15 +14,34 @@ use storage::implementations::repository::lease::{FilesystemLeaseRepository, Gcs
 use storage::{
     BackendError, JobKind, Lease, LeaseDeletion, LeaseError, LeaseGeneration, LeaseRepository,
 };
+use thiserror::Error;
 
 /// The environment variable that names the control bucket, which holds the leases.
 pub const CONTROL_BUCKET_ENV_VAR: &str = "ARKAD_CONTROL_BUCKET";
 
+/// The environment variable that Cloud Run sets on each task of a job.
+pub const CLOUD_RUN_JOB_ENV_VAR: &str = "CLOUD_RUN_JOB";
+
+/// The error of [`LeaseStore::new`].
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum LeaseStoreError {
+    /// Cloud Run runs the task, but no variable names the control bucket.
+    #[error(
+        "[MissingControlBucket] Cloud Run runs the task, but '{CONTROL_BUCKET_ENV_VAR}' names no bucket, so the workflow cannot read the lease"
+    )]
+    MissingControlBucket,
+    /// The GCS client cannot be created. Prints the inner error and returns its source, because
+    /// this layer adds no fact.
+    #[error(transparent)]
+    FailedClientCreation(#[from] BackendError),
+}
+
 /// The lease repository of a run.
 ///
 /// The workflow `leased-job` reads and deletes the lease as the object `leases/<kind>` of the
-/// control bucket. So a run on Cloud Run takes the lease through [`GcsLeaseRepository`]. A local run
-/// without a bucket takes it through [`FilesystemLeaseRepository`] under the control root.
+/// control bucket. So a run on Cloud Run takes the lease through [`GcsLeaseRepository`], and fails
+/// at startup without a bucket. A local run without a bucket takes the lease through
+/// [`FilesystemLeaseRepository`] under the control root.
 #[derive(Debug)]
 pub enum LeaseStore {
     /// The leases are files under the control root.
@@ -39,9 +58,20 @@ impl LeaseStore {
     ///
     /// # Errors
     ///
-    /// Returns the [`BackendError`] of [`MetadataToken::new`] or [`GcsClient::new`].
-    pub fn new(bucket: Option<String>, control_root: &Path) -> Result<Self, BackendError> {
+    /// Returns:
+    /// - [`LeaseStoreError::MissingControlBucket`] if `on_cloud_run` is set and `bucket` names no
+    ///   bucket, because the workflow reads the lease only in the bucket.
+    /// - [`LeaseStoreError::FailedClientCreation`] with the error of [`MetadataToken::new`] or
+    ///   [`GcsClient::new`].
+    pub fn new(
+        bucket: Option<String>,
+        on_cloud_run: bool,
+        control_root: &Path,
+    ) -> Result<Self, LeaseStoreError> {
         let Some(bucket) = bucket else {
+            if on_cloud_run {
+                return Err(LeaseStoreError::MissingControlBucket);
+            }
             return Ok(Self::Filesystem(FilesystemLeaseRepository::new(
                 control_root,
             )));
@@ -152,24 +182,37 @@ mod tests {
     }
 
     #[test]
-    fn should_create_the_filesystem_store_when_no_bucket_is_named() {
+    fn should_create_the_filesystem_store_when_no_bucket_is_named_outside_cloud_run() {
         let bucket = None;
 
-        let result = LeaseStore::new(bucket, Path::new("control"));
+        let expected_result = Ok(true);
 
-        // A store has no `PartialEq`, because a GCS client holds a token source. So the test checks
-        // the variant alone.
-        assert!(matches!(result, Ok(LeaseStore::Filesystem(_))));
+        let result = LeaseStore::new(bucket, false, Path::new("control"))
+            .map(|store| matches!(store, LeaseStore::Filesystem(_)));
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_create_the_gcs_store_when_a_bucket_is_named() {
         let bucket = Some("control-bucket".to_owned());
 
-        let result = LeaseStore::new(bucket, Path::new("control"));
+        let expected_result = Ok(true);
 
-        // A store has no `PartialEq`, because a GCS client holds a token source. So the test checks
-        // the variant alone.
-        assert!(matches!(result, Ok(LeaseStore::Gcs(_))));
+        let result = LeaseStore::new(bucket, true, Path::new("control"))
+            .map(|store| matches!(store, LeaseStore::Gcs(_)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_control_bucket_when_no_bucket_is_named_on_cloud_run() {
+        let bucket = None;
+
+        let expected_result = Err(LeaseStoreError::MissingControlBucket);
+
+        let result = LeaseStore::new(bucket, true, Path::new("control")).map(|_| ());
+
+        assert_eq!(result, expected_result);
     }
 }

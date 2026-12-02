@@ -575,8 +575,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   `ARKAD_CONTROL_ROOT` names the plans, `control` if unset or empty.
 - `transform` and `series` take, read, and delete the lease through `GcsLeaseRepository` if
   `ARKAD_CONTROL_BUCKET` names the control bucket. The workflow reads the lease there with its GCS
-  generation. If the variable is unset or empty, the lease is a file of
-  `FilesystemLeaseRepository` under `ARKAD_CONTROL_ROOT`, for a local run.
+  generation. If the variable is unset or empty, a task on Cloud Run, where `CLOUD_RUN_JOB` is
+  set, fails at startup with `MissingControlBucket`. A local run then keeps the lease as a file of
+  `FilesystemLeaseRepository` under `ARKAD_CONTROL_ROOT`.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.

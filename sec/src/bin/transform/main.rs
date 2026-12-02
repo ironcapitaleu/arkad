@@ -54,7 +54,7 @@ use constants::{
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNIT_SLOW_AFTER, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
-use lease_store::{CONTROL_BUCKET_ENV_VAR, LeaseStore, bucket_of};
+use lease_store::{CLOUD_RUN_JOB_ENV_VAR, CONTROL_BUCKET_ENV_VAR, LeaseStore, bucket_of};
 use new_york_clock::previous_day_in_new_york;
 use settings::{JobStep, SettingError, TransformJob, Variables, WorkTask, all_units};
 use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
@@ -86,7 +86,8 @@ enum Step {
 ///
 /// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
 /// `ARKAD_CONTROL_ROOT` the plans. `ARKAD_CONTROL_BUCKET` names the bucket of the leases. If it is
-/// unset or empty, the leases are files under `ARKAD_CONTROL_ROOT`.
+/// unset or empty, the leases are files under `ARKAD_CONTROL_ROOT`, and a run on Cloud Run fails at
+/// startup.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -117,9 +118,11 @@ async fn main() -> ExitCode {
         }
     }
     let bucket = bucket_of(env::var(CONTROL_BUCKET_ENV_VAR).ok());
-    let leases = match LeaseStore::new(bucket, &roots.control) {
+    let on_cloud_run = env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some();
+    let bucket_context = json!({ "bucket": bucket });
+    let leases = match LeaseStore::new(bucket, on_cloud_run, &roots.control) {
         Ok(leases) => leases,
-        Err(error) => return startup_failed(&error, &json!({})),
+        Err(error) => return startup_failed(&error, &bucket_context),
     };
     match run.step {
         Step::Plan { all_units } => plan(&roots, &leases, run.job, all_units).await,
