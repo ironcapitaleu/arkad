@@ -56,8 +56,8 @@ of each binary, cannot come from a GitHub environment. CD knows the references o
 builds or copies the images, and a value stored in the GitHub environment would go stale with each
 merge.
 
-**Decision.** `images` is not a setting. It is the output of the build, as the build stage of a
-twelve-factor app makes the artifact that each release combines with the config. CD passes it on a
+**Decision.** `images` is not a setting. It is the output of the build. In a twelve-factor app, the
+build makes the artifact, and each release combines it with the config. CD passes it on a
 merge and on a tag, and a pull request plan takes it from the outputs of the last apply. The GitHub
 environment does not hold it. Every other value follows Decision 3.
 

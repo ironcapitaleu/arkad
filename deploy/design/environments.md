@@ -129,7 +129,8 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
 1. The owner logs in with `gcloud auth login`, and removes every role on the project from an
    identity that must not reach the state, such as a project-wide storage role of an agent account.
 2. `deploy/tofu/bootstrap.sh <project_id>` enables the APIs the configuration needs and creates the
-   state bucket. It changes nothing that exists.
+   state bucket, with versioning on and a lifecycle rule that deletes every version under `plans/`
+   7 days after it is created. It changes nothing that exists.
 3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
    `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
@@ -192,8 +193,9 @@ development. Each job pins its image by digest.
 release combines it with the config
 ([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
 
-- **On a merge,** CD builds and pushes the images, and passes their references. It tags each image
-  in development with the commit SHA, such as `transform:<sha>`.
+- **On a merge,** CD checks for `<binary>:<sha>` in development first. If the image exists, as on
+  a re-run, CD reuses its digest. Otherwise CD builds and pushes the image and tags it with the
+  commit SHA, such as `transform:<sha>`. Then CD passes the references.
 - **On a tag,** CD resolves `<binary>:<sha>` of the tagged commit in development, copies those
   digests to production, tags them with the git tag, such as `transform:v1.4.0`, and passes the
   references in production. If a binary has no image for that commit, the copy fails.
@@ -236,15 +238,18 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
 3. A tag `vX.Y.Z` copies the digests of that commit to production. Job 1, with the GitHub
-   environment `production`, waits for approval 1. It runs `tofu plan -out=tfplan` and copies the
-   plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address and the
-   action of each changed resource, because a reader of the repository can read the log, and the
-   plan holds the values of the state. No workflow artifact holds the plan. Job 2 needs job 1, uses
-   the same environment, and waits for approval 2. Approval 2 reads the list in the log of job 1,
-   and the owner can read the full plan in the bucket. Then job 2 runs `tofu apply` with that plan.
-   A lifecycle rule of the state bucket deletes each object under `plans/` after 7 days.
-4. To roll back, re-run the deploy workflow of the last good tag. It applies the OpenTofu code and
-   the images of that tag.
+   environment `production`, waits for approval 1. It runs `tofu plan -out=tfplan > /dev/null` and
+   copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
+   and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
+   repository can read the log, and the plan holds the values of the state. No workflow artifact
+   holds the plan. Job 2 needs job 1, uses the same environment, and waits for approval 2.
+   Approval 2 reads the list in the log of job 1, and the owner can read the full plan in the
+   bucket. Then job 2 runs `tofu apply` with that plan.
+4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
+   tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
+   later tags added. If a later tag upgraded a provider, roll forward with a new tag instead. The
+   cleanup policy of each repository keeps every image that has a tag `v*` and every `<sha>` image
+   that a tag `v*` names.
 
 ## Open Points
 
