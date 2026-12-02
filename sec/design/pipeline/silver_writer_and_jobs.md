@@ -716,6 +716,10 @@ and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
 each unit is the mode of the plan, which the caller reads with `read_ingestion_mode` and gives.
 
+Each read skips a filing of the daily index whose instance the store does not hold, so the unit
+holds the other filings of the day. If the store holds no daily index of the date, the unit fails
+with `MissingDailyIndex`, a `bad_unit`, and the next plan carries it over.
+
 The plan is JSON with a list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
