@@ -1,0 +1,79 @@
+# ADR 0090: One OpenTofu Root Configuration Serves Every Environment
+
+| Field | Value |
+| ----- | ----- |
+| Status | Proposed. The owner confirms |
+| Date | 2026-12-02 |
+| Deciders | The owner |
+| Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
+
+## Context
+
+The environments `development` and `production` must run the same resources with other values.
+The hosting findings of STA-280 asked for "one infrastructure module" that "runs twice, with
+variables for the name and the sizes".
+
+The repository `ironcapitaleu/infra` deploys the frontend with Terraform. Its layout, read on
+2026-12-02 at the default branch:
+
+- One root configuration per provider, `aws/` and `cloudflare/`. No folder exists per
+  environment.
+- `cd.yaml` sets `TF_VAR_environment` to `production` on a tag `v*` and to `development` otherwise.
+  The variable `environment` accepts only these two values.
+- Each GitHub environment holds the account, the deploy role, and the state bucket. `terraform
+  init` takes the bucket with `-backend-config`.
+
+The owner asked on 2026-12-02 for the same parity in `arkad`: "everything in there is
+configurable via env vars and secrets, especially also inside the modules and github workflows",
+and "there is literal drop-in dev/prod parity just like the ideal 12 factor app case". The choice binds the layout of
+`deploy/tofu/`, `ci.yaml`, `cd.yaml`, and every OpenTofu ticket of MVP Operations.
+
+## Decision
+
+1. **`deploy/tofu/` holds one root configuration for every environment.** No folder or file holds
+   the values of one environment.
+2. **The git ref picks the GitHub environment.** `main` deploys with the GitHub environment
+   `development`, and a tag `vX.Y.Z` with `production`.
+3. **Every value comes from the GitHub environment, as the config of a twelve-factor app comes from
+   its environment.** Its variables hold the settings, among them the environment name, the
+   project ID, the state bucket, the identities of Workload Identity Federation, the schedule, and
+   the sizes of the jobs. Its secrets hold every secret. A value that can differ has no default in
+   the code.
+4. **No code branches on the environment.** No condition, count, or map in the configuration, its
+   modules, or the GitHub workflows reads the environment name. The name only enters resource
+   names. So a new environment needs a project and a GitHub environment, and no change to the
+   code.
+
+## Options Considered
+
+Compared on 2026-12-02.
+
+| Option | Code per environment | Drift between environments | Same pattern as `ironcapitaleu/infra` |
+| ------ | -------------------- | -------------------------- | ------------------------------------- |
+| **A (chosen): one root, every value from the GitHub environment** | None | Only through the values of the GitHub environments | Yes |
+| B: one module, one root folder per environment (`envs/dev/`, `envs/prod/`) | A backend, a module call, and values per folder | Each folder can change on its own | No |
+| C: OpenTofu workspaces | None | As A | No. Workspaces share one backend, and the state of both environments sits in one bucket |
+
+- A leaves no file where one environment can change alone, and the team already runs it in
+  `ironcapitaleu/infra`.
+- B needs each change made twice, and a review can miss the second folder.
+- C puts the state of production next to the state of development, which ADR 0086 rules out.
+
+## Consequences
+
+- A person who runs OpenTofu by hand sets the same `TF_VAR_*` values and passes the state bucket
+  with `-backend-config`. `deploy/tofu/` documents the commands.
+- A setting that differs on purpose, such as a smaller job in development, is a value in the
+  GitHub environment, never a branch in the code.
+- The GitHub environment `development` serves CI and CD. A setting missing from it fails `tofu
+  init` or `tofu plan` with the name of the variable, because no variable has a default.
+- The environment names are `development` and `production`, as in `ironcapitaleu/infra`.
+
+## Sources
+
+- `ironcapitaleu/infra` at its default branch, read on 2026-12-02: `.github/workflows/cd.yaml`,
+  `aws/variables.tf`, `aws/providers.tf`, and `cloudflare/providers.tf`.
+- The request of the owner in the chat of the design session, 2026-12-02, quoted in "Context".
+- Linear document "Choosing Hosting for the API, the ETL Run, and the Database: Findings",
+  section "Parity Rules", accessed 2026-12-02.
+- [ADR 0086](0086-opentofu-state-in-gcs.md): one state bucket per project.

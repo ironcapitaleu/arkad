@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `1aa35f2e`](https://linear.app/state-machine/issue/STA-320#comment-1aa35f2e), accessed 2026-12-02) |
+| Status | Proposed. The owner confirms |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -29,7 +29,9 @@ Facts on 2026-12-02:
    placeholder token, and the proxy replaces it.
 2. **The policy `iam.disableServiceAccountKeyCreation` is off for `arkad-dev-516509` only.** It
    stays on for every other project, prod included.
-3. **`arkad-dev-agent` has `roles/storage.admin` in dev.** A wider role needs an amendment.
+3. **`arkad-dev-agent` has `roles/storage.objectAdmin` on the raw store, the datasets, and the
+   control store of dev, and no role on the state bucket of OpenTofu.** It cannot read or change
+   the state, and it cannot create or delete a bucket. A wider role needs an amendment.
 
 ## Options Considered
 
@@ -40,17 +42,25 @@ Compared on 2026-12-02.
 | **A (chosen): key in the network secret of the environment** | Yes, in every session | One, in dev, outside the container |
 | B: no key | No. Changes go through pull requests only | None |
 | C: a short-lived token, pasted per session | For one hour | None, but a person pastes a token each hour |
+| D: as A, with an expiry set by the org policy `iam.serviceAccountKeyExpiryHours` | Yes, until the key expires | One, in dev, renewed by a person at each expiry |
 
 - A lets a session check its own work against dev, and the key never enters the container.
 - B keeps the rule of no stored key, but every check of dev waits for a person.
 - C does not work for unattended sessions.
+- D bounds the damage of a leak in time, but every expiry stops all sessions until a person
+  creates a new key and stores it in the environment. The policy applies to every key of the
+  organization, not only to this one.
 
 ## Consequences
 
 - A leak of the key gives the roles of `arkad-dev-agent` in dev until someone deletes the key.
   `gcloud iam service-accounts keys list` shows it, and deleting it stops all sessions at once.
+- Until the module of dev creates the three buckets, the account keeps `roles/storage.admin` on the
+  project, which the owner granted on 2026-12-02. The first apply grants the bucket roles, and the
+  owner then removes the project role with `gcloud projects remove-iam-policy-binding`.
 - Prod has no such key. Agent sessions change prod only through pull requests and CI.
-- The key does not expire by itself.
+- The key does not expire by itself. A rotation by hand bounds its life instead (see "Open
+  Questions").
 
 ## Open Questions
 

@@ -9,7 +9,7 @@
 
 ## Context
 
-OpenTofu describes the cloud resources of the environments `dev` and `prod`. It keeps a state file
+OpenTofu describes the cloud resources of the environments `development` and `production`. It keeps a state file
 that maps each resource of the code to the resource in the cloud. Every plan and apply reads and
 locks that file, so it needs a backend that both a person and GitHub Actions reach.
 
@@ -37,10 +37,10 @@ Moving the state later is a migration of each state file.
 
 Compared on 2026-12-02 from the OpenTofu docs at commit `408fcf8c6f1d` of `opentofu/opentofu`.
 
-| Option | Locking | Accounts needed now | Verified with OpenTofu |
+| Option | Locking | Accounts needed now | Documented backend of OpenTofu |
 | ------ | ------- | ------------------- | ---------------------- |
-| **A (chosen): GCS bucket per project** | Native in the backend | GCP only | Yes, a documented backend |
-| B: Cloudflare R2 through `s3` | `use_lockfile`, if R2 honors `If-None-Match` | GCP and Cloudflare | No |
+| **A (chosen): GCS bucket per project** | Native in the backend | GCP only | Yes |
+| B: Cloudflare R2 through `s3` | `use_lockfile`, if R2 honors `If-None-Match` | GCP and Cloudflare | The `s3` backend is. Its docs do not name R2 |
 | C: One GCS bucket for both environments | Native in the backend | GCP only | Yes |
 
 - A uses the login that CI already has for the project, and a lost project takes only its own
@@ -52,7 +52,7 @@ Compared on 2026-12-02 from the OpenTofu docs at commit `408fcf8c6f1d` of `opent
 ## Consequences
 
 - A person who can read the state bucket of a project can read every value in that state. Only
-  `planner`, `deployer`, and the owner get access.
+  `planner` (read), `deployer`, and the owner get access. No agent session gets a role on it.
 - The state of an environment stays with Google. The hosting findings wanted a copy outside
   Google for the raw store. This decision does not cover a backup of the state.
 

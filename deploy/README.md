@@ -4,7 +4,7 @@ This folder holds the files that deploy the jobs of the data pipeline to Google 
 ([ADR 0084](../docs/adr/0084-deployment-files-in-deploy.md)). No file holds a project ID, a
 secret, or a key. The deploy commands pass each value as a variable.
 
-[`design/environments.md`](design/environments.md) describes the environments `dev` and `prod`,
+[`design/environments.md`](design/environments.md) describes the environments `development` and `production`,
 their identities, and the path from a merge to a running job.
 
 ## Agent Sessions

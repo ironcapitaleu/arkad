@@ -10,7 +10,7 @@
 ## Context
 
 The root `Dockerfile` builds one image per binary
-([ADR 0002](0002-static-binaries.md)). The Cloud Run jobs of `dev` and `prod` pull these images.
+([ADR 0002](0002-static-binaries.md)). The Cloud Run jobs of `development` and `production` pull these images.
 `cd.yaml` logs in to GHCR, and its build step is commented out, so no image is pushed anywhere
 today.
 
@@ -44,7 +44,9 @@ Prices from the hosting findings, read on 2026-10-24.
 ## Consequences
 
 - The copy to prod keeps the digest, so prod runs the bytes that ran in dev.
-- `deployer` needs the role to write to Artifact Registry in each project.
+- `deployer` needs the role to write to Artifact Registry in each project. To copy the digests, the
+  `deployer` of prod also reads the repository of dev. This is the one grant that crosses the two
+  projects, and it reads only.
 - The size of the images is not measured. The cost grows with the number of digests kept. A
   cleanup policy of the repository bounds it.
 
