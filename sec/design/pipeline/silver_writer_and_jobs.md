@@ -980,7 +980,7 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   `WriteOnceFilesystemRepository` cannot write through it. The datasets and the control store write
   through the GCS JSON API instead. Each store variable holds a path or `gs://bucket/prefix`, and the
   scheme picks the backend ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md)).
-  `transform` and `series` do not build their stores from a location yet.
+  `transform` and `series` build each store from a path.
 - **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
   and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
   of the temporary files that stopped writes leave.
