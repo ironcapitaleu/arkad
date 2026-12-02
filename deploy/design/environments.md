@@ -74,7 +74,9 @@ with its values, and no change to the code
   input. A workflow of `.github/workflows/` reads each value from `vars.*` or `secrets.*` of its
   GitHub environment, and holds no project ID, bucket, or account. The Cloud Workflows of
   `deploy/workflows/` read theirs from the environment variables set at deploy time (ADR 0084).
-- **One image.** Production runs the image digests that ran in development.
+- **One image.** Production runs the image digests that ran in development. `images` is the one
+  input that does not come from the GitHub environment, because it is the output of the build, not
+  a setting. See "Images".
 
 `ironcapitaleu/infra` deploys the frontend the same way.
 
@@ -160,9 +162,11 @@ account trusts the claim that its variable names:
 | `deployer` | `attribute.ref/refs/heads/main` | `attribute.environment/production` |
 
 - `planner` reads the state but cannot write it, so the code of a pull request cannot change the
-  state or a resource. In production, `planner` serves the plan job of a tag and shares the claim
-  of `deployer`, so the approval of the GitHub environment `production` is the only guard there. A pull request from a fork gets no token, because GitHub gives no OIDC token
+  state or a resource. A pull request from a fork gets no token, because GitHub gives no OIDC token
   to such a run.
+- In production, both jobs of a tag run as `deployer`, because the plan job writes the plan to the
+  state bucket. `planner` of production exists by parity and serves no job. The two approvals of
+  the GitHub environment `production` are the only guard there.
 - The GitHub environment `production` requires an approval and allows only tags `v*` as deployment
   refs. So a workflow on another branch cannot get the claim, and a pushed tag alone cannot apply
   to production.
@@ -183,6 +187,15 @@ Artifact Registry of development
 ([ADR 0087](../../docs/adr/0087-images-in-artifact-registry.md)). A tag copies the same digests to
 the registry of production, as the `deployer` of production, which can read the repository of
 development. Each job pins its image by digest.
+
+`images` comes from the build, as the build stage of a twelve-factor app makes the artifact that
+each release combines with the config:
+
+- **On a merge or a tag,** CD passes the references it pushed.
+- **On a pull request,** no image is built. The plan job passes the references that the last apply
+  stored, from `tofu output -json images`.
+- **On a rollback,** CD resolves the image tags of the last good release. CD tags each image in the
+  registry with the git tag, such as `transform:v1.4.0`, so each release keeps its digests.
 
 ## Data Path from Bronze to Silver
 
@@ -217,9 +230,12 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
 3. A tag `vX.Y.Z` copies the digests of that commit to production. A job with the GitHub
-   environment `production` runs `tofu plan -out=tfplan` and uploads the plan. A second job with
-   the same environment shows the plan for the approval, then runs `tofu apply tfplan`.
-4. To roll back, apply the digests of the last good tag again.
+   environment `production` waits for approval 1, then runs `tofu plan -out=tfplan` and copies the
+   plan to `gs://<project_id>-tofu-state/plans/<run_id>`. No workflow artifact holds the plan,
+   because a plan holds the values of the state. A second job with the same environment prints the
+   plan and waits for approval 2. Only approval 2 sees the plan. Then the job runs
+   `tofu apply` with that plan.
+4. To roll back, run the deploy of step 3 with the image tags of the last good release.
 
 ## Open Points
 
