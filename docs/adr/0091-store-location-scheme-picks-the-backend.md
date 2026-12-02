@@ -25,9 +25,13 @@ variables, and the OpenTofu root that sets their values. A store variable is one
 ## Decision
 
 1. **Each store variable holds one location: a path, or `gs://bucket/prefix`.** The prefix is
-   optional. `gs://` with no bucket fails at startup.
-2. **The scheme of the location picks the backend.** `gs://` means the GCS backend. Any other value
-   is a path, and means the filesystem backend. No other variable picks a backend.
+   optional. A trailing `/` is dropped.
+2. **The scheme of the location picks the backend.** `gs://` means the GCS backend. A value with no
+   scheme is a path, and means the filesystem backend. No other variable picks a backend.
+3. **A value that is neither fails at startup.** These values fail: `gs://` with no bucket, a
+   bucket name with a character other than `a-z`, `0-9`, `.`, `_`, and `-`, a prefix with an empty
+   segment such as `a//b`, any other scheme such as `s3://`, and a near miss such as `GS://` or
+   `gs:/`. So a typo never turns a GCS store into a local directory.
 
 ## Options Considered
 
@@ -35,7 +39,7 @@ Compared on 2026-12-02.
 
 | Option | Variables per store | A wrong mix is possible | Code branches on the environment |
 | ------ | ------------------- | ----------------------- | -------------------------------- |
-| **A (chosen): one location, the scheme picks** | 1 | No | No |
+| **A (chosen): one location, the scheme picks** | 1 | No. A mistyped scheme fails at startup | No |
 | B: a root path and a bucket per store, as `ARKAD_CONTROL_BUCKET` | 2 | Yes: both set, or a bucket without a prefix | No |
 | C: one backend switch for all stores, plus a root per store | 1 per store, plus 1 | Yes: a `gs` switch with a path root | No |
 | D: one binary per backend, picked at build time | 1 | No | Yes, through the image |
@@ -55,14 +59,13 @@ Compared on 2026-12-02.
   that the first writer wins.
 - The decision does not cover the access token or the base URL of the GCS client. Neither picks a
   backend.
-- The decision does not cover other schemes, such as `s3://` or `file://`. A value with such a
-  prefix is a path.
+- A path that contains `://` or starts with `gs:` cannot name a local store.
 - `ARKAD_CONTROL_BUCKET` still names the bucket of the lease for the workflow `leased-job`.
 
 ## Open Questions
 
-- The raw store moves to `gs://` when its GCS backend exists. Each binary reads the location of a
-  store only once the code of that binary builds the store from it.
+- When does the raw store move to `gs://`? Its GCS backend answers it.
+- The decision reopens if a store needs a backend other than the filesystem and GCS.
 
 ## Sources
 
