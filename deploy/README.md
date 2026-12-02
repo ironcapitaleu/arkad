@@ -60,9 +60,9 @@ Both path workflows take the argument `series_mode`. Any value other than `base`
 workflow before the transform starts.
 
 The terms come from "Jobs and Steps" and "Time per Task" in
-[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Two unit tests
-of the `transform` binary check that `silver-daily` and `silver-backfill` pass its parallel tasks,
-task timeout, and attempts.
+[`silver_writer_and_jobs.md`](../sec/design/pipeline/silver_writer_and_jobs.md). Unit tests of
+the `transform` and `series` binaries check that `silver-daily` and `silver-backfill` pass their
+parallel tasks, task timeout, and attempts.
 
 ### Cloud Run Jobs
 
