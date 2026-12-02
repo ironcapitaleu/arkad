@@ -2,8 +2,8 @@
 # then the series step.
 #
 # Argument, optional, as a map:
-#   units:       `all` to transform every stored filing. If `units` and `from` are unset, the
-#                transform takes the filing window that ends yesterday in New York.
+#   units:       `all` to transform every stored filing. If `units`, `from`, and `to` are all unset,
+#                the transform takes the filing window that ends yesterday in New York.
 #   from, to:    the first and the last filed date of a lookback run, in the form of
 #                `daily_filings`: a date, `yesterday`, or `yesterday-N`. Unset `to` means
 #                yesterday. The workflow fails before the transform if `units` is also set.
@@ -39,7 +39,7 @@ main:
               - raise_conflicting_units_and_range:
                   raise:
                     event: conflicting_units_and_range
-                    message: The arguments units and from or to are both set, set only one
+                    message: The argument units excludes the arguments from and to
     - read_units:
         switch:
           - condition: ${map.get(input, "units") != null}
