@@ -1,7 +1,7 @@
-//! # Dates
+//! # Run Dates
 //!
 //! Provides [`run_dates`], which turns the values of [`FROM_ENV_VAR`] and [`TO_ENV_VAR`] into the
-//! dates of one run.
+//! dates of one run, and the names of the two variables.
 //!
 //! Every date is a day in New York (`America/New_York`). The SEC's days are Eastern. It publishes
 //! the daily index of a day in the evening of that day or later, so the index of today can be
@@ -17,8 +17,19 @@ use jiff::civil::Date;
 use jiff::{Span, Timestamp, ToSpan};
 use thiserror::Error;
 
-use crate::constants::{FROM_ENV_VAR, PREVIOUS_DAY_KEYWORD, TO_ENV_VAR};
 use crate::new_york_clock::{previous_day_in_new_york, today_in_new_york};
+
+/// The environment variable that sets the first date of the run.
+pub const FROM_ENV_VAR: &str = "ARKAD_FROM";
+
+/// The environment variable that sets the last date of the run. If it is unset, the last date is
+/// yesterday.
+pub const TO_ENV_VAR: &str = "ARKAD_TO";
+
+/// The value of [`FROM_ENV_VAR`] or [`TO_ENV_VAR`] that names yesterday in New York. Followed by
+/// `-N`, it names the day `N` days before yesterday. The scheduled job sets this word, so it stays
+/// `yesterday`.
+pub const PREVIOUS_DAY_KEYWORD: &str = "yesterday";
 
 /// The error when [`FROM_ENV_VAR`] and [`TO_ENV_VAR`] give no valid dates to run.
 #[derive(Debug, Error, PartialEq, Eq)]
