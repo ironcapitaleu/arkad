@@ -700,6 +700,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[cfg(unix)]
     #[test]
     fn should_return_invalid_setting_when_a_store_variable_is_not_unicode() {
         use std::os::unix::ffi::OsStringExt;
