@@ -205,9 +205,9 @@ release combines it with the config
   stored, from `tofu output -json images`.
 
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
-always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset that blocks
-the update and the deletion of tags `v*`, so `<binary>:vX.Y.Z` in production always belongs to the
-commit of the git tag.
+always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset with no bypass
+actor. It blocks the update and the deletion of tags `v*`. So `<binary>:vX.Y.Z` in production
+always belongs to the commit of the git tag.
 
 ## Data Path from Bronze to Silver
 
@@ -243,7 +243,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    `deployer`, with the new digests.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
-   It runs `tofu plan -out=tfplan > /dev/null` and
+   It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
+   `google_storage_bucket` has `delete` in its actions, which covers a replace. To remove a bucket
+   on purpose, the owner empties it and removes it by hand first, so the plan has no delete. Job 1
    copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
    and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
    repository can read the log, and the plan holds the values of the state. No workflow artifact
@@ -252,12 +254,13 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    bucket. Then job 2 runs `tofu apply` with that plan.
 4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
-   later tags added. Every bucket has `force_destroy = false`. Job 1 also fails if the plan deletes
-   a `google_storage_bucket`, so no change runs. To roll back past a tag that added a bucket or
-   upgraded a provider, roll forward with a new tag instead. The cleanup policy of production
+   later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
+   rollback that deletes a bucket. To roll back past a tag that added a bucket or upgraded a
+   provider, roll forward with a new tag instead. The cleanup policy of production
    keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
-   versions of each binary and deletes older versions after 30 days. A tag on a commit whose image
-   is gone fails at the copy.
+   versions of each binary and deletes older versions after 30 days. These numbers are a start
+   value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
+   whose image is gone fails at the copy.
 
 ## Open Points
 
