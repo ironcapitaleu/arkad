@@ -238,11 +238,13 @@ hard links, so the write-once stores of the datasets and the control store fail 
 silver path runs in GCP only once the binaries take `gs://` for the datasets and the control store.
 
 Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
-([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). A client of the GCS
-JSON API takes its access token from the metadata server when `CLOUD_RUN_JOB` is set, and from the
-active `gcloud` login otherwise. `ARKAD_GCS_STORAGE_URL` points the client at an emulator, such as
-`http://localhost:4443`. The Cloud Run jobs leave it unset, so they reach
-`https://storage.googleapis.com`.
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). A store client
+built from the shared GCS settings of the binaries takes its access token from the metadata server
+when `CLOUD_RUN_JOB` is set, and from the active `gcloud` login otherwise.
+`ARKAD_GCS_STORAGE_URL` points such a client at an emulator, such as `http://localhost:4443`. The
+Cloud Run jobs leave it unset, so they reach `https://storage.googleapis.com`. The lease client of
+`transform` and `series` follows neither setting: it always takes its token from the metadata
+server and reaches `https://storage.googleapis.com`.
 
 ## Deploy Path
 

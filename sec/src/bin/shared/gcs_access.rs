@@ -65,13 +65,17 @@ impl AccessTokenSource for RunToken {
 ///
 /// # Errors
 ///
-/// Returns [`SettingError::InvalidSetting`] if the value is empty or is no URL.
+/// Returns [`SettingError::InvalidSetting`] if the value is empty, is no URL, or is a URL that takes
+/// no path, such as `mailto:x`.
 pub fn storage_url(value: Option<&String>) -> Result<Url, SettingError> {
     let Some(value) = value else {
         return Ok(Url::parse(GCS_STORAGE_URL)
             .expect("Given the hardcoded GCS base URL, the parse should always succeed"));
     };
-    Url::parse(value).map_err(|_| invalid(GCS_STORAGE_URL_ENV_VAR, value))
+    Url::parse(value)
+        .ok()
+        .filter(|url| !url.cannot_be_a_base())
+        .ok_or_else(|| invalid(GCS_STORAGE_URL_ENV_VAR, value))
 }
 
 #[cfg(test)]
@@ -149,6 +153,17 @@ mod tests {
         let value = "storage.googleapis.com".to_owned();
 
         let expected_result = Err(invalid(GCS_STORAGE_URL_ENV_VAR, "storage.googleapis.com"));
+
+        let result = storage_url(Some(&value));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_url_takes_no_path() {
+        let value = "mailto:x".to_owned();
+
+        let expected_result = Err(invalid(GCS_STORAGE_URL_ENV_VAR, "mailto:x"));
 
         let result = storage_url(Some(&value));
 
