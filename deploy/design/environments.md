@@ -205,7 +205,9 @@ release combines it with the config
   stored, from `tofu output -json images`.
 
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
-always names the same digest.
+always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset that blocks
+the update and the deletion of tags `v*`, so `<binary>:vX.Y.Z` in production always belongs to the
+commit of the git tag.
 
 ## Data Path from Bronze to Silver
 
@@ -250,11 +252,12 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    bucket. Then job 2 runs `tofu apply` with that plan.
 4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
-   later tags added. Every bucket has `force_destroy = false`, so the apply fails before it deletes
-   a bucket that holds objects. To roll back past a tag that added a bucket or upgraded a
-   provider, roll forward with a new tag instead. The cleanup policy of production keeps every
-   image with a tag `v*`. The cleanup policy of development can delete any image older than the
-   oldest open pull request.
+   later tags added. Every bucket has `force_destroy = false`. Job 1 also fails if the plan deletes
+   a `google_storage_bucket`, so no change runs. To roll back past a tag that added a bucket or
+   upgraded a provider, roll forward with a new tag instead. The cleanup policy of production
+   keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
+   versions of each binary and deletes older versions after 30 days. A tag on a commit whose image
+   is gone fails at the copy.
 
 ## Open Points
 
