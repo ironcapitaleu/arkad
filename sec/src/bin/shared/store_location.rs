@@ -14,8 +14,8 @@ pub const GCS_SCHEME: &str = "gs://";
 /// The place of one store. The scheme of the value picks the backend.
 ///
 /// A value that starts with `gs://` names a GCS bucket and an optional prefix, as
-/// `gs://bucket/a/b`. The store writes through the GCS JSON API. Any other value is a path, and the
-/// store writes to the filesystem.
+/// `gs://bucket/a/b`. The store writes through the GCS JSON API. A value with no scheme is a path,
+/// and the store writes to the filesystem.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum StoreLocation {
     /// A directory of the filesystem.
@@ -24,8 +24,8 @@ pub enum StoreLocation {
     Gcs {
         /// The name of the bucket.
         bucket: String,
-        /// The prefix of the object names, with no leading or trailing `/`. Empty for the whole
-        /// bucket.
+        /// The prefix of the object names, with no empty segment and no leading or trailing `/`.
+        /// Empty for the whole bucket.
         prefix: String,
     },
 }
@@ -39,6 +39,24 @@ pub enum StoreLocationError {
         /// The value of the store variable.
         location: String,
     },
+    /// The bucket name holds a character other than `a-z`, `0-9`, `.`, `_`, and `-`.
+    #[error("[InvalidBucket] Location '{location}' names a bucket that GCS does not allow")]
+    InvalidBucket {
+        /// The value of the store variable.
+        location: String,
+    },
+    /// The prefix holds an empty segment, as in `a//b`.
+    #[error("[InvalidPrefix] Location '{location}' has an empty segment in its prefix")]
+    InvalidPrefix {
+        /// The value of the store variable.
+        location: String,
+    },
+    /// The value has a scheme other than `gs://`, or a near miss of it, such as `GS://` or `gs:/`.
+    #[error("[UnsupportedScheme] Location '{location}' has a scheme other than '{GCS_SCHEME}'")]
+    UnsupportedScheme {
+        /// The value of the store variable.
+        location: String,
+    },
 }
 
 impl FromStr for StoreLocation {
@@ -48,23 +66,60 @@ impl FromStr for StoreLocation {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreLocationError::MissingBucket`] if the value starts with `gs://` and no bucket
-    /// name follows.
+    /// Returns:
+    /// - [`StoreLocationError::MissingBucket`] if the value starts with `gs://` and no bucket name
+    ///   follows.
+    /// - [`StoreLocationError::InvalidBucket`] if the bucket name holds a character that GCS does
+    ///   not allow.
+    /// - [`StoreLocationError::InvalidPrefix`] if the prefix holds an empty segment.
+    /// - [`StoreLocationError::UnsupportedScheme`] if the value contains `://` or starts with `gs:`
+    ///   in any letter case, and does not start with `gs://`.
     fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let location = || value.to_owned();
         let Some(rest) = value.strip_prefix(GCS_SCHEME) else {
+            if has_scheme(value) {
+                return Err(StoreLocationError::UnsupportedScheme {
+                    location: location(),
+                });
+            }
             return Ok(Self::Filesystem(PathBuf::from(value)));
         };
         let (bucket, prefix) = rest.split_once('/').unwrap_or((rest, ""));
         if bucket.is_empty() {
             return Err(StoreLocationError::MissingBucket {
-                location: value.to_owned(),
+                location: location(),
+            });
+        }
+        if !bucket.bytes().all(is_bucket_byte) {
+            return Err(StoreLocationError::InvalidBucket {
+                location: location(),
+            });
+        }
+        let prefix = prefix.strip_suffix('/').unwrap_or(prefix);
+        if !prefix.is_empty() && prefix.split('/').any(str::is_empty) {
+            return Err(StoreLocationError::InvalidPrefix {
+                location: location(),
             });
         }
         Ok(Self::Gcs {
             bucket: bucket.to_owned(),
-            prefix: prefix.trim_matches('/').to_owned(),
+            prefix: prefix.to_owned(),
         })
     }
+}
+
+/// Returns whether `value` names a scheme: it contains `://`, or starts with `gs:` in any letter
+/// case.
+fn has_scheme(value: &str) -> bool {
+    value.contains("://")
+        || value
+            .get(..3)
+            .is_some_and(|start| start.eq_ignore_ascii_case("gs:"))
+}
+
+/// Returns whether GCS allows `byte` in a bucket name.
+const fn is_bucket_byte(byte: u8) -> bool {
+    matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'-')
 }
 
 #[cfg(test)]
@@ -195,6 +250,97 @@ mod tests {
         };
 
         let expected_result = "[MissingBucket] Location 'gs://' names no bucket after 'gs://'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+    #[test]
+    fn should_return_invalid_prefix_when_two_slashes_follow_the_bucket() {
+        let value = "gs://arkad-dev-datasets//a/b";
+
+        let expected_result = Err(StoreLocationError::InvalidPrefix {
+            location: "gs://arkad-dev-datasets//a/b".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_prefix_when_the_prefix_has_an_empty_segment() {
+        let value = "gs://arkad-dev-datasets/a//b";
+
+        let expected_result = Err(StoreLocationError::InvalidPrefix {
+            location: "gs://arkad-dev-datasets/a//b".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_bucket_when_the_bucket_has_an_upper_case_letter() {
+        let value = "gs://Arkad-Datasets/a";
+
+        let expected_result = Err(StoreLocationError::InvalidBucket {
+            location: "gs://Arkad-Datasets/a".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_unsupported_scheme_when_the_scheme_is_upper_case() {
+        let value = "GS://arkad-dev-datasets";
+
+        let expected_result = Err(StoreLocationError::UnsupportedScheme {
+            location: "GS://arkad-dev-datasets".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_unsupported_scheme_when_one_slash_follows_the_scheme() {
+        let value = "gs:/arkad-dev-datasets";
+
+        let expected_result = Err(StoreLocationError::UnsupportedScheme {
+            location: "gs:/arkad-dev-datasets".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_unsupported_scheme_when_the_scheme_is_another_backend() {
+        let value = "s3://arkad-dev-datasets";
+
+        let expected_result = Err(StoreLocationError::UnsupportedScheme {
+            location: "s3://arkad-dev-datasets".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_scheme_when_the_scheme_is_unsupported() {
+        let error = StoreLocationError::UnsupportedScheme {
+            location: "s3://b".to_owned(),
+        };
+
+        let expected_result =
+            "[UnsupportedScheme] Location 's3://b' has a scheme other than 'gs://'";
 
         let result = error.to_string();
 
