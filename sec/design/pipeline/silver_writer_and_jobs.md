@@ -609,6 +609,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   only if the lease exists, names the latest plan, and expires later than one task timeout plus 1
   minute from now. Otherwise it ends without a worker step
   ([ADR 0070, Amendment 3](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
+  The workflow `leased-job` runs these steps for each job kind
+  ([ADR 0085](../../../docs/adr/0085-one-workflow-runs-each-leased-job.md)). Its steps are in
+  [`deploy/README.md`](../../../deploy/README.md), "A Run of `leased-job`".
 - The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
   set 16 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task.
   `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
@@ -727,6 +730,10 @@ and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
 each unit is the mode of the plan, which the caller reads with `read_plan_run` and gives.
+
+Each read skips a filing of the daily index whose instance the store does not hold, so the unit
+holds the other filings of the day. If the store holds no daily index of the date, the unit fails
+with `MissingDailyIndex`, a `bad_unit`, and the next plan carries it over.
 
 The plan is JSON with a list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
@@ -941,8 +948,9 @@ Each ticket fits one PR under 400 reviewable lines (estimate). Proposed. The lis
 11. FEATURE: the series plan and `compare_series`, with the keys of a base after a failed base.
 12. FEATURE: the standardize series super-state per set of entity buckets, and the binary `series`.
 
-The workflows `silver-daily` and `silver-backfill` belong to the deployment, next to the extract
-jobs, and are not in this list.
+The workflows `silver-daily` and `silver-backfill` are not in this list. They live in
+`deploy/workflows/` ([ADR 0084](../../../docs/adr/0084-deployment-files-in-deploy.md)), and
+[`deploy/README.md`](../../../deploy/README.md) describes them.
 
 ## Open Points
 

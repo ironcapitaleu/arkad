@@ -3,7 +3,8 @@
 //! Stores the 10-Q `0001628280-26-068246` in a filesystem raw store in both sources: as a Notes
 //! file and as an instance with its daily index and `submissions` file. Then runs the plan step and
 //! each task of `transform-notes`, `transform-daily`, and `series`, as the binaries do, and reads
-//! silver back through `unit_manifests`.
+//! silver back through `unit_manifests`. After each task of a transform job, the tests read whether
+//! the control store holds the done object of its unit.
 //!
 //! The pipeline runs twice on the same raw store. The second run must change no current unit and
 //! no current value ("Replays" and "Series Deltas" in `sec/design/pipeline/silver_layer.md`).
@@ -47,11 +48,11 @@ use sec::datasets::{
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::implementations::states::extract::store_daily_index::daily_index_key;
 use sec::implementations::states::extract::store_notes_archive::notes_key;
-use sec::jobs::plan::LeaseTerms;
+use sec::jobs::plan::{LeaseTerms, is_unit_done};
 use sec::jobs::series::{SeriesTaskSpec, plan_series, run_series_job_task};
 use sec::jobs::transform::{
     FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, RawStoreListing, RejectionHook,
-    TaskSpec, UnitFailure, UnitWork, plan_transform, run_task,
+    TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, plan_transform, run_task,
 };
 use sec::shared::accession_number::AccessionNumber;
 use sec::shared::cik::Cik;
@@ -85,7 +86,7 @@ const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;
 /// The start time of every task. A constant start time gives the expected rows a known `loaded_at`.
 const LOADED_AT: Timestamp = Timestamp::UNIX_EPOCH;
 
-/// What silver holds after the first and after the second run.
+/// The snapshot after the first and after the second run.
 static SILVER: LazyLock<(Snapshot, Snapshot)> = LazyLock::new(|| {
     tokio::runtime::Runtime::new()
         .expect("Given a fresh test process, the creation of a runtime should always succeed")
@@ -99,7 +100,7 @@ struct BySource<R> {
     instance: Vec<R>,
 }
 
-/// What silver holds after one run.
+/// What silver holds after one run, and one line per task of its transform jobs.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     filings: BySource<FilingRow>,
@@ -112,6 +113,8 @@ struct Snapshot {
     units: Vec<UnitManifestRow>,
     /// The path of each Parquet file below the folders of the datasets.
     parts: Vec<String>,
+    /// One line per task of the transform jobs, as [`task_line`] gives it.
+    tasks: Vec<String>,
 }
 
 /// Stores the fixture filing, runs the pipeline twice, and returns what silver holds after each
@@ -127,10 +130,10 @@ async fn run_twice() -> (Snapshot, Snapshot) {
         control: WriteOnceFilesystemRepository::new(control.path()),
         leases: FilesystemLeaseRepository::new(control.path()),
     };
-    stores.run(1).await;
-    let first = snapshot(&stores.datasets, datasets.path()).await;
-    stores.run(2).await;
-    let second = snapshot(&stores.datasets, datasets.path()).await;
+    let tasks = stores.run(1).await;
+    let first = snapshot(&stores.datasets, datasets.path(), tasks).await;
+    let tasks = stores.run(2).await;
+    let second = snapshot(&stores.datasets, datasets.path(), tasks).await;
     (first, second)
 }
 
@@ -164,8 +167,8 @@ struct Stores<'r> {
 
 impl Stores<'_> {
     /// Runs `transform-notes`, `transform-daily`, and `series`. Each job of run `run` has its own
-    /// execution, as in production.
-    async fn run(&self, run: u128) {
+    /// execution, as in production. Returns one line per task of the transform jobs.
+    async fn run(&self, run: u128) -> Vec<String> {
         let notes_store = raw_reader::<RawNotesArchive>(self.raw);
         let notes = NotesUnitWork {
             raw_store: &notes_store,
@@ -176,7 +179,8 @@ impl Stores<'_> {
             workers: NonZeroUsize::MIN,
             on_rejected: RejectionHook(&ignore_rejected),
         };
-        self.transform("transform-notes", Listing::NotesFiles, None, &notes)
+        let mut tasks = self
+            .transform("transform-notes", Listing::NotesFiles, None, &notes)
             .await;
         let daily = FilingDayUnitWork {
             stores: FilingDayStores {
@@ -192,25 +196,30 @@ impl Stores<'_> {
             workers: NonZeroUsize::MIN,
             on_rejected: RejectionHook(&ignore_rejected),
         };
-        self.transform(
-            "transform-daily",
-            Listing::AllFilings,
-            Some(IngestionMode::Backfill),
-            &daily,
-        )
-        .await;
+        tasks.extend(
+            self.transform(
+                "transform-daily",
+                Listing::AllFilings,
+                Some(IngestionMode::Backfill),
+                &daily,
+            )
+            .await,
+        );
         self.series(execution(run, 3)).await;
+        tasks
     }
 
     /// Runs the plan step of the transform job `kind` with `ingestion_mode`, and each task of its
-    /// plan with `work`. Then deletes the lease, as the workflow does after the worker step.
+    /// plan with `work`. Then deletes the lease, as the workflow does after the worker step. Returns
+    /// one line per task.
     async fn transform<W>(
         &self,
         kind: &str,
         listing: Listing,
         ingestion_mode: Option<IngestionMode>,
         work: &W,
-    ) where
+    ) -> Vec<String>
+    where
         W: UnitWork,
         W::Error: UnitFailure + std::fmt::Debug,
     {
@@ -228,6 +237,7 @@ impl Stores<'_> {
         .await
         .expect("Given no held lease, the plan step should always succeed")
         .expect("Given a raw store with the fixture filing, the plan should hold a unit");
+        let mut tasks = Vec::new();
         for task_index in 0..written.plan.units.len() {
             let spec = TaskSpec {
                 kind: kind.clone(),
@@ -235,14 +245,20 @@ impl Stores<'_> {
                 task_index,
                 task_timeout: task_timeout(),
             };
-            run_task(&self.leases, &self.control, work, &spec)
+            let outcome = run_task(&self.leases, &self.control, work, &spec)
                 .await
                 .expect("Given a held lease and a stored filing, the task should always succeed");
+            let unit_key = &written.plan.units[task_index].unit_key;
+            let done = is_unit_done(&self.control, &kind, written.plan_id, unit_key)
+                .await
+                .expect("Given a readable control store, the read should always succeed");
+            tasks.push(task_line(&kind, &outcome, done));
         }
         self.leases
             .delete(&kind, written.generation)
             .await
             .expect("Given the generation of the held lease, the delete should always succeed");
+        tasks
     }
 
     /// Runs the plan step of the series job and each task of its plan. Then deletes the lease.
@@ -287,8 +303,12 @@ impl Stores<'_> {
     }
 }
 
-/// Reads what the datasets under `root` hold.
-async fn snapshot(datasets: &WriteOnceFilesystemRepository, root: &Path) -> Snapshot {
+/// Reads what the datasets under `root` hold, and keeps the lines of the transform tasks.
+async fn snapshot(
+    datasets: &WriteOnceFilesystemRepository,
+    root: &Path,
+    tasks: Vec<String>,
+) -> Snapshot {
     let mut units = Vec::new();
     let filings = by_source(datasets, &mut units).await;
     let as_is_facts = by_source(datasets, &mut units).await;
@@ -309,7 +329,26 @@ async fn snapshot(datasets: &WriteOnceFilesystemRepository, root: &Path) -> Snap
         series_findings,
         units,
         parts,
+        tasks,
     }
+}
+
+/// Returns the job kind, the unit key, how the task ended (`written`, `skipped`, or
+/// `already_recorded`), and whether the control store holds the done object of the unit. For
+/// example `transform-daily 2026-10-29 written done=true`.
+fn task_line(kind: &JobKind, outcome: &TaskOutcome, done: bool) -> String {
+    let (unit_key, end) = match outcome {
+        TaskOutcome::Finished {
+            unit_key,
+            outcome: UnitOutcome::Written { .. },
+        } => (unit_key, "written"),
+        TaskOutcome::Finished {
+            unit_key,
+            outcome: UnitOutcome::Skipped,
+        } => (unit_key, "skipped"),
+        TaskOutcome::AlreadyRecorded { unit_key } => (unit_key, "already_recorded"),
+    };
+    format!("{kind} {unit_key} {end} done={done}")
 }
 
 /// Returns the rows of the current units of the dataset of `R`, per source, and adds the units to
@@ -806,4 +845,33 @@ fn should_read_the_current_values_of_the_first_run_when_the_series_runs_again() 
     let result = (&second.standardized_facts, &second.series_findings);
 
     assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_store_the_done_object_of_each_written_unit_when_its_task_ends() {
+    let (first, _) = &*SILVER;
+
+    let expected_result = vec![
+        "transform-notes 2026q4 written done=true",
+        "transform-daily 2026-10-29 written done=true",
+    ];
+
+    let result = &first.tasks;
+
+    assert_eq!(result, &expected_result);
+}
+
+#[test]
+fn should_store_the_done_object_of_each_skipped_unit_when_the_transform_runs_again() {
+    let (_, second) = &*SILVER;
+
+    // The second run has a new plan, so each task runs its unit again, and rule 2 skips it.
+    let expected_result = vec![
+        "transform-notes 2026q4 skipped done=true",
+        "transform-daily 2026-10-29 skipped done=true",
+    ];
+
+    let result = &second.tasks;
+
+    assert_eq!(result, &expected_result);
 }

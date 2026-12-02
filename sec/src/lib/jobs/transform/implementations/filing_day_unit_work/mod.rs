@@ -208,6 +208,8 @@ mod tests {
     use crate::datasets::UnitWriteError;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
     use crate::implementations::filing_machine::RejectedFiling;
+    use crate::jobs::transform::FilingDayPipelineError;
+    use crate::shared::filing_day_reader::FilingDayReaderError;
     use crate::shared::filing_documents_ref::instance_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
@@ -413,6 +415,60 @@ mod tests {
             .next()
             .expect("Given a written unit, the dataset should hold one current unit")
             .inputs;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_unit_without_the_filing_when_the_store_holds_no_instance_of_it() {
+        let roots = roots().await;
+        let indexed_root = temp_dir();
+        store_day(indexed_root.path(), 2, INSTANCE_DOCUMENT.as_bytes()).await;
+        // The daily index names two filings. The instance store holds the instance of one.
+        let work = FilingDayUnitWork {
+            stores: FilingDayStores {
+                daily_indexes: day_stores(indexed_root.path()).daily_indexes,
+                ..day_stores(roots.raw.path())
+            },
+            datasets: &roots.datasets,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
+        };
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 613),
+                ("candidates".to_owned(), 88),
+                ("filings".to_owned(), 1),
+                ("findings".to_owned(), 0),
+            ]),
+        });
+
+        let result = work.write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_daily_index_when_the_store_holds_no_daily_index_of_the_day() {
+        let roots = empty_roots();
+        let unit = unit(&DAY.to_string());
+
+        let expected_result = Err(FilingDayUnitError::FailedPipeline(
+            FilingDayPipelineError::FailedDayRead(FilingDayReaderError::MissingDailyIndex {
+                key: "sec/daily-index/form.20261029.idx".to_owned(),
+            }),
+        ));
+
+        let result = work(&roots).write_unit(&unit).await;
 
         assert_eq!(result, expected_result);
     }

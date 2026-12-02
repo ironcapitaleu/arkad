@@ -244,4 +244,56 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    /// Returns the lease terms that `workflow` passes to `leased-job` for the job kind `kind`, as
+    /// three lines without indentation, or an empty text if the workflow passes none.
+    fn passed_terms(workflow: &str, kind: &str) -> String {
+        let unindented = workflow
+            .lines()
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n");
+        unindented
+            .split_once(&format!("kind: {kind}\n"))
+            .and_then(|(_, rest)| rest.split_once("parallel_tasks:"))
+            .map(|(_, rest)| {
+                let lines = rest.lines().take(3).collect::<Vec<_>>().join("\n");
+                format!("parallel_tasks:{lines}\n")
+            })
+            .unwrap_or_default()
+    }
+
+    /// Returns the lease terms of the series job as the lines a path workflow passes to
+    /// `leased-job`.
+    fn workflow_terms() -> String {
+        let terms = lease_terms();
+        format!(
+            "parallel_tasks: {}\ntask_timeout_seconds: {}\nattempts: {}\n",
+            terms.parallel_tasks,
+            terms.task_timeout.as_secs(),
+            terms.attempts_per_task,
+        )
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_series_job_for_silver_daily() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-daily.yaml");
+
+        let expected_result = workflow_terms();
+
+        let result = passed_terms(workflow, "series");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_the_lease_terms_of_the_series_job_for_silver_backfill() {
+        let workflow = include_str!("../../../../deploy/workflows/silver-backfill.yaml");
+
+        let expected_result = workflow_terms();
+
+        let result = passed_terms(workflow, "series");
+
+        assert_eq!(result, expected_result);
+    }
 }
