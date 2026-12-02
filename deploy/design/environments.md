@@ -87,7 +87,9 @@ deploy/
 ├── design/environments.md        this document
 ├── tofu/
 │   ├── bootstrap.sh              one run per project, by the owner
-│   ├── versions.tf, providers.tf the `gcs` backend with no bucket, filled by -backend-config
+│   ├── versions.tf, providers.tf the `gcs` backend with no bucket, filled by -backend-config, and
+│   │                             `required_version` at the first OpenTofu release that accepts
+│   │                             `lifecycle` in a `removed` block
 │   ├── variables.tf              the inputs below, with their validations
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
@@ -241,8 +243,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    `tflint`, and `tofu plan -lock=false -out=tfplan` for development as `planner`. The job fails
    on a delete of a resource that holds data, with the check of step 3, so such a change cannot
    merge.
-2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
-   `deployer`, with the new digests.
+2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
+   `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
+   So a change that reached `main` after the plan of its pull request cannot delete data.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
@@ -260,8 +263,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
    later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
-   rollback that deletes a bucket or a registry repository. To roll back past a tag that added a
-   bucket or a registry repository, or upgraded a provider, roll forward with a new tag instead. The cleanup policy of production
+   rollback that deletes a bucket or a registry repository. To roll back past a tag that added or
+   forgot a bucket or a registry repository, or that upgraded a provider, roll forward with a new
+   tag instead. The cleanup policy of production
    keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
    versions of each binary and deletes older versions after 30 days. These numbers are a start
    value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
