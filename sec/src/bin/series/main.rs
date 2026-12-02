@@ -6,6 +6,8 @@ mod settings;
 // compiles each shared file into this binary as a private module.
 #[path = "../shared/json_log.rs"]
 mod json_log;
+#[path = "../shared/lease_store.rs"]
+mod lease_store;
 #[path = "../shared/setting.rs"]
 mod setting;
 // This binary uses only `root_or_default`, so the raw writers would fire `dead_code`.
@@ -28,7 +30,6 @@ use sec::shared::series_task::SeriesTaskContext;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
 use storage::JobKind;
-use storage::implementations::repository::lease::FilesystemLeaseRepository;
 use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
 use uuid::Uuid;
 use xbrl::us_gaap::UsGaap;
@@ -39,6 +40,7 @@ use constants::{
     TASK_COUNT_ENV_VAR, TASK_INDEX_ENV_VAR, TASK_TIMEOUT,
 };
 use json_log::init_logger;
+use lease_store::{CONTROL_BUCKET_ENV_VAR, LeaseStore, bucket_of};
 use plan::{PlanFailure, plan_with_one_retry};
 use settings::{JobStep, Variables, WorkTask, lease_terms};
 use storage_root::root_or_default;
@@ -52,7 +54,9 @@ struct Roots {
 /// Runs the plan step or one task of the worker step of the series job, as `ARKAD_JOB_STEP` names
 /// it, and logs the result.
 ///
-/// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans and the leases.
+/// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans.
+/// `ARKAD_CONTROL_BUCKET` names the bucket of the leases. If it is unset or empty, the leases are
+/// files under `ARKAD_CONTROL_ROOT`.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -84,23 +88,27 @@ async fn main() -> ExitCode {
             );
         }
     }
+    let bucket = bucket_of(env::var(CONTROL_BUCKET_ENV_VAR).ok());
+    let leases = match LeaseStore::new(bucket, &roots.control) {
+        Ok(leases) => leases,
+        Err(error) => return failed("series_startup_failed", &error, &json!({})),
+    };
     match step {
-        JobStep::Plan { asks_for_base } => plan(&roots, asks_for_base).await,
+        JobStep::Plan { asks_for_base } => plan(&roots, &leases, asks_for_base).await,
         // Each task names its own execution, so a task never writes into the folder of another.
-        JobStep::Work(task) => work(&roots, &task, Uuid::new_v4()).await,
+        JobStep::Work(task) => work(&roots, &leases, &task, Uuid::new_v4()).await,
     }
 }
 
 /// Runs the plan step, and logs the plan with the generation of its lease.
-async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
+async fn plan(roots: &Roots, leases: &LeaseStore, asks_for_base: bool) -> ExitCode {
     let control = WriteOnceFilesystemRepository::new(&roots.control);
     let data = WriteOnceFilesystemRepository::new(&roots.datasets);
-    let leases = FilesystemLeaseRepository::new(&roots.control);
     let context = json!({ "job_kind": SERIES_JOB_KIND, "asks_for_base": asks_for_base });
     match plan_with_one_retry(
         &control,
         &data,
-        &leases,
+        leases,
         &series(),
         lease_terms(),
         asks_for_base,
@@ -132,8 +140,7 @@ async fn plan(roots: &Roots, asks_for_base: bool) -> ExitCode {
 }
 
 /// Runs one task of the worker step, and logs its unit key and row counts.
-async fn work(roots: &Roots, task: &WorkTask, execution_id: Uuid) -> ExitCode {
-    let leases = FilesystemLeaseRepository::new(&roots.control);
+async fn work(roots: &Roots, leases: &LeaseStore, task: &WorkTask, execution_id: Uuid) -> ExitCode {
     let control = WriteOnceFilesystemRepository::new(&roots.control);
     let spec = SeriesTaskSpec {
         kind: series(),
@@ -160,7 +167,7 @@ async fn work(roots: &Roots, task: &WorkTask, execution_id: Uuid) -> ExitCode {
         "attempt": task.attempt,
         "execution_id": execution_id.to_string(),
     });
-    match run_series_job_task(&leases, &control, &spec, context).await {
+    match run_series_job_task(leases, &control, &spec, context).await {
         Ok(written) => {
             log_context["unit_key"] = json!(written.unit_key);
             log_context["entities"] = json!(written.task.entities().len());

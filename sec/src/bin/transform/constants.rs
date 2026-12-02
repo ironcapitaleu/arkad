@@ -47,7 +47,8 @@ pub const DATASET_ROOT_ENV_VAR: &str = "ARKAD_DATASET_ROOT";
 /// The root directory of the datasets when `ARKAD_DATASET_ROOT` is unset or empty.
 pub const DEFAULT_DATASET_ROOT: &str = "datasets";
 
-/// The environment variable that names the root directory of the plans and the leases.
+/// The environment variable that names the root directory of the plans, and of the leases if
+/// `ARKAD_CONTROL_BUCKET` is unset or empty.
 pub const CONTROL_ROOT_ENV_VAR: &str = "ARKAD_CONTROL_ROOT";
 
 /// The root directory of the plans and the leases when `ARKAD_CONTROL_ROOT` is unset or empty.
