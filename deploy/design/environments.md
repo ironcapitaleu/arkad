@@ -238,8 +238,8 @@ hard links, so the write-once stores of the datasets and the control store fail 
 silver path runs in GCP only once the binaries take `gs://` for the datasets and the control store.
 
 Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
-([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). The binaries
-share two GCS settings. The access token comes from the metadata server when `CLOUD_RUN_JOB` is
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). `sec/src/bin/shared/gcs_access.rs`
+defines two GCS settings for the binaries. The access token comes from the metadata server when `CLOUD_RUN_JOB` is
 set, and from the active `gcloud` login otherwise. `ARKAD_GCS_STORAGE_URL` sets the base URL of the
 GCS JSON API, such as `http://localhost:4443` for an emulator, and defaults to
 `https://storage.googleapis.com`. No binary builds a client from these settings. The lease client
