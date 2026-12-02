@@ -22,7 +22,9 @@ readonly APIS=(
 )
 
 # A lifecycle rule that deletes every version under `plans/` 7 days after it is created.
-readonly LIFECYCLE='{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 7, "matchesPrefix": ["plans/"]}}]}'
+# The keys are in sorted order, as `gcloud` prints them, so check_bucket can compare the text.
+readonly PLANS_RULE='{"action":{"type":"Delete"},"condition":{"age":7,"matchesPrefix":["plans/"]}}'
+readonly LIFECYCLE="{\"rule\":[${PLANS_RULE}]}"
 
 main() {
   if [[ $# -ne 2 ]]; then
@@ -80,7 +82,7 @@ check_bucket() {
   local expected_location
   settings="$(gcloud storage buckets describe "${bucket}" \
     --format='csv[no-heading](versioning_enabled,uniform_bucket_level_access,public_access_prevention,location)')"
-  lifecycle="$(gcloud storage buckets describe "${bucket}" --format='json(lifecycle_config)')"
+  lifecycle="$(gcloud storage buckets describe "${bucket}" --format='json(lifecycle_config)' | tr -d ' \n\t')"
   expected_location="$(printf '%s' "${region}" | tr '[:lower:]' '[:upper:]')"
   echo "Versioning, uniform access, public access prevention, location: ${settings}"
 
@@ -96,7 +98,7 @@ check_bucket() {
     echo "The bucket ${bucket} is not in ${region}. GCS cannot move a bucket. Move the state by hand." >&2
     exit 1
   fi
-  if ! grep -q '"plans/"' <<<"${lifecycle}" || ! grep -Eq '"age": *7([^0-9]|$)' <<<"${lifecycle}"; then
+  if [[ "${lifecycle}" != *"${PLANS_RULE}"* ]]; then
     echo "The bucket ${bucket} lacks the lifecycle rule for plans/. Write this rule to a file:" >&2
     echo "${LIFECYCLE}" >&2
     echo "Then run: gcloud storage buckets update ${bucket} --lifecycle-file=<file>" >&2
