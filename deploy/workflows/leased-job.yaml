@@ -36,6 +36,14 @@ main:
           - plans_prefix: ${"plans/" + kind + "/"}
           - plan_step_timeout_seconds: 600
           - clock_skew_seconds: 60
+    - check_tasks_from:
+        switch:
+          - condition: ${not(tasks_from in ["units", "run_tasks"])}
+            steps:
+              - raise_unknown_tasks_from:
+                  raise:
+                    event: unknown_task_count_source
+                    message: ${"The task count source " + json.encode_to_string(tasks_from) + " is neither units nor run_tasks"}
     - check_work_job:
         call: check_job_terms
         args:
@@ -364,7 +372,7 @@ task_count:
     - raise_unknown_source:
         raise:
           event: unknown_task_count_source
-          message: ${"The task count source " + tasks_from + " is neither units nor run_tasks"}
+          message: ${"The task count source " + json.encode_to_string(tasks_from) + " is neither units nor run_tasks"}
     - read_whole_plan:
         call: googleapis.storage.v1.objects.get
         args:

@@ -23,7 +23,8 @@ The path workflow then fails after the series step. If both fail, the error
 
 ### A Run of `leased-job`
 
-1. It reads the Cloud Run job `<kind>-work`. If its parallel tasks, its attempts, or the memory of
+1. It fails if `tasks_from` is neither `units` nor `run_tasks`. It reads the Cloud Run job
+   `<kind>-work`. If its parallel tasks, its attempts, or the memory of
    its container differ from the terms in the table below, the workflow fails. The plan step
    computes the expiry of the lease from the parallel tasks, the task timeout, and the attempts.
 2. It runs one task of `<kind>-plan`, with `ARKAD_JOB_STEP=plan`, the variables of both steps, and
