@@ -51,8 +51,9 @@ pub enum LeaseStore {
 }
 
 impl LeaseStore {
-    /// Creates the [`GcsLeaseRepository`] of the bucket if `bucket` names one, and the
-    /// [`FilesystemLeaseRepository`] of the control root otherwise.
+    /// Creates the [`GcsLeaseRepository`] of the bucket if `bucket` names one. Without a bucket,
+    /// creates the [`FilesystemLeaseRepository`] of the control root for a local run, and fails on
+    /// Cloud Run.
     ///
     /// The GCS client takes its access token from the metadata server of Cloud Run.
     ///

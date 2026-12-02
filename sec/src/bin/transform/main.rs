@@ -86,8 +86,8 @@ enum Step {
 ///
 /// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
 /// `ARKAD_CONTROL_ROOT` the plans. `ARKAD_CONTROL_BUCKET` names the bucket of the leases. If it is
-/// unset or empty, the leases are files under `ARKAD_CONTROL_ROOT`, and a run on Cloud Run fails at
-/// startup.
+/// unset or empty, a local run keeps the leases as files under `ARKAD_CONTROL_ROOT`, and a run on
+/// Cloud Run fails at startup.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
