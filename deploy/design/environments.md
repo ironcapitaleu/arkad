@@ -246,9 +246,10 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
    So a change that reached `main` after the plan of its pull request cannot delete data. Before
-   it plans, the deploy job compares its commit with the head of `main`. If `main` has moved on,
-   the job ends with success and applies nothing, because the deploy of the newer merge applies
-   both changes.
+   it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
+   the head of `main` is a newer commit, the job logs "skipped, `main` is at `<sha>`", ends with
+   success, and applies nothing. The deploy of the newer merge applies both changes, or the next
+   merge that passes does.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
@@ -278,8 +279,8 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 Each deploy workflow builds and pushes its images outside any group. Then one job calls the
 reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job. That calling job
 sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
-`cancel-in-progress: false`. So the plan and the apply of one run hold one slot, one deploy of an
-environment runs at a time, and every merge still leaves `<binary>:<sha>` in development.
+`cancel-in-progress: false`. So the plan and the apply of one run hold one slot, and one deploy of an
+environment runs at a time. Every merge still leaves `<binary>:<sha>` in development.
 
 ## Open Points
 
