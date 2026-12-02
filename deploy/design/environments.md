@@ -245,7 +245,10 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    merge.
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
-   So a change that reached `main` after the plan of its pull request cannot delete data.
+   So a change that reached `main` after the plan of its pull request cannot delete data. Before
+   it plans, the deploy job compares its commit with the head of `main`. If `main` has moved on,
+   the job ends with success and applies nothing, because the deploy of the newer merge applies
+   both changes.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
@@ -272,10 +275,11 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    whose image is gone fails at the copy. If a tag run waits for an approval, reject it first, so
    the rollback can start.
 
-Each deploy workflow builds and pushes its images outside any group. Its plan and apply jobs set
-`concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
-`cancel-in-progress: false`. So one deploy of an environment runs at a time, GitHub keeps only the
-newest waiting deploy, and every merge still leaves `<binary>:<sha>` in development.
+Each deploy workflow builds and pushes its images outside any group. Then one job calls the
+reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job. That calling job
+sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
+`cancel-in-progress: false`. So the plan and the apply of one run hold one slot, one deploy of an
+environment runs at a time, and every merge still leaves `<binary>:<sha>` in development.
 
 ## Open Points
 
