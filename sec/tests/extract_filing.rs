@@ -1,11 +1,15 @@
 //! # `ExtractFilingSuperState` Integration Tests
 //!
 //! Runs the filing machine against the live SEC archive for real filings, and checks the files it
-//! stores and the reference it returns.
+//! stores and the reference it returns. Runs it against a fake SEC client for a filing that does
+//! not exist, and checks the state and the error it ends with.
 //!
 //! ## External Dependencies
 //!
-//! - `www.sec.gov`: the folder index, the XBRL instance, and the label file of each filing below
+//! - `www.sec.gov`: the folder index, the XBRL instance, and the label file of each filing below.
+//!   The tests of a missing folder use a fake SEC client. The live test of a missing folder is
+//!   `#[ignore]`. Run it with
+//!   `cargo test -p sec --test extract_filing -- --ignored`.
 
 use std::path::Path;
 
@@ -27,20 +31,22 @@ use sec::shared::filing_ref::FilingRef;
 use sec::shared::form::{Form, ParsedForm};
 use sec::shared::http_client::implementations::reqwest_client::ReqwestClient;
 use sec::shared::http_client::implementations::sec_client::SecClient;
+use sec::shared::http_client::{Executes, SecClient as SecClientTrait};
 use sec::shared::raw_document::RawDocument;
 use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
-use sec::shared::request::implementations::sec_request::FilingIndex;
+use sec::shared::request::implementations::sec_request::{FilingDocumentSet, FilingIndex};
 use sec::shared::user_agent::UserAgent;
+use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
 
 type FilingIndexRepository = FilesystemRepository<Write, RawDocument<RawFilingIndex>>;
 type InstanceRepository = FilesystemRepository<Write, RawDocument<RawXbrlInstance>>;
 type LabelsRepository = FilesystemRepository<Write, RawDocument<RawXbrlLabels>>;
-type FilingSuperState = ExtractFilingSuperState<
+type FilingSuperState<C = SecClient> = ExtractFilingSuperState<
     PrepareSecRequest<FilingIndex>,
     FilingIndexRepository,
     InstanceRepository,
     LabelsRepository,
-    SecClient,
+    C,
 >;
 
 /// The folder of the inline XBRL 10-Q of Alico (CIK 3545) for the quarter to 2026-06-30.
@@ -83,11 +89,19 @@ fn temporary_root() -> TempDir {
     )
 }
 
-/// Builds the machine for `filing`, with both repositories under `root`.
+/// Builds the machine for `filing` with a live SEC client, with the repositories under `root`.
 fn super_state(filing: FilingRef, root: &Path) -> FilingSuperState {
+    super_state_with_client(filing, root, sec_client())
+}
+
+/// Builds the machine for `filing` with `sec_client`, with the repositories under `root`.
+fn super_state_with_client<C>(filing: FilingRef, root: &Path, sec_client: C) -> FilingSuperState<C>
+where
+    C: SecClientTrait + Executes<FilingIndex> + Executes<FilingDocumentSet>,
+{
     ExtractFilingSuperState::builder()
         .filing_ref(filing)
-        .sec_client(sec_client())
+        .sec_client(sec_client)
         .execution_id(Uuid::new_v4())
         .ingestion_mode(IngestionMode::Incremental)
         .filing_index_repository(
@@ -214,26 +228,79 @@ async fn should_store_the_label_file_when_the_filing_has_no_inline_xbrl() {
     assert_eq!(result, expected_result);
 }
 
+/// The URL of the folder index of [`missing_filing`].
+const MISSING_FOLDER_INDEX_URL: &str =
+    "https://www.sec.gov/Archives/edgar/data/3545/000000354599999999/index.json";
+
+/// A filing of Alico (CIK 3545) whose folder does not exist on the SEC.
+fn missing_filing() -> FilingRef {
+    filing_ref("3545", "0000003545-99-999999", Form::TenQ, (2026, 8, 10))
+}
+
+/// Returns a fake SEC client that answers the folder index of [`missing_filing`] with `status`.
+fn missing_folder_client(status: u16) -> RoutingSecClient {
+    RoutingSecClient::new().route(MISSING_FOLDER_INDEX_URL, status, "text/html", b"")
+}
+
+/// Runs the machine for [`missing_filing`] with `sec_client`, and returns the name of the state it
+/// ends in and the text of the error.
+async fn missing_folder_failure<C>(sec_client: C) -> Option<(String, String)>
+where
+    C: SecClientTrait + Executes<FilingIndex> + Executes<FilingDocumentSet> + 'static,
+{
+    let root = temporary_root();
+    super_state_with_client(missing_filing(), root.path(), sec_client)
+        .run_to_documents(|_| {})
+        .await
+        .err()
+        .map(|error| (error.state_name, error.source.to_string()))
+}
+
+#[tokio::test]
+async fn should_end_with_a_404_of_the_folder_index_request_when_the_sec_answers_404() {
+    let sec_client = missing_folder_client(404);
+
+    let expected_result = Some((
+        "Execute SEC Request".to_string(),
+        "[FailedRequestExecution] Failed to execute the SEC request, Caused by: [InvalidSecResponse] Invalid SEC Response, Reason: 'Status code '404' is not accepted'".to_string(),
+    ));
+
+    let result = missing_folder_failure(sec_client).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_end_with_a_503_of_the_folder_index_request_when_the_sec_answers_503() {
+    let sec_client = missing_folder_client(503);
+
+    let expected_result = Some((
+        "Execute SEC Request".to_string(),
+        "[FailedRequestExecution] Failed to execute the SEC request, Caused by: [InvalidSecResponse] Invalid SEC Response, Reason: 'Status code '503' is not accepted'".to_string(),
+    ));
+
+    let result = missing_folder_failure(sec_client).await;
+
+    assert_eq!(result, expected_result);
+}
+
 /// The status codes the SEC answers for a filing folder that does not exist. Observed on
 /// 2026-11-01: the same URL answered 404, then 503, then 404 again.
 const MISSING_FOLDER_STATUS_CODES: [&str; 2] = ["Status code '404'", "Status code '503'"];
 
 #[tokio::test]
-async fn should_end_with_a_missing_folder_status_of_the_folder_index_request_when_the_filing_does_not_exist()
+#[ignore = "Hits the live SEC archive, whose answer for a missing folder varies between 404 and 503"]
+async fn should_end_with_a_missing_folder_status_of_the_folder_index_request_when_the_live_filing_does_not_exist()
  {
-    let root = temporary_root();
-    let filing = filing_ref("3545", "0000003545-99-999999", Form::TenQ, (2026, 8, 10));
+    let sec_client = sec_client();
 
     let expected_result = Some(("Execute SEC Request".to_string(), true));
 
-    let result = super_state(filing, root.path())
-        .run_to_documents(|_| {})
+    let result = missing_folder_failure(sec_client)
         .await
-        .err()
-        .map(|error| {
-            let error_text = error.source.to_string();
+        .map(|(state_name, error_text)| {
             (
-                error.state_name,
+                state_name,
                 error_text.contains("[InvalidSecResponse] Invalid SEC Response")
                     && MISSING_FOLDER_STATUS_CODES
                         .iter()
