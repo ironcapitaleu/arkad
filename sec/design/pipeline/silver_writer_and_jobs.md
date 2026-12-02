@@ -576,7 +576,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
 - The Notes listing hands out every stored Notes file, so `ARKAD_UNITS`, `ARKAD_FROM`, and
-  `ARKAD_TO` change no plan of `transform-notes`.
+  `ARKAD_TO` change no plan of `transform-notes`. The plan step of `transform-notes` still parses
+  them, so a value that fails the plan step of `transform-daily` fails it too.
 - The plan step of `transform-daily` lists one of three sets of filings:
 
   | Variables | Lists | Ingestion mode | Range in the plan |

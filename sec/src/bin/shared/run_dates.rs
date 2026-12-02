@@ -1,7 +1,8 @@
 //! # Run Dates
 //!
-//! Provides [`run_dates`], which turns the values of [`FROM_ENV_VAR`] and [`TO_ENV_VAR`] into the
-//! dates of one run, and the names of the two variables.
+//! Provides [`run_range`] and [`run_dates`], which turn the values of [`FROM_ENV_VAR`] and
+//! [`TO_ENV_VAR`] into the first and the last date of one run, or into each date of it, and the
+//! names of the two variables.
 //!
 //! Every date is a day in New York (`America/New_York`). The SEC's days are Eastern. It publishes
 //! the daily index of a day in the evening of that day or later, so the index of today can be
@@ -89,6 +90,24 @@ pub fn run_dates(
     to: Option<OsString>,
     now: Timestamp,
 ) -> Result<Vec<Date>, InvalidRunDates> {
+    let (from, to) = run_range(from, to, now)?;
+    Ok(from
+        .series(1.day())
+        .take_while(|date| *date <= to)
+        .collect())
+}
+
+/// Returns the first and the last date of the run, for the values of [`FROM_ENV_VAR`] and
+/// [`TO_ENV_VAR`] at the time `now`. The values take the forms that [`run_dates`] names.
+///
+/// # Errors
+///
+/// Returns the [`InvalidRunDates`] that [`run_dates`] names.
+pub fn run_range(
+    from: Option<OsString>,
+    to: Option<OsString>,
+    now: Timestamp,
+) -> Result<(Date, Date), InvalidRunDates> {
     let today = today_in_new_york(now);
     let previous_day = previous_day_in_new_york(now);
 
@@ -105,10 +124,7 @@ pub fn run_dates(
     if from > to {
         return Err(InvalidRunDates::InvalidDateOrder { from, to });
     }
-    Ok(from
-        .series(1.day())
-        .take_while(|date| *date <= to)
-        .collect())
+    Ok((from, to))
 }
 
 /// Returns the value as a string, or `None` if it is unset or empty.
@@ -600,6 +616,19 @@ mod tests {
         });
 
         let result = run_dates(from, to, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_first_and_the_last_date_when_from_and_to_are_set() {
+        let from = Some(OsString::from("2026-10-01"));
+        let to = Some(OsString::from("yesterday"));
+        let now = noon_utc();
+
+        let expected_result = Ok((date("2026-10-01"), date("2026-10-31")));
+
+        let result = run_range(from, to, now);
 
         assert_eq!(result, expected_result);
     }

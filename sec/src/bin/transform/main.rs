@@ -8,6 +8,8 @@ mod task_events;
 mod json_log;
 #[path = "../shared/new_york_clock.rs"]
 mod new_york_clock;
+// This binary uses only `run_range`, so `run_dates` would fire `dead_code`.
+#[allow(dead_code)]
 #[path = "../shared/run_dates.rs"]
 mod run_dates;
 // This binary uses only `root_or_default` and the variable of the raw store, so the raw writers
@@ -211,14 +213,13 @@ async fn plan(roots: &Roots, job: TransformJob, units: PlanUnits, now: Timestamp
         "filed_date_range": filed_date_range,
     });
     let terms = job.lease_terms();
-    let mode = ingestion_mode;
     match plan_transform(
         &source,
         &leases,
         &store,
         &kind,
         terms,
-        mode,
+        ingestion_mode,
         filed_date_range,
     )
     .await

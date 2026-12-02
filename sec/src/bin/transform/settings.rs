@@ -16,7 +16,7 @@ use crate::constants::{
     NOTES_JOB_KIND, NOTES_PARALLEL_TASKS, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNITS_ENV_VAR,
 };
-use crate::run_dates::{FROM_ENV_VAR, InvalidRunDates, run_dates};
+use crate::run_dates::{FROM_ENV_VAR, InvalidRunDates, TO_ENV_VAR, run_range};
 
 /// The job of a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,7 +202,7 @@ impl JobStep {
 /// `ARKAD_FROM`, and `ARKAD_TO`.
 ///
 /// `ARKAD_UNITS=all` lists every stored document. `ARKAD_FROM`, and optionally `ARKAD_TO`, list a
-/// range in the form of `daily_filings`: a date, `yesterday`, or `yesterday-N`. An unset `ARKAD_TO`
+/// range. Each of the two takes the form of `daily_filings`: a date, `yesterday`, or `yesterday-N`. An unset `ARKAD_TO`
 /// means yesterday. If none is set, the step lists the window. An empty value counts as unset.
 ///
 /// # Errors
@@ -222,18 +222,20 @@ pub fn plan_units(variables: &Variables, now: Timestamp) -> Result<PlanUnits, Se
     match (from, to) {
         (None, None) if all_units => Ok(PlanUnits::All),
         (None, None) => Ok(PlanUnits::Window),
-        _ if all_units => Err(SettingError::ConflictingSettings {
+        (from, _) if all_units => Err(SettingError::ConflictingSettings {
             variable: UNITS_ENV_VAR,
-            other: FROM_ENV_VAR,
+            other: if from.is_some() {
+                FROM_ENV_VAR
+            } else {
+                TO_ENV_VAR
+            },
         }),
         (from, to) => {
-            let days = run_dates(from, to, now).map_err(SettingError::InvalidRange)?;
-            let (Some(first_day), Some(last_day)) = (days.first(), days.last()) else {
-                unreachable!("Given a first date not after the last date, a range holds a date");
-            };
+            let (first_day, last_day) =
+                run_range(from, to, now).map_err(SettingError::InvalidRange)?;
             Ok(PlanUnits::Range(FiledDateRange {
-                first_day: *first_day,
-                last_day: *last_day,
+                first_day,
+                last_day,
             }))
         }
     }
@@ -527,6 +529,31 @@ mod tests {
         });
 
         let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_to_when_the_units_are_all_and_only_to_is_set() {
+        let variables = range_variables(Some("all"), None, Some("yesterday"));
+
+        let expected_result = Err(SettingError::ConflictingSettings {
+            variable: "ARKAD_UNITS",
+            other: "ARKAD_TO",
+        });
+
+        let result = plan_units(&variables, now());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_inner_error_unchanged_for_an_invalid_range() {
+        let error = SettingError::InvalidRange(InvalidRunDates::MissingStartDate);
+
+        let expected_result = "[MissingStartDate] ARKAD_FROM is unset or empty, set ARKAD_FROM and optionally ARKAD_TO to a date (YYYY-MM-DD), 'yesterday' or 'yesterday-N'";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }
