@@ -4,6 +4,20 @@ This folder holds the files that deploy the jobs of the data pipeline to Google 
 ([ADR 0084](../docs/adr/0084-deployment-files-in-deploy.md)). No file holds a project ID, a
 secret, or a key. The deploy commands pass each value as a variable.
 
+[`design/environments.md`](design/environments.md) describes the environments `dev` and `prod`,
+their identities, and the path from a merge to a running job.
+
+## Agent Sessions
+
+An agent session in the cloud environment `arkad` reaches the dev project through the network
+secret "GCP access token" ([ADR 0089](../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)).
+The environment sets `CLOUDSDK_CORE_PROJECT` to the dev project and `CLOUDSDK_AUTH_ACCESS_TOKEN`
+to a placeholder that the proxy replaces. So `gcloud` works with no login step:
+
+```bash
+gcloud storage buckets list
+```
+
 ## Workflows
 
 `workflows/` holds one Cloud Workflows workflow per file. The file name is the name of the
