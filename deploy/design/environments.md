@@ -247,8 +247,8 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
    So a change that reached `main` after the plan of its pull request cannot delete data. Before
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
-   the head of `main` is a newer commit, the job logs "skipped, `main` is at `<sha>`", ends with
-   success, and applies nothing. The deploy of the newer merge applies both changes, or the next
+   the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
+   with success, and sets an output that skips the apply job. The deploy of the newer merge applies both changes, or the next
    merge that passes does.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
