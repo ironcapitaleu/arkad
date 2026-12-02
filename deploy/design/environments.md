@@ -148,7 +148,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in production, `tofu apply` in development, and the image push | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
@@ -263,13 +263,17 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
 4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
    later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
-   rollback that deletes a bucket or a registry repository. To roll back past a tag that added or
-   forgot a bucket or a registry repository, or that upgraded a provider, roll forward with a new
-   tag instead. The cleanup policy of production
+   rollback that deletes a bucket or a registry repository. Some tags block a rollback: a tag that
+   added or forgot a bucket or a registry repository, and a tag that upgraded a provider. To roll
+   back past such a tag, roll forward with a new tag. The cleanup policy of production
    keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
    versions of each binary and deletes older versions after 30 days. These numbers are a start
    value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
    whose image is gone fails at the copy.
+
+Each deploy workflow sets `concurrency` to one group per environment, `deploy-development` or
+`deploy-production`, with `cancel-in-progress: false`. So one deploy of an environment runs at a
+time, and GitHub keeps only the newest waiting run.
 
 ## Open Points
 
