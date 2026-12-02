@@ -1,0 +1,49 @@
+# Runs the silver steps of the daily path after `daily_filings`: the transform of the filed dates.
+#
+# Argument, optional, as a map:
+#   units: `all` to transform every stored filing. Unset transforms the filing window that ends
+#          yesterday in New York.
+main:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - env:
+              - name: ARKAD_JOB_KIND
+                value: transform-daily
+    - default_input:
+        switch:
+          - condition: ${input == null}
+            steps:
+              - empty_input:
+                  assign:
+                    - input: {}
+    - read_units:
+        switch:
+          - condition: ${map.get(input, "units") != null}
+            steps:
+              - add_units:
+                  assign:
+                    - env: '${list.concat(env, [{"name": "ARKAD_UNITS", "value": input.units}])}'
+    - transform:
+        call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
+        args:
+          workflow_id: leased-job
+          location: ${location}
+          project_id: ${project}
+          connector_params:
+            timeout: 31536000
+          argument:
+            kind: transform-daily
+            env: ${env}
+            terms:
+              parallel_tasks: 4
+              task_timeout_seconds: 3600
+              attempts: 2
+              memory: 1Gi
+        result: transform
+    - done:
+        return:
+          transform: ${transform}
