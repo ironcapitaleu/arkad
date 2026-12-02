@@ -6,7 +6,7 @@
 #           `<kind>-plan`, and the worker step runs `<kind>-work`.
 #   env:    a list of `{name, value}`, the variables of both steps, such as `ARKAD_JOB_KIND`.
 #   plan_env: optional, a list of `{name, value}`, the variables of the plan step only, such as
-#           `ARKAD_SERIES_MODE`.
+#           `ARKAD_UNITS` or `ARKAD_SERIES_MODE`.
 #   tasks_from: how the plan names its task count. `units`: one task per entry of `units`.
 #           `run_tasks`: the number in the key `run_tasks`.
 #   terms:  the lease terms of the job kind: `parallel_tasks`, `task_timeout_seconds`, `attempts`,
