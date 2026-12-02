@@ -55,9 +55,9 @@ Compared on 2026-12-02.
 
 - A leak of the key gives the roles of `arkad-dev-agent` in dev until someone deletes the key.
   `gcloud iam service-accounts keys list` shows it, and deleting it stops all sessions at once.
-- Until the module of dev creates the three buckets, the account keeps `roles/storage.admin` on the
-  project, which the owner granted on 2026-12-02. The first apply grants the bucket roles, and the
-  owner then removes the project role with `gcloud projects remove-iam-policy-binding`.
+- The owner granted `roles/storage.admin` on the project on 2026-12-02. The owner removes it with
+  `gcloud projects remove-iam-policy-binding` before the bootstrap creates the state bucket. Until
+  the first apply grants the bucket roles, agent sessions have no access to dev.
 - Prod has no such key. Agent sessions change prod only through pull requests and CI.
 - The key does not expire by itself. A rotation by hand bounds its life instead (see "Open
   Questions").

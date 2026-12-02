@@ -53,11 +53,14 @@ Compared on 2026-12-02.
 | **A (chosen): one root, every value from the GitHub environment** | None | Only through the values of the GitHub environments | Yes |
 | B: one module, one root folder per environment (`envs/dev/`, `envs/prod/`) | A backend, a module call, and values per folder | Each folder can change on its own | No |
 | C: OpenTofu workspaces | None | As A | No. Workspaces share one backend, and the state of both environments sits in one bucket |
+| D: one root, with a committed `development.tfvars` and `production.tfvars` | One file of values per environment | Each file can change on its own, in a review of code | No |
 
 - A leaves no file where one environment can change alone, and the team already runs it in
   `ironcapitaleu/infra`.
 - B needs each change made twice, and a review can miss the second folder.
 - C puts the state of production next to the state of development, which ADR 0086 rules out.
+- D keeps one root, but puts the values of each environment in the repository. A value for
+  production then needs a pull request, and the files can drift like the folders of B.
 
 ## Consequences
 

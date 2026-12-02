@@ -53,8 +53,8 @@ the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
 
 ## Parity
 
-Both environments run the same code, and every value comes from the environment, as a
-twelve-factor app takes its config. A new environment needs a GCP project and a GitHub environment
+Both environments run the same code, and every value comes from the GitHub environment, as a
+twelve-factor app takes its config from its environment. A new environment needs a GCP project and a GitHub environment
 with its values, and no change to the code
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
 
@@ -68,7 +68,8 @@ with its values, and no change to the code
   `TF_VAR_*`.
 - **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
   environment name. The name only enters resource names. A value that differs between
-  environments is a variable with no default.
+  environments is a variable with no default. A resource that exists in one environment only
+  depends on a variable that is empty in the other, such as `agent_members`.
 - **The same holds in the modules and in the GitHub workflows.** A module takes each value as an
   input. A workflow of `.github/workflows/` reads each value from `vars.*` or `secrets.*` of its
   GitHub environment, and holds no project ID, bucket, or account. The Cloud Workflows of
@@ -104,6 +105,10 @@ The root configuration takes these variables:
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
 | `daily_schedule` | `0 6 * * *` | The cron of the daily run |
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
+| `planner_principal_set` | `principalSet://…/attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
+| `deployer_principal_set` | `principalSet://…/attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets |
+| `image_source_repository` | `europe-west6-docker.pkg.dev/<project>/arkad`, or empty | A repository of another project that `deployer` reads to copy the digests |
 
 None of these variables has a default, so a value missing from the GitHub environment fails the
 plan with the name of the variable. The values of `job_sizes` start as `deploy/README.md`, "Job
@@ -117,12 +122,16 @@ during an apply.
 
 The backend must exist before the first `tofu init`. So `bootstrap.sh` creates it:
 
-1. The owner logs in with `gcloud auth login`.
+1. The owner logs in with `gcloud auth login`, and removes every role on the project from an
+   identity that must not reach the state, such as a project-wide storage role of an agent account.
 2. `deploy/tofu/bootstrap.sh <project_id>` enables the APIs the configuration needs and creates the
    state bucket. It changes nothing that exists.
-3. The owner runs the first `tofu init -backend-config=bucket=<project_id>-tofu-state` and
-   `tofu apply` with `TF_VAR_environment` set. It creates the identities below.
-4. From then on, GitHub Actions plans and applies. Nobody applies by hand.
+3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `image_digests` set
+   to a public placeholder image, because the registry does not exist yet. Then the owner runs
+   `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
+   the identities, the registry, and the jobs.
+4. The first merge to `main` pushes the images and applies their digests. From then on, GitHub
+   Actions plans and applies. Nobody applies by hand.
 
 ## Identities
 
@@ -131,23 +140,28 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu apply` and the image push, on `main` or a tag | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. The `deployer` of production also has `roles/artifactregistry.reader` on the repository of development, to copy the digests |
+| `deployer` | `tofu apply` and the image push, on `main` or a tag | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. If `image_source_repository` is set, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
-| `arkad-dev-agent` | Agent sessions, development only | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
 `environment` of the GitHub token, and accepts only the repository `ironcapitaleu/arkad`. Each
-account trusts one set of claims:
+account trusts the claim that its variable names:
 
-- `planner` of development trusts any token of the repository. It can read the state but not
-  write it, so the code of a pull request cannot change the state or a resource. A pull request
-  from a fork gets no token, because GitHub gives no OIDC token to such a run.
-- `deployer` of development trusts only `attribute.ref/refs/heads/main`.
-- `deployer` of production trusts only `attribute.environment/production`. The GitHub environment
-  `production` requires an approval, so a pushed tag alone cannot apply to production.
+| Account | `development` | `production` |
+| ------- | ------------- | ------------ |
+| `planner` | `attribute.repository/ironcapitaleu/arkad`: any run of the repository | `attribute.environment/production`: no pull request reads the production state |
+| `deployer` | `attribute.ref/refs/heads/main` | `attribute.environment/production` |
+
+- `planner` reads the state but cannot write it, so the code of a pull request cannot change the
+  state or a resource. A pull request from a fork gets no token, because GitHub gives no OIDC token
+  to such a run.
+- The GitHub environment `production` requires an approval and allows only tags `v*` as deployment
+  refs. So a workflow on another branch cannot get the claim, and a pushed tag alone cannot apply
+  to production.
 
 ## Secrets and Settings
 
