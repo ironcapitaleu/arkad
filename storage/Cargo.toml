@@ -29,8 +29,9 @@ tokio = { version = "1.52.3", features = ["fs", "io-util", "rt"] }
 uuid = { version = "1.23.2", features = ["serde"] }
 
 [features]
-# `tokio/process` runs `gcloud` for the access token of a run outside Cloud Run.
-gcs = ["dep:reqwest", "tokio/process"]
+# `tokio/process` runs `gcloud` for the access token of a run outside Cloud Run, and `tokio/time`
+# limits how long the run takes.
+gcs = ["dep:reqwest", "tokio/process", "tokio/time"]
 
 [dev-dependencies]
 dhat = "0.3.3"
