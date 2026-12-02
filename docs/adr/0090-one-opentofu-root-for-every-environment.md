@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -59,8 +59,9 @@ Compared on 2026-12-02.
   `ironcapitaleu/infra`.
 - B needs each change made twice, and a review can miss the second folder.
 - C puts the state of production next to the state of development, which ADR 0086 rules out.
-- D keeps one root, but puts the values of each environment in the repository. A value for
-  production then needs a pull request, and the files can drift like the folders of B.
+- D puts values such as the SEC contact and the account emails into the repository. It also makes
+  two places hold the values, the file and the GitHub environment, because the secrets still come
+  from the environment.
 
 ## Consequences
 
@@ -68,8 +69,10 @@ Compared on 2026-12-02.
   with `-backend-config`. `deploy/tofu/` documents the commands.
 - A setting that differs on purpose, such as a smaller job in development, is a value in the
   GitHub environment, never a branch in the code.
-- The GitHub environment `development` serves CI and CD. A setting missing from it fails `tofu
-  init` or `tofu plan` with the name of the variable, because no variable has a default.
+- The GitHub environment `development` serves CI and CD. A workflow passes a missing GitHub
+  variable as an empty string. So every `string` variable rejects an empty value, and a setting
+  missing from the GitHub environment fails `tofu plan` with the name of the variable. A value
+  that is empty on purpose is an empty list.
 - The environment names are `development` and `production`, as in `ironcapitaleu/infra`.
 
 ## Sources

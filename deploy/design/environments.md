@@ -101,17 +101,19 @@ The root configuration takes these variables:
 | `project_id` | `arkad-dev-516509` | The project of the environment |
 | `region` | `europe-west6` | The region of every resource |
 | `github_repository` | `ironcapitaleu/arkad` | The only repository that Workload Identity Federation trusts |
-| `image_digests` | `{ transform = "sha256:…" }` | The digest of the image of each binary |
+| `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
 | `daily_schedule` | `0 6 * * *` | The cron of the daily run |
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `principalSet://…/attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `principalSet://…/attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets |
-| `image_source_repository` | `europe-west6-docker.pkg.dev/<project>/arkad`, or empty | A repository of another project that `deployer` reads to copy the digests |
+| `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
-None of these variables has a default, so a value missing from the GitHub environment fails the
-plan with the name of the variable. The values of `job_sizes` start as `deploy/README.md`, "Job
+None of these variables has a default, and each `string` variable has a validation that rejects
+an empty value. A workflow passes a missing GitHub variable as an empty string, so the validation
+fails the plan with the name of the variable. A value that is empty on purpose is an empty list,
+such as `agent_members = []`. The values of `job_sizes` start as `deploy/README.md`, "Job
 Kinds", lists them.
 
 ## State
@@ -126,12 +128,13 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
    identity that must not reach the state, such as a project-wide storage role of an agent account.
 2. `deploy/tofu/bootstrap.sh <project_id>` enables the APIs the configuration needs and creates the
    state bucket. It changes nothing that exists.
-3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `image_digests` set
-   to a public placeholder image, because the registry does not exist yet. Then the owner runs
+3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
+   public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
    `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
    the identities, the registry, and the jobs.
-4. The first merge to `main` pushes the images and applies their digests. From then on, GitHub
-   Actions plans and applies. Nobody applies by hand.
+4. In development, the first merge to `main` pushes the images and applies their references. In
+   production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
+   applies by hand.
 
 ## Identities
 
@@ -140,7 +143,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu apply` and the image push, on `main` or a tag | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. If `image_source_repository` is set, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu apply` and the image push, on `main` or a tag | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
@@ -157,7 +160,8 @@ account trusts the claim that its variable names:
 | `deployer` | `attribute.ref/refs/heads/main` | `attribute.environment/production` |
 
 - `planner` reads the state but cannot write it, so the code of a pull request cannot change the
-  state or a resource. A pull request from a fork gets no token, because GitHub gives no OIDC token
+  state or a resource. In production, `planner` serves the plan job of a tag and shares the claim
+  of `deployer`, so the approval of the GitHub environment `production` is the only guard there. A pull request from a fork gets no token, because GitHub gives no OIDC token
   to such a run.
 - The GitHub environment `production` requires an approval and allows only tags `v*` as deployment
   refs. So a workflow on another branch cannot get the claim, and a pushed tag alone cannot apply
@@ -212,8 +216,9 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    `tflint`, and `tofu plan -lock=false` for development as `planner`.
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
-3. A tag `vX.Y.Z` copies the digests of that commit to production, then runs `tofu apply` for
-   production after the approval of the GitHub environment `production`.
+3. A tag `vX.Y.Z` copies the digests of that commit to production. A job with the GitHub
+   environment `production` runs `tofu plan -out=tfplan` and uploads the plan. A second job with
+   the same environment shows the plan for the approval, then runs `tofu apply tfplan`.
 4. To roll back, apply the digests of the last good tag again.
 
 ## Open Points

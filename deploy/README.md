@@ -88,12 +88,11 @@ binary:
 - `<kind>-work`: the parallel tasks, the memory, and the attempts of the table above. Cloud Run
   counts retries, so set `--max-retries` to the attempts minus 1.
 
-Both jobs set `ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT`, and
+Both jobs set `ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT`. They also set
 `ARKAD_CONTROL_BUCKET`, so the binary takes the lease through the GCS API, where step 3 reads it
-with its generation. The bucket mount has no hard links, so the write-once stores of the datasets
-and the control store fail through it.
-[`design/environments.md`](design/environments.md), "Data Path from Bronze to Silver", names the
-values that work.
+with its generation. [`design/environments.md`](design/environments.md), "Data Path from Bronze to
+Silver", names the values of the three roots. A Cloud Storage mount has no hard links, so the
+write-once stores of the datasets and the control store fail through it.
 
 ### Variables
 
