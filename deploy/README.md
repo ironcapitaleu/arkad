@@ -53,7 +53,7 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 
 | Job kind | Variables of both steps | Variables of the plan step | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
 | -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
-| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all` | 4 | 1 hour | 2 | 1 GiB |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` and `ARKAD_TO=<to>` if the arguments `from` and `to` are set, for a lookback run | 4 | 1 hour | 2 | 1 GiB |
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 10 | 1 hour | 2 | 2 GiB |
 | `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 16 | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
 

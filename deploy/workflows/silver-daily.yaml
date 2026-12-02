@@ -4,6 +4,9 @@
 # Argument, optional, as a map:
 #   units:       `all` to transform every stored filing. Unset transforms the filing window that
 #                ends yesterday in New York.
+#   from, to:    the first and the last filed date of a lookback run, in the form of
+#                `daily_filings`: a date, `yesterday`, or `yesterday-N`. Unset `to` means
+#                yesterday. The transform fails if `units` is also set.
 #   series_mode: `base` to ask the series step for a base run. Unset lets the plan step choose.
 #
 # A failed transform does not stop the series step, also after a busy transform lease (ADR 0034,
@@ -36,6 +39,20 @@ main:
               - add_units:
                   assign:
                     - transform_plan_env: '${[{"name": "ARKAD_UNITS", "value": input.units}]}'
+    - read_from:
+        switch:
+          - condition: ${map.get(input, "from") != null}
+            steps:
+              - add_from:
+                  assign:
+                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_FROM", "value": map.get(input, "from")}])}'
+    - read_to:
+        switch:
+          - condition: ${map.get(input, "to") != null}
+            steps:
+              - add_to:
+                  assign:
+                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_TO", "value": map.get(input, "to")}])}'
     - read_series_mode:
         call: series_mode_env
         args:
