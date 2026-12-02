@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7), accessed 2026-12-02). Wording of Decision 3 confirmed on 2026-12-02 ([STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
