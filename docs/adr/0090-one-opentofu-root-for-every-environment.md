@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -43,6 +43,26 @@ and "there is literal drop-in dev/prod parity just like the ideal 12 factor app 
    modules, or the GitHub workflows reads the environment name. The name only enters resource
    names. So a new environment needs a project and a GitHub environment, and no change to the
    code.
+
+## Amendment 1: Images Come from the Build
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02) |
+| Date | 2026-12-02 |
+
+**Reason.** The design of the deploy path showed that the variable `images`, the image reference
+of each binary, cannot come from a GitHub environment. CD knows the references only after it
+builds or copies the images, and a value stored in the GitHub environment would go stale with each
+merge.
+
+**Decision.** `images` is not a setting. It is the output of the build, as the build stage of a
+twelve-factor app makes the artifact that each release combines with the config. CD passes it on a
+merge and on a tag, and a pull request plan takes it from the outputs of the last apply. The GitHub
+environment does not hold it. Every other value follows Decision 3.
+
+**Consequences.** A person who runs OpenTofu by hand passes `images` too. CD tags each image with
+the commit and with the git tag, so a tag always finds the images of its own commit.
 
 ## Options Considered
 

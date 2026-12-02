@@ -145,7 +145,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu apply` and the image push, on `main` or a tag | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in production, `tofu apply` in development, and the image push | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
@@ -188,14 +188,20 @@ Artifact Registry of development
 the registry of production, as the `deployer` of production, which can read the repository of
 development. Each job pins its image by digest.
 
-`images` comes from the build, as the build stage of a twelve-factor app makes the artifact that
-each release combines with the config:
+`images` comes from the build. In a twelve-factor app, the build makes the artifact, and each
+release combines it with the config
+([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
 
-- **On a merge or a tag,** CD passes the references it pushed.
+- **On a merge,** CD builds and pushes the images, and passes their references. It tags each image
+  in development with the commit SHA, such as `transform:<sha>`.
+- **On a tag,** CD resolves `<binary>:<sha>` of the tagged commit in development, copies those
+  digests to production, tags them with the git tag, such as `transform:v1.4.0`, and passes the
+  references in production. If a binary has no image for that commit, the copy fails.
 - **On a pull request,** no image is built. The plan job passes the references that the last apply
   stored, from `tofu output -json images`.
-- **On a rollback,** CD resolves the image tags of the last good release. CD tags each image in the
-  registry with the git tag, such as `transform:v1.4.0`, so each release keeps its digests.
+
+The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
+always names the same digest.
 
 ## Data Path from Bronze to Silver
 
@@ -229,13 +235,16 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    `tflint`, and `tofu plan -lock=false` for development as `planner`.
 2. A merge to `main` builds and pushes the images, then runs `tofu apply` for development as its
    `deployer`, with the new digests.
-3. A tag `vX.Y.Z` copies the digests of that commit to production. A job with the GitHub
-   environment `production` waits for approval 1, then runs `tofu plan -out=tfplan` and copies the
-   plan to `gs://<project_id>-tofu-state/plans/<run_id>`. No workflow artifact holds the plan,
-   because a plan holds the values of the state. A second job with the same environment prints the
-   plan and waits for approval 2. Only approval 2 sees the plan. Then the job runs
-   `tofu apply` with that plan.
-4. To roll back, run the deploy of step 3 with the image tags of the last good release.
+3. A tag `vX.Y.Z` copies the digests of that commit to production. Job 1, with the GitHub
+   environment `production`, waits for approval 1. It runs `tofu plan -out=tfplan` and copies the
+   plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address and the
+   action of each changed resource, because a reader of the repository can read the log, and the
+   plan holds the values of the state. No workflow artifact holds the plan. Job 2 needs job 1, uses
+   the same environment, and waits for approval 2. Approval 2 reads the list in the log of job 1,
+   and the owner can read the full plan in the bucket. Then job 2 runs `tofu apply` with that plan.
+   A lifecycle rule of the state bucket deletes each object under `plans/` after 7 days.
+4. To roll back, re-run the deploy workflow of the last good tag. It applies the OpenTofu code and
+   the images of that tag.
 
 ## Open Points
 
