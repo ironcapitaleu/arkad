@@ -571,15 +571,28 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. It reads and writes the raw store, the datasets, and
-  the plans through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
-  is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
-  `ARKAD_CONTROL_ROOT` names the plans, `control` if unset or empty.
-- `transform` and `series` take, read, and delete the lease through `GcsLeaseRepository` if
-  `ARKAD_CONTROL_BUCKET` names the control bucket. The workflow reads the lease there with its GCS
-  generation. If the variable is unset or empty, a task on Cloud Run, where `CLOUD_RUN_JOB` is
-  set, fails at startup with `MissingControlBucket`. A local run then keeps the lease as a file of
-  `FilesystemLeaseRepository` under `ARKAD_CONTROL_ROOT`.
+  timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path,
+  `data` if it is unset or empty. `transform` reads it through the filesystem backend.
+- `transform` and `series` build their stores at startup through the shared `RunStores`.
+  `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty. `ARKAD_CONTROL_ROOT` names
+  the plans, the done objects, and the leases, `control` if unset or empty. Each names a path or
+  `gs://bucket`, and the scheme picks the backend
+  ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md)):
+
+  | Location | Datasets and control store | Leases |
+  | -------- | -------------------------- | ------ |
+  | A path | `WriteOnceFilesystemRepository` | `FilesystemLeaseRepository` under the path |
+  | `gs://bucket` | `WriteOnceGcsRepository` | `GcsLeaseRepository`, the object `leases/<kind>` of the bucket |
+
+  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. These
+  values fail at startup:
+  - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The raw store has no GCS
+    backend.
+  - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
+    set: `MissingGcsLocation`. A path on Cloud Run is a bucket mount, which has no hard links.
+  - A `gs://` location with a prefix, such as `gs://bucket/a`: `UnsupportedPrefix`. The GCS
+    stores write at the root of the bucket, where `leased-job` reads `leases/<kind>`.
+  - A value that names no location: `InvalidStoreLocation`.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
@@ -978,11 +991,6 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
   row, a base run of 64 tasks reads 75 to 150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
-- **The stores of silver in GCS.** A GCS bucket mount has no hard links, so
-  `WriteOnceFilesystemRepository` cannot write through it. The datasets and the control store write
-  through the GCS JSON API instead. Each store variable holds a path or `gs://bucket/prefix`, and the
-  scheme picks the backend ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md)).
-  `transform` and `series` do not build their stores from a location yet.
 - **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
   and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
   of the temporary files that stopped writes leave.

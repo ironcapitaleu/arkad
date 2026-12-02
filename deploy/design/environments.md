@@ -226,25 +226,23 @@ Every bucket has uniform bucket-level access and no public access.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
-| Variable | Jobs | Value now | Once the binaries take `gs://` for silver and control | Once they take it for the raw store too |
-| -------- | ---- | --------- | ----------------------------------------------------- | --------------------------------------- |
-| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | Same | `gs://<project_id>-raw` |
-| `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | The mount path of the datasets | `gs://<project_id>-datasets` | Same |
-| `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | The mount path of the control store | `gs://<project_id>-control` | Same |
-| `ARKAD_CONTROL_BUCKET` | `transform-*`, `series-*`, and the workflow `leased-job` | `<project_id>-control` | `leased-job` only | `leased-job` only |
+| Variable | Jobs | Value now | Once the raw store takes `gs://` |
+| -------- | ---- | --------- | -------------------------------- |
+| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
+| `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
+| `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
+| `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
 
-A job mounts a bucket as a Cloud Storage volume while its variable holds a path. The mount has no
-hard links, so the write-once stores of the datasets and the control store fail through it. The
-silver path runs in GCP only once the binaries take `gs://` for the datasets and the control store.
+A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
+path. The mount has no hard links, so on Cloud Run `transform` and `series` fail at startup if the
+datasets or the control store name a path.
 
 Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
 ([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)). A store client
 built from the shared GCS settings of the binaries takes its access token from the metadata server
 when `CLOUD_RUN_JOB` is set, and from the active `gcloud` login otherwise.
 `ARKAD_GCS_STORAGE_URL` points such a client at an emulator, such as `http://localhost:4443`. The
-Cloud Run jobs leave it unset, so they reach `https://storage.googleapis.com`. The lease client of
-`transform` and `series` follows neither setting: it always takes its token from the metadata
-server and reaches `https://storage.googleapis.com`.
+Cloud Run jobs leave it unset, so they reach `https://storage.googleapis.com`.
 
 ## Deploy Path
 

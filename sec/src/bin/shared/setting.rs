@@ -37,6 +37,8 @@ impl Display for SettingError {
     }
 }
 
+impl std::error::Error for SettingError {}
+
 /// Returns the value of a required variable.
 pub fn required<'v>(
     variable: &'static str,
