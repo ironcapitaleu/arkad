@@ -269,11 +269,13 @@ silver path runs in GCP only once the binaries take `gs://` for the datasets and
    keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
    versions of each binary and deletes older versions after 30 days. These numbers are a start
    value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
-   whose image is gone fails at the copy.
+   whose image is gone fails at the copy. If a tag run waits for an approval, reject it first, so
+   the rollback can start.
 
-Each deploy workflow sets `concurrency` to one group per environment, `deploy-development` or
-`deploy-production`, with `cancel-in-progress: false`. So one deploy of an environment runs at a
-time, and GitHub keeps only the newest waiting run.
+Each deploy workflow builds and pushes its images outside any group. Its plan and apply jobs set
+`concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
+`cancel-in-progress: false`. So one deploy of an environment runs at a time, GitHub keeps only the
+newest waiting deploy, and every merge still leaves `<binary>:<sha>` in development.
 
 ## Open Points
 
