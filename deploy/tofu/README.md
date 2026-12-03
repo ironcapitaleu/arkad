@@ -18,7 +18,7 @@ and the state.
 | `storage.tf` | The raw store, dataset, and control buckets |
 | `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
 | `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
-| `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC |
+| `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, and `scheduler-runtime`, their roles, the custom role `leaseDeleter`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |

@@ -27,7 +27,7 @@ Scheduler, and each later alert on the daily run.
    runs the job `daily-filings` with `ARKAD_FROM=yesterday-3`, waits for its end, and then starts
    `silver-daily` with its default window.
 2. **A failed `daily-filings` fails `daily-run` before `silver-daily` starts.** A person reruns the
-   missing dates with `daily_filings`, and then a lookback run of `silver-daily`.
+   missing dates with the job `daily-filings`, and then a lookback run of `silver-daily`.
 3. **The time is a constant of the module, not a variable.** Both environments run at the same
    time, so no value differs between them.
 

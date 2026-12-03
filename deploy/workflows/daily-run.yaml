@@ -21,9 +21,9 @@ main:
                 - env:
                     - name: ARKAD_FROM
                       value: yesterday-3
-          # Two attempts of at most 30 minutes each, and the start of each attempt.
+          # The longest timeout of the connector. The task timeout of the job ends each task before.
           connector_params:
-            timeout: 7200
+            timeout: 31536000
         result: execution
     - check_daily_filings:
         switch:

@@ -170,8 +170,8 @@ run "should_grant_only_the_workflows_invoker_role_for_scheduler_runtime" {
   command = apply
 
   assert {
-    condition     = jsonencode([for binding in google_project_iam_member.scheduler_runtime_invoker[*] : "${binding.role} ${binding.member}"]) == jsonencode(["roles/workflows.invoker serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"])
-    error_message = "Got '${google_project_iam_member.scheduler_runtime_invoker.role}'."
+    condition     = jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"]))) == jsonencode(["roles/workflows.invoker"])
+    error_message = "Got '${jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"])))}'."
   }
 }
 
