@@ -2,6 +2,7 @@
 //!
 //! Provides [`FindingRow::from_filing_finding`], the row of a finding of one filing.
 
+use xbrl::core::fact::Dimensions;
 use xbrl::core::filing::EntityId;
 use xbrl::core::finding::Finding;
 
@@ -17,7 +18,7 @@ impl FindingRow {
     ///   the rule the row breaks, for example `NotANumber`.
     /// - `Conflict`: `concepts` holds the as-is concept, then the standard concept if a plug-in
     ///   maps it. `periods` holds the period of the value key, with no `period_start`, because the
-    ///   value key holds no start.
+    ///   value key holds no start. `unit` and `dimensions` hold those of the value key.
     ///
     /// A parser finding names no entity, so its row takes `entity`, the entity of the filing. A
     /// `Conflict` row takes the entity of the finding.
@@ -33,6 +34,8 @@ impl FindingRow {
             entity: entity.clone(),
             concepts: Vec::new(),
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: None,
@@ -71,6 +74,8 @@ impl FindingRow {
                     quarters: key.quarters,
                     period_start: None,
                 }],
+                unit: key.unit.clone(),
+                dimensions: key.dimensions.clone(),
                 filing: Some(key.filing.clone()),
                 ..row(FindingKind::Conflict, conflict_entity)
             }),
@@ -106,6 +111,8 @@ mod tests {
             entity: entity(),
             concepts: Vec::new(),
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: Some(filing("0000320193-26-000001")),
@@ -130,7 +137,8 @@ mod tests {
                 period_end: date(2026, 9, 26),
                 quarters: 4,
                 unit: Some(Unit::from_str("USD").expect(PARSE)),
-                dimensions: Dimensions::default(),
+                dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                    .expect(PARSE),
                 copy_rank: 0,
             },
             ranks: vec![1],
@@ -189,6 +197,9 @@ mod tests {
                 quarters: 4,
                 period_start: None,
             }],
+            unit: Some(Unit::from_str("USD").expect(PARSE)),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..filing_row(FindingKind::Conflict)
         });
 

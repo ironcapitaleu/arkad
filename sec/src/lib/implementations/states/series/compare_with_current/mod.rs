@@ -246,6 +246,7 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use xbrl::core::dedup::Series;
+    use xbrl::core::fact::Dimensions;
     use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::period::Period;
@@ -291,6 +292,8 @@ mod tests {
             entity: apple(),
             concepts: vec!["Revenues".to_owned()],
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: Some(source("0000320193-24-000123", date(2024, 11, 1)).filing),
@@ -508,6 +511,8 @@ mod tests {
                 quarters: 0,
                 period_start: None,
             }],
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: Some("Q2".to_owned()),
             reason: None,
             filing: None,

@@ -4,6 +4,7 @@
 
 use jiff::Timestamp;
 use xbrl::core::candidate::SeriesKey;
+use xbrl::core::fact::Dimensions;
 use xbrl::core::filing::EntityId;
 use xbrl::core::finding::Finding;
 
@@ -42,8 +43,9 @@ impl FindingRow {
     ///   report with 0 quarters and no `period_start`. `reason` holds `Conflict` or `Untagged`.
     ///   The row has the filing.
     ///
-    /// `RollUpMismatch`, `NegativeOther`, `RollForwardMismatch`, and `SumMismatch` hold the
-    /// weakest confidence of their values. A finding without a known reason has no `reason`.
+    /// Every kind but `MissingReport` and `MissingRequired` holds the unit, if any, and the
+    /// dimensions of its values. `RollUpMismatch`, `NegativeOther`, `RollForwardMismatch`, and `SumMismatch`
+    /// hold the weakest confidence of their values. A finding without a known reason has no `reason`.
     ///
     /// [`compare_series`](crate::datasets::compare_series) sets the change that the run writes.
     /// Returns `None` for a kind of a filing step: `UndeclaredFamily`, `UnmappedRow`, and
@@ -59,6 +61,8 @@ impl FindingRow {
             entity: entity.clone(),
             concepts: Vec::new(),
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: None,
@@ -88,6 +92,8 @@ fn chronology_row(
         Finding::Gap {
             entity,
             concept,
+            unit,
+            dimensions,
             period_end,
             quarters,
             reason,
@@ -99,6 +105,8 @@ fn chronology_row(
                 quarters: *quarters,
                 period_start: None,
             }],
+            unit: Some(unit.clone()),
+            dimensions: dimensions.clone(),
             reason: reason.map(|reason| reason.as_str().to_owned()),
             ..row(FindingKind::Gap, entity)
         }),
@@ -108,12 +116,16 @@ fn chronology_row(
             Some(FindingRow {
                 concepts: vec![first.concept.name().to_owned()],
                 periods,
+                unit: Some(first.unit.clone()),
+                dimensions: first.dimensions.clone(),
                 ..row(FindingKind::Overlap, &first.entity)
             })
         }
         Finding::Restatement { key } => Some(FindingRow {
             concepts: vec![key.concept.name().to_owned()],
             periods: vec![series_period(key)],
+            unit: Some(key.unit.clone()),
+            dimensions: key.dimensions.clone(),
             ..row(FindingKind::Restatement, &key.entity)
         }),
         Finding::SuspiciousPeriod {
@@ -136,6 +148,8 @@ fn chronology_row(
                     .collect::<Vec<_>>()
                     .join(","),
             ),
+            unit: key.unit.clone(),
+            dimensions: key.dimensions.clone(),
             filing: Some(key.filing.clone()),
             confirmed_by: confirmed_by.clone(),
             ..row(FindingKind::SuspiciousPeriod, entity)
@@ -168,10 +182,12 @@ fn check_row(
     row: impl Fn(FindingKind, &EntityId) -> FindingRow,
 ) -> Option<FindingRow> {
     let (kind, name) = check_kind_and_name(finding)?;
-    let (entity, period, concepts, confidence) = match finding {
+    let (entity, period, unit, dimensions, concepts, confidence) = match finding {
         Finding::RollUpMismatch {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             confidence,
             ..
@@ -179,6 +195,8 @@ fn check_row(
         | Finding::NegativeOther {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             confidence,
             ..
@@ -186,6 +204,8 @@ fn check_row(
         | Finding::RollForwardMismatch {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             confidence,
             ..
@@ -193,22 +213,35 @@ fn check_row(
         | Finding::SumMismatch {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             confidence,
             ..
-        } => (entity, period, concepts, Some(*confidence)),
+        } => (
+            entity,
+            period,
+            unit,
+            dimensions,
+            concepts,
+            Some(*confidence),
+        ),
         Finding::MixedStarts {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             ..
         }
         | Finding::MixedScopes {
             entity,
             period,
+            unit,
+            dimensions,
             concepts,
             ..
-        } => (entity, period, concepts, None),
+        } => (entity, period, unit, dimensions, concepts, None),
         _ => return None,
     };
     let period_start = if kind == FindingKind::MixedStarts {
@@ -226,6 +259,8 @@ fn check_row(
             quarters: period.quarters(),
             period_start,
         }],
+        unit: Some(unit.clone()),
+        dimensions: dimensions.clone(),
         reason: Some(name.to_owned()),
         confidence,
         ..row(kind, entity)
@@ -334,6 +369,11 @@ mod tests {
         Unit::from_str("USD").expect(PARSE)
     }
 
+    /// Returns the dimensions of the iPhone segment.
+    fn segment() -> Dimensions {
+        Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")]).expect(PARSE)
+    }
+
     fn duration(start: Date, end: Date) -> Period {
         Period::Duration(Duration::from_dates(start, end).expect(PARSE))
     }
@@ -407,7 +447,7 @@ mod tests {
             entity: entity(),
             concept: IncomeStatementConcept::Revenue.element(),
             unit: usd(),
-            dimensions: Dimensions::default(),
+            dimensions: segment(),
             period_end: date(2026, 3, 28),
             fiscal_period: Some(FiscalPeriod::new("Q2").expect(PARSE)),
             quarters: 1,
@@ -422,6 +462,9 @@ mod tests {
                 period_start: None,
             }],
             reason: Some("Conflict".to_owned()),
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Gap, new_series_step())
         });
 
@@ -433,8 +476,14 @@ mod tests {
     #[test]
     fn should_hold_the_concept_and_both_periods_for_an_overlap() {
         let finding = Finding::Overlap {
-            first: revenue_key(date(2025, 9, 27), 4),
-            second: revenue_key(date(2026, 3, 28), 4),
+            first: SeriesKey {
+                dimensions: segment(),
+                ..revenue_key(date(2025, 9, 27), 4)
+            },
+            second: SeriesKey {
+                dimensions: segment(),
+                ..revenue_key(date(2026, 3, 28), 4)
+            },
         };
 
         let expected_result = Some(FindingRow {
@@ -451,6 +500,9 @@ mod tests {
                     period_start: None,
                 },
             ],
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Overlap, new_series_step())
         });
 
@@ -464,6 +516,7 @@ mod tests {
         let finding = Finding::Restatement {
             key: SeriesKey {
                 period_start: Some(date(2026, 6, 1)),
+                dimensions: segment(),
                 ..revenue_key(date(2026, 6, 27), 0)
             },
         };
@@ -475,6 +528,9 @@ mod tests {
                 quarters: 0,
                 period_start: Some(date(2026, 6, 1)),
             }],
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Restatement, new_series_step())
         });
 
@@ -506,6 +562,9 @@ mod tests {
             reason: Some("StartBeforeEarliestYear,EndFarFromReport".to_owned()),
             filing: Some(filing("0000320193-26-000001")),
             confirmed_by: Some(filing("0000320193-25-000079")),
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::SuspiciousPeriod, new_series_step())
         });
 
@@ -522,7 +581,7 @@ mod tests {
                 end: date(2026, 9, 26),
             },
             unit: usd(),
-            dimensions: Dimensions::default(),
+            dimensions: segment(),
             concepts: vec![
                 BalanceSheetConcept::Liabilities.element(),
                 BalanceSheetConcept::CurrentLiabilities.element(),
@@ -545,6 +604,9 @@ mod tests {
             }],
             reason: Some("liabilities".to_owned()),
             confidence: Some(Confidence::Synonym),
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::RollUpMismatch, new_series_step())
         });
 
@@ -580,6 +642,7 @@ mod tests {
             }],
             reason: Some("operating-cash-flow".to_owned()),
             confidence: Some(Confidence::Derived),
+            unit: Some(usd()),
             ..finding_row(FindingKind::NegativeOther, new_series_step())
         });
 
@@ -610,6 +673,7 @@ mod tests {
                 period_start: None,
             }],
             reason: Some("net-change-in-cash".to_owned()),
+            unit: Some(usd()),
             ..finding_row(FindingKind::MixedStarts, new_series_step())
         });
 
@@ -643,6 +707,7 @@ mod tests {
                 period_start: Some(date(2026, 6, 1)),
             }],
             reason: Some("net-change-in-cash".to_owned()),
+            unit: Some(usd()),
             ..finding_row(FindingKind::MixedScopes, new_series_step())
         });
 
@@ -678,6 +743,7 @@ mod tests {
             }],
             reason: Some("cash".to_owned()),
             confidence: Some(Confidence::Exact),
+            unit: Some(usd()),
             ..finding_row(FindingKind::RollForwardMismatch, new_series_step())
         });
 
@@ -717,6 +783,7 @@ mod tests {
             }],
             reason: Some("debt-maturities".to_owned()),
             confidence: Some(Confidence::Computed),
+            unit: Some(usd()),
             ..finding_row(FindingKind::SumMismatch, new_series_step())
         });
 

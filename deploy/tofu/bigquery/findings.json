@@ -42,6 +42,28 @@
     ]
   },
   {
+    "name": "unit",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dimensions",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "axis",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "member",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
     "name": "subject",
     "type": "STRING",
     "mode": "NULLABLE"

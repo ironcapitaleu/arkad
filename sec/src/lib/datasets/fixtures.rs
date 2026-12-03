@@ -110,6 +110,8 @@ pub fn finding_row(kind: FindingKind, step: FindingStep) -> FindingRow {
         entity: entity(),
         concepts: Vec::new(),
         periods: Vec::new(),
+        unit: None,
+        dimensions: Dimensions::default(),
         subject: None,
         reason: None,
         filing: None,

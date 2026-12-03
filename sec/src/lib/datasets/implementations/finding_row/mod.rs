@@ -15,13 +15,16 @@ use arrow::datatypes::{DataType, Field, FieldRef, Fields, Schema, SchemaRef};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use xbrl::core::confidence::Confidence;
+use xbrl::core::fact::Dimensions;
 use xbrl::core::filing::{EntityId, FilingId};
 use xbrl::core::invalid_value::InvalidValue;
+use xbrl::core::unit::Unit;
 
 use crate::datasets::columns::{
-    BatchColumns, confidence_from_name, date_from_days, date32, failed_batch, item_range,
-    list_array, list_item, list_type, nullable, string_list, timestamp_array,
-    timestamp_from_milliseconds, timestamp_type, unexpected_value, utf8_or_null,
+    BatchColumns, confidence_from_name, date_from_days, date32, dimensions_array, dimensions_at,
+    dimensions_item, failed_batch, item_range, list_array, list_item, list_type, nullable,
+    string_list, timestamp_array, timestamp_from_milliseconds, timestamp_type, unexpected_value,
+    utf8_or_null, write_dimensions,
 };
 use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns, SeriesChange, SeriesRow};
 use crate::shared::row_digest::{ByteForm, DigestRow};
@@ -47,6 +50,12 @@ pub struct FindingRow {
     ///
     /// The order enters the key of the finding. [`FindingRow::to_batch`] rejects another order.
     pub periods: Vec<FindingPeriod>,
+    /// The unit of the values of the finding, for the kinds whose values have a unit. `None` for
+    /// the other kinds and for a value without a unit.
+    pub unit: Option<Unit>,
+    /// The axis and member pairs of the values of the finding. Empty for a value without
+    /// dimensions and for the kinds without values.
+    pub dimensions: Dimensions,
     /// The family or the row of a parser finding, or the fiscal period of a `MissingReport`.
     /// `None` for the other kinds.
     pub subject: Option<String>,
@@ -279,6 +288,8 @@ impl ArrowRow for FindingRow {
                 Arc::new(StringArray::from_iter_values(concepts)),
             ),
             periods_array(rows)?,
+            text(|row| row.unit.as_ref().map(ToString::to_string)),
+            dimensions_array(rows.iter().map(|row| &row.dimensions)),
             text(|row| row.subject.clone()),
             text(|row| row.reason.clone()),
             text(|row| row.filing.as_ref().map(ToString::to_string)),
@@ -322,8 +333,8 @@ impl DigestRow for FindingRow {
         };
     }
 
-    /// Appends the key of a finding: `kind`, the entity, `concepts`, `periods`, `filing_id`, and
-    /// `subject`.
+    /// Appends the key of a finding: `kind`, the entity, `concepts`, `periods`, `unit`,
+    /// `dimensions`, `filing_id`, and `subject`.
     fn write_row_key(&self, byte_form: &mut ByteForm) {
         byte_form
             .utf8(self.kind.as_str())
@@ -331,6 +342,7 @@ impl DigestRow for FindingRow {
             .utf8(self.entity.id());
         write_concepts(byte_form, &self.concepts);
         write_periods(byte_form, &self.periods);
+        self.write_unit_and_dimensions(byte_form);
         utf8_or_null(
             byte_form,
             self.filing.as_ref().map(ToString::to_string).as_deref(),
@@ -347,6 +359,7 @@ impl DigestRow for FindingRow {
             .utf8(self.entity.id());
         write_concepts(byte_form, &self.concepts);
         write_periods(byte_form, &self.periods);
+        self.write_unit_and_dimensions(byte_form);
         utf8_or_null(byte_form, self.subject.as_deref());
         utf8_or_null(byte_form, self.reason.as_deref());
         utf8_or_null(
@@ -369,6 +382,17 @@ impl DigestRow for FindingRow {
         byte_form.utf8(self.step.as_str());
         utf8_or_null(byte_form, self.step.change().map(FindingChange::as_str));
         self.run.write_digest(byte_form);
+    }
+}
+
+impl FindingRow {
+    /// Appends `unit`, or a null, then `dimensions`.
+    fn write_unit_and_dimensions(&self, byte_form: &mut ByteForm) {
+        utf8_or_null(
+            byte_form,
+            self.unit.as_ref().map(ToString::to_string).as_deref(),
+        );
+        write_dimensions(byte_form, &self.dimensions);
     }
 }
 
@@ -426,6 +450,8 @@ fn schema_v1() -> SchemaRef {
         text("entity_id", false),
         Field::new("concepts", list_type(DataType::Utf8), false),
         Field::new("periods", DataType::List(period_item()), false),
+        text("unit", true),
+        Field::new("dimensions", DataType::List(dimensions_item()), false),
         text("subject", true),
         text("reason", true),
         text("filing_id", true),
@@ -510,6 +536,8 @@ struct FindingColumns<'a> {
     period_ends: &'a Date32Array,
     period_quarters: &'a UInt16Array,
     period_starts: &'a Date32Array,
+    units: &'a StringArray,
+    dimensions: &'a ListArray,
     subjects: &'a StringArray,
     reasons: &'a StringArray,
     filing_ids: &'a StringArray,
@@ -533,6 +561,8 @@ impl<'a> FindingColumns<'a> {
             period_ends: columns.item_field("periods", "period_end")?,
             period_quarters: columns.item_field("periods", "quarters")?,
             period_starts: columns.item_field("periods", "period_start")?,
+            units: columns.get("unit")?,
+            dimensions: columns.get("dimensions")?,
             subjects: columns.get("subject")?,
             reasons: columns.get("reason")?,
             filing_ids: columns.get("filing_id")?,
@@ -571,6 +601,11 @@ impl<'a> FindingColumns<'a> {
                 .map_err(invalid("entity_id"))?,
             concepts: string_list(self.concepts, row),
             periods: self.periods(row)?,
+            unit: nullable(self.units, row)
+                .map(Unit::from_str)
+                .transpose()
+                .map_err(invalid("unit"))?,
+            dimensions: dimensions_at(self.dimensions, row).map_err(invalid("dimensions"))?,
             subject: nullable(self.subjects, row).map(str::to_owned),
             reason: nullable(self.reasons, row).map(str::to_owned),
             filing: filing(self.filing_ids, "filing_id")?,
@@ -656,8 +691,8 @@ mod tests {
     }
 
     /// The fixture rows: a parser finding with non-ASCII text, a series row with two periods and a
-    /// confirming filing, a series row of an entity without a filing, and a filing row with every
-    /// nullable column empty.
+    /// confirming filing, a series row of an entity without a filing with a unit and dimensions,
+    /// and a filing row with every nullable column empty.
     ///
     /// No step writes the last row, because each kind sets at least one nullable column. It tests
     /// the empty columns of the schema.
@@ -702,6 +737,9 @@ mod tests {
             quarters: 0,
             period_start: None,
         }];
+        roll_up.unit = Some(Unit::from_str("USD").expect(PARSE));
+        roll_up.dimensions =
+            Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")]).expect(PARSE);
         roll_up.reason = Some("liabilities".to_owned());
         roll_up.confidence = Some(Confidence::Synonym);
         let gap = finding_row(FindingKind::Gap, FindingStep::Filing);
@@ -1311,12 +1349,14 @@ mod tests {
     fn should_write_the_key_of_the_finding_when_the_row_key_is_written() {
         let row = sample_rows().remove(3);
 
-        // kind | entity_scheme | entity_id | concepts empty | periods empty | filing_id null |
-        // subject null
+        // kind | entity_scheme | entity_id | concepts empty | periods empty | unit null |
+        // dimensions empty | filing_id null | subject null
         let expected_result: &[u8] = b"\x01\x00\x00\x00\x03Gap\
 \x01\x00\x00\x00\x16http://www.sec.gov/CIK\
 \x01\x00\x00\x00\x0a0000320193\
 \x01\x00\x00\x00\x00\
+\x01\x00\x00\x00\x00\
+\x00\
 \x01\x00\x00\x00\x00\
 \x00\
 \x00";
@@ -1333,8 +1373,9 @@ mod tests {
         let row = sample_rows().remove(2);
 
         // kind | entity_scheme | entity_id | concepts: list of 2 | periods: list of 1, struct of
-        // 3 (period_end, quarters 0, period_start null) | subject null | reason | filing_id null |
-        // confirmed_by null | confidence | step | change | transform_version 1
+        // 3 (period_end, quarters 0, period_start null) | unit | dimensions: list of 1, struct of
+        // 2 (axis, member) | subject null | reason | filing_id null | confirmed_by null |
+        // confidence | step | change | transform_version 1
         let expected_result: &[u8] = b"\x01\x00\x00\x00\x0eRollUpMismatch\
 \x01\x00\x00\x00\x16http://www.sec.gov/CIK\
 \x01\x00\x00\x00\x0a0000320193\
@@ -1346,6 +1387,11 @@ mod tests {
 \x01\x00\x00\x00\x0a2026-09-26\
 \x01\x00\x00\x00\x010\
 \x00\
+\x01\x00\x00\x00\x03USD\
+\x01\x00\x00\x00\x01\
+\x01\x00\x00\x00\x02\
+\x01\x00\x00\x00\x1dStatementBusinessSegmentsAxis\
+\x01\x00\x00\x00\x0cIPhoneMember\
 \x00\
 \x01\x00\x00\x00\x0bliabilities\
 \x00\
