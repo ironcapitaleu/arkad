@@ -976,11 +976,11 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
   row, a base run of 64 tasks reads 75 to 150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
-- **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
-  fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
-  upload, and only integrity check 1 finds it. If both are acceptable,
-  `WriteOnceFilesystemRepository` can write through the mount, and only `LeaseRepository` needs the
-  GCS client.
+- **The stores of silver in GCS.** A GCS bucket mount has no hard links, so
+  `WriteOnceFilesystemRepository` cannot write through it. The datasets and the control store write
+  through the GCS JSON API instead. Each store variable holds a path or `gs://bucket/prefix`, and the
+  scheme picks the backend ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md)).
+  `transform` and `series` build each store from a path.
 - **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
   and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
   of the temporary files that stopped writes leave.
