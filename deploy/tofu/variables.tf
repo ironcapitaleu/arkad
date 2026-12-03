@@ -38,6 +38,16 @@ variable "github_repository" {
   }
 }
 
+variable "github_repository_id" {
+  description = "The numeric ID of `github_repository`, as `gh api repos/<owner>/<name> --jq .id` prints it."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "The variable `github_repository_id` must be digits. Got '${var.github_repository_id}'."
+  }
+}
+
 variable "planner_principal_set" {
   description = "The attribute of the GitHub token that `planner` trusts, such as `attribute.repository/ironcapitaleu/arkad`."
   type        = string

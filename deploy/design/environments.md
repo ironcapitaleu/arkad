@@ -106,6 +106,7 @@ The root configuration takes these variables:
 | `project_id` | `arkad-dev-516509` | The project of the environment |
 | `region` | `europe-west6` | The region of every resource |
 | `github_repository` | `ironcapitaleu/arkad` | The only repository that Workload Identity Federation trusts |
+| `github_repository_id` | `851844471` | The numeric ID of that repository |
 | `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
 | `daily_schedule` | `0 6 * * *` | The cron of the daily run |
@@ -162,8 +163,10 @@ The roles on the state bucket are project roles with a condition that names the 
 bucket role needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of `planner` lacks it.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
-`environment` of the GitHub token, and accepts only the repository `ironcapitaleu/arkad`. A job
-without a GitHub environment gets an empty `environment`. Each account trusts the claim that its
+`environment` of the GitHub token. It accepts a token only if both the name and the numeric ID
+of the repository match `ironcapitaleu/arkad`. A job without a GitHub environment gets an empty
+`environment`. Only a `push` or a `workflow_dispatch` run gets its `ref`. Every other event gets an
+empty `ref`, because a comment or a schedule on `main` also carries `refs/heads/main`. Each account trusts the claim that its
 variable names. The configuration adds the prefix of the pool to the claim
 ([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)):
 
