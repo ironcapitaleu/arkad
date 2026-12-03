@@ -23,8 +23,8 @@ use crate::shared::key_environment::KeyEnvironment;
 use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::token_verifier::{TokenError, TokenVerifier};
 
-/// The store that the access check finds an API key in, by the digest of the key, and the
-/// environment of the server.
+/// The API key store, read by digest, and the environment of the server, which the access check
+/// uses to find an API key.
 ///
 /// The store is the read part of
 /// [`ApiKeyRepository`](crate::traits::api_key_repository::ApiKeyRepository). A key of another

@@ -41,7 +41,7 @@ With the local Supabase stack running (see "Local Supabase Stack"), start the bi
 - A path that no route matches answers `404` with an RFC 9457 problem body, sent as `application/problem+json`, with the code `not_found`.
 - The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
   - Without the header, the request gets `401` with the code `missing_credentials`.
-  - A malformed or unknown API key, or a login token that fails its check, gets `401` with the code `invalid_credentials`. A malformed key fails before any store read.
+  - A malformed or unknown API key, an API key of another environment than the server, or a login token that fails its check, gets `401` with the code `invalid_credentials`. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
