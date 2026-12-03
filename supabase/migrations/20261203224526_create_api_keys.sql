@@ -1,7 +1,7 @@
 -- The API keys of the accounts. The API stores only the SHA-256 digest of a key, never the key.
 --
 -- `digest`: the hex SHA-256 of the full key, as `Sha256Digest` writes it: 64 lowercase hex
--- characters. The check rejects any other text, which no lookup by digest could find.
+-- characters. A lookup by digest never finds any other text, so the check rejects it.
 -- `display_prefix`: the prefix and the first 4 characters of the secret, such as `ak_live_3f9c`.
 -- `revoked_at`: the adapter sets it once and never clears it, so a revoked key never becomes valid
 -- again. The table does not enforce this. The row stays for audit.

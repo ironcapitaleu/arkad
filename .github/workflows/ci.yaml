@@ -116,6 +116,7 @@ jobs:
     - name: Data API Check
       run: |
         anon_key=$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
+        test -n "$anon_key" || { echo "supabase status printed no ANON_KEY"; exit 1; }
         body=$(curl -s -H "apikey: $anon_key" -H "Authorization: Bearer $anon_key" \
           -H 'Accept-Profile: access' http://127.0.0.1:54321/rest/v1/api_keys)
         echo "$body"
