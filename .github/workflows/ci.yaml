@@ -96,26 +96,28 @@ jobs:
       with:
         version: 3.2.0
     # `supabase/config.toml` reads its `env()` values from `supabase/.env` and needs the file of
-    # signing keys. The checks below use no Auth, so the template and an empty key set do.
+    # signing keys. Auth signs the `anon` key with the generated key.
     - name: Create the Files of the Local Stack
       run: |
         cp supabase/.env.example supabase/.env
         echo '[]' > supabase/signing_keys.json
+        supabase gen signing-key --algorithm ES256 --append
     # `supabase start` applies every migration to a fresh database. The Data API check needs the
-    # database, PostgREST, and Kong, so every other service stays off.
+    # database, Auth for the `anon` key, PostgREST, and Kong, so every other service stays off.
     - name: Start the Local Stack
       run: >
         supabase start
-        -x gotrue,realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
     - name: Migration Rerun Check
       run: |
         output=$(supabase migration up --output-format json)
         echo "$output"
         echo "$output" | jq -e '.applied == []'
-    # A request without a key runs as the role `anon`.
     - name: Data API Check
       run: |
-        body=$(curl -s -H 'Accept-Profile: access' http://127.0.0.1:54321/rest/v1/api_keys)
+        anon_key=$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
+        body=$(curl -s -H "apikey: $anon_key" -H "Authorization: Bearer $anon_key" \
+          -H 'Accept-Profile: access' http://127.0.0.1:54321/rest/v1/api_keys)
         echo "$body"
         echo "$body" | jq -e '.code == "PGRST106"'
     - name: Schema Privilege Check

@@ -2,10 +2,10 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The user confirms. The other developer shares the database and can object |
+| Status | Proposed. The owner of STA-575 confirms. Developer A shares the database and can object |
 | Date | 2026-12-03 |
-| Deciders | The user, with the other developer, who shares the database |
-| Ticket | [STA-575](https://linear.app/state-machine/issue/STA-575) |
+| Deciders | The owner of STA-575, with Developer A, who shares the database |
+| Ticket | [STA-575](https://linear.app/state-machine/issue/STA-575), accessed 2026-12-03 |
 
 ## Context
 
@@ -58,8 +58,8 @@ STA-575.
 
 ## Open Questions
 
-- The other developer shares the database and has not answered yet. An objection reopens the
-  decision before STA-579 or STA-580 merges.
+- Developer A shares the database and has not answered. An objection reopens the decision
+  before STA-579 or STA-580 merges.
 
 ## Sources
 
@@ -70,4 +70,4 @@ STA-575.
   answered `406` with the code `PGRST106` and the message `Invalid schema: access`. A request for
   `/rest/v1/` in the schema `public`, with the key of `anon`, answered `200`.
 - [STA-575 comment `2c54fba0`](https://linear.app/state-machine/issue/STA-575#comment-2c54fba0),
-  accessed 2026-12-03: the user chose `access` on 2026-12-03.
+  accessed 2026-12-03: the owner of STA-575 chose `access` on 2026-12-03.

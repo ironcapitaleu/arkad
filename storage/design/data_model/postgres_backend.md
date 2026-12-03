@@ -6,8 +6,8 @@ This note describes how the Postgres backend works: what the Postgres client in 
 adapter, how an adapter in another crate uses it, how a database error becomes a storage error, and
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
-Status: the migrations of the access tables exist. No Postgres client exists yet. The first
-Postgres adapter ticket, STA-579 or STA-580, adds the client to `storage` by this note.
+Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds no
+Postgres client. This note describes the client that the first Postgres adapter adds.
 
 | Decision | Record |
 | -------- | ------ |
@@ -148,14 +148,13 @@ Each table comes from a migration in `supabase/migrations/`
 | Where | How the database gets its tables |
 | ----- | -------------------------------- |
 | Laptop | `supabase start` applies every migration. `supabase migration up` applies a new one |
-| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, PostgREST, and Kong. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access` |
+| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, and Kong. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access` |
 | Hosted project | A CD step runs `supabase db push`. No ticket owns it yet |
 
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
 run through it in transaction mode, so a named statement fails in a test as it fails in production.
 The local stack needs `[db.pooler] enabled = true` and `pool_mode = "transaction"` in
-`supabase/config.toml`. The ticket that adds the client to `storage` turns them on, and runs the
-Postgres tests in the job `migrations`.
+`supabase/config.toml`. Both are off while no test needs the pooler.
 
 | Path | Local URL |
 | ---- | --------- |
@@ -184,7 +183,7 @@ erDiagram
         uuid key_id PK
         uuid account_id FK "ON DELETE CASCADE"
         text name "1 to 100 characters"
-        char64 digest UK "hex SHA-256 of the full key"
+        char64 digest UK "64 lowercase hex characters"
         text display_prefix
         text environment "live or test"
         timestamptz created_at "DEFAULT now()"
@@ -195,9 +194,9 @@ erDiagram
         uuid account_id PK
         text channel PK "api_key or login"
         date day PK "UTC day"
-        integer calls
+        integer calls ">= 0"
         timestamptz minute_start
-        integer minute_calls
+        integer minute_calls ">= 0"
     }
 ```
 
@@ -209,10 +208,10 @@ One row per API key. The table holds the digest of a key, never the key.
 | ------ | ---- |
 | `account_id` | The Supabase user that owns the key. Deleting the user deletes its keys |
 | `name` | 1 to 100 characters |
-| `digest` | The hex SHA-256 of the full key, as `Sha256Digest` writes it. Unique |
+| `digest` | The hex SHA-256 of the full key, as `Sha256Digest` writes it. Unique. A check rejects any text other than 64 lowercase hex characters |
 | `display_prefix` | The prefix and the first 4 characters of the secret, such as `ak_live_3f9c` |
 | `environment` | `live` or `test` |
-| `revoked_at` | Set once. A revoked key never becomes valid again, and its row stays |
+| `revoked_at` | The adapter sets it once and never clears it, so a revoked key never becomes valid again. The table does not enforce this. The row stays |
 
 The partial index `api_keys_active_by_account` on `account_id` holds the rows where `revoked_at` is
 null. It finds the active keys of one account.
@@ -220,8 +219,9 @@ null. It finds the active keys of one account.
 ### `access.api_usage`
 
 One row per account, channel, and UTC day. `calls` counts the calls of the day. `minute_start` and
-`minute_calls` count the calls of the current minute. A new day is a new row, so no job resets a
-count. The primary key is `(account_id, channel, day)`. The table has no foreign key.
+`minute_calls` count the calls of the current minute. Neither count can be negative. A new day is
+a new row, so no job resets a count. The primary key is `(account_id, channel, day)`. The table has
+no foreign key.
 
 ### The Data API
 
@@ -232,7 +232,7 @@ The Supabase Data API serves only the schemas in `[api] schemas` of `supabase/co
 {"code":"PGRST106","details":null,"hint":"Only the following schemas are exposed: public, graphql_public","message":"Invalid schema: access"}
 ```
 
-The job `migrations` sends this request on every pull request. A request without a key runs as
-`anon`. The job also checks that `anon` and `authenticated` have no `USAGE` on the schema. The
+The job `migrations` sends this request with the key of `anon` on every pull request. It also
+checks that `anon` and `authenticated` have no `USAGE` on the schema. The
 revokes of the migrations keep the tables closed to both roles even if `[api] schemas` lists
 `access`.
