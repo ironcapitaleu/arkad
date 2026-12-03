@@ -31,9 +31,9 @@ mod store_location;
 
 use std::env;
 use std::error::Error;
+use std::ffi::OsString;
 use std::fmt::Display;
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -49,12 +49,10 @@ use sec::jobs::transform::{
     run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
-use sec::shared::raw_document::RawDocument;
-use sec::shared::raw_source::RawSource;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
 use storage::JobKind;
-use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode, Read};
+use storage::implementations::repository::filesystem::IngestionMode;
 use uuid::Uuid;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::registry::Registry;
@@ -67,14 +65,14 @@ use constants::{
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR};
-use run_stores::{RunStores, StoreVariables, raw_store_root};
+use run_stores::{RawStore, RunStores, StoreVariables};
 use settings::{JobStep, PlanUnits, SettingError, TransformJob, Variables, WorkTask, plan_units};
 use storage_root::STORAGE_ROOT_ENV_VAR;
 use task_events::{TimedWork, UnitTime, summary_context, unit_context};
 
-/// The stores of a run: the root of the raw store, and the stores that [`RunStores`] builds.
+/// The stores of a run: the raw store, and the stores that [`RunStores`] builds.
 struct Stores {
-    raw: PathBuf,
+    raw: RawStore,
     run: RunStores,
 }
 
@@ -117,7 +115,10 @@ async fn main() -> ExitCode {
         Ok(run) => run,
         Err(error) => return startup_failed(&error, &json!({})),
     };
-    let stores = match stores_of(&StoreVariables::from_env()) {
+    let stores = match stores_of(
+        env::var_os(STORAGE_ROOT_ENV_VAR),
+        &StoreVariables::from_env(),
+    ) {
         Ok(stores) => stores,
         Err(error) => return startup_failed(&error, &json!({})),
     };
@@ -143,14 +144,22 @@ fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
     Ok(Run { job, step })
 }
 
-/// Builds the stores of a run from `ARKAD_STORAGE_ROOT` and `variables`.
+/// Builds the stores of a run from `raw`, the value of `ARKAD_STORAGE_ROOT`, and `variables`.
+///
+/// The raw store touches no disk, and the run stores create their roots only after `check`
+/// accepts both locations and every GCS client builds. So a run whose location fails a check, or
+/// whose GCS client fails, creates no root.
 ///
 /// # Errors
 ///
-/// Returns the error of [`raw_store_root`] or [`RunStores::new`].
-fn stores_of(variables: &StoreVariables) -> Result<Stores, run_stores::RunStoresError> {
+/// Returns the error of [`RunStores::new`] or [`RawStore::new`].
+fn stores_of(
+    raw: Option<OsString>,
+    variables: &StoreVariables,
+) -> Result<Stores, run_stores::RunStoresError> {
+    let raw = RawStore::new(raw, variables)?;
     Ok(Stores {
-        raw: raw_store_root(env::var_os(STORAGE_ROOT_ENV_VAR))?,
+        raw,
         run: RunStores::new(variables)?,
     })
 }
@@ -214,7 +223,11 @@ const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRang
 async fn plan(stores: &Stores, job: TransformJob, units: PlanUnits, now: Timestamp) -> ExitCode {
     let kind = job_kind(job);
     let source = RawStoreListing::new(
-        RawStoreReaders::filesystem(&stores.raw),
+        RawStoreReaders {
+            notes: stores.raw.reader(),
+            daily_indexes: stores.raw.reader(),
+            filings: stores.raw.reader(),
+        },
         listing_of(job, units, now),
     );
     let ingestion_mode = plan_ingestion_mode(job, units);
@@ -317,7 +330,7 @@ async fn work(stores: &Stores, job: TransformJob, task: &WorkTask, execution_id:
     });
     match job {
         TransformJob::Notes => {
-            let raw_store = raw_reader(&stores.raw);
+            let raw_store = stores.raw.reader();
             let work = NotesUnitWork {
                 raw_store: &raw_store,
                 datasets,
@@ -344,9 +357,9 @@ async fn work(stores: &Stores, job: TransformJob, task: &WorkTask, execution_id:
             let task_context = merge(task_context, fields);
             let work = FilingDayUnitWork {
                 stores: FilingDayStores {
-                    daily_indexes: raw_reader(&stores.raw),
-                    instances: raw_reader(&stores.raw),
-                    submissions: raw_reader(&stores.raw),
+                    daily_indexes: stores.raw.reader(),
+                    instances: stores.raw.reader(),
+                    submissions: stores.raw.reader(),
                 },
                 datasets,
                 context,
@@ -467,15 +480,6 @@ fn merge(mut context: Value, extra: Value) -> Value {
     context
 }
 
-/// Returns a reader of the raw documents of the source `S` under `root`.
-fn raw_reader<S: RawSource>(root: &Path) -> FilesystemRepository<Read, RawDocument<S>> {
-    FilesystemRepository::builder()
-        .reader()
-        .document_type::<RawDocument<S>>()
-        .root(root)
-        .build()
-}
-
 /// Returns the context of a `filing_rejected` event: the unit key, the filing, and the error text.
 fn rejection_context(unit_key: &str, filing: &str, error: &dyn Display) -> Value {
     json!({
@@ -517,6 +521,44 @@ mod tests {
     use super::*;
 
     const NOW: &str = "2026-11-29T03:00:00Z";
+
+    #[test]
+    fn should_create_no_dataset_root_when_the_raw_store_names_another_scheme() {
+        let temporary = TempDir::new()
+            .expect("Given a writable temporary directory, creating one should succeed");
+        let datasets = temporary.path().join("datasets");
+        let variables = StoreVariables {
+            datasets: Some(datasets.clone().into()),
+            control: Some(temporary.path().join("control").into()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = stores_of(Some("s3://arkad-dev-raw".into()), &variables);
+        let result = datasets.exists();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_raw_root_when_the_control_location_names_a_prefix() {
+        let temporary = TempDir::new()
+            .expect("Given a writable temporary directory, creating one should succeed");
+        let raw = temporary.path().join("raw");
+        let variables = StoreVariables {
+            datasets: Some(temporary.path().join("datasets").into()),
+            control: Some("gs://arkad-dev-control/silver".into()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = stores_of(Some(raw.clone().into()), &variables);
+        let result = raw.exists();
+
+        assert_eq!(result, expected_result);
+    }
 
     fn now() -> Timestamp {
         NOW.parse()

@@ -45,8 +45,8 @@ locals {
     "${pair[0]} ${pair[1]}" => { member = pair[0], bucket = pair[1] }
   }
 
-  # The path where a job that reads or writes the raw store mounts its bucket.
-  # `ARKAD_STORAGE_ROOT` takes a path only.
+  # The path where a job that reads or writes the raw store mounts its bucket. The jobs set
+  # `ARKAD_STORAGE_ROOT` to this path. The binaries also take `gs://bucket/prefix`.
   raw_mount_path = "/mnt/raw"
 
   # The variables of every job that reads or writes silver.

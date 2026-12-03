@@ -4,6 +4,7 @@
 //! summary logs of a facade run. Each call records its context as a JSON object, for the logger in
 //! `json_log.rs`.
 
+use std::env;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
@@ -14,14 +15,14 @@ use sec::prelude::{StreamError, StreamItem};
 use sec::shared::http_client::implementations::sec_client::SecClient;
 use sec::shared::http_client::implementations::sec_client::error::FailedSecRequest;
 use serde_json::Value;
-use storage::implementations::repository::filesystem::{FilesystemRepository, Write};
 use url::Url;
 use uuid::Uuid;
 
+use crate::run_stores::{RawStore, RunStoresError, StoreVariables};
 use crate::sec_client::{
     USER_AGENT_ENV_VAR, default_user_agent_warning, sec_client, startup_error_cause,
 };
-use crate::storage_root::create_root;
+use crate::storage_root::STORAGE_ROOT_ENV_VAR;
 
 /// Top-level batch events.
 // Only `backfill` logs the step events. `daily_filings` includes this file too, so `dead_code`
@@ -96,19 +97,22 @@ fn log_request_retry(error: &FailedSecRequest, url: &Url, retry: u32) {
     );
 }
 
-/// Creates the root directory of `repository`, and logs a failure.
+/// Builds the raw store that `ARKAD_STORAGE_ROOT` names, creates its root, and logs a failure.
 ///
 /// # Errors
 ///
-/// Returns the error of [`create_root`].
-pub fn startup_create_root<D>(repository: &FilesystemRepository<Write, D>) -> std::io::Result<()> {
-    create_root(repository).inspect_err(|error| {
+/// Returns the error of [`RawStore::new`] or [`RawStore::create_root`].
+pub fn startup_raw_store() -> Result<RawStore, RunStoresError> {
+    RawStore::new(
+        env::var_os(STORAGE_ROOT_ENV_VAR),
+        &StoreVariables::from_env(),
+    )
+    .and_then(|store| store.create_root().map(|()| store))
+    .inspect_err(|error| {
         tracing::error!(
             event = %BatchEvent::StartupFailed,
-            message = %format!(
-                "[FailedStorageRootCreation] Failed to create the storage root, Reason: '{error}'"
-            ),
-            context = %serde_json::json!({ "root": repository.root().display().to_string() }),
+            message = %error,
+            context = %serde_json::json!({ "env_var": STORAGE_ROOT_ENV_VAR }),
         );
     })
 }

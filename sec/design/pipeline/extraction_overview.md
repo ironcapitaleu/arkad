@@ -128,8 +128,8 @@ periods and the catch-up at the same time.
 
 ## Where: The Raw Store
 
-All files go to a `DocumentStore` under `ARKAD_STORAGE_ROOT`. The library accepts a
-`FilesystemRepository` or a `GcsDocumentRepository`. The binaries build a filesystem store. Each document has a metadata
+All files go to a `DocumentStore` under `ARKAD_STORAGE_ROOT`. The store holds a
+`FilesystemRepository` for a path, or a `GcsDocumentRepository` for `gs://bucket/prefix`. Each document has a metadata
 file beside it, with the suffix `.meta.json`.
 
 ```mermaid
@@ -452,7 +452,8 @@ period of `backfill` retries too, and downloads the whole file again.
 
 ### Before a Run
 
-- `ARKAD_STORAGE_ROOT` names the store. The binary creates the folder if it is missing.
+- `ARKAD_STORAGE_ROOT` names the store: a path, or `gs://bucket/prefix` for `backfill` and
+  `daily_filings`. For a path, the binary creates the folder if it is missing.
 - `ARKAD_SEC_USER_AGENT` names the caller, as the SEC requires. If it is unset, the binary sends a
   placeholder and logs a warning.
 - `daily_filings` needs `ARKAD_FROM`. `backfill` needs no date.
@@ -594,7 +595,7 @@ builds one image per binary. No Cloud Run job exists yet.
 
 | Variable | Binaries | Effect | Default |
 | -------- | -------- | ------ | ------- |
-| `ARKAD_STORAGE_ROOT` | All | The root folder of the store | `data` |
+| `ARKAD_STORAGE_ROOT` | All | The root folder of the store, or `gs://bucket/prefix` for `backfill` and `daily_filings` | `data` |
 | `ARKAD_SEC_USER_AGENT` | All | The `User-Agent` sent to the SEC | A placeholder, with a warning |
 | `ARKAD_FILES_IN_FLIGHT` | `backfill` | Notes files that download at once | 2 |
 | `ARKAD_FROM` | `daily_filings` | The first date: `YYYY-MM-DD`, `yesterday`, or `yesterday-N` | Required |

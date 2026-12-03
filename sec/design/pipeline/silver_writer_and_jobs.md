@@ -573,8 +573,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path,
-  `data` if it is unset or empty. `transform` reads it through the filesystem backend.
+  timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path
+  or `gs://bucket/prefix`, `data` if it is unset or empty. `RawStore` reads it through the
+  filesystem or the GCS backend.
 - `transform` and `series` build their stores at startup through the shared `RunStores`.
   `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty. `ARKAD_CONTROL_ROOT` names
   the plans, the done objects, and the leases, `control` if unset or empty. Each names a path or
@@ -590,8 +591,6 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   The workflow `leased-job` reads the lease in the control bucket with its GCS generation. A run
   checks both locations and builds every GCS client before it creates a root, so a failed check or
   client creates no root. These values fail at startup:
-  - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The binaries build only a
-    filesystem raw store.
   - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
     set: `MissingGcsLocation`. A path on Cloud Run is a bucket mount, which has no hard links.
   - A `gs://` location with a prefix, such as `gs://bucket/a`: `UnsupportedPrefix`. The GCS

@@ -8,7 +8,7 @@ mod settings;
 mod gcs_access;
 #[path = "../shared/json_log.rs"]
 mod json_log;
-// This binary reads no raw store, so `raw_store_root` would fire `dead_code`.
+// This binary reads no raw store, so `RawStore` would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/run_stores.rs"]
 mod run_stores;
