@@ -128,8 +128,8 @@ periods and the catch-up at the same time.
 
 ## Where: The Raw Store
 
-All files go to a `DocumentStore` under `ARKAD_STORAGE_ROOT`. The library accepts a
-`FilesystemRepository` or a `GcsDocumentRepository`. The binaries build a filesystem store. Each document has a metadata
+All files go to a `DocumentStore` under `ARKAD_STORAGE_ROOT`. The store holds a
+`FilesystemRepository` for a path, or a `GcsDocumentRepository` for `gs://bucket/prefix`. Each document has a metadata
 file beside it, with the suffix `.meta.json`.
 
 ```mermaid
