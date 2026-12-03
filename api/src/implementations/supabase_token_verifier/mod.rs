@@ -333,10 +333,10 @@ mod tests {
     use jsonwebtoken::{EncodingKey, Header};
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
-    use storage::{AccountId, InvalidAccountId};
     use uuid::Uuid;
 
     use super::*;
+    use crate::shared::account_id::{AccountId, InvalidAccountId};
     use crate::tests::fixtures::fake_jwks_source::FakeJwksSource;
     use crate::tests::fixtures::test_signing_key::TestSigningKey;
 

@@ -15,8 +15,9 @@ and the state.
 | `variables.tf` | The inputs, with their validations |
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
-| `iam.tf` | The accounts `planner` and `deployer`, their roles, and the claims they trust |
-| `outputs.tf` | The values that the GitHub environment needs |
+| `storage.tf` | The raw store, dataset, and control buckets |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
+| `outputs.tf` | The provider and the emails of `planner` and `deployer` for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
@@ -30,6 +31,7 @@ and the state.
 | `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
 
@@ -106,6 +108,10 @@ Run the commands in `deploy/tofu/`.
    export TF_VAR_github_repository=ironcapitaleu/arkad TF_VAR_github_repository_id=851844471 TF_VAR_planner_principal_set=<planner_principal_set> TF_VAR_deployer_principal_set=<deployer_principal_set>
    ```
 
+   ```bash
+   export TF_VAR_agent_members='<agent_members>'
+   ```
+
 3. Write the plan, and read it:
 
    ```bash
@@ -119,11 +125,42 @@ Run the commands in `deploy/tofu/`.
    ```
 
 5. Read the values for the GitHub environment: the provider of Workload Identity Federation and
-   the account emails.
+   the emails of `planner` and `deployer`. "GitHub Environments" lists them.
 
    ```bash
    tofu output
    ```
+
+## GitHub Environments
+
+The GitHub environments `development` and `production` hold the values of each environment as
+environment variables. No variable and no environment holds a secret. GitHub
+rejects a variable name that starts with `GITHUB_`, so the names below use `REPOSITORY_*`.
+
+| Variable | Source |
+| -------- | ------ |
+| `ENVIRONMENT` | `environment` of "Variables" |
+| `PROJECT_ID` | `project_id` of "Variables" |
+| `REGION` | `region` of "Variables" |
+| `STATE_BUCKET` | `<project_id>-tofu-state` |
+| `REPOSITORY_NAME` | `github_repository` of "Variables" |
+| `REPOSITORY_ID` | `github_repository_id` of "Variables" |
+| `PLANNER_PRINCIPAL_SET` | `planner_principal_set` of "Variables" |
+| `DEPLOYER_PRINCIPAL_SET` | `deployer_principal_set` of "Variables" |
+| `AGENT_MEMBERS` | `agent_members` of "Variables", as JSON |
+| `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
+| `PLANNER_EMAIL` | `planner_email` of `tofu output` |
+| `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
+
+`production` requires an approval by the owner, with no bypass for admins, and accepts only tags
+`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
+uses it.
+
+To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
+
+```bash
+gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
+```
 
 ## Provider Upgrade
 

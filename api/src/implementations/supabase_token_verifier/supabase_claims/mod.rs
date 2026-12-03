@@ -4,8 +4,8 @@
 
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
-use storage::AccountId;
 
+use crate::shared::account_id::AccountId;
 use crate::traits::token_verifier::{TokenError, VerifiedToken};
 
 /// How long after its `exp` time a token still passes, to allow for clock skew.
@@ -125,10 +125,10 @@ mod tests {
     use jiff::civil::date;
     use jiff::tz::TimeZone;
     use pretty_assertions::assert_eq;
-    use storage::InvalidAccountId;
     use uuid::Uuid;
 
     use super::*;
+    use crate::shared::account_id::InvalidAccountId;
 
     const ISSUER: &str = "http://127.0.0.1:54321/auth/v1";
     const SUB: &str = "0193b2c1-7d4e-7a2b-9c3d-4e5f6a7b8c9d";

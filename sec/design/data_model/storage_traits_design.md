@@ -17,16 +17,16 @@ feed the source stores. The code holds the raw store. The other tiers are in
 ## Crates
 
 ```text
-sec              ──▶ storage    storage: the ports, the errors, and FilesystemRepository
-storage-postgres ──▶ storage    planned: the Postgres backend
+sec ──▶ storage    storage: the ports, the errors, and the backends
+api ──▶ storage    planned: with the feature postgres, for the Postgres adapters of api
 ```
 
-An arrow points from a crate to a crate it depends on. `storage` depends on no database driver, and
-`sec` is the only crate of the workspace that depends on it.
+An arrow points from a crate to a crate it depends on. `storage` compiles a database driver only
+behind a Cargo feature, such as the planned `postgres`.
 
 Only a composition root, the `main` of a binary, builds a concrete backend. Library code takes a
-type that implements a port. [ADR 0005](../../../docs/adr/0005-storage-ports-crate.md) records why
-the Postgres backend gets a crate of its own.
+type that implements a port. [ADR 0096](../../../docs/adr/0096-database-backends-in-storage-behind-a-feature.md)
+records why the Postgres client sits in `storage` behind a feature.
 
 ## Ports
 
@@ -63,8 +63,8 @@ None of this section has code. It follows
 - **Transform** reads the raw store and writes silver: Parquet units and the `unit_manifests` list
   ([`silver_layer.md`](../pipeline/silver_layer.md)).
 - **Load** reads one silver unit and writes its graph rows, its fact rows, and a ledger row in one
-  Postgres transaction. The backend lives in `storage-postgres`. If the ledger holds a unit, a
-  rerun skips it.
+  Postgres transaction. The backend uses the Postgres client of `storage`, behind the feature
+  `postgres`. If the ledger holds a unit, a rerun skips it.
 - The graph tier and the fact tier share one Supabase Postgres database (ADR 0001). The graph tier
   holds the metadata store. The fact tier holds the facts of the source stores. The gold
   design places the records that are not facts, such as the GLEIF LEI records.

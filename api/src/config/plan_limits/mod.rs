@@ -37,9 +37,10 @@ use std::str::FromStr;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::error::Category;
-use storage::{AccountPlan, Channel};
 
 use super::{ConfigError, PLAN_LIMITS_ENV_VAR};
+use crate::shared::account_plan::AccountPlan;
+use crate::shared::channel::Channel;
 use crate::shared::depth::Depth;
 
 /// The limits and the depth of every plan, for both channels.

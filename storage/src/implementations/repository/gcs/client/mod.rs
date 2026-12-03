@@ -1,7 +1,7 @@
 //! # GCS Client
 //!
 //! Provides [`GcsClient`], which uploads, downloads, lists, and deletes the objects of one bucket,
-//! and reads their generations, through the GCS JSON API.
+//! and reads their generations and whether the bucket exists, through the GCS JSON API.
 //!
 //! ## Usage
 //!
@@ -89,8 +89,8 @@ pub struct ObjectPage {
     pub next_page_token: Option<String>,
 }
 
-/// Uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations,
-/// through the GCS JSON API.
+/// Uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations
+/// and whether the bucket exists, through the GCS JSON API.
 ///
 /// Each request carries the access token that its [`AccessTokenSource`] gives. The code that
 /// builds the client chooses the source. TLS goes through `rustls`. The client retries no request.
@@ -135,6 +135,12 @@ impl GcsClient {
             bucket: bucket.into(),
             token_source,
         })
+    }
+
+    /// Returns the name of the bucket.
+    #[must_use]
+    pub fn bucket(&self) -> &str {
+        &self.bucket
     }
 
     /// Uploads the bytes as the object, only if the generation of the object matches.
@@ -267,6 +273,34 @@ impl GcsClient {
             StatusCode::NO_CONTENT => Ok(DeleteOutcome::Deleted),
             StatusCode::NOT_FOUND => Ok(DeleteOutcome::Missing),
             StatusCode::PRECONDITION_FAILED => Ok(DeleteOutcome::PreconditionFailed),
+            _ => Err(self.status_error(status, &body, &action)),
+        }
+    }
+
+    /// Returns whether the bucket exists.
+    ///
+    /// GCS answers 404 for a missing bucket as for a missing object, so a caller that finds no
+    /// object asks this to tell the two apart. The check lists at most one object, so it needs
+    /// the permission `storage.objects.list` and no bucket permission.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`BackendError::UnreachableStorage`] if a request fails before the whole answer arrives.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
+    /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 404.
+    pub async fn bucket_exists(&self) -> Result<bool, BackendError> {
+        let action = "the bucket check".to_owned();
+        let url = self.url(&["storage", "v1", "b", &self.bucket, "o"]);
+        let request = self
+            .http
+            .get(url)
+            .query(&[("maxResults", "1"), ("fields", "kind")]);
+        let (status, body) = self.send(request, &action).await?;
+        match status {
+            StatusCode::OK => Ok(true),
+            StatusCode::NOT_FOUND => Ok(false),
             _ => Err(self.status_error(status, &body, &action)),
         }
     }
@@ -760,6 +794,43 @@ mod tests {
         let expected_result = Ok(None);
 
         let result = client.generation(NAME).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_at_most_one_object_when_checking_the_bucket() {
+        let server = server_with(answer(200, r#"{"kind":"storage#objects"}"#)).await;
+        let client = client_of(&server);
+
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?maxResults=1&fields=kind HTTP/1.1";
+
+        let _exists = client.bucket_exists().await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_true_when_gcs_answers_200_to_a_bucket_check() {
+        let server = server_with(answer(200, r#"{"kind":"storage#objects"}"#)).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(true);
+
+        let result = client.bucket_exists().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_false_when_gcs_answers_404_to_a_bucket_check() {
+        let server = server_with(answer(404, "Not Found")).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(false);
+
+        let result = client.bucket_exists().await;
 
         assert_eq!(result, expected_result);
     }

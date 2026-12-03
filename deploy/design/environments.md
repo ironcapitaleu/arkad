@@ -63,9 +63,10 @@ with its values, and no change to the code
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
   environment name, the project ID, the region, the state bucket, the provider of Workload
-  Identity Federation, the account emails, and the schedule. Its secrets hold every secret. CD
-  passes the state bucket to `tofu init` with `-backend-config`, and each other value as a
-  `TF_VAR_*`.
+  Identity Federation, and the emails of `planner` and `deployer`. Once the jobs exist, variables
+  hold the schedule, the user agent of the SEC requests, the job sizes, and the source
+  repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
+  `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
 - **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
   environment name. The name only enters resource names. A value that differs between
   environments is a variable with no default. A resource that exists in one environment only
@@ -159,8 +160,10 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
-The roles on the state bucket are project roles with a condition that names the bucket. A
-bucket role needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of `planner` lacks it.
+Each role on a bucket, the state bucket included, is a project role with a condition that names
+the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
+`planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
 `environment` of the GitHub token. It accepts a token only if the repository is `ironcapitaleu/arkad`
@@ -189,7 +192,7 @@ variable names. The configuration adds the prefix of the pool to the claim
 ## Secrets and Settings
 
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
-  of them secret. `production` requires an approval.
+  of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
 - **Secret Manager** holds each secret that a job or a service reads at runtime. The data path
   needs none today.
 - The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
@@ -234,7 +237,9 @@ always belongs to the commit of the git tag.
 | Workflows | `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
 | Cloud Scheduler | One trigger a day | Starts the daily run |
 
-Every bucket has uniform bucket-level access and no public access.
+Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
+data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+`extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
@@ -314,8 +319,6 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The GitHub environments.** They do not exist yet. Before its first deploy, each one takes the
-  values that [`README.md`](../tofu/README.md), "Variables", lists, such as
-  `project_id = arkad-prod` for `production`.
-- **The roles of `deployer`.** The first apply in development checks the list above. A missing role
-  fails the apply and names the permission.
+- **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
+  list above. A missing role fails the apply and names the
+  permission.
