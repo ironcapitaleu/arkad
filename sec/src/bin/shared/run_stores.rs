@@ -793,6 +793,27 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_emulator_token_when_the_storage_url_is_set_on_cloud_run() {
+        let variables = StoreVariables {
+            gcs_storage_url: Some("http://localhost:4443".to_owned()),
+            ..gcs_variables(true)
+        };
+        let mut clients = GcsClients::new(&variables);
+
+        let expected_result = true;
+
+        clients
+            .client("arkad-dev-control")
+            .expect("Given a valid bucket and URL, the client should build without a request");
+        let result = matches!(
+            clients.shared.as_ref().map(|(_, token)| token.as_ref()),
+            Some(RunToken::Emulator)
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_the_default_raw_root_when_the_variable_is_empty() {
         let value = Some(OsString::new());
 
