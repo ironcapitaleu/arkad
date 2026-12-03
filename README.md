@@ -642,6 +642,9 @@ Start the stack. The first start downloads the images:
 supabase start
 ```
 
+On a new database, `supabase start` applies every migration of `supabase/migrations/`. On a
+running stack, `supabase migration up` applies the new ones.
+
 `supabase start` prints the URLs and the publishable key. Request a sign-in code with the
 publishable key:
 
