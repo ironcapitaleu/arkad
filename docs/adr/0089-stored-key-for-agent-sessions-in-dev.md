@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-686 comment `516db4e2`](https://linear.app/state-machine/issue/STA-686#comment-516db4e2), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -95,6 +95,41 @@ Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
   sets. Each task sends SEC requests with the `User-Agent` that prod also uses. So a run with many
   tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
   too. This amendment adds no guard against it.
+
+## Amendment 2: Agents Read the Metrics of Dev
+
+Date: 2026-12-03.
+
+### Reason
+
+[STA-686](https://linear.app/state-machine/issue/STA-686) (accessed 2026-12-03) asks for the
+memory and CPU of each job execution in dev. Cloud Monitoring holds them as
+`run.googleapis.com/container/memory/utilizations` and `container/cpu/utilizations`. The roles of
+Amendment 1 hold no permission of Cloud Monitoring, so an agent cannot read them. On 2026-12-03 the
+owner chose to add `roles/monitoring.viewer` for agents, and not to read the metrics by hand.
+
+### Decision
+
+1. **Each member of `agent_members` also gets `roles/monitoring.viewer` on the project, with no
+   condition.** The role holds 35 permissions. Each one reads or lists time series, metric
+   descriptors, dashboards, alert policies, uptime checks, or their tags. None writes.
+2. **Decisions 2 and 3 of Amendment 1 stay.** No role of an agent writes, and prod sets
+   `agent_members = []`.
+
+### Options Considered
+
+Read on 2026-12-03 with `gcloud iam roles describe roles/monitoring.viewer`: stage GA, 35
+permissions, each a read or a list.
+
+| Option | Who reads the metrics | Why it lost |
+| ------ | --------------------- | ----------- |
+| **`roles/monitoring.viewer` (chosen)** | The agent | |
+| No role | The owner, in the console, after each run | The owner runs a step by hand, and STA-686 asks for none |
+
+### Consequences
+
+- An agent reads the memory, CPU, and other metrics of every job and workflow of dev.
+- A leak of the key also lets the holder read the metrics, dashboards, and alert policies of dev.
 
 ## Options Considered
 

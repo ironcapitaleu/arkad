@@ -58,7 +58,7 @@ run "should_grant_the_roles_to_run_and_read_the_jobs_and_the_workflows_when_agen
   }
 
   assert {
-    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/logging.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.jobsExecutorWithOverrides", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.invoker", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.viewer"])
+    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/logging.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/monitoring.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.jobsExecutorWithOverrides", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.invoker", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.viewer"])
     error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])}'."
   }
 }
