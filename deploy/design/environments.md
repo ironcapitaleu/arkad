@@ -288,7 +288,8 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The GitHub environments.** They do not exist yet. Each one takes the values of "Parity"
-  before its first deploy, such as `project_id = arkad-prod` for `production`.
+- **The GitHub environments.** They do not exist yet. Each one takes the values that
+  [`README.md`](../tofu/README.md), "Variables", lists before its first deploy, such as
+  `project_id = arkad-prod` for `production`.
 - **The roles of `deployer`.** The first apply in development checks the list above. A missing role
   fails the apply and names the permission.
