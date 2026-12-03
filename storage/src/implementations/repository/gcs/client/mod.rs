@@ -299,7 +299,8 @@ impl GcsClient {
     /// Returns whether the bucket exists.
     ///
     /// GCS answers 404 for a missing bucket as for a missing object, so a caller that finds no
-    /// object asks this to tell the two apart.
+    /// object asks this to tell the two apart. The check lists at most one object, so it needs
+    /// the permission `storage.objects.list` and no bucket permission.
     ///
     /// # Errors
     ///
@@ -309,9 +310,12 @@ impl GcsClient {
     /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
     /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 404.
     pub async fn bucket_exists(&self) -> Result<bool, BackendError> {
-        let action = "the metadata read of the bucket".to_owned();
-        let url = self.url(&["storage", "v1", "b", &self.bucket]);
-        let request = self.http.get(url).query(&[("fields", "name")]);
+        let action = "the bucket check".to_owned();
+        let url = self.url(&["storage", "v1", "b", &self.bucket, "o"]);
+        let request = self
+            .http
+            .get(url)
+            .query(&[("maxResults", "1"), ("fields", "kind")]);
         let (status, body) = self.send(request, &action).await?;
         match status {
             StatusCode::OK => Ok(true),
@@ -892,11 +896,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_ask_for_the_name_of_the_bucket_when_checking_the_bucket() {
-        let server = server_with(answer(200, r#"{"name":"fake-bucket"}"#)).await;
+    async fn should_list_at_most_one_object_when_checking_the_bucket() {
+        let server = server_with(answer(200, r#"{"kind":"storage#objects"}"#)).await;
         let client = client_of(&server);
 
-        let expected_result = "GET /storage/v1/b/fake-bucket?fields=name HTTP/1.1";
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?maxResults=1&fields=kind HTTP/1.1";
 
         let _exists = client.bucket_exists().await;
         let result = server.requests()[0].request_line().to_owned();
@@ -906,7 +910,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_return_true_when_gcs_answers_200_to_a_bucket_check() {
-        let server = server_with(answer(200, r#"{"name":"fake-bucket"}"#)).await;
+        let server = server_with(answer(200, r#"{"kind":"storage#objects"}"#)).await;
         let client = client_of(&server);
 
         let expected_result = Ok(true);

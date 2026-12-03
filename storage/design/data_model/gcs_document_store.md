@@ -54,9 +54,10 @@ The metadata goes first for two reasons:
   `StoredDocument::Missing`, and the next write repairs it. Document first would leave a document
   without metadata, which no listing finds.
 
-Step 2 downloads the whole stored document, because the check needs its SHA-256 digest. GCS stores
-only a CRC32C and an MD5 of an object, so it cannot answer the check. A write whose stored metadata
-differs sends no download of the document.
+Step 2 downloads the whole stored document and checks its SHA-256 digest, the digest the metadata
+names. A check of the `md5Hash` of the object would need a second hash of the new bytes, and a
+composite object carries no `md5Hash`. A write whose stored metadata differs sends no download of
+the document.
 
 Two runs that write one key at once both succeed, and the last upload of each object wins. If the
 uploads interleave, one run's metadata can stay beside the other run's document, until the next
@@ -68,11 +69,14 @@ write. The raw store has one writer per key, so the backend does not guard again
 the key suffix, the document type and version, the size, and the SHA-256 digest. A missing document
 returns `None`. A document without its metadata object fails.
 
-GCS answers 404 for a missing bucket as for a missing object. So the first read of a repository
-that finds no document asks GCS whether the bucket exists. A missing bucket fails with
-`BackendError::UnreachableStorage`, as a missing root does in the filesystem backend. Later misses
-send no check, so a run with many misses pays for one extra request. A write to a missing bucket
-fails on its first upload.
+GCS answers 404 for a missing bucket as for a missing object. So a read that finds no document
+asks GCS whether the bucket exists, unless an earlier read of the repository found the bucket. A
+missing bucket fails with `BackendError::UnreachableStorage`, as a missing root does in the
+filesystem backend. A run pays for one extra request at most.
+
+The check lists at most one object of the bucket. So it needs `storage.objects.list`, which the
+object roles `objectViewer`, `objectUser`, and `objectAdmin` hold. It needs no bucket permission. A
+write to a missing bucket fails on its first upload.
 
 ## List
 
