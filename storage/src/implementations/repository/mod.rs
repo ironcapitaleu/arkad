@@ -12,6 +12,9 @@
 //!   documents as files under a root directory.
 //! - `gcs`: The `GcsClient` of the GCS JSON API that the GCS backends share. Only the feature
 //!   `gcs` compiles it.
+//! - `gcs_document`: The `GcsDocumentRepository` storing documents as objects of a GCS bucket, in
+//!   the layout of the [`FilesystemRepository`](filesystem::FilesystemRepository). Only the
+//!   feature `gcs` compiles it.
 //! - [`lease`]: Two lease stores.
 //!   [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) stores each lease as a file
 //!   under a root directory. `GcsLeaseRepository` stores each lease as an object of a GCS bucket.
@@ -24,5 +27,7 @@
 pub mod filesystem;
 #[cfg(feature = "gcs")]
 pub mod gcs;
+#[cfg(feature = "gcs")]
+pub mod gcs_document;
 pub mod lease;
 pub mod write_once;

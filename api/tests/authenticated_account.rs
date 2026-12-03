@@ -14,6 +14,7 @@ use api::AppState;
 use api::middleware::authentication::AuthenticatedAccount;
 use api::middleware::problem::render_problem;
 use api::middleware::request_id::assign_request_id;
+use api::shared::account_id::AccountId;
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
 use api::traits::token_verifier::VerifiedToken;
 use axum::Router;
@@ -27,7 +28,6 @@ use http_body_util::BodyExt;
 use jiff::Timestamp;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
-use storage::AccountId;
 use tower::ServiceExt;
 use uuid::Uuid;
 

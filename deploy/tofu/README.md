@@ -18,7 +18,7 @@ and the state.
 | `storage.tf` | The raw store, dataset, and control buckets |
 | `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
-| `outputs.tf` | The values that the GitHub environment needs |
+| `outputs.tf` | The provider, the emails of `planner` and `deployer`, and the path of the image repository for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
@@ -126,15 +126,44 @@ Run the commands in `deploy/tofu/`.
    ```
 
 5. Read the values for the GitHub environment: the provider of Workload Identity Federation, the
-   account emails, the bucket names, and the path of the image repository.
+   emails of `planner` and `deployer`, and the path of the image repository. "GitHub
+   Environments" lists them.
 
    ```bash
    tofu output
    ```
 
-6. In development, set the variables that `cd.yaml` reads in the GitHub environment `development`
-   ([`environments.md`](../design/environments.md), "Images"): `WORKLOAD_IDENTITY_PROVIDER`,
-   `DEPLOYER_EMAIL`, and `IMAGE_REPOSITORY`.
+## GitHub Environments
+
+The GitHub environments `development` and `production` hold the values of each environment as
+environment variables. No variable and no environment holds a secret. GitHub
+rejects a variable name that starts with `GITHUB_`, so the names below use `REPOSITORY_*`.
+
+| Variable | Source |
+| -------- | ------ |
+| `ENVIRONMENT` | `environment` of "Variables" |
+| `PROJECT_ID` | `project_id` of "Variables" |
+| `REGION` | `region` of "Variables" |
+| `STATE_BUCKET` | `<project_id>-tofu-state` |
+| `REPOSITORY_NAME` | `github_repository` of "Variables" |
+| `REPOSITORY_ID` | `github_repository_id` of "Variables" |
+| `PLANNER_PRINCIPAL_SET` | `planner_principal_set` of "Variables" |
+| `DEPLOYER_PRINCIPAL_SET` | `deployer_principal_set` of "Variables" |
+| `AGENT_MEMBERS` | `agent_members` of "Variables", as JSON |
+| `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
+| `PLANNER_EMAIL` | `planner_email` of `tofu output` |
+| `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
+| `IMAGE_REPOSITORY` | `image_repository` of `tofu output`, read by `cd.yaml` |
+
+`production` requires an approval by the owner, with no bypass for admins, and accepts only tags
+`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
+uses it.
+
+To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
+
+```bash
+gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
+```
 
 ## Provider Upgrade
 
