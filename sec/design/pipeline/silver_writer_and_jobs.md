@@ -637,7 +637,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   ([ADR 0085](../../../docs/adr/0085-one-workflow-runs-each-leased-job.md)). Its steps are in
   [`deploy/README.md`](../../../deploy/README.md), "A Run of `leased-job`".
 - The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
-  set 16 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task.
+  set 8 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task
+  ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)).
   `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
   value fails the plan step at startup.
 - If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
@@ -884,7 +885,7 @@ holds the measurement.
 | --- | ------------ | ------ | -------------- |
 | `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
 | `transform`, days | 1 hour | 1 GiB | 4 |
-| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 16 |
+| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 8 ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)) |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling

@@ -28,7 +28,8 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `silver-daily` | A schedule, after `daily_filings` | `leased-job` for `transform-daily`, then for `series` |
+| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily` if the job succeeded ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
+| `silver-daily` | `daily-run`, or a person | `leased-job` for `transform-daily`, then for `series` |
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
 
@@ -72,7 +73,7 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 | -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
 | `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 1 GiB |
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 10 | 1 hour | 2 | 2 GiB |
-| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 16 | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
+| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 8 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
 
 Both path workflows take the argument `series_mode`. Any value other than `base` fails the
 workflow before the transform starts.
@@ -84,25 +85,43 @@ parallel tasks, task timeout, and attempts.
 
 ### Cloud Run Jobs
 
-Each job kind needs two Cloud Run jobs in the region of the workflows, from the image of its
-binary:
+[`tofu/jobs.tf`](tofu/jobs.tf) defines every Cloud Run job of the data path in the region of the
+workflows. Each job kind has two jobs, `<kind>-plan` and `<kind>-work`. The extract paths have one
+job each. The variable `images` of the module pins the image of each binary by digest.
 
-- `<kind>-plan`: 512 MiB.
-- `<kind>-work`: the parallel tasks, the memory, and the attempts of the table above. Cloud Run
-  counts retries, so set `--max-retries` to the attempts minus 1.
+| Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
+| --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
+| `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
+| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
+| `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
+| `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
 
-Both jobs set `ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT`.
+A job runs one task unless an execution sets the task count. `leased-job` sets the task count of a
+worker step from the plan. Cloud Run counts retries, so `max_retries` is the attempts minus 1. A
+plan job runs one attempt. If the plan step fails, `leased-job` fails, and the next run plans again.
+The sizes of the extract jobs are the estimates of
+[`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Deployment". Cloud Run requires
+2 CPUs for more than 4 GiB of memory.
+
+The jobs of `backfill`, `daily-filings`, and `transform` mount the raw store bucket at `/mnt/raw`
+and set `ARKAD_STORAGE_ROOT` to that path. The mount is read-only for `transform-runtime`. `series`
+reads no raw store, so its jobs have no mount. The jobs of `transform` and `series` set
+`ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` to `gs://<bucket>`, with no prefix.
 [`design/environments.md`](design/environments.md), "Data Path from Bronze to Silver", names their
-values. `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` must hold `gs://<bucket>`, with no prefix. A
-Cloud Storage mount has no hard links, so on Cloud Run a path fails at startup. The binary takes
-the lease as the object `leases/<kind>` of the control bucket, where step 3 reads it with its
+values. A Cloud Storage mount has no hard links, so on Cloud Run a path fails at startup. The binary
+takes the lease as the object `leases/<kind>` of the control bucket, where step 3 reads it with its
 generation.
+
+Each job also sets the variables that follow from its name: `ARKAD_JOB_STEP` on the jobs of `transform`
+and `series`, and `ARKAD_JOB_KIND` on the jobs of `transform`. So a manual execution of a plan job
+needs no override. `leased-job` sets the same values. The extract jobs set `ARKAD_SEC_USER_AGENT`
+from the variable `sec_user_agent` of the module.
 
 ### Variables
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_STORAGE_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
+| `ARKAD_STORAGE_ROOT` | The jobs of `backfill`, `daily-filings`, and `transform` | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
 | `ARKAD_DATASET_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The datasets: a path, or `gs://<bucket>`. `datasets` if unset or empty |
 | `ARKAD_CONTROL_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The plans, the done objects, and the leases: a path, or `gs://<bucket>`. `control` if unset or empty |
 | `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. It names the bucket of `ARKAD_CONTROL_ROOT` |
@@ -113,25 +132,44 @@ The workflows read the project and the region from the built-in variables
 
 ### Deploy
 
-Deploy `leased-job` first, because the other two start it:
+The OpenTofu module deploys each file of `workflows/` as the workflow of its name, and the Cloud
+Scheduler job `daily-run` ([`tofu/README.md`](tofu/README.md)). A change to a file reaches an
+environment on its next apply. `workflows.tf` sets `ARKAD_CONTROL_BUCKET` of `leased-job` to the
+control bucket.
 
-```bash
-gcloud workflows deploy leased-job --source=deploy/workflows/leased-job.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT" --set-env-vars=ARKAD_CONTROL_BUCKET="$CONTROL_BUCKET"
-```
+Every workflow runs as `workflow-runtime`. It has these roles:
 
-```bash
-gcloud workflows deploy silver-daily --source=deploy/workflows/silver-daily.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
-```
+- `roles/run.jobsExecutorWithOverrides` to read and run the jobs and to set their overrides
+- `roles/workflows.invoker` to start `leased-job` and `silver-daily`
+- `roles/logging.logWriter` for `sys.log`
+- `roles/storage.objectViewer` on the control bucket, to read the leases and the plans
+- the custom role `leaseDeleter`, which holds only `storage.objects.delete`, on `leases/` of the
+  control bucket
 
-```bash
-gcloud workflows deploy silver-backfill --source=deploy/workflows/silver-backfill.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
-```
-
-The service account needs these roles: `roles/run.developer` to read and run the jobs and to set
-their overrides, `roles/storage.objectAdmin` on the control bucket, `roles/workflows.invoker` to
-start `leased-job`, and `roles/logging.logWriter`.
+Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/workflows.invoker` only.
 
 ### Run by Hand
+
+`silver-backfill` and `silver-daily` never run at the same time. `series-work` of one path workflow
+(32 GiB) and `transform-notes-work` of the other (20 GiB) take more than the Cloud Run quota of
+40 GiB in the region of development ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
+Start `silver-backfill` only while no `silver-daily` runs. Before you start it, pause the schedule:
+
+```bash
+gcloud scheduler jobs pause daily-run --location="$REGION"
+```
+
+After `silver-backfill` ends, resume the schedule. An apply leaves a paused schedule paused.
+
+```bash
+gcloud scheduler jobs resume daily-run --location="$REGION"
+```
+
+To start the daily run out of its schedule, as Cloud Scheduler does:
+
+```bash
+gcloud scheduler jobs run daily-run --location="$REGION"
+```
 
 ```bash
 gcloud workflows run silver-daily --location="$REGION" --data='{"units":"all"}'

@@ -32,3 +32,8 @@ output "image_repository" {
   description = "The path of the image repository, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`, for the GitHub environment."
   value       = "${google_artifact_registry_repository.images.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
 }
+
+output "images" {
+  description = "The image of each binary, by image name, as the last apply stored it."
+  value       = var.images
+}

@@ -25,6 +25,8 @@ jobs:
     environment: development
     env:
       IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+    outputs:
+      images: ${{ steps.build.outputs.images }}
 
     steps:
     - uses: actions/checkout@v7
@@ -62,8 +64,11 @@ jobs:
 
     # A re-run of the same commit reuses `<binary>:<sha>`, because each tag is immutable. The
     # builds share one builder, so the build stage compiles the binaries once.
+    # The step writes the map `images` of OpenTofu, from image name to reference (ADR 0097).
     - name: Build and Push Images
+      id: build
       run: |
+        images='{}'
         for binary in backfill daily-filings transform series; do
           image="${IMAGE_REPOSITORY}/${binary}:${GITHUB_SHA}"
           if digest="$(docker buildx imagetools inspect "${image}" --format '{{ .Manifest.Digest }}' 2> /dev/null)"; then
@@ -80,5 +85,22 @@ jobs:
             sha256:*) ;;
             *) echo "::error::No digest for ${image}, got '${digest}'"; exit 1 ;;
           esac
-          echo "${binary}: ${IMAGE_REPOSITORY}/${binary}@${digest}" | tee --append "${GITHUB_STEP_SUMMARY}"
+          reference="${IMAGE_REPOSITORY}/${binary}@${digest}"
+          echo "${binary}: ${reference}" | tee --append "${GITHUB_STEP_SUMMARY}"
+          images="$(jq --compact-output --arg name "${binary}" --arg reference "${reference}" \
+            '. + {($name): $reference}' <<< "${images}")"
         done
+        echo "images=${images}" >> "${GITHUB_OUTPUT}"
+
+  deploy:
+    name: Deploy development
+    needs: images
+    # One deploy of `development` runs at a time, and GitHub does not cancel a running deploy. A
+    # newer run cancels a waiting one. The newest commit applies every change.
+    concurrency:
+      group: deploy-development
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-tofu.yml
+    with:
+      environment: development
+      images: ${{ needs.images.outputs.images }}

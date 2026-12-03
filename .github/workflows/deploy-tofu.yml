@@ -1,0 +1,162 @@
+name: Deploy OpenTofu
+
+# Plans and applies `deploy/tofu/` in one GitHub environment, as `deployer` of that environment.
+# The caller sets the concurrency group of the environment, so one deploy runs at a time.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub environment that holds the values, such as `development`.
+        required: true
+        type: string
+      images:
+        description: The JSON map `images` of the module, from image name to `<repository>/<image>@sha256:<digest>`.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TOFU_VERSION: 1.10.7
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    outputs:
+      deploy: ${{ steps.head.outputs.deploy }}
+      plan_object: ${{ steps.upload.outputs.plan_object }}
+    defaults:
+      run:
+        working-directory: deploy/tofu
+    # `vars` holds the values of the GitHub environment only inside a job of that environment.
+    env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+      TF_VAR_environment: ${{ vars.ENVIRONMENT }}
+      TF_VAR_project_id: ${{ vars.PROJECT_ID }}
+      TF_VAR_region: ${{ vars.REGION }}
+      TF_VAR_github_repository: ${{ vars.REPOSITORY_NAME }}
+      TF_VAR_github_repository_id: ${{ vars.REPOSITORY_ID }}
+      TF_VAR_planner_principal_set: ${{ vars.PLANNER_PRINCIPAL_SET }}
+      TF_VAR_deployer_principal_set: ${{ vars.DEPLOYER_PRINCIPAL_SET }}
+      TF_VAR_agent_members: ${{ vars.AGENT_MEMBERS }}
+      TF_VAR_sec_user_agent: ${{ vars.SEC_USER_AGENT }}
+      TF_VAR_images: ${{ inputs.images }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    # A newer commit on `main` has its own deploy, which applies this change too.
+    - name: Compare with the Head of main
+      id: head
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ]; then
+          head="$(git ls-remote --exit-code origin "refs/heads/${DEFAULT_BRANCH}" | cut --fields=1)"
+          if [ "${head}" != "${GITHUB_SHA}" ]; then
+            echo "skipped, ${DEFAULT_BRANCH} is at ${head}" | tee --append "${GITHUB_STEP_SUMMARY}"
+            echo "deploy=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+        fi
+        echo "deploy=true" >> "${GITHUB_OUTPUT}"
+
+    # `deployer` trusts the ref `refs/heads/main` of a push or a manual run (ADR 0093).
+    - name: Authenticate to GCP
+      if: steps.head.outputs.deploy == 'true'
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.DEPLOYER_EMAIL }}
+
+    - name: Set up OpenTofu
+      if: steps.head.outputs.deploy == 'true'
+      uses: opentofu/setup-opentofu@v1
+      with:
+        tofu_version: ${{ env.TOFU_VERSION }}
+        # The wrapper adds lines to stdout, which breaks `tofu show -json`.
+        tofu_wrapper: false
+
+    - name: Initialize
+      if: steps.head.outputs.deploy == 'true'
+      run: tofu init -backend-config="bucket=${STATE_BUCKET}"
+
+    # The plan holds the values of the state, so the log shows only the address and the action of
+    # each change.
+    - name: Plan
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        tofu plan -out=tfplan > /dev/null
+        tofu show -json tfplan > plan.json
+        jq --raw-output '.resource_changes[] | select(.change.actions != ["no-op"])
+          | "\(.address): \(.change.actions | join(", "))"' plan.json | tee --append "${GITHUB_STEP_SUMMARY}"
+
+    # A bucket and a registry repository hold data that no other place holds. A replace has
+    # `delete` in its actions too.
+    - name: Check for a Delete of Data
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        deletes="$(jq --raw-output '.resource_changes[]
+          | select(.type == "google_storage_bucket" or .type == "google_artifact_registry_repository")
+          | select(.change.actions | index("delete")) | .address' plan.json)"
+        if [ -n "${deletes}" ]; then
+          while IFS= read -r address; do
+            echo "::error::The plan deletes ${address}, which holds data"
+          done <<< "${deletes}"
+          exit 1
+        fi
+
+    # No workflow artifact holds the plan. A lifecycle rule of the state bucket deletes it after 7
+    # days.
+    - name: Upload the Plan
+      id: upload
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        object="gs://${STATE_BUCKET}/plans/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        gcloud storage cp tfplan "${object}"
+        echo "plan_object=${object}" >> "${GITHUB_OUTPUT}"
+
+  apply:
+    name: Apply
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    defaults:
+      run:
+        working-directory: deploy/tofu
+    env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Authenticate to GCP
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.DEPLOYER_EMAIL }}
+
+    - name: Set up OpenTofu
+      uses: opentofu/setup-opentofu@v1
+      with:
+        tofu_version: ${{ env.TOFU_VERSION }}
+        tofu_wrapper: false
+
+    - name: Initialize
+      run: tofu init -backend-config="bucket=${STATE_BUCKET}"
+
+    # The plan holds every variable, so the apply needs no `TF_VAR_*`. If the state changed after
+    # the plan, OpenTofu rejects the plan as stale.
+    - name: Apply the Plan
+      env:
+        PLAN_OBJECT: ${{ needs.plan.outputs.plan_object }}
+      run: |
+        gcloud storage cp "${PLAN_OBJECT}" tfplan
+        tofu apply tfplan > /dev/null
