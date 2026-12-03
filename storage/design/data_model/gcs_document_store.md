@@ -33,7 +33,7 @@ the mount and the API see the same objects.
    hold the document type and version of the repository, and the bytes must have the size and the
    SHA-256 digest the metadata names.
 2. Download the stored metadata. If it equals the new metadata outside the run fields, and the
-   stored document has the new digest, stop. The stored run fields then keep naming the first run
+   stored document has the new digest, stop. The stored run fields then still name the first run
    that wrote the bytes. The filesystem backend follows the same rule.
 3. Upload the metadata, then the document. Neither upload carries a generation precondition, so
    each upload replaces the stored object. Each upload carries the CRC32C of its bytes.
@@ -41,10 +41,26 @@ the mount and the API see the same objects.
 GCS makes each upload visible in one step. A reader sees the old object or the new one. Between the
 two uploads, a reader can see new metadata beside the old document. A read then fails its size or
 digest check. If the document upload fails, the new metadata stays until the next write of the key
-succeeds.
+succeeds. The next write repairs the pair, because the stored document fails the digest check of
+step 2.
 
-Two runs that write one key at once both succeed, and the last upload of each object wins. The raw
-store has one writer per key, so the backend does not guard against this case.
+The metadata goes first for two reasons:
+
+- A document on GCS always has its metadata, as on the filesystem backend. A listing then finds
+  every key that a write touched. `ListedDocument::metadata_modified_at` gives the time the write
+  started, and a reader waits a grace period from it before it counts a missing or short document as
+  a fault.
+- A first write that fails leaves metadata without a document. A listing reports it as
+  `StoredDocument::Missing`, and the next write repairs it. Document first would leave a document
+  without metadata, which no listing finds.
+
+Step 2 downloads the whole stored document, because the check needs its SHA-256 digest. GCS stores
+only a CRC32C and an MD5 of an object, so it cannot answer the check. A write whose stored metadata
+differs sends no download of the document.
+
+Two runs that write one key at once both succeed, and the last upload of each object wins. If the
+uploads interleave, one run's metadata can stay beside the other run's document, until the next
+write. The raw store has one writer per key, so the backend does not guard against this case.
 
 ## Read
 
@@ -52,8 +68,11 @@ store has one writer per key, so the backend does not guard against this case.
 the key suffix, the document type and version, the size, and the SHA-256 digest. A missing document
 returns `None`. A document without its metadata object fails.
 
-GCS answers 404 for a missing bucket as for a missing object. So a read from a bucket that does not
-exist returns `None`, and the first write fails.
+GCS answers 404 for a missing bucket as for a missing object. So the first read of a repository
+that finds no document asks GCS whether the bucket exists. A missing bucket fails with
+`BackendError::UnreachableStorage`, as a missing root does in the filesystem backend. Later misses
+send no check, so a run with many misses pays for one extra request. A write to a missing bucket
+fails on its first upload.
 
 ## List
 

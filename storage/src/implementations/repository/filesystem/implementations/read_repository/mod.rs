@@ -130,7 +130,9 @@ pub(super) async fn read_metadata_file(
 /// it parses the rest.
 #[derive(Deserialize)]
 pub struct StoredDocumentType {
+    /// The document type the metadata names.
     pub document_type: String,
+    /// The document type version the metadata names.
     pub document_type_version: u32,
 }
 
@@ -139,19 +141,8 @@ pub(super) fn check_document_type<D: Document>(
     stored: StoredDocumentType,
     metadata_path: &Path,
 ) -> Result<(), FailedFilesystemOperation> {
-    let expected_document_type = D::DOCUMENT_TYPE.to_string();
-    if stored.document_type == expected_document_type
-        && stored.document_type_version == D::DOCUMENT_TYPE_VERSION
-    {
-        return Ok(());
-    }
-    let reason = FailedFilesystemOperationReason::UnexpectedDocumentType {
-        found_document_type: stored.document_type,
-        found_document_type_version: stored.document_type_version,
-        expected_document_type,
-        expected_document_type_version: D::DOCUMENT_TYPE_VERSION,
-    };
-    Err(FailedFilesystemOperation::new(reason, metadata_path))
+    check_stored_document_type::<D>(stored)
+        .map_err(|reason| FailedFilesystemOperation::new(reason, metadata_path))
 }
 
 /// Parses a metadata file, and reports where the parser stopped if the file does not fit `T`.
@@ -159,12 +150,41 @@ pub(super) fn parse_metadata<T: DeserializeOwned>(
     metadata_json: &[u8],
     metadata_path: &Path,
 ) -> Result<T, FailedFilesystemOperation> {
+    parse_metadata_json(metadata_json)
+        .map_err(|reason| FailedFilesystemOperation::new(reason, metadata_path))
+}
+
+/// Checks that stored metadata holds the document type and the document type version of `D`.
+///
+/// Returns the reason without a location, so each backend names its own file or object.
+pub fn check_stored_document_type<D: Document>(
+    stored: StoredDocumentType,
+) -> Result<(), FailedFilesystemOperationReason> {
+    let expected_document_type = D::DOCUMENT_TYPE.to_string();
+    if stored.document_type == expected_document_type
+        && stored.document_type_version == D::DOCUMENT_TYPE_VERSION
+    {
+        return Ok(());
+    }
+    Err(FailedFilesystemOperationReason::UnexpectedDocumentType {
+        found_document_type: stored.document_type,
+        found_document_type_version: stored.document_type_version,
+        expected_document_type,
+        expected_document_type_version: D::DOCUMENT_TYPE_VERSION,
+    })
+}
+
+/// Parses metadata JSON, and reports where the parser stopped if the JSON does not fit `T`.
+///
+/// Returns the reason without a location, so each backend names its own file or object.
+pub fn parse_metadata_json<T: DeserializeOwned>(
+    metadata_json: &[u8],
+) -> Result<T, FailedFilesystemOperationReason> {
     serde_json::from_slice(metadata_json).map_err(|error| {
-        let reason = FailedFilesystemOperationReason::InvalidMetadata {
+        FailedFilesystemOperationReason::InvalidMetadata {
             line: error.line(),
             column: error.column(),
-        };
-        FailedFilesystemOperation::new(reason, metadata_path)
+        }
     })
 }
 
