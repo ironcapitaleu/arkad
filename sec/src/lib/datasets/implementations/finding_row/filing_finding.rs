@@ -137,7 +137,8 @@ mod tests {
                 period_end: date(2026, 9, 26),
                 quarters: 4,
                 unit: Some(Unit::from_str("USD").expect(PARSE)),
-                dimensions: Dimensions::default(),
+                dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                    .expect(PARSE),
                 copy_rank: 0,
             },
             ranks: vec![1],
@@ -197,6 +198,8 @@ mod tests {
                 period_start: None,
             }],
             unit: Some(Unit::from_str("USD").expect(PARSE)),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..filing_row(FindingKind::Conflict)
         });
 

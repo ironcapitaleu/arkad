@@ -43,8 +43,8 @@ impl FindingRow {
     ///   report with 0 quarters and no `period_start`. `reason` holds `Conflict` or `Untagged`.
     ///   The row has the filing.
     ///
-    /// Every kind but `MissingReport` and `MissingRequired` holds the unit and the dimensions of
-    /// its values. `RollUpMismatch`, `NegativeOther`, `RollForwardMismatch`, and `SumMismatch`
+    /// Every kind but `MissingReport` and `MissingRequired` holds the unit, if any, and the
+    /// dimensions of its values. `RollUpMismatch`, `NegativeOther`, `RollForwardMismatch`, and `SumMismatch`
     /// hold the weakest confidence of their values. A finding without a known reason has no `reason`.
     ///
     /// [`compare_series`](crate::datasets::compare_series) sets the change that the run writes.
@@ -369,6 +369,11 @@ mod tests {
         Unit::from_str("USD").expect(PARSE)
     }
 
+    /// Returns the dimensions of the iPhone segment.
+    fn segment() -> Dimensions {
+        Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")]).expect(PARSE)
+    }
+
     fn duration(start: Date, end: Date) -> Period {
         Period::Duration(Duration::from_dates(start, end).expect(PARSE))
     }
@@ -442,7 +447,7 @@ mod tests {
             entity: entity(),
             concept: IncomeStatementConcept::Revenue.element(),
             unit: usd(),
-            dimensions: Dimensions::default(),
+            dimensions: segment(),
             period_end: date(2026, 3, 28),
             fiscal_period: Some(FiscalPeriod::new("Q2").expect(PARSE)),
             quarters: 1,
@@ -458,6 +463,8 @@ mod tests {
             }],
             reason: Some("Conflict".to_owned()),
             unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Gap, new_series_step())
         });
 
@@ -563,7 +570,7 @@ mod tests {
                 end: date(2026, 9, 26),
             },
             unit: usd(),
-            dimensions: Dimensions::default(),
+            dimensions: segment(),
             concepts: vec![
                 BalanceSheetConcept::Liabilities.element(),
                 BalanceSheetConcept::CurrentLiabilities.element(),
@@ -587,6 +594,8 @@ mod tests {
             reason: Some("liabilities".to_owned()),
             confidence: Some(Confidence::Synonym),
             unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::RollUpMismatch, new_series_step())
         });
 
