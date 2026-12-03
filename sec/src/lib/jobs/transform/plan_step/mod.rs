@@ -135,13 +135,13 @@ where
 }
 
 /// Returns the size of each unit key of the references: the sum of the sizes of its Notes files,
-/// or 0 for a filed date.
+/// or 0 for a filing day.
 fn group(references: &[RawDocumentRef]) -> BTreeMap<String, u64> {
     let mut units = BTreeMap::new();
     for reference in references {
         let size = match reference {
             RawDocumentRef::Notes(archive) => archive.size_in_bytes(),
-            RawDocumentRef::Filing(_) => 0,
+            RawDocumentRef::Filing { .. } => 0,
         };
         *units.entry(reference.unit_key()).or_insert(0) += size;
     }

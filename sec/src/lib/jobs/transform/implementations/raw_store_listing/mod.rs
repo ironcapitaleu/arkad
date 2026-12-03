@@ -161,7 +161,7 @@ impl RawStoreListing {
         let mut references = Vec::new();
         for day in days {
             for filing in self.indexed_filings(*day).await? {
-                references.extend(self.stored_filing(filing).await?);
+                references.extend(self.stored_filing(*day, filing).await?);
             }
         }
         Ok(references)
@@ -190,9 +190,11 @@ impl RawStoreListing {
         })
     }
 
-    /// Returns the reference of `filing` if the store holds its instance, or `None`.
+    /// Returns the reference of `filing`, which the daily index of `index_day` lists, if the store
+    /// holds its instance, or `None`.
     async fn stored_filing(
         &self,
+        index_day: Date,
         filing: FilingRef,
     ) -> Result<Option<RawDocumentRef>, RawDocumentSourceError> {
         let instance = instance_key(&filing);
@@ -207,9 +209,10 @@ impl RawStoreListing {
             stored.insert(key.map_err(|source| listing_error(&folder, source))?);
         }
         let has_label_file = stored.contains(&labels_key(&filing));
-        Ok(stored
-            .contains(&instance)
-            .then(|| RawDocumentRef::Filing(FilingDocumentsRef::new(filing, has_label_file))))
+        Ok(stored.contains(&instance).then(|| RawDocumentRef::Filing {
+            index_day,
+            documents: FilingDocumentsRef::new(filing, has_label_file),
+        }))
     }
 }
 
@@ -218,7 +221,8 @@ impl RawDocumentSource for RawStoreListing {
     type Receipt = ();
 
     /// Hands out the references that the [`Listing`] of the source sets: Notes files in key order,
-    /// or filings by filed date, oldest first, and in the row order of each daily index.
+    /// or filings by the day of their daily index, oldest first, and in the row order of each daily
+    /// index.
     ///
     /// # Errors
     ///
@@ -330,7 +334,8 @@ mod tests {
         )
     }
 
-    /// Stores the daily index of `day` with one row per filing.
+    /// Stores the daily index of `day` with one row per filing, each with the filed date of its
+    /// filing.
     async fn store_daily_index(root: &Path, day: Date, filings: &[&FilingRef]) {
         // The form fills the first 17 columns. The parser splits the rest by whitespace.
         let mut text = String::from("Form Type   Company Name\n---\n");
@@ -338,7 +343,7 @@ mod tests {
             writeln!(
                 text,
                 "10-K             ALICO INC    3545    {}    edgar/data/3545/{}.txt",
-                day.strftime("%Y%m%d"),
+                filing.filed_date().strftime("%Y%m%d"),
                 filing.accession_number()
             )
             .expect("Given a write into a String, the write should always succeed");
@@ -444,16 +449,34 @@ mod tests {
             Listing::FilingWindow { last_day: day },
         );
 
-        let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
-            filing(1, day),
-            true,
-        ))];
+        let expected_result = vec![RawDocumentRef::Filing {
+            index_day: day,
+            documents: FilingDocumentsRef::new(filing(1, day), true),
+        }];
 
         let result = listing
             .take()
             .await
             .expect("Given a readable store of valid documents, the take should always succeed")
             .references;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_index_day_when_the_daily_index_lists_an_earlier_filed_date() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let late = filing(1, date(2025, 8, 26));
+        store_daily_index(root.path(), date(2026, 11, 27), &[&late]).await;
+        store_raw_file::<RawXbrlInstance>(root.path(), instance_key(&late), b"<xbrl/>").await;
+        let listing = Listing::FilingWindow {
+            last_day: date(2026, 11, 27),
+        };
+
+        let expected_result = vec!["2026-11-27"];
+
+        let result = unit_keys(root.path(), listing).await;
 
         assert_eq!(result, expected_result);
     }
@@ -471,10 +494,10 @@ mod tests {
             Listing::FilingWindow { last_day: day },
         );
 
-        let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
-            filing(1, day),
-            false,
-        ))];
+        let expected_result = vec![RawDocumentRef::Filing {
+            index_day: day,
+            documents: FilingDocumentsRef::new(filing(1, day), false),
+        }];
 
         let result = listing
             .take()

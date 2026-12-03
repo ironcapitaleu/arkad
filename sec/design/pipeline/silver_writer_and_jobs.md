@@ -703,8 +703,10 @@ A plan step runs these steps on what its source hands out:
 
 1. **Take.** The plan step takes every reference that its source hands out for its path.
 2. **Group.** Each reference names its unit key. A `NotesArchiveRef` gives its `NotesPeriod`, for
-   example `2024q1`. A `FilingDocumentsRef` gives the filed date of its `FilingRef`, from the
-   daily index. Each distinct key becomes one unit and one task.
+   example `2024q1`. A filing gives the day of the daily index that lists it. That day is the filed
+   date of the filing, unless the SEC lists a late filing in the index of a later day
+   ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md), Amendment 5). Each distinct
+   key becomes one unit and one task.
 3. **Carry over.** The plan step adds each unit of the latest plan of its job kind whose task did
    not succeed. A task succeeds if it wrote the unit, or skipped it by rule 2 of a write. Each
    task records its result as a write-once object `plans/<job kind>/<plan id>/done/<unit key>`
@@ -744,8 +746,8 @@ unit key from the raw store, runs the threads of
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
-`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
-and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
+`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
+daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
 
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
    and each `submissions` file of the day. The writer starts with them. If the day skips by
