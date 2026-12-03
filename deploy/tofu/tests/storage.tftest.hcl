@@ -125,8 +125,8 @@ run "should_grant_service_account_user_on_both_runtime_accounts_for_deployer" {
   command = apply
 
   assert {
-    condition     = jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"])
-    error_message = "Got '${jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"])}'."
+    condition     = jsonencode([for key in ["extract-runtime", "transform-runtime"] : "${google_service_account_iam_member.deployer_runtime_user[key].service_account_id} ${google_service_account_iam_member.deployer_runtime_user[key].role} ${google_service_account_iam_member.deployer_runtime_user[key].member}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"])
+    error_message = "Got '${jsonencode([for key in ["extract-runtime", "transform-runtime"] : "${google_service_account_iam_member.deployer_runtime_user[key].service_account_id} ${google_service_account_iam_member.deployer_runtime_user[key].role} ${google_service_account_iam_member.deployer_runtime_user[key].member}"])}'."
   }
 }
 

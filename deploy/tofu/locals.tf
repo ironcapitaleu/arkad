@@ -25,7 +25,19 @@ locals {
     "transform-runtime raw"      = { member = google_service_account.transform_runtime.member, bucket = "raw", role = "roles/storage.objectViewer" }
     "transform-runtime datasets" = { member = google_service_account.transform_runtime.member, bucket = "datasets", role = "roles/storage.objectUser" }
     "transform-runtime control"  = { member = google_service_account.transform_runtime.member, bucket = "control", role = "roles/storage.objectUser" }
+    "workflow-runtime control"   = { member = google_service_account.workflow_runtime.member, bucket = "control", role = "roles/storage.objectViewer" }
   }
+
+  # The workflows of `../workflows/`, by name, each with its environment variables.
+  workflows = {
+    daily-run       = {}
+    leased-job      = { ARKAD_CONTROL_BUCKET = local.data_buckets["control"] }
+    silver-daily    = {}
+    silver-backfill = {}
+  }
+
+  # 07:13 UTC, the time of the daily run in `sec/design/pipeline/ingestion_paths.md`, "Deployment".
+  daily_run_schedule = "13 7 * * *"
 
   # `roles/storage.objectAdmin` on every data bucket for each entry of `agent_members`.
   agent_bucket_roles = {
