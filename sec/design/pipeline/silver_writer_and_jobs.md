@@ -606,9 +606,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 
   | Variables | Lists | Ingestion mode | Range in the plan |
   | --------- | ----- | -------------- | ----------------- |
-  | None set | The window of four filed dates that ends yesterday in New York | `incremental` | None |
+  | None set | The window of the daily indexes of the four days that end yesterday in New York | `incremental` | None |
   | `ARKAD_UNITS=all` | Every stored filing | `backfill` | None |
-  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The filed dates of the range | `incremental` | `filed_date_range` |
+  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The daily indexes of the days of the range | `incremental` | `filed_date_range` |
 
   `ARKAD_FROM` and `ARKAD_TO` take the form of `daily_filings`: a date, `yesterday`, or
   `yesterday-N`. An unset `ARKAD_TO` means yesterday. A lookback run sets the same range for
@@ -618,7 +618,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   a range fails the plan step at startup. The plan step logs `units` (`window`, `all`, or
   `range`), `ingestion_mode`, and `filed_date_range`.
 - A plan of a range also holds the units that it carries over from the latest plan, so it can hold
-  filed dates outside the range.
+  days outside the range.
 - The worker step of `transform-daily` takes the ingestion mode and the range from the fields
   `ingestion_mode` and `filed_date_range` of the plan, and reads none of `ARKAD_UNITS`,
   `ARKAD_FROM`, and `ARKAD_TO`. A task checks the lease before it reads the mode, as
@@ -684,7 +684,7 @@ queue messages, the position of the write log, or nothing for the listing
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |
-| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the filed dates of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
+| Raw store listing | Each stored Notes file, or each filing of the daily indexes of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the daily indexes of the days of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
 | Raw write log | The entries of the write log of the raw store: from a checkpoint or, with `ARKAD_UNITS=all`, from the start | Normal runs and a full replay |
 | Queue | The messages that extract publishes for each stored document | Normal runs |
 

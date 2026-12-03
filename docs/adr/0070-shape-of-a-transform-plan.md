@@ -201,11 +201,15 @@ was already in unit `2026-12-01`, whose worker read the index that lists it.
 | **A (chosen): key by the day of the index** | Yes, in the unit of its index day | Yes | None |
 | B: key by filed date, the worker finds each index that lists the date | Yes, in the unit of its filed date | Yes | Every stored index, for each unit |
 | C: leave out a filing whose filed date differs from its index day | No | Yes | None |
+| D: as A, and the carry-over drops a filing day unit with no stored daily index | Yes, in the unit of its index day | Yes | One read per carried unit |
 
 - A changes only the plan step. The worker already reads by the index day.
 - B reads every stored daily index for each unit, and writes the unit of a past day again, with
   the rows of the past day.
 - C loses the late filing.
+- D ends a stale unit without a person. But a missing daily index also means a lost index, and D
+  would drop that unit without a failure. With A, only a plan from before this amendment holds a
+  stale unit, so item 3 is a one-time step in development.
 
 **Consequences.**
 

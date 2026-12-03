@@ -57,7 +57,7 @@ pub struct FilingDayStores<D, I, S> {
     pub submissions: S,
 }
 
-/// Hands every filing of the filed date `date` to `writer`, and returns the `source_rows` of the
+/// Hands every filing of the daily index of `date` to `writer`, and returns the `source_rows` of the
 /// unit and the [`FilingDayEnd`] of the reader.
 ///
 /// The function runs these threads:

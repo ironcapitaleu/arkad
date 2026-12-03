@@ -31,9 +31,8 @@ impl RawDocumentRef {
     /// Returns the unit key of the reference: the period of a Notes file, for example `2024q1`,
     /// or the day of the daily index that lists a filing, for example `2026-10-27`.
     ///
-    /// The worker of a filing day reads the daily index of its unit key. The SEC can list a late
-    /// filing in the index of a later day, with its earlier filed date. So the unit key of a
-    /// filing is the day of its index, not its filed date.
+    /// The SEC can list a late filing in the index of a later day, so the key is not the filed
+    /// date.
     ///
     /// # Examples
     ///

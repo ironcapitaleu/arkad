@@ -8,7 +8,7 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The length of the window of filed dates, [`FILING_WINDOW_DAYS`].
+//! - [`constants`]: The length of the window of days, [`FILING_WINDOW_DAYS`].
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -47,13 +47,13 @@ pub mod constants;
 pub enum Listing {
     /// Each stored Notes file.
     NotesFiles,
-    /// Each filing of the [`FILING_WINDOW_DAYS`] filed dates that end on `last_day`, whose
+    /// Each filing of the [`FILING_WINDOW_DAYS`] days of daily indexes that end on `last_day`, whose
     /// instance the store holds.
     FilingWindow {
-        /// The last filed date of the window, for example yesterday in New York.
+        /// The last day of the window, for example yesterday in New York.
         last_day: Date,
     },
-    /// Each filing of the filed dates of the range, whose instance the store holds.
+    /// Each filing of the days of the range, whose instance the store holds.
     FilingRange(FiledDateRange),
     /// Each filing of every stored daily index, whose instance the store holds.
     AllFilings,
@@ -140,7 +140,7 @@ impl RawStoreListing {
         Ok(references)
     }
 
-    /// Returns the filed date of each stored daily index, in key order. Skips a file whose name
+    /// Returns the day of each stored daily index, in key order. Skips a file whose name
     /// is not `form.YYYYMMDD.idx`, as the extract job stores only daily indexes there.
     async fn stored_days(&self) -> Result<Vec<Date>, RawDocumentSourceError> {
         let mut keys = self.daily_indexes.list_keys(prefix(DAILY_INDEX_KEY_PREFIX));

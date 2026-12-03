@@ -16,8 +16,8 @@ use crate::shared::filing_day_reader::FilingDayReaderError;
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum FilingDayUnitError {
-    /// The unit key names no filed date.
-    #[error("[InvalidUnitKey] The unit key names no filed date, Reason: '{reason}'")]
+    /// The unit key names no day of a daily index.
+    #[error("[InvalidUnitKey] The unit key names no day of a daily index, Reason: '{reason}'")]
     InvalidUnitKey {
         /// The text of the parse error.
         reason: String,

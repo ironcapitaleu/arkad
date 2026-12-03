@@ -40,8 +40,8 @@ pub mod error;
 
 pub use error::FilingDayUnitError;
 
-/// The [`UnitWork`] of a filing day unit: it reads the stored documents of the filed date of the
-/// unit key, and writes the units of the key to the dataset store.
+/// The [`UnitWork`] of a filing day unit: it reads the stored documents of the day of the
+/// daily index that the unit key names, and writes the units of the key to the dataset store.
 #[derive(Debug, Clone)]
 pub struct FilingDayUnitWork<'s, D, I, S, W> {
     /// The raw stores of the daily indexes, the instances, and the `submissions` files. Each pass
@@ -76,7 +76,7 @@ where
 {
     type Error = FilingDayUnitError;
 
-    /// Writes the four units of the filed date of `unit`, and then the list file of the task.
+    /// Writes the four units of the day of `unit`, and then the list file of the task.
     ///
     /// The inputs of each unit are the key and the SHA-256 of each instance and each `submissions`
     /// file of the day, as the first read gives them.
@@ -84,7 +84,7 @@ where
     /// # Errors
     ///
     /// Returns:
-    /// - [`FilingDayUnitError::InvalidUnitKey`] if the unit key names no filed date.
+    /// - [`FilingDayUnitError::InvalidUnitKey`] if the unit key names no day.
     /// - [`FilingDayUnitError::FailedPipeline`] if a read of the day fails, or a filing does not
     ///   reach the writer.
     /// - [`FilingDayUnitError::UnexpectedInputChange`] if the second read finds other inputs than

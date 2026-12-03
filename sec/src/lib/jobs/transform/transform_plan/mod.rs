@@ -23,23 +23,23 @@ pub struct TransformPlan {
     /// the mode of its raw documents, as a Notes unit does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ingestion_mode: Option<IngestionMode>,
-    /// The range of filed dates that the plan step listed, or `None` if the run listed the window
-    /// of filed dates, every stored filing, or the Notes files.
+    /// The range of the days of the daily indexes that the plan step listed, or `None` if the run
+    /// listed the window of days, every stored filing, or the Notes files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filed_date_range: Option<FiledDateRange>,
 }
 
-/// A range of filed dates, from `first_day` through `last_day`.
+/// A range of days of the daily indexes, from `first_day` through `last_day`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct FiledDateRange {
-    /// The first filed date of the range.
+    /// The first day of the range.
     pub first_day: Date,
-    /// The last filed date of the range.
+    /// The last day of the range.
     pub last_day: Date,
 }
 
 impl FiledDateRange {
-    /// Returns each filed date of the range, oldest first. A range whose first day comes after
+    /// Returns each day of the range, oldest first. A range whose first day comes after
     /// its last day has no date.
     #[must_use]
     pub fn days(self) -> Vec<Date> {
@@ -54,10 +54,10 @@ impl FiledDateRange {
 /// its key.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlannedUnit {
-    /// The unit key: a Notes period, for example `2024q1`, or a filed date, for example
-    /// `2026-10-27`.
+    /// The unit key: a Notes period, for example `2024q1`, or the day of a daily index, for
+    /// example `2026-10-27`.
     pub unit_key: String,
-    /// The sum of the sizes of the Notes files of the unit, or 0 for a filed date, as the
+    /// The sum of the sizes of the Notes files of the unit, or 0 for a filing day, as the
     /// reference of a filing names no size.
     pub size_in_bytes: u64,
 }
