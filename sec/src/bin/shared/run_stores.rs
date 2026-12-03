@@ -905,6 +905,20 @@ mod tests {
     }
 
     #[test]
+    fn should_create_nothing_when_the_raw_store_names_a_bucket() {
+        let value = Some(OsString::from("gs://arkad-dev-raw/raw"));
+        let variables = StoreVariables::default();
+        let store = RawStore::new(value, &variables)
+            .expect("Given a valid bucket, the raw store should build without a request");
+
+        let expected_result = true;
+
+        let result = store.create_root().is_ok();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_create_no_raw_root_when_the_raw_store_is_built() {
         let temporary = temporary_directory();
         let root = temporary.path().join("raw");

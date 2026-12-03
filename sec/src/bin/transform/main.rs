@@ -146,8 +146,8 @@ fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
 
 /// Builds the stores of a run from `raw`, the value of `ARKAD_STORAGE_ROOT`, and `variables`.
 ///
-/// The raw store touches no disk, and the run stores create their roots only after they check
-/// both locations. So a run that fails on any location creates no root.
+/// The raw store touches no disk, and the run stores create their roots only after `check`
+/// accepts both locations. So a run whose location fails a check creates no root.
 ///
 /// # Errors
 ///
