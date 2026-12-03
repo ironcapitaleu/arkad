@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-686 comment `cedb1fb4`](https://linear.app/state-machine/issue/STA-686#comment-cedb1fb4), accessed 2026-12-03). Amendment 3: accepted by the owner on 2026-12-03 ([STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-686 comment `cedb1fb4`](https://linear.app/state-machine/issue/STA-686#comment-cedb1fb4), accessed 2026-12-03). Amendment 3: accepted by the owner on 2026-12-03 under the label "Amendment 2" ([STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -251,6 +251,8 @@ Compared on 2026-12-02.
   ([BigQuery IAM roles and permissions](https://cloud.google.com/bigquery/docs/access-control), accessed 2026-12-03).
 - The free tier of 1 TB of query bytes a month:
   ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-03).
-- The acceptance of Amendment 3 by the owner:
+- The acceptance of Amendment 3 by the owner, under the label "Amendment 2":
   [STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7),
+  accessed 2026-12-03. The amendment of the metrics role took number 2 first. The new number is
+  recorded in [STA-687 comment `618ccaa9`](https://linear.app/state-machine/issue/STA-687#comment-618ccaa9),
   accessed 2026-12-03.
