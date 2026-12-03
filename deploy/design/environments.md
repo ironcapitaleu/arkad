@@ -159,8 +159,10 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
-The roles on the state bucket are project roles with a condition that names the bucket. A
-bucket role needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of `planner` lacks it.
+Each role on a bucket, the state bucket included, is a project role with a condition that names
+the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
+`planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
 `environment` of the GitHub token. It accepts a token only if the repository is `ironcapitaleu/arkad`
@@ -234,7 +236,9 @@ always belongs to the commit of the git tag.
 | Workflows | `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
 | Cloud Scheduler | One trigger a day | Starts the daily run |
 
-Every bucket has uniform bucket-level access and no public access.
+Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
+data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+`extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 

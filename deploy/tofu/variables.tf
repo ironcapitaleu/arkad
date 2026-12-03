@@ -67,3 +67,13 @@ variable "deployer_principal_set" {
     error_message = "The variable `deployer_principal_set` must be `attribute.<repository|ref|environment>/<value>`. Got '${var.deployer_principal_set}'."
   }
 }
+
+variable "agent_members" {
+  description = "The members that get `roles/storage.objectAdmin` on the data buckets, such as the agent account of development, or `[]`."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for member in var.agent_members : can(regex("^serviceAccount:[^@]+@[^@]+$", member))])
+    error_message = "Each entry of `agent_members` must be `serviceAccount:<email>`."
+  }
+}
