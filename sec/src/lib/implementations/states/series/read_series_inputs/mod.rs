@@ -347,7 +347,7 @@ mod tests {
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
-    use xbrl::core::fact::FilingSource;
+    use xbrl::core::fact::{Dimensions, FilingSource};
     use xbrl::core::standardized::StandardizedFact;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
 
@@ -393,6 +393,8 @@ mod tests {
             entity: apple(),
             concepts: vec!["Revenues".to_owned()],
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: Some(apple_source().filing),

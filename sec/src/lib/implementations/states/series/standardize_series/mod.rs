@@ -265,6 +265,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
+    use xbrl::core::fact::Dimensions;
     use xbrl::core::filing::{EntityId, Filing};
     use xbrl::core::scope::Scope;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
@@ -450,6 +451,8 @@ mod tests {
             entity: apple(),
             concepts: vec!["Revenues".to_owned()],
             periods: Vec::new(),
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: None,
             reason: None,
             filing: None,
