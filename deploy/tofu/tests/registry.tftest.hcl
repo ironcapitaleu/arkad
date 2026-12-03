@@ -87,3 +87,12 @@ run "should_grant_the_admin_role_of_the_registry_for_deployer" {
     error_message = "Got '${jsonencode(keys(google_project_iam_member.deployer))}'."
   }
 }
+
+run "should_return_the_variable_images_for_the_output_images" {
+  command = apply
+
+  assert {
+    condition     = output.images == tomap(var.images)
+    error_message = "Got '${jsonencode(output.images)}'."
+  }
+}
