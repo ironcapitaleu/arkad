@@ -13,11 +13,12 @@ In development, `deployer` trusts the principal set `attribute.ref/refs/heads/ma
 holds `roles/resourcemanager.projectIamAdmin`, so a run that acts as `deployer` can grant itself
 any role in the project.
 
-GitHub sets `ref` to the default branch, `refs/heads/main`, for runs that no push to `main`
-started, such as `issue_comment`, `schedule`, and `workflow_run`. A `pull_request_target` run gets
-the base branch of the pull request, which is `main` for most pull requests. A run of such a workflow with `id-token: write` gets a token with
-`ref=refs/heads/main`. An `issue_comment` run can start from a comment of any user. On
-2026-12-03, no workflow of `ironcapitaleu/arkad` granted `id-token: write`.
+GitHub also sets `ref` to `refs/heads/main` for runs that a push did not start, such as
+`issue_comment`, `schedule`, and `workflow_run`. A `pull_request_target` run gets the base branch
+of the pull request, which is `main` for most pull requests. A run of such a workflow with
+`id-token: write` gets a token with `ref=refs/heads/main`. An `issue_comment` run can start from a
+comment of any user. On 2026-12-03, no workflow of `ironcapitaleu/arkad` granted
+`id-token: write`.
 
 The choice binds the CD workflows: each run that acts as the `deployer` of development must start
 from a `push` or a `workflow_dispatch` event.
@@ -72,4 +73,6 @@ Read on 2026-12-03 from the code of `deploy/tofu/` at commit `fa1fe67`.
   base branch" for `pull_request_target`
   ([`content/actions/reference/workflows-and-actions/events-that-trigger-workflows.md`](https://github.com/github/docs/blob/main/content/actions/reference/workflows-and-actions/events-that-trigger-workflows.md),
   accessed 2026-12-03).
+- `gh api repos/ironcapitaleu/arkad/rules/branches/main` on 2026-12-03 lists the rule
+  `pull_request` for `main`, so a change reaches `main` only through a pull request.
 - `grep -rl id-token .github/workflows` at commit `fa1fe67` found no file, on 2026-12-03.
