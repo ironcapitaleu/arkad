@@ -95,8 +95,8 @@ jobs:
   deploy:
     name: Deploy development
     needs: images
-    # One deploy of `development` runs at a time, and a running deploy is not cancelled. A newer
-    # run cancels a waiting one. The newest commit applies every change.
+    # One deploy of `development` runs at a time, and GitHub does not cancel a running deploy. A
+    # newer run cancels a waiting one. The newest commit applies every change.
     concurrency:
       group: deploy-development
       cancel-in-progress: false
