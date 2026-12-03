@@ -120,8 +120,8 @@ document.
 Two repositories are equal if they name the same bucket, the same prefix, and the same access, as
 two `FilesystemRepository` values with the same root and access are. `Display` and `Serialize`
 show the location and the access, as `GCS repository at 'gs://bucket/raw' (Write)`. They leave out
-the token source and the storage URL. The storage URL is not part of the identity, because all
-clients of a run share one storage URL. So a state context can hold the repository and log it.
+the token source and the storage URL, so a state context can hold the repository and log it. The
+storage URL is not part of the identity, because all clients of a run share one storage URL.
 
 `reader` returns a repository with `Read` access at the same location. It shares the client and
 its connection pool.
