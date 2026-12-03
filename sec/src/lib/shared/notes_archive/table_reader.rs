@@ -141,9 +141,7 @@ impl TableReader {
             actual: field_count(record.len()),
         })
     }
-}
 
-impl TableReader {
     /// Returns `true` if `footlen` is empty or all digits, and `context` starts with a character
     /// other than a digit. A tab in the free text of `footnote` shifts each later field: `footlen`
     /// gets text, or `context` gets the count of `footlen`. A context ID is an XML name, which

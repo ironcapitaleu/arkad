@@ -969,7 +969,9 @@ quarantines the row or the filing, and the file goes on.
    the member. One exception: a `txt.tsv` row with more fields than the header. Its last column
    `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
    extra fields into `value` with a tab. If `footlen` then holds no count, or `context` starts
-   with a digit, a tab split the free text of `footnote`, and the row fails.
+   with a digit, a tab split the free text of `footnote`, and the row fails. The check misses two
+   tabs in `footnote` with an empty or all-digit piece between them. In 2015q3, each of the 8 rows
+   with extra fields has an empty `footnote`.
 4. **Row content**, in the parse states and the Notes reader: types and references between tables.
    [`transform_per_filing.md`](transform_per_filing.md), "Validation Layers", places this layer.
 
