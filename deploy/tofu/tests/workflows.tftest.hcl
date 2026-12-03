@@ -198,8 +198,8 @@ run "should_hold_no_map_inside_an_expression_for_every_workflow" {
   command = plan
 
   assert {
-    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if can(regex("\\$\\{[^}\\n]*\\{", workflow.source_contents))]) == 0
-    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if can(regex("\\$\\{[^}\\n]*\\{", workflow.source_contents))])}'."
+    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("\\$\\{[^}\\n]*\\{", workflow.source_contents)) > 0]) == 0
+    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("\\$\\{[^}\\n]*\\{", workflow.source_contents)) > 0])}'."
   }
 }
 
@@ -209,7 +209,7 @@ run "should_read_no_variable_named_env_for_every_workflow" {
   command = plan
 
   assert {
-    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if can(regex("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents))]) == 0
-    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if can(regex("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents))])}'."
+    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents)) > 0]) == 0
+    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents)) > 0])}'."
   }
 }

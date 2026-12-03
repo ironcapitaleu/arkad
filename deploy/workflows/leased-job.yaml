@@ -51,7 +51,7 @@ main:
           location: ${location}
           job: ${work_job}
           terms: ${terms}
-    # An expression cannot hold a map, so each variable of a step is a map of its own first.
+    # An expression cannot hold a map literal, so an `assign` step builds each `{name, value}` entry first.
     - plan_step_env:
         assign:
           - plan_step_entry:
