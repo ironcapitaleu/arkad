@@ -132,11 +132,11 @@ mod tests {
     #[test]
     fn should_take_the_emulator_token_when_the_storage_url_is_set_outside_cloud_run() {
         let on_cloud_run = false;
-        let value = "http://localhost:4443".to_owned();
+        let storage_url_value = "http://localhost:4443".to_owned();
 
         let expected_result = Ok(true);
 
-        let result = RunToken::new(on_cloud_run, Some(&value))
+        let result = RunToken::new(on_cloud_run, Some(&storage_url_value))
             .map(|token| matches!(token, RunToken::Emulator));
 
         assert_eq!(result, expected_result);
@@ -145,11 +145,11 @@ mod tests {
     #[test]
     fn should_take_the_emulator_token_when_the_storage_url_is_set_on_cloud_run() {
         let on_cloud_run = true;
-        let value = "http://localhost:4443".to_owned();
+        let storage_url_value = "http://localhost:4443".to_owned();
 
         let expected_result = Ok(true);
 
-        let result = RunToken::new(on_cloud_run, Some(&value))
+        let result = RunToken::new(on_cloud_run, Some(&storage_url_value))
             .map(|token| matches!(token, RunToken::Emulator));
 
         assert_eq!(result, expected_result);
