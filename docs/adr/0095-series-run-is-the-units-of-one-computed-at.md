@@ -26,7 +26,8 @@ its unchanged unit, the second series plan was `base` with 64 tasks again, and w
 not show it, because it passes one `execution_id` to every task of a run.
 
 Each unit row of a series run carries `computed_at`, the time of its plan. The plan ID prints the
-same time. The lease of the series job lets one plan step run at a time, so two plans never share a
+same time. The lease of the series job lets one plan step run at a time. A plan whose ID is not
+newer than the stored latest plan is stale and writes nothing. So two plans never share a
 `computed_at`.
 
 The choice binds the reader `series_units`, the series plan step that calls it, the binary `series`,
@@ -71,6 +72,8 @@ Read on 2026-12-03 on `main` at commit `08cbfba2`.
 
 ## Sources
 
+- `sec/src/lib/jobs/series/plan_step/mod.rs` on `main` at commit `08cbfba2`: the plan step fails
+  with a stale plan if the latest stored plan ID is at or after its own.
 - `sec/src/lib/datasets/unit_reader/mod.rs` on `main` at commit `08cbfba2`: `series_units` groups
   the series units by `execution_id`.
 - `sec/src/bin/series/main.rs` on `main` at commit `08cbfba2`: the worker step passes
