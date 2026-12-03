@@ -52,8 +52,11 @@ store has one writer per key, so the backend does not guard against this case.
 the key suffix, the document type and version, the size, and the SHA-256 digest. A missing document
 returns `None`. A document without its metadata object fails.
 
-GCS answers 404 for a missing bucket as for a missing object. So a read from a bucket that does not
-exist returns `None`, and the first write fails.
+GCS answers 404 for a missing bucket as for a missing object. So the first read of a repository
+that finds no document asks GCS whether the bucket exists. A missing bucket fails with
+`BackendError::UnreachableStorage`, as a missing root does in the filesystem backend. Later misses
+send no check, so a run with many misses pays for one extra request. A write to a missing bucket
+fails on its first upload.
 
 ## Errors
 
