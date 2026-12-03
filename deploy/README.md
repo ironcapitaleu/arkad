@@ -7,6 +7,9 @@ secret, or a key. The deploy commands pass each value as a variable.
 [`design/environments.md`](design/environments.md) describes the environments `development` and `production`,
 their identities, and the path from a merge to a running job.
 
+[`tofu/`](tofu/README.md) holds the OpenTofu configuration of every environment, and the script
+that prepares a project for it.
+
 ## Agent Sessions
 
 An agent session in the cloud environment `arkad` reaches the dev project through the network

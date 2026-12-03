@@ -90,6 +90,7 @@ deploy/
 │   ├── versions.tf, providers.tf the `gcs` backend with no bucket, filled by -backend-config, and
 │   │                             `required_version` at the first OpenTofu release that accepts
 │   │                             `lifecycle` in a `removed` block
+│   ├── .terraform.lock.hcl       the checksums of the providers
 │   ├── variables.tf              the inputs below, with their validations
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
@@ -130,7 +131,7 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
 
 1. The owner logs in with `gcloud auth login`, and removes every role on the project from an
    identity that must not reach the state, such as a project-wide storage role of an agent account.
-2. `deploy/tofu/bootstrap.sh <project_id>` enables the APIs the configuration needs and creates the
+2. `deploy/tofu/bootstrap.sh <project_id> <region>` enables the APIs the configuration needs and creates the
    state bucket. The bucket has versioning on. A lifecycle rule deletes every version under
    `plans/` 7 days after it is created. The script changes nothing that exists.
 3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
