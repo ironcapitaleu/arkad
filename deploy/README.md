@@ -151,3 +151,58 @@ gcloud workflows run silver-backfill --location="$REGION" --data='{"series_mode"
 ```bash
 gcloud workflows run silver-backfill --location="$REGION"
 ```
+
+### Run on a Local Disk
+
+A local run takes the same binaries as Cloud Run, with paths as locations. The raw store must hold
+a Notes file below `data/sec/notes/`, as `backfill` stores it. Build the binaries:
+
+```bash
+cargo build --release -p sec --features tracing-logging --bin transform --bin series
+```
+
+Set the locations:
+
+```bash
+export ARKAD_STORAGE_ROOT=data ARKAD_DATASET_ROOT=datasets ARKAD_CONTROL_ROOT=control
+```
+
+Run the plan step of `transform-notes`. Its event `transform_plan_written` logs `plan_id` and
+`units`:
+
+```bash
+ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=plan target/release/transform
+```
+
+Run each task of the worker step, with `CLOUD_RUN_TASK_INDEX` from 0 to `units` minus 1:
+
+```bash
+ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_COUNT="$UNITS" target/release/transform
+```
+
+No workflow deletes the lease of a local run. Delete it once every task ended, so the next plan
+step can take it:
+
+```bash
+rm -r control/leases/transform-notes
+```
+
+Run `series` the same way. Its event `series_plan_written` logs `plan_id` and `run_tasks`:
+
+```bash
+ARKAD_JOB_STEP=plan target/release/series
+```
+
+```bash
+ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_COUNT="$RUN_TASKS" target/release/series
+```
+
+```bash
+rm -r control/leases/series
+```
+
+A second run of both jobs on the same stores skips the unit of each unchanged Notes file, and
+plans a `delta` series run. The test `sec/tests/silver_run.rs` runs both runs on a local disk, and
+against a GCS emulator with `gs://` locations and `ARKAD_GCS_STORAGE_URL`. CI runs the emulator
+tests with `fake-gcs-server` 1.56.1. It honors `ifGenerationMatch` on an upload, but not on a
+delete, so the tests do not check a delete of a lease of another generation.
