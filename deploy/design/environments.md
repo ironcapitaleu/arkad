@@ -1,0 +1,325 @@
+# Environments and Deploy Path
+
+This document describes the two cloud environments of Arkad, `development` and `production`, and
+the path from a merge to a running job. It covers the data path from the raw store (bronze) to the
+datasets (silver). The `api` service, Supabase, and Cloudflare follow in their own tickets and
+extend this document.
+
+## Overview
+
+```mermaid
+flowchart LR
+    subgraph gh["GitHub: ironcapitaleu/arkad"]
+        pr["Pull request"]
+        main["Merge to main"]
+        tag["Tag vX.Y.Z"]
+    end
+
+    subgraph dev["GCP project of development (europe-west6)"]
+        dstate[("State bucket")]
+        dreg[("Artifact Registry")]
+        draw[("Raw store")]
+        dsil[("Datasets")]
+        dctl[("Control store")]
+        djobs["Cloud Run jobs"]
+        dwf["Workflows"]
+        dsch["Cloud Scheduler"]
+    end
+
+    subgraph prod["GCP project of production (europe-west6)"]
+        pstate[("State bucket")]
+        preg[("Artifact Registry")]
+        prest["Same resources as development"]
+    end
+
+    pr -- "tofu plan, planner account" --> dstate
+    main -- "build and push images" --> dreg
+    main -- "tofu apply, deployer account" --> djobs
+    tag -- "copy the same digests" --> preg
+    tag -- "tofu apply after approval" --> prest
+    dsch --> dwf --> djobs
+    djobs --> draw
+    djobs --> dsil
+    djobs --> dctl
+```
+
+| Environment | Git ref that deploys it | Project | Region | Data |
+| ----------- | ----------------------- | ------- | ------ | ---- |
+| `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | A subset of companies |
+| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | All S&P 500 companies |
+
+A person creates each project and links its billing once. OpenTofu manages every resource inside
+the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
+
+## Parity
+
+Both environments run the same code, and every value comes from the GitHub environment, as a
+twelve-factor app takes its config from its environment. A new environment needs a GCP project and a GitHub environment
+with its values, and no change to the code
+([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
+
+- **One root configuration** in `deploy/tofu/`. No folder or file exists per environment.
+- **The git ref picks the GitHub environment.** CD uses the GitHub environment `development` on
+  `main` and `production` on a tag.
+- **The GitHub environment holds every value.** Its variables hold the settings, such as the
+  environment name, the project ID, the region, the state bucket, the provider of Workload
+  Identity Federation, the account emails, and the schedule. Its secrets hold every secret. CD
+  passes the state bucket to `tofu init` with `-backend-config`, and each other value as a
+  `TF_VAR_*`.
+- **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
+  environment name. The name only enters resource names. A value that differs between
+  environments is a variable with no default. A resource that exists in one environment only
+  depends on a variable that is empty in the other, such as `agent_members`.
+- **The same holds in the modules and in the GitHub workflows.** A module takes each value as an
+  input. A workflow of `.github/workflows/` reads each value from `vars.*` or `secrets.*` of its
+  GitHub environment, and holds no project ID, bucket, or account. The Cloud Workflows of
+  `deploy/workflows/` read theirs from the environment variables set at deploy time (ADR 0084).
+- **One image.** Production runs the image digests that ran in development. `images` is the one
+  input that does not come from the GitHub environment, because it is the output of the build, not
+  a setting. See "Images".
+
+`ironcapitaleu/infra` deploys the frontend the same way.
+
+## Layout of the Code
+
+```text
+deploy/
+├── design/environments.md        this document
+├── tofu/
+│   ├── bootstrap.sh              one run per project, by the owner
+│   ├── versions.tf, providers.tf the `gcs` backend with no bucket, filled by -backend-config, and
+│   │                             `required_version` at the first OpenTofu release that accepts
+│   │                             `lifecycle` in a `removed` block
+│   ├── .terraform.lock.hcl       the checksums of the providers
+│   ├── variables.tf              the inputs below, with their validations
+│   ├── locals.tf                 the names built from the variables
+│   ├── storage.tf, iam.tf, …     one file per kind of resource
+│   └── modules/                  a module only where a kind of resource repeats
+└── workflows/                    the Cloud Workflows files (ADR 0084)
+```
+
+The root configuration takes these variables:
+
+| Variable | Example | Meaning |
+| -------- | ------- | ------- |
+| `environment` | `development` | Part of each resource name. Nothing else reads it |
+| `project_id` | `arkad-dev-516509` | The project of the environment |
+| `region` | `europe-west6` | The region of every resource |
+| `github_repository` | `ironcapitaleu/arkad` | The only repository that Workload Identity Federation trusts |
+| `github_repository_id` | `851844471` | The numeric ID of that repository |
+| `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
+| `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
+| `daily_schedule` | `0 6 * * *` | The cron of the daily run |
+| `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
+| `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
+| `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets |
+| `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
+
+None of these variables has a default, and each `string` variable has a validation that rejects
+an empty value. A workflow passes a missing GitHub variable as an empty string, so the validation
+fails the plan with the name of the variable. A value that is empty on purpose is an empty list,
+such as `agent_members = []`. The values of `job_sizes` start as `deploy/README.md`, "Job
+Kinds", lists them.
+
+## State
+
+Each project holds its own state bucket, `<project_id>-tofu-state`, with object versioning on
+([ADR 0086](../../docs/adr/0086-opentofu-state-in-gcs.md)). The `gcs` backend locks the state
+during an apply.
+
+The backend must exist before the first `tofu init`. So `bootstrap.sh` creates it:
+
+1. The owner logs in with `gcloud auth login`, and removes every role on the project from an
+   identity that must not reach the state, such as a project-wide storage role of an agent account.
+2. `deploy/tofu/bootstrap.sh <project_id> <region>` enables the APIs the configuration needs and creates the
+   state bucket. The bucket has versioning on. A lifecycle rule deletes every version under
+   `plans/` 7 days after it is created. The script changes nothing that exists.
+3. The owner exports every value that [`README.md`](../tofu/README.md), "Variables", lists as
+   `TF_VAR_*`, with `images` set to a
+   public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
+   `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
+   ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
+   the identities, the registry, and the jobs.
+4. In development, the first merge to `main` pushes the images and applies their references. In
+   production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
+   applies by hand.
+
+## Identities
+
+GitHub Actions logs in through Workload Identity Federation. No GitHub secret holds a GCP key.
+
+| Account | Used by | Roles |
+| ------- | ------- | ----- |
+| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
+| `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
+| `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
+| `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+
+Each role on a bucket, the state bucket included, is a project role with a condition that names
+the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
+`planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The admin role of buckets that `deployer` has is `roles/storage.admin`.
+
+The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
+`environment` of the GitHub token. It accepts a token only if the repository is `ironcapitaleu/arkad`
+and its ID is `851844471`. A job without a GitHub environment gets an empty
+`environment`. Only a `push` or a `workflow_dispatch` run gets its `ref`. Every other event gets an
+empty `ref`, because a comment or a schedule on `main` also carries `refs/heads/main`
+([ADR 0093](../../docs/adr/0093-ref-claim-only-for-push-and-manual-runs.md)). Each account trusts the claim that its
+variable names. The configuration adds the prefix of the pool to the claim
+([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)):
+
+| Account | `development` | `production` |
+| ------- | ------------- | ------------ |
+| `planner` | `attribute.repository/ironcapitaleu/arkad`: any run of the repository | `attribute.environment/production`: no pull request reads the production state |
+| `deployer` | `attribute.ref/refs/heads/main` | `attribute.environment/production` |
+
+- `planner` reads the state but cannot write it, so the code of a pull request cannot change the
+  state or a resource. A pull request from a fork gets no token, because GitHub gives no OIDC token
+  to such a run.
+- In production, both jobs of a tag run as `deployer`, because the plan job writes the plan to the
+  state bucket. `planner` of production exists by parity and serves no job. The two approvals of
+  the GitHub environment `production` are the only guard there.
+- The GitHub environment `production` requires an approval and allows only tags `v*` as deployment
+  refs. So a workflow on another branch cannot get the claim, and a pushed tag alone cannot apply
+  to production.
+
+## Secrets and Settings
+
+- **The GitHub environments `development` and `production`** hold the settings of "Parity", none
+  of them secret. `production` requires an approval.
+- **Secret Manager** holds each secret that a job or a service reads at runtime. The data path
+  needs none today.
+- The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
+  source, and the configuration grants the access only.
+
+## Images
+
+`cd.yaml` builds the image of each binary once, from the root `Dockerfile`, and pushes it to the
+Artifact Registry of development
+([ADR 0087](../../docs/adr/0087-images-in-artifact-registry.md)). A tag copies the same digests to
+the registry of production, as the `deployer` of production, which can read the repository of
+development. Each job pins its image by digest.
+
+`images` comes from the build. In a twelve-factor app, the build makes the artifact, and each
+release combines it with the config
+([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
+
+- **On a merge,** CD checks for `<binary>:<sha>` in development first. If the image exists, as on
+  a re-run, CD reuses its digest. Otherwise CD builds and pushes the image and tags it with the
+  commit SHA, such as `transform:<sha>`. Then CD passes the references.
+- **On a tag,** CD checks for `<binary>:vX.Y.Z` in production first. If the image exists, as on a
+  rollback, CD reuses its digest. Otherwise CD resolves `<binary>:<sha>` of the tagged commit in
+  development, copies that digest to production, and tags it with the git tag, such as
+  `transform:v1.4.0`. Then CD passes the references in production. If a binary has neither image,
+  the copy fails.
+- **On a pull request,** no image is built. The plan job passes the references that the last apply
+  stored, from `tofu output -json images`.
+
+The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
+always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset with no bypass
+actor. It blocks the update and the deletion of tags `v*`. So `<binary>:vX.Y.Z` in production
+always belongs to the commit of the git tag.
+
+## Data Path from Bronze to Silver
+
+| Resource | Name | Notes |
+| -------- | ---- | ----- |
+| Raw store bucket | `<project_id>-raw` | Bronze. Versioning off |
+| Dataset bucket | `<project_id>-datasets` | Silver |
+| Control bucket | `<project_id>-control` | Plans, done objects, and `leases/<kind>` |
+| Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
+| Workflows | `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
+| Cloud Scheduler | One trigger a day | Starts the daily run |
+
+Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
+data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+`extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
+
+The stores of a job come from its variables. Their values follow what the binaries accept:
+
+| Variable | Jobs | Value now | Once the raw store takes `gs://` |
+| -------- | ---- | --------- | -------------------------------- |
+| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
+| `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
+| `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
+| `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
+
+A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
+path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
+and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` names a path
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
+
+Each store variable holds a location. The scheme picks the backend
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
+`ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`, with no prefix.
+`ARKAD_STORAGE_ROOT` takes a path only.
+
+`sec/src/bin/shared/gcs_access.rs` defines two GCS settings. `transform` and `series` build each
+GCS store client and the lease client from them:
+
+- **Base URL.** `ARKAD_GCS_STORAGE_URL` holds the base URL of a GCS emulator, such as
+  `http://localhost:4443`. Unset, the base URL is `https://storage.googleapis.com`. The Cloud Run
+  jobs leave it unset.
+- **Access token.** A run with `ARKAD_GCS_STORAGE_URL` set sends a fixed placeholder token, because
+  an emulator checks no token. Otherwise the token comes from the metadata server when
+  `CLOUD_RUN_JOB` is set, and from the active `gcloud` login when it is not.
+
+## Deploy Path
+
+1. A pull request that touches `deploy/tofu/` runs `tofu fmt -check`, `tofu validate`, `checkov`,
+   `tflint`, and `tofu plan -lock=false -out=tfplan` for development as `planner`. The job fails
+   on a delete of a resource that holds data, with the check of step 3, so such a change cannot
+   merge.
+2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
+   `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
+   So a change that reached `main` after the plan of its pull request cannot delete data. Before
+   it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
+   the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
+   with success, and sets an output that skips the apply job. The deploy of the newer merge applies both changes, or the next
+   merge that passes does.
+3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
+   as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
+   It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
+   `google_storage_bucket` or a `google_artifact_registry_repository` has `delete` in its actions,
+   which covers a replace. Both kinds hold data that no other place holds. To remove such a
+   resource on purpose, one release drops every use of it. The next release replaces its block
+   with a `removed` block with `lifecycle { destroy = false }`, so OpenTofu forgets it and deletes
+   nothing. Then the owner empties it and removes it by hand in each environment. Job 1
+   copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
+   and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
+   repository can read the log, and the plan holds the values of the state. No workflow artifact
+   holds the plan. Job 2 needs job 1, uses the same environment, and waits for approval 2.
+   Approval 2 reads the list in the log of job 1, and the owner can read the full plan in the
+   bucket. Then job 2 runs `tofu apply` with that plan.
+4. To roll back, start the deploy workflow with `workflow_dispatch` on the ref of the last good
+   tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
+   later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
+   rollback that deletes a bucket or a registry repository. Some tags block a rollback: a tag that
+   added or forgot a bucket or a registry repository, and a tag that upgraded a provider. To roll
+   back past such a tag, roll forward with a new tag. The cleanup policy of production
+   keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
+   versions of each binary and deletes older versions after 30 days. These numbers are a start
+   value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
+   whose image is gone fails at the copy. If a tag run waits for an approval, reject it first, so
+   the rollback can start.
+
+Each deploy workflow builds and pushes its images outside any group. Then one job calls the
+reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job. That calling job
+sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
+`cancel-in-progress: false`. So the plan and the apply of one run hold one slot, and one deploy of an
+environment runs at a time. Every merge still leaves `<binary>:<sha>` in development.
+
+## Open Points
+
+- **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
+  trigger starts a short workflow that runs both, or two triggers run with a margin.
+- **The GitHub environments.** They do not exist yet. Before its first deploy, each one takes the
+  values that [`README.md`](../tofu/README.md), "Variables", lists, such as
+  `project_id = arkad-prod` for `production`.
+- **The roles of `deployer`.** The first apply in development checks the list above. A missing role
+  fails the apply and names the permission.

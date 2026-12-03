@@ -28,7 +28,9 @@ use crate::implementations::states::extract::store_daily_index::{
     DAILY_INDEX_KEY_PREFIX, daily_index_key,
 };
 use crate::implementations::states::extract::store_notes_archive::NOTES_KEY_PREFIX;
-use crate::jobs::transform::{RawDocumentRef, RawDocumentSource, RawDocumentSourceError, Taken};
+use crate::jobs::transform::{
+    FiledDateRange, RawDocumentRef, RawDocumentSource, RawDocumentSourceError, Taken,
+};
 use crate::shared::filing_documents_ref::{FilingDocumentsRef, instance_key, labels_key};
 use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
 use crate::shared::index_date::listing::index_date_of_file_name;
@@ -50,6 +52,8 @@ pub enum Listing {
         /// The last filed date of the window, for example yesterday in New York.
         last_day: Date,
     },
+    /// Each filing of the filed dates of the range, whose instance the store holds.
+    FilingRange(FiledDateRange),
     /// Each filing of every stored daily index, whose instance the store holds.
     AllFilings,
 }
@@ -195,6 +199,7 @@ impl RawDocumentSource for RawStoreListing {
         let references = match self.listing {
             Listing::NotesFiles => self.notes_files().await?,
             Listing::FilingWindow { last_day } => self.filings_of(&window(last_day)).await?,
+            Listing::FilingRange(range) => self.filings_of(&range.days()).await?,
             Listing::AllFilings => self.filings_of(&self.stored_days().await?).await?,
         };
         Ok(Taken {
@@ -349,6 +354,23 @@ mod tests {
         };
 
         let expected_result = vec!["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"];
+
+        let result = unit_keys(root.path(), listing).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_hand_out_exactly_the_filings_of_the_filed_dates_of_the_range() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        store_days(root.path(), &five_days()).await;
+        let listing = Listing::FilingRange(FiledDateRange {
+            first_day: date(2026, 11, 24),
+            last_day: date(2026, 11, 26),
+        });
+
+        let expected_result = vec!["2026-11-24", "2026-11-25", "2026-11-26"];
 
         let result = unit_keys(root.path(), listing).await;
 

@@ -8,7 +8,9 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::jobs::transform::FilingDayPipelineError;
+use crate::jobs::transform::failure_kind::{read_failure_kind, write_failure_kind};
+use crate::jobs::transform::{FailureKind, FilingDayPipelineError, UnitFailure};
+use crate::shared::filing_day_reader::FilingDayReaderError;
 
 /// Error of a filing day unit that the work neither wrote nor skipped.
 #[non_exhaustive]
@@ -49,9 +51,79 @@ pub enum FilingDayUnitError {
     FailedUnitWrite(UnitWriteError),
 }
 
+impl UnitFailure for FilingDayUnitError {
+    /// Returns [`FailureKind::Transient`] for a failed store read or write, a closed channel, and
+    /// inputs that changed between the two reads. Returns [`FailureKind::BadUnit`] for every other
+    /// error, which fails the same way in each attempt.
+    fn failure_kind(&self) -> FailureKind {
+        match self {
+            Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::FailedDocumentRead { source, .. },
+            )) => read_failure_kind(source),
+            Self::FailedPipeline(FilingDayPipelineError::FailedUnitWrite(error))
+            | Self::FailedUnitWrite(error) => write_failure_kind(error),
+            Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::ClosedChannel,
+            ))
+            | Self::UnexpectedInputChange { .. } => FailureKind::Transient,
+            Self::InvalidUnitKey { .. }
+            | Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+                FilingDayReaderError::MissingDailyIndex { .. }
+                | FilingDayReaderError::InvalidDailyIndex { .. }
+                | FilingDayReaderError::InvalidSubmissions { .. },
+            )) => FailureKind::BadUnit,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use pretty_assertions::assert_eq;
+
     use super::*;
+
+    #[test]
+    fn should_return_transient_when_the_inputs_of_the_day_change_between_the_two_reads() {
+        let error = FilingDayUnitError::UnexpectedInputChange {
+            inputs_before: 3,
+            inputs_after: 4,
+            key: "sec/submissions/CIK0000320193.json".to_owned(),
+        };
+
+        let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_transient_when_the_channel_of_the_filings_closes() {
+        let error = FilingDayUnitError::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+            FilingDayReaderError::ClosedChannel,
+        ));
+
+        let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_bad_unit_when_the_store_holds_no_daily_index() {
+        let error = FilingDayUnitError::FailedPipeline(FilingDayPipelineError::FailedDayRead(
+            FilingDayReaderError::MissingDailyIndex {
+                key: "sec/daily-index/form.20261029.idx".to_owned(),
+            },
+        ));
+
+        let expected_result = FailureKind::BadUnit;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]

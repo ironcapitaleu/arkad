@@ -88,7 +88,7 @@ flowchart TB
 | ---- | ----- | ----- |
 | Silver backend | `storage`, module `write_once` | `Blob`, `ListedBlob`, and `WriteOnceFilesystemRepository`, a write-once backend of the existing `WriteRepository`, `ReadRepository`, and `ListRepository`. Silver stores its Parquet parts and control objects as blobs |
 | Lease port | `storage` | `LeaseRepository`, a standalone trait, with `FakeLeaseRepository` and `FilesystemLeaseRepository` |
-| GCS backend | `storage`, behind the cargo feature `gcs` | A write-once repository and a `LeaseRepository` backend on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
+| GCS backend | `storage`, behind the cargo feature `gcs` | `WriteOnceGcsRepository` in module `write_once::gcs`, and `GcsLeaseRepository` in module `lease::gcs`, on the GCS JSON API, beside the filesystem backends, and the `GcsClient` they share in module `gcs` |
 | Row digest | `sec`, modules `shared::row_digest` and `shared::transform_version` | `ByteForm`, `DigestRow`, and `content_digest`, which the transform states, the writer, and the checks use, and `TRANSFORM_VERSION` |
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
@@ -96,8 +96,8 @@ flowchart TB
 | Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
-Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes (`AGENTS.md`,
-"Open-Closed Principle"):
+Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No existing trait changes
+(`AGENTS.md`, "Open-Closed Principle"):
 
 - **Writes go through `WriteRepository::persist`.** Each write-once repository writes each blob once.
   If the blob exists, `persist` returns `WriteError::ConflictingWrite` and changes nothing. The
@@ -111,6 +111,12 @@ Only one trait of `storage` is new, `LeaseRepository`. No existing trait changes
   design.
 - **`LeaseRepository`** has `acquire` and `current`. The workflow deletes a lease through the GCS API.
   See [One Writer per Unit Key](#one-writer-per-unit-key).
+- **`LeaseDeletion`** has `delete`, which deletes the lease of a job kind if the lease has the
+  generation of the caller. Otherwise it fails with `StaleLeaseGeneration` and changes nothing. A
+  binary whose plan step fails after it took the lease deletes the lease through this trait. The
+  filesystem backend writes the marker `leases/<kind>/<n>.deleted`, so a generation never
+  repeats. The GCS backend deletes the object with `ifGenerationMatch=<generation>`. GCS answers
+  412 if the object has another generation, and 404 if no object exists.
 
 The GCS backend sets `ifGenerationMatch=0` on each object write, and `ifGenerationMatch=<generation>`
 when it replaces an expired lease. The bucket mount shows no generation, so silver does not use
@@ -122,7 +128,9 @@ package.
 
 `GcsClient` takes its access token from an `AccessTokenSource`, which the binary passes in. On Cloud
 Run the binary passes a `MetadataToken`. `MetadataToken` takes the token of the default service
-account from the metadata server, and keeps it until 5 minutes before it expires. Each upload sends
+account from the metadata server, and keeps it until 5 minutes before it expires. A run outside
+Cloud Run can pass a `GcloudToken`, which runs `gcloud config config-helper` and keeps the token
+for 5 minutes. The runtime image has no `gcloud`. Each upload sends
 the CRC32C of its bytes in the header `X-Goog-Hash`. If a generation precondition fails, GCS answers
 412, and the client returns `UploadOutcome::PreconditionFailed`. The client retries no request.
 
@@ -247,8 +255,9 @@ of one task.
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
-`SourceCounts`. The caller gives the `source_rows` of `as_is_facts` and `filings` at
-the end. `candidates` and `findings` get neither count.
+`SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
+fails the unit if too many filings are rejected. The caller gives the `source_rows` of
+`as_is_facts` and `filings` at the end. `candidates` and `findings` get neither count.
 
 ### The Silver Reader
 
@@ -268,10 +277,19 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   and CRC32C against its entry in `files`, skips the row groups that the filter excludes by their
   statistics, and returns rows of type `R`. It decodes
   with the `schema_version` of the unit, so a unit of an older version reads into `R`.
+- `read_files::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does, for a unit
+  that a plan names by its files. `read_files_with_inputs` also returns the path and the SHA-256 of
+  each part, which a series unit lists in its `inputs`.
 - The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
   row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
   other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
+  `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
+  step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
+  Notes. It copies `accepted` from the Notes `filings` row to a kept instance filing and its
+  candidates. The caller passes only current units. `kept_units` returns the rank of the unit it
+  keeps per filing, so a reader of the `findings` of the same units keeps the `Conflict` rows of
+  that unit.
 
 ## Byte Form of `content_digest`
 
@@ -337,22 +355,50 @@ step on a filing with segment values and asserts that no output row carries a ru
 
 ### The Super-State
 
-The series step is a super-state per set of buckets, run once per task:
+The series step is a super-state per set of buckets, run once per task. `run_series_task` of
+`sec::implementations::series_machine` runs its four states in order, and moves from one to the
+next by the `TryFrom` transitions:
 
 | State | Input | Output |
 | ----- | ----- | ------ |
 | `ReadSeriesInputs` | The plan, the task index | The candidates, filings, conflicts, and current series rows of the entities of the task |
 | `StandardizeSeries` | The inputs per entity | One `SeriesOutcome` per entity |
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
-| `WriteSeriesUnit` | The rows to write | The `unit_manifests` row of the unit |
+| `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
-  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads `filings` and the `Conflict` rows with a column projection, and keeps the
-  rows of the entities of the task.
-- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time.
+  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
+  the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+  `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
+  rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
+  filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
+  from the unit that `kept_units` keeps for the filing. A base reads no unit of a series run,
+  because it compares with no current row. The state keeps the path and the SHA-256 of each part
+  it reads, for the `inputs` of the units of the task.
+- `StandardizeSeries` runs `standardize_series` on N worker threads, one entity at a time. It
+  passes no conflict to `standardize_series`, which would append the conflicts to its findings
+  unchanged. The `Conflict` rows pass through as rows, and `CompareWithCurrent` writes them again
+  with `step = series`.
+- `CompareWithCurrent` turns the facts of each entity into `standardized_facts` rows, and its
+  findings and `Conflict` rows into `findings` rows with `step = series`. It calls
+  `compare_series` per dataset. A delta passes the current rows. A base passes no row, so it writes
+  every row with `change = new`. Its error `FailedSeriesCompare` names the entity next to
+  the `SeriesCompareError`.
+- `WriteSeriesUnit` writes the `standardized_facts` and the `findings` unit of the task, also with
+  no changed row, so each task of the run has its units. It also writes the list file of the
+  task. Both units have the unit key of the task, the
+  kind `series_base` or `series_delta`, the `computed_at` and `run_tasks` of the plan, and each
+  part that the task read as an input. A base has the ingestion mode `backfill`, a delta
+  `incremental`. A retry skips a unit that an earlier attempt wrote with the
+  same inputs, by rule 2 of a write.
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
-  candidate rows each, over 64 buckets). At about 300 bytes per row in memory, a bucket takes about
-  270 MB, within the 2 GiB of a series task.
+  candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
+  task with 783,552 candidate rows peaks at 2,304 MiB. The read alone, in its own process, peaks at
+  1,874 MiB. A series task gets 4 GiB
+  ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). The example `series_measure` of `sec`
+  gives these numbers. The worker threads of `StandardizeSeries` borrow the candidates, so a task
+  holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
+  the state, so a task holds them twice.
 
 ## Series Runs and Deltas
 
@@ -367,7 +413,11 @@ lists the plans of `series` and reads the counted series units again. If a plan 
 plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
 no plan, and returns the generation of the lease
 ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
-the units that decide `unit_keys` after that check, under the lease. The plan:
+the units that decide `unit_keys` after that check, under the lease. If a read or the write of the
+plan fails after `acquire`, the step fails with `FailedAfterLease`, which holds the generation and
+the inner error. An error before `acquire` holds no generation, because the step holds no lease.
+`SeriesPlanStepError::lease_generation` returns the generation of `StaleSeriesPlan` and
+`FailedAfterLease`, so the caller can delete the lease. The plan:
 
 | Field | Meaning |
 | ----- | ------- |
@@ -376,7 +426,7 @@ the units that decide `unit_keys` after that check, under the lease. The plan:
 | `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
 | `unit_keys` | The unit key of each task, in task order: task `t` writes its units with the key at index `t`. See [Mode](#mode) for the keys ([ADR 0071](../../../docs/adr/0071-unit-keys-in-the-series-plan.md)) |
 | `transform_version` | The version of the binary |
-| `inputs` | The current `candidates` and `filings` units, and the units of the current series rows. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
+| `inputs` | The current `candidates`, `filings`, and `findings` units, and the units of the current series rows. The `findings` units hold the `Conflict` rows that the tasks copy. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
 | `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
 `sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
@@ -387,6 +437,17 @@ it read and the entities of each `candidates` unit.
 
 Every task reads the plan, not `unit_manifests`. So every task of a run reads the same units, even if
 a transform run writes during the series run.
+
+`sec::jobs::series::run_series_job_task` runs one task of the worker step:
+
+1. It reads the lease through `LeaseRepository::current`, and fails with `LostLease` if the lease
+   does not cover the task. The check is the check of a transform task. See
+   [One Writer per Unit Key](#one-writer-per-unit-key).
+2. It reads the plan, and takes the entities of its task index.
+3. It runs `run_series_task` of [The Super-State](#the-super-state).
+
+A series task writes no done object. Rule 2 of a write ([Rules of a Write](#rules-of-a-write))
+skips the units that an earlier attempt wrote, so a retry writes nothing twice.
 
 ### Mode
 
@@ -464,11 +525,12 @@ the code:
 - `LeaseRepository::acquire(kind, plan_id, expires_at)` creates `leases/<kind>` in the control bucket
   if absent. It replaces the object if its expiry passed. Otherwise it returns `LeaseHeld` with
   the plan that holds it.
-- The plan step computes `expires_at`: the time of `acquire`, plus `ceil(units / parallel tasks)`
-  times the task timeout times the attempts per task, plus 20 minutes. The 20 minutes cover the
-  rest of the plan step, at most 10 minutes, and the start of the worker step. The series plan
-  step starts the lease at its clock read, before it reads the entities of the `candidates` units,
-  so for a series run the 10 minutes also cover those reads. For 80 Notes files,
+- The plan step computes `expires_at`: the time of the clock read that gives the plan ID, plus
+  `ceil(units / parallel tasks)` times the task timeout times the attempts per task, plus 20
+  minutes ([ADR 0032](../../../docs/adr/0032-one-writer-per-silver-unit-key.md), Amendment 2). The
+  20 minutes cover the rest of the plan step, at most 10 minutes, and the start of the worker step.
+  The series plan step reads the clock before it reads the entities of the `candidates` units, so
+  for a series run the 10 minutes also cover those reads. For 80 Notes files,
   10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
@@ -501,7 +563,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The workflow passes `ARKAD_PLAN`, the plan ID, to the worker step.
 - `transform` and `series` read `CLOUD_RUN_TASK_INDEX`, `CLOUD_RUN_TASK_COUNT`, and
   `ARKAD_JOB_STEP`. In the worker step, the binary also reads `ARKAD_PLAN`. `transform` also reads
-  `ARKAD_JOB_KIND` and `ARKAD_UNITS`, and `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
+  `ARKAD_JOB_KIND`, and its plan step reads `ARKAD_UNITS`, `ARKAD_FROM`, and `ARKAD_TO`. `series` also reads `ARKAD_SERIES_MODE`. The design of the checks names the variables of
   `checks`. Each binary passes the values to the runner and to the source as arguments. The runner,
   the source, and the states read no environment variable.
 - The task runner sits outside the state machine, as the facade of extract does. It starts one
@@ -509,26 +571,82 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
   `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
-  timeout of 1 hour and 2 attempts per task. Until the GCS backends exist, it reads and
-  writes through the filesystem backends. `ARKAD_STORAGE_ROOT` names the raw store, `data` if it
-  is unset or empty. `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty.
-  `ARKAD_CONTROL_ROOT` names the plans and the leases, `control` if unset or empty.
+  timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path,
+  `data` if it is unset or empty. `transform` reads it through the filesystem backend.
+- `transform` and `series` build their stores at startup through the shared `RunStores`.
+  `ARKAD_DATASET_ROOT` names the datasets, `datasets` if unset or empty. `ARKAD_CONTROL_ROOT` names
+  the plans, the done objects, and the leases, `control` if unset or empty. Each names a path or
+  `gs://bucket`, and the scheme picks the backend
+  ([ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md), with
+  Amendment 1):
+
+  | Location | Datasets and control store | Leases |
+  | -------- | -------------------------- | ------ |
+  | A path | `WriteOnceFilesystemRepository` | `FilesystemLeaseRepository` under the path |
+  | `gs://bucket` | `WriteOnceGcsRepository` | `GcsLeaseRepository`, the object `leases/<kind>` of the bucket |
+
+  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. Both
+  locations are checked before a root is created. These values fail at startup:
+  - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The raw store has no GCS
+    backend.
+  - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
+    set: `MissingGcsLocation`. A path on Cloud Run is a bucket mount, which has no hard links.
+  - A `gs://` location with a prefix, such as `gs://bucket/a`: `UnsupportedPrefix`. The GCS
+    stores write at the root of the bucket, where `leased-job` reads `leases/<kind>`.
+  - A value that names no location: `InvalidStoreLocation`.
 - A task of the worker step also reads `CLOUD_RUN_TASK_ATTEMPT`, 0 if unset. The attempt is part
   of the names of its folder and its list file. Each task takes a new random `execution_id`, so
   each task writes its own list file `unit_manifests/execution=<execution_id>/task=<n>-<attempt>.parquet`.
-- The Notes listing hands out every stored Notes file, so `ARKAD_UNITS` changes no plan of
-  `transform-notes`.
-- For `transform-daily`, `ARKAD_UNITS=all` lists every stored filing, and the worker step writes in
-  the ingestion mode `backfill`. If `ARKAD_UNITS` is unset, the plan step lists the filing window
-  that ends yesterday in New York, and the worker step writes in the mode `incremental`. The plan
-  does not hold the mode, so the workflow passes the same `ARKAD_UNITS` to both steps. A value
-  other than `all` fails either step at startup. The worker step logs `all_units`.
+- The Notes listing hands out every stored Notes file, so `ARKAD_UNITS`, `ARKAD_FROM`, and
+  `ARKAD_TO` change no plan of `transform-notes`. The plan step of `transform-notes` still parses
+  them, so a value that fails the plan step of `transform-daily` fails it too.
+- The plan step of `transform-daily` lists one of three sets of filings:
+
+  | Variables | Lists | Ingestion mode | Range in the plan |
+  | --------- | ----- | -------------- | ----------------- |
+  | None set | The window of four filed dates that ends yesterday in New York | `incremental` | None |
+  | `ARKAD_UNITS=all` | Every stored filing | `backfill` | None |
+  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The filed dates of the range | `incremental` | `filed_date_range` |
+
+  `ARKAD_FROM` and `ARKAD_TO` take the form of `daily_filings`: a date, `yesterday`, or
+  `yesterday-N`. An unset `ARKAD_TO` means yesterday. A lookback run sets the same range for
+  `daily_filings` and then for `transform-daily`, so it loads the filings that the SEC added to
+  past daily indexes ([ADR 0083](../../../docs/adr/0083-lookback-run-writes-incremental.md)). A
+  value of `ARKAD_UNITS` other than `all`, a range that does not parse, or `ARKAD_UNITS=all` with
+  a range fails the plan step at startup. The plan step logs `units` (`window`, `all`, or
+  `range`), `ingestion_mode`, and `filed_date_range`.
+- A plan of a range also holds the units that it carries over from the latest plan, so it can hold
+  filed dates outside the range.
+- The worker step of `transform-daily` takes the ingestion mode and the range from the fields
+  `ingestion_mode` and `filed_date_range` of the plan, and reads none of `ARKAD_UNITS`,
+  `ARKAD_FROM`, and `ARKAD_TO`. A task checks the lease before it reads the mode, as
+  `run_task` does, so a lost lease fails as `LostLease`. A plan without the field fails each task with
+  `MissingIngestionMode` before its unit starts, so the next plan carries the units over. The
+  worker step logs `ingestion_mode` and `filed_date_range`. A plan of `transform-notes` holds no mode, because each unit
+  takes the mode of its Notes file
+  ([ADR 0070, Amendment 4](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-4-a-plan-holds-the-ingestion-mode-of-its-run)).
 - The plan step logs `transform_plan_written` with the plan ID, the lease generation, and the
   number of units. A run without units logs `transform_plan_empty` and takes no lease. Both end
   with success. After the plan step, the workflow reads `leases/<kind>`. It starts the worker step
   only if the lease exists, names the latest plan, and expires later than one task timeout plus 1
   minute from now. Otherwise it ends without a worker step
   ([ADR 0070, Amendment 3](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-3-the-workflow-learns-of-a-run-without-units-from-the-lease)).
+  The workflow `leased-job` runs these steps for each job kind
+  ([ADR 0085](../../../docs/adr/0085-one-workflow-runs-each-leased-job.md)). Its steps are in
+  [`deploy/README.md`](../../../deploy/README.md), "A Run of `leased-job`".
+- The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
+  set 16 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task.
+  `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
+  value fails the plan step at startup.
+- If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
+  generation of the error. After a first `StaleSeriesPlan`, it logs `series_plan_stale` as `warn`
+  with the job kind, `asks_for_base`, and the attempt, and plans once more. A second `StaleSeriesPlan` or any other error fails the
+  step ([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)) and logs
+  `series_plan_failed`. If the delete of the lease fails, that log holds the error of
+  `plan_series` as `plan_error` in its context. The step logs `series_plan_written` with the plan
+  ID, the lease generation, the mode, `run_tasks`, and the number of entities. A task logs
+  `series_task_finished` with its unit key, its entities, the row counts of its two units, and the
+  units it skipped.
 
 ### The Release Job
 
@@ -545,8 +663,8 @@ chain of ADR 0034, and it takes no lease, because one person starts it by hand.
   and `transform_version` skips the unit by rule 2.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
-- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. Until
-  the GCS backend exists, the binary writes through `WriteOnceFilesystemRepository`.
+- `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. The
+  binary writes through `WriteOnceFilesystemRepository`.
 - The `ingestion_mode` of the unit is `backfill`, because the job loads the whole release.
 
 ### Where Units Come From
@@ -563,7 +681,7 @@ queue messages, the position of the write log, or nothing for the listing
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |
-| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, and a full replay |
+| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the filed dates of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
 | Raw write log | The entries of the write log of the raw store: from a checkpoint or, with `ARKAD_UNITS=all`, from the start | Normal runs and a full replay |
 | Queue | The messages that extract publishes for each stored document | Normal runs |
 
@@ -624,7 +742,7 @@ writes the list file of the task. The one input of each unit is the Notes file, 
 SHA-256, requested URL, and time of storage.
 
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
-and reads the day twice ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)):
+and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
 
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
    and each `submissions` file of the day. The writer starts with them. If the day skips by
@@ -633,14 +751,26 @@ and reads the day twice ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
-each unit is the mode of the job, which the caller gives.
+each unit is the mode of the plan, which the caller reads with `read_plan_run` and gives.
 
-The plan is JSON with one list `units` in task order. Task `i` takes `units[i]`. Each unit holds
+Each read skips a filing of the daily index whose instance the store does not hold, so the unit
+holds the other filings of the day. If the store holds no daily index of the date, the unit fails
+with `MissingDailyIndex`, a `bad_unit`, and the next plan carries it over.
+
+The plan is JSON with a list `units` in task order. Task `i` takes `units[i]`. Each unit holds
 its `unit_key` and its `size_in_bytes`: the sum of the sizes of its Notes files, or 0 for a filed
 date ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md)). For example:
 
 ```json
 {"units":[{"unit_key":"2024q2","size_in_bytes":81234567},{"unit_key":"2024q1","size_in_bytes":70000000}]}
+```
+
+A plan of `transform-daily` also holds the field `ingestion_mode`, the mode of its run, and a
+plan of a range holds the field `filed_date_range`. A plan of `transform-notes` has neither field.
+For example:
+
+```json
+{"units":[{"unit_key":"2026-10-27","size_in_bytes":0}],"ingestion_mode":"incremental","filed_date_range":{"first_day":"2026-10-01","last_day":"2026-10-30"}}
 ```
 
 A reference only names a key. The worker task builds the unit from every document of that key in
@@ -678,27 +808,30 @@ flowchart LR
   the unit. It hashes each filing when it arrives.
 - **Bounded channels** of 2 × N filings cap the memory. The largest filing has 27,529 rows in
   `num.tsv` of `2025q3` (measured).
-- In the bucket split, the reader sends an end-of-pass message with the count of filings of the
-  pass. The writer flushes the part of the bucket when it received that many filings.
+- In the bucket split, the reader counts the filings of each pass. The writer checks the sum
+  after the last filing ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md)).
 
 `sec::jobs::transform::write_notes_filings` runs these threads for a Notes unit. The writer runs on
 the calling task and takes the rows through `TransformUnitWriter`. The counts of the reader reach
 the writer in this order:
 
-1. The reader thread reads `NotesMaps`, and returns the `StreamEnd` of `stream_filings` with the
-   count of `sub` rows. It sends no count on a channel.
+1. The reader thread reads `NotesMaps`, and runs `stream_filings`, or `bucket_filings` if the
+   writer has the split `buckets`. It returns the counts of the split with the count of `sub` rows
+   and of the filings it sent. It sends no count on a channel.
 2. Each filing worker ends when the channel from the reader closes, or when the writer is gone.
-   The channel to the writer closes when the last worker ends.
-3. The writer then joins the reader thread. On `StreamEnd::Finished`, it adds `as_is_facts` and
-   `filings` of the reader to `dropped_rows` of the two datasets. The rows of `num.tsv` and
-   `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`, give `source_rows`.
-4. On `StreamEnd::Stopped`, the reader thread sends the restart message on the channel to the
-   writer, before it ends. Until the bucket split exists, the writer then fails the unit.
+   The channel to the writer closes when the last worker ends, and the reader thread ends.
+3. The writer then joins the reader thread. It checks that it took as many filings as the reader
+   sent. It adds `as_is_facts` and `filings` of the reader to `dropped_rows` of the two datasets.
+   The rows of `num.tsv` and `txt.tsv` that the reader read, and the `sub` rows of `NotesMaps`,
+   give `source_rows`.
+4. During step 1, on `StreamEnd::Stopped`, the reader thread sends the restart message on the
+   channel to the writer, and then runs `bucket_filings`. The writer restarts its units with the split `buckets`,
+   and drops each outcome of the stream that arrives after the restart message.
 
 So the counts reach the writer after every filing, and never on the channel of the filings. On an
 error, the writer stops at the first error it receives, drops its channel, and joins every thread
-before it returns. Until rejected filings have their own handling, the writer fails the unit on the
-first rejected filing.
+before it returns. A rejected filing is no error of the loop: the writer counts it, and goes on
+([`transform_per_filing.md`](transform_per_filing.md), "Rejected Filings").
 
 `sec::jobs::transform::write_filing_day` runs the same threads for a `filing_day` unit, with the
 filing workers and the writer loop of the Notes unit:
@@ -706,14 +839,14 @@ filing workers and the writer loop of the Notes unit:
 - The one reader is `read_filing_day`. It is async, and blocks its thread on each send. So it runs
   with `block_on` on a thread of its own, with a current-thread runtime for its reads. Each channel
   message is an `InstanceFilingInput`.
-- The writer counts `source_rows` itself: the fact elements of each written instance as
-  `instance_facts` for `as_is_facts`, and one row per written instance as `instances` for
-  `filings`. The reader drops no row before a parse, so the unit gets no reader drops.
+- The writer counts `source_rows` itself: the fact elements of each instance as `instance_facts`
+  for `as_is_facts`, and one row per instance as `instances` for `filings`. A rejected instance
+  counts too, so its drops balance the count. The reader drops no row before a parse, so the unit gets no reader drops.
 - The function returns the `FilingDayEnd` of the reader, so the caller can compare its inputs with
   the inputs it started the writer with.
 - `read_filing_day_inputs` runs the reader alone and drops every filing, to learn the inputs of
   the unit before the writer starts
-  ([ADR 0072](../../../docs/adr/0072-two-reads-of-a-filing-day.md)).
+  ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)).
 
 The filings arrive at the writer in any order. So the content of each part can differ between two
 runs. The rows of each part are sorted, and `content_digest` does not depend on the parts.
@@ -749,8 +882,8 @@ holds the measurement.
 | --- | ------------ | ------ | -------------- |
 | `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
 | `transform`, days | 1 hour | 1 GiB | 4 |
-| `series`, work | 30 minutes | 2 GiB | 16 |
-| Plan steps | 10 minutes | 512 MiB | 1 |
+| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 16 |
+| Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling
 
@@ -796,6 +929,20 @@ and `filing_rejected` for each rejected filing.
 The summary of a run is the set of `task_summary` events with its `plan_id`. A task exits with an
 error if a unit failed. The workflow ends as failed if a step failed.
 
+In the `transform` binary, `run_work` logs these events. A task owns one unit, so `units_planned`
+is 1. `TimedWork` wraps the unit work: it logs `unit_slow` while the unit still runs, and records
+the time of the unit for `slowest_unit_seconds`. `UnitOutcome::Written` carries the rows per
+dataset, and `TaskOutcome` carries the unit key. The kind of a failed unit comes from
+`TaskError::failure_kind`:
+
+| Kind | Errors |
+| ---- | ------ |
+| `lease` | `LostLease` |
+| `transient` | A failed read of the lease, a store that fails to read or write a file, a closed channel, inputs of a day that changed between the two reads |
+| `bad_unit` | A missing plan, unit, or raw file, stored bytes with another size or SHA-256 than their metadata, a Notes file or day that fails a check, too many rejected filings, and every other error that fails the same way in each attempt, such as a part that fails to encode |
+
+A transient failure fails the unit at once. No layer retries a GCS request.
+
 ## Implementation Tickets
 
 Each ticket fits one PR under 400 reviewable lines (estimate). Proposed. The list gives the order.
@@ -823,30 +970,28 @@ Each ticket fits one PR under 400 reviewable lines (estimate). Proposed. The lis
 11. FEATURE: the series plan and `compare_series`, with the keys of a base after a failed base.
 12. FEATURE: the standardize series super-state per set of entity buckets, and the binary `series`.
 
-The workflows `silver-daily` and `silver-backfill` belong to the deployment, next to the extract
-jobs, and are not in this list.
+The workflows `silver-daily` and `silver-backfill` are not in this list. They live in
+`deploy/workflows/` ([ADR 0084](../../../docs/adr/0084-deployment-files-in-deploy.md)), and
+[`deploy/README.md`](../../../deploy/README.md) describes them.
 
 ## Open Points
 
 - **Gap in the contract: the `Conflict` rows of an entity.** The series step copies the `Conflict`
   findings of each entity. `findings` sorts its filing rows by `filing_id`, with no entity bucket.
-  So each task of a base run reads every `Conflict` row of silver. The prototype found 99
+  So each task of a base run reads every `findings` part of silver, and decodes the entity
+  columns of every row. It decodes the other columns only for its own entities. The prototype found 99
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
-- **`MixedStarts`.** The contract lists it as a kind of `findings`. No function of `xbrl::core`
-  returns it. The series step writes the findings that its functions return, so silver holds no
-  `MixedStarts` row until `xbrl` has a function that returns one.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Time of a series task.** Not measured. Each task reads every `candidates` part whole, so a
-  base run of 64 tasks reads all of `candidates` 64 times: about 75 to 150 GB (estimate: 58
-  million rows at 20 to 40 bytes each). The feature of the super-state measures one base task. If
-  its read takes more than a few minutes, a range read comes first.
+- **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
+  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static musl binary
+  is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
+  candidates at once.
+- **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
+  task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,
+  496 MB of synthetic data, to decode the row groups of one of 64 buckets. At 20 to 40 bytes per
+  row, a base run of 64 tasks reads 75 to 150 GB. The time on GCS is not measured.
 - **The startup of an execution.** Not measured. ADR 0034 names it.
-- **The mount for silver.** Not tested: whether the GCS bucket mount supports a hard link that
-  fails if the name exists. An upload through the mount also carries no CRC32C, so GCS cannot reject a damaged
-  upload, and only integrity check 1 finds it. If both are acceptable,
-  `WriteOnceFilesystemRepository` can write through the mount, and only `LeaseRepository` needs the
-  GCS client.
 - **Leftover temporary files.** The cleanup of unread files lists keys through `ListRepository`,
   and a listing of the filesystem backend skips temporary files. So the cleanup needs its own walk
   of the temporary files that stopped writes leave.

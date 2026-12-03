@@ -24,7 +24,7 @@ use crate::datasets::series_plan::{
 };
 use crate::datasets::{
     ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
-    UnitManifestRow, current_units, read_entities, series_units,
+    UnitManifestRow, UnitReadError, current_units, read_entities, series_units,
 };
 use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -32,7 +32,7 @@ use crate::shared::transform_version::TRANSFORM_VERSION;
 
 pub mod plan_step_error;
 
-pub use plan_step_error::SeriesPlanStepError;
+pub use plan_step_error::{AfterLeaseError, FailedAfterLease, SeriesPlanStepError};
 
 /// A plan that [`plan_series`] wrote, and the lease it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,8 +53,9 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///
 /// 1. It reads the system clock once. The time is the plan ID, the `computed_at` of the run, and
 ///    the start of the lease.
-/// 2. It reads the current `candidates` and `filings` units of both sources, and the units of the
-///    series runs that count.
+/// 2. It reads the current `candidates`, `filings`, and `findings` units of both sources, and the
+///    units of the series runs that count. The `findings` units hold the `Conflict` rows that the
+///    tasks copy.
 /// 3. "Then" is the `candidates` units in the `inputs` of the plan of the latest run that counts.
 ///    The plan ID of that plan is the `computed_at` of the run.
 /// 4. It reads the entities of each `candidates` unit of "now" and "then". A unit in both is read
@@ -74,9 +75,9 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///
 /// Returns:
 /// - [`SeriesPlanStepError::FailedUnitRead`] if the step fails to read the `unit_manifests` rows,
-///   or the entities of a unit.
+///   or the entities of a unit, before it takes the lease.
 /// - [`SeriesPlanStepError::FailedPlanStorage`] if the control store fails to read the plan of the
-///   latest run that counts, to list the plans, or to write the new plan.
+///   latest run that counts.
 /// - [`SeriesPlanStepError::MissingCountedPlan`] if the control store holds no plan of the latest
 ///   run that counts.
 /// - [`SeriesPlanStepError::InvalidLeaseTerms`] if `terms` give no valid expiry.
@@ -84,8 +85,13 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///   repository fails. The step then writes no plan.
 /// - [`SeriesPlanStepError::StaleSeriesPlan`] if another run planned or finished during the reads.
 ///   The step then writes no plan, and the error holds the generation of the lease.
+/// - [`SeriesPlanStepError::FailedAfterLease`] if the step fails to read the `unit_manifests` rows,
+///   to list the plans, or to write the new plan, after it takes the lease. The error holds the
+///   generation of the lease and the [`AfterLeaseError`] of the failure.
 ///
 /// After `acquire`, every error leaves the lease held until it expires or the caller deletes it.
+/// [`SeriesPlanStepError::lease_generation`] returns the generation of the lease from each of these
+/// errors.
 pub async fn plan_series<C, D, L>(
     control: &C,
     data: &D,
@@ -106,7 +112,10 @@ where
     let computed_at = plan_id.planned_at();
     let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
     let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
-    let counted = counted_series_units(data).await?;
+    let findings = current_of_both_sources(data, FindingRow::DATASET).await?;
+    let counted = counted_series_units(data)
+        .await
+        .map_err(SeriesPlanStepError::FailedUnitRead)?;
     let then_inputs = then_candidates(control, kind, &counted).await?;
 
     let mut read = EntitiesByFiles::new();
@@ -136,43 +145,55 @@ where
         .acquire(kind, &plan_id.to_string(), expires_at)
         .await
         .map_err(SeriesPlanStepError::FailedLeaseAcquisition)?;
-    // Another run can plan, run, and free the lease between the reads and the acquire.
-    let later_plan = latest_plan_id(control, kind)
-        .await
-        .map_err(SeriesPlanStepError::FailedPlanStorage)?
-        .is_some_and(|latest| latest >= plan_id);
-    if later_plan || counted_series_units(data).await? != counted {
-        return Err(SeriesPlanStepError::StaleSeriesPlan {
+    // `None` means that the reads before the lease are stale.
+    let under_lease = async {
+        // Another run can plan, run, and free the lease between the reads and the acquire.
+        let later_plan = latest_plan_id(control, kind)
+            .await
+            .map_err(AfterLeaseError::FailedPlanStorage)?
+            .is_some_and(|latest| latest >= plan_id);
+        let counted_now = counted_series_units(data)
+            .await
+            .map_err(AfterLeaseError::FailedUnitRead)?;
+        if later_plan || counted_now != counted {
+            return Ok(None);
+        }
+
+        let current = current_series_units(data)
+            .await
+            .map_err(AfterLeaseError::FailedUnitRead)?;
+        let plan = SeriesPlan {
+            plan_id,
+            computed_at,
+            mode,
+            run_tasks,
+            unit_keys: unit_keys(mode, &current, computed_at, run_tasks),
+            transform_version: TRANSFORM_VERSION,
+            inputs: candidates
+                .iter()
+                .chain(&filings)
+                .chain(&findings)
+                .chain(&counted)
+                .map(InputUnit::from)
+                .collect(),
+            entities: entities.into_iter().map(PlannedEntity::from).collect(),
+        };
+        write_plan(control, kind, plan_id, &plan)
+            .await
+            .map_err(AfterLeaseError::FailedPlanStorage)?;
+        Ok(Some(plan))
+    };
+    match under_lease.await {
+        Ok(Some(plan)) => Ok(WrittenSeriesPlan { generation, plan }),
+        Ok(None) => Err(SeriesPlanStepError::StaleSeriesPlan {
             plan_id,
             generation,
-        });
+        }),
+        Err(error) => Err(SeriesPlanStepError::from(FailedAfterLease {
+            generation,
+            error,
+        })),
     }
-
-    let unit_keys = unit_keys(
-        mode,
-        &current_series_units(data).await?,
-        computed_at,
-        run_tasks,
-    );
-    let plan = SeriesPlan {
-        plan_id,
-        computed_at,
-        mode,
-        run_tasks,
-        unit_keys,
-        transform_version: TRANSFORM_VERSION,
-        inputs: candidates
-            .iter()
-            .chain(&filings)
-            .chain(&counted)
-            .map(InputUnit::from)
-            .collect(),
-        entities: entities.into_iter().map(PlannedEntity::from).collect(),
-    };
-    write_plan(control, kind, plan_id, &plan)
-        .await
-        .map_err(SeriesPlanStepError::FailedPlanStorage)?;
-    Ok(WrittenSeriesPlan { generation, plan })
 }
 
 /// Returns the current units of the dataset, of the source Notes and then of the source instance.
@@ -196,16 +217,14 @@ where
 
 /// Returns the units of the series runs that count, of `standardized_facts` and then of
 /// `findings`.
-async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, SeriesPlanStepError>
+async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, UnitReadError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
     let mut units = Vec::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let counted = series_units(data, dataset)
-            .await
-            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        let counted = series_units(data, dataset).await?;
         units.extend(counted);
     }
     Ok(units)
@@ -213,17 +232,14 @@ where
 
 /// Returns the current units of `standardized_facts` and `findings`, including those of runs that
 /// do not count.
-async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, SeriesPlanStepError>
+async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, UnitReadError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
     let mut units = CurrentUnits::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let current = current_units(data, dataset, None)
-            .await
-            .map_err(SeriesPlanStepError::FailedUnitRead)?;
-        units.extend(current);
+        units.extend(current_units(data, dataset, None).await?);
     }
     Ok(units)
 }
@@ -286,13 +302,18 @@ where
 #[cfg(test)]
 mod tests {
     use std::num::{NonZeroU32, NonZeroUsize};
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use async_trait::async_trait;
+    use futures_core::stream::BoxStream;
+    use futures_util::stream;
     use jiff::SignedDuration;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
-    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
-    use storage::{Lease, LeaseError};
+    use storage::implementations::repository::write_once::{
+        ListedBlob, WriteOnceFilesystemRepository,
+    };
+    use storage::{BackendError, Lease, LeaseError, ReadError, WriteError};
     use tempfile::TempDir;
 
     use super::*;
@@ -430,6 +451,33 @@ mod tests {
             .await
             .expect("Given a plan the step wrote, the read should always succeed")
             .map(|plan| (plan.mode, plan.run_tasks, plan.inputs, plan.entities));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_findings_units_after_the_filings_units_in_the_inputs() {
+        let stores = stores();
+        let findings = UnitManifestRow {
+            dataset: FindingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
+        let filings = UnitManifestRow {
+            dataset: FilingRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
+        write_units(
+            &stores.data,
+            0,
+            0,
+            vec![findings.clone(), filings.clone()],
+            "2026-11-01T00:00:00Z",
+        )
+        .await;
+
+        let expected_result = vec![InputUnit::from(&filings), InputUnit::from(&findings)];
+
+        let result = planned(&stores).await.inputs;
 
         assert_eq!(result, expected_result);
     }
@@ -656,6 +704,200 @@ mod tests {
             ),
             latest_plan_id(&stores.control, &series()).await,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A store that reads, lists, and writes through `inner` until `broken` is set, and then fails
+    /// each read and listing.
+    struct BreaksAtLease<'a> {
+        inner: &'a WriteOnceFilesystemRepository,
+        broken: &'a AtomicBool,
+    }
+
+    fn offline() -> ReadError {
+        ReadError::Backend(BackendError::unreachable_storage("bucket offline"))
+    }
+
+    #[async_trait]
+    impl ReadRepository for BreaksAtLease<'_> {
+        type Record = Blob;
+        type Key = DocumentKey;
+
+        async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
+            if self.broken.load(Ordering::SeqCst) {
+                return Err(offline());
+            }
+            self.inner.get(key).await
+        }
+    }
+
+    impl ListRepository for BreaksAtLease<'_> {
+        type Key = DocumentKey;
+        type Entry = ListedBlob;
+        type Filter = KeyPrefix;
+
+        fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
+            if self.broken.load(Ordering::SeqCst) {
+                return Box::pin(stream::iter([Err(offline())]));
+            }
+            self.inner.list_keys(filter)
+        }
+
+        fn list(&self, filter: KeyPrefix) -> BoxStream<'_, Result<ListedBlob, ReadError>> {
+            if self.broken.load(Ordering::SeqCst) {
+                return Box::pin(stream::iter([Err(offline())]));
+            }
+            self.inner.list(filter)
+        }
+    }
+
+    #[async_trait]
+    impl WriteRepository for BreaksAtLease<'_> {
+        type Record = Blob;
+
+        async fn persist(&self, record: Blob) -> Result<(), WriteError> {
+            self.inner.persist(record).await
+        }
+    }
+
+    /// A lease repository that sets `broken` when it takes the lease.
+    struct BreakOnAcquire<'a> {
+        leases: &'a FilesystemLeaseRepository,
+        broken: &'a AtomicBool,
+    }
+
+    #[async_trait]
+    impl LeaseRepository for BreakOnAcquire<'_> {
+        async fn acquire(
+            &self,
+            kind: &JobKind,
+            plan_id: &str,
+            expires_at: Timestamp,
+        ) -> Result<LeaseGeneration, LeaseError> {
+            let generation = self.leases.acquire(kind, plan_id, expires_at).await;
+            self.broken.store(true, Ordering::SeqCst);
+            generation
+        }
+
+        async fn current(
+            &self,
+            kind: &JobKind,
+        ) -> Result<Option<(Lease, LeaseGeneration)>, LeaseError> {
+            self.leases.current(kind).await
+        }
+    }
+
+    #[tokio::test]
+    async fn should_return_the_lease_generation_when_a_read_fails_after_the_lease() {
+        let stores = stores();
+        let broken = AtomicBool::new(false);
+        let data = BreaksAtLease {
+            inner: &stores.data,
+            broken: &broken,
+        };
+        let leases = BreakOnAcquire {
+            leases: &stores.leases,
+            broken: &broken,
+        };
+
+        let expected_result = Some(LeaseGeneration(1));
+
+        let result =
+            match plan_series(&stores.control, &data, &leases, &series(), terms(), false).await {
+                Err(SeriesPlanStepError::FailedAfterLease(failed)) => Some(failed.generation),
+                _ => None,
+            };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_lease_generation_when_the_plan_listing_fails_after_the_lease() {
+        let stores = stores();
+        let broken = AtomicBool::new(false);
+        let control = BreaksAtLease {
+            inner: &stores.control,
+            broken: &broken,
+        };
+        let leases = BreakOnAcquire {
+            leases: &stores.leases,
+            broken: &broken,
+        };
+
+        let expected_result = Some(LeaseGeneration(1));
+
+        let result =
+            match plan_series(&control, &stores.data, &leases, &series(), terms(), false).await {
+                Err(SeriesPlanStepError::FailedAfterLease(failed)) => Some(failed.generation),
+                _ => None,
+            };
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A control store that reads and lists through `inner`, and fails each write.
+    struct FailsEveryWrite<'a> {
+        inner: &'a WriteOnceFilesystemRepository,
+    }
+
+    #[async_trait]
+    impl ReadRepository for FailsEveryWrite<'_> {
+        type Record = Blob;
+        type Key = DocumentKey;
+
+        async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
+            self.inner.get(key).await
+        }
+    }
+
+    impl ListRepository for FailsEveryWrite<'_> {
+        type Key = DocumentKey;
+        type Entry = ListedBlob;
+        type Filter = KeyPrefix;
+
+        fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
+            self.inner.list_keys(filter)
+        }
+
+        fn list(&self, filter: KeyPrefix) -> BoxStream<'_, Result<ListedBlob, ReadError>> {
+            self.inner.list(filter)
+        }
+    }
+
+    #[async_trait]
+    impl WriteRepository for FailsEveryWrite<'_> {
+        type Record = Blob;
+
+        async fn persist(&self, _record: Blob) -> Result<(), WriteError> {
+            Err(WriteError::Backend(BackendError::unreachable_storage(
+                "bucket offline",
+            )))
+        }
+    }
+
+    #[tokio::test]
+    async fn should_return_the_lease_generation_when_the_plan_write_fails() {
+        let stores = stores();
+        let control = FailsEveryWrite {
+            inner: &stores.control,
+        };
+
+        let expected_result = Some(LeaseGeneration(1));
+
+        let result = match plan_series(
+            &control,
+            &stores.data,
+            &stores.leases,
+            &series(),
+            terms(),
+            false,
+        )
+        .await
+        {
+            Err(SeriesPlanStepError::FailedAfterLease(failed)) => Some(failed.generation),
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }

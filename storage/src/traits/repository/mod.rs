@@ -11,9 +11,11 @@
 //! [`list`](ListRepository::list), and no read by key.
 //! [`LeaseRepository`] gives it [`acquire`](LeaseRepository::acquire) and
 //! [`current`](LeaseRepository::current) for the lease of a job kind.
+//! [`LeaseDeletion`] gives it [`delete`](LeaseDeletion::delete) for the lease it holds.
 //!
 //! ## Modules
 //!
+//! - [`lease_deletion`]: [`LeaseDeletion`] — deletes the lease of a job kind.
 //! - [`lease_repository`]: [`LeaseRepository`] — takes and reads the lease of a job kind.
 //! - [`list_repository`]: [`ListRepository`] — lists the documents a store holds.
 //! - [`read_repository`]: [`ReadRepository`] — reads a record by key.
@@ -34,6 +36,7 @@
 //! }
 //! ```
 
+pub mod lease_deletion;
 pub mod lease_repository;
 pub mod list_repository;
 pub mod read_list_repository;
@@ -41,6 +44,7 @@ pub mod read_repository;
 pub mod read_write_repository;
 pub mod write_repository;
 
+pub use lease_deletion::LeaseDeletion;
 pub use lease_repository::LeaseRepository;
 pub use list_repository::ListRepository;
 pub use read_list_repository::ReadListRepository;

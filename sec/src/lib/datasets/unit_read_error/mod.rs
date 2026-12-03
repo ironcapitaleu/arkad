@@ -94,7 +94,7 @@ pub enum UnitReadError {
         path: String,
     },
 
-    /// A part is not Parquet, or lacks the column of the row filter.
+    /// A part is not Parquet, or lacks a column of the row filter.
     #[error("[FailedPartDecoding] Failed to decode the part '{path}', Reason: '{reason}'")]
     FailedPartDecoding {
         /// The path of the part.

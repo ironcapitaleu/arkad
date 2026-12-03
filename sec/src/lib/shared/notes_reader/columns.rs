@@ -59,6 +59,11 @@ impl<const N: usize> Columns<N> {
         Ok(Self(positions))
     }
 
+    /// Returns the text of the first column of the row: the `adsh` of a `num` or `txt` row.
+    pub(super) fn first<'r>(&self, row: &'r TableRow) -> &'r str {
+        row.get(self.0[0]).unwrap_or_default()
+    }
+
     /// Returns the text of each column of the row. The table reader checks that each row has as
     /// many fields as the header, so every position holds a field.
     fn fields(&self, row: &TableRow) -> [String; N] {

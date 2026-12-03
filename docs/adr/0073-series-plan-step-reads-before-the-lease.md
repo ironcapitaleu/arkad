@@ -71,6 +71,7 @@ retries a task once, so a task has 2 attempts.
 
 ## Sources
 
-- [ADR 0032](0032-one-writer-per-silver-unit-key.md): the lease per job kind and its expiry.
-- `sec/src/lib/jobs/plan/mod.rs` at commit `0da69b9`: `LeaseTerms::expires_at`.
-- `sec/src/lib/datasets/series_plan/constants.rs` at commit `0da69b9`: `MAX_RUN_TASKS = 64`.
+- [ADR 0032](0032-one-writer-per-silver-unit-key.md): the lease per job kind, and its expiry from
+  the clock read that gives the plan ID (Amendment 2).
+- `sec/src/lib/jobs/plan/mod.rs` at commit `9ae8add`: `LeaseTerms::expires_at`.
+- `sec/src/lib/datasets/series_plan/constants.rs` at commit `9ae8add`: `MAX_RUN_TASKS = 64`.

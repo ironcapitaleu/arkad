@@ -23,7 +23,9 @@ use crate::datasets::{
     write_task_manifest,
 };
 use crate::implementations::states::extract::store_notes_archive::notes_key;
-use crate::jobs::transform::{PlannedUnit, UnitOutcome, UnitWork, write_notes_filings};
+use crate::jobs::transform::{
+    PlannedUnit, RejectionHook, UnitOutcome, UnitWork, write_notes_filings,
+};
 use crate::shared::filing_context::FilingContext;
 use crate::shared::notes_archive::NotesArchive;
 use crate::shared::notes_period::NotesPeriod;
@@ -52,6 +54,8 @@ pub struct NotesUnitWork<'s, R, S> {
     pub attempt: TaskAttempt,
     /// The number of filing workers.
     pub workers: NonZeroUsize,
+    /// Receives each filing that the filing machine rejects.
+    pub on_rejected: RejectionHook<'s>,
 }
 
 #[async_trait]
@@ -67,7 +71,8 @@ where
     /// Writes the four units of the Notes file of `unit`, and then the list file of the task.
     ///
     /// The unit has one input, the Notes file, with its key, SHA-256, requested URL, and time of
-    /// storage. Its ingestion mode is the one of the Notes file.
+    /// storage. Its ingestion mode is the one of the Notes file. The list file names the attempt of
+    /// the writer, with `-b` if the writer has the bucket split.
     ///
     /// # Errors
     ///
@@ -78,7 +83,7 @@ where
     /// - [`NotesUnitError::FailedArchiveOpen`] if the Notes file fails a container check.
     /// - [`NotesUnitError::FailedPipeline`] if a filing does not reach the writer.
     /// - [`NotesUnitError::FailedUnitWrite`] if the writer does not start or finish the units, or
-    ///   does not write the list file.
+    ///   does not write the list file. The finish fails if too many filings are rejected.
     async fn write_unit(&self, unit: &PlannedUnit) -> Result<UnitOutcome, NotesUnitError> {
         let period = NotesPeriod::new(&unit.unit_key).map_err(NotesUnitError::InvalidUnitKey)?;
         let key = notes_key(period);
@@ -128,10 +133,19 @@ where
         };
         let archive = NotesArchive::open(&document.into_bytes())
             .map_err(NotesUnitError::FailedArchiveOpen)?;
-        let source_rows =
-            write_notes_filings(archive, source, self.context, self.workers, &mut writer)
-                .await
-                .map_err(NotesUnitError::FailedPipeline)?;
+        let source_rows = write_notes_filings(
+            archive,
+            source,
+            self.context,
+            self.workers,
+            &mut writer,
+            |rejected| {
+                self.on_rejected.report(&unit.unit_key, rejected);
+            },
+        )
+        .await
+        .map_err(NotesUnitError::FailedPipeline)?;
+        let attempt = writer.attempt();
         let units = writer
             .finish(source_rows)
             .await
@@ -139,17 +153,20 @@ where
         let task = TaskLocation {
             execution_id: self.context.execution_id,
             task_index: self.task_index,
-            attempt: self.attempt,
+            attempt,
         };
+        let outcome = UnitOutcome::written(&units);
         write_task_manifest(self.datasets, &task, units, Timestamp::now())
             .await
             .map_err(NotesUnitError::FailedUnitWrite)?;
-        Ok(UnitOutcome::Written)
+        Ok(outcome)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::filesystem::{
@@ -162,9 +179,12 @@ mod tests {
 
     use super::*;
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
+    use crate::implementations::filing_machine::RejectedFiling;
     use crate::shared::notes_archive::NotesArchiveError;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
-    use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
+    use crate::tests::fixtures::sample_notes_archive::{
+        NUM_HEADER, NotesZipBuilder, fixture_filing_members, sample_tsv,
+    };
     use crate::tests::fixtures::sample_raw_store::{
         SAMPLE_REQUESTED_URL, store_raw_file, store_raw_file_in_mode,
     };
@@ -174,6 +194,9 @@ mod tests {
 
     const WORKERS: NonZeroUsize =
         NonZeroUsize::new(2).expect("Given the literal two, the value should never be zero");
+
+    /// A hook that ignores each rejected filing.
+    const fn ignore_rejected(_unit_key: &str, _rejected: &RejectedFiling) {}
 
     struct Stores {
         raw_root: TempDir,
@@ -224,6 +247,7 @@ mod tests {
                 is_bucket_split: false,
             },
             workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
         }
     }
 
@@ -244,7 +268,14 @@ mod tests {
         let (stores, _) = stores().await;
         let unit = unit("2025q3");
 
-        let expected_result = Ok(UnitOutcome::Written);
+        let expected_result = Ok(UnitOutcome::Written {
+            rows_written: BTreeMap::from([
+                ("as_is_facts".to_owned(), 613),
+                ("candidates".to_owned(), 88),
+                ("filings".to_owned(), 1),
+                ("findings".to_owned(), 0),
+            ]),
+        });
 
         let result = work(&stores).write_unit(&unit).await;
 
@@ -424,6 +455,50 @@ mod tests {
             .path()
             .join(format!(
                 "unit_manifests/execution={EXECUTION_ID}/task=3-0.parquet"
+            ))
+            .exists();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_bucket_attempt_in_the_list_file_when_num_tsv_is_not_sorted() {
+        let (stores, _) = stores().await;
+        let mut members = fixture_filing_members();
+        let num = members
+            .iter_mut()
+            .find(|member| member.name == "num.tsv")
+            .expect("Given the fixture, it should always hold num.tsv");
+        let smaller_adsh = sample_tsv(
+            NUM_HEADER,
+            &[&[("adsh", "0000000000-26-000001"), ("tag", "Revenues")]],
+        );
+        let smaller_row = smaller_adsh
+            .lines()
+            .nth(1)
+            .expect("Given a sample with one row, the second line should always exist");
+        num.content
+            .extend_from_slice(format!("{smaller_row}\n").as_bytes());
+        let bytes = Bytes::from(NotesZipBuilder::with_members(members).build());
+        store_raw_file::<RawNotesArchive>(
+            stores.raw_root.path(),
+            notes_key(period("2025q2")),
+            &bytes,
+        )
+        .await;
+        work(&stores)
+            .write_unit(&unit("2025q2"))
+            .await
+            .expect("Given a Notes file out of order, the bucket split should write the unit");
+
+        let expected_result = true;
+
+        let result = stores
+            .dataset_root
+            .path()
+            .join(format!(
+                "unit_manifests/execution={}/task=0-0-b.parquet",
+                Uuid::nil()
             ))
             .exists();
 
