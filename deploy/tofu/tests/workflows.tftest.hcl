@@ -116,7 +116,7 @@ run "should_grant_exactly_the_log_run_and_invoker_roles_for_workflow_runtime" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(keys(google_project_iam_member.workflow_runtime))) == jsonencode(["roles/logging.logWriter", "roles/run.jobsExecutorWithOverrides", "roles/workflows.invoker"])
+    condition     = jsonencode(sort(keys(google_project_iam_member.workflow_runtime))) == jsonencode(["roles/logging.logWriter", "roles/run.jobsExecutorWithOverrides", "roles/run.viewer", "roles/workflows.invoker"])
     error_message = "Got '${jsonencode(keys(google_project_iam_member.workflow_runtime))}'."
   }
 }

@@ -139,7 +139,8 @@ control bucket.
 
 Every workflow runs as `workflow-runtime`. It has these roles:
 
-- `roles/run.jobsExecutorWithOverrides` to read and run the jobs and to set their overrides
+- `roles/run.jobsExecutorWithOverrides` to run the jobs and to set their overrides
+- `roles/run.viewer` to read the jobs, and to wait for the end of each execution
 - `roles/workflows.invoker` to start `leased-job` and `silver-daily`
 - `roles/logging.logWriter` for `sys.log`
 - `roles/storage.objectViewer` on the control bucket, to read the leases and the plans

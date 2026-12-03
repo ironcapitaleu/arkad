@@ -141,6 +141,7 @@ resource "google_project_iam_member" "workflow_runtime" {
   for_each = toset([
     "roles/logging.logWriter",
     "roles/run.jobsExecutorWithOverrides",
+    "roles/run.viewer",
     "roles/workflows.invoker",
   ])
 
