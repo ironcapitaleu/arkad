@@ -1,0 +1,57 @@
+-- The rows of `unit_manifests` of the current units, as the Rust reader `unit_reader` picks them.
+WITH
+  manifests AS (
+    SELECT * EXCEPT (execution)
+    FROM `${silver}.unit_manifests_all_units`
+  ),
+  -- Per unit key, the unit with the latest `written_at`. `execution_id` orders two units of one
+  -- `written_at`, so the view always returns the same unit.
+  latest_units AS (
+    SELECT *
+    FROM manifests
+    WHERE unit_kind NOT IN ('series_base', 'series_delta')
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY dataset, source, unit_kind, unit_key
+      ORDER BY written_at DESC, execution_id DESC
+    ) = 1
+  ),
+  -- Per `unit_key` of a series run, the unit with the latest `written_at`, so a retry of a task
+  -- replaces its first attempt.
+  series_units AS (
+    SELECT *
+    FROM manifests
+    WHERE unit_kind IN ('series_base', 'series_delta')
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY dataset, computed_at, unit_key
+      ORDER BY written_at DESC, execution_id DESC
+    ) = 1
+  ),
+  -- A series run counts when each of its units has a `run_tasks` equal to its count of units.
+  counted_runs AS (
+    SELECT dataset, computed_at
+    FROM series_units
+    WHERE computed_at IS NOT NULL
+    GROUP BY dataset, computed_at
+    HAVING COUNTIF(run_tasks IS NULL) = 0
+      AND MIN(run_tasks) = COUNT(*)
+      AND MAX(run_tasks) = COUNT(*)
+  ),
+  counted_units AS (
+    SELECT series_units.*
+    FROM series_units
+    JOIN counted_runs USING (dataset, computed_at)
+  ),
+  newest_bases AS (
+    SELECT dataset, MAX(computed_at) AS base_computed_at
+    FROM counted_units
+    WHERE unit_kind = 'series_base'
+    GROUP BY dataset
+  )
+SELECT *
+FROM latest_units
+UNION ALL
+SELECT counted_units.*
+FROM counted_units
+JOIN newest_bases USING (dataset)
+WHERE (unit_kind = 'series_base' AND computed_at = base_computed_at)
+  OR (unit_kind = 'series_delta' AND computed_at > base_computed_at)

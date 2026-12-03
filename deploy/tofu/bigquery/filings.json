@@ -1,0 +1,144 @@
+[
+  {
+    "name": "filing_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_scheme",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "form",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "is_amendment",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filed",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "accepted",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "period_of_report",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "fiscal_year",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "fiscal_period",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "company_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "industry_scheme",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "industry_code",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tickers",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "symbol",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "exchange",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "fiscal_year_end_raw",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "fiscal_year_end_month",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "sic_source_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "sic_source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "sic_retrieved_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_kind",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ingestion_mode",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

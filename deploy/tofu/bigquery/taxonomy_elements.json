@@ -1,0 +1,67 @@
+[
+  {
+    "name": "release_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "release_checksum",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "concept_family",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "concept_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "label",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "data_type",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "balance",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "period_type",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "defined_in",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "retired_in",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

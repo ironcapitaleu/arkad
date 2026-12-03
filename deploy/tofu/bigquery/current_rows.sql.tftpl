@@ -1,0 +1,13 @@
+-- The rows of `${name}` in the files of its current units.
+%{ for index, table in tables ~}
+%{ if index > 0 ~}
+UNION ALL
+%{ endif ~}
+SELECT ${table.columns}
+FROM `${silver}.${table.id}`
+WHERE _FILE_NAME IN (
+  SELECT CONCAT('gs://${bucket}/', file.path)
+  FROM `${silver}.unit_manifests`, UNNEST(files) AS file
+  WHERE dataset = '${name}'
+)
+%{ endfor ~}

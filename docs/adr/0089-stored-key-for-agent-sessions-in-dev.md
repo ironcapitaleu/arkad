@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -96,6 +96,50 @@ Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
   tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
   too. This amendment adds no guard against it.
 
+## Amendment 2: Agents Query the Silver Tables of Dev in BigQuery
+
+Date: 2026-12-03.
+
+### Reason
+
+[STA-687](https://linear.app/state-machine/issue/STA-687) (accessed 2026-12-03) adds a BigQuery
+dataset `silver` with one external table and one view per silver dataset. Its Definition of Done
+asks an agent session to run one query per view and compare the counts. The roles of Amendment 1
+hold no BigQuery permission, so the query fails with HTTP 403.
+
+### Decision
+
+1. **Each member of `agent_members` gets `roles/bigquery.dataViewer` on the dataset `silver` and
+   `roles/bigquery.jobUser` on the project.**
+
+   | Role | Where | Permissions it adds for the agent |
+   | ---- | ----- | --------------------------------- |
+   | `roles/bigquery.dataViewer` | The dataset `silver` | `bigquery.datasets.get`, `bigquery.tables.get`, `bigquery.tables.getData`, `bigquery.tables.list`, and other reads of the dataset |
+   | `roles/bigquery.jobUser` | The project | `bigquery.jobs.create`, so the agent runs a query |
+
+2. **No role of an agent writes a dataset, a table, or a view.** A query job writes its result to
+   a temporary table of the job, never to `silver`. An external table reads the files of the
+   datasets bucket with the credentials of the caller, so Decision 3 of this ADR gives the agent
+   that read.
+3. **The roles follow `agent_members`.** Prod sets `agent_members = []`, so prod gets none.
+
+### Options Considered
+
+| Need | Chosen role | Other role | Why the other lost |
+| ---- | ----------- | ---------- | ------------------ |
+| Read the tables and the views of `silver` | `roles/bigquery.dataViewer` on the dataset | `roles/bigquery.dataViewer` on the project | It also reads every later dataset of the project |
+| Run a query | `roles/bigquery.jobUser` on the project | `roles/bigquery.user` on the project | It also creates datasets |
+
+### Consequences
+
+- An agent counts and checks the silver data of dev with SQL, with no step by hand.
+- Each query of an agent bills the project of dev. The free tier covers 1 TB of query bytes a
+  month. This amendment adds no quota on the bytes of a query.
+- A leak of the key also lets the holder read `silver` and run queries billed to dev. The holder
+  could already read the same files through Decision 3.
+- `roles/bigquery.jobUser` lets the agent run a query on any dataset of dev it can read. Today
+  `silver` is the only one.
+
 ## Options Considered
 
 Compared on 2026-12-02.
@@ -152,4 +196,10 @@ Compared on 2026-12-02.
   accessed 2026-12-03.
 - The acceptance of Amendment 1 by the owner:
   [STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46),
+  accessed 2026-12-03.
+- A query of an agent session needs `bigquery.jobs.create` and `bigquery.tables.getData`, and the
+  roles of Amendment 1 hold neither: the predefined roles of BigQuery
+  ([BigQuery IAM roles and permissions](https://cloud.google.com/bigquery/docs/access-control), accessed 2026-12-03).
+- The acceptance of Amendment 2 by the owner:
+  [STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7),
   accessed 2026-12-03.

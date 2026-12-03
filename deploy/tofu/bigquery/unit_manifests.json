@@ -1,0 +1,165 @@
+[
+  {
+    "name": "dataset",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "schema_version",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "unit_kind",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "unit_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "input_digest",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "inputs",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "key",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "sha256",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "requested_url",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "produced_at",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "files",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "path",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "bytes",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "crc32c",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "row_count",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "row_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_rows",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "table",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "rows",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "split",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dropped_rows",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "rows",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "content_digest",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "computed_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "run_tasks",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ingestion_mode",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "written_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]
