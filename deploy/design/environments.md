@@ -236,7 +236,8 @@ reads three of its variables:
 | `IMAGE_REPOSITORY` | The output `image_repository` |
 
 It logs in as `deployer`, builds each image that has no tag `<sha>`, and pushes it. The job
-summary lists the reference of each image, pinned by digest. Each build turns off provenance and
+summary lists the reference of each image, pinned by digest. The job builds the map `images` from
+these references and passes it to the deploy job, as "Deploy Path" step 2 says. Each build turns off provenance and
 SBOM attestations, so the digest names one image manifest.
 
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
@@ -302,7 +303,9 @@ GCS store client and the lease client from them:
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
    with success, and sets an output that skips the apply job. The deploy of the newer merge applies both changes, or the next
-   merge that passes does.
+   merge that passes does. The plan job hands the plan to the apply job as job 1 of step 3 does:
+   through `gs://<project_id>-tofu-state/plans/<run_id>-<run_attempt>`, with a log that lists only
+   the address and the action of each change.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
