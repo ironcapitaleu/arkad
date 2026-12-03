@@ -153,8 +153,8 @@ start `leased-job`, and `roles/logging.logWriter`.
 
 `silver-backfill` and `silver-daily` never run at the same time. Start `silver-backfill` only while
 no `silver-daily` runs, and pause the schedule of `silver-daily` until `silver-backfill` ends.
-`series-work` of one path workflow (32 GiB) and a worker step of the other take more than the
-Cloud Run quota of 40 GiB in the region of development
+`series-work` of one path workflow (32 GiB) and `transform-notes-work` of the other (20 GiB) pass
+the Cloud Run quota of 40 GiB in the region of development
 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
 
 ```bash

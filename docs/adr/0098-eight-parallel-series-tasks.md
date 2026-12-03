@@ -32,8 +32,10 @@ The two path workflows can also overlap, because each job kind has its own lease
    extract job that runs at the same time.
 2. **`silver-backfill` and `silver-daily` never run at the same time.** A person starts
    `silver-backfill` only while no `silver-daily` runs, and pauses the schedule of `silver-daily`
-   until `silver-backfill` ends. `series-work` of one path workflow (32 GiB) and a worker step of
-   the other take more than 40 GiB.
+   until `silver-backfill` ends. `series-work` of one path workflow (32 GiB) and
+   `transform-notes-work` of the other (20 GiB) take 52 GiB. `series-work` and
+   `transform-daily-work` (4 GiB) take 44 GiB while `backfill` (8 GiB) runs. Both pass the quota of
+   40 GiB.
 3. **The memory of a task stays at 4 GiB**, as [ADR 0081](0081-memory-of-a-series-task.md)
    decides.
 
