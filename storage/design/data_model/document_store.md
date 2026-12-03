@@ -18,8 +18,8 @@ The module lives in `storage/src/implementations/repository/document_store/`. On
 | `Gcs` | `GcsDocumentRepository<A, D>` | A bucket and a prefix |
 
 Both backends use the same layout ([`gcs_document_store.md`](gcs_document_store.md), "Object
-Layout"). So a store of one backend reads what a store of the other backend wrote at the same
-place.
+Layout"). Both map a key to the same relative path. So a filesystem store whose root holds a
+copy of the objects under a GCS prefix reads them, and the reverse.
 
 `From` turns a repository of either backend into the store.
 
