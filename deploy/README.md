@@ -332,8 +332,6 @@ Then start it for `series`:
 gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
 ```
 
-After both runs end, resume the schedule as in "Run by Hand".
-
 If the run has a worker step, its result names `plan_id` and `tasks`. The lease exists from the
 plan step until the end of the worker step, so list it in that time:
 
@@ -341,7 +339,8 @@ plan step until the end of the worker step, so list it in that time:
 gcloud storage ls "gs://$CONTROL_BUCKET/leases/"
 ```
 
-After both runs end, list the plans, the done objects, and the units:
+After both runs end, resume the schedule as in "Run by Hand". Then list the plans, the done
+objects, and the units:
 
 ```bash
 gcloud storage ls -r "gs://$CONTROL_BUCKET/plans/"
