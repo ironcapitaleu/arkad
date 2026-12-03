@@ -246,3 +246,102 @@ plans a `delta` series run. The test `sec/tests/silver_run.rs` runs both runs on
 against a GCS emulator with `gs://` locations and `ARKAD_GCS_STORAGE_URL`. CI runs the emulator
 tests with `fake-gcs-server` 1.56.1. It honors `ifGenerationMatch` on an upload, but not on a
 delete, so the tests do not check a delete of a lease of another generation.
+
+### Run on GCS From a Laptop
+
+A run from a laptop uses the binaries of "Run on a Local Disk", with `gs://` locations. Outside
+Cloud Run, a binary takes its access token from the `gcloud` login, so the login needs object
+access to the three buckets. Leave `ARKAD_GCS_STORAGE_URL` unset. Set the bucket names:
+
+```bash
+export RAW_BUCKET=<raw bucket> DATASET_BUCKET=<datasets bucket> CONTROL_BUCKET=<control bucket>
+```
+
+The raw store must hold a Notes file below `sec/notes/`. A raw store on a local disk has the same
+layout as the bucket, so copy its folder `sec`:
+
+```bash
+gcloud storage cp -r data/sec "gs://$RAW_BUCKET/"
+```
+
+Set the locations:
+
+```bash
+export ARKAD_STORAGE_ROOT="gs://$RAW_BUCKET" ARKAD_DATASET_ROOT="gs://$DATASET_BUCKET" ARKAD_CONTROL_ROOT="gs://$CONTROL_BUCKET"
+```
+
+Run the plan step and every task of the worker step as on a local disk:
+
+```bash
+ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=plan target/release/transform
+```
+
+```bash
+ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_COUNT="$UNITS" target/release/transform
+```
+
+After every task ends, delete the lease with the generation of the plan, as `leased-job` does:
+
+```bash
+gcloud storage rm --if-generation-match="$LEASE_GENERATION" "gs://$CONTROL_BUCKET/leases/transform-notes"
+```
+
+Run `series` the same way:
+
+```bash
+ARKAD_JOB_STEP=plan target/release/series
+```
+
+```bash
+ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_COUNT="$RUN_TASKS" target/release/series
+```
+
+```bash
+gcloud storage rm --if-generation-match="$LEASE_GENERATION" "gs://$CONTROL_BUCKET/leases/series"
+```
+
+A first run on empty datasets logs the events that `sec/tests/silver_run.rs` expects of a first
+run. A second run logs the events of a second run.
+
+### Run `leased-job` on Cloud Run
+
+The jobs read the raw store through the mount `/mnt/raw`, so the Notes file must be in the raw
+bucket below `sec/notes/`, as above. If the datasets already hold the unit of the Notes file, the
+plan step plans the unit, and its task skips it. A run of `leased-job` takes the memory of a path
+workflow, so start it only while no `silver-daily` and no `silver-backfill` runs, and pause the
+schedule as in "Run by Hand". Start `leased-job` for `transform-notes`, with the argument that
+`silver-backfill` passes:
+
+```bash
+gcloud workflows run leased-job --location="$REGION" --data='{"kind":"transform-notes","env":[{"name":"ARKAD_JOB_KIND","value":"transform-notes"}],"tasks_from":"units","terms":{"parallel_tasks":10,"task_timeout_seconds":3600,"attempts":2,"memory":"2Gi"}}'
+```
+
+Then start it for `series`:
+
+```bash
+gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
+```
+
+The result of each run names `plan_id` and `tasks`. The lease exists only while the worker step
+runs, so list it in that time:
+
+```bash
+gcloud storage ls "gs://$CONTROL_BUCKET/leases/"
+```
+
+After both runs end, list the plans, the done objects, and the units:
+
+```bash
+gcloud storage ls -r "gs://$CONTROL_BUCKET/plans/"
+```
+
+```bash
+gcloud storage ls -r "gs://$DATASET_BUCKET/"
+```
+
+The logs of the tasks hold the events `unit_written` and `series_task_finished` with the row
+counts:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_job" AND (jsonPayload.event="unit_written" OR jsonPayload.event="series_task_finished")' --freshness=1h --format=json
+```
