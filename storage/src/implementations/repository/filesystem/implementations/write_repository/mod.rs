@@ -90,7 +90,7 @@ impl<A: CanWrite, D: Document + 'static> WriteRepository for FilesystemRepositor
 
 /// A record seen as its bytes, so [`Sha256Digest::of_owned_async`] can take the record by value
 /// and return it without a copy of the bytes.
-struct RecordBytes<D>(D);
+pub struct RecordBytes<D>(pub D);
 
 impl<D: Document> AsRef<[u8]> for RecordBytes<D> {
     fn as_ref(&self) -> &[u8] {
@@ -202,16 +202,7 @@ async fn stored_pair_matches(
     let Ok(stored_json) = fs::read(metadata_path).await else {
         return false;
     };
-    let (Ok(stored), Ok(new)) = (
-        serde_json::from_slice::<Value>(&stored_json),
-        serde_json::from_slice::<Value>(metadata),
-    ) else {
-        return false;
-    };
-    if StoredRun::deserialize(&stored).is_err() {
-        return false;
-    }
-    if without_run_fields(stored) != without_run_fields(new) {
+    if !metadata_matches(&stored_json, metadata) {
         return false;
     }
     let Ok(document) = fs::read(document_path).await else {
@@ -219,6 +210,18 @@ async fn stored_pair_matches(
     };
     let (found_digest, _) = Sha256Digest::of_owned_async(document).await;
     found_digest == *digest
+}
+
+/// Returns `true` if the stored metadata holds every run field, each one valid, and equals the new
+/// metadata outside the run fields.
+pub fn metadata_matches(stored_json: &[u8], metadata: &[u8]) -> bool {
+    let (Ok(stored), Ok(new)) = (
+        serde_json::from_slice::<Value>(stored_json),
+        serde_json::from_slice::<Value>(metadata),
+    ) else {
+        return false;
+    };
+    StoredRun::deserialize(&stored).is_ok() && without_run_fields(stored) == without_run_fields(new)
 }
 
 /// Removes `produced_at`, `execution_id`, `ingestion_mode`, and `producer` from a metadata object.

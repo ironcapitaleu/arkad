@@ -1,7 +1,7 @@
 //! # GCS Document Repository
 //!
-//! Provides [`GcsDocumentRepository`], which reads documents and their metadata from the objects
-//! of a GCS bucket, in the layout of a
+//! Provides [`GcsDocumentRepository`], which stores documents and their metadata as objects of a
+//! GCS bucket, in the layout of a
 //! [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository).
 //! Only the feature `gcs` compiles this module.
 //!
@@ -85,35 +85,43 @@ use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
+use bytes::Bytes;
 
-use crate::error::{BackendError, ReadError};
+use crate::error::{BackendError, ReadError, WriteError};
 use crate::implementations::repository::filesystem::implementations::key_walk::key_text;
 use crate::implementations::repository::filesystem::implementations::read_repository::{
     StoredDocumentType, check_stored_document_type, parse_metadata_json,
 };
-use crate::implementations::repository::filesystem::traits::access::{Access, CanRead};
+use crate::implementations::repository::filesystem::implementations::write_repository::{
+    RecordBytes, metadata_matches,
+};
+use crate::implementations::repository::filesystem::traits::access::{Access, CanRead, CanWrite};
 use crate::implementations::repository::filesystem::{
     Document, DocumentKey, DocumentMetadata, FailedFilesystemOperationReason, METADATA_SUFFIX,
     check_content,
 };
 use crate::implementations::repository::gcs::GcsClient;
 use crate::shared::Sha256Digest;
-use crate::traits::repository::ReadRepository;
+use crate::traits::repository::{ReadRepository, WriteRepository};
 
-/// Reads documents of one [`Document`] type `D` from the objects of one GCS bucket, under a
-/// prefix, with the access the marker `A` allows.
+/// Stores documents of one [`Document`] type `D` as objects of one GCS bucket, under a prefix,
+/// with the access the marker `A` allows.
 ///
 /// The layout is the file layout of a
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
 /// whose root is the prefix. The object of a document is the prefix, a `/`, and the text of its
 /// [`DocumentKey`]. Its metadata is the object of the same name with [`METADATA_SUFFIX`] appended.
 /// The metadata holds the same JSON as the metadata file. So this repository reads a bucket that a
-/// mount of the bucket wrote.
+/// mount of the bucket wrote, and a mount reads what this repository wrote.
 ///
-/// `get` checks the key, the document type, the size, and the SHA-256 digest as
+/// `get` and `persist` check the key, the document type, the size, and the SHA-256 digest as
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
-/// does. GCS answers 404 for a missing bucket as for a missing object. So the first `get` that
-/// finds no document checks once that the bucket exists.
+/// does. `persist` replaces a stored document. It uploads the metadata first, then the document,
+/// and neither upload carries a generation precondition. If the document upload fails, the new
+/// metadata stays beside the old document until the next successful write under that key.
+///
+/// GCS answers 404 for a missing bucket as for a missing object. So the first `get` that finds no
+/// document checks once that the bucket exists, and `persist` to a missing bucket fails.
 pub struct GcsDocumentRepository<A, D> {
     client: GcsClient,
     // Empty, or the prefix followed by a `/`.
@@ -137,7 +145,7 @@ impl<A: fmt::Debug, D> fmt::Debug for GcsDocumentRepository<A, D> {
 }
 
 impl<A: Access, D> GcsDocumentRepository<A, D> {
-    /// Creates a [`GcsDocumentRepository`] that reads its documents from the bucket of the client,
+    /// Creates a [`GcsDocumentRepository`] that stores its documents in the bucket of the client,
     /// under the prefix, with the access of the marker.
     ///
     /// The prefix is a `gs://` location without the bucket, such as `raw` or `a/b`. A leading or
@@ -215,6 +223,120 @@ impl<A: Access, D> GcsDocumentRepository<A, D> {
             ));
         }
         Ok(())
+    }
+}
+
+#[async_trait]
+// `D: 'static` lets `persist` move the record to the blocking thread pool for the hash.
+impl<A: CanWrite, D: Document + 'static> WriteRepository for GcsDocumentRepository<A, D> {
+    type Record = D;
+
+    /// Uploads a document and its metadata, and replaces the objects of the key if they exist.
+    ///
+    /// Checks the record before it sends a request, as
+    /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
+    /// does. Then `persist` downloads the stored metadata. It uploads nothing if the stored
+    /// metadata equals the new metadata outside the run fields, holds every run field, and the
+    /// stored document matches the digest of the new bytes. The stored run fields then stay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WriteError::FailedIntegrityCheck`] that names the mismatch if the bytes have
+    /// another size or digest than the record's metadata names. The write sends no request.
+    ///
+    /// Returns a [`WriteError::Backend`]:
+    /// - with [`BackendError::FailedOperation`] if the key ends in the metadata suffix, or the
+    ///   record's metadata holds another document type or document type version than `D`. The
+    ///   write sends no request.
+    /// - with the error of [`GcsClient::replace`] if an upload fails.
+    async fn persist(&self, record: D) -> Result<(), WriteError> {
+        let metadata = self
+            .prepare_metadata(&record)
+            .map_err(WriteError::Backend)?;
+        let (found_digest, RecordBytes(record)) =
+            Sha256Digest::of_owned_async(RecordBytes(record)).await;
+        check_content(record.bytes(), found_digest, record.metadata())
+            .map_err(|reason| WriteError::failed_integrity_check(reason.to_string()))?;
+        let digest = record.metadata().sha256().clone();
+        let key = record.key().clone();
+        let bytes = Bytes::copy_from_slice(record.bytes());
+        // The record holds a second copy of the bytes. Dropping it keeps one copy during the
+        // uploads.
+        drop(record);
+        self.write_objects(&key, metadata, bytes, &digest)
+            .await
+            .map_err(WriteError::Backend)
+    }
+}
+
+impl<A: CanWrite, D: Document> GcsDocumentRepository<A, D> {
+    /// Checks the record's key and document type, then serializes its metadata as the filesystem
+    /// backend does.
+    fn prepare_metadata(&self, record: &D) -> Result<Vec<u8>, BackendError> {
+        self.check_key(record.key())?;
+        let metadata_name = self.metadata_name(record.key());
+        let metadata = record.metadata();
+        let stored = StoredDocumentType {
+            document_type: metadata.document_type().to_owned(),
+            document_type_version: metadata.document_type_version(),
+        };
+        check_stored_document_type::<D>(stored)
+            .map_err(|reason| failed(&reason, &metadata_name))?;
+        serde_json::to_vec_pretty(metadata).map_err(|_| {
+            failed(
+                &FailedFilesystemOperationReason::UnserializableMetadata,
+                &metadata_name,
+            )
+        })
+    }
+}
+
+impl<A: CanWrite, D> GcsDocumentRepository<A, D> {
+    /// Uploads the metadata, then the document, unless the stored pair matches the new pair.
+    async fn write_objects(
+        &self,
+        key: &DocumentKey,
+        metadata: Vec<u8>,
+        bytes: Bytes,
+        digest: &Sha256Digest,
+    ) -> Result<(), BackendError> {
+        let metadata_name = self.metadata_name(key);
+        let document_name = self.object_name(key);
+        if self
+            .stored_pair_matches(&metadata_name, &metadata, &document_name, digest)
+            .await
+        {
+            return Ok(());
+        }
+        self.client
+            .replace(&metadata_name, Bytes::from(metadata))
+            .await?;
+        self.client.replace(&document_name, bytes).await?;
+        Ok(())
+    }
+
+    /// Returns `true` if the stored metadata matches the new metadata outside the run fields, and
+    /// the stored document matches the digest.
+    ///
+    /// Returns `false` if an object is missing or a download fails, so the write uploads both.
+    async fn stored_pair_matches(
+        &self,
+        metadata_name: &str,
+        metadata: &[u8],
+        document_name: &str,
+        digest: &Sha256Digest,
+    ) -> bool {
+        let Ok(Some(stored_json)) = self.client.download(metadata_name).await else {
+            return false;
+        };
+        if !metadata_matches(&stored_json, metadata) {
+            return false;
+        }
+        let Ok(Some(document)) = self.client.download(document_name).await else {
+            return false;
+        };
+        let (found_digest, _) = Sha256Digest::of_owned_async(document).await;
+        found_digest == *digest
     }
 }
 
@@ -314,14 +436,19 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::implementations::repository::filesystem::Read;
+    use crate::implementations::repository::filesystem::ReadWrite;
     use crate::tests::fixtures::fake_access_token_source::FakeAccessTokenSource;
     use crate::tests::fixtures::fake_gcs_server::{FakeGcsServer, answer};
-    use crate::tests::fixtures::sample_document::{SampleDocument, sample_document};
+    use crate::tests::fixtures::sample_document::{
+        SampleDocument, sample_document, sample_document_holding, sample_metadata,
+    };
+    use crate::traits::repository::ReadWriteRepository;
 
     const DOCUMENT_NAME: &str = "raw/sec/companyfacts/CIK0000320193.json";
+    const DOCUMENT_LINE: &str = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json HTTP/1.1";
+    const METADATA_LINE: &str = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json HTTP/1.1";
 
-    type Store = GcsDocumentRepository<Read, SampleDocument>;
+    type Store = GcsDocumentRepository<ReadWrite, SampleDocument>;
 
     fn store_with_prefix(server: &FakeGcsServer, prefix: &str) -> Store {
         let client = GcsClient::new(
@@ -330,11 +457,23 @@ mod tests {
             Arc::new(FakeAccessTokenSource::valid()),
         )
         .expect("Given the URL of a local server, the client should always build");
-        GcsDocumentRepository::new(client, prefix, Read)
+        GcsDocumentRepository::new(client, prefix, ReadWrite)
     }
 
     fn store_of(server: &FakeGcsServer) -> Store {
         store_with_prefix(server, "raw")
+    }
+
+    fn created_answer() -> Vec<u8> {
+        answer(200, r#"{"generation":"1700"}"#)
+    }
+
+    fn request_lines(server: &FakeGcsServer) -> Vec<String> {
+        server
+            .requests()
+            .iter()
+            .map(|request| request.request_line().to_owned())
+            .collect()
     }
 
     fn bucket_answer() -> Vec<u8> {
@@ -351,10 +490,10 @@ mod tests {
             .expect("Given the sample metadata, serialization should always succeed")
     }
 
-    const fn implements_read<T: ReadRepository>() {}
+    const fn implements_read_write<T: ReadWriteRepository>() {}
     #[test]
-    const fn should_implement_read_repository_for_gcs_document_repository() {
-        implements_read::<Store>();
+    const fn should_implement_read_write_repository_for_gcs_document_repository() {
+        implements_read_write::<Store>();
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -410,6 +549,251 @@ mod tests {
 
         let _record = store.get(key).await;
         let result = server.requests()[1].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_the_metadata_then_the_document_when_the_bucket_holds_no_metadata() {
+        let server =
+            FakeGcsServer::start(vec![answer(404, ""), created_answer(), created_answer()]).await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = vec![
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1".to_owned(),
+            METADATA_LINE.to_owned(),
+            DOCUMENT_LINE.to_owned(),
+        ];
+
+        let _outcome = store.persist(document).await;
+        let result = request_lines(&server);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_ok_when_both_uploads_succeed() {
+        let server =
+            FakeGcsServer::start(vec![answer(404, ""), created_answer(), created_answer()]).await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = Ok(());
+
+        let result = store.persist(document).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_the_metadata_json_of_the_filesystem_layout_when_persisting() {
+        let server =
+            FakeGcsServer::start(vec![answer(404, ""), created_answer(), created_answer()]).await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = metadata_json_of(&document).into_bytes();
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests()[1].body.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_replace_both_objects_when_the_stored_document_differs() {
+        let stored = sample_document_holding(b"[1]", "2026-09-21T10:00:00Z");
+        let server = FakeGcsServer::start(vec![
+            answer(200, &metadata_json_of(&stored)),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document_holding(b"[2]", "2026-09-22T10:00:00Z");
+
+        let expected_result = b"[2]".to_vec();
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests()[2].body.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_nothing_when_the_stored_pair_differs_only_in_the_run_fields() {
+        let stored = sample_document_holding(b"[1]", "2026-09-21T10:00:00Z");
+        let server = FakeGcsServer::start(vec![
+            answer(200, &metadata_json_of(&stored)),
+            answer(200, "[1]"),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document_holding(b"[1]", "2026-09-22T10:00:00Z");
+
+        let expected_result = 2;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_replace_both_objects_when_the_stored_document_does_not_match_its_metadata() {
+        let stored = sample_document_holding(b"[1]", "2026-09-21T10:00:00Z");
+        let server = FakeGcsServer::start(vec![
+            answer(200, &metadata_json_of(&stored)),
+            answer(200, "[0]"),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document_holding(b"[1]", "2026-09-22T10:00:00Z");
+
+        let expected_result = 4;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_upload_error_when_gcs_rejects_the_document_upload() {
+        let server = FakeGcsServer::start(vec![
+            answer(404, ""),
+            created_answer(),
+            answer(403, "denied"),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = Err(WriteError::Backend(BackendError::unauthorized_access(
+            "GCS answered status 403 to the upload of object 'raw/sec/companyfacts/CIK0000320193.json' in bucket 'fake-bucket', with the body denied",
+        )));
+
+        let result = store.persist(document).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_persisting_a_key_with_the_metadata_suffix() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = store_of(&server);
+        let document = SampleDocument::from_parts(
+            key("sec/a.json.meta.json"),
+            b"{}".to_vec(),
+            sample_metadata(),
+        );
+
+        let expected_result = Err(WriteError::Backend(BackendError::failed_operation(
+            "Key ends in '.meta.json', the suffix of a metadata file, Object: 'raw/sec/a.json.meta.json'",
+        )));
+
+        let result = store.persist(document).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_request_when_persisting_a_key_with_the_metadata_suffix() {
+        let server = FakeGcsServer::start(vec![answer(404, "")]).await;
+        let store = store_of(&server);
+        let document = SampleDocument::from_parts(
+            key("sec/a.json.meta.json"),
+            b"{}".to_vec(),
+            sample_metadata(),
+        );
+
+        let expected_result = 0;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_request_when_the_bytes_do_not_match_the_metadata() {
+        let server = FakeGcsServer::start(vec![answer(404, "")]).await;
+        let store = store_of(&server);
+        let document =
+            SampleDocument::from_parts(key("sec/a.json"), b"[]".to_vec(), sample_metadata());
+
+        let expected_result = 0;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_both_objects_when_the_stored_metadata_download_fails() {
+        let server = FakeGcsServer::start(vec![
+            answer(500, "busy"),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = vec![
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1".to_owned(),
+            METADATA_LINE.to_owned(),
+            DOCUMENT_LINE.to_owned(),
+        ];
+
+        let _outcome = store.persist(document).await;
+        let result = request_lines(&server);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_both_objects_when_the_metadata_matches_and_the_document_is_missing() {
+        let stored = sample_document_holding(b"[1]", "2026-09-21T10:00:00Z");
+        let server = FakeGcsServer::start(vec![
+            answer(200, &metadata_json_of(&stored)),
+            answer(404, ""),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document_holding(b"[1]", "2026-09-22T10:00:00Z");
+
+        let expected_result = vec![
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1".to_owned(),
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json?alt=media HTTP/1.1".to_owned(),
+            METADATA_LINE.to_owned(),
+            DOCUMENT_LINE.to_owned(),
+        ];
+
+        let _outcome = store.persist(document).await;
+        let result = request_lines(&server);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_integrity_check_when_the_bytes_do_not_match_the_metadata() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = store_of(&server);
+        let document =
+            SampleDocument::from_parts(key("sec/a.json"), b"[]".to_vec(), sample_metadata());
+
+        let expected_result = Err(WriteError::failed_integrity_check(
+            "Document has SHA-256 '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945', metadata names '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'",
+        ));
+
+        let result = store.persist(document).await;
 
         assert_eq!(result, expected_result);
     }
