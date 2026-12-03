@@ -240,6 +240,8 @@ always belongs to the commit of the git tag.
 Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
 data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
 `extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
+`jobs.tf` creates the Cloud Run jobs in `region`, each from the image that the variable `images`
+pins by digest ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)).
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 

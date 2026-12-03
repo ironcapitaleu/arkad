@@ -70,6 +70,7 @@ resource "google_project_iam_member" "deployer" {
     "roles/iam.serviceAccountAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
+    "roles/run.admin",
     "roles/storage.admin",
   ])
 

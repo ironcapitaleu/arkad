@@ -84,25 +84,41 @@ parallel tasks, task timeout, and attempts.
 
 ### Cloud Run Jobs
 
-Each job kind needs two Cloud Run jobs in the region of the workflows, from the image of its
-binary:
+[`tofu/jobs.tf`](tofu/jobs.tf) defines every Cloud Run job of the data path in the region of the
+workflows. Each job kind has two jobs, `<kind>-plan` and `<kind>-work`. The extract paths have one
+job each. The variable `images` of the module pins the image of each binary by digest.
 
-- `<kind>-plan`: 512 MiB.
-- `<kind>-work`: the parallel tasks, the memory, and the attempts of the table above. Cloud Run
-  counts retries, so set `--max-retries` to the attempts minus 1.
+| Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
+| --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
+| `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
+| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
+| `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
+| `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
 
-Both jobs set `ARKAD_STORAGE_ROOT`, `ARKAD_DATASET_ROOT`, and `ARKAD_CONTROL_ROOT`.
+A job runs one task unless an execution sets the task count. `leased-job` sets the task count of a
+worker step from the plan. Cloud Run counts retries, so `max_retries` is the attempts minus 1. A
+plan job runs one attempt. If the plan step fails, `leased-job` fails, and the next run plans again.
+The sizes of the extract jobs are the estimates of
+[`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Deployment". Cloud Run requires
+2 CPUs for more than 4 GiB of memory.
+
+Every job mounts the raw store bucket at `/mnt/raw` and sets `ARKAD_STORAGE_ROOT` to that path. The
+mount is read-only for `transform-runtime`. The jobs of `transform` and `series` also set
+`ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` to `gs://<bucket>`, with no prefix.
 [`design/environments.md`](design/environments.md), "Data Path from Bronze to Silver", names their
-values. `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` must hold `gs://<bucket>`, with no prefix. A
-Cloud Storage mount has no hard links, so on Cloud Run a path fails at startup. The binary takes
-the lease as the object `leases/<kind>` of the control bucket, where step 3 reads it with its
+values. A Cloud Storage mount has no hard links, so on Cloud Run a path fails at startup. The binary
+takes the lease as the object `leases/<kind>` of the control bucket, where step 3 reads it with its
 generation.
+
+Each job also sets the variables that its name fixes: `ARKAD_JOB_STEP` on the jobs of `transform`
+and `series`, and `ARKAD_JOB_KIND` on the jobs of `transform`. So a manual execution of a plan job
+needs no override. `leased-job` sets the same values.
 
 ### Variables
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_STORAGE_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
+| `ARKAD_STORAGE_ROOT` | Every job of "Cloud Run Jobs" | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
 | `ARKAD_DATASET_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The datasets: a path, or `gs://<bucket>`. `datasets` if unset or empty |
 | `ARKAD_CONTROL_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The plans, the done objects, and the leases: a path, or `gs://<bucket>`. `control` if unset or empty |
 | `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. It names the bucket of `ARKAD_CONTROL_ROOT` |

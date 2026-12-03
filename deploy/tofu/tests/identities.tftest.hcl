@@ -25,6 +25,12 @@ variables {
   planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
   deployer_principal_set = "attribute.ref/refs/heads/main"
   agent_members          = []
+  images = {
+    backfill      = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+  }
 }
 
 run "should_build_the_principal_set_from_the_pool_name_for_deployer" {

@@ -77,3 +77,18 @@ variable "agent_members" {
     error_message = "Each entry of `agent_members` must be `serviceAccount:<email>`."
   }
 }
+
+variable "images" {
+  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, and `series`. Each value is `<repository>/<image name>@sha256:<digest>`."
+  type        = map(string)
+
+  validation {
+    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series"])
+    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, and `series`. Got '${join(", ", keys(var.images))}'."
+  }
+
+  validation {
+    condition     = alltrue([for name, image in var.images : can(regex("^[a-z0-9.-]+(/[a-z0-9._-]+)+/${name}@sha256:[0-9a-f]{64}$", image))])
+    error_message = "Each value of `images` must be `<repository>/<key>@sha256:<64 hex digits>`."
+  }
+}
