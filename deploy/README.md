@@ -28,7 +28,8 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `silver-daily` | A schedule, after `daily_filings` | `leased-job` for `transform-daily`, then for `series` |
+| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily` if the job succeeded ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
+| `silver-daily` | `daily-run`, or a person | `leased-job` for `transform-daily`, then for `series` |
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
 
@@ -131,31 +132,44 @@ The workflows read the project and the region from the built-in variables
 
 ### Deploy
 
-Deploy `leased-job` first, because the other two start it:
+The OpenTofu module deploys each file of `workflows/` as the workflow of its name, and the Cloud
+Scheduler job `daily-run` ([`tofu/README.md`](tofu/README.md)). A change to a file reaches an
+environment on its next apply. `workflows.tf` sets `ARKAD_CONTROL_BUCKET` of `leased-job` to the
+control bucket.
 
-```bash
-gcloud workflows deploy leased-job --source=deploy/workflows/leased-job.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT" --set-env-vars=ARKAD_CONTROL_BUCKET="$CONTROL_BUCKET"
-```
+Every workflow runs as `workflow-runtime`. It has these roles:
 
-```bash
-gcloud workflows deploy silver-daily --source=deploy/workflows/silver-daily.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
-```
+- `roles/run.jobsExecutorWithOverrides` to read and run the jobs and to set their overrides
+- `roles/workflows.invoker` to start `leased-job` and `silver-daily`
+- `roles/logging.logWriter` for `sys.log`
+- `roles/storage.objectViewer` on the control bucket, to read the leases and the plans
+- the custom role `leaseDeleter`, which holds only `storage.objects.delete`, on `leases/` of the
+  control bucket
 
-```bash
-gcloud workflows deploy silver-backfill --source=deploy/workflows/silver-backfill.yaml --location="$REGION" --service-account="$WORKFLOW_SERVICE_ACCOUNT"
-```
-
-The service account needs these roles: `roles/run.developer` to read and run the jobs and to set
-their overrides, `roles/storage.objectAdmin` on the control bucket, `roles/workflows.invoker` to
-start `leased-job`, and `roles/logging.logWriter`.
+Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/workflows.invoker` only.
 
 ### Run by Hand
 
-`silver-backfill` and `silver-daily` never run at the same time. Start `silver-backfill` only while
-no `silver-daily` runs, and pause the schedule of `silver-daily` until `silver-backfill` ends.
-`series-work` of one path workflow (32 GiB) and `transform-notes-work` of the other (20 GiB) take
-more than the Cloud Run quota of 40 GiB in the region of development
-([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
+`silver-backfill` and `silver-daily` never run at the same time. `series-work` of one path workflow
+(32 GiB) and `transform-notes-work` of the other (20 GiB) take more than the Cloud Run quota of
+40 GiB in the region of development ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
+Start `silver-backfill` only while no `silver-daily` runs. Before you start it, pause the schedule:
+
+```bash
+gcloud scheduler jobs pause daily-run --location="$REGION"
+```
+
+After `silver-backfill` ends, resume the schedule. An apply leaves a paused schedule paused.
+
+```bash
+gcloud scheduler jobs resume daily-run --location="$REGION"
+```
+
+To start the daily run out of its schedule, as Cloud Scheduler does:
+
+```bash
+gcloud scheduler jobs run daily-run --location="$REGION"
+```
 
 ```bash
 gcloud workflows run silver-daily --location="$REGION" --data='{"units":"all"}'

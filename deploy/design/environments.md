@@ -65,7 +65,7 @@ with its values, and no change to the code
   environment name, the project ID, the region, the state bucket, the provider of Workload
   Identity Federation, the emails of `planner` and `deployer`, and the path of the image
   repository. Once the jobs exist, variables
-  hold the schedule, the user agent of the SEC requests, the job sizes, and the source
+  hold the user agent of the SEC requests, the job sizes, and the source
   repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
   `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
 - **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
@@ -111,7 +111,6 @@ The root configuration takes these variables:
 | `github_repository_id` | `851844471` | The numeric ID of that repository |
 | `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
-| `daily_schedule` | `0 6 * * *` | The cron of the daily run |
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
@@ -154,11 +153,11 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
-| `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
-| `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
+| `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
+| `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 Each role on a bucket, the state bucket included, is a project role with a condition that names
@@ -253,14 +252,16 @@ always belongs to the commit of the git tag.
 | Dataset bucket | `<project_id>-datasets` | Silver |
 | Control bucket | `<project_id>-control` | Plans, done objects, and `leases/<kind>` |
 | Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
-| Workflows | `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
-| Cloud Scheduler | One trigger a day | Starts the daily run |
+| Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
+| Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
 
 Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
 data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
 `extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 `jobs.tf` creates the Cloud Run jobs in `region`, each from the image that the variable `images`
 pins by digest ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)).
+`workflows.tf` creates one workflow per file of `deploy/workflows/` in `region`, and the Cloud
+Scheduler job.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
@@ -342,8 +343,6 @@ cancels the waiting one, and applies every change. Every merge still leaves `<bi
 
 ## Open Points
 
-- **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
-  trigger starts a short workflow that runs both, or two triggers run with a margin.
 - **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
   list above. A missing role fails the apply and names the
   permission.
