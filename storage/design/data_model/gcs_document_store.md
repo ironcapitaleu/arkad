@@ -134,6 +134,8 @@ error of `GcsClient`.
 
 ## See Also
 
+- [`document_store.md`](document_store.md): the store that holds this repository or a
+  `FilesystemRepository` behind one type.
 - [`repository_listing.md`](repository_listing.md): the listing trait and the listing of the
   filesystem backend.
 - [ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md): a store location
