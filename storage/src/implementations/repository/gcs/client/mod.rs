@@ -97,6 +97,8 @@ pub struct ObjectPage {
 ///
 /// Each request carries the access token that its [`AccessTokenSource`] gives. The code that
 /// builds the client chooses the source. TLS goes through `rustls`. The client retries no request.
+/// A clone shares the HTTP connections and the token source of the original.
+#[derive(Clone)]
 pub struct GcsClient {
     http: Client,
     storage_url: Url,
