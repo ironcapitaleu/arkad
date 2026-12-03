@@ -484,10 +484,10 @@ const fn execution(run: u128, job: u128) -> Uuid {
     Uuid::from_u128(run << 4 | job)
 }
 
-/// Returns the execution of series task `task_index` in run `run`, for example `…1317` for task 23
+/// Returns the execution of series task `task_index` in run `run`, for example `…130017` for task 23
 /// of run 1.
 const fn series_execution(run: u128, task_index: u16) -> Uuid {
-    Uuid::from_u128((run << 4 | 3) << 8 | task_index as u128)
+    Uuid::from_u128((run << 4 | 3) << 16 | task_index as u128)
 }
 
 /// A hook that ignores each rejected filing.
@@ -719,7 +719,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
         "restated: false",
         "scope: None",
         "change: New",
-        "run: 1 00000000-0000-0000-0000-000000001317 1970-01-01T00:00:00Z",
+        "run: 1 00000000-0000-0000-0000-000000130017 1970-01-01T00:00:00Z",
     ];
 
     let row = first
