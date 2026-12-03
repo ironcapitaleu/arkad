@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |
@@ -37,6 +37,40 @@ The two path workflows can also overlap, because each job kind has its own lease
    and `transform-daily-work` (4 GiB) take 44 GiB. Both sums are more than the quota of 40 GiB.
 3. **The memory of a task stays at 4 GiB**, as [ADR 0081](0081-memory-of-a-series-task.md)
    decides.
+
+## Amendment 1: Four Notes Tasks of 8 GiB
+
+Date: 2026-12-03. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-03.
+
+### Reason
+
+The first `silver-backfill` run in development ran `transform-notes-work` with 10 tasks of 2 GiB and
+1 CPU on the full history of 80 Notes files. 65 of 80 tasks failed. Cloud Run reported "The
+configured memory limit was reached" for the tasks it listed. The owner chose 8 GiB and 2 CPU per
+task. At 10 parallel tasks, the step then asks for 80 GiB, twice the quota of 40 GiB.
+
+### Decision
+
+1. **A task of `transform-notes-work` has 8 GiB and 2 CPU.**
+2. **`transform-notes-work` has 4 parallel tasks.** The 4 tasks take 32 GiB. That leaves 8 GiB for
+   an extract job that runs at the same time: `backfill` with 8 GiB, or `daily-filings` with 1 GiB.
+3. **Decision 2 stays.** `series-work` of one path workflow (32 GiB) and `transform-notes-work` of
+   the other (32 GiB) take 64 GiB.
+
+| Option | Memory of the step | Room for an extract job under 40 GiB | Rounds for 80 Notes files |
+| ------ | ------------------ | ------------------------------------ | ------------------------- |
+| 10 tasks of 8 GiB | 80 GiB | None, the apply fails | 8 |
+| 5 tasks of 8 GiB | 40 GiB | None | 16 |
+| **4 tasks of 8 GiB (chosen)** | 32 GiB | 8 GiB, which fits `backfill` | 20 |
+
+### Consequences
+
+- A full Notes backfill takes 20 rounds of the slowest task, not 8.
+- The binary `transform`, the workflow `silver-backfill`, and the job `transform-notes-work` hold the
+  same terms: 4 parallel tasks and 8 GiB.
+- The peak memory of a Notes task on the full history is not measured. If the peak is far below
+  8 GiB, a smaller task allows more parallel tasks. The next `silver-backfill` run measures it.
 
 ## Options Considered
 
@@ -79,3 +113,7 @@ The two path workflows can also overlap, because each job kind has its own lease
 - The choice of the owner in the session of 2026-12-03: "Lower to 8 tasks".
 - The review of ([ironcapitaleu/arkad#818](https://github.com/ironcapitaleu/arkad/pull/818), accessed 2026-12-03): the overlap of the two path workflows.
 - [ADR 0081](0081-memory-of-a-series-task.md), accepted.
+- `gcloud workflows executions describe b7639881-9f04-4a87-8b11-92b6d8e7ede0 --workflow
+  silver-backfill` on 2026-12-03: execution `transform-notes-work-4gwqw`, 80 tasks, parallelism 10,
+  limits 1 CPU and 2Gi, "Total of 65 tasks failed".
+- The choice of the owner in the session of 2026-12-03: "8 GiB, 2 CPU".

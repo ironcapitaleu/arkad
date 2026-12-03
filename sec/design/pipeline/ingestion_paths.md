@@ -966,7 +966,9 @@ quarantines the row or the filing, and the file goes on.
    maximum ratio in 2024q1: 12.8 (`cal.tsv`).
 3. **Table format**, in each read state: UTF-8, a quote-aware tab-separated reader, a header equal
    to the columns in the metadata member, the same field count in every row, and the CRC-32 of
-   the member.
+   the member. One exception: a `txt.tsv` row with more fields than the header. Its last column
+   `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
+   extra fields into `value` with a tab.
 4. **Row content**, in the parse states and the Notes reader: types and references between tables.
    [`transform_per_filing.md`](transform_per_filing.md), "Validation Layers", places this layer.
 

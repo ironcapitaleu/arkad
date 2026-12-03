@@ -44,7 +44,7 @@ pub const TASK_ATTEMPT_ENV_VAR: &str = "CLOUD_RUN_TASK_ATTEMPT";
 
 /// The number of tasks of the worker step of `transform-notes` that run at once.
 pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
-    NonZeroUsize::new(10).expect("Given the literal ten, the value should never be zero");
+    NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 
 /// The number of tasks of the worker step of `transform-daily` that run at once.
 ///

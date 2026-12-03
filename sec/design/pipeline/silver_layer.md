@@ -840,7 +840,7 @@ with rows, both tables are sorted. These are the three newest.
 
 A Cloud Run task has a limit of one hour. One task transforms one Notes file, so the limit binds the
 largest Notes file, not the length of the history. More history adds tasks, and the tasks run in
-parallel. With 80 files and 10 parallel tasks, a full backfill takes 8 rounds of the slowest task.
+parallel. With 80 files and 4 parallel tasks, a full backfill takes 20 rounds of the slowest task.
 
 - Measured on `2024q1`, the largest file, on one thread: split, parse, map, and write take 45.6 s
   with C and 97.3 s with B. C that stops on the last row, then B, takes about 2.4 minutes. The
@@ -927,7 +927,7 @@ Estimates. The prototype measures them.
 
 | Job | Tasks | Memory per task | Parallel tasks | Timeout |
 | --- | ----- | --------------- | -------------- | ------- |
-| Transform of the backfill | One per Notes file, 80 | 2 GiB, set by option B: one bucket of about 256 MB of text, plus `sub.tsv` and `dim.tsv` | 10 | 1 hour, see [Time per Task](#time-per-task) |
+| Transform of the backfill | One per Notes file, 80 | 8 GiB ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)) | 4 | 1 hour, see [Time per Task](#time-per-task) |
 | Transform of one day | 1 | 1 GiB | 1 | 30 minutes |
 | Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)) | 16 | 30 minutes |
 | Checks and load | One per dataset unit | 1 GiB | 4 | 30 minutes |

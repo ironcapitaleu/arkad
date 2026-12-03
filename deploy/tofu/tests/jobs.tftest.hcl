@@ -65,7 +65,7 @@ run "should_set_the_memory_and_cpu_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits }) == jsonencode({ backfill = { cpu = "2", memory = "8Gi" }, daily-filings = { cpu = "1", memory = "1Gi" }, series-plan = { cpu = "1", memory = "512Mi" }, series-work = { cpu = "1", memory = "4Gi" }, transform-daily-plan = { cpu = "1", memory = "512Mi" }, transform-daily-work = { cpu = "1", memory = "1Gi" }, transform-notes-plan = { cpu = "1", memory = "512Mi" }, transform-notes-work = { cpu = "1", memory = "2Gi" } })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits }) == jsonencode({ backfill = { cpu = "2", memory = "8Gi" }, daily-filings = { cpu = "1", memory = "1Gi" }, series-plan = { cpu = "1", memory = "512Mi" }, series-work = { cpu = "1", memory = "4Gi" }, transform-daily-plan = { cpu = "1", memory = "512Mi" }, transform-daily-work = { cpu = "1", memory = "1Gi" }, transform-notes-plan = { cpu = "1", memory = "512Mi" }, transform-notes-work = { cpu = "2", memory = "8Gi" } })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits })}'."
   }
 }
@@ -74,7 +74,7 @@ run "should_set_the_parallel_tasks_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 1, series-work = 8, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 10 })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 1, series-work = 8, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 4 })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism })}'."
   }
 }
