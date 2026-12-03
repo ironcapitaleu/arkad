@@ -47,8 +47,9 @@ the infrastructure still go only through a pull request and the apply of CD.
 
 ### Decision
 
-1. **Each member of `agent_members` gets six project roles, and no condition limits them.** A
-   condition on a bucket name cannot hold a list, because a list names the project, not a bucket.
+1. **Each member of `agent_members` gets six project roles, and no condition limits them.** An
+   agent needs every job and every workflow of dev. A condition on a bucket name cannot hold the
+   list of buckets, because the list names the project, not a bucket.
 
    | Role | Permissions it adds for the agent |
    | ---- | --------------------------------- |
@@ -60,10 +61,10 @@ the infrastructure still go only through a pull request and the apply of CD.
    | The custom role `bucketLister` | `storage.buckets.list` only |
 
 2. **No role of an agent writes IAM, a job, a workflow, a schedule, the registry, or the state
-   bucket.** Besides the reads, the six roles hold six permissions: `run.jobs.run`,
+   bucket.** Besides the reads, the roles hold these permissions: `run.jobs.run`,
    `run.jobs.runWithOverrides`, `run.executions.cancel`, `workflows.executions.create`,
    `workflows.executions.cancel`, and `workflows.callbacks.send`. Each one starts, stops, or
-   continues an execution. Decision 3 stays for the buckets.
+   continues an execution. Decision 3 of this ADR stays for the buckets.
 3. **The roles follow `agent_members`.** Prod sets `agent_members = []`, so prod gets none.
 
 ### Options Considered
@@ -84,6 +85,15 @@ Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
 - `roles/run.viewer` reads the IAM policy of each job, and `roles/logging.viewer` reads every log
   of the project except the private logs.
 - The custom role `bucketLister` exists in every project. In prod no member holds it.
+- A job run outside the workflow `leased-job` skips its lease steps. A direct run of
+  `<kind>-plan` writes `leases/<kind>`, and no workflow deletes it. Until it expires, the next
+  `leased-job` of that kind ends without a worker step. A direct run of `<kind>-work` reads no
+  lease, so it can write the same objects as a worker step of `leased-job`. To run a whole job
+  kind, an agent runs `leased-job` or the workflow that calls it.
+- With overrides, an agent can run `backfill` or `daily-filings` with more tasks than the job
+  sets. Each task sends SEC requests with the `User-Agent` that prod also uses. So a run with many
+  tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
+  too. This amendment adds no guard against it.
 
 ## Options Considered
 
