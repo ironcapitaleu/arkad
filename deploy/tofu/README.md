@@ -74,9 +74,9 @@ later. From then on, GitHub Actions plans and applies, and nobody applies by han
 
 Run the commands in `deploy/tofu/`.
 
-1. Connect the configuration to the state bucket of the project. If this folder ran `tofu init`
-   for another project, `-reconfigure` connects it to the new bucket. Never use `-migrate-state`,
-   because it copies the state of one project into the bucket of another.
+1. Connect the configuration to the state bucket of the project. If you ran `tofu init` in this
+   folder for another project, `-reconfigure` connects it to the new bucket. Never use
+   `-migrate-state`, because it copies the state of one project into the bucket of another.
 
    ```bash
    tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state

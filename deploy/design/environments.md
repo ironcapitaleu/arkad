@@ -136,7 +136,8 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
    `plans/` 7 days after it is created. The script changes nothing that exists.
 3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
-   `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
+   `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
+   ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
    the identities, the registry, and the jobs.
 4. In development, the first merge to `main` pushes the images and applies their references. In
    production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
