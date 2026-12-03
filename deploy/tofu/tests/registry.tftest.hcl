@@ -49,8 +49,8 @@ run "should_keep_every_tag_starting_with_v_for_the_image_repository" {
   command = apply
 
   assert {
-    condition     = "${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).condition[0].tag_state} ${jsonencode(one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).condition[0].tag_prefixes)}" == "KEEP TAGGED [\"v\"]"
-    error_message = "Got '${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).condition[0].tag_state} ${jsonencode(one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-releases"]).condition[0].tag_prefixes)}'."
+    condition     = [for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.condition[0].tag_state} ${jsonencode(policy.condition[0].tag_prefixes)}" if policy.id == "keep-releases"] == ["KEEP TAGGED [\"v\"]"]
+    error_message = "Got '${jsonencode([for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.condition[0].tag_state} ${jsonencode(policy.condition[0].tag_prefixes)}" if policy.id == "keep-releases"])}'."
   }
 }
 
@@ -58,8 +58,8 @@ run "should_keep_the_10_most_recent_versions_for_the_image_repository" {
   command = apply
 
   assert {
-    condition     = "${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-most-recent"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-most-recent"]).most_recent_versions[0].keep_count}" == "KEEP 10"
-    error_message = "Got '${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-most-recent"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "keep-most-recent"]).most_recent_versions[0].keep_count}'."
+    condition     = [for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.most_recent_versions[0].keep_count}" if policy.id == "keep-most-recent"] == ["KEEP 10"]
+    error_message = "Got '${jsonencode([for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.most_recent_versions[0].keep_count}" if policy.id == "keep-most-recent"])}'."
   }
 }
 
@@ -67,8 +67,8 @@ run "should_delete_every_version_after_30_days_for_the_image_repository" {
   command = apply
 
   assert {
-    condition     = "${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).condition[0].tag_state} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).condition[0].older_than}" == "DELETE ANY 2592000s"
-    error_message = "Got '${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).action} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).condition[0].tag_state} ${one([for policy in google_artifact_registry_repository.images.cleanup_policies : policy if policy.id == "delete-after-30-days"]).condition[0].older_than}'."
+    condition     = [for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.condition[0].tag_state} ${policy.condition[0].older_than}" if policy.id == "delete-after-30-days"] == ["DELETE ANY 2592000s"]
+    error_message = "Got '${jsonencode([for policy in google_artifact_registry_repository.images.cleanup_policies : "${policy.action} ${policy.condition[0].tag_state} ${policy.condition[0].older_than}" if policy.id == "delete-after-30-days"])}'."
   }
 }
 

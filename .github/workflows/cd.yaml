@@ -37,6 +37,8 @@ jobs:
         workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
         service_account: ${{ vars.DEPLOYER_EMAIL }}
         token_format: access_token
+        # The login uses the access token. A credentials file would enter the build context.
+        create_credentials_file: false
 
     # `IMAGE_REPOSITORY` is the output `image_repository` of OpenTofu. Its host is the registry.
     - name: Read Registry Host
