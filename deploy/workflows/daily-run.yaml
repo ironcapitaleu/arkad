@@ -21,7 +21,7 @@ main:
                 - env:
                     - name: ARKAD_FROM
                       value: yesterday-3
-          # The longest timeout of the connector. The task timeout of the job ends each task before.
+          # The longest timeout of the connector, one year. The task timeout of the job ends each task before that.
           connector_params:
             timeout: 31536000
         result: execution

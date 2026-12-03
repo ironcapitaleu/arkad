@@ -150,23 +150,20 @@ Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/work
 
 ### Run by Hand
 
-`silver-backfill` and `silver-daily` never run at the same time. Start `silver-backfill` only while
-no `silver-daily` runs. Before you start it, pause the schedule:
+`silver-backfill` and `silver-daily` never run at the same time. `series-work` of one path workflow
+(32 GiB) and `transform-notes-work` of the other (20 GiB) take more than the Cloud Run quota of
+40 GiB in the region of development ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
+Start `silver-backfill` only while no `silver-daily` runs. Before you start it, pause the schedule:
 
 ```bash
 gcloud scheduler jobs pause daily-run --location="$REGION"
 ```
 
-After `silver-backfill` ends, resume the schedule:
+After `silver-backfill` ends, resume the schedule. An apply leaves a paused schedule paused.
 
 ```bash
 gcloud scheduler jobs resume daily-run --location="$REGION"
 ```
-
-An apply leaves a paused schedule paused.
-`series-work` of one path workflow (32 GiB) and `transform-notes-work` of the other (20 GiB) take
-more than the Cloud Run quota of 40 GiB in the region of development
-([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
 
 To start the daily run out of its schedule, as Cloud Scheduler does:
 
