@@ -235,7 +235,8 @@ reads three of its variables:
 | `IMAGE_REPOSITORY` | The output `image_repository` |
 
 It logs in as `deployer`, builds each image that has no tag `<sha>`, and pushes it. The job
-summary lists the reference of each image, pinned by digest. Each build turns off provenance and
+summary lists the reference of each image, pinned by digest. The job builds the map `images` from
+these references and passes it to the deploy job. Each build turns off provenance and
 SBOM attestations, so the digest names one image manifest.
 
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
@@ -303,7 +304,9 @@ GCS store client and the lease client from them:
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
    with success, and sets an output that skips the apply job. The deploy of the newer merge applies both changes, or the next
-   merge that passes does.
+   merge that passes does. The plan job copies the plan to
+   `gs://<project_id>-tofu-state/plans/<run_id>-<run_attempt>`, and the apply job reads it from
+   there. The log lists only the address and the action of each change.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
@@ -312,7 +315,7 @@ GCS store client and the lease client from them:
    resource on purpose, one release drops every use of it. The next release replaces its block
    with a `removed` block with `lifecycle { destroy = false }`, so OpenTofu forgets it and deletes
    nothing. Then the owner empties it and removes it by hand in each environment. Job 1
-   copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>`. Its log lists only the address
+   copies the plan to `gs://<project_id>-tofu-state/plans/<run_id>-<run_attempt>`. Its log lists only the address
    and the action of each changed resource, from `tofu show -json tfplan`. A reader of the
    repository can read the log, and the plan holds the values of the state. No workflow artifact
    holds the plan. Job 2 needs job 1, uses the same environment, and waits for approval 2.
@@ -335,7 +338,8 @@ Each deploy workflow builds and pushes its images outside any group. Then one jo
 reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job. That calling job
 sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
 `cancel-in-progress: false`. So the plan and the apply of one run hold one slot, and one deploy of an
-environment runs at a time. Every merge still leaves `<binary>:<sha>` in development.
+environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
+cancels the waiting one, and applies every change. Every merge still leaves `<binary>:<sha>` in development.
 
 ## Open Points
 
