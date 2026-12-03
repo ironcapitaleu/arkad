@@ -27,3 +27,33 @@ variable "region" {
     error_message = "The variable `region` must be a GCP region. Got '${var.region}'."
   }
 }
+
+variable "github_repository" {
+  description = "The GitHub repository, as `<owner>/<name>`, whose tokens the provider of Workload Identity Federation accepts."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "The variable `github_repository` must be `<owner>/<name>`. Got '${var.github_repository}'."
+  }
+}
+
+variable "planner_principal_set" {
+  description = "The attribute of the GitHub token that `planner` trusts, such as `attribute.repository/ironcapitaleu/arkad`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^attribute\\.(repository|ref|environment)/.+$", var.planner_principal_set))
+    error_message = "The variable `planner_principal_set` must be `attribute.<repository|ref|environment>/<value>`. Got '${var.planner_principal_set}'."
+  }
+}
+
+variable "deployer_principal_set" {
+  description = "The attribute of the GitHub token that `deployer` trusts, such as `attribute.ref/refs/heads/main`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^attribute\\.(repository|ref|environment)/.+$", var.deployer_principal_set))
+    error_message = "The variable `deployer_principal_set` must be `attribute.<repository|ref|environment>/<value>`. Got '${var.deployer_principal_set}'."
+  }
+}

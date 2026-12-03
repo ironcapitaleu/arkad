@@ -110,8 +110,8 @@ The root configuration takes these variables:
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
 | `daily_schedule` | `0 6 * * *` | The cron of the daily run |
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
-| `planner_principal_set` | `principalSet://…/attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
-| `deployer_principal_set` | `principalSet://…/attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
+| `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
+| `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets |
 | `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
@@ -151,16 +151,21 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | The admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The three workflows | `roles/run.developer` to read and run the jobs and set their overrides, `roles/workflows.invoker` to start `leased-job`, `roles/logging.logWriter`, `roles/storage.objectAdmin` on the control store |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
+The roles on the state bucket are project roles with a condition that names the bucket. A
+bucket role needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of `planner` lacks it.
+
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
-`environment` of the GitHub token, and accepts only the repository `ironcapitaleu/arkad`. Each
-account trusts the claim that its variable names:
+`environment` of the GitHub token, and accepts only the repository `ironcapitaleu/arkad`. A job
+without a GitHub environment gets an empty `environment`. Each account trusts the claim that its
+variable names. The configuration adds the prefix of the pool to the claim
+([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)):
 
 | Account | `development` | `production` |
 | ------- | ------------- | ------------ |
