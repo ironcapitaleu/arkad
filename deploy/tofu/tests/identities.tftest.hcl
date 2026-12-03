@@ -92,3 +92,12 @@ run "should_fail_when_github_repository_id_is_not_digits" {
 
   expect_failures = [var.github_repository_id]
 }
+
+run "should_map_the_ref_only_for_push_and_workflow_dispatch_for_the_provider" {
+  command = apply
+
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.ref"] == "assertion.event_name in [\"push\", \"workflow_dispatch\"] ? assertion.ref : \"\""
+    error_message = "Got '${google_iam_workload_identity_pool_provider.github.attribute_mapping["attribute.ref"]}'."
+  }
+}
