@@ -26,7 +26,6 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
 use storage::implementations::repository::write_once::Blob;
 use storage::{ListRepository, ReadRepository};
-use uuid::Uuid;
 
 use crate::datasets::implementations::UnitKind;
 use crate::datasets::part_writer::constants::FOOTER_SCHEMA_VERSION;
@@ -154,14 +153,14 @@ where
 /// Returns the units of a series dataset that a read of its current rows takes.
 ///
 /// A series run is the set of `series_base` and `series_delta` units of the dataset with one
-/// `execution_id`. Per `unit_key` of a run, only the unit with the latest `written_at` enters, so
-/// a retry of a task replaces its first attempt. A run counts when each of its units has a
-/// `computed_at` and a `run_tasks` that equals the count of distinct unit keys of the run.
+/// `computed_at`, the time of its plan. Each task of a run writes with its own `execution_id`.
+/// Per `unit_key` of a run, only the unit with the latest `written_at` enters, so a retry of a task
+/// replaces its first attempt. A run counts when each of its units has a `computed_at` and a
+/// `run_tasks` that equals the count of distinct unit keys of the run.
 ///
 /// The units are those of the newest `series_base` run that counts, and of every `series_delta` run
-/// that counts with a later `computed_at`. If two base runs share the newest `computed_at`, the run
-/// with the larger `execution_id` wins. The units sort by `computed_at`, then by `unit_key`. If no
-/// `series_base` run counts, the list is empty.
+/// that counts with a later `computed_at`. The units sort by `computed_at`, then by `unit_key`. If
+/// no `series_base` run counts, the list is empty.
 ///
 /// # Errors
 ///
@@ -196,11 +195,11 @@ where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
-    let mut runs: BTreeMap<Uuid, BTreeMap<String, UnitManifestRow>> = BTreeMap::new();
+    let mut runs: BTreeMap<Option<Timestamp>, BTreeMap<String, UnitManifestRow>> = BTreeMap::new();
     for row in manifest_rows(store).await? {
         let is_series = matches!(row.unit_kind, UnitKind::SeriesBase | UnitKind::SeriesDelta);
         if row.dataset == dataset && is_series {
-            let run = runs.entry(row.execution_id).or_default();
+            let run = runs.entry(row.computed_at).or_default();
             keep_latest(run, row.unit_key.clone(), row);
         }
     }
@@ -212,14 +211,14 @@ where
     let base = units
         .iter()
         .filter(|unit| unit.unit_kind == UnitKind::SeriesBase)
-        .max_by_key(|unit| unit.computed_at)
-        .map(|unit| (unit.execution_id, unit.computed_at));
-    let Some((base_execution, base_computed_at)) = base else {
+        .filter_map(|unit| unit.computed_at)
+        .max();
+    let Some(base_computed_at) = base else {
         return Ok(Vec::new());
     };
     units.retain(|unit| match unit.unit_kind {
-        UnitKind::SeriesBase => unit.execution_id == base_execution,
-        _ => unit.computed_at > base_computed_at,
+        UnitKind::SeriesBase => unit.computed_at == Some(base_computed_at),
+        _ => unit.computed_at > Some(base_computed_at),
     });
     units.sort_by(|left, right| {
         (left.computed_at, &left.unit_key).cmp(&(right.computed_at, &right.unit_key))
@@ -322,6 +321,7 @@ fn decode_manifest(path: &str, bytes: Bytes) -> Result<Vec<UnitManifestRow>, Uni
 mod tests {
     use parquet::arrow::ArrowWriter;
     use pretty_assertions::assert_eq;
+    use uuid::Uuid;
 
     use super::fixtures::{DATASET, notes_unit, series_unit, store, time, write_units};
     use super::*;
@@ -490,15 +490,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_units_of_one_base_run_when_two_base_runs_share_a_computed_at() {
+    async fn should_return_the_units_of_a_run_when_each_task_has_its_own_execution() {
         let (_directory, store) = store();
-        let first = series_unit(BASE, "base-a-t0", 1, "2026-11-01T06:00:00Z", 1);
-        let second = series_unit(BASE, "base-b-t0", 2, "2026-11-01T06:00:00Z", 1);
+        // Each task of the run of 2 tasks writes with its own execution, as the binary does.
+        let first = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 2);
+        let second = series_unit(BASE, "base-t1", 2, "2026-11-01T06:00:00Z", 2);
         write_units(&store, 0, 0, vec![first], "2026-11-01T07:00:00Z").await;
-        write_units(&store, 0, 0, vec![second], "2026-11-01T08:00:00Z").await;
+        write_units(&store, 1, 0, vec![second], "2026-11-01T07:01:00Z").await;
 
-        // Execution 2 sorts after execution 1, so its run is the last of the newest base runs.
-        let expected_result = vec!["base-b-t0".to_owned()];
+        let expected_result = vec!["base-t0".to_owned(), "base-t1".to_owned()];
 
         let result = series_keys(&store).await;
 
@@ -527,9 +527,11 @@ mod tests {
     #[tokio::test]
     async fn should_take_the_latest_attempt_when_a_task_of_a_run_wrote_its_unit_twice() {
         let (_directory, store) = store();
-        let unit = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 1);
-        write_units(&store, 0, 0, vec![unit.clone()], "2026-11-01T07:00:00Z").await;
-        write_units(&store, 0, 1, vec![unit], "2026-11-01T08:00:00Z").await;
+        // The retry takes a new execution, as a task of the binary does.
+        let first = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 1);
+        let retry = series_unit(BASE, "base-t0", 2, "2026-11-01T06:00:00Z", 1);
+        write_units(&store, 0, 0, vec![first], "2026-11-01T07:00:00Z").await;
+        write_units(&store, 0, 1, vec![retry], "2026-11-01T08:00:00Z").await;
 
         let expected_result = vec![time("2026-11-01T08:00:00Z")];
 
@@ -539,21 +541,6 @@ mod tests {
             .into_iter()
             .map(|unit| unit.written_at)
             .collect();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_count_a_run_when_each_task_wrote_its_unit_in_its_own_list_file() {
-        let (_directory, store) = store();
-        let first = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 2);
-        let second = series_unit(BASE, "base-t1", 1, "2026-11-01T06:00:00Z", 2);
-        write_units(&store, 0, 0, vec![first], "2026-11-01T07:00:00Z").await;
-        write_units(&store, 1, 0, vec![second], "2026-11-01T07:05:00Z").await;
-
-        let expected_result = vec!["base-t0".to_owned(), "base-t1".to_owned()];
-
-        let result = series_keys(&store).await;
 
         assert_eq!(result, expected_result);
     }
