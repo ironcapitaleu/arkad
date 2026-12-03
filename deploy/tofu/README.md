@@ -10,7 +10,7 @@ and the state.
 | ---- | ----- |
 | `bootstrap.sh` | The script that prepares a project, one run per project |
 | `versions.tf` | The OpenTofu version and the provider versions |
-| `.terraform.lock.hcl` | The checksums of the providers. Commit it after each provider upgrade |
+| `.terraform.lock.hcl` | The checksums of the providers from the OpenTofu registry |
 | `providers.tf` | The `gcs` backend and the `google` provider |
 | `variables.tf` | The inputs, with their validations |
 
@@ -95,3 +95,12 @@ Run the commands in `deploy/tofu/`.
    ```bash
    tofu apply tfplan
    ```
+
+## Provider Upgrade
+
+After you add a provider or change a provider version in `versions.tf`, run this command in
+`deploy/tofu/`, and commit `.terraform.lock.hcl`:
+
+```bash
+tofu providers lock -platform=darwin_arm64 -platform=linux_amd64
+```
