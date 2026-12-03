@@ -1,18 +1,17 @@
-# The Postgres Backend: `storage-postgres` and Its Adapters
+# The Postgres Backend: The Client in `storage` and Its Adapters
 
 ## Purpose
 
-This note describes how the Postgres backend works: what the crate `storage-postgres` gives an
+This note describes how the Postgres backend works: what the Postgres client in `storage` gives an
 adapter, how an adapter in another crate uses it, how a database error becomes a storage error, and
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
 Status: no Postgres code exists yet. The first Postgres adapter ticket, STA-579 or STA-580,
-creates `storage-postgres` by this note.
+adds the client to `storage` by this note.
 
 | Decision | Record |
 | -------- | ------ |
-| `storage` holds no driver. `storage-postgres` holds the Postgres client | [ADR 0005](../../../docs/adr/0005-storage-ports-crate.md) |
-| The adapter modules of a crate name `storage-postgres` | [ADR 0005](../../../docs/adr/0005-storage-ports-crate.md), Amendment 1 |
+| The Postgres client sits in `storage`, behind the feature `postgres`. Only `main` and the adapter modules of a crate name it | [ADR 0096](../../../docs/adr/0096-database-backends-in-storage-behind-a-feature.md) |
 | Every storage error is a value type, in `ReadError`, `WriteError`, and `BackendError` | [ADR 0006](../../../docs/adr/0006-storage-error-hierarchy.md) |
 | A port with one user lives in that crate, with its Postgres adapter and its SQL | [ADR 0075](../../../docs/adr/0075-ports-with-one-user-live-in-that-crate.md) |
 | The client is `tokio-postgres` with unnamed statements, through the transaction pooler | [ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) |
@@ -33,24 +32,24 @@ creates `storage-postgres` by this note.
 
 ```mermaid
 flowchart LR
-    storage["storage<br/>ports, errors"]
-    pg["storage-postgres<br/>PgPool, PgClient, PgTransaction,<br/>error mapping"]
+    storage["storage<br/>ports, errors, backends<br/>feature postgres: PgPool, PgClient,<br/>PgTransaction, error mapping"]
     api["api<br/>access ports, adapters, SQL"]
     sec["sec"]
-    pg --> storage
-    api --> storage
-    api --> pg
+    api -- "feature postgres" --> storage
     sec --> storage
 ```
 
-An arrow points from a crate to a crate it depends on. `storage-postgres` holds no table and no
-SQL of one crate. In `api`, only the adapter modules and `main` name `storage-postgres`. The
-middleware and the handlers take the ports.
+An arrow points from a crate to a crate it depends on. The client sits in the module
+`storage::implementations::repository::postgres`. Only the feature `postgres` compiles it, as the
+feature `gcs` compiles the GCS backend. The client holds no table and no SQL of one crate.
+
+`api` depends on `storage` with the feature `postgres`. In `api`, only the adapter modules and
+`main` name the module `postgres`. The middleware and the handlers take the ports.
 
 ## The Client
 
-`storage-postgres` wraps `tokio-postgres` and `deadpool-postgres`, so an adapter names no type of
-either crate.
+The module `postgres` wraps `tokio-postgres` and `deadpool-postgres`, so an adapter names no type
+of either crate.
 
 | Item | What it does |
 | ---- | ------------ |
@@ -83,7 +82,7 @@ connection. So a statement that needs session state, such as a `SET`, runs insid
 
 ## Error Mapping
 
-`storage-postgres` turns each `tokio-postgres` error and each pool error into a storage error, by
+The module `postgres` turns each `tokio-postgres` error and each pool error into a storage error, by
 its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database error.
 
 | Source | SQLSTATE | Error of a write | Error of a read |
@@ -105,7 +104,7 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 - An empty result is no error. A read returns `Ok(None)`, as `ReadRepository::get` defines.
 - The adapters run at `READ COMMITTED`, the default of Postgres. At that level Postgres raises no
   `40001`. A deadlock, `40P01`, stays a `FailedOperation`, and no caller retries it.
-  `storage-postgres` does not retry on its own.
+  The module `postgres` does not retry on its own.
 - The SQLSTATE that Supavisor sends when it reaches its client limit is not measured. The first
   adapter ticket measures it and adds its row.
 
@@ -154,7 +153,7 @@ Each table comes from a migration in `supabase/migrations/`
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
 run through it in transaction mode, so a named statement fails in a test as it fails in production.
 The local stack needs `[db.pooler] enabled = true` and `pool_mode = "transaction"` in
-`supabase/config.toml`. The ticket that creates `storage-postgres` turns them on.
+`supabase/config.toml`. The ticket that adds the client to `storage` turns them on.
 
 | Path | Local URL |
 | ---- | --------- |

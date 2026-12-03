@@ -239,7 +239,8 @@ transaction (Unit of Work). The Load state sees none of this.
 
 ### 4.1 Connection pooling & sharing
 
-The repository's low-level "client" is a **connection pool** (`storage_postgres::PgPool`, see
+The repository's low-level "client" is a **connection pool** (`PgPool` of
+`storage::implementations::repository::postgres`, see
 [`postgres_backend.md`](../../../storage/design/data_model/postgres_backend.md)) — the exact analog
 of `reqwest::Client` inside `SecClient`. It is:
 
@@ -254,7 +255,7 @@ of `reqwest::Client` inside `SecClient`. It is:
 
 | | Extract (`SecClient`) | Load (repository) |
 | --- | --- | --- |
-| Low-level client | `reqwest::Client` (shared conn pool) | `storage_postgres::PgPool` (shared conn pool) |
+| Low-level client | `reqwest::Client` (shared conn pool) | `PgPool` of `storage`, feature `postgres` (shared conn pool) |
 | Built | once, at the root | once, at the root |
 | Shared via | `Arc`-backed clone | `Arc`-backed clone |
 | Also shared | rate limiter (process-global) | the pool bounds total DB connections |
