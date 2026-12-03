@@ -2,9 +2,9 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner of STA-575 confirms. the second developer of the Supabase database can object |
+| Status | Proposed. The owner of STA-575 confirms. The second developer of the Supabase database can object |
 | Date | 2026-12-03 |
-| Deciders | The owner of STA-575, with the second developer of the Supabase database, who works on the same database |
+| Deciders | The owner of STA-575, with the second developer of the Supabase database |
 | Ticket | [STA-575](https://linear.app/state-machine/issue/STA-575), accessed 2026-12-03 |
 
 ## Context
