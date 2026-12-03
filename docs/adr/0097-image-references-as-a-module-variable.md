@@ -41,8 +41,8 @@ repository of production ([ADR 0087](0087-images-in-artifact-registry.md)).
 
 - A takes the reference as `cd.yaml` prints it, so the apply copies one value per image.
 - B needs the Docker repository in the module. On 2026-12-03 `registry.tf` was in an open PR
-  (ironcapitaleu/arkad#811), so the jobs could not depend on it. B also needs a second value, the
-  path, to check a reference by hand.
+  (ironcapitaleu/arkad#811), so the jobs could not depend on it. To check a reference by hand
+  with B, a person also needs the repository path.
 - C adds a variable for each new binary, and an apply can set three of four.
 
 ## Consequences

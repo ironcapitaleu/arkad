@@ -16,7 +16,7 @@ and the state.
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
-| `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them |
+| `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
 | `outputs.tf` | The provider and the emails of `planner` and `deployer` for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
@@ -33,6 +33,7 @@ and the state.
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
@@ -111,7 +112,7 @@ Run the commands in `deploy/tofu/`.
    ```
 
    ```bash
-   export TF_VAR_agent_members='<agent_members>'
+   export TF_VAR_agent_members='<agent_members>' TF_VAR_sec_user_agent='<sec_user_agent>'
    ```
 
    Each reference of `images` must name an image that exists, or the apply fails at the first job.

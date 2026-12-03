@@ -43,6 +43,7 @@ variables {
   planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
   deployer_principal_set = "attribute.ref/refs/heads/main"
   agent_members          = []
+  sec_user_agent         = "Example Org ops@example.com"
   images = {
     backfill      = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111"
     daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
@@ -123,16 +124,16 @@ run "should_pin_the_image_of_its_binary_by_digest_for_every_job" {
   }
 }
 
-run "should_set_only_the_raw_store_path_for_the_extract_jobs" {
+run "should_set_the_raw_store_path_and_the_user_agent_for_the_extract_jobs" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name in ["backfill", "daily-filings"] : name => google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env }) == jsonencode({ backfill = [{ name = "ARKAD_STORAGE_ROOT", value = "/mnt/raw", value_source = [] }], daily-filings = [{ name = "ARKAD_STORAGE_ROOT", value = "/mnt/raw", value_source = [] }] })
+    condition     = jsonencode({ for name in ["backfill", "daily-filings"] : name => [for env in google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env : "${env.name}=${env.value}"] }) == jsonencode({ backfill = ["ARKAD_SEC_USER_AGENT=Example Org ops@example.com", "ARKAD_STORAGE_ROOT=/mnt/raw"], daily-filings = ["ARKAD_SEC_USER_AGENT=Example Org ops@example.com", "ARKAD_STORAGE_ROOT=/mnt/raw"] })
     error_message = "Got '${jsonencode({ for name in ["backfill", "daily-filings"] : name => google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env })}'."
   }
 }
 
-run "should_set_the_stores_the_job_kind_and_the_step_for_transform_notes_plan" {
+run "should_set_exactly_the_stores_the_job_kind_and_the_step_for_transform_notes_plan" {
   command = apply
 
   assert {
@@ -150,30 +151,39 @@ run "should_set_the_job_kind_and_the_step_for_every_transform_job" {
   }
 }
 
-run "should_set_the_stores_and_the_step_without_a_job_kind_for_the_series_jobs" {
+run "should_set_the_silver_stores_and_the_step_without_a_raw_store_or_a_job_kind_for_the_series_jobs" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name in ["series-plan", "series-work"] : name => [for env in google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env : "${env.name}=${env.value}"] }) == jsonencode({ series-plan = ["ARKAD_CONTROL_ROOT=gs://arkad-dev-516509-control", "ARKAD_DATASET_ROOT=gs://arkad-dev-516509-datasets", "ARKAD_JOB_STEP=plan", "ARKAD_STORAGE_ROOT=/mnt/raw"], series-work = ["ARKAD_CONTROL_ROOT=gs://arkad-dev-516509-control", "ARKAD_DATASET_ROOT=gs://arkad-dev-516509-datasets", "ARKAD_JOB_STEP=work", "ARKAD_STORAGE_ROOT=/mnt/raw"] })
+    condition     = jsonencode({ for name in ["series-plan", "series-work"] : name => [for env in google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env : "${env.name}=${env.value}"] }) == jsonencode({ series-plan = ["ARKAD_CONTROL_ROOT=gs://arkad-dev-516509-control", "ARKAD_DATASET_ROOT=gs://arkad-dev-516509-datasets", "ARKAD_JOB_STEP=plan"], series-work = ["ARKAD_CONTROL_ROOT=gs://arkad-dev-516509-control", "ARKAD_DATASET_ROOT=gs://arkad-dev-516509-datasets", "ARKAD_JOB_STEP=work"] })
     error_message = "Got '${jsonencode({ for name in ["series-plan", "series-work"] : name => google_cloud_run_v2_job.etl[name].template[0].template[0].containers[0].env })}'."
   }
 }
 
-run "should_mount_the_raw_store_at_the_path_of_its_variable_for_every_job" {
+run "should_mount_the_raw_store_bucket_at_mnt_raw_when_the_binary_reads_or_writes_the_raw_store" {
   command = apply
 
   assert {
-    condition     = alltrue([for job in google_cloud_run_v2_job.etl : job.template[0].template[0].containers[0].volume_mounts[0].mount_path == "/mnt/raw" && job.template[0].template[0].volumes[0].gcs[0].bucket == "arkad-dev-516509-raw"])
-    error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [job.template[0].template[0].containers[0].volume_mounts, job.template[0].template[0].volumes] })}'."
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for mount in job.template[0].template[0].containers[0].volume_mounts : mount.mount_path] }) == jsonencode({ backfill = ["/mnt/raw"], daily-filings = ["/mnt/raw"], series-plan = [], series-work = [], transform-daily-plan = ["/mnt/raw"], transform-daily-work = ["/mnt/raw"], transform-notes-plan = ["/mnt/raw"], transform-notes-work = ["/mnt/raw"] })
+    error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].volume_mounts })}'."
   }
 }
 
-run "should_mount_the_raw_store_read_only_only_for_the_transform_account" {
+run "should_mount_the_raw_store_read_only_when_the_job_runs_as_transform_runtime" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].volumes[0].gcs[0].read_only }) == jsonencode({ backfill = false, daily-filings = false, series-plan = true, series-work = true, transform-daily-plan = true, transform-daily-work = true, transform-notes-plan = true, transform-notes-work = true })
-    error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].volumes[0].gcs[0].read_only })}'."
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for volume in job.template[0].template[0].volumes : "${volume.gcs[0].bucket} ${volume.gcs[0].read_only}"] }) == jsonencode({ backfill = ["arkad-dev-516509-raw false"], daily-filings = ["arkad-dev-516509-raw false"], series-plan = [], series-work = [], transform-daily-plan = ["arkad-dev-516509-raw true"], transform-daily-work = ["arkad-dev-516509-raw true"], transform-notes-plan = ["arkad-dev-516509-raw true"], transform-notes-work = ["arkad-dev-516509-raw true"] })
+    error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].volumes })}'."
+  }
+}
+
+run "should_use_the_second_generation_for_every_job" {
+  command = apply
+
+  assert {
+    condition     = alltrue([for job in google_cloud_run_v2_job.etl : job.template[0].template[0].execution_environment == "EXECUTION_ENVIRONMENT_GEN2"])
+    error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].execution_environment })}'."
   }
 }
 
@@ -228,4 +238,14 @@ run "should_fail_when_an_image_names_another_binary_than_its_key" {
   }
 
   expect_failures = [var.images]
+}
+
+run "should_fail_when_sec_user_agent_has_no_email" {
+  command = plan
+
+  variables {
+    sec_user_agent = "Example Org"
+  }
+
+  expect_failures = [var.sec_user_agent]
 }

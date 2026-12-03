@@ -35,19 +35,27 @@ resource "google_cloud_run_v2_job" "etl" {
           }
         }
 
-        volume_mounts {
-          name       = "raw"
-          mount_path = local.raw_mount_path
+        dynamic "volume_mounts" {
+          for_each = each.value.mounts_raw ? ["raw"] : []
+
+          content {
+            name       = volume_mounts.value
+            mount_path = local.raw_mount_path
+          }
         }
       }
 
-      volumes {
-        name = "raw"
+      dynamic "volumes" {
+        for_each = each.value.mounts_raw ? ["raw"] : []
 
-        gcs {
-          bucket = google_storage_bucket.data["raw"].name
-          # `transform-runtime` can only read the raw store.
-          read_only = each.value.runtime == "transform"
+        content {
+          name = volumes.value
+
+          gcs {
+            bucket = google_storage_bucket.data["raw"].name
+            # `transform-runtime` can only read the raw store.
+            read_only = each.value.runtime == "transform"
+          }
         }
       }
     }

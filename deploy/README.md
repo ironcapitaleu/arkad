@@ -102,23 +102,25 @@ The sizes of the extract jobs are the estimates of
 [`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Deployment". Cloud Run requires
 2 CPUs for more than 4 GiB of memory.
 
-Every job mounts the raw store bucket at `/mnt/raw` and sets `ARKAD_STORAGE_ROOT` to that path. The
-mount is read-only for `transform-runtime`. The jobs of `transform` and `series` also set
+The jobs of `backfill`, `daily-filings`, and `transform` mount the raw store bucket at `/mnt/raw`
+and set `ARKAD_STORAGE_ROOT` to that path. The mount is read-only for `transform-runtime`. `series`
+reads no raw store, so its jobs have no mount. The jobs of `transform` and `series` set
 `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` to `gs://<bucket>`, with no prefix.
 [`design/environments.md`](design/environments.md), "Data Path from Bronze to Silver", names their
 values. A Cloud Storage mount has no hard links, so on Cloud Run a path fails at startup. The binary
 takes the lease as the object `leases/<kind>` of the control bucket, where step 3 reads it with its
 generation.
 
-Each job also sets the variables that its name fixes: `ARKAD_JOB_STEP` on the jobs of `transform`
+Each job also sets the variables that follow from its name: `ARKAD_JOB_STEP` on the jobs of `transform`
 and `series`, and `ARKAD_JOB_KIND` on the jobs of `transform`. So a manual execution of a plan job
-needs no override. `leased-job` sets the same values.
+needs no override. `leased-job` sets the same values. The extract jobs set `ARKAD_SEC_USER_AGENT`
+from the variable `sec_user_agent` of the module.
 
 ### Variables
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_STORAGE_ROOT` | Every job of "Cloud Run Jobs" | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
+| `ARKAD_STORAGE_ROOT` | The jobs of `backfill`, `daily-filings`, and `transform` | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
 | `ARKAD_DATASET_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The datasets: a path, or `gs://<bucket>`. `datasets` if unset or empty |
 | `ARKAD_CONTROL_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The plans, the done objects, and the leases: a path, or `gs://<bucket>`. `control` if unset or empty |
 | `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. It names the bucket of `ARKAD_CONTROL_ROOT` |

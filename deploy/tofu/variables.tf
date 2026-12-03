@@ -92,3 +92,13 @@ variable "images" {
     error_message = "Each value of `images` must be `<repository>/<key>@sha256:<64 hex digits>`."
   }
 }
+
+variable "sec_user_agent" {
+  description = "The `User-Agent` of every SEC request of the extract jobs, `<Company Name> <email>`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^.+ [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", var.sec_user_agent))
+    error_message = "The variable `sec_user_agent` must be `<Company Name> <email>`, as the SEC asks."
+  }
+}

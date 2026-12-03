@@ -247,7 +247,7 @@ The stores of a job come from its variables. Their values follow what the binari
 
 | Variable | Jobs | Value now | Once the raw store takes `gs://` |
 | -------- | ---- | --------- | -------------------------------- |
-| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
+| `ARKAD_STORAGE_ROOT` | `backfill`, `daily-filings`, `transform-*` | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
 | `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
 | `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
