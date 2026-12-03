@@ -4,6 +4,12 @@ mod settings;
 
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module.
+//
+// `main` builds no client from `gcs_access`, so the module would fire `dead_code`. Its tests run
+// in this binary.
+#[allow(dead_code)]
+#[path = "../shared/gcs_access.rs"]
+mod gcs_access;
 #[path = "../shared/json_log.rs"]
 mod json_log;
 #[path = "../shared/lease_store.rs"]
