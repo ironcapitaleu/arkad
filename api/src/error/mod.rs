@@ -61,6 +61,9 @@ pub enum ApiError {
     /// The account already holds the most active API keys it can hold.
     #[error("[ApiKeyLimitReached] The account holds the most active API keys")]
     ApiKeyLimitReached,
+    /// The account has no API key with the ID. A key of another account gets the same error.
+    #[error("[ApiKeyNotFound] The account has no API key with the ID")]
+    ApiKeyNotFound,
 }
 
 impl ApiError {
@@ -68,7 +71,7 @@ impl ApiError {
     #[must_use]
     pub const fn status(self) -> StatusCode {
         match self {
-            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::NotFound | Self::ApiKeyNotFound => StatusCode::NOT_FOUND,
             Self::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotImplemented => StatusCode::NOT_IMPLEMENTED,
             Self::MissingCredentials | Self::InvalidCredentials => StatusCode::UNAUTHORIZED,
@@ -90,6 +93,7 @@ impl ApiError {
             Self::LoginRequired => "login_required",
             Self::InvalidParameter { .. } => "invalid_parameter",
             Self::ApiKeyLimitReached => "api_key_limit_reached",
+            Self::ApiKeyNotFound => "api_key_not_found",
         }
     }
 
@@ -105,6 +109,7 @@ impl ApiError {
             Self::LoginRequired => "Login required",
             Self::InvalidParameter { .. } => "Invalid parameter",
             Self::ApiKeyLimitReached => "API key limit reached",
+            Self::ApiKeyNotFound => "API key not found",
         }
     }
 
@@ -120,7 +125,8 @@ impl ApiError {
             | Self::NotImplemented
             | Self::LoginRequired
             | Self::InvalidParameter { .. }
-            | Self::ApiKeyLimitReached => None,
+            | Self::ApiKeyLimitReached
+            | Self::ApiKeyNotFound => None,
         }
     }
 
@@ -140,6 +146,7 @@ impl ApiError {
             Self::ApiKeyLimitReached => {
                 "The account already holds 10 active API keys. Revoke one to create another."
             }
+            Self::ApiKeyNotFound => "The account has no API key with this ID.",
         }
     }
 

@@ -60,18 +60,37 @@ fn state(repository: &Arc<FakeApiKeyRepository>) -> AppState {
 
 /// Returns an active key of the account, with the ID and the digest of `number`.
 fn stored_key(number: u128) -> ApiKeyRecord {
+    stored_key_of(number, account_id(), 0)
+}
+
+/// Returns an active key of `account`, with the ID and the digest of `number`, created at
+/// `created_at_second` seconds after the Unix epoch.
+fn stored_key_of(number: u128, account: AccountId, created_at_second: i64) -> ApiKeyRecord {
     ApiKeyRecord {
         key_id: ApiKeyId::from_uuid(Uuid::from_u128(number)),
-        account_id: account_id(),
+        account_id: account,
         name: ApiKeyName::new(format!("Key {number}"))
             .expect("Given a short generated name, the creation should always succeed"),
         digest: Sha256Digest::of(format!("ak_test_key_{number}")),
         display_prefix: "ak_test_abcd".to_owned(),
         environment: KeyEnvironment::Test,
-        created_at: Timestamp::UNIX_EPOCH,
+        created_at: Timestamp::from_second(created_at_second)
+            .expect("Given a small number of seconds, the timestamp should always be in range"),
         last_used_at: None,
         revoked_at: None,
     }
+}
+
+/// Returns a repository that holds `records`.
+async fn repository_with(records: Vec<ApiKeyRecord>) -> Arc<FakeApiKeyRepository> {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    for record in records {
+        repository
+            .persist(record)
+            .await
+            .expect("Given fewer than 10 active keys per account, the persist should succeed");
+    }
+    repository
 }
 
 async fn post_api_key(state: AppState, authorization: &str, body: &str) -> Response {
@@ -80,6 +99,28 @@ async fn post_api_key(state: AppState, authorization: &str, body: &str) -> Respo
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(body.to_owned()))
         .expect("Given a hardcoded method, path, and headers, building the request should always succeed");
+    api::router(InternalDocs::Disabled, state)
+        .oneshot(request)
+        .await
+        .expect("Given the router's infallible service, calling it should always succeed")
+}
+
+async fn get_api_keys(state: AppState, authorization: &str) -> Response {
+    let request = Request::get(API_KEYS_PATH)
+        .header(AUTHORIZATION, authorization)
+        .body(Body::empty())
+        .expect("Given a hardcoded method, path, and header, building the request should always succeed");
+    api::router(InternalDocs::Disabled, state)
+        .oneshot(request)
+        .await
+        .expect("Given the router's infallible service, calling it should always succeed")
+}
+
+async fn post_revoke(state: AppState, authorization: &str, key_id: &str) -> Response {
+    let request = Request::post(format!("{API_KEYS_PATH}/{key_id}/revoke"))
+        .header(AUTHORIZATION, authorization)
+        .body(Body::empty())
+        .expect("Given a hardcoded method, path, and header, building the request should always succeed");
     api::router(InternalDocs::Disabled, state)
         .oneshot(request)
         .await
@@ -320,7 +361,7 @@ async fn should_answer_403_login_required_when_the_credential_is_an_api_key() {
 }
 
 #[tokio::test]
-async fn should_answer_501_not_implemented_when_the_state_holds_no_key_store() {
+async fn should_answer_501_not_implemented_when_creating_and_the_state_holds_no_key_store() {
     let state = AppState::new(Arc::new(verifier()));
     let body = r#"{ "name": "CI pipeline" }"#;
 
@@ -328,6 +369,226 @@ async fn should_answer_501_not_implemented_when_the_state_holds_no_key_store() {
 
     let response = post_api_key(state, "Bearer valid-token", body).await;
     let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_list_the_keys_newest_first_without_a_digest_for_the_account_of_the_login_token() {
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(
+            Timestamp::from_second(250)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
+        ..stored_key_of(2, account_id(), 200)
+    };
+    let other_account = AccountId::from_uuid(Uuid::from_u128(2));
+    let used_key = ApiKeyRecord {
+        last_used_at: Some(
+            Timestamp::from_second(150)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
+        ..stored_key_of(1, account_id(), 100)
+    };
+    let repository = repository_with(vec![
+        used_key,
+        revoked_key,
+        stored_key_of(3, other_account, 300),
+    ])
+    .await;
+
+    let expected_result = json!([
+        {
+            "key_id": "00000000-0000-0000-0000-000000000002",
+            "name": "Key 2",
+            "display_prefix": "ak_test_abcd",
+            "environment": "test",
+            "created_at": "1970-01-01T00:03:20Z",
+            "last_used_at": null,
+            "revoked_at": "1970-01-01T00:04:10Z",
+        },
+        {
+            "key_id": "00000000-0000-0000-0000-000000000001",
+            "name": "Key 1",
+            "display_prefix": "ak_test_abcd",
+            "environment": "test",
+            "created_at": "1970-01-01T00:01:40Z",
+            "last_used_at": "1970-01-01T00:02:30Z",
+            "revoked_at": null,
+        },
+    ]);
+
+    let response = get_api_keys(state(&repository), "Bearer valid-token").await;
+    let result = body_json(response).await["data"].take();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_403_login_required_when_an_api_key_lists_the_keys() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let authorization = format!("Bearer {API_KEY}");
+
+    let expected_result = (StatusCode::FORBIDDEN, json!("login_required"));
+
+    let response = get_api_keys(state(&repository), &authorization).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_204_when_revoking_an_active_key_of_the_account() {
+    let repository = repository_with(vec![stored_key(1)]).await;
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = StatusCode::NO_CONTENT;
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let result = response.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_store_the_key_as_revoked_when_revoking_an_active_key_of_the_account() {
+    let repository = repository_with(vec![stored_key(1)]).await;
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = Some(false);
+
+    post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let result = repository
+        .get(Sha256Digest::of("ak_test_key_1"))
+        .await
+        .expect("Given the in-memory fake, the read should always succeed")
+        .map(|record| record.is_active());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_204_when_revoking_a_revoked_key_of_the_account() {
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(Timestamp::UNIX_EPOCH),
+        ..stored_key(1)
+    };
+    let repository = repository_with(vec![revoked_key]).await;
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = StatusCode::NO_CONTENT;
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let result = response.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_404_api_key_not_found_when_revoking_the_key_of_another_account() {
+    let other_account = AccountId::from_uuid(Uuid::from_u128(2));
+    let repository = repository_with(vec![stored_key_of(1, other_account, 0)]).await;
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = (StatusCode::NOT_FOUND, json!("api_key_not_found"));
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_404_api_key_not_found_when_revoking_an_unknown_key() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let key_id = "00000000-0000-0000-0000-000000000099";
+
+    let expected_result = (StatusCode::NOT_FOUND, json!("api_key_not_found"));
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_400_invalid_parameter_when_the_key_id_is_not_a_uuid() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let key_id = "not-a-uuid";
+
+    let expected_result = (StatusCode::BAD_REQUEST, json!("key_id"));
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let status = response.status();
+    let problem = body_json(response).await;
+    let result = (status, problem["errors"][0]["parameter"].clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_403_login_required_when_an_api_key_revokes_a_key() {
+    let repository = repository_with(vec![stored_key(1)]).await;
+    let authorization = format!("Bearer {API_KEY}");
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = (StatusCode::FORBIDDEN, json!("login_required"));
+
+    let response = post_revoke(state(&repository), &authorization, key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_list_no_keys_when_the_account_has_no_keys() {
+    let other_account = AccountId::from_uuid(Uuid::from_u128(2));
+    let repository = repository_with(vec![stored_key_of(1, other_account, 0)]).await;
+
+    let expected_result = json!([]);
+
+    let response = get_api_keys(state(&repository), "Bearer valid-token").await;
+    let result = body_json(response).await["data"].take();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_501_not_implemented_when_listing_and_the_state_holds_no_key_store() {
+    let state = AppState::new(Arc::new(verifier()));
+
+    let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
+
+    let response = get_api_keys(state, "Bearer valid-token").await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_501_not_implemented_when_revoking_and_the_state_holds_no_key_store() {
+    let state = AppState::new(Arc::new(verifier()));
+    let key_id = "not-a-uuid";
+
+    let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
+
+    let response = post_revoke(state, "Bearer valid-token", key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_400_invalid_parameter_when_the_key_id_is_not_utf_8() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let key_id = "%FF";
+
+    let expected_result = (StatusCode::BAD_REQUEST, json!("key_id"));
+
+    let response = post_revoke(state(&repository), "Bearer valid-token", key_id).await;
+    let status = response.status();
+    let problem = body_json(response).await;
+    let result = (status, problem["errors"][0]["parameter"].clone());
 
     assert_eq!(result, expected_result);
 }

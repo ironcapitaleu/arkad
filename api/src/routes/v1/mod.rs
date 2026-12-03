@@ -37,7 +37,11 @@ pub struct V1Spec;
 /// Builds the router of every `/v1` route together with its spec.
 pub fn router() -> OpenApiRouter<AppState> {
     let routes = OpenApiRouter::new()
-        .routes(routes!(account::api_keys::create_api_key))
+        .routes(routes!(
+            account::api_keys::create_api_key,
+            account::api_keys::list_api_keys
+        ))
+        .routes(routes!(account::api_keys::revoke_api_key))
         .routes(routes!(companies::company::list_companies))
         .routes(routes!(companies::company::get_company))
         .routes(routes!(companies::facts::list_facts))
