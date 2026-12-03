@@ -51,8 +51,8 @@ pub struct WrittenPlan {
 ///    references of the take.
 ///
 /// `ingestion_mode` is the mode in which the worker step writes every unit, or `None` if each unit
-/// takes the mode of its raw documents. `filed_date_range` is the range of filed dates that
-/// `source` lists, or `None` if it lists no range.
+/// takes the mode of its raw documents. `filed_date_range` is the range of the days of the daily
+/// indexes that `source` lists, or `None` if it lists no range.
 ///
 /// # Returns
 ///
