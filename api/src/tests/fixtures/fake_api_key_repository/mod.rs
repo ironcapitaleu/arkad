@@ -3,6 +3,7 @@
 //! Provides [`FakeApiKeyRepository`], an in-memory [`ApiKeyRepository`] for tests.
 
 use std::cmp::Reverse;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use async_trait::async_trait;
@@ -21,11 +22,12 @@ use crate::traits::api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PE
 /// It follows the contract of the trait and passes the checks in
 /// `tests::contracts::api_key_repository`. A `Mutex` makes each call atomic, so the limit holds
 /// for calls at the same time. [`FakeApiKeyRepository::failing`] creates one whose reads by digest
-/// fail.
+/// fail. [`FakeApiKeyRepository::reads`] counts the reads by digest.
 #[derive(Debug, Default)]
 pub struct FakeApiKeyRepository {
     records: Mutex<Vec<ApiKeyRecord>>,
     read_error: Option<ReadError>,
+    reads: AtomicUsize,
 }
 
 impl FakeApiKeyRepository {
@@ -35,7 +37,14 @@ impl FakeApiKeyRepository {
         Self {
             records: Mutex::default(),
             read_error: Some(error),
+            reads: AtomicUsize::new(0),
         }
+    }
+
+    /// Returns how many times [`get`](ReadRepository::get) ran.
+    #[must_use]
+    pub fn reads(&self) -> usize {
+        self.reads.load(Ordering::SeqCst)
     }
 
     fn records(&self) -> MutexGuard<'_, Vec<ApiKeyRecord>> {
@@ -51,6 +60,7 @@ impl ReadRepository for FakeApiKeyRepository {
     type Key = Sha256Digest;
 
     async fn get(&self, key: Sha256Digest) -> Result<Option<ApiKeyRecord>, ReadError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
         if let Some(error) = &self.read_error {
             return Err(error.clone());
         }

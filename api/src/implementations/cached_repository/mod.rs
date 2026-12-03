@@ -73,7 +73,8 @@ where
 
     async fn get(&self, key: R::Key) -> Result<Option<R::Record>, ReadError> {
         self.cache
-            .try_get_with(key.clone(), self.store.get(key))
+            // The `async` block is lazy, so a hit of the cache creates no future of the store.
+            .try_get_with(key.clone(), async move { self.store.get(key).await })
             .await
             .map_err(Arc::unwrap_or_clone)
     }
@@ -92,18 +93,26 @@ mod tests {
     use crate::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 
     /// A store of one record under the key `1`, which counts its reads. It fails every read if it
-    /// holds an error.
+    /// holds an error, and waits for `delay` before it answers.
     #[derive(Default)]
     struct CountingStore {
         reads: AtomicUsize,
         error: Option<ReadError>,
+        delay: Duration,
     }
 
     impl CountingStore {
         fn failing() -> Self {
             Self {
-                reads: AtomicUsize::new(0),
                 error: Some(store_error()),
+                ..Self::default()
+            }
+        }
+
+        fn slow() -> Self {
+            Self {
+                delay: Duration::from_millis(50),
+                ..Self::default()
             }
         }
 
@@ -119,6 +128,7 @@ mod tests {
 
         async fn get(&self, key: u32) -> Result<Option<String>, ReadError> {
             self.reads.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(self.delay).await;
             if let Some(error) = &self.error {
                 return Err(error.clone());
             }
@@ -195,6 +205,20 @@ mod tests {
         let expected_result = Ok(None);
 
         let result = cache.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_store_once_when_two_reads_of_one_key_run_at_the_same_time() {
+        let store = Arc::new(CountingStore::slow());
+        let cache = CachedRepository::new(Arc::clone(&store));
+        let key = 1;
+
+        let expected_result = 1;
+
+        let _ = tokio::join!(cache.get(key), cache.get(key));
+        let result = store.reads();
 
         assert_eq!(result, expected_result);
     }

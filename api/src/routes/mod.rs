@@ -68,7 +68,10 @@ impl AppState {
     /// well-formed API key.
     #[must_use]
     pub fn with_api_keys(self, api_keys: ApiKeys) -> Self {
-        let api_key_lookup: ApiKeyLookup = Arc::new(CachedRepository::new(api_keys.repository()));
+        let api_key_lookup = ApiKeyLookup::new(
+            Arc::new(CachedRepository::new(api_keys.repository())),
+            api_keys.environment(),
+        );
         Self {
             api_keys: Some(api_keys),
             api_key_lookup: Some(api_key_lookup),

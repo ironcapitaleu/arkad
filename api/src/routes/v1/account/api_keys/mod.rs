@@ -69,6 +69,11 @@ impl ApiKeys {
     pub(crate) fn repository(&self) -> Arc<dyn ApiKeyRepository> {
         Arc::clone(&self.repository)
     }
+
+    /// Returns the environment that each new key works in.
+    pub(crate) const fn environment(&self) -> KeyEnvironment {
+        self.environment
+    }
 }
 
 /// The body of a `POST /v1/account/api-keys` request.

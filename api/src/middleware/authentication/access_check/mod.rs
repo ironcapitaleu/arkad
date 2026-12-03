@@ -1,8 +1,7 @@
 //! # Access Check
 //!
-//! Provides [`check_access`], the middleware that runs steps 2 to 4 of a `/v1` call: the
-//! credential is present, the API key or the login token passes its check, and the plan allows
-//! the call.
+//! Provides [`check_access`], the middleware that checks the credential and the plan of a `/v1`
+//! call before the handler runs.
 
 use std::sync::Arc;
 
@@ -20,14 +19,32 @@ use crate::shared::account_id::AccountId;
 use crate::shared::api_key::ApiKey;
 use crate::shared::api_key_record::ApiKeyRecord;
 use crate::shared::channel::Channel;
+use crate::shared::key_environment::KeyEnvironment;
 use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::token_verifier::{TokenError, TokenVerifier};
 
-/// The store that the access check finds an API key in, by the digest of the key.
+/// The store that the access check finds an API key in, by the digest of the key, and the
+/// environment of the server.
 ///
-/// It is the read part of
-/// [`ApiKeyRepository`](crate::traits::api_key_repository::ApiKeyRepository).
-pub type ApiKeyLookup = Arc<dyn ReadRepository<Key = Sha256Digest, Record = ApiKeyRecord>>;
+/// The store is the read part of
+/// [`ApiKeyRepository`](crate::traits::api_key_repository::ApiKeyRepository). A key of another
+/// environment fails before the store is read.
+#[derive(Clone)]
+pub struct ApiKeyLookup {
+    store: Arc<dyn ReadRepository<Key = Sha256Digest, Record = ApiKeyRecord>>,
+    environment: KeyEnvironment,
+}
+
+impl ApiKeyLookup {
+    /// Creates a lookup in `store` for the keys of `environment`.
+    #[must_use]
+    pub fn new(
+        store: Arc<dyn ReadRepository<Key = Sha256Digest, Record = ApiKeyRecord>>,
+        environment: KeyEnvironment,
+    ) -> Self {
+        Self { store, environment }
+    }
+}
 
 /// Checks the credential and the plan of a request, and gives the handler an
 /// [`AuthenticatedAccount`] in the extensions of the request.
@@ -35,14 +52,14 @@ pub type ApiKeyLookup = Arc<dyn ReadRepository<Key = Sha256Digest, Record = ApiK
 /// A credential that starts with `ak_` is an API key. Every other credential is a login token. A
 /// request that fails a check never reaches the handler:
 ///
-/// | Step | Failure | Error |
-/// | ---- | ------- | ----- |
-/// | 2 | No `Authorization: Bearer` header | [`ApiError::MissingCredentials`] |
-/// | 3a | The API key has a bad prefix, length, or checksum. No store is read | [`ApiError::InvalidCredentials`] |
-/// | 3b | No stored key has the digest of the API key | [`ApiError::InvalidCredentials`] |
-/// | 3c | The API key is revoked | [`ApiError::RevokedApiKey`] |
-/// | 3d | The verifier rejects the login token | [`ApiError::InvalidCredentials`] |
-/// | 4 | The plan has no API access, and the credential is an API key | [`ApiError::PlanRequired`] |
+/// | Failure | Error |
+/// | ------- | ----- |
+/// | No `Authorization: Bearer` header | [`ApiError::MissingCredentials`] |
+/// | The API key has a bad prefix, length, or checksum, or belongs to another environment. No store is read | [`ApiError::InvalidCredentials`] |
+/// | No stored key has the digest of the API key | [`ApiError::InvalidCredentials`] |
+/// | The API key is revoked | [`ApiError::RevokedApiKey`] |
+/// | The verifier rejects the login token | [`ApiError::InvalidCredentials`] |
+/// | The plan has no API access, and the credential is an API key | [`ApiError::PlanRequired`] |
 ///
 /// # Errors
 ///
@@ -101,7 +118,8 @@ pub async fn check_access(
 
 /// Returns the account of the active API key `token`.
 ///
-/// The format check runs before any read, so a malformed key never reaches the store.
+/// The format check and the environment check run before any read, so a malformed key and a key of
+/// another environment never reach the store.
 async fn api_key_account(
     token: &str,
     api_key_lookup: Option<&ApiKeyLookup>,
@@ -109,7 +127,11 @@ async fn api_key_account(
 ) -> Result<AccountId, ApiError> {
     let api_key = ApiKey::parse(token).map_err(|_| ApiError::InvalidCredentials)?;
     let api_key_lookup = api_key_lookup.ok_or(ApiError::NotImplemented)?;
+    if api_key.environment() != api_key_lookup.environment {
+        return Err(ApiError::InvalidCredentials);
+    }
     let record = api_key_lookup
+        .store
         .get(api_key.digest())
         .await
         .map_err(|error| {
@@ -539,6 +561,60 @@ mod tests {
         let expected_result = Err(ApiError::NotImplemented);
 
         let result = check(state, authorization).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_reject_with_invalid_credentials_without_a_key_read_when_the_key_is_of_another_environment()
+     {
+        // The key store fails every read, so a read would answer `500` instead.
+        let state = state(FakeApiKeyRepository::failing(read_error()));
+        let key = ApiKey::generate(KeyEnvironment::Live)
+            .expect("Given the random source of the operating system, generating a key should always succeed");
+        let authorization = Some(bearer(key.expose_secret()));
+
+        let expected_result = Err(ApiError::InvalidCredentials);
+
+        let result = check(state, authorization).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_key_store_once_when_one_api_key_calls_twice() {
+        let key = new_key();
+        let repository =
+            Arc::new(store_key(FakeApiKeyRepository::default(), &key, account(2), false).await);
+        let state = AppState::new(token_verifier(), sample_plan_limits())
+            .with_api_keys(ApiKeys::new(
+                Arc::clone(&repository) as _,
+                KeyEnvironment::Test,
+            ))
+            .with_account_plans(account_plans());
+        let authorization = Some(bearer(key.expose_secret()));
+        let _ = check(state.clone(), authorization.clone()).await;
+
+        let expected_result = 1;
+
+        let _ = check(state, authorization).await;
+        let result = repository.reads();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_plan_store_once_when_one_login_token_calls_twice() {
+        let plans = Arc::new(FakeAccountPlanRepository::default());
+        let state = AppState::new(token_verifier(), sample_plan_limits())
+            .with_account_plans(Arc::clone(&plans) as _);
+        let authorization = Some(bearer(LOGIN_TOKEN));
+        let _ = check(state.clone(), authorization.clone()).await;
+
+        let expected_result = 1;
+
+        let _ = check(state, authorization).await;
+        let result = plans.reads();
 
         assert_eq!(result, expected_result);
     }
