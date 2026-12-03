@@ -85,11 +85,12 @@ Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
 - `roles/run.viewer` reads the IAM policy of each job, and `roles/logging.viewer` reads every log
   of the project except the private logs.
 - The custom role `bucketLister` exists in every project. In prod no member holds it.
-- A job run outside the workflow `leased-job` skips its lease steps. A direct run of
-  `<kind>-plan` writes `leases/<kind>`, and no workflow deletes it. Until it expires, the next
-  `leased-job` of that kind ends without a worker step. A direct run of `<kind>-work` reads no
-  lease, so it can write the same objects as a worker step of `leased-job`. To run a whole job
-  kind, an agent runs `leased-job` or the workflow that calls it.
+- A job run outside the workflow `leased-job` skips the lease delete of the workflow. A direct
+  run of `<kind>-plan` with units writes `leases/<kind>`, and no workflow deletes it. Until it
+  expires or a person deletes it, the plan step of the next `leased-job` of that kind fails with
+  `LeaseHeld`. A direct run of `<kind>-work` passes the lease check of its tasks only with the plan
+  of the current lease. With that plan, it runs next to the worker step of `leased-job` on the
+  same units. To run a whole job kind, an agent runs `leased-job` or the workflow that calls it.
 - With overrides, an agent can run `backfill` or `daily-filings` with more tasks than the job
   sets. Each task sends SEC requests with the `User-Agent` that prod also uses. So a run with many
   tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
