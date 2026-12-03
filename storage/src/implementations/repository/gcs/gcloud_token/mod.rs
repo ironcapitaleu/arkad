@@ -93,7 +93,7 @@ impl GcloudToken {
             .await
             .map_err(|_| {
                 BackendError::failed_operation(format!(
-                    "'{program}' printed no access token within {} seconds",
+                    "'{program}' printed no access token within the time limit of {} s",
                     self.timeout.as_secs()
                 ))
             })?
@@ -298,11 +298,15 @@ mod tests {
     async fn should_keep_no_token_when_the_keep_time_has_passed() {
         let token = script(&format!("echo {FAKE_ACCESS_TOKEN}"));
         let _token = token.access_token().await;
-        let later = Instant::now() + GCLOUD_TOKEN_KEEP;
+        let refresh_at = token
+            .lock()
+            .as_ref()
+            .expect("Given a run that printed a token, the source should keep it")
+            .refresh_at;
 
         let expected_result = None;
 
-        let result = token.kept_value(later);
+        let result = token.kept_value(refresh_at);
 
         assert_eq!(result, expected_result);
     }
@@ -310,10 +314,10 @@ mod tests {
     #[tokio::test]
     async fn should_return_failed_operation_when_gcloud_prints_no_token_within_the_timeout() {
         let mut token = script("sleep 5");
-        token.timeout = Duration::from_millis(100);
+        token.timeout = Duration::from_secs(1);
 
         let expected_result = Err(BackendError::failed_operation(
-            "'sh' printed no access token within 0 seconds",
+            "'sh' printed no access token within the time limit of 1 s",
         ));
 
         let result = token.access_token().await;

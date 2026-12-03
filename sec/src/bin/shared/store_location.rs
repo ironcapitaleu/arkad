@@ -51,7 +51,8 @@ pub enum StoreLocationError {
         /// The value of the store variable.
         location: String,
     },
-    /// The value has a scheme other than `gs://`, or a near miss of it, such as `GS://` or `gs:/`.
+    /// The value has a scheme other than `gs://`, or a near miss of it, such as `GS://`, `gs:/`, or
+    /// `gs//`.
     #[error("[UnsupportedScheme] Location '{location}' has a scheme other than '{GCS_SCHEME}'")]
     UnsupportedScheme {
         /// The value of the store variable.
@@ -73,7 +74,7 @@ impl FromStr for StoreLocation {
     ///   not allow.
     /// - [`StoreLocationError::InvalidPrefix`] if the prefix holds an empty segment.
     /// - [`StoreLocationError::UnsupportedScheme`] if the value contains `://` or starts with `gs:`
-    ///   in any letter case, and does not start with `gs://`.
+    ///   or `gs/` in any letter case, and does not start with `gs://`.
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let location = || value.to_owned();
         let Some(rest) = value.strip_prefix(GCS_SCHEME) else {
@@ -95,26 +96,26 @@ impl FromStr for StoreLocation {
                 location: location(),
             });
         }
-        let prefix = prefix.strip_suffix('/').unwrap_or(prefix);
-        if !prefix.is_empty() && prefix.split('/').any(str::is_empty) {
+        let trimmed = prefix.strip_suffix('/').unwrap_or(prefix);
+        if !prefix.is_empty() && trimmed.split('/').any(str::is_empty) {
             return Err(StoreLocationError::InvalidPrefix {
                 location: location(),
             });
         }
         Ok(Self::Gcs {
             bucket: bucket.to_owned(),
-            prefix: prefix.to_owned(),
+            prefix: trimmed.to_owned(),
         })
     }
 }
 
-/// Returns whether `value` names a scheme: it contains `://`, or starts with `gs:` in any letter
-/// case.
+/// Returns whether `value` names a scheme or a near miss of `gs://`: it contains `://`, or starts
+/// with `gs:` or `gs/` in any letter case.
 fn has_scheme(value: &str) -> bool {
     value.contains("://")
-        || value
-            .get(..3)
-            .is_some_and(|start| start.eq_ignore_ascii_case("gs:"))
+        || value.get(..3).is_some_and(|start| {
+            start.eq_ignore_ascii_case("gs:") || start.eq_ignore_ascii_case("gs/")
+        })
 }
 
 /// Returns whether GCS allows `byte` in a bucket name.
@@ -341,6 +342,60 @@ mod tests {
 
         let expected_result =
             "[UnsupportedScheme] Location 's3://b' has a scheme other than 'gs://'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_unsupported_scheme_when_the_colon_of_the_scheme_is_missing() {
+        let value = "gs//arkad-dev-datasets/silver";
+
+        let expected_result = Err(StoreLocationError::UnsupportedScheme {
+            location: "gs//arkad-dev-datasets/silver".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_prefix_when_the_prefix_is_only_slashes() {
+        let value = "gs://arkad-dev-datasets//";
+
+        let expected_result = Err(StoreLocationError::InvalidPrefix {
+            location: "gs://arkad-dev-datasets//".to_owned(),
+        });
+
+        let result = value.parse::<StoreLocation>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_location_when_the_prefix_has_an_empty_segment() {
+        let error = StoreLocationError::InvalidPrefix {
+            location: "gs://b/a//b".to_owned(),
+        };
+
+        let expected_result =
+            "[InvalidPrefix] Location 'gs://b/a//b' has an empty segment in its prefix";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_location_when_the_bucket_is_invalid() {
+        let error = StoreLocationError::InvalidBucket {
+            location: "gs://B".to_owned(),
+        };
+
+        let expected_result =
+            "[InvalidBucket] Location 'gs://B' names a bucket that GCS does not allow";
 
         let result = error.to_string();
 

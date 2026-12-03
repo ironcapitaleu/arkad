@@ -46,7 +46,7 @@ flowchart LR
 | Environment | Git ref that deploys it | Project | Region | Data |
 | ----------- | ----------------------- | ------- | ------ | ---- |
 | `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | A subset of companies |
-| `production` | A tag `vX.Y.Z` | Not created yet | `europe-west6` (Zürich) | All S&P 500 companies |
+| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | All S&P 500 companies |
 
 A person creates each project and links its billing once. OpenTofu manages every resource inside
 the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
@@ -90,6 +90,7 @@ deploy/
 │   ├── versions.tf, providers.tf the `gcs` backend with no bucket, filled by -backend-config, and
 │   │                             `required_version` at the first OpenTofu release that accepts
 │   │                             `lifecycle` in a `removed` block
+│   ├── .terraform.lock.hcl       the checksums of the providers
 │   ├── variables.tf              the inputs below, with their validations
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
@@ -130,12 +131,14 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
 
 1. The owner logs in with `gcloud auth login`, and removes every role on the project from an
    identity that must not reach the state, such as a project-wide storage role of an agent account.
-2. `deploy/tofu/bootstrap.sh <project_id>` enables the APIs the configuration needs and creates the
+2. `deploy/tofu/bootstrap.sh <project_id> <region>` enables the APIs the configuration needs and creates the
    state bucket. The bucket has versioning on. A lifecycle rule deletes every version under
    `plans/` 7 days after it is created. The script changes nothing that exists.
-3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
+3. The owner exports every value that [`README.md`](../tofu/README.md), "Variables", lists as
+   `TF_VAR_*`, with `images` set to a
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
-   `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
+   `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
+   ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
    the identities, the registry, and the jobs.
 4. In development, the first merge to `main` pushes the images and applies their references. In
    production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
@@ -241,11 +244,17 @@ and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` nam
 Each store variable holds a location. The scheme picks the backend
 ([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
 `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`, with no prefix.
-`ARKAD_STORAGE_ROOT` takes a path only. A store client
-built from the shared GCS settings of the binaries takes its access token from the metadata server
-when `CLOUD_RUN_JOB` is set, and from the active `gcloud` login otherwise.
-`ARKAD_GCS_STORAGE_URL` points such a client at an emulator, such as `http://localhost:4443`. The
-Cloud Run jobs leave it unset, so they reach `https://storage.googleapis.com`.
+`ARKAD_STORAGE_ROOT` takes a path only.
+
+`sec/src/bin/shared/gcs_access.rs` defines two GCS settings. `transform` and `series` build each
+GCS store client and the lease client from them:
+
+- **Base URL.** `ARKAD_GCS_STORAGE_URL` holds the base URL of a GCS emulator, such as
+  `http://localhost:4443`. Unset, the base URL is `https://storage.googleapis.com`. The Cloud Run
+  jobs leave it unset.
+- **Access token.** A run with `ARKAD_GCS_STORAGE_URL` set sends a fixed placeholder token, because
+  an emulator checks no token. Otherwise the token comes from the metadata server when
+  `CLOUD_RUN_JOB` is set, and from the active `gcloud` login when it is not.
 
 ## Deploy Path
 
@@ -296,7 +305,8 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The production project.** It does not exist yet. Its ID enters the GitHub environment
-  `production` when the owner creates it.
+- **The GitHub environments.** They do not exist yet. Before its first deploy, each one takes the
+  values that [`README.md`](../tofu/README.md), "Variables", lists, such as
+  `project_id = arkad-prod` for `production`.
 - **The roles of `deployer`.** The first apply in development checks the list above. A missing role
   fails the apply and names the permission.

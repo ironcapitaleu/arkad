@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
@@ -28,10 +28,11 @@ variables, and the OpenTofu root that sets their values. A store variable is one
    optional. A trailing `/` is dropped.
 2. **The scheme of the location picks the backend.** `gs://` means the GCS backend. A value with no
    scheme is a path, and means the filesystem backend. No other variable picks a backend.
-3. **A value that is neither fails at startup.** These values fail: `gs://` with no bucket, a
-   bucket name with a character other than `a-z`, `0-9`, `.`, `_`, and `-`, a prefix with an empty
-   segment such as `a//b`, any other scheme such as `s3://`, and a near miss such as `GS://` or
-   `gs:/`. So a typo never turns a GCS store into a local directory.
+3. **A value that is not a path and not a valid `gs://` location fails at startup.** These values
+   fail: `gs://` with no bucket, a bucket name with a character other than `a-z`, `0-9`, `.`, `_`,
+   and `-`, a prefix with an empty segment such as `a//b`, any other scheme such as `s3://`, and a
+   near miss such as `GS://`, `gs:/`, or `gs//`. So none of these typos turns a GCS store into a
+   local directory.
 
 ## Amendment 1: A Write-Once Store Takes a Bucket With No Prefix
 
@@ -90,8 +91,9 @@ Compared on 2026-12-02.
   that the first writer wins.
 - The decision does not cover the access token or the base URL of the GCS client. Neither picks a
   backend.
-- A path that contains `://` or starts with `gs:` cannot name a local store.
-- `ARKAD_CONTROL_BUCKET` still names the bucket of the lease for the workflow `leased-job`.
+- A path that contains `://`, or starts with `gs:` or `gs/` in any letter case, cannot name a local
+  store.
+- `ARKAD_CONTROL_BUCKET` names the bucket of the lease for the workflow `leased-job`.
 
 ## Open Questions
 

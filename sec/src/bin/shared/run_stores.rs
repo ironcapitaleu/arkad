@@ -305,7 +305,10 @@ impl GcsClients {
             shared.clone()
         } else {
             let url = storage_url(self.storage_url_value.as_ref())?;
-            let token = Arc::new(RunToken::new(self.on_cloud_run)?);
+            let token = Arc::new(RunToken::new(
+                self.on_cloud_run,
+                self.storage_url_value.as_ref(),
+            )?);
             self.shared.insert((url, token)).clone()
         };
         Ok(GcsClient::new(bucket, url, token)?)
