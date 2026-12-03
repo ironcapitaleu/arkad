@@ -146,7 +146,7 @@ where
         }
     }
 
-    /// Takes keys from the walk and starts their reads, until the reads in flight reach the bound
+    /// Takes items from the walk and starts their reads, until the reads in flight reach the bound
     /// or the walk has no key ready.
     fn start_reads(&mut self, cx: &mut Context<'_>) {
         while self.in_flight.len() < METADATA_READS_IN_FLIGHT {

@@ -632,7 +632,8 @@ impl<'a> ListedPairs<'a> {
                     Some(object.size_in_bytes);
             }
         }
-        self.release_below(lowest_open_key(&text).to_owned().as_str());
+        let directory_length = self.listing_prefix.len() - self.repository_prefix.len();
+        self.release_below(lowest_open_key(&text, directory_length).to_owned().as_str());
     }
 
     /// Moves each found key that sorts before the bound into the ready queue.
@@ -747,9 +748,13 @@ impl Stream for PairKeys<'_> {
 /// text without [`METADATA_SUFFIX`]. That text sorts before `name` only if it is a proper prefix
 /// `P` of `name` with `P` + [`METADATA_SUFFIX`] after `name`. The shortest such prefix is the
 /// lowest.
-fn lowest_open_key(name: &str) -> &str {
+///
+/// Every listed name starts with the listing directory, whose key text is `directory_length` bytes
+/// long with its `/`. A metadata name holds no `/` after its key, so its key holds the whole
+/// directory and is longer than it. So only a prefix longer than the directory can be a key.
+fn lowest_open_key(name: &str, directory_length: usize) -> &str {
     name.char_indices()
-        .skip(1)
+        .skip_while(|&(index, _)| index <= directory_length)
         .find(|&(index, _)| METADATA_SUFFIX.as_bytes() > &name.as_bytes()[index..])
         .map_or(name, |(index, _)| &name[..index])
 }
@@ -768,6 +773,7 @@ fn failed(reason: &FailedFilesystemOperationReason, object_name: &str) -> Backen
 
 #[cfg(test)]
 mod tests {
+    use std::future::poll_fn;
     use std::sync::Arc;
 
     use pretty_assertions::assert_eq;
@@ -778,7 +784,7 @@ mod tests {
     use crate::tests::fixtures::fake_gcs_server::{FakeGcsServer, answer};
     use crate::tests::fixtures::fake_list_repository::collect;
     use crate::tests::fixtures::sample_document::{
-        SampleDocument, sample_document, sample_document_holding, sample_metadata,
+        SampleContext, SampleDocument, sample_document, sample_document_holding, sample_metadata,
     };
     use crate::traits::repository::ReadWriteRepository;
 
@@ -1305,7 +1311,7 @@ mod tests {
 
         let expected_result = "sec/a";
 
-        let result = lowest_open_key(name);
+        let result = lowest_open_key(name, 0);
 
         assert_eq!(result, expected_result);
     }
@@ -1316,7 +1322,86 @@ mod tests {
 
         let expected_result = "sec/b";
 
-        let result = lowest_open_key(name);
+        let result = lowest_open_key(name, 0);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_skip_the_prefixes_of_the_listing_directory_when_its_name_holds_a_dash() {
+        let name = "sec/daily-index/form.20261203.idx";
+
+        let expected_result = "sec/daily-index/form";
+
+        let result = lowest_open_key(name, "sec/daily-index/".len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_the_first_key_before_reading_the_next_page_when_the_directory_holds_a_dash()
+     {
+        let server = FakeGcsServer::start(vec![
+            page(
+                &[
+                    ("raw/sec/daily-index/a.idx", 2),
+                    ("raw/sec/daily-index/a.idx.meta.json", 9),
+                    ("raw/sec/daily-index/b.idx", 2),
+                ],
+                Some("page-2"),
+            ),
+            page(&[("raw/sec/daily-index/b.idx.meta.json", 9)], None),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = KeyPrefix::from(key("sec/daily-index"));
+        let mut keys = store.list_keys(filter);
+
+        let expected_result = 1;
+
+        let _first = poll_fn(|context| keys.as_mut().poll_next(context)).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_an_error_and_continue_when_a_listed_metadata_name_is_not_canonical() {
+        let server = FakeGcsServer::start(vec![page(
+            &[
+                ("raw/sec//a.json.meta.json", 9),
+                ("raw/sec/b.json", 2),
+                ("raw/sec/b.json.meta.json", 9),
+            ],
+            None,
+        )])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![
+            Err(ReadError::Backend(BackendError::failed_operation(
+                "GCS listed the metadata of 'sec//a.json', which names no key: the text is not canonical",
+            ))),
+            Ok(key("sec/b.json")),
+        ];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_the_key_error_when_a_listed_metadata_name_forms_no_key() {
+        let server = FakeGcsServer::start(vec![page(&[("raw/sec/a:b.meta.json", 9)], None)]).await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![Err(ReadError::Backend(BackendError::failed_operation(
+            "GCS listed the metadata of 'sec/a:b', which names no key: [ContainsNonPortableComponent] Document key 'sec/a:b' contains a component with '\\' or ':'",
+        )))];
+
+        let result = collect(store.list_keys(filter)).await;
 
         assert_eq!(result, expected_result);
     }
@@ -1519,9 +1604,9 @@ mod tests {
         let store = store_of(&server);
         let filter = KeyPrefix::root();
 
-        let expected_result = 0;
+        let expected_result: Vec<Result<ListedDocument<SampleContext>, ReadError>> = vec![];
 
-        let result = collect(store.list(filter)).await.len();
+        let result = collect(store.list(filter)).await;
 
         assert_eq!(result, expected_result);
     }
