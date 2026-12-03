@@ -167,7 +167,8 @@ struct Stores<'r> {
 
 impl Stores<'_> {
     /// Runs `transform-notes`, `transform-daily`, and `series`. Each job of run `run` has its own
-    /// execution, as in production. Returns one line per task of the transform jobs.
+    /// execution, and each series task has its own, as in production. Returns one line per task of
+    /// the transform jobs.
     async fn run(&self, run: u128) -> Vec<String> {
         let notes_store = raw_reader::<RawNotesArchive>(self.raw);
         let notes = NotesUnitWork {
@@ -205,7 +206,7 @@ impl Stores<'_> {
             )
             .await,
         );
-        self.series(execution(run, 3)).await;
+        self.series(run).await;
         tasks
     }
 
@@ -261,8 +262,9 @@ impl Stores<'_> {
         tasks
     }
 
-    /// Runs the plan step of the series job and each task of its plan. Then deletes the lease.
-    async fn series(&self, execution_id: Uuid) {
+    /// Runs the plan step of the series job of run `run` and each task of its plan. Then deletes the
+    /// lease.
+    async fn series(&self, run: u128) {
         let kind = job_kind("series");
         let written = plan_series(
             &self.control,
@@ -285,7 +287,7 @@ impl Stores<'_> {
                 data: self.datasets.clone(),
                 run: RunColumns {
                     transform_version: TRANSFORM_VERSION,
-                    execution_id,
+                    execution_id: series_execution(run, task_index),
                     loaded_at: LOADED_AT,
                 },
                 attempt: 0,
@@ -480,6 +482,12 @@ fn inputs_text(inputs: &[FactKey]) -> String {
 /// Returns the execution of job `job` in run `run`, for example `…0012` for job 2 of run 1.
 const fn execution(run: u128, job: u128) -> Uuid {
     Uuid::from_u128(run << 4 | job)
+}
+
+/// Returns the execution of series task `task_index` in run `run`, for example `…1317` for task 23
+/// of run 1.
+const fn series_execution(run: u128, task_index: u16) -> Uuid {
+    Uuid::from_u128((run << 4 | 3) << 8 | task_index as u128)
 }
 
 /// A hook that ignores each rejected filing.
@@ -711,7 +719,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
         "restated: false",
         "scope: None",
         "change: New",
-        "run: 1 00000000-0000-0000-0000-000000000013 1970-01-01T00:00:00Z",
+        "run: 1 00000000-0000-0000-0000-000000001317 1970-01-01T00:00:00Z",
     ];
 
     let row = first
