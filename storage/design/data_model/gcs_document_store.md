@@ -72,7 +72,8 @@ returns `None`. A document without its metadata object fails.
 GCS answers 404 for a missing bucket as for a missing object. So a read that finds no document
 asks GCS whether the bucket exists, unless an earlier read of the repository found the bucket. A
 missing bucket fails with `BackendError::UnreachableStorage`, as a missing root does in the
-filesystem backend. A run pays for one extra request at most.
+filesystem backend. A repository sends the check until a read finds the bucket. Reads that run in
+parallel before then can each send one.
 
 The check lists at most one object of the bucket. So it needs `storage.objects.list`, which the
 object roles `objectViewer`, `objectUser`, and `objectAdmin` hold. It needs no bucket permission. A
