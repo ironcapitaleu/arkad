@@ -4,6 +4,7 @@
 //! and the settings of their worker steps.
 
 use std::num::{NonZeroU32, NonZeroUsize};
+use std::time::Duration;
 
 use jiff::SignedDuration;
 
@@ -24,11 +25,12 @@ pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 
 /// The environment variable that names the units of the job: `all`, or unset.
 ///
-/// For `transform-daily`, `all` takes every filing of every stored daily index, and a run with `all`
-/// writes its units in the ingestion mode `backfill`. Unset takes the filed dates of the window of
-/// `daily_filings`, in the mode `incremental`. Both steps read the variable, so the workflow passes
-/// the same value to both. The Notes listing hands out every stored Notes file,
-/// so the value changes no plan of `transform-notes`.
+/// Only the plan step reads the variable. For `transform-daily`, `all` takes every filing of every
+/// stored daily index, and the plan holds the ingestion mode `backfill`. Unset takes the range of
+/// `ARKAD_FROM` and `ARKAD_TO`, or else the filed dates of the window of `daily_filings`, and the
+/// plan holds the mode `incremental`. `all` with a range fails the plan step. The worker step takes
+/// the mode from the plan. The Notes listing hands out every stored Notes file, so the value
+/// changes no plan of `transform-notes`.
 pub const UNITS_ENV_VAR: &str = "ARKAD_UNITS";
 
 /// The environment variable of Cloud Run that names the index of the task, from 0.
@@ -39,18 +41,6 @@ pub const TASK_COUNT_ENV_VAR: &str = "CLOUD_RUN_TASK_COUNT";
 
 /// The environment variable of Cloud Run that names the attempt of the task, from 0.
 pub const TASK_ATTEMPT_ENV_VAR: &str = "CLOUD_RUN_TASK_ATTEMPT";
-
-/// The environment variable that names the root directory of the datasets.
-pub const DATASET_ROOT_ENV_VAR: &str = "ARKAD_DATASET_ROOT";
-
-/// The root directory of the datasets when `ARKAD_DATASET_ROOT` is unset or empty.
-pub const DEFAULT_DATASET_ROOT: &str = "datasets";
-
-/// The environment variable that names the root directory of the plans and the leases.
-pub const CONTROL_ROOT_ENV_VAR: &str = "ARKAD_CONTROL_ROOT";
-
-/// The root directory of the plans and the leases when `ARKAD_CONTROL_ROOT` is unset or empty.
-pub const DEFAULT_CONTROL_ROOT: &str = "control";
 
 /// The number of tasks of the worker step of `transform-notes` that run at once.
 pub const NOTES_PARALLEL_TASKS: NonZeroUsize =
@@ -64,6 +54,10 @@ pub const DAILY_PARALLEL_TASKS: NonZeroUsize =
 
 /// The time after which Cloud Run stops an attempt of a task.
 pub const TASK_TIMEOUT: SignedDuration = SignedDuration::from_hours(1);
+
+/// The time after which a running unit logs `unit_slow`: the target time of the largest Notes
+/// file, a quarter of [`TASK_TIMEOUT`].
+pub const UNIT_SLOW_AFTER: Duration = Duration::from_mins(15);
 
 /// The number of attempts of each task: the first and one retry.
 pub const ATTEMPTS_PER_TASK: NonZeroU32 =

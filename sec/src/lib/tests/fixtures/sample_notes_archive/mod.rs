@@ -1,7 +1,7 @@
 //! # Sample Notes Archive
 //!
-//! Provides [`NotesZipBuilder`], which writes a small Notes ZIP in memory, and the members of a
-//! valid sample Notes file.
+//! Provides [`NotesZipBuilder`], which writes a small Notes ZIP in memory, the members of a valid
+//! sample Notes file, and [`split_sample_archive`], the sample of the tests of the splits.
 //!
 //! The builder writes each byte of the ZIP itself, so a test can damage one field, such as the
 //! CRC-32 or the compression method, and keep the rest of the archive valid. The sample members
@@ -9,9 +9,12 @@
 
 use std::io::Write;
 
+use bytes::Bytes;
 use flate2::Compression;
 use flate2::Crc;
 use flate2::write::DeflateEncoder;
+
+use crate::shared::notes_archive::NotesArchive;
 
 /// The compression method of a member, as the ZIP index records it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -353,4 +356,51 @@ pub fn sample_members() -> Vec<SampleMember> {
         sample_metadata(&SAMPLE_HEADERS).as_bytes(),
     ));
     members
+}
+
+/// The `adsh` of the 10-K of the split sample.
+pub const ANNUAL_ADSH: &str = "0000320193-24-000001";
+
+/// The `adsh` of the 8-K of the split sample, a form the reader does not select.
+pub const CURRENT_ADSH: &str = "0000320193-24-000002";
+
+/// The `adsh` of the 10-Q of the split sample.
+pub const QUARTERLY_ADSH: &str = "0000320193-24-000003";
+
+/// An `adsh` that no `sub` row of the split sample holds.
+pub const ORPHAN_ADSH: &str = "0000320193-24-000009";
+
+/// Builds a table whose rows give only `adsh` and `tag`.
+#[must_use]
+pub fn adsh_tag_tsv(header: &str, rows: &[(&str, &str)]) -> String {
+    let rows: Vec<[(&str, &str); 2]> = rows
+        .iter()
+        .map(|&(adsh, tag)| [("adsh", adsh), ("tag", tag)])
+        .collect();
+    let rows: Vec<&[(&str, &str)]> = rows.iter().map(<[_; 2]>::as_slice).collect();
+    sample_tsv(header, &rows)
+}
+
+/// Opens the split sample: a `sub.tsv` with the 10-K [`ANNUAL_ADSH`], the 8-K [`CURRENT_ADSH`],
+/// and the 10-Q [`QUARTERLY_ADSH`], and the given `num.tsv` and `txt.tsv`.
+///
+/// # Panics
+///
+/// Panics if the tables fail a container check.
+#[must_use]
+pub fn split_sample_archive(num_tsv: String, txt_tsv: String) -> NotesArchive {
+    let mut builder = NotesZipBuilder::sample();
+    builder.member_mut("sub.tsv").content = sample_tsv(
+        SUB_HEADER,
+        &[
+            &[("adsh", ANNUAL_ADSH), ("form", "10-K")],
+            &[("adsh", CURRENT_ADSH), ("form", "8-K")],
+            &[("adsh", QUARTERLY_ADSH), ("form", "10-Q")],
+        ],
+    )
+    .into_bytes();
+    builder.member_mut("num.tsv").content = num_tsv.into_bytes();
+    builder.member_mut("txt.tsv").content = txt_tsv.into_bytes();
+    NotesArchive::open(&Bytes::from(builder.build()))
+        .expect("Given the sample members, the container checks should always pass")
 }

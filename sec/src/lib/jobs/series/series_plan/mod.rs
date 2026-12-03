@@ -21,8 +21,12 @@ use crate::shared::plan_id::PlanId;
 
 /// The plan of one series run.
 ///
-/// The JSON form has one key per field, with the field name. A decode fails with
-/// [`InvalidSeriesPlan`] if `unit_keys` does not hold `run_tasks` keys.
+/// The JSON form has one key per field, with the field name, in the order of the fields. A decode
+/// fails with [`InvalidSeriesPlan`] if `unit_keys` does not hold `run_tasks` keys.
+///
+/// The workflow that starts the worker step reads `run_tasks` from the first KiB of the JSON, so
+/// `run_tasks` stays after the three short fields `plan_id`, `computed_at`, and `mode`, and before
+/// `unit_keys`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SeriesPlanFields")]
 pub struct SeriesPlan {
@@ -39,7 +43,8 @@ pub struct SeriesPlan {
     pub unit_keys: Vec<String>,
     /// The version of the binary that wrote the plan.
     pub transform_version: u32,
-    /// The current `candidates` and `filings` units, and the units of the current series rows.
+    /// The current `candidates`, `filings`, and `findings` units, and the units of the current
+    /// series rows.
     pub inputs: Vec<InputUnit>,
     /// The entities that the run computes.
     pub entities: Vec<PlannedEntity>,

@@ -43,10 +43,13 @@ use crate::implementations::repository::filesystem::{
     FailedFilesystemOperation, FailedFilesystemOperationReason, FilesystemOperation, check_root,
 };
 use crate::shared::{JobKind, Lease, LeaseGeneration};
-use crate::traits::repository::LeaseRepository;
+use crate::traits::repository::{LeaseDeletion, LeaseRepository};
 
 /// The directory under the root that holds one directory of leases per job kind.
 pub const LEASES_DIRECTORY: &str = "leases";
+
+/// The suffix of the marker file that marks a generation as deleted: `<n>.deleted`.
+const DELETED_MARKER_SUFFIX: &str = ".deleted";
 
 /// The number that makes the name of each temporary file of this process unique.
 static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -61,6 +64,10 @@ static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// the file to its generation. The link fails if the generation exists, so of two acquires at the
 /// same time only one writes the generation. The other reads the new lease again. A reader sees a
 /// whole lease or none.
+///
+/// A delete writes the marker `leases/<kind>/<n>.deleted` next to the lease of generation `n`. If
+/// the highest generation has a marker, the job kind has no lease, and the next acquire writes
+/// generation `n + 1`. So a generation never repeats.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FilesystemLeaseRepository {
     root: PathBuf,
@@ -84,16 +91,24 @@ impl FilesystemLeaseRepository {
         self.root.join(LEASES_DIRECTORY).join(kind.as_str())
     }
 
-    /// Reads the lease with the highest generation of a job kind.
-    async fn read_current(
+    /// Reads the highest generation of a job kind, with its lease, or with `None` if a delete
+    /// marked it.
+    async fn read_latest(
         &self,
         kind: &JobKind,
-    ) -> Result<Option<(Lease, LeaseGeneration)>, FailedFilesystemOperation> {
+    ) -> Result<Option<(LeaseGeneration, Option<Lease>)>, FailedFilesystemOperation> {
         check_root(&self.root).await?;
         let directory = self.kind_directory(kind);
         let Some(generation) = latest_generation(&directory).await? else {
             return Ok(None);
         };
+        let marker = deleted_marker(&directory, generation);
+        let deleted = fs::try_exists(&marker).await.map_err(|error| {
+            FailedFilesystemOperation::from_io(FilesystemOperation::Inspect, &marker, &error)
+        })?;
+        if deleted {
+            return Ok(Some((generation, None)));
+        }
         let path = directory.join(generation.to_string());
         let bytes = fs::read(&path).await.map_err(|error| {
             FailedFilesystemOperation::from_io(FilesystemOperation::Read, &path, &error)
@@ -107,7 +122,34 @@ impl FilesystemLeaseRepository {
                 &path,
             )
         })?;
-        Ok(Some((lease, generation)))
+        Ok(Some((generation, Some(lease))))
+    }
+
+    /// Writes the marker that marks the generation of the job kind as deleted. A marker that
+    /// exists counts as written.
+    async fn write_deleted_marker(
+        &self,
+        kind: &JobKind,
+        generation: LeaseGeneration,
+    ) -> Result<(), FailedFilesystemOperation> {
+        let marker = deleted_marker(&self.kind_directory(kind), generation);
+        let path = marker.as_path();
+        let io_error = |operation| {
+            move |error: io::Error| FailedFilesystemOperation::from_io(operation, path, &error)
+        };
+        let file = match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&marker)
+            .await
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(()),
+            Err(error) => return Err(io_error(FilesystemOperation::CreateFile)(error)),
+        };
+        file.sync_all()
+            .await
+            .map_err(io_error(FilesystemOperation::Sync))
     }
 
     /// Writes the lease as the generation of the job kind.
@@ -163,7 +205,8 @@ impl LeaseRepository for FilesystemLeaseRepository {
     /// - [`LeaseError::LeaseHeld`] if the lease of the job kind has not expired.
     /// - [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does not
     ///   exist or is not a directory, the current lease file holds no valid lease, or the
-    ///   filesystem cannot read, create, write, sync, or link a file.
+    ///   filesystem cannot check for the deleted marker, or read, create, write, sync, or link a
+    ///   file.
     /// - [`LeaseError::Backend`] that holds a [`BackendError::FailedOperation`] with a reason if
     ///   the current generation is `u64::MAX`.
     async fn acquire(
@@ -177,14 +220,14 @@ impl LeaseRepository for FilesystemLeaseRepository {
             expires_at,
         };
         loop {
-            let generation = match self.read_current(kind).await.map_err(backend_error)? {
-                Some((held, _)) if held.expires_at > Timestamp::now() => {
+            let generation = match self.read_latest(kind).await.map_err(backend_error)? {
+                Some((_, Some(held))) if held.expires_at > Timestamp::now() => {
                     return Err(LeaseError::LeaseHeld {
                         kind: kind.clone(),
                         lease: held,
                     });
                 }
-                Some((_, LeaseGeneration(previous))) => {
+                Some((LeaseGeneration(previous), _)) => {
                     LeaseGeneration(previous.checked_add(1).ok_or_else(|| {
                         LeaseError::Backend(BackendError::failed_operation(format!(
                             "Lease generation {previous} of job kind '{kind}' has no next generation"
@@ -205,25 +248,63 @@ impl LeaseRepository for FilesystemLeaseRepository {
         }
     }
 
-    /// Returns the lease with the highest generation of the job kind.
+    /// Returns the lease with the highest generation of the job kind, or `None` if a delete marked
+    /// that generation.
     ///
     /// # Errors
     ///
     /// Returns [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does
     /// not exist or is not a directory, the lease file holds no valid lease, or the filesystem
-    /// cannot list the directory or read the file.
+    /// cannot list the directory, check for the deleted marker, or read the file.
     async fn current(
         &self,
         kind: &JobKind,
     ) -> Result<Option<(Lease, LeaseGeneration)>, LeaseError> {
-        self.read_current(kind).await.map_err(backend_error)
+        let latest = self.read_latest(kind).await.map_err(backend_error)?;
+        Ok(latest.and_then(|(generation, lease)| lease.map(|lease| (lease, generation))))
     }
+}
+
+#[async_trait]
+impl LeaseDeletion for FilesystemLeaseRepository {
+    /// Deletes the lease of the job kind, as the contract of [`LeaseDeletion::delete`] says. Writes
+    /// the marker `leases/<kind>/<n>.deleted` and keeps the lease file.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`LeaseError::StaleLeaseGeneration`] if a lease of another generation holds the job kind.
+    /// - [`LeaseError::Backend`] that holds a [`FailedFilesystemOperation`] if the root does not
+    ///   exist or is not a directory, the lease file holds no valid lease, or the filesystem
+    ///   cannot list the directory, check for the deleted marker, read a file, or create or sync
+    ///   the marker.
+    async fn delete(&self, kind: &JobKind, generation: LeaseGeneration) -> Result<(), LeaseError> {
+        match self.read_latest(kind).await.map_err(backend_error)? {
+            None | Some((_, None)) => Ok(()),
+            Some((latest, Some(_))) if latest != generation => {
+                Err(LeaseError::StaleLeaseGeneration {
+                    kind: kind.clone(),
+                    generation,
+                })
+            }
+            Some(_) => self
+                .write_deleted_marker(kind, generation)
+                .await
+                .map_err(backend_error),
+        }
+    }
+}
+
+/// Returns the path of the marker that marks the generation as deleted.
+fn deleted_marker(directory: &Path, generation: LeaseGeneration) -> PathBuf {
+    directory.join(format!("{generation}{DELETED_MARKER_SUFFIX}"))
 }
 
 /// Returns the highest generation among the file names of the directory, or `None` if the
 /// directory does not exist or holds no generation.
 ///
-/// A generation is a name of ASCII digits only, so the walk skips a hidden temporary file.
+/// A generation is a name of ASCII digits only, so the walk skips a hidden temporary file and a
+/// deleted marker.
 async fn latest_generation(
     directory: &Path,
 ) -> Result<Option<LeaseGeneration>, FailedFilesystemOperation> {
@@ -433,6 +514,160 @@ mod tests {
         );
         let result = usize::from(matches!(first, Err(LeaseError::LeaseHeld { .. })))
             + usize::from(matches!(second, Err(LeaseError::LeaseHeld { .. })));
+
+        assert_eq!(result, expected_result);
+    }
+
+    const fn implements_lease_deletion<T: LeaseDeletion>() {}
+    #[test]
+    const fn should_implement_lease_deletion_for_filesystem_lease_repository() {
+        implements_lease_deletion::<FilesystemLeaseRepository>();
+    }
+
+    async fn deleted(repository: &FilesystemLeaseRepository, generation: LeaseGeneration) {
+        repository
+            .delete(&transform_notes(), generation)
+            .await
+            .expect("Given the generation of the current lease, the delete should always succeed");
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_lease_was_deleted() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        deleted(&repository, LeaseGeneration(1)).await;
+        let kind = transform_notes();
+
+        let expected_result = Ok(None);
+
+        let result = repository.current(&kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_next_generation_when_the_lease_was_deleted() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        deleted(&repository, LeaseGeneration(1)).await;
+        let kind = transform_notes();
+        let plan_id = "plan-b";
+        let expires_at = in_hours(16);
+
+        let expected_result = Ok(LeaseGeneration(2));
+
+        let result = repository.acquire(&kind, plan_id, expires_at).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_lease_generation_when_another_generation_holds_the_lease() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(-1)).await;
+        acquired(&repository, "plan-b", in_hours(16)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(1);
+
+        let expected_result = Err(LeaseError::StaleLeaseGeneration {
+            kind: transform_notes(),
+            generation: LeaseGeneration(1),
+        });
+
+        let result = repository.delete(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_stale_lease_generation_when_the_generation_is_after_the_latest() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(2);
+
+        let expected_result = Err(LeaseError::StaleLeaseGeneration {
+            kind: transform_notes(),
+            generation: LeaseGeneration(2),
+        });
+
+        let result = repository.delete(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_the_deleted_marker_exists() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(1);
+        repository
+            .write_deleted_marker(&kind, generation)
+            .await
+            .expect("Given the directory of a taken lease, the first marker write should succeed");
+
+        let expected_result = Ok(());
+
+        let result = repository.write_deleted_marker(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_lease_when_the_delete_names_another_generation() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        let expires_at = in_hours(16);
+        acquired(&repository, "plan-a", in_hours(-1)).await;
+        acquired(&repository, "plan-b", expires_at).await;
+        let kind = transform_notes();
+        let _ = repository.delete(&kind, LeaseGeneration(1)).await;
+
+        let expected_result = Ok(Some((
+            Lease {
+                plan_id: "plan-b".to_owned(),
+                expires_at,
+            },
+            LeaseGeneration(2),
+        )));
+
+        let result = repository.current(&kind).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_the_job_kind_has_no_lease_to_delete() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        let kind = transform_notes();
+        let generation = LeaseGeneration(1);
+
+        let expected_result = Ok(());
+
+        let result = repository.delete(&kind, generation).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_succeed_when_the_lease_was_deleted_before() {
+        let root = temporary_root();
+        let repository = FilesystemLeaseRepository::new(root.path());
+        acquired(&repository, "plan-a", in_hours(16)).await;
+        deleted(&repository, LeaseGeneration(1)).await;
+        let kind = transform_notes();
+        let generation = LeaseGeneration(1);
+
+        let expected_result = Ok(());
+
+        let result = repository.delete(&kind, generation).await;
 
         assert_eq!(result, expected_result);
     }

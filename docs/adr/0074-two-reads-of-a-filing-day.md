@@ -1,4 +1,4 @@
-# ADR 0072: A Filing Day Unit Reads Its Day Twice
+# ADR 0074: A Filing Day Unit Reads Its Day Twice
 
 | Field | Value |
 | ----- | ----- |

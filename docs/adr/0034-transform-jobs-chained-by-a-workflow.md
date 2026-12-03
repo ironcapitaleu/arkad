@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)) |
+| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). Amendment 1 accepted by the owner on 2026-12-01 ([STA-666 comment `2e357f67`](https://linear.app/state-machine/issue/STA-666#comment-2e357f67), accessed 2026-12-01) |
 | Date | 2026-11-16 |
 | Deciders | The project owner |
 | Ticket | [STA-463](https://linear.app/state-machine/issue/STA-463/design-silver-writer-and-transform-job-plan) |
@@ -63,6 +63,38 @@ Terms in this ADR:
 6. **Load starts only after the checks step succeeded.**
 7. **A busy lease stops the workflow** at the plan step, before any write. The references stay with
    their source for the next run.
+
+## Amendment 1: A Busy Lease Stops Only Its Job Kind
+
+Date: 2026-12-01.
+
+**Reason.** Decision 5 runs the series step after a failed transform step. Decision 7 stops the
+workflow at a busy lease. A transform plan step that meets the lease of another transform run is
+both: a failed transform step, and a busy lease. The two decisions do not say which one holds.
+
+**Decision.** A busy lease stops the run of its own job kind at the plan step: that plan step
+writes nothing, and the references stay with their source. The workflow then goes on as after any
+failed step of that job kind. So a busy transform lease does not stop the series step, and the
+workflow ends as failed.
+
+**Options considered.**
+
+| Option | Series step after a busy transform lease | New step in the workflow |
+| ------ | ---------------------------------------- | ------------------------ |
+| **A (chosen): the busy lease stops its own job kind** | Runs | None |
+| B: the busy lease stops the whole workflow | Does not run | A read of the lease before each plan step |
+
+- A treats a busy lease as one more failed transform step, so Decision 5 holds without an
+  exception.
+- B needs a read of the lease before the plan step. Between that read and the plan step, another
+  run can take or free the lease.
+- The series step takes its own lease, so A starts no second writer of a series unit.
+
+**Consequences.**
+
+- The series step of a run reads only the units with a `unit_manifests` row. The units of the
+  transform run that held the lease reach a later series run.
+- A busy lease of the series step fails the series step. No step follows it today.
 
 ## Options Considered
 

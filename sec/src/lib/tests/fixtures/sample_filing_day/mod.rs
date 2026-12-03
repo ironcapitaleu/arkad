@@ -1,7 +1,7 @@
 //! # Sample Filing Day
 //!
-//! Provides [`store_day`], which stores one filed date in filesystem raw stores under a temp root,
-//! and [`day_stores`], the readers of those stores.
+//! Provides [`store_day`] and [`store_day_of`], which store one filed date in filesystem raw stores
+//! under a temp root, and [`day_stores`], the readers of those stores.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -67,8 +67,18 @@ pub fn filing(number: usize) -> FilingRef {
 ///
 /// Panics if a write under `root` fails.
 pub async fn store_day(root: &Path, count: usize, instance: &[u8]) {
+    store_day_of(root, &vec![instance; count]).await;
+}
+
+/// Stores the day [`DAY`] under `root`, as [`store_day`] does, with one 10-Q filing per item of
+/// `instances`, and the item as its instance.
+///
+/// # Panics
+///
+/// Panics if a write under `root` fails.
+pub async fn store_day_of(root: &Path, instances: &[&[u8]]) {
     let mut index = String::from("Form Type   Company Name\n---\n");
-    for number in 0..count {
+    for (number, instance) in instances.iter().enumerate() {
         writeln!(
             index,
             "10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-0683{number:02}.txt"
