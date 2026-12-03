@@ -4,26 +4,34 @@ mod task_events;
 
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module.
+#[path = "../shared/gcs_access.rs"]
+mod gcs_access;
 #[path = "../shared/json_log.rs"]
 mod json_log;
-#[path = "../shared/lease_store.rs"]
-mod lease_store;
 #[path = "../shared/new_york_clock.rs"]
 mod new_york_clock;
 // This binary uses only `run_range`, so `run_dates` would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/run_dates.rs"]
 mod run_dates;
-// This binary uses only `root_or_default` and the variable of the raw store, so the raw writers
+#[path = "../shared/run_stores.rs"]
+mod run_stores;
+// This binary uses only `invalid` and `SettingError`, so the other helpers would fire
+// `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/setting.rs"]
+mod setting;
+// This binary uses only the variable and the default root of the raw store, so the raw writers
 // would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
 mod storage_root;
+#[path = "../shared/store_location.rs"]
+mod store_location;
 
 use std::env;
 use std::error::Error;
 use std::fmt::Display;
-use std::fs;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -46,30 +54,27 @@ use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
 use storage::JobKind;
 use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode, Read};
-use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
 use uuid::Uuid;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::registry::Registry;
 use xbrl::us_gaap::UsGaap;
 
 use constants::{
-    CONTROL_ROOT_ENV_VAR, DATASET_ROOT_ENV_VAR, DEFAULT_CONTROL_ROOT, DEFAULT_DATASET_ROOT,
     JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
     TASK_INDEX_ENV_VAR, TASK_TIMEOUT, UNIT_SLOW_AFTER, UNITS_ENV_VAR,
 };
 use json_log::init_logger;
-use lease_store::{CLOUD_RUN_JOB_ENV_VAR, CONTROL_BUCKET_ENV_VAR, LeaseStore, bucket_of};
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR};
+use run_stores::{RunStores, StoreVariables, raw_store_root};
 use settings::{JobStep, PlanUnits, SettingError, TransformJob, Variables, WorkTask, plan_units};
-use storage_root::{DEFAULT_STORAGE_ROOT, STORAGE_ROOT_ENV_VAR, root_or_default};
+use storage_root::STORAGE_ROOT_ENV_VAR;
 use task_events::{TimedWork, UnitTime, summary_context, unit_context};
 
-/// The roots of the three stores of a run.
-struct Roots {
+/// The stores of a run: the root of the raw store, and the stores that [`RunStores`] builds.
+struct Stores {
     raw: PathBuf,
-    datasets: PathBuf,
-    control: PathBuf,
+    run: RunStores,
 }
 
 /// The job and the step of a run, as the variables name them.
@@ -89,10 +94,9 @@ enum Step {
 /// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///
-/// `ARKAD_STORAGE_ROOT` names the raw store, `ARKAD_DATASET_ROOT` the datasets, and
-/// `ARKAD_CONTROL_ROOT` the plans. `ARKAD_CONTROL_BUCKET` names the bucket of the leases. If it is
-/// unset or empty, a local run keeps the leases as files under `ARKAD_CONTROL_ROOT`, and a run on
-/// Cloud Run fails at startup.
+/// `ARKAD_STORAGE_ROOT` names the raw store, a path. `ARKAD_DATASET_ROOT` names the datasets, and
+/// `ARKAD_CONTROL_ROOT` the plans, the done objects, and the leases. Each of the two names a path or
+/// `gs://bucket`, and a run on Cloud Run fails at startup without `gs://`.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -107,35 +111,19 @@ async fn main() -> ExitCode {
         task_count: env::var(TASK_COUNT_ENV_VAR).ok(),
         task_attempt: env::var(TASK_ATTEMPT_ENV_VAR).ok(),
     };
-    let roots = Roots {
-        raw: root_or_default(env::var_os(STORAGE_ROOT_ENV_VAR), DEFAULT_STORAGE_ROOT),
-        datasets: root_or_default(env::var_os(DATASET_ROOT_ENV_VAR), DEFAULT_DATASET_ROOT),
-        control: root_or_default(env::var_os(CONTROL_ROOT_ENV_VAR), DEFAULT_CONTROL_ROOT),
-    };
     let now = Timestamp::now();
     let run = match run_of(&variables, now) {
         Ok(run) => run,
         Err(error) => return startup_failed(&error, &json!({})),
     };
-    for root in [&roots.datasets, &roots.control] {
-        if let Err(error) = fs::create_dir_all(root) {
-            let message = format!(
-                "[FailedRootCreation] Failed to create the root directory, Reason: '{error}'"
-            );
-            return startup_failed(&message, &json!({ "root": root.display().to_string() }));
-        }
-    }
-    let bucket = bucket_of(env::var(CONTROL_BUCKET_ENV_VAR).ok());
-    let on_cloud_run = env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some();
-    let bucket_context = json!({ "bucket": bucket });
-    let leases = match LeaseStore::new(bucket, on_cloud_run, &roots.control) {
-        Ok(leases) => leases,
-        Err(error) => return startup_failed(&error, &bucket_context),
+    let stores = match stores_of(&StoreVariables::from_env()) {
+        Ok(stores) => stores,
+        Err(error) => return startup_failed(&error, &json!({})),
     };
     match run.step {
-        Step::Plan(units) => plan(&roots, &leases, run.job, units, now).await,
+        Step::Plan(units) => plan(&stores, run.job, units, now).await,
         // Each task names its own execution, so a task never writes into the folder of another.
-        Step::Work(task) => work(&roots, &leases, run.job, &task, Uuid::new_v4()).await,
+        Step::Work(task) => work(&stores, run.job, &task, Uuid::new_v4()).await,
     }
 }
 
@@ -152,6 +140,18 @@ fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
         JobStep::Work(task) => Step::Work(task),
     };
     Ok(Run { job, step })
+}
+
+/// Builds the stores of a run from `ARKAD_STORAGE_ROOT` and `variables`.
+///
+/// # Errors
+///
+/// Returns the error of [`raw_store_root`] or [`RunStores::new`].
+fn stores_of(variables: &StoreVariables) -> Result<Stores, run_stores::RunStoresError> {
+    Ok(Stores {
+        raw: raw_store_root(env::var_os(STORAGE_ROOT_ENV_VAR))?,
+        run: RunStores::new(variables)?,
+    })
 }
 
 /// Returns the job kind of `job`.
@@ -210,16 +210,9 @@ const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRang
 
 /// Runs the plan step. A run without units ends with success. A plan whose acknowledgement failed
 /// also ends with success, so the worker step runs it.
-async fn plan(
-    roots: &Roots,
-    leases: &LeaseStore,
-    job: TransformJob,
-    units: PlanUnits,
-    now: Timestamp,
-) -> ExitCode {
+async fn plan(stores: &Stores, job: TransformJob, units: PlanUnits, now: Timestamp) -> ExitCode {
     let kind = job_kind(job);
-    let source = RawStoreListing::new(&roots.raw, listing_of(job, units, now));
-    let store = WriteOnceFilesystemRepository::new(&roots.control);
+    let source = RawStoreListing::new(&stores.raw, listing_of(job, units, now));
     let ingestion_mode = plan_ingestion_mode(job, units);
     let filed_date_range = plan_range(job, units);
     let context = json!({
@@ -231,8 +224,8 @@ async fn plan(
     let terms = job.lease_terms();
     match plan_transform(
         &source,
-        leases,
-        &store,
+        &stores.run.leases,
+        &stores.run.control,
         &kind,
         terms,
         ingestion_mode,
@@ -283,14 +276,8 @@ async fn plan(
 /// `transform-daily` takes the ingestion mode of the plan, and the task logs the mode and the range
 /// of the plan. If the task cannot read the mode, it fails before its unit starts. The task logs one `filing_rejected` event per rejected filing,
 /// and counts them.
-async fn work(
-    roots: &Roots,
-    leases: &LeaseStore,
-    job: TransformJob,
-    task: &WorkTask,
-    execution_id: Uuid,
-) -> ExitCode {
-    let datasets = WriteOnceFilesystemRepository::new(&roots.datasets);
+async fn work(stores: &Stores, job: TransformJob, task: &WorkTask, execution_id: Uuid) -> ExitCode {
+    let datasets = &stores.run.datasets;
     let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
     let registry = Registry::new(vec![plugin])
         .expect("Given one plug-in, the families of the registry are always distinct");
@@ -326,21 +313,20 @@ async fn work(
     });
     match job {
         TransformJob::Notes => {
-            let raw_store = raw_reader(&roots.raw);
+            let raw_store = raw_reader(&stores.raw);
             let work = NotesUnitWork {
                 raw_store: &raw_store,
-                datasets: &datasets,
+                datasets,
                 context,
                 task_index: task.task_index,
                 attempt,
                 workers,
                 on_rejected,
             };
-            run_work(roots, leases, &spec, task_context, &work, &rejected_filings).await
+            run_work(stores, &spec, task_context, &work, &rejected_filings).await
         }
         TransformJob::Daily => {
-            let control = WriteOnceFilesystemRepository::new(&roots.control);
-            let run = match read_plan_run(leases, &control, &spec).await {
+            let run = match read_plan_run(&stores.run.leases, &stores.run.control, &spec).await {
                 Ok(run) => run,
                 Err(error) => {
                     let result: Result<TaskOutcome, TaskError<FilingDayUnitError>> = Err(error);
@@ -354,11 +340,11 @@ async fn work(
             let task_context = merge(task_context, fields);
             let work = FilingDayUnitWork {
                 stores: FilingDayStores {
-                    daily_indexes: raw_reader(&roots.raw),
-                    instances: raw_reader(&roots.raw),
-                    submissions: raw_reader(&roots.raw),
+                    daily_indexes: raw_reader(&stores.raw),
+                    instances: raw_reader(&stores.raw),
+                    submissions: raw_reader(&stores.raw),
                 },
-                datasets: &datasets,
+                datasets,
                 context,
                 ingestion_mode: run.ingestion_mode,
                 task_index: task.task_index,
@@ -366,7 +352,7 @@ async fn work(
                 workers,
                 on_rejected,
             };
-            run_work(roots, leases, &spec, task_context, &work, &rejected_filings).await
+            run_work(stores, &spec, task_context, &work, &rejected_filings).await
         }
     }
 }
@@ -386,8 +372,7 @@ fn task_spec(job: TransformJob, task: &WorkTask) -> TaskSpec {
 /// A unit that runs past [`UNIT_SLOW_AFTER`] logs `unit_slow` while it runs. `context` holds the
 /// task, and each event of the task holds it.
 async fn run_work<W>(
-    roots: &Roots,
-    leases: &LeaseStore,
+    stores: &Stores,
     spec: &TaskSpec,
     context: Value,
     work: &W,
@@ -397,7 +382,6 @@ where
     W: UnitWork,
     W::Error: UnitFailure,
 {
-    let control = WriteOnceFilesystemRepository::new(&roots.control);
     let log_slow = |unit_key: &str| {
         let mut slow_context = context.clone();
         slow_context["unit_key"] = json!(unit_key);
@@ -414,7 +398,7 @@ where
         on_slow: &log_slow,
         time: Mutex::new(None),
     };
-    let result = run_task(leases, &control, &timed, spec).await;
+    let result = run_task(&stores.run.leases, &stores.run.control, &timed, spec).await;
     let time = timed
         .time
         .into_inner()
@@ -522,6 +506,7 @@ mod tests {
     use sec::jobs::plan::{PlanId, write_plan};
     use sec::jobs::transform::{PlanRun, PlannedUnit, TransformPlan};
     use storage::implementations::repository::lease::FilesystemLeaseRepository;
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use storage::{LeaseGeneration, LeaseRepository};
     use tempfile::TempDir;
 
