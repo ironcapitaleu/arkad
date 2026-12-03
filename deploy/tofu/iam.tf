@@ -67,6 +67,7 @@ resource "google_project_iam_member" "deployer_state_writer" {
 # The admin role of each kind of resource that the configuration manages.
 resource "google_project_iam_member" "deployer" {
   for_each = toset([
+    "roles/artifactregistry.admin",
     "roles/iam.serviceAccountAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
