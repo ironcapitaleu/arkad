@@ -170,7 +170,7 @@ Two binaries run the facade:
 | Binary | Facade calls | Run |
 | ------ | ------------ | --- |
 | `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday | By hand, once. Rerun by hand. |
-| `daily_filings` | `incremental().daily_filings()` over the last days | Cloud Scheduler, once a day |
+| `daily_filings` | `incremental().daily_filings()` over the last days | Cloud Scheduler, through the workflow `daily-run`, once a day ([ADR 0099](../../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
 
 So one run of `backfill` extracts everything up to yesterday, and it sets the cut-over date
 itself. `daily_filings` then keeps the store current. The binary `backfill` replaced
@@ -2183,7 +2183,7 @@ The image `taxonomy-elements` belongs to no ingestion path. It writes silver, an
 | Path | Binary | Trigger | Size (estimate) |
 | ---- | ------ | ------- | --------------- |
 | Backfill | `backfill` | By hand, once. Rerun by hand. | 6 to 8 GiB memory, task timeout of 1 hour. With the catch-up of `backfill`, 12 hours |
-| New filing | `daily_filings` | Cloud Scheduler, once a day at 07:13 UTC | 1 GiB memory, task timeout of 30 minutes |
+| New filing | `daily_filings` | Cloud Scheduler, through the workflow `daily-run`, once a day at 07:13 UTC ([ADR 0099](../../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) | 1 GiB memory, task timeout of 30 minutes |
 
 - The catch-up of `backfill` reads 30 to 60 days, from the cut-over date to yesterday. At the
   rate limit, 40 business days take about 26 minutes (see [Dates](#dates)). [Window](#window)
