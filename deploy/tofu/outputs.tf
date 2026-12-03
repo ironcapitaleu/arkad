@@ -27,3 +27,8 @@ output "transform_runtime_email" {
   description = "The email of `transform-runtime`, the account of the jobs `transform-*` and `series-*`."
   value       = google_service_account.transform_runtime.email
 }
+
+output "image_repository" {
+  description = "The path of the image repository, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`, for the GitHub environment."
+  value       = "${google_artifact_registry_repository.images.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
+}

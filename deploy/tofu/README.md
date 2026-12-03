@@ -16,8 +16,9 @@ and the state.
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
+| `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
-| `outputs.tf` | The provider and the emails of `planner` and `deployer` for the GitHub environment, and the names of the data buckets and the runtime accounts |
+| `outputs.tf` | The values for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
@@ -124,8 +125,9 @@ Run the commands in `deploy/tofu/`.
    tofu apply tfplan
    ```
 
-5. Read the values for the GitHub environment: the provider of Workload Identity Federation and
-   the emails of `planner` and `deployer`. "GitHub Environments" lists them.
+5. Read the values for the GitHub environment: the provider of Workload Identity Federation, the
+   emails of `planner` and `deployer`, and the path of the image repository. "GitHub
+   Environments" lists them.
 
    ```bash
    tofu output
@@ -151,6 +153,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
 | `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
+| `IMAGE_REPOSITORY` | `image_repository` of `tofu output` |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
 `v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
