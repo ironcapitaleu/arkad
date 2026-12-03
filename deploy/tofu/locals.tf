@@ -137,7 +137,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "plan" })
     }
     transform-notes-work = {
-      image      = "transform", runtime = "transform", cpu = "1", memory = "2Gi", parallelism = 10, timeout = "3600s", attempts = 2
+      image      = "transform", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "3600s", attempts = 2
       mounts_raw = true
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "work" })
     }

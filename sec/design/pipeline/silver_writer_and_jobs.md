@@ -885,7 +885,7 @@ holds the measurement.
 
 | Job | Task timeout | Memory | Parallel tasks |
 | --- | ------------ | ------ | -------------- |
-| `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
+| `transform`, Notes | 1 hour | 8 GiB and 2 CPU ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)). Measured peak 714 MB on `2024q1` with 1 worker and the bucket split. Tasks of 2 GiB ran out of memory on the full history | 4 |
 | `transform`, days | 1 hour | 1 GiB | 4 |
 | `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 8 ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)) |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
