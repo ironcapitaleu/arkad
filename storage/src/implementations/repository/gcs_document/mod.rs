@@ -258,8 +258,12 @@ impl<A: CanWrite, D: Document + 'static> WriteRepository for GcsDocumentReposito
         check_content(record.bytes(), found_digest, record.metadata())
             .map_err(|reason| WriteError::failed_integrity_check(reason.to_string()))?;
         let digest = record.metadata().sha256().clone();
+        let key = record.key().clone();
         let bytes = Bytes::copy_from_slice(record.bytes());
-        self.write_objects(record.key(), metadata, bytes, &digest)
+        // The record holds a second copy of the bytes. Dropping it keeps one copy during the
+        // uploads.
+        drop(record);
+        self.write_objects(&key, metadata, bytes, &digest)
             .await
             .map_err(WriteError::Backend)
     }
@@ -677,7 +681,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_send_no_request_when_persisting_a_key_with_the_metadata_suffix() {
+    async fn should_return_failed_operation_when_persisting_a_key_with_the_metadata_suffix() {
         let server = FakeGcsServer::start(vec![]).await;
         let store = store_of(&server);
         let document = SampleDocument::from_parts(
@@ -689,6 +693,82 @@ mod tests {
         let expected_result = Err(WriteError::Backend(BackendError::failed_operation(
             "Key ends in '.meta.json', the suffix of a metadata file, Object: 'raw/sec/a.json.meta.json'",
         )));
+
+        let result = store.persist(document).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_request_when_persisting_a_key_with_the_metadata_suffix() {
+        let server = FakeGcsServer::start(vec![answer(404, "")]).await;
+        let store = store_of(&server);
+        let document = SampleDocument::from_parts(
+            key("sec/a.json.meta.json"),
+            b"{}".to_vec(),
+            sample_metadata(),
+        );
+
+        let expected_result = 0;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_request_when_the_bytes_do_not_match_the_metadata() {
+        let server = FakeGcsServer::start(vec![answer(404, "")]).await;
+        let store = store_of(&server);
+        let document =
+            SampleDocument::from_parts(key("sec/a.json"), b"[]".to_vec(), sample_metadata());
+
+        let expected_result = 0;
+
+        let _outcome = store.persist(document).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_both_objects_when_the_stored_metadata_download_fails() {
+        let server = FakeGcsServer::start(vec![
+            answer(500, "busy"),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document();
+
+        let expected_result = vec![
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1".to_owned(),
+            METADATA_LINE.to_owned(),
+            DOCUMENT_LINE.to_owned(),
+        ];
+
+        let _outcome = store.persist(document).await;
+        let result = request_lines(&server);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_upload_both_objects_when_the_metadata_matches_and_the_document_is_missing() {
+        let stored = sample_document_holding(b"[1]", "2026-09-21T10:00:00Z");
+        let server = FakeGcsServer::start(vec![
+            answer(200, &metadata_json_of(&stored)),
+            answer(404, ""),
+            created_answer(),
+            created_answer(),
+        ])
+        .await;
+        let store = store_of(&server);
+        let document = sample_document_holding(b"[1]", "2026-09-22T10:00:00Z");
+
+        let expected_result = Ok(());
 
         let result = store.persist(document).await;
 

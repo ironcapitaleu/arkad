@@ -745,13 +745,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_failed_operation_when_gcs_answers_412_to_a_replacement() {
-        let server = server_with(answer(412, "precondition")).await;
+    async fn should_return_failed_operation_when_gcs_answers_500_to_a_replacement() {
+        let server = server_with(answer(500, "busy")).await;
         let client = client_of(&server);
         let bytes = crc32c_check_input();
 
         let expected_result = Err(BackendError::failed_operation(
-            "GCS answered status 412 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body precondition",
+            "GCS answered status 500 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body busy",
         ));
 
         let result = client.replace(NAME, bytes).await;
