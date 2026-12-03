@@ -139,9 +139,7 @@ use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository}
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository).
 /// It pairs each document with its metadata from one listing of the names under the prefix.
 ///
-/// The repository implements `Debug`, `Display`, `Clone`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`,
-/// `Hash`, and `Serialize` for every document type `D`. Two repositories compare by bucket,
-/// prefix, and access.
+/// Two repositories compare by bucket, prefix, and access.
 // The value traits and `Serialize` below are written by hand. A derive would require `D` to
 // implement each of them, although the repository holds no `D`.
 pub struct GcsDocumentRepository<A, D> {
@@ -946,6 +944,18 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_gcs_document_repository() {
         implements_auto_traits::<Store>();
+    }
+
+    /// A document type with no trait, so the test below holds for every document type.
+    struct NoTraits;
+
+    const fn implements_value_traits<
+        T: fmt::Debug + fmt::Display + Clone + Eq + Ord + Hash + Unpin + Serialize,
+    >() {
+    }
+    #[test]
+    const fn should_implement_value_traits_for_gcs_document_repository() {
+        implements_value_traits::<GcsDocumentRepository<ReadWrite, NoTraits>>();
     }
 
     #[tokio::test]
