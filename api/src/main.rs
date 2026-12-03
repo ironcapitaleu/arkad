@@ -72,7 +72,7 @@ fn load_env_file() -> Result<(), dotenvy::Error> {
 
 /// Describes a failed load of [`ENV_FILE`] without the value of an entry, because the file can
 /// hold secrets. The text of a [`dotenvy::Error::LineParse`] holds the entry, so the reason names
-/// only the key of the entry and the position of the error in the entry.
+/// the position of the error in the entry, and the key of the entry if the key is a variable name.
 fn env_file_failure_reason(error: &dotenvy::Error) -> String {
     match error {
         dotenvy::Error::LineParse(entry, index) => entry_key(entry).map_or_else(
@@ -83,11 +83,13 @@ fn env_file_failure_reason(error: &dotenvy::Error) -> String {
     }
 }
 
-/// Returns the text before the first `=` of `entry`, if it is a variable name: letters, digits,
-/// and `_`, with no digit first. Other text can be a pasted secret, so it returns `None`.
+/// Returns the text before the first `=` of `entry`, without an `export ` before it, if it is a
+/// variable name: letters, digits, and `_`, with no digit first. Other text can be a pasted
+/// secret, so it returns `None`.
 fn entry_key(entry: &str) -> Option<&str> {
     let (key, _) = entry.split_once('=')?;
     let key = key.trim();
+    let key = key.strip_prefix("export ").map_or(key, str::trim_start);
     let mut characters = key.chars();
     let first = characters.next()?;
     let is_name = (first.is_ascii_alphabetic() || first == '_')
@@ -215,6 +217,28 @@ mod tests {
         let error = dotenvy::Error::LineParse("SECRET_KEY=\"made-up-secret".to_owned(), 26);
 
         let expected_result = "the entry SECRET_KEY does not parse at character 26";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_key_when_the_key_has_surrounding_whitespace() {
+        let error = dotenvy::Error::LineParse("  SECRET_KEY = \"made-up-secret".to_owned(), 28);
+
+        let expected_result = "the entry SECRET_KEY does not parse at character 28";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_key_without_export_when_the_entry_starts_with_export() {
+        let error = dotenvy::Error::LineParse("export SECRET_KEY=\"made-up-secret".to_owned(), 33);
+
+        let expected_result = "the entry SECRET_KEY does not parse at character 33";
 
         let result = env_file_failure_reason(&error);
 
