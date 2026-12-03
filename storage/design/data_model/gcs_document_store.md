@@ -55,8 +55,8 @@ The metadata goes first for two reasons:
   without metadata, which no listing finds.
 
 Step 2 downloads the whole stored document and checks its SHA-256 digest, the digest the metadata
-names. A check of the `md5Hash` of the object would need a second hash of the new bytes, and a
-composite object carries no `md5Hash`. A write whose stored metadata differs sends no download of
+names. A check of the `md5Hash` of the object needs a second hash of the new bytes. A composite
+object carries no `md5Hash`. A write whose stored metadata differs sends no download of
 the document.
 
 Two runs that write one key at once both succeed, and the last upload of each object wins. If the
