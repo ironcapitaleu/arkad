@@ -110,11 +110,13 @@ impl RunStores<'_> {
     async fn run(&self) -> Vec<String> {
         let transform = Binary {
             name: "transform",
+            path: env!("CARGO_BIN_EXE_transform"),
             job: Some(("ARKAD_JOB_KIND", "transform-notes")),
             task_count_key: "units",
         };
         let series = Binary {
             name: "series",
+            path: env!("CARGO_BIN_EXE_series"),
             job: None,
             task_count_key: "run_tasks",
         };
@@ -156,9 +158,11 @@ impl RunStores<'_> {
                 .expect("Given a binary that Cargo built for the tests, it should always start");
             tasks.push(task);
         }
-        let task_events: Vec<Value> = tasks
-            .into_iter()
-            .map(|task| ending_event(binary, &task.wait_with_output()))
+        // Every task ends before the first check, so no task outlives a failed one.
+        let outputs: Vec<_> = tasks.into_iter().map(Child::wait_with_output).collect();
+        let task_events: Vec<Value> = outputs
+            .iter()
+            .map(|output| ending_event(binary, output))
             .collect();
         let kind = context["job_kind"]
             .as_str()
@@ -174,7 +178,7 @@ impl RunStores<'_> {
 
     /// Returns the command of one step of `binary` with the locations of the stores.
     fn command(&self, binary: &Binary, step: &[(&str, &str)]) -> Command {
-        let mut command = Command::new(binary_path(binary.name));
+        let mut command = Command::new(binary.path);
         command
             .env_clear()
             .env("ARKAD_STORAGE_ROOT", self.raw)
@@ -192,6 +196,8 @@ impl RunStores<'_> {
 /// A binary of a job, and how the test reads its plan.
 struct Binary {
     name: &'static str,
+    /// The path of the binary that Cargo built for the integration tests.
+    path: &'static str,
     /// The variable that names the job, for a binary that runs more than one job.
     job: Option<(&'static str, &'static str)>,
     /// The key of the plan event that holds the number of tasks.
@@ -346,14 +352,6 @@ fn unit_line(event: &Value) -> String {
 /// Returns the text of a JSON string, or an empty text.
 fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
-}
-
-/// Returns the path of a binary of `sec` that Cargo built for the integration tests.
-fn binary_path(name: &str) -> &'static str {
-    match name {
-        "transform" => env!("CARGO_BIN_EXE_transform"),
-        _ => env!("CARGO_BIN_EXE_series"),
-    }
 }
 
 /// Returns a raw store that holds the Notes file of the fixture filing.

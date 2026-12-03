@@ -154,7 +154,7 @@ gcloud workflows run silver-backfill --location="$REGION"
 
 ### Run on a Local Disk
 
-A local run takes the same binaries as Cloud Run, with paths as locations. The raw store must hold
+A local run uses the same binaries as Cloud Run, with paths as locations. The raw store must hold
 a Notes file below `data/sec/notes/`, as `backfill` stores it. Build the binaries:
 
 ```bash
@@ -167,8 +167,8 @@ Set the locations:
 export ARKAD_STORAGE_ROOT=data ARKAD_DATASET_ROOT=datasets ARKAD_CONTROL_ROOT=control
 ```
 
-Run the plan step of `transform-notes`. Its event `transform_plan_written` logs `plan_id` and
-`units`:
+Run the plan step of `transform-notes`. Its event `transform_plan_written` logs `plan_id`,
+`units`, and `lease_generation`:
 
 ```bash
 ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=plan target/release/transform
@@ -180,14 +180,16 @@ Run each task of the worker step, with `CLOUD_RUN_TASK_INDEX` from 0 to `units` 
 ARKAD_JOB_KIND=transform-notes ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_COUNT="$UNITS" target/release/transform
 ```
 
-No workflow deletes the lease of a local run. Delete it once every task ended, so the next plan
-step can take it:
+No workflow deletes the lease of a local run. After every task ends, mark the generation of the
+plan as deleted, as `FilesystemLeaseRepository` does. The next plan step then takes the next
+generation:
 
 ```bash
-rm -r control/leases/transform-notes
+touch "control/leases/transform-notes/$LEASE_GENERATION.deleted"
 ```
 
-Run `series` the same way. Its event `series_plan_written` logs `plan_id` and `run_tasks`:
+Run `series` the same way. Its event `series_plan_written` logs `plan_id`, `run_tasks`, and
+`lease_generation`:
 
 ```bash
 ARKAD_JOB_STEP=plan target/release/series
@@ -198,7 +200,7 @@ ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_
 ```
 
 ```bash
-rm -r control/leases/series
+touch "control/leases/series/$LEASE_GENERATION.deleted"
 ```
 
 A second run of both jobs on the same stores skips the unit of each unchanged Notes file, and

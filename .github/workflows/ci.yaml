@@ -74,10 +74,11 @@ jobs:
       run: cargo test --test '*'
     # fake-gcs-server 1.56.1 honors `ifGenerationMatch` on an upload, which the write-once store needs.
     - name: Start the GCS Emulator
-      run: >-
-        docker run --detach --publish 4443:4443
-        fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef
-        -scheme http -port 4443 -backend memory -public-host localhost:4443
+      run: |
+        docker run --detach --publish 4443:4443 \
+          fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
+          -scheme http -port 4443 -backend memory -public-host localhost:4443
+        timeout 30 bash -c 'until curl -sf http://localhost:4443/storage/v1/b; do sleep 0.5; done'
     - name: GCS Emulator Tests
       run: cargo test -p sec --test silver_run -- --ignored
       env:
