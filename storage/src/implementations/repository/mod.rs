@@ -8,6 +8,9 @@
 //!
 //! ## Modules
 //!
+//! - `document_store`: The `DocumentStore`, which holds a
+//!   [`FilesystemRepository`](filesystem::FilesystemRepository) or a `GcsDocumentRepository`
+//!   behind one type. Only the feature `gcs` compiles it.
 //! - [`filesystem`]: The [`FilesystemRepository`](filesystem::FilesystemRepository) storing
 //!   documents as files under a root directory.
 //! - `gcs`: The `GcsClient` of the GCS JSON API that the GCS backends share. Only the feature
@@ -24,6 +27,8 @@
 //!   blob once as a file under a root directory. `WriteOnceGcsRepository` stores each blob once as
 //!   an object of a GCS bucket. Only the feature `gcs` compiles it.
 
+#[cfg(feature = "gcs")]
+pub mod document_store;
 pub mod filesystem;
 #[cfg(feature = "gcs")]
 pub mod gcs;
