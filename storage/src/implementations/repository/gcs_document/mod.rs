@@ -398,8 +398,8 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
         Ok(Some(D::from_parts(key, bytes, metadata)))
     }
 
-    /// Checks once per repository that the bucket exists, so a missing bucket does not read as a
-    /// missing document.
+    /// Checks that the bucket exists, until a read of the repository finds it, so a missing bucket
+    /// does not read as a missing document.
     async fn ensure_bucket_exists(&self) -> Result<(), BackendError> {
         if self.bucket_found.load(Ordering::Relaxed) {
             return Ok(());
