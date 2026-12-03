@@ -163,6 +163,24 @@ resource "google_project_iam_member" "agent_bucket_lister" {
   member  = each.value
 }
 
+# The memory and CPU of the jobs are time series of Cloud Monitoring. `roles/monitoring.viewer`
+# also reads the notification channels, with their emails and webhook URLs. So this role holds the
+# reads of the time series and their descriptors only.
+resource "google_project_iam_custom_role" "metric_reader" {
+  role_id     = "metricReader"
+  title       = "Metric reader"
+  description = "Reads the time series and the metric descriptors of the project"
+  permissions = ["monitoring.metricDescriptors.list", "monitoring.timeSeries.list"]
+}
+
+resource "google_project_iam_member" "agent_metric_reader" {
+  for_each = toset(var.agent_members)
+
+  project = var.project_id
+  role    = google_project_iam_custom_role.metric_reader.name
+  member  = each.value
+}
+
 # `workflow-runtime` reads and runs the jobs with overrides, starts `leased-job` and `silver-daily`,
 # and writes the log of `sys.log`.
 resource "google_project_iam_member" "workflow_runtime" {

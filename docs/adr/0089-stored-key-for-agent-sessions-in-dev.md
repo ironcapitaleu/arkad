@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03). Amendment 2: accepted by the owner on 2026-12-03 ([STA-686 comment `cedb1fb4`](https://linear.app/state-machine/issue/STA-686#comment-cedb1fb4), accessed 2026-12-03). Amendment 3: accepted by the owner on 2026-12-03 ([STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -96,7 +96,47 @@ Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
   tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
   too. This amendment adds no guard against it.
 
-## Amendment 2: Agents Query the Silver Tables of Dev in BigQuery
+## Amendment 2: Agents Read the Metrics of Dev
+
+Date: 2026-12-03.
+
+### Reason
+
+[STA-686](https://linear.app/state-machine/issue/STA-686) (accessed 2026-12-03) asks for the
+memory and CPU of each job execution in dev. Cloud Monitoring holds them as
+`run.googleapis.com/container/memory/utilizations` and
+`run.googleapis.com/container/cpu/utilizations`. The roles of Amendment 1 hold no permission of
+Cloud Monitoring, so an agent cannot read them. On 2026-12-03 the owner chose a role for agents
+over reading the metrics by hand.
+
+### Decision
+
+1. **Each member of `agent_members` also gets the custom role `metricReader` on the project, with
+   no condition.** The role holds `monitoring.timeSeries.list` and
+   `monitoring.metricDescriptors.list` only.
+2. **Decisions 2 and 3 of Amendment 1 stay.** No role of an agent writes IAM, a job, a workflow, a
+   schedule, the registry, or the state bucket. Prod sets `agent_members = []`.
+
+### Options Considered
+
+Read on 2026-12-03 with `gcloud iam roles describe roles/monitoring.viewer`: stage GA, 35
+permissions, each a read or a list.
+
+| Option | What the agent reads besides the metrics | Why it lost |
+| ------ | ---------------------------------------- | ----------- |
+| **Custom role `metricReader` (chosen)** | Nothing | |
+| `roles/monitoring.viewer` | Notification channels with their emails and webhook URLs, alert policies, dashboards, groups, services and SLOs, snoozes, uptime checks, and the metadata of the project | It reads data that STA-686 does not need |
+| No role | Nothing | The owner reads the metrics in the console after each run, and STA-686 asks the owner to run no step |
+
+### Consequences
+
+- An agent reads every time series of dev, such as the memory and CPU of each job execution.
+- A leak of the key also lets the holder read the metrics of dev.
+- The custom role `metricReader` exists in every project. In prod no member holds it.
+- An agent cannot read the dashboards or the alert policies of dev. A need for them takes a new
+  amendment.
+
+## Amendment 3: Agents Query the Silver Tables of Dev in BigQuery
 
 Date: 2026-12-03.
 
@@ -104,8 +144,8 @@ Date: 2026-12-03.
 
 [STA-687](https://linear.app/state-machine/issue/STA-687) (accessed 2026-12-03) adds a BigQuery
 dataset `silver` with one external table and one view per silver dataset. Its Definition of Done
-asks an agent session to run one query per view and compare the counts. The roles of Amendment 1
-hold no BigQuery permission, so the query fails with HTTP 403.
+asks an agent session to run one query per view and compare the counts. The roles of Amendments 1
+and 2 hold no BigQuery permission, so the query fails with HTTP 403.
 
 ### Decision
 
@@ -197,11 +237,20 @@ Compared on 2026-12-02.
 - The acceptance of Amendment 1 by the owner:
   [STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46),
   accessed 2026-12-03.
+- `gcloud iam roles describe roles/monitoring.viewer`, run in an agent session on 2026-12-03:
+  stage GA, 35 permissions.
+- The choice of a role for agents by the owner, and its first acceptance with
+  `roles/monitoring.viewer`:
+  [STA-686 comment `516db4e2`](https://linear.app/state-machine/issue/STA-686#comment-516db4e2),
+  accessed 2026-12-03.
+- The acceptance of Amendment 2 by the owner:
+  [STA-686 comment `cedb1fb4`](https://linear.app/state-machine/issue/STA-686#comment-cedb1fb4),
+  accessed 2026-12-03.
 - A query of an agent session needs `bigquery.jobs.create` and `bigquery.tables.getData`, and the
-  roles of Amendment 1 hold neither: the predefined roles of BigQuery
+  roles of Amendments 1 and 2 hold neither: the predefined roles of BigQuery
   ([BigQuery IAM roles and permissions](https://cloud.google.com/bigquery/docs/access-control), accessed 2026-12-03).
 - The free tier of 1 TB of query bytes a month:
   ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-03).
-- The acceptance of Amendment 2 by the owner:
+- The acceptance of Amendment 3 by the owner:
   [STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7),
   accessed 2026-12-03.

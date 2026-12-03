@@ -15,6 +15,7 @@ readonly APIS=(
   iam.googleapis.com
   iamcredentials.googleapis.com
   logging.googleapis.com
+  monitoring.googleapis.com
   run.googleapis.com
   serviceusage.googleapis.com
   storage.googleapis.com
