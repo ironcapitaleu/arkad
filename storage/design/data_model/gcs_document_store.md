@@ -2,8 +2,8 @@
 
 ## Purpose
 
-`GcsDocumentRepository` reads the documents of the raw store from the objects of a GCS bucket,
-through the GCS JSON API. It reads the same objects as a `FilesystemRepository` whose root is a
+`GcsDocumentRepository` stores the documents of the raw store as objects of a GCS bucket, through
+the GCS JSON API. It reads and writes the same objects as a `FilesystemRepository` whose root is a
 mount of the bucket. So a run can switch the raw store between the mount and the API, and the stored
 documents stay readable.
 
@@ -25,6 +25,27 @@ The key text uses `/` between its components. An empty prefix puts the documents
 bucket. Cloud Storage FUSE maps a file path below the mount point to the object of the same name, so
 the mount and the API see the same objects.
 
+## Write
+
+`persist` runs these steps:
+
+1. Check the record before any request: the key must not end in `.meta.json`, the metadata must
+   hold the document type and version of the repository, and the bytes must have the size and the
+   SHA-256 digest the metadata names.
+2. Download the stored metadata. If it equals the new metadata outside the run fields, and the
+   stored document has the new digest, stop. The stored run fields then keep naming the first run
+   that wrote the bytes. The filesystem backend follows the same rule.
+3. Upload the metadata, then the document. Neither upload carries a generation precondition, so
+   each upload replaces the stored object. Each upload carries the CRC32C of its bytes.
+
+GCS makes each upload visible in one step. A reader sees the old object or the new one. Between the
+two uploads, a reader can see new metadata beside the old document. A read then fails its size or
+digest check. If the document upload fails, the new metadata stays until the next write of the key
+succeeds.
+
+Two runs that write one key at once both succeed, and the last upload of each object wins. The raw
+store has one writer per key, so the backend does not guard against this case.
+
 ## Read
 
 `get` downloads the document, then its metadata. It runs the same checks as the filesystem backend:
@@ -32,7 +53,7 @@ the key suffix, the document type and version, the size, and the SHA-256 digest.
 returns `None`. A document without its metadata object fails.
 
 GCS answers 404 for a missing bucket as for a missing object. So a read from a bucket that does not
-exist returns `None`.
+exist returns `None`, and the first write fails.
 
 ## Errors
 

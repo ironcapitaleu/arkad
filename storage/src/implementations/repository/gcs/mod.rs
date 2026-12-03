@@ -7,7 +7,7 @@
 //!
 //! ## Modules
 //!
-//! - [`client`]: The [`GcsClient`] that uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations.
+//! - [`client`]: The [`GcsClient`] that uploads, replaces, downloads, lists, and deletes the objects of one bucket, and reads their generations.
 //! - [`constants`]: The endpoints, header names, and time limits of the client, and the command of [`GcloudToken`].
 //! - [`gcloud_token`]: The [`GcloudToken`] of the local `gcloud` login.
 //! - [`metadata_token`]: The [`MetadataToken`] that the metadata server of Cloud Run gives.

@@ -1,7 +1,7 @@
 //! # GCS Client
 //!
-//! Provides [`GcsClient`], which uploads, downloads, lists, and deletes the objects of one bucket,
-//! and reads their generations, through the GCS JSON API.
+//! Provides [`GcsClient`], which uploads, replaces, downloads, lists, and deletes the objects of one
+//! bucket, and reads their generations, through the GCS JSON API.
 //!
 //! ## Usage
 //!
@@ -89,8 +89,8 @@ pub struct ObjectPage {
     pub next_page_token: Option<String>,
 }
 
-/// Uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations,
-/// through the GCS JSON API.
+/// Uploads, replaces, downloads, lists, and deletes the objects of one bucket, and reads their
+/// generations, through the GCS JSON API.
 ///
 /// Each request carries the access token that its [`AccessTokenSource`] gives. The code that
 /// builds the client chooses the source. TLS goes through `rustls`. The client retries no request.
@@ -158,17 +158,9 @@ impl GcsClient {
         if_generation_match: u64,
     ) -> Result<UploadOutcome, BackendError> {
         let action = format!("the upload of object '{name}'");
-        let url = self.url(&["upload", "storage", "v1", "b", &self.bucket, "o"]);
         let request = self
-            .http
-            .post(url)
-            .query(&[
-                ("uploadType", "media"),
-                ("name", name),
-                ("ifGenerationMatch", &if_generation_match.to_string()),
-            ])
-            .header(HASH_HEADER, format!("crc32c={}", Crc32c::of(&bytes)))
-            .body(bytes);
+            .upload_request(name, bytes)
+            .query(&[("ifGenerationMatch", if_generation_match.to_string())]);
         let (status, body) = self.send(request, &action).await?;
         match status {
             StatusCode::OK => {
@@ -179,6 +171,30 @@ impl GcsClient {
             StatusCode::PRECONDITION_FAILED => Ok(UploadOutcome::PreconditionFailed),
             _ => Err(self.status_error(status, &body, &action)),
         }
+    }
+
+    /// Uploads the bytes as the object, and replaces the object if it exists.
+    ///
+    /// Returns the generation GCS gave the stored object. The request carries the CRC32C of the
+    /// bytes, so GCS rejects bytes that changed on the way.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`BackendError::UnreachableStorage`] if a request fails before an answer arrives.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
+    /// - [`BackendError::FailedOperation`] if GCS answers another status than 200, or an answer of
+    ///   200 names no generation.
+    pub async fn replace(&self, name: &str, bytes: Bytes) -> Result<u64, BackendError> {
+        let action = format!("the upload of object '{name}'");
+        let request = self.upload_request(name, bytes);
+        let (status, body) = self.send(request, &action).await?;
+        if status != StatusCode::OK {
+            return Err(self.status_error(status, &body, &action));
+        }
+        let object: ObjectGeneration = self.parse(&body, &action)?;
+        self.number(&object.generation, &action)
     }
 
     /// Downloads the whole object, or returns `None` if the bucket holds no object of the name.
@@ -319,6 +335,16 @@ impl GcsClient {
             objects,
             next_page_token: page.next_page_token,
         })
+    }
+
+    /// Builds a media upload of the bytes as the object, with the CRC32C of the bytes.
+    fn upload_request(&self, name: &str, bytes: Bytes) -> RequestBuilder {
+        let url = self.url(&["upload", "storage", "v1", "b", &self.bucket, "o"]);
+        self.http
+            .post(url)
+            .query(&[("uploadType", "media"), ("name", name)])
+            .header(HASH_HEADER, format!("crc32c={}", Crc32c::of(&bytes)))
+            .body(bytes)
     }
 
     /// Sends a download request of the object with the query.
@@ -645,6 +671,62 @@ mod tests {
             result,
             Err(BackendError::UnreachableStorage { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn should_send_no_generation_precondition_when_replacing() {
+        let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+        let bytes = crc32c_check_input();
+
+        let expected_result = "POST /upload/storage/v1/b/fake-bucket/o?uploadType=media&name=notes%2Fpart-0.parquet HTTP/1.1";
+
+        let _generation = client.replace(NAME, bytes).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_the_crc32c_of_the_bytes_when_replacing() {
+        let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+        let bytes = crc32c_check_input();
+
+        let expected_result = Some("crc32c=4waSgw==".to_owned());
+
+        let _generation = client.replace(NAME, bytes).await;
+        let result = server.requests()[0].header("x-goog-hash");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_generation_when_gcs_stored_the_replacement() {
+        let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+        let bytes = crc32c_check_input();
+
+        let expected_result = Ok(1700);
+
+        let result = client.replace(NAME, bytes).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_gcs_answers_412_to_a_replacement() {
+        let server = server_with(answer(412, "precondition")).await;
+        let client = client_of(&server);
+        let bytes = crc32c_check_input();
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered status 412 to the upload of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body precondition",
+        ));
+
+        let result = client.replace(NAME, bytes).await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
