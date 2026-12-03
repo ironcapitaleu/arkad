@@ -101,13 +101,14 @@ So the listing holds each key until no later name can change it. A later name ad
 key, which sorts after the current name. A later metadata name adds its text without `.meta.json`.
 That text sorts before the current name only if it is a prefix `P` of the current name with
 `P.meta.json` after the current name. The listing releases each held key below the shortest such
-prefix. A prefix no longer than the listed directory cannot be a key, so the listing skips it.
+prefix. A prefix shorter than the listed directory cannot be a key, so the listing skips it.
 
-The listing holds the keys under the shortest such prefix. If a name below the listed directory holds
-a character that sorts before `.`, such as `-`, the listing holds every key under that name until it
-lists a name outside it. For example, a listing of the root holds every key under
-`sec/daily-index/`, because `sec/daily.meta.json` sorts after those names and can still come. A
-listing of `sec/daily-index` releases its keys one by one.
+The listing holds the keys under the shortest such prefix. A name below the listed directory can
+hold a character that sorts before `.`, such as `-`. Then the listing holds every key under that
+name. It releases them when it lists a name outside it. For example, a listing of the root holds
+every key under `sec/daily-index/`, because `sec/daily.meta.json` sorts after those names and can
+still come. A listing of `sec/daily-index` releases its keys one by one, unless a name directly
+below it starts with such a character.
 
 `list` downloads the metadata object of each key, at most 16 at once, and keeps the order of
 `list_keys`. The size of the document comes from the listing. `metadata_modified_at` is the

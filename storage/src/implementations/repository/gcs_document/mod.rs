@@ -752,10 +752,10 @@ impl Stream for PairKeys<'_> {
 ///
 /// Every listed name starts with the listing directory, whose key text is `directory_length` bytes
 /// long with its `/`. A metadata name holds no `/` after its key, so its key holds the whole
-/// directory and is longer than it. So only a prefix longer than the directory can be a key.
+/// directory. So a prefix shorter than the directory cannot be a key.
 fn lowest_open_key(name: &str, directory_length: usize) -> &str {
     name.char_indices()
-        .skip_while(|&(index, _)| index <= directory_length)
+        .skip_while(|&(index, _)| index < directory_length)
         .find(|&(index, _)| METADATA_SUFFIX.as_bytes() > &name.as_bytes()[index..])
         .map_or(name, |(index, _)| &name[..index])
 }
@@ -1359,6 +1359,17 @@ mod tests {
         let name = "sec/daily-index/form.20261203.idx";
 
         let expected_result = "sec/daily-index/form";
+
+        let result = lowest_open_key(name, "sec/daily-index/".len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_keys_under_the_listing_directory_when_a_name_below_it_starts_with_a_dash() {
+        let name = "sec/daily-index/-a";
+
+        let expected_result = "sec/daily-index/";
 
         let result = lowest_open_key(name, "sec/daily-index/".len());
 
