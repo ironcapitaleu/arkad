@@ -151,8 +151,8 @@ impl RunStores {
     /// Builds the stores that `variables` name.
     ///
     /// An unset or empty variable names [`DEFAULT_DATASET_ROOT`] or [`DEFAULT_CONTROL_ROOT`]. Both
-    /// locations are checked before any root is created. A path builds a filesystem store and
-    /// creates its root. `gs://bucket` builds a GCS store, whose client takes its token as
+    /// locations are checked and every GCS client is built before any root is created, so a build
+    /// that fails creates no root. A path builds a filesystem store and creates its root. `gs://bucket` builds a GCS store, whose client takes its token as
     /// [`RunToken::new`] says. Only a GCS store reads `ARKAD_GCS_STORAGE_URL`. Building sends no
     /// request.
     ///
@@ -193,6 +193,8 @@ impl RunStores {
                 LeaseStore::Gcs(GcsLeaseRepository::new(clients.client(bucket)?))
             }
         };
+        datasets.create_root()?;
+        control.create_root()?;
         Ok(Self {
             datasets,
             control,
@@ -334,14 +336,14 @@ enum BlobBackend {
 }
 
 impl BlobStore {
-    /// Builds the store of `location`, which [`check`] accepted.
+    /// Builds the store of `location`, which [`check`] accepted. Creates no root.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of [`GcsClients::client`] if the location names a bucket.
     fn new(location: StoreLocation, clients: &mut GcsClients) -> Result<Self, RunStoresError> {
         let backend = match &location {
             StoreLocation::Filesystem(root) => {
-                fs::create_dir_all(root).map_err(|error| RunStoresError::FailedRootCreation {
-                    root: root.display().to_string(),
-                    reason: error.to_string(),
-                })?;
                 BlobBackend::Filesystem(WriteOnceFilesystemRepository::new(root))
             }
             StoreLocation::Gcs { bucket, .. } => BlobBackend::Gcs(Arc::new(
@@ -349,6 +351,23 @@ impl BlobStore {
             )),
         };
         Ok(Self { location, backend })
+    }
+
+    /// Creates the root directory of a filesystem store. Does nothing for a GCS store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunStoresError::FailedRootCreation`] if the directory cannot be created.
+    fn create_root(&self) -> Result<(), RunStoresError> {
+        match &self.location {
+            StoreLocation::Filesystem(root) => {
+                fs::create_dir_all(root).map_err(|error| RunStoresError::FailedRootCreation {
+                    root: root.display().to_string(),
+                    reason: error.to_string(),
+                })
+            }
+            StoreLocation::Gcs { .. } => Ok(()),
+        }
     }
 }
 
@@ -770,6 +789,24 @@ mod tests {
             datasets: Some(temporary.path().join("datasets").into()),
             control: Some("gs://arkad-dev-control/silver".into()),
             ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = RunStores::new(&variables);
+        let result = temporary.path().join("datasets").exists();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_root_when_the_gcs_client_of_the_control_store_fails() {
+        let temporary = temporary_directory();
+        let variables = StoreVariables {
+            datasets: Some(temporary.path().join("datasets").into()),
+            control: Some("gs://arkad-dev-control".into()),
+            gcs_storage_url: Some(String::new()),
+            on_cloud_run: false,
         };
 
         let expected_result = false;
