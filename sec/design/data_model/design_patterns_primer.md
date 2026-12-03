@@ -26,8 +26,9 @@ shows the specific combination arkad's storage layer uses.
 `OrderService(PostgresRepository())`, write `OrderService(repository)` and let the caller decide.
 
 **arkad:** Core. A state's context holds the repository as a generic field, as it holds
-`SecClient`. `StoreCompanyFacts` takes any `RawRepository`. A binary wires `FilesystemRepository`,
-and a test wires `FakeWriteRepository`. The pipeline names no backend.
+`SecClient`. `StoreCompanyFacts` takes any `RawRepository`. A binary wires a `DocumentStore`, which
+holds a `FilesystemRepository` or a `GcsDocumentRepository`, and a test wires `FakeWriteRepository`.
+The pipeline names no backend.
 
 ## Ports & Adapters (Hexagonal Architecture)
 

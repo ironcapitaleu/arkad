@@ -51,8 +51,9 @@ use sec::implementations::states::extract::store_notes_archive::notes_key;
 use sec::jobs::plan::{LeaseTerms, is_unit_done};
 use sec::jobs::series::{SeriesTaskSpec, plan_series, run_series_job_task};
 use sec::jobs::transform::{
-    FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, RawStoreListing, RejectionHook,
-    TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, plan_transform, run_task,
+    FilingDayStores, FilingDayUnitWork, Listing, NotesUnitWork, RawStoreListing, RawStoreReaders,
+    RejectionHook, TaskOutcome, TaskSpec, UnitFailure, UnitOutcome, UnitWork, plan_transform,
+    run_task,
 };
 use sec::shared::accession_number::AccessionNumber;
 use sec::shared::cik::Cik;
@@ -225,7 +226,7 @@ impl Stores<'_> {
         W::Error: UnitFailure + std::fmt::Debug,
     {
         let kind = job_kind(kind);
-        let source = RawStoreListing::new(self.raw, listing);
+        let source = RawStoreListing::new(RawStoreReaders::filesystem(self.raw), listing);
         let written = plan_transform(
             &source,
             &self.leases,

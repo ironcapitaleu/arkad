@@ -65,27 +65,32 @@ fn repositories(root: &TempDir) -> DailyFilingsRepositories {
             .writer()
             .document_type::<RawDocument<_>>()
             .root(root.path())
-            .build(),
+            .build()
+            .into(),
         filing_index: FilesystemRepository::builder()
             .writer()
             .document_type::<RawDocument<_>>()
             .root(root.path())
-            .build(),
+            .build()
+            .into(),
         instance: FilesystemRepository::builder()
             .writer()
             .document_type::<RawDocument<_>>()
             .root(root.path())
-            .build(),
+            .build()
+            .into(),
         labels: FilesystemRepository::builder()
             .writer()
             .document_type::<RawDocument<_>>()
             .root(root.path())
-            .build(),
+            .build()
+            .into(),
         submissions: FilesystemRepository::builder()
             .writer()
             .document_type::<RawDocument<_>>()
             .root(root.path())
-            .build(),
+            .build()
+            .into(),
     }
 }
 
@@ -123,7 +128,8 @@ async fn run_observed(
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             observer,
         )
         .await

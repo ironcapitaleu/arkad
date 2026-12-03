@@ -115,6 +115,17 @@ below it starts with such a character.
 `updated` time of the metadata object, which the listing also returns. A listing never downloads a
 document.
 
+## Identity
+
+Two repositories are equal if they name the same bucket, the same prefix, and the same access, as
+two `FilesystemRepository` values with the same root and access are. `Display` and `Serialize`
+show the location and the access, as `GCS repository at 'gs://bucket/raw' (Write)`. They leave out
+the token source and the storage URL, so a state context can hold the repository and log it. The
+storage URL is not part of the identity, because all clients of a run share one storage URL.
+
+`reader` returns a repository with `Read` access at the same location. It shares the client and
+its connection pool.
+
 ## Errors
 
 Each check that fails reports a `BackendError::FailedOperation`. Its reason is the text of the
@@ -124,6 +135,8 @@ error of `GcsClient`.
 
 ## See Also
 
+- [`document_store.md`](document_store.md): the store that holds this repository or a
+  `FilesystemRepository` behind one type.
 - [`repository_listing.md`](repository_listing.md): the listing trait and the listing of the
   filesystem backend.
 - [ADR 0091](../../../docs/adr/0091-store-location-scheme-picks-the-backend.md): a store location

@@ -44,7 +44,7 @@ async fn run_backfill(periods: &[&str]) -> NotesRunSummary {
         .notes()
         .periods(periods.iter().copied())
         .sec_client(sec_client())
-        .repository(repository)
+        .repository(repository.into())
         .run(|_, _| {})
         .await
 }

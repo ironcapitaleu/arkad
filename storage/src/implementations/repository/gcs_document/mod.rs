@@ -80,8 +80,10 @@
 //! # }
 //! ```
 
+use std::cmp;
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,6 +93,8 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use futures_core::stream::{BoxStream, Stream};
 use jiff::Timestamp;
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
 
 use crate::error::{BackendError, ReadError, WriteError};
 use crate::implementations::repository::filesystem::implementations::key_walk::key_text;
@@ -101,7 +105,9 @@ use crate::implementations::repository::filesystem::implementations::read_reposi
 use crate::implementations::repository::filesystem::implementations::write_repository::{
     RecordBytes, metadata_matches,
 };
-use crate::implementations::repository::filesystem::traits::access::{Access, CanRead, CanWrite};
+use crate::implementations::repository::filesystem::traits::access::{
+    Access, CanRead, CanWrite, Read,
+};
 use crate::implementations::repository::filesystem::{
     Document, DocumentKey, DocumentMetadata, FailedFilesystemOperationReason, KeyPrefix,
     ListedDocument, METADATA_SUFFIX, StoredDocument, check_content,
@@ -132,6 +138,10 @@ use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository}
 /// [`ListRepository`] lists the keys under a [`KeyPrefix`] in the order and with the rules of
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository).
 /// It pairs each document with its metadata from one listing of the names under the prefix.
+///
+/// Two repositories compare by bucket, prefix, and access.
+// The value traits and `Serialize` below are written by hand. A derive would require `D` to
+// implement each of them, although the repository holds no `D`.
 pub struct GcsDocumentRepository<A, D> {
     client: GcsClient,
     // Empty, or the prefix followed by a `/`.
@@ -154,7 +164,96 @@ impl<A: fmt::Debug, D> fmt::Debug for GcsDocumentRepository<A, D> {
     }
 }
 
+impl<A, D> GcsDocumentRepository<A, D> {
+    /// Returns the bucket, the prefix without its trailing `/`, and the access, by which two
+    /// repositories compare.
+    fn identity(&self) -> (&str, &str, &A) {
+        (self.client.bucket(), self.prefix_text(), &self.access)
+    }
+
+    /// Returns the prefix without its trailing `/`, or an empty text for the whole bucket.
+    fn prefix_text(&self) -> &str {
+        self.prefix.strip_suffix('/').unwrap_or(&self.prefix)
+    }
+}
+
+/// The clone shares the client of the original. It keeps whether a read found the bucket.
+impl<A: Clone, D> Clone for GcsDocumentRepository<A, D> {
+    fn clone(&self) -> Self {
+        Self {
+            client: self.client.clone(),
+            prefix: self.prefix.clone(),
+            access: self.access.clone(),
+            bucket_found: AtomicBool::new(self.bucket_found.load(Ordering::Relaxed)),
+            document_type: PhantomData,
+        }
+    }
+}
+
+impl<A: PartialEq, D> PartialEq for GcsDocumentRepository<A, D> {
+    fn eq(&self, other: &Self) -> bool {
+        self.identity() == other.identity()
+    }
+}
+
+impl<A: Eq, D> Eq for GcsDocumentRepository<A, D> {}
+
+impl<A: PartialOrd, D> PartialOrd for GcsDocumentRepository<A, D> {
+    fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
+        self.identity().partial_cmp(&other.identity())
+    }
+}
+
+impl<A: Ord, D> Ord for GcsDocumentRepository<A, D> {
+    fn cmp(&self, other: &Self) -> cmp::Ordering {
+        self.identity().cmp(&other.identity())
+    }
+}
+
+impl<A: Hash, D> Hash for GcsDocumentRepository<A, D> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.identity().hash(state);
+    }
+}
+
+/// Formats as `GCS repository at 'gs://bucket/raw' (ReadWrite)`.
+///
+/// It shows the same fields as the `Serialize` output, and nothing sensitive.
+impl<A: Access, D> fmt::Display for GcsDocumentRepository<A, D> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (bucket, prefix, _) = self.identity();
+        let separator = if prefix.is_empty() { "" } else { "/" };
+        write!(
+            f,
+            "GCS repository at 'gs://{bucket}{separator}{prefix}' ({})",
+            A::NAME
+        )
+    }
+}
+
+/// Serializes as `{ "bucket": "bucket", "prefix": "raw", "access": "ReadWrite" }`.
+///
+/// The output names the repository for logs only. It leaves out the token and the storage URL,
+/// and the type has no `Deserialize`.
+impl<A: Access, D> Serialize for GcsDocumentRepository<A, D> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let (bucket, prefix, _) = self.identity();
+        let mut state = serializer.serialize_struct("GcsDocumentRepository", 3)?;
+        state.serialize_field("bucket", bucket)?;
+        state.serialize_field("prefix", prefix)?;
+        state.serialize_field("access", A::NAME)?;
+        state.end()
+    }
+}
+
 impl<A: Access, D> GcsDocumentRepository<A, D> {
+    /// Returns a repository that reads the documents of this one, in the same bucket and under
+    /// the same prefix. It shares the client.
+    #[must_use]
+    pub fn reader(&self) -> GcsDocumentRepository<Read, D> {
+        GcsDocumentRepository::new(self.client.clone(), &self.prefix, Read)
+    }
+
     /// Creates a [`GcsDocumentRepository`] that stores its documents in the bucket of the client,
     /// under the prefix, with the access of the marker.
     ///
@@ -845,6 +944,96 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_gcs_document_repository() {
         implements_auto_traits::<Store>();
+    }
+
+    /// A document type with no trait, so the test below holds for every document type.
+    struct NoTraits;
+
+    const fn implements_value_traits<
+        T: fmt::Debug + fmt::Display + Clone + Eq + Ord + Hash + Unpin + Serialize,
+    >() {
+    }
+    #[test]
+    const fn should_implement_value_traits_for_gcs_document_repository() {
+        implements_value_traits::<GcsDocumentRepository<ReadWrite, NoTraits>>();
+    }
+
+    #[tokio::test]
+    async fn should_show_the_bucket_the_prefix_and_the_access_when_formatted() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = store_of(&server);
+
+        let expected_result = "GCS repository at 'gs://fake-bucket/raw' (ReadWrite)";
+
+        let result = store.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_show_only_the_bucket_when_formatted_with_an_empty_prefix() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = store_with_prefix(&server, "");
+
+        let expected_result = "GCS repository at 'gs://fake-bucket' (ReadWrite)";
+
+        let result = store.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_serialize_the_bucket_the_prefix_and_the_access_for_a_repository() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = store_of(&server);
+
+        let expected_result = r#"{"bucket":"fake-bucket","prefix":"raw","access":"ReadWrite"}"#;
+
+        let result = serde_json::to_string(&store)
+            .expect("Given a repository, serialization should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_be_equal_when_two_repositories_name_the_same_bucket_and_prefix() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let first = store_with_prefix(&server, "raw");
+        let second = store_with_prefix(&server, "/raw/");
+
+        let expected_result = first;
+
+        let result = second;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_not_be_equal_when_two_repositories_name_different_prefixes() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let first = store_with_prefix(&server, "raw");
+        let second = store_with_prefix(&server, "silver");
+
+        let expected_result = false;
+
+        let result = first == second;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_under_the_same_prefix_when_reading_through_the_reader() {
+        let server = FakeGcsServer::start(vec![answer(404, ""), bucket_answer()]).await;
+        let reader = store_of(&server).reader();
+        let key = key("sec/a.json");
+
+        let expected_result =
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fa.json?alt=media HTTP/1.1";
+
+        let _record = reader.get(key).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]

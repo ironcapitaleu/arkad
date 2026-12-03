@@ -145,7 +145,7 @@ async fn run_example() -> Result<(), Box<dyn Error + Send + Sync>> {
         .notes()
         .periods(periods)
         .sec_client(sec_client)
-        .repository(repository)
+        .repository(repository.into())
         .in_flight(files_in_flight)
         .run(move |unit, event| match event {
             RunEvent::Item(item) => {
