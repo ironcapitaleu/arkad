@@ -45,6 +45,19 @@ locals {
     "${pair[0]} ${pair[1]}" => { member = pair[0], bucket = pair[1] }
   }
 
+  # The predefined project roles of each entry of `agent_members`, by `<member> <role>`. With them,
+  # an agent runs and reads the jobs and the workflows, and reads their logs.
+  agent_project_roles = {
+    for pair in setproduct(toset(var.agent_members), [
+      "roles/logging.viewer",
+      "roles/run.jobsExecutorWithOverrides",
+      "roles/run.viewer",
+      "roles/workflows.invoker",
+      "roles/workflows.viewer",
+    ]) :
+    "${pair[0]} ${pair[1]}" => { member = pair[0], role = pair[1] }
+  }
+
   # The path where a job that reads or writes the raw store mounts its bucket. The jobs set
   # `ARKAD_STORAGE_ROOT` to this path. The binaries also take `gs://bucket/prefix`.
   raw_mount_path = "/mnt/raw"
