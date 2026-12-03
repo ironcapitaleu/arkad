@@ -29,16 +29,16 @@ tokio = { version = "1.52.3", features = ["fs", "io-util", "rt"] }
 uuid = { version = "1.23.2", features = ["serde"] }
 
 [features]
-gcs = ["dep:reqwest"]
+# `tokio/process` runs `gcloud` for the access token of a run outside Cloud Run, and `tokio/time`
+# limits how long the run takes.
+gcs = ["dep:reqwest", "tokio/process", "tokio/time"]
 
 [dev-dependencies]
 dhat = "0.3.3"
 pretty_assertions = "1"
 tempfile = "3"
-# The contract check of concurrent quota counts starts its calls together at a barrier and runs
-# them in parallel on a multi-thread runtime.
 # The fake GCS server listens on a local TCP port.
-tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "macros", "net", "sync"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "net"] }
 
 [lib]
 name = "storage"

@@ -2,7 +2,8 @@
 //!
 //! Provides [`plan_transform`], the plan step of a transform job. It takes the references of a
 //! [`RawDocumentSource`], groups them into units, carries over the unfinished units of the latest
-//! plan, takes the lease, writes the plan, and then acknowledges the references.
+//! plan, takes the lease, writes the plan with the ingestion mode and the range of the run, and
+//! then acknowledges the references.
 //!
 //! ## Modules
 //!
@@ -11,14 +12,16 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
+use storage::implementations::repository::filesystem::{DocumentKey, IngestionMode, KeyPrefix};
 use storage::implementations::repository::write_once::Blob;
 use storage::{
     JobKind, LeaseGeneration, LeaseRepository, ListRepository, ReadRepository, WriteRepository,
 };
 
 use crate::jobs::plan::{LeaseTerms, PlanId, is_unit_done, latest_plan_id, read_plan, write_plan};
-use crate::jobs::transform::{PlannedUnit, RawDocumentRef, RawDocumentSource, TransformPlan};
+use crate::jobs::transform::{
+    FiledDateRange, PlannedUnit, RawDocumentRef, RawDocumentSource, TransformPlan,
+};
 
 pub mod plan_step_error;
 
@@ -31,7 +34,7 @@ pub struct WrittenPlan {
     pub plan_id: PlanId,
     /// The generation of the lease, which the workflow needs to delete the lease.
     pub generation: LeaseGeneration,
-    /// The units of the plan, in task order.
+    /// The units of the plan, in task order, and the ingestion mode of the run.
     pub plan: TransformPlan,
 }
 
@@ -44,7 +47,12 @@ pub struct WrittenPlan {
 /// 3. It sorts the units by size, largest first, then by unit key.
 /// 4. It reads the system clock. The time names the plan and starts the lease.
 /// 5. It takes the lease of `kind` for the new plan, until the expiry that `terms` give.
-/// 6. It writes the plan, and then acknowledges the references of the take.
+/// 6. It writes the plan with `ingestion_mode` and `filed_date_range`, and then acknowledges the
+///    references of the take.
+///
+/// `ingestion_mode` is the mode in which the worker step writes every unit, or `None` if each unit
+/// takes the mode of its raw documents. `filed_date_range` is the range of filed dates that
+/// `source` lists, or `None` if it lists no range.
 ///
 /// # Returns
 ///
@@ -74,6 +82,8 @@ pub async fn plan_transform<D, L, S>(
     store: &S,
     kind: &JobKind,
     terms: LeaseTerms,
+    ingestion_mode: Option<IngestionMode>,
+    filed_date_range: Option<FiledDateRange>,
 ) -> Result<Option<WrittenPlan>, PlanStepError>
 where
     D: RawDocumentSource,
@@ -85,7 +95,11 @@ where
     let taken = source.take().await.map_err(PlanStepError::FailedTake)?;
     let mut units = group(&taken.references);
     carry_over(store, kind, &mut units).await?;
-    let plan = ordered(units);
+    let plan = TransformPlan {
+        units: ordered(units),
+        ingestion_mode,
+        filed_date_range,
+    };
     if plan.units.is_empty() {
         source
             .acknowledge(taken.receipt)
@@ -113,7 +127,10 @@ where
     };
     match source.acknowledge(taken.receipt).await {
         Ok(()) => Ok(Some(written)),
-        Err(source) => Err(PlanStepError::FailedAcknowledgement { written, source }),
+        Err(source) => Err(PlanStepError::FailedAcknowledgement {
+            written: Box::new(written),
+            source,
+        }),
     }
 }
 
@@ -163,9 +180,9 @@ where
     Ok(())
 }
 
-/// Returns the plan of the units, largest first, then by unit key, so the largest Notes files get
-/// the lowest task indexes.
-fn ordered(units: BTreeMap<String, u64>) -> TransformPlan {
+/// Returns the units, largest first, then by unit key, so the largest Notes files get the lowest
+/// task indexes.
+fn ordered(units: BTreeMap<String, u64>) -> Vec<PlannedUnit> {
     let mut units: Vec<PlannedUnit> = units
         .into_iter()
         .map(|(unit_key, size_in_bytes)| PlannedUnit {
@@ -179,7 +196,7 @@ fn ordered(units: BTreeMap<String, u64>) -> TransformPlan {
             .cmp(&left.size_in_bytes)
             .then_with(|| left.unit_key.cmp(&right.unit_key))
     });
-    TransformPlan { units }
+    units
 }
 
 #[cfg(test)]
@@ -307,6 +324,8 @@ mod tests {
             .expect("Given a hardcoded valid plan ID, parsing should always succeed");
         let plan = TransformPlan {
             units: units.iter().map(|key| unit(key, 100)).collect(),
+            ingestion_mode: None,
+            filed_date_range: None,
         };
         write_plan(store, &kind, plan_id, &plan)
             .await
@@ -331,6 +350,8 @@ mod tests {
             &stores.store,
             &transform_notes(),
             terms(),
+            None,
+            None,
         )
         .await
     }
@@ -374,6 +395,8 @@ mod tests {
 
         let expected_result = TransformPlan {
             units: vec![unit("2024q2", 100)],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -389,6 +412,8 @@ mod tests {
 
         let expected_result = TransformPlan {
             units: vec![unit("2024q1", 100)],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -407,6 +432,8 @@ mod tests {
 
         let expected_result = TransformPlan {
             units: vec![unit("2024q1", 10)],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -462,6 +489,8 @@ mod tests {
 
         let expected_result = TransformPlan {
             units: vec![unit("2010q1", 50), unit("2010q2", 40)],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -489,6 +518,8 @@ mod tests {
                 unit("2024q1", 50),
                 unit("2024q3", 50),
             ],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
 
         let result = planned(&source, &stores).await.plan;
@@ -507,6 +538,8 @@ mod tests {
 
         let expected_result = Ok(Some(TransformPlan {
             units: vec![unit("2024q1", 10)],
+            ingestion_mode: None,
+            filed_date_range: None,
         }));
 
         let result = read_plan(&stores.store, &transform_notes(), plan_id).await;
@@ -611,6 +644,8 @@ mod tests {
             &stores.store,
             &transform_notes(),
             zero_timeout,
+            None,
+            None,
         )
         .await;
 
@@ -627,12 +662,43 @@ mod tests {
 
         let expected_result = Some(TransformPlan {
             units: vec![unit("2024q1", 10)],
+            ingestion_mode: None,
+            filed_date_range: None,
         });
 
         let result = match run(&source, &stores).await {
             Err(PlanStepError::FailedAcknowledgement { written, .. }) => Some(written.plan),
             _ => None,
         };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_store_the_ingestion_mode_of_the_run_in_the_plan() {
+        let stores = stores();
+        let source = one_notes_file();
+        let plan_id = plan_transform(
+            &source,
+            &stores.leases,
+            &stores.store,
+            &transform_notes(),
+            terms(),
+            Some(IngestionMode::Backfill),
+            None,
+        )
+        .await
+        .expect("Given a free lease and a readable store, the step should always succeed")
+        .expect("Given one Notes file, the step should always write a plan")
+        .plan_id;
+
+        let expected_result = Ok(Some(TransformPlan {
+            units: vec![unit("2024q1", 10)],
+            ingestion_mode: Some(IngestionMode::Backfill),
+            filed_date_range: None,
+        }));
+
+        let result = read_plan(&stores.store, &transform_notes(), plan_id).await;
 
         assert_eq!(result, expected_result);
     }

@@ -5,13 +5,13 @@
 //! `cargo test -p api --test supabase_token_verifier -- --ignored`.
 
 use api::implementations::SupabaseTokenVerifier;
+use api::shared::account_id::AccountId;
 use api::traits::token_verifier::{TokenError, TokenVerifier};
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
-use storage::AccountId;
 use tokio::net::TcpListener;
 
 const TEST_EMAIL: &str = "verifier-test@example.com";

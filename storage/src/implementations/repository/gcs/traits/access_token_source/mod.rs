@@ -10,7 +10,8 @@ use crate::error::BackendError;
 /// Gives the OAuth 2.0 access token that a request to the GCS JSON API carries.
 ///
 /// The code that builds a [`GcsClient`](crate::implementations::repository::gcs::GcsClient) chooses the source. On Cloud Run it is a
-/// [`MetadataToken`](crate::implementations::repository::gcs::MetadataToken). A source keeps a token as long as it is valid, so the
+/// [`MetadataToken`](crate::implementations::repository::gcs::MetadataToken). Elsewhere it is a
+/// [`GcloudToken`](crate::implementations::repository::gcs::GcloudToken). A source keeps a token as long as it is valid, so the
 /// client can ask before each request.
 #[async_trait]
 pub trait AccessTokenSource: Send + Sync {

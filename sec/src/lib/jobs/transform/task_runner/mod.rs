@@ -2,7 +2,9 @@
 //!
 //! Provides [`run_task`], which runs one task of the worker step of a transform job. Task `i`
 //! checks the lease of its job kind, reads unit `i` of the plan, writes the unit through its
-//! [`UnitWork`], and records the result as the done object of the unit.
+//! [`UnitWork`], and records the result as the done object of the unit. [`read_plan_run`] checks
+//! the lease and reads the [`PlanRun`] of the plan of a task: its ingestion mode and its range. A
+//! unit work that writes every unit in one mode gets the mode from this function.
 //!
 //! ## Modules
 //!
@@ -10,14 +12,14 @@
 //! - [`constants`]: The margin a task keeps before the expiry of its lease.
 
 use jiff::{SignedDuration, Timestamp};
-use storage::implementations::repository::filesystem::DocumentKey;
+use storage::implementations::repository::filesystem::{DocumentKey, IngestionMode};
 use storage::implementations::repository::write_once::Blob;
 use storage::{JobKind, LeaseRepository, ReadRepository, WriteRepository};
 
 use constants::CLOCK_SKEW_MARGIN;
 
 use crate::jobs::plan::{PlanId, is_unit_done, read_plan, record_unit_done};
-use crate::jobs::transform::{TransformPlan, UnitOutcome, UnitWork};
+use crate::jobs::transform::{FiledDateRange, TransformPlan, UnitOutcome, UnitWork};
 
 pub mod constants;
 pub mod task_error;
@@ -38,13 +40,31 @@ pub struct TaskSpec {
     pub task_timeout: SignedDuration,
 }
 
-/// How a worker task ended.
+/// The fields of the run of a plan, for a unit work that writes every unit in the mode of its
+/// plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PlanRun {
+    /// The ingestion mode in which the work writes every unit.
+    pub ingestion_mode: IngestionMode,
+    /// The range of filed dates that the plan step listed, or `None` if it listed no range.
+    pub filed_date_range: Option<FiledDateRange>,
+}
+
+/// How a worker task ended.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TaskOutcome {
     /// The task wrote or skipped its unit, and recorded the result.
-    Finished(UnitOutcome),
+    Finished {
+        /// The key of the unit.
+        unit_key: String,
+        /// How the write of the unit ended.
+        outcome: UnitOutcome,
+    },
     /// The done object of the unit existed before the task ran, so the task did no work.
-    AlreadyRecorded,
+    AlreadyRecorded {
+        /// The key of the unit.
+        unit_key: String,
+    },
 }
 
 /// Runs task `task.task_index` of the worker step of the plan `task.plan_id`.
@@ -104,7 +124,9 @@ where
         .await
         .map_err(TaskError::FailedPlanStorage)?
     {
-        return Ok(TaskOutcome::AlreadyRecorded);
+        return Ok(TaskOutcome::AlreadyRecorded {
+            unit_key: unit.unit_key,
+        });
     }
     let outcome = work
         .write_unit(&unit)
@@ -116,7 +138,44 @@ where
     record_unit_done(store, &task.kind, task.plan_id, &unit.unit_key)
         .await
         .map_err(TaskError::FailedPlanStorage)?;
-    Ok(TaskOutcome::Finished(outcome))
+    Ok(TaskOutcome::Finished {
+        unit_key: unit.unit_key,
+        outcome,
+    })
+}
+
+/// Checks the lease as [`run_task`] does, then reads the [`PlanRun`] of the plan of `task`.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`TaskError::LostLease`] or [`TaskError::FailedLeaseRead`] as [`run_task`] does.
+/// - [`TaskError::FailedPlanStorage`] if the store fails to read the plan.
+/// - [`TaskError::MissingPlan`] if the store holds no plan of the ID.
+/// - [`TaskError::MissingIngestionMode`] if the plan holds no ingestion mode.
+pub async fn read_plan_run<L, S, E>(
+    leases: &L,
+    store: &S,
+    task: &TaskSpec,
+) -> Result<PlanRun, TaskError<E>>
+where
+    L: LeaseRepository,
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    check_lease(leases, task, Timestamp::now()).await?;
+    let plan: TransformPlan = read_plan(store, &task.kind, task.plan_id)
+        .await
+        .map_err(TaskError::FailedPlanStorage)?
+        .ok_or(TaskError::MissingPlan {
+            plan_id: task.plan_id,
+        })?;
+    let ingestion_mode = plan.ingestion_mode.ok_or(TaskError::MissingIngestionMode {
+        plan_id: task.plan_id,
+    })?;
+    Ok(PlanRun {
+        ingestion_mode,
+        filed_date_range: plan.filed_date_range,
+    })
 }
 
 /// Checks that the lease of the job kind names the plan of the task, and that at least one task
@@ -163,6 +222,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use async_trait::async_trait;
@@ -209,6 +269,13 @@ mod tests {
         async fn write_unit(&self, _unit: &PlannedUnit) -> Result<UnitOutcome, FailedTestUnit> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             self.result.clone()
+        }
+    }
+
+    /// The outcome of a work that wrote 10 rows of `as_is_facts`.
+    fn written() -> UnitOutcome {
+        UnitOutcome::Written {
+            rows_written: BTreeMap::from([("as_is_facts".to_owned(), 10)]),
         }
     }
 
@@ -264,11 +331,52 @@ mod tests {
                     size_in_bytes: 100,
                 },
             ],
+            ingestion_mode: None,
+            filed_date_range: None,
         };
         write_plan(&stores.store, &transform_notes(), plan_id(), &plan)
             .await
             .expect("Given an empty store, the write of the plan should always succeed");
         stores
+    }
+
+    /// Returns task 0 of the plan of `transform-daily`.
+    fn daily_task() -> TaskSpec {
+        TaskSpec {
+            kind: JobKind::new("transform-daily")
+                .expect("Given a valid hardcoded job kind, the creation should always succeed"),
+            ..task(0)
+        }
+    }
+
+    /// Takes the lease of the job kind of `task` for its plan, for 3 hours.
+    async fn take_daily_lease(stores: &Stores, task: &TaskSpec) {
+        let expires_at = Timestamp::now() + SignedDuration::from_hours(3);
+        stores
+            .leases
+            .acquire(&task.kind, &plan_id().to_string(), expires_at)
+            .await
+            .expect("Given a job kind without a lease, the acquire should always succeed");
+    }
+
+    /// Writes the plan of `task`, one filed date with `ingestion_mode` and `filed_date_range`.
+    async fn write_daily_plan(
+        stores: &Stores,
+        task: &TaskSpec,
+        ingestion_mode: Option<IngestionMode>,
+        filed_date_range: Option<FiledDateRange>,
+    ) {
+        let plan = TransformPlan {
+            units: vec![PlannedUnit {
+                unit_key: "2026-10-27".to_owned(),
+                size_in_bytes: 0,
+            }],
+            ingestion_mode,
+            filed_date_range,
+        };
+        write_plan(&stores.store, &task.kind, plan_id(), &plan)
+            .await
+            .expect("Given an empty store, the write of the plan should always succeed");
     }
 
     async fn take_lease(stores: &Stores, plan_id: &str, expires_at: Timestamp) {
@@ -293,7 +401,7 @@ mod tests {
     async fn should_write_nothing_when_the_lease_names_another_plan() {
         let stores = stores().await;
         take_lease(&stores, "2026-11-30T080000.000Z", Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = (0, false);
@@ -309,7 +417,7 @@ mod tests {
     async fn should_return_lost_lease_when_the_lease_names_another_plan() {
         let stores = stores().await;
         take_lease(&stores, "2026-11-30T080000.000Z", Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -328,7 +436,7 @@ mod tests {
     #[tokio::test]
     async fn should_return_lost_lease_when_the_store_holds_no_lease() {
         let stores = stores().await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -347,7 +455,7 @@ mod tests {
         let stores = stores().await;
         let expires_at = Timestamp::now() + SignedDuration::from_mins(60);
         take_lease(&stores, &plan_id().to_string(), expires_at).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = Err(TaskError::LostLease {
@@ -366,10 +474,13 @@ mod tests {
         let stores = stores().await;
         let expires_at = Timestamp::now() + SignedDuration::from_mins(62);
         take_lease(&stores, &plan_id().to_string(), expires_at).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
-        let expected_result = Ok(TaskOutcome::Finished(UnitOutcome::Written));
+        let expected_result = Ok(TaskOutcome::Finished {
+            unit_key: "2024q1".to_owned(),
+            outcome: written(),
+        });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
 
@@ -441,7 +552,7 @@ mod tests {
             .expect("Given a temp directory, creating a folder in it should always succeed");
         std::fs::write(directory.join("1"), b"not a lease")
             .expect("Given a new folder, writing a file in it should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = true;
@@ -462,10 +573,12 @@ mod tests {
         record_unit_done(&stores.store, &transform_notes(), plan_id(), "2024q1")
             .await
             .expect("Given an empty done folder, the write should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
-        let expected_result = Ok(TaskOutcome::AlreadyRecorded);
+        let expected_result = Ok(TaskOutcome::AlreadyRecorded {
+            unit_key: "2024q1".to_owned(),
+        });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
 
@@ -479,7 +592,7 @@ mod tests {
         record_unit_done(&stores.store, &transform_notes(), plan_id(), "2024q1")
             .await
             .expect("Given an empty done folder, the write should always succeed");
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(1);
 
         let expected_result = 0;
@@ -549,7 +662,7 @@ mod tests {
     async fn should_return_missing_unit_when_the_task_index_is_past_the_plan() {
         let stores = stores().await;
         take_valid_lease(&stores).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = task(2);
 
         let expected_result = Err(TaskError::MissingUnit {
@@ -568,7 +681,7 @@ mod tests {
         let stores = stores().await;
         let other_plan = "2026-11-30T080000.000Z";
         take_lease(&stores, other_plan, Timestamp::MAX).await;
-        let work = CountingWork::new(Ok(UnitOutcome::Written));
+        let work = CountingWork::new(Ok(written()));
         let task = TaskSpec {
             plan_id: PlanId::new(other_plan)
                 .expect("Given a hardcoded valid plan ID, parsing should always succeed"),
@@ -580,6 +693,102 @@ mod tests {
         });
 
         let result = run_task(&stores.leases, &stores.store, &work, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_ingestion_mode_of_the_plan_when_the_plan_holds_a_mode() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        write_daily_plan(&stores, &task, Some(IngestionMode::Backfill), None).await;
+
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Backfill,
+            filed_date_range: None,
+        });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_range_of_the_plan_when_the_plan_holds_a_range() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        let range = FiledDateRange {
+            first_day: jiff::civil::date(2026, 10, 1),
+            last_day: jiff::civil::date(2026, 10, 30),
+        };
+        write_daily_plan(
+            &stores,
+            &task,
+            Some(IngestionMode::Incremental),
+            Some(range),
+        )
+        .await;
+
+        let expected_result = Ok(PlanRun {
+            ingestion_mode: IngestionMode::Incremental,
+            filed_date_range: Some(FiledDateRange {
+                first_day: jiff::civil::date(2026, 10, 1),
+                last_day: jiff::civil::date(2026, 10, 30),
+            }),
+        });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_ingestion_mode_when_the_plan_holds_no_mode() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+        write_daily_plan(&stores, &task, None, None).await;
+
+        let expected_result = Err(TaskError::MissingIngestionMode { plan_id: plan_id() });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_plan_when_the_store_holds_no_plan_of_the_task() {
+        let stores = stores().await;
+        let task = daily_task();
+        take_daily_lease(&stores, &task).await;
+
+        let expected_result = Err(TaskError::MissingPlan { plan_id: plan_id() });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_lost_lease_when_the_plan_holds_no_mode_and_no_lease_is_stored() {
+        let stores = stores().await;
+        let task = daily_task();
+        write_daily_plan(&stores, &task, None, None).await;
+
+        let expected_result = Err(TaskError::LostLease {
+            kind: task.kind.clone(),
+            plan_id: plan_id(),
+            reason: LostLeaseReason::MissingLease,
+        });
+
+        let result =
+            read_plan_run::<_, _, FailedTestUnit>(&stores.leases, &stores.store, &task).await;
 
         assert_eq!(result, expected_result);
     }

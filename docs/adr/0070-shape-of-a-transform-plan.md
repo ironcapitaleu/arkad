@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29), with the expiry condition accepted on 2026-11-29 ([STA-635 comment `32191560`](https://linear.app/state-machine/issue/STA-635#comment-32191560), accessed 2026-11-29) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29), with the expiry condition accepted on 2026-11-29 ([STA-635 comment `32191560`](https://linear.app/state-machine/issue/STA-635#comment-32191560), accessed 2026-11-29). Amendment 4 accepted by the project owner on 2026-12-01 ([STA-648 comment `4e6b0344`](https://linear.app/state-machine/issue/STA-648#comment-4e6b0344), accessed 2026-12-01) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -121,6 +121,55 @@ The rule holds for every way a plan step can succeed:
 - If the workflow failed to delete the lease after a worker step, and the lease has not expired,
   the next run without units runs that plan again. The lease check passes, and each task whose
   unit has a done object ends at once. An expired lease ends the run without a worker step.
+
+## Amendment 4: A Plan Holds the Ingestion Mode of Its Run
+
+Date: 2026-12-01.
+
+**Reason.** Each unit of `transform-daily` writes its `unit_manifests` row with the ingestion mode
+of the run: `backfill` if the plan step took every stored filing (`ARKAD_UNITS=all`), and
+`incremental` otherwise ([ADR 0083](0083-lookback-run-writes-incremental.md)). The plan holds no
+mode, so the worker step reads `ARKAD_UNITS` again. If the workflow passes another value to the
+worker step, every unit gets the wrong mode, and the run still succeeds. A Notes unit takes the
+mode of its Notes file, so a plan of `transform-notes` needs no mode.
+
+**Decision.**
+
+1. **A plan holds an optional field `ingestion_mode` next to `units`.** The plan step of
+   `transform-daily` writes `backfill` or `incremental`. The plan step of `transform-notes` writes
+   no field. Example: `{"units":[{"unit_key":"2026-10-27","size_in_bytes":0}],"ingestion_mode":"backfill"}`.
+2. **The worker step of `transform-daily` takes the mode from the plan, and reads no
+   `ARKAD_UNITS`.** If the plan has no mode, each task fails with `MissingIngestionMode` before
+   its unit starts. The failure kind is `bad_unit`.
+3. **A stored plan without the field reads as a plan without a mode.** A plan of
+   `transform-notes` reads as before. A plan of `transform-daily` from before this amendment fails
+   its tasks by item 2. Its units have no done object, so the next plan carries them over and
+   writes them in the mode of that run.
+4. **A later field of the run goes next to `ingestion_mode` as its own optional field.** It does
+   not change `ingestion_mode` or the units.
+
+**Options considered.**
+
+| Option | Worker reads `ARKAD_UNITS` | Plan of `transform-notes` changes | Old plan of `transform-daily` |
+| ------ | -------------------------- | --------------------------------- | ----------------------------- |
+| **A (chosen): optional field of the plan** | No | No | Fails its tasks, units carry over |
+| B: a mode in each unit | No | Each unit gets a field | Needs a default per unit |
+| C: a required field with the default `incremental` | No | Gets a field | Writes `incremental`, also for a backfill plan |
+| D: the worker step keeps `ARKAD_UNITS` | Yes | No | Runs as before |
+
+- A stores the mode once per run, as the run has one mode. The JSON of a Notes plan stays the same.
+- B repeats the mode in every unit, and a carried-over unit keeps the mode of an earlier run.
+- C writes the wrong mode for a plan of a backfill run from before this amendment, which is the
+  failure this amendment removes.
+- D keeps the failure: a worker step with another `ARKAD_UNITS` writes in the wrong mode.
+
+**Consequences.**
+
+- The workflow passes `ARKAD_UNITS` only to the plan step. The worker step ignores it.
+- A plan of `transform-daily` from before this amendment costs one failed worker step. The next
+  run carries its units over.
+- The plan step logs `ingestion_mode` with `transform_plan_written`, and each task of
+  `transform-daily` logs it with its unit events.
 
 ## Options Considered
 

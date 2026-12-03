@@ -7,9 +7,17 @@
 //! [`FilingRows`] of one filing at a time, and pushes the rows of each dataset as one digest group.
 //! It adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that
 //! the reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from
-//! its own [`SourceCounts`]. Its [`WrittenUnit`]s stay invisible until
+//! its own [`SourceCounts`]. A rejected filing writes no row: its source rows count in
+//! `dropped_rows` of `as_is_facts`, and its one source row of `filings` in `dropped_rows` of
+//! `filings`. If too many filings are rejected, [`TransformUnitWriter::finish`] fails the unit.
+//! The [`WrittenUnit`]s of the writer stay invisible until
 //! [`write_task_manifest()`](crate::datasets::write_task_manifest()) writes the list file of the
-//! task.
+//! task. [`TransformUnitWriter::restart_with_buckets`] drops what the writer holds and starts the
+//! units again with the bucket split of a Notes file.
+//!
+//! ## Modules
+//!
+//! - [`constants`]: The threshold of rejected filings.
 
 use std::collections::BTreeMap;
 
@@ -17,14 +25,18 @@ use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
 use storage::implementations::repository::write_once::Blob;
 use storage::{ListRepository, ReadRepository, WriteRepository};
 
-use crate::datasets::implementations::{DroppedRows, TableRows};
+use crate::datasets::implementations::{DroppedRows, NotesSplit, TableRows};
 use crate::datasets::{
-    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FindingRow, PartOrder, UnitSpec, UnitStart,
-    UnitWriteError, UnitWriter, WrittenUnit,
+    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FindingRow, PartOrder, TaskAttempt, UnitSpec,
+    UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
 };
 use crate::shared::filing_rows::FilingRows;
 use crate::shared::row_digest::DigestRow;
 use crate::shared::source_counts::{DropReason, SourceCounts};
+
+use self::constants::{REJECTED_FILINGS_FLOOR, REJECTED_FILINGS_MAX_PERCENT};
+
+pub mod constants;
 
 /// The result of [`TransformUnitWriter::start`]: a skip by rule 2, or a writer of the units.
 #[derive(Debug)]
@@ -57,8 +69,12 @@ pub struct TransformUnitWriter<'s, S> {
     filings: Option<UnitWriter<'s, FilingRow, S>>,
     candidates: Option<UnitWriter<'s, CandidateRow, S>>,
     findings: Option<UnitWriter<'s, FindingRow, S>>,
+    split: Option<NotesSplit>,
+    attempt: TaskAttempt,
     as_is_facts_dropped: BTreeMap<DropReason, u64>,
     filings_dropped: BTreeMap<DropReason, u64>,
+    written_filings: u64,
+    rejected_filings: u64,
 }
 
 impl<'s, S> TransformUnitWriter<'s, S>
@@ -69,6 +85,10 @@ where
 {
     /// Applies rules 1 and 2 of a write to the unit of `spec` in each of the four datasets, through
     /// [`UnitWriter::start`].
+    ///
+    /// If `spec` has the split [`NotesSplit::Stream`], and the current unit of the key in a dataset
+    /// that does not skip has the split [`NotesSplit::Buckets`], the writer starts with the split
+    /// [`NotesSplit::Buckets`] and the attempt with `-b`.
     ///
     /// # Returns
     ///
@@ -82,23 +102,74 @@ where
         store: &'s S,
         spec: UnitSpec,
     ) -> Result<TransformUnitStart<'s, S>, UnitWriteError> {
-        let writer = Self {
+        let (split, attempt) = (spec.split, spec.attempt);
+        let mut writer = Self {
             as_is_facts: writer(store, spec.clone()).await?,
             filings: writer(store, spec.clone()).await?,
             candidates: writer(store, spec.clone()).await?,
             findings: writer(store, spec).await?,
+            split,
+            attempt,
             as_is_facts_dropped: BTreeMap::new(),
             filings_dropped: BTreeMap::new(),
+            written_filings: 0,
+            rejected_filings: 0,
         };
         let skipped = writer.as_is_facts.is_none()
             && writer.filings.is_none()
             && writer.candidates.is_none()
             && writer.findings.is_none();
-        Ok(if skipped {
-            TransformUnitStart::Skipped
-        } else {
-            TransformUnitStart::Write(Box::new(writer))
-        })
+        if skipped {
+            return Ok(TransformUnitStart::Skipped);
+        }
+        if split == Some(NotesSplit::Stream) && writer.has_current_bucket_split() {
+            writer.restart_with_buckets();
+        }
+        Ok(TransformUnitStart::Write(Box::new(writer)))
+    }
+
+    /// Returns the split of the units: [`NotesSplit::Buckets`] after
+    /// [`Self::restart_with_buckets`], otherwise the split of the spec.
+    #[must_use]
+    pub const fn split(&self) -> Option<NotesSplit> {
+        self.split
+    }
+
+    /// Returns the task attempt of the units, with `is_bucket_split` after
+    /// [`Self::restart_with_buckets`]. The list file of the task names this attempt.
+    #[must_use]
+    pub const fn attempt(&self) -> TaskAttempt {
+        self.attempt
+    }
+
+    /// Returns the number of filings the writer took since its start or its last restart: the
+    /// written filings and the rejected filings.
+    #[must_use]
+    pub const fn selected_filings(&self) -> u64 {
+        self.written_filings + self.rejected_filings
+    }
+
+    /// Drops every row, part, and count the writer holds, and starts each unit again with the split
+    /// [`NotesSplit::Buckets`], under the attempt with `-b`.
+    ///
+    /// The parts written before stay in the store. No list file names them, so no reader reads
+    /// them.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the writer already has the split [`NotesSplit::Buckets`] and has written a part,
+    /// because the next part would take the path of that part.
+    pub fn restart_with_buckets(&mut self) {
+        restart(&mut self.as_is_facts);
+        restart(&mut self.filings);
+        restart(&mut self.candidates);
+        restart(&mut self.findings);
+        self.split = Some(NotesSplit::Buckets);
+        self.attempt.is_bucket_split = true;
+        self.as_is_facts_dropped.clear();
+        self.filings_dropped.clear();
+        self.written_filings = 0;
+        self.rejected_filings = 0;
     }
 
     /// Adds the rows of one filing to each dataset as one digest group, and its dropped rows to
@@ -115,7 +186,20 @@ where
         push(&mut self.candidates, rows.candidates).await?;
         push(&mut self.findings, rows.findings).await?;
         add_dropped(&mut self.as_is_facts_dropped, &rows.counts);
+        self.written_filings += 1;
         Ok(())
+    }
+
+    /// Counts a filing that the filing machine rejected. Its `counts` go to `dropped_rows` of
+    /// `as_is_facts`, and its one source row of `filings`, the `sub` row or the instance, goes to
+    /// `dropped_rows` of `filings`, both as [`DropReason::RejectedFiling`].
+    pub fn reject_filing(&mut self, counts: &SourceCounts) {
+        add_dropped(&mut self.as_is_facts_dropped, counts);
+        *self
+            .filings_dropped
+            .entry(DropReason::RejectedFiling)
+            .or_insert(0) += 1;
+        self.rejected_filings += 1;
     }
 
     /// Adds the rows that the reader dropped before any parse: `as_is_facts` to `dropped_rows` of
@@ -131,10 +215,25 @@ where
     /// `source_rows` gives the `source_rows` of `as_is_facts` and `filings`. The other datasets map
     /// many rows to one, so they get no `source_rows` and no `dropped_rows`.
     ///
+    /// Before it writes, the writer checks the rejected filings. The selected filings of the unit
+    /// are the filings of [`Self::push_filing`] and [`Self::reject_filing`].
+    ///
     /// # Errors
     ///
-    /// Returns the [`UnitWriteError`] of [`UnitWriter::finish`].
+    /// Returns:
+    /// - [`UnitWriteError::TooManyRejectedFilings`] if more than
+    ///   [`REJECTED_FILINGS_MAX_PERCENT`] percent of the selected filings are rejected and at least
+    ///   [`REJECTED_FILINGS_FLOOR`] are, or if every selected filing is rejected. The writer then
+    ///   writes no last part.
+    /// - The [`UnitWriteError`] of [`UnitWriter::finish`].
     pub async fn finish(self, source_rows: SourceRows) -> Result<Vec<WrittenUnit>, UnitWriteError> {
+        let selected = self.written_filings + self.rejected_filings;
+        if has_too_many_rejected(self.rejected_filings, selected) {
+            return Err(UnitWriteError::TooManyRejectedFilings {
+                rejected: self.rejected_filings,
+                selected,
+            });
+        }
         let units = [
             finish(
                 self.as_is_facts,
@@ -153,6 +252,42 @@ where
         ];
         Ok(units.into_iter().flatten().collect())
     }
+
+    /// Returns whether the current unit of the key in a dataset that does not skip has the split
+    /// [`NotesSplit::Buckets`].
+    fn has_current_bucket_split(&self) -> bool {
+        [
+            self.as_is_facts.as_ref().map(UnitWriter::current_split),
+            self.filings.as_ref().map(UnitWriter::current_split),
+            self.candidates.as_ref().map(UnitWriter::current_split),
+            self.findings.as_ref().map(UnitWriter::current_split),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|split| split == Some(NotesSplit::Buckets))
+    }
+}
+
+/// Restarts the writer with the bucket split, if the dataset has one.
+fn restart<R, S>(writer: &mut Option<UnitWriter<'_, R, S>>)
+where
+    R: ArrowRow + PartOrder + DigestRow,
+    S: WriteRepository<Record = Blob>
+        + ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    if let Some(writer) = writer {
+        writer.restart_with_buckets();
+    }
+}
+
+/// Returns whether `rejected` of `selected` filings fail a unit: more than
+/// [`REJECTED_FILINGS_MAX_PERCENT`] percent and at least [`REJECTED_FILINGS_FLOOR`], or every
+/// selected filing.
+const fn has_too_many_rejected(rejected: u64, selected: u64) -> bool {
+    let above_share = rejected * 100 > REJECTED_FILINGS_MAX_PERCENT * selected;
+    let every_filing = rejected > 0 && rejected == selected;
+    (above_share && rejected >= REJECTED_FILINGS_FLOOR) || every_filing
 }
 
 /// Starts the writer of the unit of `spec` in the dataset of `R`, or returns `None` if the dataset
@@ -559,6 +694,325 @@ mod tests {
             .expect("Given a store in a temp directory, the finish should always succeed");
         let result: Vec<Vec<TableRows>> =
             units.into_iter().map(|unit| unit.row.source_rows).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_filing_once_when_the_writer_restarts_between_two_pushes() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+
+        let expected_result = vec![
+            (Some(NotesSplit::Buckets), 613),
+            (Some(NotesSplit::Buckets), 1),
+            (Some(NotesSplit::Buckets), 88),
+            (Some(NotesSplit::Buckets), 0),
+        ];
+
+        writer.restart_with_buckets();
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given a restart that dropped the first push, the push should succeed");
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        let result: Vec<(Option<NotesSplit>, u64)> = units
+            .into_iter()
+            .map(|unit| (unit.row.split, unit.row.row_count))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_no_filing_when_the_writer_restarts_after_a_rejected_filing() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer.reject_filing(&SourceCounts::rejected(10));
+
+        let expected_result = 0;
+
+        writer.restart_with_buckets();
+        let result = writer.selected_filings();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_start_with_the_bucket_split_when_the_current_unit_has_the_bucket_split() {
+        let (_root, store) = temp_store();
+        let buckets = UnitSpec {
+            split: Some(NotesSplit::Buckets),
+            ..spec(Uuid::nil())
+        };
+        let TransformUnitStart::Write(mut writer) = TransformUnitWriter::start(&store, buckets)
+            .await
+            .expect("Given a store in a temp directory, the start should always succeed")
+        else {
+            panic!("Given an empty store, the writer should not skip");
+        };
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        write_task_manifest(&store, &task(Uuid::nil()), units, Timestamp::UNIX_EPOCH)
+            .await
+            .expect("Given units of the task, the write of the list file should always succeed");
+        let rerun = UnitSpec {
+            transform_version: 2,
+            ..spec(Uuid::from_u128(1))
+        };
+
+        let expected_result = (
+            Some(NotesSplit::Buckets),
+            TaskAttempt {
+                number: 0,
+                is_bucket_split: true,
+            },
+        );
+
+        let writer = started(
+            TransformUnitWriter::start(&store, rerun)
+                .await
+                .expect("Given a store in a temp directory, the start should always succeed"),
+        );
+        let result = (writer.split(), writer.attempt());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_drop_the_counts_of_a_rejected_filing_when_the_writer_restarts() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        let rejected_before_the_restart = SourceCounts::rejected(10);
+        let rejected_after_the_restart = SourceCounts::rejected(0);
+        writer.reject_filing(&rejected_before_the_restart);
+        writer.restart_with_buckets();
+        writer.reject_filing(&rejected_after_the_restart);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+
+        let expected_result = vec![
+            vec![DroppedRows {
+                reason: "DuplicateRow".to_owned(),
+                rows: 65,
+            }],
+            vec![DroppedRows {
+                reason: "RejectedFiling".to_owned(),
+                rows: 1,
+            }],
+        ];
+
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given one rejected filing of 2, the finish should always succeed");
+        let result: Vec<Vec<DroppedRows>> = units
+            .into_iter()
+            .take(2)
+            .map(|unit| unit.row.dropped_rows)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_attempt_of_the_spec_when_the_spec_has_the_bucket_split() {
+        let (_root, store) = temp_store();
+        let buckets = UnitSpec {
+            split: Some(NotesSplit::Buckets),
+            ..spec(Uuid::nil())
+        };
+        let mut writer = started(
+            TransformUnitWriter::start(&store, buckets.clone())
+                .await
+                .expect("Given a store in a temp directory, the start should always succeed"),
+        );
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        write_task_manifest(&store, &task(Uuid::nil()), units, Timestamp::UNIX_EPOCH)
+            .await
+            .expect("Given units of the task, the write of the list file should always succeed");
+        let rerun = UnitSpec {
+            transform_version: 2,
+            ..buckets
+        };
+
+        let expected_result = (Some(NotesSplit::Buckets), ATTEMPT);
+
+        let writer = started(
+            TransformUnitWriter::start(&store, rerun)
+                .await
+                .expect("Given a store in a temp directory, the start should always succeed"),
+        );
+        let result = (writer.split(), writer.attempt());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_unit_when_1_of_20_filings_is_rejected() {
+        let (rejected, selected) = (1, 20);
+
+        let expected_result = false;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_unit_when_6_of_100_filings_are_rejected() {
+        let (rejected, selected) = (6, 100);
+
+        let expected_result = true;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_unit_when_5_of_100_filings_are_rejected() {
+        let (rejected, selected) = (5, 100);
+
+        let expected_result = false;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_unit_when_2_of_10_filings_are_rejected() {
+        let (rejected, selected) = (2, 10);
+
+        let expected_result = false;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_unit_when_both_of_2_filings_are_rejected() {
+        let (rejected, selected) = (2, 2);
+
+        let expected_result = true;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_unit_when_the_unit_has_no_filing() {
+        let (rejected, selected) = (0, 0);
+
+        let expected_result = false;
+
+        let result = has_too_many_rejected(rejected, selected);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_a_rejected_filing_in_the_dropped_rows_of_both_datasets() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        let rejected = SourceCounts::rejected(10);
+
+        let expected_result = vec![
+            vec![
+                DroppedRows {
+                    reason: "DuplicateRow".to_owned(),
+                    rows: 65,
+                },
+                DroppedRows {
+                    reason: "RejectedFiling".to_owned(),
+                    rows: 10,
+                },
+            ],
+            vec![DroppedRows {
+                reason: "RejectedFiling".to_owned(),
+                rows: 1,
+            }],
+        ];
+
+        writer.reject_filing(&rejected);
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given one rejected filing of 2, the finish should always succeed");
+        let result: Vec<Vec<DroppedRows>> = units
+            .into_iter()
+            .take(2)
+            .map(|unit| unit.row.dropped_rows)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_too_many_rejected_filings_when_every_filing_is_rejected() {
+        let (_root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer.reject_filing(&SourceCounts::rejected(10));
+        writer.reject_filing(&SourceCounts::rejected(0));
+
+        let expected_result = Err(UnitWriteError::TooManyRejectedFilings {
+            rejected: 2,
+            selected: 2,
+        });
+
+        let result = writer.finish(SourceRows::default()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_no_part_when_too_many_filings_are_rejected() {
+        let (root, store) = temp_store();
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+        for _ in 0..3 {
+            writer.reject_filing(&SourceCounts::rejected(10));
+        }
+        // The test checks the files after the error, not the error.
+        let _ = writer.finish(SourceRows::default()).await;
+
+        let expected_result = 0;
+
+        let result = std::fs::read_dir(root.path())
+            .expect("Given a temp directory, the read of its entries should always succeed")
+            .count();
 
         assert_eq!(result, expected_result);
     }

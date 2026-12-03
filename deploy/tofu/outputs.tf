@@ -1,0 +1,29 @@
+output "workload_identity_provider" {
+  description = "The full name of the provider of Workload Identity Federation, for the GitHub environment."
+  value       = google_iam_workload_identity_pool_provider.github.name
+}
+
+output "planner_email" {
+  description = "The email of `planner`, for the GitHub environment."
+  value       = google_service_account.planner.email
+}
+
+output "deployer_email" {
+  description = "The email of `deployer`, for the GitHub environment."
+  value       = google_service_account.deployer.email
+}
+
+output "buckets" {
+  description = "The name of each data bucket, by key: `raw`, `datasets`, and `control`."
+  value       = { for key, bucket in google_storage_bucket.data : key => bucket.name }
+}
+
+output "extract_runtime_email" {
+  description = "The email of `extract-runtime`, the account of the extract jobs."
+  value       = google_service_account.extract_runtime.email
+}
+
+output "transform_runtime_email" {
+  description = "The email of `transform-runtime`, the account of the jobs `transform-*` and `series-*`."
+  value       = google_service_account.transform_runtime.email
+}

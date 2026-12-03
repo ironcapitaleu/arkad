@@ -1,8 +1,8 @@
 //! # Notes Reader
 //!
 //! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables of one Notes file as maps and the
-//! selection of its filings. Provides [`stream_filings`], which sends one filing at a time to a
-//! channel.
+//! selection of its filings. Provides [`stream_filings`] and [`bucket_filings`], which send one
+//! filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
 //! [`SELECTED_FORMS`] and their amendments, and builds one [`NotesFiling`] from the `num` and `txt`
@@ -10,6 +10,9 @@
 //!
 //! ## Modules
 //!
+//! - [`mod@bucket_count`]: The number K of buckets of the bucket split, [`bucket_count()`].
+//! - [`bucket_split`]: The bucket split by hash buckets of `adsh`, [`bucket_of`], and its
+//!   [`BucketEnd`].
 //! - [`notes_reader_error`]: The [`NotesReaderError`] of a read.
 //! - [`stream_split`]: The stream split by `adsh`, its channel message [`SplitFiling`], and its
 //!   [`StreamEnd`].
@@ -23,10 +26,14 @@ use crate::shared::form::{Form, SELECTED_FORMS};
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
 use crate::shared::source_counts::DropReason;
 
+pub mod bucket_count;
+pub mod bucket_split;
 mod columns;
 pub mod notes_reader_error;
 pub mod stream_split;
 
+pub use bucket_count::{BUCKET_TEXT_BYTES, bucket_count};
+pub use bucket_split::{BucketEnd, bucket_filings, bucket_of};
 pub use notes_reader_error::NotesReaderError;
 pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 

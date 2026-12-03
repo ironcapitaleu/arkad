@@ -4,19 +4,30 @@
 //!
 //! ## Modules
 //!
+//! - [`fake_account_plan_repository`]: A fake
+//!   [`AccountPlanRepository`](crate::traits::account_plan_repository::AccountPlanRepository) that
+//!   holds the plan of each subscribed account.
+//! - [`fake_api_key_repository`]: A fake
+//!   [`ApiKeyRepository`](crate::traits::api_key_repository::ApiKeyRepository) that keeps its keys
+//!   in memory.
 //! - [`fake_app_state`]: An [`AppState`](crate::routes::AppState) with a fake verifier that
 //!   rejects every token.
 //! - [`fake_jwks_source`]: A fake
 //!   [`JwksSource`](crate::implementations::supabase_token_verifier::JwksSource) that serves the
 //!   key sets a test sets up.
+//! - [`fake_quota_store`]: A fake [`QuotaStore`](crate::traits::quota_store::QuotaStore) that
+//!   counts in memory, and the clock that sets its time.
 //! - [`fake_token_verifier`]: A fake [`TokenVerifier`](crate::traits::token_verifier::TokenVerifier)
 //!   that accepts the tokens a test sets up.
 //! - [`sample_plan_limits`]: A valid value of `PLAN_LIMITS` with made-up numbers.
 //! - `test_signing_key`: A key pair that a test generates to sign login tokens. Only the unit tests
 //!   compile it, because it needs the dev-dependencies `aws-lc-rs` and `base64`.
 
+pub mod fake_account_plan_repository;
+pub mod fake_api_key_repository;
 pub mod fake_app_state;
 pub mod fake_jwks_source;
+pub mod fake_quota_store;
 pub mod fake_token_verifier;
 pub mod sample_plan_limits;
 #[cfg(test)]

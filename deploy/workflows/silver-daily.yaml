@@ -1,0 +1,179 @@
+# Runs the silver steps of the daily path after `daily_filings`: the transform of the filed dates,
+# then the series step.
+#
+# Argument, optional, as a map:
+#   units:       `all` to transform every stored filing. If `units`, `from`, and `to` are all unset,
+#                the transform takes the filing window that ends yesterday in New York.
+#   from, to:    the first and the last filed date of a lookback run, in the form of
+#                `daily_filings`: a date, `yesterday`, or `yesterday-N`. Unset `to` means
+#                yesterday. The workflow fails before the transform if `units` is also set.
+#   series_mode: `base` to ask the series step for a base run. Unset lets the plan step choose.
+#
+# A failed transform does not stop the series step, also after a busy transform lease (ADR 0034,
+# Amendment 1). The workflow then fails after the series step. If both steps fail, the error holds
+# both errors.
+main:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - env:
+              - name: ARKAD_JOB_KIND
+                value: transform-daily
+          - transform_plan_env: []
+          - transform: null
+          - transform_error: null
+    - default_input:
+        switch:
+          - condition: ${input == null}
+            steps:
+              - empty_input:
+                  assign:
+                    - input: {}
+    - check_units_and_range:
+        switch:
+          - condition: ${map.get(input, "units") != null and (map.get(input, "from") != null or map.get(input, "to") != null)}
+            steps:
+              - raise_conflicting_units_and_range:
+                  raise:
+                    event: conflicting_units_and_range
+                    message: The argument units excludes the arguments from and to
+    - read_units:
+        switch:
+          - condition: ${map.get(input, "units") != null}
+            steps:
+              - add_units:
+                  assign:
+                    - transform_plan_env: '${[{"name": "ARKAD_UNITS", "value": input.units}]}'
+    - read_from:
+        switch:
+          - condition: ${map.get(input, "from") != null}
+            steps:
+              - add_from:
+                  assign:
+                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_FROM", "value": map.get(input, "from")}])}'
+    - read_to:
+        switch:
+          - condition: ${map.get(input, "to") != null}
+            steps:
+              - add_to:
+                  assign:
+                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_TO", "value": map.get(input, "to")}])}'
+    - read_series_mode:
+        call: series_mode_env
+        args:
+          input: ${input}
+        result: series_plan_env
+    - transform:
+        try:
+          call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
+          args:
+            workflow_id: leased-job
+            location: ${location}
+            project_id: ${project}
+            connector_params:
+              timeout: 31536000
+            argument:
+              kind: transform-daily
+              env: ${env}
+              plan_env: ${transform_plan_env}
+              tasks_from: units
+              terms:
+                parallel_tasks: 4
+                task_timeout_seconds: 3600
+                attempts: 2
+                memory: 1Gi
+          result: transform
+        except:
+          as: error
+          steps:
+            - keep_transform_error:
+                assign:
+                  - transform_error: ${error}
+    - series:
+        try:
+          call: run_series
+          args:
+            project: ${project}
+            location: ${location}
+            plan_env: ${series_plan_env}
+          result: series
+        except:
+          as: error
+          steps:
+            - raise_both_errors:
+                switch:
+                  - condition: ${transform_error != null}
+                    steps:
+                      - raise_silver_steps_failed:
+                          raise:
+                            event: silver_steps_failed
+                            message: The transform step and the series step failed
+                            context:
+                              transform_error: ${transform_error}
+                              series_error: ${error}
+            - raise_series_error:
+                raise: ${error}
+    - raise_transform_error:
+        switch:
+          - condition: ${transform_error != null}
+            steps:
+              - raise_after_series:
+                  raise: ${transform_error}
+    - done:
+        return:
+          transform: ${transform}
+          series: ${series}
+
+# Returns the variables of the series plan step: `ARKAD_SERIES_MODE=base` if the argument
+# `series_mode` is `base`, and none if it is unset. Fails on any other value, before the transform starts.
+series_mode_env:
+  params: [input]
+  steps:
+    - read:
+        assign:
+          - mode: ${map.get(input, "series_mode")}
+    - choose:
+        switch:
+          - condition: ${mode == null}
+            steps:
+              - no_mode:
+                  return: []
+          - condition: ${mode == "base"}
+            steps:
+              - base:
+                  return:
+                    - name: ARKAD_SERIES_MODE
+                      value: base
+    - raise_unknown_mode:
+        raise:
+          event: unknown_series_mode
+          message: ${"The series mode " + json.encode_to_string(mode) + " is not base"}
+
+# Starts `leased-job` for the job kind `series`, and returns its result.
+run_series:
+  params: [project, location, plan_env]
+  steps:
+    - run:
+        call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
+        args:
+          workflow_id: leased-job
+          location: ${location}
+          project_id: ${project}
+          connector_params:
+            timeout: 31536000
+          argument:
+            kind: series
+            env: []
+            plan_env: ${plan_env}
+            tasks_from: run_tasks
+            terms:
+              parallel_tasks: 16
+              task_timeout_seconds: 1800
+              attempts: 2
+              memory: 4Gi
+        result: series
+    - done:
+        return: ${series}

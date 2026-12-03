@@ -12,6 +12,7 @@
 //!
 //! - [`extraction`]: The [`Extraction`](extraction::Extraction) entry point, which builds the extract super-states by ingestion mode and source.
 //! - [`filing_machine`]: [`run_filing`](filing_machine::run_filing), which runs the states of the filing machine on one filing.
+//! - [`series_machine`]: [`run_series_task`](series_machine::run_series_task), which runs the states of the series step on one task.
 //! - [`states`]: The Extract, Transform, and Load states, each with its own input, output, and context.
 //! - [`transitions`]: The `TryFrom`/`From` conversions that assemble a successor state from a source state's data.
 //!
@@ -22,5 +23,6 @@
 
 pub mod extraction;
 pub mod filing_machine;
+pub mod series_machine;
 pub mod states;
 pub mod transitions;

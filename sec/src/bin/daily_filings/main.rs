@@ -1,5 +1,3 @@
-mod constants;
-mod dates;
 // Each binary is its own crate root, so it cannot import another binary's modules. `#[path]`
 // compiles each shared file into this binary as a private module, so all binaries build the
 // client and the store the same way.
@@ -9,6 +7,8 @@ mod batch_log;
 mod json_log;
 #[path = "../shared/new_york_clock.rs"]
 mod new_york_clock;
+#[path = "../shared/run_dates.rs"]
+mod run_dates;
 #[path = "../shared/sec_client.rs"]
 mod sec_client;
 // This binary uses only the generic writer, so the Company Facts and Notes items would fire
@@ -29,10 +29,9 @@ use batch_log::{
     BatchEvent, daily_summary, log_error, log_item, log_summary, startup_create_root,
     startup_sec_client,
 };
-use constants::{FROM_ENV_VAR, TO_ENV_VAR};
-use dates::run_dates;
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
+use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
 use storage_root::raw_writer;
 
 #[tokio::main]

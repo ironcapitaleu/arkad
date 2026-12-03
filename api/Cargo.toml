@@ -59,8 +59,9 @@ base64 = "0.23"
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs", "use_pem"] }
 http-body-util = "0.1"
 pretty_assertions = "1"
-# Paused time lets the tests of the key refresh skip ahead without waiting.
-tokio = { version = "1.52.3", features = ["test-util"] }
+# Paused time lets the tests of the key refresh skip ahead without waiting. The contract check of
+# concurrent quota counts starts its calls together at a barrier.
+tokio = { version = "1.52.3", features = ["sync", "test-util"] }
 tower = { version = "0.5", features = ["util"] }
 
 [lib]

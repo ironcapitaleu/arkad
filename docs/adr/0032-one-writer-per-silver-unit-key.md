@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27) |
+| Status | Accepted by the project owner on 2026-11-21 ([STA-463 comment `5fa1a8f7`](https://linear.app/state-machine/issue/STA-463#comment-5fa1a8f7)). The project owner accepted [Amendment 1](#amendment-1-the-cloud-run-assumptions-hold) on 2026-11-21 ([STA-550 comment `2421befd`](https://linear.app/state-machine/issue/STA-550#comment-2421befd), accessed 2026-11-27). The project owner accepted [Amendment 2](#amendment-2-the-lease-starts-at-the-clock-read) on 2026-12-01 ([STA-641 comment `0ae836f5`](https://linear.app/state-machine/issue/STA-641#comment-0ae836f5), accessed 2026-12-01) |
 | Date | 2026-11-16 |
 | Deciders | The project owner |
 | Ticket | [STA-463](https://linear.app/state-machine/issue/STA-463/design-silver-writer-and-transform-job-plan) |
@@ -102,6 +102,32 @@ attempt ended.
   ([Container runtime contract](https://docs.cloud.google.com/run/docs/container-contract), accessed 2026-11-21)
   This ADR does not rest on the order of tasks, so the sentence changes none of
   its decisions.
+
+## Amendment 2: The Lease Starts at the Clock Read
+
+Date: 2026-12-01. Accepted by the project owner on 2026-12-01.
+
+**Reason.** A plan step reads the system clock once for the plan ID. That time is the plan ID
+and, for a series run, the `computed_at` that every task writes. A clock read for another purpose,
+such as the listing window of the plan step of `transform-daily`, does not name the plan. Decision 2 starts the expiry at the time of
+`acquire`, a second time. The transform plan step reads the clock just before `acquire`, so the two
+times differ by microseconds. The series plan step reads the clock before it reads the units and
+the entities of the `candidates` units, and takes the lease after those reads
+([ADR 0073](0073-series-plan-step-reads-before-the-lease.md)). Its two times differ by the length of
+the reads.
+
+**Decision.** The expiry starts at the clock read that gives the plan ID, not at `acquire`. The rest of
+decision 2 stands. For a series run, the 20 minutes also cover the reads before `acquire`.
+
+**Consequences.**
+
+- One time names the plan, starts the lease, and gives the `computed_at` of a series run.
+- A series lease ends earlier than under decision 2, by the length of the reads. Cloud Run stops a
+  plan step after its timeout of 10 minutes, so the reads and the rest of the plan step take at
+  most 10 minutes of the 20.
+- If the timeout of a plan step plus the start of the worker step passes 19 minutes, the last
+  attempt of a task fails the check of decision 3, and this amendment reopens. The 20 minutes less
+  the 1 minute of clock skew bound them.
 
 ## Options Considered
 

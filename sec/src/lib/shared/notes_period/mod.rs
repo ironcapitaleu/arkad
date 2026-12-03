@@ -157,6 +157,26 @@ impl NotesPeriod {
                 |(_, file_name)| (*file_name).to_string(),
             )
     }
+    /// Returns `true` if the period is one month, and `false` if it is one quarter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sec::shared::notes_period::NotesPeriod;
+    ///
+    /// let period = NotesPeriod::new("2024_01").expect("A hardcoded published month should always parse");
+    ///
+    /// let expected_result = true;
+    ///
+    /// let result = period.is_monthly();
+    ///
+    /// assert_eq!(result, expected_result);
+    /// ```
+    #[must_use]
+    pub const fn is_monthly(&self) -> bool {
+        matches!(self.part, PeriodPart::Month(_))
+    }
+
     /// Returns the last calendar day of the period: the last day of its quarter or of its month.
     ///
     /// # Panics
