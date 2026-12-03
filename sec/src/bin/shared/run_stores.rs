@@ -202,7 +202,7 @@ impl RunStores {
 /// The raw store of a run: a root directory, or a bucket and a prefix.
 ///
 /// Each writer and each reader of a raw source shares the location, and a GCS store shares one
-/// client.
+/// client. The client has its own token source, apart from that of [`RunStores`].
 #[derive(Debug, Clone)]
 pub enum RawStore {
     /// The documents are files under a root directory.
@@ -239,7 +239,7 @@ impl RawStore {
     ) -> Result<Self, RunStoresError> {
         match location_of(STORAGE_ROOT_ENV_VAR, value, DEFAULT_STORAGE_ROOT)? {
             StoreLocation::Filesystem(root) => {
-                create_root(&root)?;
+                create_root_directory(&root)?;
                 Ok(Self::Filesystem(root))
             }
             StoreLocation::Gcs { bucket, prefix } => Ok(Self::Gcs {
@@ -275,7 +275,7 @@ impl RawStore {
 /// # Errors
 ///
 /// Returns [`RunStoresError::FailedRootCreation`] if the directory cannot be created.
-fn create_root(root: &Path) -> Result<(), RunStoresError> {
+fn create_root_directory(root: &Path) -> Result<(), RunStoresError> {
     fs::create_dir_all(root).map_err(|error| RunStoresError::FailedRootCreation {
         root: root.display().to_string(),
         reason: error.to_string(),
@@ -401,7 +401,7 @@ impl BlobStore {
     fn new(location: StoreLocation, clients: &mut GcsClients) -> Result<Self, RunStoresError> {
         let backend = match &location {
             StoreLocation::Filesystem(root) => {
-                create_root(root)?;
+                create_root_directory(root)?;
                 BlobBackend::Filesystem(WriteOnceFilesystemRepository::new(root))
             }
             StoreLocation::Gcs { bucket, .. } => BlobBackend::Gcs(Arc::new(
@@ -890,7 +890,7 @@ mod tests {
     }
 
     #[test]
-    fn should_write_to_the_raw_root_when_the_variable_names_a_path() {
+    fn should_build_a_writer_at_the_raw_root_when_the_variable_names_a_path() {
         let temporary = temporary_directory();
         let variables = StoreVariables::default();
         let store = RawStore::new(Some(temporary.path().into()), &variables)
@@ -907,7 +907,7 @@ mod tests {
     }
 
     #[test]
-    fn should_write_under_the_prefix_when_the_variable_names_a_bucket_and_a_prefix() {
+    fn should_build_a_writer_under_the_prefix_when_the_variable_names_a_bucket_and_a_prefix() {
         let value = Some(OsString::from("gs://arkad-dev-raw/raw"));
         let variables = StoreVariables::default();
         let store = RawStore::new(value, &variables)
@@ -921,7 +921,7 @@ mod tests {
     }
 
     #[test]
-    fn should_read_under_the_prefix_when_the_variable_names_a_bucket_and_a_prefix() {
+    fn should_build_a_reader_under_the_prefix_when_the_variable_names_a_bucket_and_a_prefix() {
         let value = Some(OsString::from("gs://arkad-dev-raw/raw"));
         let variables = StoreVariables::default();
         let store = RawStore::new(value, &variables)
@@ -930,6 +930,51 @@ mod tests {
         let expected_result = "GCS repository at 'gs://arkad-dev-raw/raw' (Read)";
 
         let result = store.reader::<RawNotesArchive>().to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_default_raw_location_when_the_variable_is_empty() {
+        let value = Some(OsString::new());
+
+        let expected_result = StoreLocation::Filesystem(PathBuf::from("data"));
+
+        let result = location_of(STORAGE_ROOT_ENV_VAR, value, DEFAULT_STORAGE_ROOT)
+            .expect("Given an empty value, the default location should always apply");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_a_writer_at_the_bucket_root_when_the_variable_names_only_a_bucket() {
+        let value = Some(OsString::from("gs://arkad-dev-raw"));
+        let variables = StoreVariables::default();
+        let store = RawStore::new(value, &variables)
+            .expect("Given a valid bucket, the raw store should build without a request");
+
+        let expected_result = "GCS repository at 'gs://arkad-dev-raw' (Write)";
+
+        let result = store.writer::<RawNotesArchive>().to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_setting_when_the_raw_store_names_a_bucket_and_the_storage_url_is_empty()
+     {
+        let value = Some(OsString::from("gs://arkad-dev-raw"));
+        let variables = StoreVariables {
+            gcs_storage_url: Some(String::new()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = true;
+
+        let result = matches!(
+            RawStore::new(value, &variables),
+            Err(RunStoresError::InvalidSetting(_))
+        );
 
         assert_eq!(result, expected_result);
     }

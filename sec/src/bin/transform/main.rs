@@ -31,6 +31,7 @@ mod store_location;
 
 use std::env;
 use std::error::Error;
+use std::ffi::OsString;
 use std::fmt::Display;
 use std::num::NonZeroUsize;
 use std::process::ExitCode;
@@ -114,7 +115,10 @@ async fn main() -> ExitCode {
         Ok(run) => run,
         Err(error) => return startup_failed(&error, &json!({})),
     };
-    let stores = match stores_of(&StoreVariables::from_env()) {
+    let stores = match stores_of(
+        env::var_os(STORAGE_ROOT_ENV_VAR),
+        &StoreVariables::from_env(),
+    ) {
         Ok(stores) => stores,
         Err(error) => return startup_failed(&error, &json!({})),
     };
@@ -140,15 +144,21 @@ fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
     Ok(Run { job, step })
 }
 
-/// Builds the stores of a run from `ARKAD_STORAGE_ROOT` and `variables`.
+/// Builds the stores of a run from `raw`, the value of `ARKAD_STORAGE_ROOT`, and `variables`.
+///
+/// The run stores check their locations first, so a run that fails there creates no raw root.
 ///
 /// # Errors
 ///
-/// Returns the error of [`RawStore::new`] or [`RunStores::new`].
-fn stores_of(variables: &StoreVariables) -> Result<Stores, run_stores::RunStoresError> {
+/// Returns the error of [`RunStores::new`] or [`RawStore::new`].
+fn stores_of(
+    raw: Option<OsString>,
+    variables: &StoreVariables,
+) -> Result<Stores, run_stores::RunStoresError> {
+    let run = RunStores::new(variables)?;
     Ok(Stores {
-        raw: RawStore::new(env::var_os(STORAGE_ROOT_ENV_VAR), variables)?,
-        run: RunStores::new(variables)?,
+        raw: RawStore::new(raw, variables)?,
+        run,
     })
 }
 
@@ -509,6 +519,25 @@ mod tests {
     use super::*;
 
     const NOW: &str = "2026-11-29T03:00:00Z";
+
+    #[test]
+    fn should_create_no_raw_root_when_the_control_location_names_a_prefix() {
+        let temporary = TempDir::new()
+            .expect("Given a writable temporary directory, creating one should succeed");
+        let raw = temporary.path().join("raw");
+        let variables = StoreVariables {
+            datasets: Some(temporary.path().join("datasets").into()),
+            control: Some("gs://arkad-dev-control/silver".into()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = stores_of(Some(raw.clone().into()), &variables);
+        let result = raw.exists();
+
+        assert_eq!(result, expected_result);
+    }
 
     fn now() -> Timestamp {
         NOW.parse()
