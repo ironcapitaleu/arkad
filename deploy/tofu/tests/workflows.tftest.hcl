@@ -116,7 +116,7 @@ run "should_grant_exactly_the_log_run_and_invoker_roles_for_workflow_runtime" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(keys(google_project_iam_member.workflow_runtime))) == jsonencode(["roles/logging.logWriter", "roles/run.jobsExecutorWithOverrides", "roles/run.viewer", "roles/workflows.invoker"])
+    condition     = jsonencode(sort(keys(google_project_iam_member.workflow_runtime))) == jsonencode(["roles/logging.logWriter", "roles/run.jobsExecutorWithOverrides", "roles/workflows.invoker"])
     error_message = "Got '${jsonencode(keys(google_project_iam_member.workflow_runtime))}'."
   }
 }
@@ -136,6 +136,24 @@ run "should_hold_only_the_object_delete_for_the_lease_deleter_role" {
   assert {
     condition     = jsonencode(google_project_iam_custom_role.lease_deleter.permissions) == jsonencode(["storage.objects.delete"])
     error_message = "Got '${jsonencode(google_project_iam_custom_role.lease_deleter.permissions)}'."
+  }
+}
+
+run "should_hold_only_the_reads_of_a_job_and_an_execution_for_the_job_reader_role" {
+  command = apply
+
+  assert {
+    condition     = jsonencode(google_project_iam_custom_role.job_reader.permissions) == jsonencode(["run.executions.get", "run.jobs.get"])
+    error_message = "Got '${jsonencode(google_project_iam_custom_role.job_reader.permissions)}'."
+  }
+}
+
+run "should_grant_the_job_reader_role_for_workflow_runtime" {
+  command = apply
+
+  assert {
+    condition     = "${google_project_iam_member.workflow_runtime_job_reader.role} ${google_project_iam_member.workflow_runtime_job_reader.member}" == "${google_project_iam_custom_role.job_reader.name} serviceAccount:workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com"
+    error_message = "Got '${google_project_iam_member.workflow_runtime_job_reader.role} ${google_project_iam_member.workflow_runtime_job_reader.member}'."
   }
 }
 
@@ -170,8 +188,8 @@ run "should_grant_only_the_workflows_invoker_role_for_scheduler_runtime" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"]))) == jsonencode(["roles/workflows.invoker"])
-    error_message = "Got '${jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"])))}'."
+    condition     = jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_job_reader, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"]))) == jsonencode(["roles/workflows.invoker"])
+    error_message = "Got '${jsonencode(sort(concat([for binding in [google_project_iam_member.scheduler_runtime_invoker, google_project_iam_member.workflow_runtime_job_reader, google_project_iam_member.workflow_runtime_lease_deleter, google_project_iam_member.planner_viewer, google_project_iam_member.planner_state_reader, google_project_iam_member.deployer_state_writer] : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"], [for binding in concat(values(google_project_iam_member.workflow_runtime), values(google_project_iam_member.runtime_bucket), values(google_project_iam_member.agent_bucket), values(google_project_iam_member.deployer)) : binding.role if binding.member == "serviceAccount:scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"])))}'."
   }
 }
 
