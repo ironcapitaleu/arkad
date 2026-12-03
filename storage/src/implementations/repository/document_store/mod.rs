@@ -297,7 +297,7 @@ where
 mod tests {
     use std::sync::Arc;
 
-    use pretty_assertions::assert_eq;
+    use pretty_assertions::{assert_eq, assert_ne};
     use tempfile::TempDir;
 
     use super::*;
@@ -384,6 +384,18 @@ mod tests {
         let result = server.requests()[0].request_line().to_owned();
 
         assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_not_be_equal_when_the_stores_are_on_different_backends() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let filesystem = filesystem_store("/data/arkad");
+
+        let expected_result = gcs_store(&server);
+
+        let result = filesystem;
+
+        assert_ne!(result, expected_result);
     }
 
     #[tokio::test]
