@@ -88,7 +88,7 @@ use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository}
 /// access the marker `A` allows.
 ///
 /// Each variant holds the repository of its backend, and each method calls the method of that
-/// repository. Both backends use the same layout, so a store reads what the other wrote.
+/// repository. Both backends map a key to the same relative path.
 ///
 /// The store implements `Debug`, `Display`, `Clone`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`,
 /// `Hash`, and `Serialize` for every document type `D`. A filesystem store sorts before a GCS
@@ -186,15 +186,10 @@ impl<A: Ord, D> Ord for DocumentStore<A, D> {
 
 impl<A: std::hash::Hash, D> std::hash::Hash for DocumentStore<A, D> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
         match self {
-            Self::Filesystem(store) => {
-                state.write_u8(0);
-                store.hash(state);
-            }
-            Self::Gcs(store) => {
-                state.write_u8(1);
-                store.hash(state);
-            }
+            Self::Filesystem(store) => store.hash(state),
+            Self::Gcs(store) => store.hash(state),
         }
     }
 }
@@ -297,7 +292,7 @@ where
 mod tests {
     use std::sync::Arc;
 
-    use pretty_assertions::{assert_eq, assert_ne};
+    use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
     use super::*;
@@ -390,12 +385,13 @@ mod tests {
     async fn should_not_be_equal_when_the_stores_are_on_different_backends() {
         let server = FakeGcsServer::start(vec![]).await;
         let filesystem = filesystem_store("/data/arkad");
+        let gcs = gcs_store(&server);
 
-        let expected_result = gcs_store(&server);
+        let expected_result = false;
 
-        let result = filesystem;
+        let result = filesystem == gcs;
 
-        assert_ne!(result, expected_result);
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
@@ -428,6 +424,19 @@ mod tests {
         let store = filesystem_store("/data/arkad");
 
         let expected_result = r#"{"root":"/data/arkad","access":"ReadWrite"}"#;
+
+        let result = serde_json::to_string(&store)
+            .expect("Given a store, serialization should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_serialize_as_the_gcs_repository_when_the_store_is_on_gcs() {
+        let server = FakeGcsServer::start(vec![]).await;
+        let store = gcs_store(&server);
+
+        let expected_result = r#"{"bucket":"fake-bucket","prefix":"raw","access":"ReadWrite"}"#;
 
         let result = serde_json::to_string(&store)
             .expect("Given a store, serialization should always succeed");
