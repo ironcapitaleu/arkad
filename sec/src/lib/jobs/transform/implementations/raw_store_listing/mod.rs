@@ -59,8 +59,10 @@ pub enum Listing {
     AllFilings,
 }
 
-/// The readers of the raw store that a [`RawStoreListing`] lists through. All three read one
-/// location, on the filesystem or in GCS.
+/// The readers of the raw store that a [`RawStoreListing`] lists through.
+///
+/// All three readers must read one location, on the filesystem or in GCS. If they do not, the
+/// listing finds no stored instance for a filing and skips the filing without an error.
 #[derive(Debug, Clone)]
 pub struct RawStoreReaders {
     /// The reader of the Notes files.

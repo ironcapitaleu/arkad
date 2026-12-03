@@ -46,10 +46,10 @@ Counted on 2026-12-03 on `main` at commit `39d250f`.
 
 `sec/src/lib` names `FilesystemRepository` 301 times in 51 files
 (`grep -rn FilesystemRepository sec/src/lib`). 4 places in 2 files build a reader from the root of
-a writer.
+a writer. The raw store listing of `transform` builds its readers from a root path.
 
-- A changes the aliases and the 4 reader places, and adds no type parameter. A new backend adds a
-  variant in one place.
+- A changes the aliases, the 4 reader places, and the listing, which then takes a store in place of
+  a root. It adds no type parameter. A new backend adds a variant in one place.
 - B puts a type parameter on each builder and repository set of `sec`, and needs a trait for
   "a reader at the same location".
 - C keeps the code, but a binary still does not accept `gs://`, which STA-671 asks for.

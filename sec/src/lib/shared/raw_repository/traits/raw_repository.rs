@@ -16,7 +16,7 @@ use crate::shared::raw_source::RawSource;
 ///
 /// A state context must implement the value traits, `Serialize` and `Display`, so the repository
 /// must implement them too. Every type that meets the bounds implements this trait, for example
-/// `FilesystemRepository<Write, RawDocument<S>>`.
+/// `DocumentStore<Write, RawDocument<S>>`.
 pub trait RawRepository<S: RawSource>:
     WriteRepository<Record = RawDocument<S>>
     + Debug
