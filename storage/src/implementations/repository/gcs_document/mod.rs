@@ -1,7 +1,7 @@
 //! # GCS Document Repository
 //!
-//! Provides [`GcsDocumentRepository`], which stores documents and their metadata as objects of a
-//! GCS bucket, in the layout of a
+//! Provides [`GcsDocumentRepository`], which reads documents and their metadata from the objects
+//! of a GCS bucket, in the layout of a
 //! [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository).
 //! Only the feature `gcs` compiles this module.
 //!
@@ -82,13 +82,15 @@
 
 use std::fmt;
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
-use serde::de::DeserializeOwned;
 
 use crate::error::{BackendError, ReadError};
 use crate::implementations::repository::filesystem::implementations::key_walk::key_text;
-use crate::implementations::repository::filesystem::implementations::read_repository::StoredDocumentType;
+use crate::implementations::repository::filesystem::implementations::read_repository::{
+    StoredDocumentType, check_stored_document_type, parse_metadata_json,
+};
 use crate::implementations::repository::filesystem::traits::access::{Access, CanRead};
 use crate::implementations::repository::filesystem::{
     Document, DocumentKey, DocumentMetadata, FailedFilesystemOperationReason, METADATA_SUFFIX,
@@ -98,25 +100,27 @@ use crate::implementations::repository::gcs::GcsClient;
 use crate::shared::Sha256Digest;
 use crate::traits::repository::ReadRepository;
 
-/// Stores documents of one [`Document`] type `D` as objects of one GCS bucket, under a prefix,
-/// with the access the marker `A` allows.
+/// Reads documents of one [`Document`] type `D` from the objects of one GCS bucket, under a
+/// prefix, with the access the marker `A` allows.
 ///
 /// The layout is the file layout of a
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
 /// whose root is the prefix. The object of a document is the prefix, a `/`, and the text of its
 /// [`DocumentKey`]. Its metadata is the object of the same name with [`METADATA_SUFFIX`] appended.
-/// The metadata holds the same JSON as the metadata file. So a bucket that a mount of the bucket
-/// wrote reads through this repository, and the other way round.
+/// The metadata holds the same JSON as the metadata file. So this repository reads a bucket that a
+/// mount of the bucket wrote.
 ///
 /// `get` checks the key, the document type, the size, and the SHA-256 digest as
 /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
-/// does. GCS answers 404 for a missing bucket as for a missing object. So `get` returns `Ok(None)`
-/// for a bucket that does not exist.
+/// does. GCS answers 404 for a missing bucket as for a missing object. So the first `get` that
+/// finds no document checks once that the bucket exists.
 pub struct GcsDocumentRepository<A, D> {
     client: GcsClient,
     // Empty, or the prefix followed by a `/`.
     prefix: String,
     access: A,
+    // Set once a read found the bucket, so later misses send no bucket check.
+    bucket_found: AtomicBool,
     // `fn() -> D` instead of `D`: the repository holds no `D`, so it stays `Send`, `Sync`, and
     // `Unpin` for every `D`.
     document_type: PhantomData<fn() -> D>,
@@ -133,7 +137,7 @@ impl<A: fmt::Debug, D> fmt::Debug for GcsDocumentRepository<A, D> {
 }
 
 impl<A: Access, D> GcsDocumentRepository<A, D> {
-    /// Creates a [`GcsDocumentRepository`] that stores its documents in the bucket of the client,
+    /// Creates a [`GcsDocumentRepository`] that reads its documents from the bucket of the client,
     /// under the prefix, with the access of the marker.
     ///
     /// The prefix is a `gs://` location without the bucket, such as `raw` or `a/b`. A leading or
@@ -150,6 +154,7 @@ impl<A: Access, D> GcsDocumentRepository<A, D> {
             client,
             prefix,
             access,
+            bucket_found: AtomicBool::new(false),
             document_type: PhantomData,
         }
     }
@@ -220,19 +225,23 @@ impl<A: CanRead, D: Document> ReadRepository for GcsDocumentRepository<A, D> {
 
     /// Reads the document a key names, together with its metadata.
     ///
-    /// Returns `None` if no object of the document exists. `get` checks the key, the document
-    /// type, the size, and the SHA-256 digest as
+    /// Returns `None` if the bucket exists and holds no object of the document. The first miss of
+    /// a repository checks that the bucket exists. Later misses send no check.
+    ///
+    /// `get` checks the key, the document type, the size, and the SHA-256 digest as
     /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
     /// does.
     ///
     /// # Errors
     ///
     /// Returns a [`ReadError::Backend`]:
+    /// - with [`BackendError::UnreachableStorage`] if the bucket does not exist.
     /// - with [`BackendError::FailedOperation`] if the key ends in the metadata suffix, the
     ///   document has no metadata object, the metadata object holds no valid metadata, the metadata
     ///   holds another document type or document type version than `D`, or the bytes have another
     ///   size or digest than the metadata names.
-    /// - with the error of [`GcsClient::download`] if a download fails.
+    /// - with the error of [`GcsClient::download`] or [`GcsClient::bucket_exists`] if a request
+    ///   fails.
     async fn get(&self, key: DocumentKey) -> Result<Option<D>, ReadError> {
         self.read_record(key).await.map_err(ReadError::Backend)
     }
@@ -244,6 +253,7 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
         self.check_key(&key)?;
         let document_name = self.object_name(&key);
         let Some(bytes) = self.client.download(&document_name).await? else {
+            self.ensure_bucket_exists().await?;
             return Ok(None);
         };
         // Hashes before the metadata exists, because the future cannot hold a metadata context
@@ -253,6 +263,22 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
         check_content(&bytes, found_digest, &metadata)
             .map_err(|reason| failed(&reason, &document_name))?;
         Ok(Some(D::from_parts(key, bytes, metadata)))
+    }
+
+    /// Checks once per repository that the bucket exists, so a missing bucket does not read as a
+    /// missing document.
+    async fn ensure_bucket_exists(&self) -> Result<(), BackendError> {
+        if self.bucket_found.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        if !self.client.bucket_exists().await? {
+            return Err(BackendError::unreachable_storage(format!(
+                "Bucket '{}' does not exist",
+                self.client.bucket()
+            )));
+        }
+        self.bucket_found.store(true, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Downloads the metadata beside the key's document, checks its document type, then parses it.
@@ -267,48 +293,12 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
                 &metadata_name,
             )
         })?;
-        let stored: StoredDocumentType = parse_metadata(&metadata_json, &metadata_name)?;
-        check_document_type::<D>(
-            &stored.document_type,
-            stored.document_type_version,
-            &metadata_name,
-        )?;
-        parse_metadata(&metadata_json, &metadata_name)
+        let on_metadata = |reason| failed(&reason, &metadata_name);
+        let stored: StoredDocumentType =
+            parse_metadata_json(&metadata_json).map_err(on_metadata)?;
+        check_stored_document_type::<D>(stored).map_err(on_metadata)?;
+        parse_metadata_json(&metadata_json).map_err(on_metadata)
     }
-}
-
-/// Checks that a document type and version are those of `D`.
-fn check_document_type<D: Document>(
-    document_type: &str,
-    document_type_version: u32,
-    metadata_name: &str,
-) -> Result<(), BackendError> {
-    let expected_document_type = D::DOCUMENT_TYPE.to_string();
-    if document_type == expected_document_type && document_type_version == D::DOCUMENT_TYPE_VERSION
-    {
-        return Ok(());
-    }
-    let reason = FailedFilesystemOperationReason::UnexpectedDocumentType {
-        found_document_type: document_type.to_owned(),
-        found_document_type_version: document_type_version,
-        expected_document_type,
-        expected_document_type_version: D::DOCUMENT_TYPE_VERSION,
-    };
-    Err(failed(&reason, metadata_name))
-}
-
-/// Parses a metadata object, and reports where the parser stopped if it does not fit `T`.
-fn parse_metadata<T: DeserializeOwned>(
-    metadata_json: &[u8],
-    metadata_name: &str,
-) -> Result<T, BackendError> {
-    serde_json::from_slice(metadata_json).map_err(|error| {
-        let reason = FailedFilesystemOperationReason::InvalidMetadata {
-            line: error.line(),
-            column: error.column(),
-        };
-        failed(&reason, metadata_name)
-    })
 }
 
 /// Returns the [`BackendError::FailedOperation`] of a reason on an object.
@@ -332,14 +322,22 @@ mod tests {
 
     type Store = GcsDocumentRepository<Read, SampleDocument>;
 
-    fn store_of(server: &FakeGcsServer) -> Store {
+    fn store_with_prefix(server: &FakeGcsServer, prefix: &str) -> Store {
         let client = GcsClient::new(
             "fake-bucket",
             server.url(),
             Arc::new(FakeAccessTokenSource::valid()),
         )
         .expect("Given the URL of a local server, the client should always build");
-        GcsDocumentRepository::new(client, "raw", Read)
+        GcsDocumentRepository::new(client, prefix, Read)
+    }
+
+    fn store_of(server: &FakeGcsServer) -> Store {
+        store_with_prefix(server, "raw")
+    }
+
+    fn bucket_answer() -> Vec<u8> {
+        answer(200, r#"{"name":"fake-bucket"}"#)
     }
 
     fn key(path: &str) -> DocumentKey {
@@ -365,20 +363,52 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_object_by_the_key_when_the_prefix_is_empty() {
+    async fn should_name_the_object_by_the_key_when_the_prefix_is_a_slash() {
         let server = FakeGcsServer::start(vec![]).await;
-        let client = GcsClient::new(
-            "fake-bucket",
-            server.url(),
-            Arc::new(FakeAccessTokenSource::valid()),
-        )
-        .expect("Given the URL of a local server, the client should always build");
-        let store = GcsDocumentRepository::<_, SampleDocument>::new(client, "/", Read);
+        let store = store_with_prefix(&server, "/");
         let key = key("sec/a.json");
 
         let expected_result = "sec/a.json";
 
         let result = store.object_name(&key);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_request_the_document_object_under_the_prefix_when_reading() {
+        let document = sample_document();
+        let server = FakeGcsServer::start(vec![
+            answer(200, "{}"),
+            answer(200, &metadata_json_of(&document)),
+        ])
+        .await;
+        let store = store_of(&server);
+        let key = document.key().clone();
+
+        let expected_result = "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json?alt=media HTTP/1.1";
+
+        let _record = store.get(key).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_request_the_metadata_object_beside_the_document_when_reading() {
+        let document = sample_document();
+        let server = FakeGcsServer::start(vec![
+            answer(200, "{}"),
+            answer(200, &metadata_json_of(&document)),
+        ])
+        .await;
+        let store = store_of(&server);
+        let key = document.key().clone();
+
+        let expected_result = "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1";
+
+        let _record = store.get(key).await;
+        let result = server.requests()[1].request_line().to_owned();
 
         assert_eq!(result, expected_result);
     }
@@ -417,12 +447,57 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_none_when_no_object_exists_at_the_key() {
-        let server = FakeGcsServer::start(vec![answer(404, "")]).await;
+    async fn should_return_none_when_the_bucket_holds_no_object_at_the_key() {
+        let server = FakeGcsServer::start(vec![answer(404, ""), bucket_answer()]).await;
         let store = store_of(&server);
         let key = sample_document().key().clone();
 
         let expected_result = Ok(None);
+
+        let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unreachable_storage_when_the_bucket_does_not_exist() {
+        let server = FakeGcsServer::start(vec![answer(404, ""), answer(404, "")]).await;
+        let store = store_of(&server);
+        let key = sample_document().key().clone();
+
+        let expected_result = Err(ReadError::Backend(BackendError::unreachable_storage(
+            "Bucket 'fake-bucket' does not exist",
+        )));
+
+        let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_check_the_bucket_once_when_two_reads_find_no_document() {
+        let server =
+            FakeGcsServer::start(vec![answer(404, ""), bucket_answer(), answer(404, "")]).await;
+        let store = store_of(&server);
+        let key = sample_document().key().clone();
+
+        let expected_result = Ok(None);
+
+        let _first = store.get(key.clone()).await;
+        let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_the_metadata_object_holds_no_valid_json() {
+        let server = FakeGcsServer::start(vec![answer(200, "{}"), answer(200, "not json")]).await;
+        let store = store_of(&server);
+        let key = sample_document().key().clone();
+
+        let expected_result = Err(ReadError::Backend(BackendError::failed_operation(format!(
+            "Metadata file holds no valid metadata at line 1, column 2, Object: '{DOCUMENT_NAME}.meta.json'"
+        ))));
 
         let result = store.get(key).await;
 
