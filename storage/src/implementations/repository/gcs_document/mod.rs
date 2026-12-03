@@ -80,7 +80,7 @@
 //! # }
 //! ```
 
-use std::cmp::Ordering as Order;
+use std::cmp;
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -199,13 +199,13 @@ impl<A: PartialEq, D> PartialEq for GcsDocumentRepository<A, D> {
 impl<A: Eq, D> Eq for GcsDocumentRepository<A, D> {}
 
 impl<A: PartialOrd, D> PartialOrd for GcsDocumentRepository<A, D> {
-    fn partial_cmp(&self, other: &Self) -> Option<Order> {
+    fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
         self.identity().partial_cmp(&other.identity())
     }
 }
 
 impl<A: Ord, D> Ord for GcsDocumentRepository<A, D> {
-    fn cmp(&self, other: &Self) -> Order {
+    fn cmp(&self, other: &Self) -> cmp::Ordering {
         self.identity().cmp(&other.identity())
     }
 }
@@ -983,7 +983,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_serialize_the_bucket_the_prefix_and_the_access() {
+    async fn should_serialize_the_bucket_the_prefix_and_the_access_for_a_repository() {
         let server = FakeGcsServer::start(vec![]).await;
         let store = store_of(&server);
 
@@ -1014,7 +1014,11 @@ mod tests {
         let first = store_with_prefix(&server, "raw");
         let second = store_with_prefix(&server, "silver");
 
-        assert_ne!(first, second);
+        let expected_result = false;
+
+        let result = first == second;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
