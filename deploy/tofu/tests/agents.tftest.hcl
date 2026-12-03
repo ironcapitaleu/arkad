@@ -23,6 +23,13 @@ override_resource {
   }
 }
 
+override_resource {
+  target = google_project_iam_custom_role.metric_reader
+  values = {
+    name = "projects/arkad-dev-516509/roles/metricReader"
+  }
+}
+
 variables {
   environment            = "development"
   project_id             = "arkad-dev-516509"
@@ -45,8 +52,8 @@ run "should_grant_no_project_role_when_agent_members_is_empty" {
   command = plan
 
   assert {
-    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) == 0
-    error_message = "Got ${length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister)} bindings."
+    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader) == 0
+    error_message = "Got ${length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader)} bindings."
   }
 }
 
@@ -76,6 +83,19 @@ run "should_grant_the_bucket_lister_role_when_agent_members_has_one_member" {
   }
 }
 
+run "should_grant_the_metric_reader_role_when_agent_members_has_one_member" {
+  command = plan
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = jsonencode([for binding in google_project_iam_member.agent_metric_reader : "${binding.member} ${binding.role}"]) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com projects/arkad-dev-516509/roles/metricReader"])
+    error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_metric_reader : "${binding.member} ${binding.role}"])}'."
+  }
+}
+
 run "should_grant_each_role_once_when_agent_members_repeats_a_member" {
   command = plan
 
@@ -84,8 +104,8 @@ run "should_grant_each_role_once_when_agent_members_repeats_a_member" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) == 6
-    error_message = "Got ${length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister)} bindings."
+    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader) == 7
+    error_message = "Got ${length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader)} bindings."
   }
 }
 
@@ -95,5 +115,14 @@ run "should_hold_only_the_bucket_list_for_the_bucket_lister_role" {
   assert {
     condition     = jsonencode(google_project_iam_custom_role.bucket_lister.permissions) == jsonencode(["storage.buckets.list"])
     error_message = "Got '${jsonencode(google_project_iam_custom_role.bucket_lister.permissions)}'."
+  }
+}
+
+run "should_hold_only_the_metric_reads_for_the_metric_reader_role" {
+  command = plan
+
+  assert {
+    condition     = jsonencode(google_project_iam_custom_role.metric_reader.permissions) == jsonencode(["monitoring.metricDescriptors.list", "monitoring.timeSeries.list"])
+    error_message = "Got '${jsonencode(google_project_iam_custom_role.metric_reader.permissions)}'."
   }
 }
