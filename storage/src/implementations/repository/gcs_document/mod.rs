@@ -347,8 +347,8 @@ impl<A: CanRead, D: Document> ReadRepository for GcsDocumentRepository<A, D> {
 
     /// Reads the document a key names, together with its metadata.
     ///
-    /// Returns `None` if the bucket exists and holds no object of the document. The first miss of
-    /// a repository checks that the bucket exists. Later misses send no check.
+    /// Returns `None` if the bucket exists and holds no object of the document. A miss checks that
+    /// the bucket exists, unless an earlier read of the repository found the bucket.
     ///
     /// `get` checks the key, the document type, the size, and the SHA-256 digest as
     /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
@@ -378,6 +378,7 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
             self.ensure_bucket_exists().await?;
             return Ok(None);
         };
+        self.bucket_found.store(true, Ordering::Relaxed);
         // Hashes before the metadata exists, because the future cannot hold a metadata context
         // that is not `Send` across an `await`.
         let (found_digest, bytes) = Sha256Digest::of_owned_async(bytes).await;
@@ -476,7 +477,7 @@ mod tests {
     }
 
     fn bucket_answer() -> Vec<u8> {
-        answer(200, r#"{"name":"fake-bucket"}"#)
+        answer(200, r#"{"kind":"storage#objects"}"#)
     }
 
     fn key(path: &str) -> DocumentKey {
@@ -768,9 +769,15 @@ mod tests {
         let store = store_of(&server);
         let document = sample_document_holding(b"[1]", "2026-09-22T10:00:00Z");
 
-        let expected_result = Ok(());
+        let expected_result = vec![
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json.meta.json?alt=media HTTP/1.1".to_owned(),
+            "GET /storage/v1/b/fake-bucket/o/raw%2Fsec%2Fcompanyfacts%2FCIK0000320193.json?alt=media HTTP/1.1".to_owned(),
+            METADATA_LINE.to_owned(),
+            DOCUMENT_LINE.to_owned(),
+        ];
 
-        let result = store.persist(document).await;
+        let _outcome = store.persist(document).await;
+        let result = request_lines(&server);
 
         assert_eq!(result, expected_result);
     }
@@ -858,6 +865,26 @@ mod tests {
             FakeGcsServer::start(vec![answer(404, ""), bucket_answer(), answer(404, "")]).await;
         let store = store_of(&server);
         let key = sample_document().key().clone();
+
+        let expected_result = Ok(None);
+
+        let _first = store.get(key.clone()).await;
+        let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_no_bucket_check_when_a_miss_follows_a_found_document() {
+        let document = sample_document();
+        let server = FakeGcsServer::start(vec![
+            answer(200, "{}"),
+            answer(200, &metadata_json_of(&document)),
+            answer(404, ""),
+        ])
+        .await;
+        let store = store_of(&server);
+        let key = document.key().clone();
 
         let expected_result = Ok(None);
 
