@@ -39,6 +39,21 @@ pub struct Problem {
     /// The ID of the request. The `X-Request-Id` header carries the same value.
     #[schema(example = "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70")]
     pub request_id: String,
+    /// Each bad parameter of an `invalid_parameter` error. Other errors leave it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub errors: Option<Vec<ParameterError>>,
+}
+
+/// One bad parameter of an `invalid_parameter` [`Problem`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ParameterError {
+    /// The name of the parameter, `body` for a body that is not the expected JSON, or
+    /// `Content-Type` for a request without a JSON content type.
+    #[schema(example = "name")]
+    pub parameter: String,
+    /// Why the value fails, for people.
+    #[schema(example = "must hold 1 to 100 characters and no control characters")]
+    pub reason: String,
 }
 
 impl Problem {
@@ -67,6 +82,12 @@ impl Problem {
             detail: error.detail().to_owned(),
             code: error.code().to_owned(),
             request_id: request_id.to_owned(),
+            errors: error.parameter_error().map(|(parameter, reason)| {
+                vec![ParameterError {
+                    parameter: parameter.to_owned(),
+                    reason: reason.to_owned(),
+                }]
+            }),
         }
     }
 }

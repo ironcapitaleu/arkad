@@ -4,7 +4,7 @@
 //! login token in the `Authorization: Bearer` header.
 //!
 //! A handler that takes an [`AuthenticatedAccount`] runs only for a request with a valid token.
-//! Every other request gets a `401` problem body, so no handler checks the token itself.
+//! Every other request gets a `401` or `403` problem body, so no handler checks the token itself.
 
 use std::sync::Arc;
 
@@ -22,6 +22,9 @@ use crate::traits::token_verifier::{TokenError, TokenVerifier};
 /// The scheme of the `Authorization` header that carries a login token.
 const BEARER_SCHEME: &str = "Bearer";
 
+/// The start of every API key. A bearer credential with it is an API key, not a login token.
+const API_KEY_PREFIX: &str = "ak_";
+
 /// The account of a request whose `Authorization: Bearer` header holds a valid login token.
 ///
 /// The extractor reads the token and checks it with the [`TokenVerifier`] of the router state. The
@@ -30,6 +33,7 @@ const BEARER_SCHEME: &str = "Bearer";
 /// | Request | Rejection |
 /// | ------- | --------- |
 /// | No `Authorization` header with the `Bearer` scheme and a token | [`ApiError::MissingCredentials`] |
+/// | The credential is an API key, which starts with `ak_` | [`ApiError::LoginRequired`] |
 /// | The verifier rejects the token | [`ApiError::InvalidCredentials`] |
 /// | The verifier cannot fetch its signing keys | [`ApiError::InternalError`] |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +58,9 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let token = bearer_token(&parts.headers).ok_or(ApiError::MissingCredentials)?;
+        if token.starts_with(API_KEY_PREFIX) {
+            return Err(ApiError::LoginRequired);
+        }
         let verifier = Arc::<dyn TokenVerifier>::from_ref(state);
         let account_id = verifier
             .verify(token)
@@ -156,6 +163,20 @@ mod tests {
         let expected_result = Ok(AuthenticatedAccount {
             account_id: account_id(),
         });
+
+        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_reject_with_login_required_when_the_credential_is_an_api_key() {
+        let mut parts = parts(Some(
+            "Bearer ak_test_003aUlTJC7tjlCTQj2uNU3MFagCXG9LRKRcwGkBIDlf_0gEjkX",
+        ));
+        let state = verifier();
+
+        let expected_result = Err(ApiError::LoginRequired);
 
         let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
 

@@ -7,6 +7,7 @@
 //!
 //! ## Modules
 //!
+//! - [`account`]: The routes under `/v1/account`, which manage the account of the caller.
 //! - [`companies`]: The routes under `/v1/companies`, which answer `501` until their data is
 //!   live.
 //! - [`concepts`]: `GET /v1/concepts`, the list of canonical concepts.
@@ -19,6 +20,7 @@ use utoipa_axum::routes;
 use crate::error::Problem;
 use crate::routes::AppState;
 
+pub mod account;
 pub mod companies;
 pub mod concepts;
 pub mod openapi;
@@ -35,6 +37,7 @@ pub struct V1Spec;
 /// Builds the router of every `/v1` route together with its spec.
 pub fn router() -> OpenApiRouter<AppState> {
     let routes = OpenApiRouter::new()
+        .routes(routes!(account::api_keys::create_api_key))
         .routes(routes!(companies::company::list_companies))
         .routes(routes!(companies::company::get_company))
         .routes(routes!(companies::facts::list_facts))
