@@ -200,8 +200,8 @@ takes `ingestion_mode` from the raw metadata of the document, so no step branche
 
 ## The Filing Day Reader
 
-The filing day reader turns one filed date into a sequence of `InstanceFilingInput` values. Its
-unit key is the filed date, as "Where Units Come From" of the job design gives it. The code is
+The filing day reader turns one day into a sequence of `InstanceFilingInput` values. Its unit key
+is the day of the daily index, as "Where Units Come From" of the job design gives it. The code is
 `read_filing_day` in `sec::shared::filing_day_reader`.
 
 1. It reads the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of the day.

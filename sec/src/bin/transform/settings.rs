@@ -23,7 +23,7 @@ use crate::run_dates::{FROM_ENV_VAR, InvalidRunDates, TO_ENV_VAR, run_range};
 pub enum TransformJob {
     /// `transform-notes`: one unit per Notes file.
     Notes,
-    /// `transform-daily`: one unit per filed date.
+    /// `transform-daily`: one unit per day of a daily index.
     Daily,
 }
 
@@ -89,12 +89,12 @@ pub struct WorkTask {
 /// What the plan step lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanUnits {
-    /// The window of filed dates that ends yesterday in New York: neither `ARKAD_UNITS` nor
+    /// The window of days that ends yesterday in New York: neither `ARKAD_UNITS` nor
     /// `ARKAD_FROM` is set.
     Window,
     /// Every stored document: `ARKAD_UNITS=all`.
     All,
-    /// The filed dates of the range of `ARKAD_FROM` and `ARKAD_TO`.
+    /// The days of the range of `ARKAD_FROM` and `ARKAD_TO`.
     Range(FiledDateRange),
 }
 

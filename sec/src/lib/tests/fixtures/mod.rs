@@ -14,7 +14,7 @@
 //!   body.
 //! - `sample_filing_context` (unit tests only): A filing context on the registry of the `xbrl`
 //!   fixture filing.
-//! - `sample_filing_day` (unit tests only): One stored filed date in filesystem raw stores, and
+//! - `sample_filing_day` (unit tests only): One stored day in filesystem raw stores, and
 //!   their readers.
 //! - [`sample_raw_store`]: [`store_raw_file`](sample_raw_store::store_raw_file), which stores a
 //!   file in a raw store under a temp root.

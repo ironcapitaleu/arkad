@@ -76,7 +76,7 @@ pub struct UnitManifestRow {
 pub enum UnitKind {
     /// All filings of one Notes file.
     NotesFile,
-    /// All new filings of one filed date.
+    /// All new filings of one daily index.
     FilingDay,
     /// The full series output of every entity.
     SeriesBase,

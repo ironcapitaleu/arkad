@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29), with the expiry condition accepted on 2026-11-29 ([STA-635 comment `32191560`](https://linear.app/state-machine/issue/STA-635#comment-32191560), accessed 2026-11-29). Amendment 4 accepted by the project owner on 2026-12-01 ([STA-648 comment `4e6b0344`](https://linear.app/state-machine/issue/STA-648#comment-4e6b0344), accessed 2026-12-01) |
+| Status | Accepted by the project owner on 2026-11-29 ([STA-634 comment `2d1ffe49`](https://linear.app/state-machine/issue/STA-634#comment-2d1ffe49), accessed 2026-11-29). Amendment 1 accepted by the project owner on 2026-11-29 ([STA-634 comment `632d80c4`](https://linear.app/state-machine/issue/STA-634#comment-632d80c4), accessed 2026-11-29). Amendment 2 accepted by the project owner on 2026-11-29 ([STA-635 comment `bad15bdc`](https://linear.app/state-machine/issue/STA-635#comment-bad15bdc), accessed 2026-11-29). Amendment 3 accepted by the project owner on 2026-11-29 ([STA-635 comment `a3e6e750`](https://linear.app/state-machine/issue/STA-635#comment-a3e6e750), accessed 2026-11-29), with the expiry condition accepted on 2026-11-29 ([STA-635 comment `32191560`](https://linear.app/state-machine/issue/STA-635#comment-32191560), accessed 2026-11-29). Amendment 4 accepted by the project owner on 2026-12-01 ([STA-648 comment `4e6b0344`](https://linear.app/state-machine/issue/STA-648#comment-4e6b0344), accessed 2026-12-01). Amendment 5 accepted by the project owner on 2026-12-03 ([STA-685 comment `775c25c7`](https://linear.app/state-machine/issue/STA-685#comment-775c25c7), accessed 2026-12-03), with option D confirmed on 2026-12-03 ([STA-685 comment `aa0e3c31`](https://linear.app/state-machine/issue/STA-685#comment-aa0e3c31), accessed 2026-12-03) |
 | Date | 2026-11-29 |
 | Deciders | The project owner |
 | Ticket | [STA-634](https://linear.app/state-machine/issue/STA-634), accessed 2026-11-29 |
@@ -170,6 +170,54 @@ mode of its Notes file, so a plan of `transform-notes` needs no mode.
   run carries its units over.
 - The plan step logs `ingestion_mode` with `transform_plan_written`, and each task of
   `transform-daily` logs it with its unit events.
+
+## Amendment 5: The Unit Key of a Filing Is the Day of Its Daily Index
+
+Date: 2026-12-03.
+
+**Reason.** The worker of a filing day unit reads the daily index of its unit key, and transforms
+every selected filing of that index. The plan step named the unit of a filing by its filed date.
+The SEC can list a late filing in the index of a later day, with its earlier filed date. On
+2026-12-03 the daily index of 2026-12-01 listed a 10-K/A with the filed date 2025-08-26. The plan of
+the first daily run in development held a unit `2025-08-26`. No daily index of that day was stored,
+so its task failed twice, and the carry-over keeps the unit in every later plan. The filing itself
+was already in unit `2026-12-01`, whose worker read the index that lists it.
+
+**Decision.**
+
+1. **The unit key of a filing is the day of the daily index that lists it.** The source hands out
+   each filing with that day. For a filing that the SEC lists on its own filed date, the key does
+   not change.
+2. **The filed date of a filing stays the filed date of its rows.** The `filings` dataset and the
+   other datasets keep the filed date of the index row.
+3. **A unit that an earlier plan named by the filed date of a late filing has no daily index.** Its
+   task fails in every carry-over. A person writes its empty done object once, in the latest plan,
+   to end the carry-over.
+
+**Options considered.**
+
+| Option | Late filing transformed | Plan and worker read the same index | Extra reads |
+| ------ | ----------------------- | ----------------------------------- | ----------- |
+| **A (chosen): key by the day of the index** | Yes, in the unit of its index day | Yes | None |
+| B: key by filed date, the worker finds each index that lists the date | Yes, in the unit of its filed date | Yes | Every stored index, for each unit |
+| C: leave out a filing whose filed date differs from its index day | No | Yes | None |
+| D: as A, and the carry-over drops a filing day unit with no stored daily index | Yes, in the unit of its index day | Yes | One read per carried unit |
+
+- A changes only the plan step. The worker already reads by the index day.
+- B reads every stored daily index for each unit, and writes the unit of a past day again, with
+  the rows of the past day.
+- C loses the late filing.
+- D ends a stale unit without a person. But a missing daily index also means a lost index, and D
+  would drop that unit without a failure. With A, only a plan from before this amendment holds a
+  stale unit, so item 3 is a one-time step in development.
+
+**Consequences.**
+
+- A unit `filing_day` holds the filings that one daily index lists, which can include a late filing
+  with an earlier filed date.
+- A lookback run over a range of days takes the indexes of those days, and so the late filings that
+  they list.
+- The stale unit `2025-08-26` of development needs one done object after the fix is deployed.
 
 ## Options Considered
 

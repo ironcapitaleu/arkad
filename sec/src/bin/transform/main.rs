@@ -174,7 +174,7 @@ fn job_kind(job: TransformJob) -> JobKind {
 /// Returns what the plan step of `job` takes from the raw store.
 ///
 /// `transform-notes` takes every stored Notes file, whatever `units` say. `transform-daily` takes
-/// every stored filing, the filed dates of a range, or the filed dates of the window of
+/// every stored filing, the days of a range, or the days of the window of
 /// `daily_filings`, which ends yesterday in New York at the time `now`.
 fn listing_of(job: TransformJob, units: PlanUnits, now: Timestamp) -> Listing {
     match (job, units) {
@@ -210,7 +210,7 @@ const fn units_name(units: PlanUnits) -> &'static str {
     }
 }
 
-/// Returns the range of filed dates that the plan of `job` holds: the range of `units` for
+/// Returns the range of days that the plan of `job` holds: the range of `units` for
 /// `transform-daily`, and none otherwise.
 const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRange> {
     match (job, units) {

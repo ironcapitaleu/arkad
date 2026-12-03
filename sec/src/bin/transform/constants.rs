@@ -14,7 +14,7 @@ pub const JOB_KIND_ENV_VAR: &str = "ARKAD_JOB_KIND";
 /// The job kind that writes one unit per Notes file.
 pub const NOTES_JOB_KIND: &str = "transform-notes";
 
-/// The job kind that writes one unit per filed date.
+/// The job kind that writes one unit per day of a daily index.
 pub const DAILY_JOB_KIND: &str = "transform-daily";
 
 /// The environment variable that names the step: `plan` or `work`.
@@ -27,7 +27,7 @@ pub const PLAN_ENV_VAR: &str = "ARKAD_PLAN";
 ///
 /// Only the plan step reads the variable. For `transform-daily`, `all` takes every filing of every
 /// stored daily index, and the plan holds the ingestion mode `backfill`. Unset takes the range of
-/// `ARKAD_FROM` and `ARKAD_TO`, or else the filed dates of the window of `daily_filings`, and the
+/// `ARKAD_FROM` and `ARKAD_TO`, or else the days of the window of `daily_filings`, and the
 /// plan holds the mode `incremental`. `all` with a range fails the plan step. The worker step takes
 /// the mode from the plan. The Notes listing hands out every stored Notes file, so the value
 /// changes no plan of `transform-notes`.

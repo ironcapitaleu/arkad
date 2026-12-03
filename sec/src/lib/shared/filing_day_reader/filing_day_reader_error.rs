@@ -9,7 +9,7 @@ use thiserror::Error;
 use crate::shared::form_index_row::FormIndexError;
 use crate::shared::stored_submissions::StoredSubmissionsError;
 
-/// The reason a read of the stored documents of one filed date into filings fails.
+/// The reason a read of the stored documents of one day into filings fails.
 ///
 /// Every variant fails the whole filing day, not one filing.
 #[non_exhaustive]
@@ -26,7 +26,7 @@ pub enum FilingDayReaderError {
         source: ReadError,
     },
 
-    /// The store holds no daily index for the filed date.
+    /// The store holds no daily index for the day.
     #[error("[MissingDailyIndex] No daily index is stored under '{key}'")]
     MissingDailyIndex {
         /// The key of the daily index.

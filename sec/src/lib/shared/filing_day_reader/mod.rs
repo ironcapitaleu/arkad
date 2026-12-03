@@ -1,6 +1,6 @@
 //! # Filing Day Reader
 //!
-//! Provides [`read_filing_day`], which reads the stored documents of one filed date and sends one
+//! Provides [`read_filing_day`], which reads the stored documents of one day and sends one
 //! [`InstanceFilingInput`] per filing to a channel, and its end value [`FilingDayEnd`].
 //!
 //! The reader reads the stored daily index of the date, and keeps the filings of
@@ -42,7 +42,7 @@ pub struct FilingDayEnd {
     pub inputs: Vec<InputDocument>,
 }
 
-/// Reads the stored documents of the filed date `date`, and sends one [`InstanceFilingInput`] per
+/// Reads the stored documents of the day `date`, and sends one [`InstanceFilingInput`] per
 /// selected filing to `sender`, in the order of the daily index.
 ///
 /// A filing whose instance the store does not hold is not part of the day. If the store holds no

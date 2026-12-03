@@ -1,6 +1,6 @@
 //! # Sample Filing Day
 //!
-//! Provides [`store_day`] and [`store_day_of`], which store one filed date in filesystem raw stores
+//! Provides [`store_day`] and [`store_day_of`], which store one day in filesystem raw stores
 //! under a temp root, and [`day_stores`], the readers of those stores.
 
 use std::fmt::Write;

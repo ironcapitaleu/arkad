@@ -606,9 +606,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 
   | Variables | Lists | Ingestion mode | Range in the plan |
   | --------- | ----- | -------------- | ----------------- |
-  | None set | The window of four filed dates that ends yesterday in New York | `incremental` | None |
+  | None set | The window of the daily indexes of the four days that end yesterday in New York | `incremental` | None |
   | `ARKAD_UNITS=all` | Every stored filing | `backfill` | None |
-  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The filed dates of the range | `incremental` | `filed_date_range` |
+  | `ARKAD_FROM`, and optionally `ARKAD_TO` | The daily indexes of the days of the range | `incremental` | `filed_date_range` |
 
   `ARKAD_FROM` and `ARKAD_TO` take the form of `daily_filings`: a date, `yesterday`, or
   `yesterday-N`. An unset `ARKAD_TO` means yesterday. A lookback run sets the same range for
@@ -618,7 +618,7 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   a range fails the plan step at startup. The plan step logs `units` (`window`, `all`, or
   `range`), `ingestion_mode`, and `filed_date_range`.
 - A plan of a range also holds the units that it carries over from the latest plan, so it can hold
-  filed dates outside the range.
+  days outside the range.
 - The worker step of `transform-daily` takes the ingestion mode and the range from the fields
   `ingestion_mode` and `filed_date_range` of the plan, and reads none of `ARKAD_UNITS`,
   `ARKAD_FROM`, and `ARKAD_TO`. A task checks the lease before it reads the mode, as
@@ -684,7 +684,7 @@ queue messages, the position of the write log, or nothing for the listing
 
 | Backend | Hands out | Used for |
 | ------- | --------- | -------- |
-| Raw store listing | Each stored Notes file, or each filing of the filed dates of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the filed dates of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
+| Raw store listing | Each stored Notes file, or each filing of the daily indexes of the window of `daily_filings`, the last four days. With `ARKAD_FROM`, each filing of the daily indexes of the days of the range. With `ARKAD_UNITS=all`, every stored document. A filing counts if its daily index is stored and the store holds its instance | Runs until the queue exists, a lookback run, and a full replay |
 | Raw write log | The entries of the write log of the raw store: from a checkpoint or, with `ARKAD_UNITS=all`, from the start | Normal runs and a full replay |
 | Queue | The messages that extract publishes for each stored document | Normal runs |
 
@@ -703,8 +703,10 @@ A plan step runs these steps on what its source hands out:
 
 1. **Take.** The plan step takes every reference that its source hands out for its path.
 2. **Group.** Each reference names its unit key. A `NotesArchiveRef` gives its `NotesPeriod`, for
-   example `2024q1`. A `FilingDocumentsRef` gives the filed date of its `FilingRef`, from the
-   daily index. Each distinct key becomes one unit and one task.
+   example `2024q1`. A filing gives the day of the daily index that lists it. That day is the filed
+   date of the filing, unless the SEC lists a late filing in the index of a later day
+   ([ADR 0070](../../../docs/adr/0070-shape-of-a-transform-plan.md), Amendment 5). Each distinct
+   key becomes one unit and one task.
 3. **Carry over.** The plan step adds each unit of the latest plan of its job kind whose task did
    not succeed. A task succeeds if it wrote the unit, or skipped it by rule 2 of a write. Each
    task records its result as a write-once object `plans/<job kind>/<plan id>/done/<unit key>`
@@ -744,8 +746,8 @@ unit key from the raw store, runs the threads of
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
-`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as a filed date
-and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
+`FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
+daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
 
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
    and each `submissions` file of the day. The writer starts with them. If the day skips by

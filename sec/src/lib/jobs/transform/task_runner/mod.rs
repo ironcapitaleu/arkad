@@ -46,7 +46,8 @@ pub struct TaskSpec {
 pub struct PlanRun {
     /// The ingestion mode in which the work writes every unit.
     pub ingestion_mode: IngestionMode,
-    /// The range of filed dates that the plan step listed, or `None` if it listed no range.
+    /// The range of the days of the daily indexes that the plan step listed, or `None` if it
+    /// listed no range.
     pub filed_date_range: Option<FiledDateRange>,
 }
 
@@ -359,7 +360,7 @@ mod tests {
             .expect("Given a job kind without a lease, the acquire should always succeed");
     }
 
-    /// Writes the plan of `task`, one filed date with `ingestion_mode` and `filed_date_range`.
+    /// Writes the plan of `task`, one day with `ingestion_mode` and `filed_date_range`.
     async fn write_daily_plan(
         stores: &Stores,
         task: &TaskSpec,
