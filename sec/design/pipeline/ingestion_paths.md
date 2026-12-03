@@ -2069,7 +2069,9 @@ A filing that only Notes delivered keeps the Notes form of its lossy facts.
 
 ## Raw Store
 
-All documents use `FilesystemRepository` and `RawDocument<S>`. Each source gets its own
+All documents use a `DocumentStore` and `RawDocument<S>`. The store holds a `FilesystemRepository`
+or a `GcsDocumentRepository`
+([`document_store.md`](../../../storage/design/data_model/document_store.md)). Each source gets its own
 `RawSource` marker, which holds the document type text as `DOCUMENT_TYPE`
 ([ADR 0008](../../../docs/adr/0008-raw-source-document-type-text.md)). Every marker in this table exists. The XBRL
 instance and the label file arrive as `XmlBody`, and `RawDocument::from_file` builds their

@@ -71,15 +71,15 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     // Every writer shares the root of `ARKAD_STORAGE_ROOT`, so one call creates it.
     startup_create_root(&notes_repository)?;
     let repositories = BackfillRepositories {
-        notes: notes_repository,
+        notes: notes_repository.into(),
         daily_filings: DailyFilingsRepositories {
-            daily_index: raw_writer(),
-            filing_index: raw_writer(),
-            instance: raw_writer(),
-            labels: raw_writer(),
-            submissions: raw_writer(),
+            daily_index: raw_writer().into(),
+            filing_index: raw_writer().into(),
+            instance: raw_writer().into(),
+            labels: raw_writer().into(),
+            submissions: raw_writer().into(),
         },
-        full_index: raw_writer(),
+        full_index: raw_writer().into(),
     };
     let backfill = Extraction::backfill();
     let execution_id = backfill.id();

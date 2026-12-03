@@ -49,7 +49,7 @@ async fn run_observed(
         .notes()
         .periods([PERIOD])
         .sec_client(sec_client)
-        .repository(repository)
+        .repository(repository.into())
         .retry_delays([Duration::ZERO, Duration::ZERO])
         .run(move |_, event| observer(event))
         .await

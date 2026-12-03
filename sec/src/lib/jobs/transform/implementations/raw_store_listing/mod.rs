@@ -1,7 +1,7 @@
 //! # Raw Store Listing
 //!
-//! Provides [`RawStoreListing`], the [`RawDocumentSource`] that lists the raw store, and the
-//! [`Listing`] that sets what it hands out.
+//! Provides [`RawStoreListing`], the [`RawDocumentSource`] that lists the raw store, the
+//! [`RawStoreReaders`] it lists through, and the [`Listing`] that sets what it hands out.
 //!
 //! The listing keeps no state, so it hands out the same references until the store changes, and
 //! an acknowledgement does nothing.
@@ -17,6 +17,7 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use jiff::ToSpan;
 use jiff::civil::Date;
+use storage::implementations::repository::document_store::DocumentStore;
 use storage::implementations::repository::filesystem::{
     Document, DocumentKey, FilesystemRepository, KeyPrefix, Read, StoredDocument,
 };
@@ -58,25 +59,54 @@ pub enum Listing {
     AllFilings,
 }
 
-/// The [`RawDocumentSource`] that lists the stored Notes files, or reads the stored daily indexes
-/// and lists the stored files of each filing.
+/// The readers of the raw store that a [`RawStoreListing`] lists through. All three read one
+/// location, on the filesystem or in GCS.
 #[derive(Debug, Clone)]
-pub struct RawStoreListing {
-    notes: FilesystemRepository<Read, RawDocument<RawNotesArchive>>,
-    daily_indexes: FilesystemRepository<Read, RawDocument<RawDailyIndex>>,
-    filings: FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
-    listing: Listing,
+pub struct RawStoreReaders {
+    /// The reader of the Notes files.
+    pub notes: DocumentStore<Read, RawDocument<RawNotesArchive>>,
+    /// The reader of the daily indexes.
+    pub daily_indexes: DocumentStore<Read, RawDocument<RawDailyIndex>>,
+    /// The reader of the XBRL instances.
+    pub filings: DocumentStore<Read, RawDocument<RawXbrlInstance>>,
 }
 
-impl RawStoreListing {
-    /// Creates a [`RawStoreListing`] of the raw store under `root`. Touches no disk.
+impl RawStoreReaders {
+    /// Creates the readers of the raw store under the directory `root`. Touches no disk.
     #[must_use]
-    pub fn new(root: impl Into<PathBuf>, listing: Listing) -> Self {
+    pub fn filesystem(root: impl Into<PathBuf>) -> Self {
         let root = root.into();
         Self {
             notes: reader(root.clone()),
             daily_indexes: reader(root.clone()),
             filings: reader(root),
+        }
+    }
+}
+
+/// The [`RawDocumentSource`] that lists the stored Notes files, or reads the stored daily indexes
+/// and lists the stored files of each filing.
+#[derive(Debug, Clone)]
+pub struct RawStoreListing {
+    notes: DocumentStore<Read, RawDocument<RawNotesArchive>>,
+    daily_indexes: DocumentStore<Read, RawDocument<RawDailyIndex>>,
+    filings: DocumentStore<Read, RawDocument<RawXbrlInstance>>,
+    listing: Listing,
+}
+
+impl RawStoreListing {
+    /// Creates a [`RawStoreListing`] that lists the raw store through `readers`. Sends no request.
+    #[must_use]
+    pub fn new(readers: RawStoreReaders, listing: Listing) -> Self {
+        let RawStoreReaders {
+            notes,
+            daily_indexes,
+            filings,
+        } = readers;
+        Self {
+            notes,
+            daily_indexes,
+            filings,
             listing,
         }
     }
@@ -224,13 +254,14 @@ fn window(last_day: Date) -> Vec<Date> {
     days
 }
 
-/// Builds a reader of the documents `D` of the raw store under `root`.
-fn reader<D: Document>(root: PathBuf) -> FilesystemRepository<Read, D> {
+/// Builds a reader of the documents `D` of the raw store under the directory `root`.
+fn reader<D: Document>(root: PathBuf) -> DocumentStore<Read, D> {
     FilesystemRepository::builder()
         .reader()
         .document_type::<D>()
         .root(root)
         .build()
+        .into()
 }
 
 /// Returns the listing prefix of a folder of the raw store.
@@ -324,7 +355,7 @@ mod tests {
 
     /// Takes the references of `listing` and returns their unit keys.
     async fn unit_keys(root: &Path, listing: Listing) -> Vec<String> {
-        RawStoreListing::new(root, listing)
+        RawStoreListing::new(RawStoreReaders::filesystem(root), listing)
             .take()
             .await
             .expect("Given a readable store of valid documents, the take should always succeed")
@@ -406,7 +437,10 @@ mod tests {
         store_daily_index(root.path(), day, &[&stored, &missing]).await;
         store_raw_file::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
         store_raw_file::<RawXbrlLabels>(root.path(), labels_key(&stored), b"<link/>").await;
-        let listing = RawStoreListing::new(root.path(), Listing::FilingWindow { last_day: day });
+        let listing = RawStoreListing::new(
+            RawStoreReaders::filesystem(root.path()),
+            Listing::FilingWindow { last_day: day },
+        );
 
         let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
             filing(1, day),
@@ -430,7 +464,10 @@ mod tests {
         let stored = filing(1, day);
         store_daily_index(root.path(), day, &[&stored]).await;
         store_raw_file::<RawXbrlInstance>(root.path(), instance_key(&stored), b"<xbrl/>").await;
-        let listing = RawStoreListing::new(root.path(), Listing::FilingWindow { last_day: day });
+        let listing = RawStoreListing::new(
+            RawStoreReaders::filesystem(root.path()),
+            Listing::FilingWindow { last_day: day },
+        );
 
         let expected_result = vec![RawDocumentRef::Filing(FilingDocumentsRef::new(
             filing(1, day),

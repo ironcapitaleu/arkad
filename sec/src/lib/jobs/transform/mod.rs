@@ -44,6 +44,7 @@ pub use filing_day_pipeline::{
 };
 pub use implementations::{
     FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitError, NotesUnitWork, RawStoreListing,
+    RawStoreReaders,
 };
 pub use notes_pipeline::{NotesPipelineError, write_notes_filings};
 pub use plan_step::{PlanStepError, WrittenPlan, plan_transform};

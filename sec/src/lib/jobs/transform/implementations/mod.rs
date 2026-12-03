@@ -16,4 +16,4 @@ pub mod raw_store_listing;
 
 pub use filing_day_unit_work::{FilingDayUnitError, FilingDayUnitWork};
 pub use notes_unit_work::{NotesUnitError, NotesUnitWork};
-pub use raw_store_listing::{Listing, RawStoreListing};
+pub use raw_store_listing::{Listing, RawStoreListing, RawStoreReaders};

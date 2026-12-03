@@ -44,8 +44,9 @@ use sec::datasets::TaskAttempt;
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::jobs::transform::{
     FiledDateRange, FilingDayStores, FilingDayUnitError, FilingDayUnitWork, Listing, NotesUnitWork,
-    PlanStepError, RawStoreListing, RejectionHook, TaskError, TaskOutcome, TaskSpec, UnitFailure,
-    UnitOutcome, UnitWork, WrittenPlan, plan_transform, read_plan_run, run_task,
+    PlanStepError, RawStoreListing, RawStoreReaders, RejectionHook, TaskError, TaskOutcome,
+    TaskSpec, UnitFailure, UnitOutcome, UnitWork, WrittenPlan, plan_transform, read_plan_run,
+    run_task,
 };
 use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::raw_document::RawDocument;
@@ -212,7 +213,10 @@ const fn plan_range(job: TransformJob, units: PlanUnits) -> Option<FiledDateRang
 /// also ends with success, so the worker step runs it.
 async fn plan(stores: &Stores, job: TransformJob, units: PlanUnits, now: Timestamp) -> ExitCode {
     let kind = job_kind(job);
-    let source = RawStoreListing::new(&stores.raw, listing_of(job, units, now));
+    let source = RawStoreListing::new(
+        RawStoreReaders::filesystem(&stores.raw),
+        listing_of(job, units, now),
+    );
     let ingestion_mode = plan_ingestion_mode(job, units);
     let filed_date_range = plan_range(job, units);
     let context = json!({

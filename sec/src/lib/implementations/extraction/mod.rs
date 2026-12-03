@@ -69,7 +69,8 @@
 //!     .writer()
 //!     .document_type::<RawDocument<RawNotesArchive>>()
 //!     .root("data")
-//!     .build();
+//!     .build()
+//!     .into();
 //! let summary = Extraction::backfill()
 //!     .notes()
 //!     .periods(["2009q1", "2009q2"])
@@ -124,14 +125,16 @@
 //! use sec::shared::http_client::implementations::sec_client::SecClient;
 //! use sec::shared::raw_document::RawDocument;
 //! use sec::shared::raw_source::RawSource;
+//! use storage::implementations::repository::document_store::DocumentStore;
 //! use storage::implementations::repository::filesystem::{FilesystemRepository, Write};
 //!
-//! fn writer<S: RawSource>() -> FilesystemRepository<Write, RawDocument<S>> {
+//! fn writer<S: RawSource>() -> DocumentStore<Write, RawDocument<S>> {
 //!     FilesystemRepository::builder()
 //!         .writer()
 //!         .document_type::<RawDocument<S>>()
 //!         .root("data")
 //!         .build()
+//!         .into()
 //! }
 //!
 //! let repositories = DailyFilingsRepositories {

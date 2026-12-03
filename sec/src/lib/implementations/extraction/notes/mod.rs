@@ -18,9 +18,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use storage::ReadError;
-use storage::implementations::repository::filesystem::{
-    Document, FilesystemRepository, IngestionMode, Read, Write,
-};
+use storage::implementations::repository::document_store::DocumentStore;
+use storage::implementations::repository::filesystem::{Document, IngestionMode, Read, Write};
 use storage::traits::repository::ReadRepository;
 use uuid::Uuid;
 
@@ -65,7 +64,7 @@ pub const DEFAULT_FILES_IN_FLIGHT: usize = 2;
 pub const MAX_UNPUBLISHED: usize = 1;
 
 /// The store that a batch run writes the Notes files to.
-type NotesWriter = FilesystemRepository<Write, RawDocument<RawNotesArchive>>;
+type NotesWriter = DocumentStore<Write, RawDocument<RawNotesArchive>>;
 
 /// The Notes source of a backfill run, before the choice of one period or many.
 ///
@@ -236,11 +235,7 @@ where
         observer: impl Fn(&Unit, RunEvent<'_>) + Send + Sync + 'static,
     ) -> NotesRunSummary {
         let observer = Arc::new(observer);
-        let reader = FilesystemRepository::builder()
-            .reader()
-            .document_type::<RawDocument<RawNotesArchive>>()
-            .root(self.repository.root())
-            .build();
+        let reader = self.repository.reader();
         let extractions = self.periods.into_iter().enumerate().map(|(index, period)| {
             let notes = self.notes;
             let sec_client = self.sec_client.clone();
@@ -315,7 +310,7 @@ fn error_kind(error: &StreamError) -> ErrorKind {
 /// Returns a [`ReadError`] if `reader` cannot read the stored file, or if the file fails the size
 /// or SHA-256 check.
 async fn stored_archive(
-    reader: &FilesystemRepository<Read, RawDocument<RawNotesArchive>>,
+    reader: &DocumentStore<Read, RawDocument<RawNotesArchive>>,
     period: &str,
 ) -> Result<Option<NotesArchiveRef>, ReadError> {
     let Ok(period) = NotesPeriod::new(period) else {
@@ -362,7 +357,7 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
-    use storage::implementations::repository::filesystem::DocumentKey;
+    use storage::implementations::repository::filesystem::{DocumentKey, FilesystemRepository};
     use storage::shared::Sha256Digest;
     use storage::traits::repository::WriteRepository;
     use tempfile::TempDir;
@@ -397,14 +392,16 @@ mod tests {
             .document_type::<RawDocument<RawNotesArchive>>()
             .root(root.path())
             .build()
+            .into()
     }
 
-    fn reader(root: &TempDir) -> FilesystemRepository<Read, RawDocument<RawNotesArchive>> {
+    fn reader(root: &TempDir) -> DocumentStore<Read, RawDocument<RawNotesArchive>> {
         FilesystemRepository::builder()
             .reader()
             .document_type::<RawDocument<RawNotesArchive>>()
             .root(root.path())
             .build()
+            .into()
     }
 
     fn user_agent() -> UserAgent {

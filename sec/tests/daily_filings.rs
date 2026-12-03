@@ -103,27 +103,32 @@ mod run_loop {
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             filing_index: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             instance: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             labels: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             submissions: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
         }
     }
 
@@ -1092,11 +1097,11 @@ mod live {
 
     fn repositories(root: &TempDir) -> DailyFilingsRepositories {
         DailyFilingsRepositories {
-            daily_index: writer(root),
-            filing_index: writer(root),
-            instance: writer(root),
-            labels: writer(root),
-            submissions: writer(root),
+            daily_index: writer(root).into(),
+            filing_index: writer(root).into(),
+            instance: writer(root).into(),
+            labels: writer(root).into(),
+            submissions: writer(root).into(),
         }
     }
 
