@@ -134,7 +134,8 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
 2. `deploy/tofu/bootstrap.sh <project_id> <region>` enables the APIs the configuration needs and creates the
    state bucket. The bucket has versioning on. A lifecycle rule deletes every version under
    `plans/` 7 days after it is created. The script changes nothing that exists.
-3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
+3. The owner exports every value that [`README.md`](../tofu/README.md), "Variables", lists as
+   `TF_VAR_*`, with `images` set to a
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
    `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
    ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
