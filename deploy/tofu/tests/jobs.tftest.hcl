@@ -74,7 +74,7 @@ run "should_set_the_parallel_tasks_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 1, series-work = 16, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 10 })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 1, series-work = 8, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 10 })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism })}'."
   }
 }
