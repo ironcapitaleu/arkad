@@ -249,3 +249,23 @@ run "should_fail_when_sec_user_agent_has_no_email" {
 
   expect_failures = [var.sec_user_agent]
 }
+
+run "should_fail_when_sec_user_agent_has_a_blank_company_name" {
+  command = plan
+
+  variables {
+    sec_user_agent = "  ops@example.com"
+  }
+
+  expect_failures = [var.sec_user_agent]
+}
+
+run "should_fail_when_sec_user_agent_is_the_placeholder_of_the_binaries" {
+  command = plan
+
+  variables {
+    sec_user_agent = "Test Company contact@test.com"
+  }
+
+  expect_failures = [var.sec_user_agent]
+}

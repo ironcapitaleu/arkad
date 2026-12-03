@@ -16,7 +16,7 @@ and the state.
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
-| `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails |
+| `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
 | `outputs.tf` | The provider and the emails of `planner` and `deployer` for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |

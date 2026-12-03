@@ -98,7 +98,13 @@ variable "sec_user_agent" {
   type        = string
 
   validation {
-    condition     = can(regex("^.+ [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", var.sec_user_agent))
+    condition     = can(regex("^.*\\S.* [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", var.sec_user_agent))
     error_message = "The variable `sec_user_agent` must be `<Company Name> <email>`, as the SEC asks."
+  }
+
+  # The binaries send this placeholder when `ARKAD_SEC_USER_AGENT` is unset.
+  validation {
+    condition     = var.sec_user_agent != "Test Company contact@test.com"
+    error_message = "The variable `sec_user_agent` must name a real contact, not the placeholder of the binaries."
   }
 }
