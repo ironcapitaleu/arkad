@@ -191,7 +191,7 @@ variable names. The configuration adds the prefix of the pool to the claim
 ## Secrets and Settings
 
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
-  of them secret. `production` requires an approval.
+  of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
 - **Secret Manager** holds each secret that a job or a service reads at runtime. The data path
   needs none today.
 - The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
@@ -318,8 +318,6 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The GitHub environments.** They do not exist yet. Before its first deploy, each one takes the
-  values that [`README.md`](../tofu/README.md), "Variables", lists, such as
-  `project_id = arkad-prod` for `production`.
-- **The roles of `deployer`.** The first apply in development checks the list above. A missing role
-  fails the apply and names the permission.
+- **The roles of `deployer`.** The owner ran the first apply with an owner login. The first apply
+  of CD as `deployer` checks the list above. A missing role fails the apply and names the
+  permission.

@@ -131,6 +131,37 @@ Run the commands in `deploy/tofu/`.
    tofu output
    ```
 
+## GitHub Environments
+
+The GitHub environments `development` and `production` hold the values of each environment as
+environment variables. None of them is secret, and neither environment holds a secret. GitHub
+rejects a variable name that starts with `GITHUB_`, so the names below use `REPOSITORY_*`.
+
+| Variable | Source |
+| -------- | ------ |
+| `ENVIRONMENT` | `environment` of "Variables" |
+| `PROJECT_ID` | `project_id` of "Variables" |
+| `REGION` | `region` of "Variables" |
+| `STATE_BUCKET` | `<project_id>-tofu-state` |
+| `REPOSITORY_NAME` | `github_repository` of "Variables" |
+| `REPOSITORY_ID` | `github_repository_id` of "Variables" |
+| `PLANNER_PRINCIPAL_SET` | `planner_principal_set` of "Variables" |
+| `DEPLOYER_PRINCIPAL_SET` | `deployer_principal_set` of "Variables" |
+| `AGENT_MEMBERS` | `agent_members` of "Variables", as JSON |
+| `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
+| `PLANNER_EMAIL` | `planner_email` of `tofu output` |
+| `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
+
+`production` requires an approval by the owner, with no bypass for admins, and accepts only tags
+`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
+uses it.
+
+To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
+
+```bash
+gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
+```
+
 ## Provider Upgrade
 
 After you add a provider or change a provider version in `versions.tf`, run this command in
