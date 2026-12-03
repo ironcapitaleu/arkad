@@ -24,7 +24,7 @@ use std::sync::LazyLock;
 
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
-use pretty_assertions::assert_eq;
+use pretty_assertions::{assert_eq, assert_ne};
 use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode, Read};
 use storage::implementations::repository::lease::FilesystemLeaseRepository;
 use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
@@ -882,4 +882,17 @@ fn should_store_the_done_object_of_each_skipped_unit_when_the_transform_runs_aga
     let result = &second.tasks;
 
     assert_eq!(result, &expected_result);
+}
+
+#[test]
+fn should_give_each_series_task_its_own_execution_when_the_task_index_is_above_255() {
+    let run = 1;
+    let first_task = 0;
+    let task_after_first_byte = 256;
+
+    let expected_result = series_execution(run, first_task);
+
+    let result = series_execution(run, task_after_first_byte);
+
+    assert_ne!(result, expected_result);
 }
