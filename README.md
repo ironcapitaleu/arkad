@@ -630,8 +630,8 @@ off until their OAuth apps exist. The Supabase CLI runs the whole stack in Docke
 viewer that catches every mail. It needs no Supabase account.
 
 Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
-and Docker, and start the Docker daemon. Then create `supabase/.env`, the variables of the Supabase CLI,
-and the signing key once:
+and Docker, and start the Docker daemon. Then create `supabase/.env` and the signing key once. The
+Supabase CLI reads its variables from `supabase/.env`:
 
 ```bash
 cp supabase/.env.example supabase/.env

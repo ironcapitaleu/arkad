@@ -86,7 +86,7 @@ fn env_example() -> String {
 }
 
 /// Runs the binary in `directory` with only `shell_vars` of the config variables set, and returns
-/// the event and the context of its first startup log line. Stops the binary after that line.
+/// the event, the message, and the context of its first startup log line. Stops the binary after that line.
 async fn first_startup_log(directory: PathBuf, shell_vars: Vec<(&'static str, String)>) -> Value {
     tokio::task::spawn_blocking(move || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_api"));
@@ -110,7 +110,7 @@ async fn first_startup_log(directory: PathBuf, shell_vars: Vec<(&'static str, St
             .expect("Given a binary that starts or fails, it should always log one startup event");
         let _ = child.kill();
         let _ = child.wait();
-        json!({ "event": line["event"], "context": line["context"] })
+        json!({ "event": line["event"], "message": line["message"], "context": line["context"] })
     })
     .await
     .expect("Given a blocking task that does not panic, joining it should always succeed")
@@ -128,6 +128,7 @@ async fn should_listen_on_the_port_of_the_env_file_when_the_shell_sets_no_variab
 
     let expected_result = json!({
         "event": "api_started",
+        "message": "The API listens for requests",
         "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
     });
 
@@ -148,6 +149,7 @@ async fn should_listen_on_the_port_of_the_shell_when_the_env_example_also_sets_a
 
     let expected_result = json!({
         "event": "api_started",
+        "message": "The API listens for requests",
         "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
     });
 
@@ -169,6 +171,7 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
 
     let expected_result = json!({
         "event": "api_started",
+        "message": "The API listens for requests",
         "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
     });
 
@@ -178,12 +181,15 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn should_fail_to_start_when_the_env_file_holds_a_line_without_a_value() {
-    let directory = working_directory("malformed", Some("PORT=8080\nNOT A VARIABLE\n"));
+async fn should_fail_to_start_without_logging_the_line_when_a_line_of_the_env_file_does_not_parse()
+{
+    let env_file = "PORT=8080\nSUPABASE_SECRET_KEY=\"made-up-secret\n";
+    let directory = working_directory("malformed", Some(env_file));
     let shell_vars = Vec::new();
 
     let expected_result = json!({
         "event": "api_startup_failed",
+        "message": "[FailedEnvFileRead] Failed to read the local variables, Reason: 'an entry does not parse at character 36'",
         "context": { "path": ".env" },
     });
 

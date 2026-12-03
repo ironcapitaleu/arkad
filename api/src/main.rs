@@ -31,7 +31,8 @@ fn main() -> ExitCode {
         tracing::error!(
             event = %ApiEvent::StartupFailed,
             message = %format!(
-                "[FailedEnvFileRead] Failed to read the local variables, Reason: '{error}'"
+                "[FailedEnvFileRead] Failed to read the local variables, Reason: '{}'",
+                env_file_failure_reason(&error)
             ),
             context = %json!({ "path": ENV_FILE }),
         );
@@ -66,6 +67,18 @@ fn load_env_file() -> Result<(), dotenvy::Error> {
     match dotenvy::from_path(ENV_FILE) {
         Err(error) if error.not_found() => Ok(()),
         result => result,
+    }
+}
+
+/// Describes a failed load of [`ENV_FILE`] without the content of the file, because the file can
+/// hold secrets. The text of a [`dotenvy::Error::LineParse`] holds the entry, so the reason names
+/// only the position of the error in the entry.
+fn env_file_failure_reason(error: &dotenvy::Error) -> String {
+    match error {
+        dotenvy::Error::LineParse(_, index) => {
+            format!("an entry does not parse at character {index}")
+        }
+        error => error.to_string(),
     }
 }
 
