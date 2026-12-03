@@ -15,7 +15,8 @@ and the state.
 | `variables.tf` | The inputs, with their validations |
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
-| `iam.tf` | The accounts `planner` and `deployer`, their roles, and the claims they trust |
+| `storage.tf` | The raw store, dataset, and control buckets |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
 | `outputs.tf` | The values that the GitHub environment needs |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
@@ -30,6 +31,7 @@ and the state.
 | `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
 
@@ -106,6 +108,10 @@ Run the commands in `deploy/tofu/`.
    export TF_VAR_github_repository=ironcapitaleu/arkad TF_VAR_github_repository_id=851844471 TF_VAR_planner_principal_set=<planner_principal_set> TF_VAR_deployer_principal_set=<deployer_principal_set>
    ```
 
+   ```bash
+   export TF_VAR_agent_members='<agent_members>'
+   ```
+
 3. Write the plan, and read it:
 
    ```bash
@@ -118,8 +124,8 @@ Run the commands in `deploy/tofu/`.
    tofu apply tfplan
    ```
 
-5. Read the values for the GitHub environment: the provider of Workload Identity Federation and
-   the account emails.
+5. Read the values for the GitHub environment: the provider of Workload Identity Federation, the
+   account emails, and the bucket names.
 
    ```bash
    tofu output

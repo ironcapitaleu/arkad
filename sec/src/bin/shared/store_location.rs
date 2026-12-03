@@ -16,7 +16,7 @@ pub const GCS_SCHEME: &str = "gs://";
 /// A value that starts with `gs://` names a GCS bucket and an optional prefix, as
 /// `gs://bucket/a/b`. The store writes through the GCS JSON API. A value with no scheme is a path,
 /// and the store writes to the filesystem.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum StoreLocation {
     /// A directory of the filesystem.
     Filesystem(PathBuf),

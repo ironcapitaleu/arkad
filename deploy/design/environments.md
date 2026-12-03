@@ -159,8 +159,10 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
-The roles on the state bucket are project roles with a condition that names the bucket. A
-bucket role needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of `planner` lacks it.
+Each role on a bucket, the state bucket included, is a project role with a condition that names
+the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
+`planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
 `environment` of the GitHub token. It accepts a token only if the repository is `ironcapitaleu/arkad`
@@ -234,33 +236,38 @@ always belongs to the commit of the git tag.
 | Workflows | `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
 | Cloud Scheduler | One trigger a day | Starts the daily run |
 
-Every bucket has uniform bucket-level access and no public access.
+Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
+data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+`extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
-| Variable | Jobs | Value now | Once the binaries take `gs://` for silver and control | Once they take it for the raw store too |
-| -------- | ---- | --------- | ----------------------------------------------------- | --------------------------------------- |
-| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | Same | `gs://<project_id>-raw` |
-| `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | The mount path of the datasets | `gs://<project_id>-datasets` | Same |
-| `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | The mount path of the control store | `gs://<project_id>-control` | Same |
-| `ARKAD_CONTROL_BUCKET` | `transform-*`, `series-*`, and the workflow `leased-job` | `<project_id>-control` | `leased-job` only | `leased-job` only |
+| Variable | Jobs | Value now | Once the raw store takes `gs://` |
+| -------- | ---- | --------- | -------------------------------- |
+| `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
+| `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
+| `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
+| `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
 
-A job mounts a bucket as a Cloud Storage volume while its variable holds a path. The mount has no
-hard links, so the write-once stores of the datasets and the control store fail through it. The
-silver path runs in GCP only once the binaries take `gs://` for the datasets and the control store.
+A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
+path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
+and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` names a path
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
 
-Each store variable holds a location: a path, or `gs://bucket/prefix`. The scheme picks the backend
-([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md)).
-`sec/src/bin/shared/gcs_access.rs` defines two GCS settings for the binaries:
+Each store variable holds a location. The scheme picks the backend
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
+`ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`, with no prefix.
+`ARKAD_STORAGE_ROOT` takes a path only.
+
+`sec/src/bin/shared/gcs_access.rs` defines two GCS settings. `transform` and `series` build each
+GCS store client and the lease client from them:
 
 - **Base URL.** `ARKAD_GCS_STORAGE_URL` holds the base URL of a GCS emulator, such as
-  `http://localhost:4443`. Unset, the base URL is `https://storage.googleapis.com`.
+  `http://localhost:4443`. Unset, the base URL is `https://storage.googleapis.com`. The Cloud Run
+  jobs leave it unset.
 - **Access token.** A run with `ARKAD_GCS_STORAGE_URL` set sends a fixed placeholder token, because
   an emulator checks no token. Otherwise the token comes from the metadata server when
   `CLOUD_RUN_JOB` is set, and from the active `gcloud` login when it is not.
-
-No binary builds a client from these settings. The lease client of `transform` and `series` takes
-its token from the metadata server and reaches `https://storage.googleapis.com`.
 
 ## Deploy Path
 

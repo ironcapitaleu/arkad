@@ -170,9 +170,10 @@ mod tests {
     use std::num::{NonZeroU16, NonZeroU32};
 
     use pretty_assertions::assert_eq;
-    use storage::{AccountPlan, Channel};
 
     use super::*;
+    use crate::shared::account_plan::AccountPlan;
+    use crate::shared::channel::Channel;
     use crate::shared::depth::Depth;
     use crate::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
