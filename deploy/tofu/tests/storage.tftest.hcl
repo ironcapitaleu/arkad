@@ -1,0 +1,157 @@
+# Checks the data buckets and the roles on them. The mock provider needs no credentials: run
+# `tofu init -backend=false` and `tofu test` in `deploy/tofu/`.
+
+mock_provider "google" {
+  mock_resource "google_iam_workload_identity_pool" {
+    defaults = {
+      name = "projects/123/locations/global/workloadIdentityPools/github"
+    }
+  }
+
+  mock_resource "google_service_account" {
+    defaults = {
+      name   = "projects/arkad-dev-516509/serviceAccounts/sa@arkad-dev-516509.iam.gserviceaccount.com"
+      member = "serviceAccount:sa@arkad-dev-516509.iam.gserviceaccount.com"
+    }
+  }
+}
+
+override_resource {
+  target = google_service_account.extract_runtime
+  values = {
+    name   = "projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com"
+    member = "serviceAccount:extract-runtime@arkad-dev-516509.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
+  target = google_service_account.transform_runtime
+  values = {
+    name   = "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com"
+    member = "serviceAccount:transform-runtime@arkad-dev-516509.iam.gserviceaccount.com"
+  }
+}
+
+variables {
+  environment            = "development"
+  project_id             = "arkad-dev-516509"
+  region                 = "europe-west6"
+  github_repository      = "ironcapitaleu/arkad"
+  github_repository_id   = "851844471"
+  planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
+  deployer_principal_set = "attribute.ref/refs/heads/main"
+  agent_members          = []
+}
+
+run "should_name_the_buckets_from_the_project_id_for_every_data_bucket" {
+  command = apply
+
+  assert {
+    condition     = jsonencode(output.buckets) == jsonencode({ control = "arkad-dev-516509-control", datasets = "arkad-dev-516509-datasets", raw = "arkad-dev-516509-raw" })
+    error_message = "Got '${jsonencode(output.buckets)}'."
+  }
+}
+
+run "should_place_every_data_bucket_in_the_region" {
+  command = apply
+
+  assert {
+    condition     = alltrue([for bucket in google_storage_bucket.data : bucket.location == "europe-west6"])
+    error_message = "Got '${jsonencode([for bucket in google_storage_bucket.data : bucket.location])}'."
+  }
+}
+
+run "should_enforce_uniform_access_and_no_public_access_for_every_data_bucket" {
+  command = apply
+
+  assert {
+    condition     = alltrue([for bucket in google_storage_bucket.data : bucket.uniform_bucket_level_access && bucket.public_access_prevention == "enforced"])
+    error_message = "Got '${jsonencode([for bucket in google_storage_bucket.data : [bucket.uniform_bucket_level_access, bucket.public_access_prevention]])}'."
+  }
+}
+
+run "should_turn_off_versioning_for_the_raw_store" {
+  command = apply
+
+  assert {
+    condition     = google_storage_bucket.data["raw"].versioning[0].enabled == false
+    error_message = "Got '${google_storage_bucket.data["raw"].versioning[0].enabled}'."
+  }
+}
+
+run "should_grant_only_object_user_on_the_raw_store_for_extract_runtime" {
+  command = apply
+
+  assert {
+    condition     = jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:extract-runtime@arkad-dev-516509.iam.gserviceaccount.com" }) == jsonencode({ raw-bucket-only = "roles/storage.objectUser" })
+    error_message = "Got '${jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:extract-runtime@arkad-dev-516509.iam.gserviceaccount.com" })}'."
+  }
+}
+
+run "should_grant_viewer_on_the_raw_store_and_user_on_the_others_for_transform_runtime" {
+  command = apply
+
+  assert {
+    condition     = jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:transform-runtime@arkad-dev-516509.iam.gserviceaccount.com" }) == jsonencode({ control-bucket-only = "roles/storage.objectUser", datasets-bucket-only = "roles/storage.objectUser", raw-bucket-only = "roles/storage.objectViewer" })
+    error_message = "Got '${jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:transform-runtime@arkad-dev-516509.iam.gserviceaccount.com" })}'."
+  }
+}
+
+run "should_limit_the_role_to_the_raw_store_for_extract_runtime" {
+  command = apply
+
+  assert {
+    condition     = google_project_iam_member.runtime_bucket["extract-runtime raw"].condition[0].expression == "resource.name == \"projects/_/buckets/arkad-dev-516509-raw\" || resource.name.startsWith(\"projects/_/buckets/arkad-dev-516509-raw/\")"
+    error_message = "Got '${google_project_iam_member.runtime_bucket["extract-runtime raw"].condition[0].expression}'."
+  }
+}
+
+run "should_grant_service_account_user_on_both_runtime_accounts_for_deployer" {
+  command = apply
+
+  assert {
+    condition     = jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser"])
+    error_message = "Got '${jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role}"])}'."
+  }
+}
+
+run "should_grant_the_storage_admin_role_for_deployer" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(google_project_iam_member.deployer), "roles/storage.admin")
+    error_message = "Got '${jsonencode(keys(google_project_iam_member.deployer))}'."
+  }
+}
+
+run "should_grant_no_bucket_role_when_agent_members_is_empty" {
+  command = plan
+
+  assert {
+    condition     = length(google_project_iam_member.agent_bucket) == 0
+    error_message = "Got ${length(google_project_iam_member.agent_bucket)} bindings."
+  }
+}
+
+run "should_grant_object_admin_on_every_data_bucket_when_agent_members_has_one_member" {
+  command = plan
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_bucket : "${binding.role} ${binding.condition[0].title}"])) == jsonencode(["roles/storage.objectAdmin control-bucket-only", "roles/storage.objectAdmin datasets-bucket-only", "roles/storage.objectAdmin raw-bucket-only"])
+    error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_bucket : "${binding.role} ${binding.condition[0].title}"])}'."
+  }
+}
+
+run "should_fail_when_an_agent_member_is_not_a_service_account" {
+  command = plan
+
+  variables {
+    agent_members = ["user:someone@example.com"]
+  }
+
+  expect_failures = [var.agent_members]
+}
