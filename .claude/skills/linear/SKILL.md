@@ -122,7 +122,7 @@ merge independently. Common orderings:
 | --- | --- |
 | The type, then its users | the `Lei` / `CompanyId` newtype, then the code that consumes it |
 | The contract, then the implementation | freeze the traits (DESIGN), then scaffold them (FEATURE) |
-| The port, then the adapter | the `storage` ports crate, then `storage-postgres` |
+| The port, then the adapter | the `ApiKeyRepository` port, then its Postgres adapter |
 | The scaffold, then the logic | the generated `State` skeleton, then `compute_output_data` |
 | The happy path, then the edge cases | the core flow, then error / retry / edge-case handling |
 
