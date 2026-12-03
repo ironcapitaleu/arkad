@@ -82,7 +82,7 @@ Run the commands in `deploy/tofu/`.
    tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
    ```
 
-2. Export the values of the GitHub environment:
+2. Export the values of the environment from "Variables":
 
    ```bash
    export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_region=<region>
