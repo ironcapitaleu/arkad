@@ -9,7 +9,8 @@
 
 use async_trait::async_trait;
 use jiff::Timestamp;
-use storage::AccountId;
+
+use crate::shared::account_id::AccountId;
 
 pub mod token_error;
 

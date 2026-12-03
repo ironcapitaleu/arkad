@@ -28,19 +28,6 @@ pub const TASK_COUNT_ENV_VAR: &str = "CLOUD_RUN_TASK_COUNT";
 /// The environment variable of Cloud Run that names the attempt of the task, from 0.
 pub const TASK_ATTEMPT_ENV_VAR: &str = "CLOUD_RUN_TASK_ATTEMPT";
 
-/// The environment variable that names the root directory of the datasets.
-pub const DATASET_ROOT_ENV_VAR: &str = "ARKAD_DATASET_ROOT";
-
-/// The root directory of the datasets when `ARKAD_DATASET_ROOT` is unset or empty.
-pub const DEFAULT_DATASET_ROOT: &str = "datasets";
-
-/// The environment variable that names the root directory of the plans, and of the leases if
-/// `ARKAD_CONTROL_BUCKET` is unset or empty.
-pub const CONTROL_ROOT_ENV_VAR: &str = "ARKAD_CONTROL_ROOT";
-
-/// The root directory of the plans and the leases when `ARKAD_CONTROL_ROOT` is unset or empty.
-pub const DEFAULT_CONTROL_ROOT: &str = "control";
-
 /// The number of tasks of the worker step that run at once.
 pub const PARALLEL_TASKS: NonZeroUsize =
     NonZeroUsize::new(16).expect("Given the literal sixteen, the value should never be zero");

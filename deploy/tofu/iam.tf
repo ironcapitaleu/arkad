@@ -10,6 +10,18 @@ resource "google_service_account" "deployer" {
   description  = "Runs `tofu plan` and `tofu apply` in ${var.environment}"
 }
 
+resource "google_service_account" "extract_runtime" {
+  account_id   = "extract-runtime"
+  display_name = "extract-runtime"
+  description  = "Runs the extract jobs `backfill` and `daily-filings` in ${var.environment}"
+}
+
+resource "google_service_account" "transform_runtime" {
+  account_id   = "transform-runtime"
+  display_name = "transform-runtime"
+  description  = "Runs the jobs `transform-*` and `series-*` in ${var.environment}"
+}
+
 resource "google_service_account_iam_member" "planner_workload_identity_user" {
   service_account_id = google_service_account.planner.name
   role               = "roles/iam.workloadIdentityUser"
@@ -28,8 +40,8 @@ resource "google_project_iam_member" "planner_viewer" {
   member  = google_service_account.planner.member
 }
 
-# The state bucket gets its bindings on the project, with a condition, because `roles/viewer`
-# cannot read the IAM policy of a bucket. So `planner` can plan this binding.
+# Every bucket role is a project role with a condition that names the bucket, because
+# `roles/viewer` cannot read the IAM policy of a bucket. So `planner` can plan each binding.
 resource "google_project_iam_member" "planner_state_reader" {
   project = var.project_id
   role    = "roles/storage.objectViewer"
@@ -37,7 +49,7 @@ resource "google_project_iam_member" "planner_state_reader" {
 
   condition {
     title      = "state-bucket-only"
-    expression = local.state_bucket_condition
+    expression = local.bucket_conditions["state"]
   }
 }
 
@@ -48,7 +60,7 @@ resource "google_project_iam_member" "deployer_state_writer" {
 
   condition {
     title      = "state-bucket-only"
-    expression = local.state_bucket_condition
+    expression = local.bucket_conditions["state"]
   }
 }
 
@@ -58,9 +70,48 @@ resource "google_project_iam_member" "deployer" {
     "roles/iam.serviceAccountAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
+    "roles/storage.admin",
   ])
 
   project = var.project_id
   role    = each.value
   member  = google_service_account.deployer.member
+}
+
+# `deployer` sets each runtime account on the job that runs as it.
+resource "google_service_account_iam_member" "deployer_runtime_user" {
+  for_each = {
+    extract-runtime   = google_service_account.extract_runtime.name
+    transform-runtime = google_service_account.transform_runtime.name
+  }
+
+  service_account_id = each.value
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.deployer.member
+}
+
+resource "google_project_iam_member" "runtime_bucket" {
+  for_each = local.runtime_bucket_roles
+
+  project = var.project_id
+  role    = each.value.role
+  member  = each.value.member
+
+  condition {
+    title      = "${each.value.bucket}-bucket-only"
+    expression = local.bucket_conditions[each.value.bucket]
+  }
+}
+
+resource "google_project_iam_member" "agent_bucket" {
+  for_each = local.agent_bucket_roles
+
+  project = var.project_id
+  role    = "roles/storage.objectAdmin"
+  member  = each.value.member
+
+  condition {
+    title      = "${each.value.bucket}-bucket-only"
+    expression = local.bucket_conditions[each.value.bucket]
+  }
 }

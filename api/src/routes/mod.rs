@@ -16,6 +16,7 @@ use axum::{Extension, Router};
 use utoipa_swagger_ui::SwaggerUi;
 
 use crate::config::InternalDocs;
+use crate::routes::v1::account::ApiKeys;
 use crate::routes::v1::openapi::{OPENAPI_JSON_PATH, SpecJson};
 use crate::traits::token_verifier::TokenVerifier;
 use crate::{error, middleware};
@@ -33,13 +34,29 @@ pub const INTERNAL_DOCS_PATH: &str = "/internal/docs";
 #[derive(Clone)]
 pub struct AppState {
     token_verifier: Arc<dyn TokenVerifier>,
+    api_keys: Option<ApiKeys>,
 }
 
 impl AppState {
-    /// Creates a new [`AppState`] that checks login tokens with `token_verifier`.
+    /// Creates a new [`AppState`] that checks login tokens with `token_verifier`, and holds no
+    /// [`ApiKeys`].
     #[must_use]
     pub fn new(token_verifier: Arc<dyn TokenVerifier>) -> Self {
-        Self { token_verifier }
+        Self {
+            token_verifier,
+            api_keys: None,
+        }
+    }
+
+    /// Returns the state with `api_keys`, the store that the key routes use.
+    ///
+    /// Without it, the key routes answer `501 not_implemented`.
+    #[must_use]
+    pub fn with_api_keys(self, api_keys: ApiKeys) -> Self {
+        Self {
+            api_keys: Some(api_keys),
+            ..self
+        }
     }
 }
 
@@ -47,6 +64,13 @@ impl FromRef<AppState> for Arc<dyn TokenVerifier> {
     /// Returns the [`TokenVerifier`] of the [`AppState`].
     fn from_ref(state: &AppState) -> Self {
         Arc::clone(&state.token_verifier)
+    }
+}
+
+impl FromRef<AppState> for Option<ApiKeys> {
+    /// Returns the [`ApiKeys`] of the [`AppState`], or `None` if it holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.api_keys.clone()
     }
 }
 

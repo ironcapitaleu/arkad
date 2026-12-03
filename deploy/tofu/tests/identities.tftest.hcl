@@ -24,6 +24,7 @@ variables {
   github_repository_id   = "851844471"
   planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
   deployer_principal_set = "attribute.ref/refs/heads/main"
+  agent_members          = []
 }
 
 run "should_build_the_principal_set_from_the_pool_name_for_deployer" {

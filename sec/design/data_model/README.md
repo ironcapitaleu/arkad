@@ -28,9 +28,10 @@ below; each doc's header states its own status.
   row of `(scheme, value)` with a source and a validity. The stores keep only schemes that need no
   paid licence ([ADR 0009](../../../docs/adr/0009-three-levels-of-identity.md),
   [ADR 0010](../../../docs/adr/0010-identifier-schemes-by-licence.md)).
-- **Crate topology** — `storage` holds the ports and depends on no database driver. The Postgres
-  backend goes into `storage-postgres`. Only a composition root names a database
-  ([ADR 0005](../../../docs/adr/0005-storage-ports-crate.md)).
+- **Crate topology** — `storage` holds the ports and the backends. A backend with a database
+  driver compiles only behind a Cargo feature, such as `postgres`. Only a composition root and the
+  adapter modules name a database
+  ([ADR 0096](../../../docs/adr/0096-database-backends-in-storage-behind-a-feature.md)).
 - **Core = axiomatic identity; everything else is derived or a claim (2026-08-08 review
   iteration)** — the core splits into an axiomatic ring (`Company` + `Identifier`s, verifiable
   against registries) and a derived ring (canonical facts as provenance-attributed

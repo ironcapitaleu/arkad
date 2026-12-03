@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
@@ -33,6 +33,37 @@ variables, and the OpenTofu root that sets their values. A store variable is one
    and `-`, a prefix with an empty segment such as `a//b`, any other scheme such as `s3://`, and a
    near miss such as `GS://`, `gs:/`, or `gs//`. So none of these typos turns a GCS store into a
    local directory.
+
+## Amendment 1: A Write-Once Store Takes a Bucket With No Prefix
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
+| Date | 2026-12-02 |
+| Ticket | [STA-670](https://linear.app/state-machine/issue/STA-670), accessed 2026-12-02 |
+
+**Reason.** `GcsClient` names each object by the key of its blob, at the root of the bucket. It
+has no prefix. The workflow `leased-job` reads the lease as `leases/<kind>` at the root of the
+bucket of `ARKAD_CONTROL_BUCKET`. So a prefix in `ARKAD_CONTROL_ROOT` puts the lease where the
+workflow cannot read it. A path on Cloud Run is a bucket mount, which has no hard links, so a
+write-once store fails there.
+
+**Decision.**
+
+1. `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`. A `gs://` value
+   with a prefix fails at startup with `UnsupportedPrefix`.
+2. When `CLOUD_RUN_JOB` is set, a path in either variable fails at startup with
+   `MissingGcsLocation`. An unset or empty variable names its default path, so it fails too.
+3. `ARKAD_STORAGE_ROOT` takes a path only. A `gs://` value fails at startup with
+   `UnsupportedRawStoreLocation`, because the raw store has no GCS backend.
+
+**Consequences.**
+
+- The jobs `<kind>-plan` and `<kind>-work` of `transform` and `series` must hold `gs://` values
+  for the datasets and the control store before an image with this rule runs on Cloud Run.
+- The consequence "the current jobs need no change" no longer holds for those two variables.
+- A prefix needs a prefix in `GcsClient`, and a matching path for the lease in `leased-job`.
+- The rule does not cover binaries other than `transform` and `series`.
 
 ## Options Considered
 
