@@ -588,8 +588,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   | A path | `WriteOnceFilesystemRepository` | `FilesystemLeaseRepository` under the path |
   | `gs://bucket` | `WriteOnceGcsRepository` | `GcsLeaseRepository`, the object `leases/<kind>` of the bucket |
 
-  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. Both
-  locations are checked before a root is created. These values fail at startup:
+  The workflow `leased-job` reads the lease in the control bucket with its GCS generation. A run
+  checks both locations and builds every GCS client before it creates a root, so a failed check or
+  client creates no root. These values fail at startup:
   - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
     set: `MissingGcsLocation`. A path on Cloud Run is a bucket mount, which has no hard links.
   - A `gs://` location with a prefix, such as `gs://bucket/a`: `UnsupportedPrefix`. The GCS

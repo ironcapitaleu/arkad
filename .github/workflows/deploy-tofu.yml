@@ -77,7 +77,7 @@ jobs:
 
     - name: Set up OpenTofu
       if: steps.head.outputs.deploy == 'true'
-      uses: opentofu/setup-opentofu@v1
+      uses: opentofu/setup-opentofu@v2
       with:
         tofu_version: ${{ env.TOFU_VERSION }}
         # The wrapper adds lines to stdout, which breaks `tofu show -json`.
@@ -144,7 +144,7 @@ jobs:
         service_account: ${{ vars.DEPLOYER_EMAIL }}
 
     - name: Set up OpenTofu
-      uses: opentofu/setup-opentofu@v1
+      uses: opentofu/setup-opentofu@v2
       with:
         tofu_version: ${{ env.TOFU_VERSION }}
         tofu_wrapper: false
