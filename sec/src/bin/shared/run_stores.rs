@@ -150,9 +150,10 @@ pub struct RunStores {
 impl RunStores {
     /// Builds the stores that `variables` name.
     ///
-    /// An unset or empty variable names [`DEFAULT_DATASET_ROOT`] or [`DEFAULT_CONTROL_ROOT`]. Both
-    /// locations are checked and every GCS client is built before any root is created, so a build
-    /// that fails creates no root. A path builds a filesystem store and creates its root. `gs://bucket` builds a GCS store, whose client takes its token as
+    /// An unset or empty variable names [`DEFAULT_DATASET_ROOT`] or [`DEFAULT_CONTROL_ROOT`].
+    /// `new` checks both locations and builds every GCS client before it creates a root, so a
+    /// failed check or client creates no root. A path builds a filesystem store and creates its
+    /// root. `gs://bucket` builds a GCS store, whose client takes its token as
     /// [`RunToken::new`] says. Only a GCS store reads `ARKAD_GCS_STORAGE_URL`. Building sends no
     /// request.
     ///
@@ -809,10 +810,13 @@ mod tests {
             on_cloud_run: false,
         };
 
-        let expected_result = false;
+        let expected_result = (true, false);
 
-        let _error = RunStores::new(&variables);
-        let result = temporary.path().join("datasets").exists();
+        let error = RunStores::new(&variables);
+        let result = (
+            matches!(error, Err(RunStoresError::InvalidSetting(_))),
+            temporary.path().join("datasets").exists(),
+        );
 
         assert_eq!(result, expected_result);
     }
