@@ -280,9 +280,10 @@ define them:
   that counts and of each later `series_delta` run that counts.
 - Each other view returns the rows whose file `_FILE_NAME` is in `files` of the view
   `unit_manifests`.
-- A query of a table fails while its files prefix holds no file. So in a new environment each view
-  fails until the first write of its dataset. The view `findings` fails until both
-  `findings/source=…` and `findings/unit_key=…` hold a file.
+- A query of a table fails while the prefix of its files holds no file. So in a new environment
+  each view fails until the first write of its dataset. The view `findings` fails until both
+  `findings/source=…` and `findings/unit_key=…` hold a file. No query in BigQuery has checked
+  this yet.
 - A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
   does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
 

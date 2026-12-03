@@ -76,8 +76,9 @@ resource "google_project_iam_member" "deployer_state_writer" {
   }
 }
 
-# The admin role of each kind of resource that the configuration manages. For BigQuery, the role
-# `dataOwner` manages datasets, tables, and their access, and `admin` adds the jobs of every user.
+# The admin role of each kind of resource that the configuration manages. For BigQuery, `dataOwner`
+# manages datasets, tables, and their access. `admin` also reads and cancels the jobs of every user,
+# which the apply does not need.
 resource "google_project_iam_member" "deployer" {
   for_each = toset([
     "roles/artifactregistry.admin",
