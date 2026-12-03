@@ -117,3 +117,12 @@ run "should_hold_only_the_bucket_list_for_the_bucket_lister_role" {
     error_message = "Got '${jsonencode(google_project_iam_custom_role.bucket_lister.permissions)}'."
   }
 }
+
+run "should_hold_only_the_metric_reads_for_the_metric_reader_role" {
+  command = plan
+
+  assert {
+    condition     = jsonencode(google_project_iam_custom_role.metric_reader.permissions) == jsonencode(["monitoring.metricDescriptors.list", "monitoring.timeSeries.list"])
+    error_message = "Got '${jsonencode(google_project_iam_custom_role.metric_reader.permissions)}'."
+  }
+}
