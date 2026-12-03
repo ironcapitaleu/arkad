@@ -22,6 +22,18 @@ resource "google_service_account" "transform_runtime" {
   description  = "Runs the jobs `transform-*` and `series-*` in ${var.environment}"
 }
 
+resource "google_service_account" "workflow_runtime" {
+  account_id   = "workflow-runtime"
+  display_name = "workflow-runtime"
+  description  = "Runs the workflows of `deploy/workflows/` in ${var.environment}"
+}
+
+resource "google_service_account" "scheduler_runtime" {
+  account_id   = "scheduler-runtime"
+  display_name = "scheduler-runtime"
+  description  = "Starts the workflow `daily-run` from Cloud Scheduler in ${var.environment}"
+}
+
 resource "google_service_account_iam_member" "planner_workload_identity_user" {
   service_account_id = google_service_account.planner.name
   role               = "roles/iam.workloadIdentityUser"
@@ -68,10 +80,14 @@ resource "google_project_iam_member" "deployer_state_writer" {
 resource "google_project_iam_member" "deployer" {
   for_each = toset([
     "roles/artifactregistry.admin",
+    "roles/cloudscheduler.admin",
+    "roles/iam.roleAdmin",
     "roles/iam.serviceAccountAdmin",
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
+    "roles/run.admin",
     "roles/storage.admin",
+    "roles/workflows.admin",
   ])
 
   project = var.project_id
@@ -79,11 +95,13 @@ resource "google_project_iam_member" "deployer" {
   member  = google_service_account.deployer.member
 }
 
-# `deployer` sets each runtime account on the job that runs as it.
+# `deployer` sets each runtime account on the job, workflow, or scheduler job that runs as it.
 resource "google_service_account_iam_member" "deployer_runtime_user" {
   for_each = {
     extract-runtime   = google_service_account.extract_runtime.name
     transform-runtime = google_service_account.transform_runtime.name
+    workflow-runtime  = google_service_account.workflow_runtime.name
+    scheduler-runtime = google_service_account.scheduler_runtime.name
   }
 
   service_account_id = each.value
@@ -115,4 +133,43 @@ resource "google_project_iam_member" "agent_bucket" {
     title      = "${each.value.bucket}-bucket-only"
     expression = local.bucket_conditions[each.value.bucket]
   }
+}
+
+# `workflow-runtime` reads and runs the jobs with overrides, starts `leased-job` and `silver-daily`,
+# and writes the log of `sys.log`.
+resource "google_project_iam_member" "workflow_runtime" {
+  for_each = toset([
+    "roles/logging.logWriter",
+    "roles/run.jobsExecutorWithOverrides",
+    "roles/workflows.invoker",
+  ])
+
+  project = var.project_id
+  role    = each.value
+  member  = google_service_account.workflow_runtime.member
+}
+
+# No predefined role deletes objects without also writing them. So this role holds the delete only.
+resource "google_project_iam_custom_role" "lease_deleter" {
+  role_id     = "leaseDeleter"
+  title       = "Lease deleter"
+  description = "Deletes the lease of a job kind in the control bucket"
+  permissions = ["storage.objects.delete"]
+}
+
+resource "google_project_iam_member" "workflow_runtime_lease_deleter" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.lease_deleter.name
+  member  = google_service_account.workflow_runtime.member
+
+  condition {
+    title      = "control-leases-only"
+    expression = "resource.name.startsWith(\"projects/_/buckets/${local.data_buckets["control"]}/objects/leases/\")"
+  }
+}
+
+resource "google_project_iam_member" "scheduler_runtime_invoker" {
+  project = var.project_id
+  role    = "roles/workflows.invoker"
+  member  = google_service_account.scheduler_runtime.member
 }

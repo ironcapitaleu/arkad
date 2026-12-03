@@ -49,6 +49,13 @@ variables {
   planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
   deployer_principal_set = "attribute.ref/refs/heads/main"
   agent_members          = []
+  sec_user_agent         = "Example Org ops@example.com"
+  images = {
+    backfill      = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+  }
 }
 
 run "should_name_the_buckets_from_the_project_id_for_every_data_bucket" {
@@ -118,8 +125,8 @@ run "should_grant_service_account_user_on_both_runtime_accounts_for_deployer" {
   command = apply
 
   assert {
-    condition     = jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"])
-    error_message = "Got '${jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"])}'."
+    condition     = jsonencode([for key in ["extract-runtime", "transform-runtime"] : "${google_service_account_iam_member.deployer_runtime_user[key].service_account_id} ${google_service_account_iam_member.deployer_runtime_user[key].role} ${google_service_account_iam_member.deployer_runtime_user[key].member}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"])
+    error_message = "Got '${jsonencode([for key in ["extract-runtime", "transform-runtime"] : "${google_service_account_iam_member.deployer_runtime_user[key].service_account_id} ${google_service_account_iam_member.deployer_runtime_user[key].role} ${google_service_account_iam_member.deployer_runtime_user[key].member}"])}'."
   }
 }
 

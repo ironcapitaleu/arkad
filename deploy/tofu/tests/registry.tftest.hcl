@@ -25,6 +25,13 @@ variables {
   planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
   deployer_principal_set = "attribute.ref/refs/heads/main"
   agent_members          = []
+  sec_user_agent         = "Example Org ops@example.com"
+  images = {
+    backfill      = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+  }
 }
 
 run "should_build_the_path_from_region_and_project_for_the_image_repository" {
@@ -78,5 +85,14 @@ run "should_grant_the_admin_role_of_the_registry_for_deployer" {
   assert {
     condition     = contains(keys(google_project_iam_member.deployer), "roles/artifactregistry.admin")
     error_message = "Got '${jsonencode(keys(google_project_iam_member.deployer))}'."
+  }
+}
+
+run "should_return_the_variable_images_for_the_output_images" {
+  command = apply
+
+  assert {
+    condition     = output.images == tomap(var.images)
+    error_message = "Got '${jsonencode(output.images)}'."
   }
 }

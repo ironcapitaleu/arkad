@@ -77,3 +77,35 @@ variable "agent_members" {
     error_message = "Each entry of `agent_members` must be `serviceAccount:<email>`."
   }
 }
+
+variable "images" {
+  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, and `series`. Each value is `<repository>/<image name>@sha256:<digest>`."
+  type        = map(string)
+
+  validation {
+    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series"])
+    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, and `series`. Got '${join(", ", keys(var.images))}'."
+  }
+
+  validation {
+    condition     = alltrue([for name, image in var.images : can(regex("^[a-z0-9.-]+(/[a-z0-9._-]+)+/${name}@sha256:[0-9a-f]{64}$", image))])
+    error_message = "Each value of `images` must be `<repository>/<key>@sha256:<64 hex digits>`."
+  }
+}
+
+variable "sec_user_agent" {
+  description = "The `User-Agent` of every SEC request of the extract jobs, `<Company Name> <email>`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^.*\\S.* [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", var.sec_user_agent))
+    error_message = "The variable `sec_user_agent` must be `<Company Name> <email>`, as the SEC asks."
+  }
+
+  # The binaries send this placeholder, `DEFAULT_SEC_USER_AGENT` of
+  # `sec/src/lib/shared/user_agent/constants.rs`, when `ARKAD_SEC_USER_AGENT` is unset.
+  validation {
+    condition     = var.sec_user_agent != "Test Company contact@test.com"
+    error_message = "The variable `sec_user_agent` must name a real contact, not the placeholder of the binaries."
+  }
+}

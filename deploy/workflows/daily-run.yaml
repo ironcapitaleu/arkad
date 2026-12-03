@@ -1,0 +1,52 @@
+# Runs the daily path, started by Cloud Scheduler once a day: the Cloud Run job `daily-filings`,
+# then the workflow `silver-daily`. A failed `daily-filings` fails the workflow before
+# `silver-daily` starts, so the silver steps never read a day that the extract did not finish.
+#
+# Argument: none. `daily-filings` reads the last 4 days, `ARKAD_FROM=yesterday-3`. `silver-daily`
+# takes its default window.
+main:
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+    - daily_filings:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: ${"namespaces/" + project + "/jobs/daily-filings"}
+          location: ${location}
+          body:
+            overrides:
+              containerOverrides:
+                - env:
+                    - name: ARKAD_FROM
+                      value: yesterday-3
+          # The longest timeout of the connector, one year. The task timeout of the job ends each task before that.
+          connector_params:
+            timeout: 31536000
+        result: execution
+    - check_daily_filings:
+        switch:
+          - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) != 1}
+            steps:
+              - raise_failed_daily_filings:
+                  raise:
+                    event: job_execution_failed
+                    message: The execution of the Cloud Run job daily-filings did not succeed
+                    context:
+                      job: daily-filings
+                      failed_tasks: ${default(map.get(execution, ["status", "failedCount"]), 0)}
+    - silver_daily:
+        call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
+        args:
+          workflow_id: silver-daily
+          location: ${location}
+          project_id: ${project}
+          connector_params:
+            timeout: 31536000
+          argument: {}
+        result: silver
+    - done:
+        return:
+          daily_filings: ${execution.metadata.name}
+          silver: ${silver}

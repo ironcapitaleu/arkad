@@ -17,8 +17,10 @@ and the state.
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
 | `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
-| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
-| `outputs.tf` | The values for the GitHub environment, and the names of the data buckets and the runtime accounts |
+| `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
+| `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, and `scheduler-runtime`, their roles, the custom role `leaseDeleter`, and the claims they trust |
+| `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
@@ -33,6 +35,8 @@ and the state.
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
+| `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
 
@@ -110,7 +114,14 @@ Run the commands in `deploy/tofu/`.
    ```
 
    ```bash
-   export TF_VAR_agent_members='<agent_members>'
+   export TF_VAR_agent_members='<agent_members>' TF_VAR_sec_user_agent='<sec_user_agent>'
+   ```
+
+   Each reference of `images` must name an image that exists, or the apply fails at the first job.
+   `cd.yaml` pushes the images and lists their references in its job summary.
+
+   ```bash
+   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>"}'
    ```
 
 3. Write the plan, and read it:
@@ -133,6 +144,10 @@ Run the commands in `deploy/tofu/`.
    tofu output
    ```
 
+From then on, each push to `main` runs `.github/workflows/cd.yaml`. It pushes the images and calls
+`.github/workflows/deploy-tofu.yml`, which plans and applies as `deployer` with the values of
+"GitHub Environments".
+
 ## GitHub Environments
 
 The GitHub environments `development` and `production` hold the values of each environment as
@@ -150,6 +165,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `PLANNER_PRINCIPAL_SET` | `planner_principal_set` of "Variables" |
 | `DEPLOYER_PRINCIPAL_SET` | `deployer_principal_set` of "Variables" |
 | `AGENT_MEMBERS` | `agent_members` of "Variables", as JSON |
+| `SEC_USER_AGENT` | `sec_user_agent` of "Variables" |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
 | `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
