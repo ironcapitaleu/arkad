@@ -181,15 +181,15 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn should_fail_to_start_without_logging_the_line_when_a_line_of_the_env_file_does_not_parse()
-{
+async fn should_fail_to_start_without_logging_the_entry_when_an_entry_of_the_env_file_does_not_parse()
+ {
     let env_file = "PORT=8080\nSUPABASE_SECRET_KEY=\"made-up-secret\n";
     let directory = working_directory("malformed", Some(env_file));
     let shell_vars = Vec::new();
 
     let expected_result = json!({
         "event": "api_startup_failed",
-        "message": "[FailedEnvFileRead] Failed to read the local variables, Reason: 'an entry does not parse at character 36'",
+        "message": "[FailedEnvFileRead] Failed to read the local variables, Reason: 'the entry SUPABASE_SECRET_KEY does not parse at character 36'",
         "context": { "path": ".env" },
     });
 

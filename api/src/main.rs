@@ -70,16 +70,29 @@ fn load_env_file() -> Result<(), dotenvy::Error> {
     }
 }
 
-/// Describes a failed load of [`ENV_FILE`] without the content of the file, because the file can
+/// Describes a failed load of [`ENV_FILE`] without the value of an entry, because the file can
 /// hold secrets. The text of a [`dotenvy::Error::LineParse`] holds the entry, so the reason names
-/// only the position of the error in the entry.
+/// only the key of the entry and the position of the error in the entry.
 fn env_file_failure_reason(error: &dotenvy::Error) -> String {
     match error {
-        dotenvy::Error::LineParse(_, index) => {
-            format!("an entry does not parse at character {index}")
-        }
+        dotenvy::Error::LineParse(entry, index) => entry_key(entry).map_or_else(
+            || format!("an entry does not parse at character {index}"),
+            |key| format!("the entry {key} does not parse at character {index}"),
+        ),
         error => error.to_string(),
     }
+}
+
+/// Returns the text before the first `=` of `entry`, if it is a variable name: letters, digits,
+/// and `_`, with no digit first. Other text can be a pasted secret, so it returns `None`.
+fn entry_key(entry: &str) -> Option<&str> {
+    let (key, _) = entry.split_once('=')?;
+    let key = key.trim();
+    let mut characters = key.chars();
+    let first = characters.next()?;
+    let is_name = (first.is_ascii_alphabetic() || first == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_');
+    is_name.then_some(key)
 }
 
 /// Reads the configuration, then serves requests until a shutdown signal arrives.
@@ -188,5 +201,56 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {},
         _ = terminate.recv() => {},
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_name_the_key_but_not_the_value_when_an_entry_with_a_key_does_not_parse() {
+        let error = dotenvy::Error::LineParse("SECRET_KEY=\"made-up-secret".to_owned(), 26);
+
+        let expected_result = "the entry SECRET_KEY does not parse at character 26";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_key_when_the_entry_has_no_equals_sign() {
+        let error = dotenvy::Error::LineParse("made-up-pasted-token".to_owned(), 20);
+
+        let expected_result = "an entry does not parse at character 20";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_key_when_the_text_before_the_equals_sign_is_not_a_variable_name() {
+        let error = dotenvy::Error::LineParse("made up token=x y".to_owned(), 4);
+
+        let expected_result = "an entry does not parse at character 4";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_key_when_the_text_before_the_equals_sign_starts_with_a_digit() {
+        let error = dotenvy::Error::LineParse("1KEY=\"x".to_owned(), 7);
+
+        let expected_result = "an entry does not parse at character 7";
+
+        let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
     }
 }
