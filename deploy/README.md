@@ -259,7 +259,13 @@ export RAW_BUCKET=<raw bucket> DATASET_BUCKET=<datasets bucket> CONTROL_BUCKET=<
 ```
 
 The raw store must hold a Notes file below `sec/notes/`. A raw store on a local disk has the same
-layout as the bucket. Copy the Notes file of one quarter, such as `2026q4`, and its metadata:
+layout as the bucket. Set the quarter of the Notes file:
+
+```bash
+export QUARTER=2026q4
+```
+
+Copy the Notes file and its metadata:
 
 ```bash
 gcloud storage cp "data/sec/notes/${QUARTER}_notes.zip" "data/sec/notes/${QUARTER}_notes.zip.meta.json" "gs://$RAW_BUCKET/sec/notes/"
