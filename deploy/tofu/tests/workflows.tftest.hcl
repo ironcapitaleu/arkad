@@ -192,3 +192,24 @@ run "should_grant_service_account_user_on_the_workflow_and_scheduler_accounts_fo
     error_message = "Got '${jsonencode(keys(google_service_account_iam_member.deployer_runtime_user))}'."
   }
 }
+
+# Cloud Workflows rejects a map literal inside `${}`, so a file that holds one fails the apply.
+run "should_hold_no_map_inside_an_expression_for_every_workflow" {
+  command = plan
+
+  assert {
+    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("\\$\\{[^}\\n]*\\{", workflow.source_contents)) > 0]) == 0
+    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("\\$\\{[^}\\n]*\\{", workflow.source_contents)) > 0])}'."
+  }
+}
+
+# Cloud Workflows reserves the variable `env`, so a file that assigns it fails the apply. A file
+# reads each variable it assigns, so the run looks for a read in an expression, or a parameter.
+run "should_read_no_variable_named_env_for_every_workflow" {
+  command = plan
+
+  assert {
+    condition     = length([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents)) > 0]) == 0
+    error_message = "Got '${jsonencode([for name, workflow in google_workflows_workflow.data_path : name if length(regexall("(\\$\\{([^}\\n]*[^.\\w])?env\\b|params: \\[[^]]*\\benv\\b)", workflow.source_contents)) > 0])}'."
+  }
+}

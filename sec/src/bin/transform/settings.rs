@@ -765,8 +765,8 @@ mod tests {
         let expected_result = (true, true);
 
         let result = (
-            workflow.contains(&format!(r#""name": "{FROM_ENV_VAR}""#)),
-            workflow.contains(&format!(r#""name": "{TO_ENV_VAR}""#)),
+            workflow.contains(&format!("name: {FROM_ENV_VAR}\n")),
+            workflow.contains(&format!("name: {TO_ENV_VAR}\n")),
         );
 
         assert_eq!(result, expected_result);
