@@ -83,7 +83,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "plan" })
     }
     series-work = {
-      image      = "series", runtime = "transform", cpu = "1", memory = "4Gi", parallelism = 16, timeout = "1800s", attempts = 2
+      image      = "series", runtime = "transform", cpu = "1", memory = "4Gi", parallelism = 8, timeout = "1800s", attempts = 2
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
     }
