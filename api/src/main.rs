@@ -2,6 +2,10 @@
 //!
 //! Starts the API: reads the configuration, fetches the public keys for login tokens, binds the
 //! listener on `$PORT`, and serves the router until a shutdown signal arrives.
+//!
+//! A debug build first loads the file `.env` of the working directory into the environment. A
+//! variable set in the shell wins over the file, and a missing file is not an error. A release
+//! build reads no file.
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -14,10 +18,59 @@ use serde_json::json;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// The file that a debug build loads into the environment, relative to the working directory.
+const ENV_FILE: &str = ".env";
+
+fn main() -> ExitCode {
+    // Loading `.env` sets variables, which is sound only while no other thread runs. The logger
+    // and the Tokio runtime both start threads, so the file loads first.
+    let env_file = load_env_file();
     let _guard = init_logger();
 
+    if let Err(error) = env_file {
+        tracing::error!(
+            event = %ApiEvent::StartupFailed,
+            message = %format!(
+                "[FailedEnvFileRead] Failed to read the local variables, Reason: '{error}'"
+            ),
+            context = %json!({ "path": ENV_FILE }),
+        );
+        return ExitCode::FAILURE;
+    }
+
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            tracing::error!(
+                event = %ApiEvent::StartupFailed,
+                message = %format!(
+                    "[FailedRuntimeCreation] Failed to create the Tokio runtime, Reason: '{error}'"
+                ),
+                context = %json!({}),
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    runtime.block_on(run())
+}
+
+/// Loads the variables of [`ENV_FILE`] that the shell does not set. A missing file is not an
+/// error. A release build loads nothing: it reads its variables from the environment only.
+fn load_env_file() -> Result<(), dotenvy::Error> {
+    if !cfg!(debug_assertions) {
+        return Ok(());
+    }
+    match dotenvy::from_path(ENV_FILE) {
+        Err(error) if error.not_found() => Ok(()),
+        result => result,
+    }
+}
+
+/// Reads the configuration, then serves requests until a shutdown signal arrives.
+async fn run() -> ExitCode {
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(error) => {
