@@ -98,8 +98,8 @@ Run the commands in `deploy/tofu/`.
 
 ## Provider Upgrade
 
-After you change a provider version in `versions.tf`, run this command in `deploy/tofu/`, and
-commit `.terraform.lock.hcl`:
+After you add a provider or change a provider version in `versions.tf`, run this command in
+`deploy/tofu/`, and commit `.terraform.lock.hcl`:
 
 ```bash
 tofu providers lock -platform=darwin_arm64 -platform=linux_amd64
