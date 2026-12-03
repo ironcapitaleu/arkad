@@ -157,6 +157,21 @@ resource "google_project_iam_custom_role" "lease_deleter" {
   permissions = ["storage.objects.delete"]
 }
 
+# `roles/run.jobsExecutorWithOverrides` starts a job but cannot read it. A workflow reads the job
+# and waits for the end of its execution, so this role holds the two reads only.
+resource "google_project_iam_custom_role" "job_reader" {
+  role_id     = "jobReader"
+  title       = "Job reader"
+  description = "Reads the Cloud Run jobs and their executions"
+  permissions = ["run.executions.get", "run.jobs.get"]
+}
+
+resource "google_project_iam_member" "workflow_runtime_job_reader" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.job_reader.name
+  member  = google_service_account.workflow_runtime.member
+}
+
 resource "google_project_iam_member" "workflow_runtime_lease_deleter" {
   project = var.project_id
   role    = google_project_iam_custom_role.lease_deleter.name
