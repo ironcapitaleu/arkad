@@ -49,10 +49,11 @@ a port, injected, and faked in unit tests.
 **What:** Concentric layers — UI → Application → Domain → Infrastructure — where source-code
 dependencies only ever point *inward*. The domain knows nothing about the database.
 
-**arkad:** Enforced by the **crate boundary**, not just convention. The `storage` crate holds the
-ports and the errors, and depends on no database driver. The planned `storage-postgres` crate
-depends on `storage`, never the reverse. Only the composition root (the binary) names a concrete
-backend ([ADR 0005](../../../docs/adr/0005-storage-ports-crate.md)).
+**arkad:** The `storage` crate holds the ports, the errors, and the backends. A backend with a
+database driver compiles only behind a Cargo feature, such as the planned `postgres`. Library code
+takes a port. Only the composition root (the binary) and the adapter modules name a concrete
+backend, and a review checks it
+([ADR 0096](../../../docs/adr/0096-database-backends-in-storage-behind-a-feature.md)).
 
 ## Repository
 
@@ -156,7 +157,7 @@ Mapping the pieces:
 | Concern | Pattern | In arkad |
 | --- | --- | --- |
 | Decouple from the backend | **Ports & Adapters** | `WriteRepository`/`ReadRepository`/`ListRepository` ↔ `FilesystemRepository`, fakes |
-| Enforce the boundary | **Clean Architecture** | `storage` crate (no driver) ← planned `storage-postgres` crate |
+| Enforce the boundary | **Clean Architecture** | `storage` ports, with the planned Postgres client behind the feature `postgres` |
 | Wire it | **Dependency Injection** | the repository is a generic field of a state context |
 | Atomic multi-tier write | **Unit of Work** | planned: one Postgres transaction per silver unit (atomicity inside the adapter) |
 | Reads ≠ writes | **Capability split** (CQRS-flavored) | write ports vs read ports; raw = SoT, silver/graph/facts = projections |

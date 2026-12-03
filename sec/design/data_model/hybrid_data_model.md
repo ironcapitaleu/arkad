@@ -939,10 +939,10 @@ the graph rows and the fact rows of one silver unit in one Postgres transaction,
 [Amendment 1](../../../docs/adr/0001-mvp-database.md#amendment-1-load-reads-silver) of ADR 0001.
 See also the note at the top of §8.
 
-**Crate topology.** `storage` holds the ports and depends on no database driver. The Postgres
-backend goes into `storage-postgres`, and only a composition root names it
-([ADR 0005](../../../docs/adr/0005-storage-ports-crate.md)). This makes the reversible-storage
-property of §12a a compile-time check.
+**Crate topology.** `storage` holds the ports and the backends. The Postgres client compiles
+only behind the feature `postgres`, and only a composition root and the adapter modules name it
+([ADR 0096](../../../docs/adr/0096-database-backends-in-storage-behind-a-feature.md)). Library code takes a port, so the reversible-storage property of §12a
+holds. A review checks it, not the compiler.
 
 > Open: a port for a bulk write, as opposed to one record per call, waits for a backfill or
 > migration consumer (§12).
