@@ -46,11 +46,10 @@ locals {
   }
 
   # The predefined project roles of each entry of `agent_members`, by `<member> <role>`. With them,
-  # an agent runs and reads the jobs and the workflows, and reads their logs and metrics.
+  # an agent runs and reads the jobs and the workflows, and reads their logs.
   agent_project_roles = {
     for pair in setproduct(toset(var.agent_members), [
       "roles/logging.viewer",
-      "roles/monitoring.viewer",
       "roles/run.jobsExecutorWithOverrides",
       "roles/run.viewer",
       "roles/workflows.invoker",
