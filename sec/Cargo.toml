@@ -12,7 +12,7 @@ keywords = ["state-machine", "design-pattern"]
 thiserror = "2"
 bigdecimal = "0.4"
 sha2 = "0.11.1"
-tokio = { version = "1.52.3", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1.52.3", features = ["rt-multi-thread", "macros", "time"] }
 tracing = { version = "0.1", optional = true }
 tracing-appender = { version = "0.2", optional = true }
 tracing-subscriber = { version = "0.3", features = ["json"], optional = true }
@@ -30,7 +30,9 @@ futures-util = "0.3"
 reqwest = { version = "0.13", features = ["gzip", "json"] }
 governor = "0.10.4"
 state_maschine = { path = "../state_maschine" }
-storage = { path = "../storage" }
+# `gcs` compiles `GcsLeaseRepository`, through which `transform` and `series` take the lease on
+# Cloud Run. Cargo turns the feature on for every binary of `sec` (ADR 0040).
+storage = { path = "../storage", features = ["gcs"] }
 xbrl = { path = "../xbrl" }
 uuid = { version = "1.23.2", features = ["v4"] }
 # No default features: the entity bucket of a row needs only the 64-bit XXH3 hash.
@@ -104,6 +106,11 @@ name = "transform"
 path = "src/bin/transform/main.rs"
 required-features = ["tracing-logging"]
 
+[[bin]]
+name = "series"
+path = "src/bin/series/main.rs"
+required-features = ["tracing-logging"]
+
 # Deprecated. See "Deprecated Binaries" in `sec/design/pipeline/ingestion_paths.md`.
 [[example]]
 name = "stream_extract"
@@ -115,6 +122,10 @@ required-features = ["tracing-logging"]
 name = "notes_backfill"
 path = "examples/notes_backfill/main.rs"
 required-features = ["tracing-logging"]
+
+[[example]]
+name = "series_measure"
+path = "examples/series_measure/main.rs"
 
 [lints.rust]
 unsafe_code = "forbid"

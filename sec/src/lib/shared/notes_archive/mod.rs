@@ -127,6 +127,12 @@ impl NotesArchive {
         let archive_table = &self.tables[&table];
         TableReader::new(table, &archive_table.member, &archive_table.columns)
     }
+
+    /// Returns the unzipped size of the member of `table` in bytes, as the ZIP index gives it.
+    #[must_use]
+    pub fn unzipped_size(&self, table: NotesTable) -> u64 {
+        self.tables[&table].member.unzipped_size
+    }
 }
 
 fn open_with_limit(bytes: &Bytes, limit: u64) -> Result<NotesArchive, NotesArchiveError> {
@@ -390,6 +396,20 @@ mod tests {
         let expected_result = None;
 
         let result = NotesArchive::open(&bytes).err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_unzipped_size_of_the_index_for_num_tsv() {
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut("num.tsv").content = b"0123456789".to_vec();
+        let archive = NotesArchive::open(&Bytes::from(builder.build()))
+            .expect("Given the sample members, the container checks should always pass");
+
+        let expected_result = 10;
+
+        let result = archive.unzipped_size(NotesTable::Num);
 
         assert_eq!(result, expected_result);
     }

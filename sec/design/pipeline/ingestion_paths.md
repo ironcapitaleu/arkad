@@ -142,7 +142,9 @@ pub trait StoredAs: HasResponse {
 
 Each run has an ingestion mode: `backfill` or `incremental`. The backfill runs in mode `backfill`.
 The new-filing path runs in mode `incremental`. The enum `IngestionMode` in `storage` holds the
-two values. Decided by the lead on 2026-10-29.
+two values. Decided by the lead on 2026-10-29. A run of the daily path over past filed dates, such
+as the catch-up of `backfill`, also runs in mode `incremental`
+([ADR 0083](../../../docs/adr/0083-lookback-run-writes-incremental.md)).
 
 ### Calling the Machines
 

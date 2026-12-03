@@ -1,0 +1,141 @@
+# OpenTofu
+
+This folder holds the one root configuration of OpenTofu for every environment
+([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). No file holds a
+project ID or a value of one environment. Each value comes from a variable.
+[`../design/environments.md`](../design/environments.md) describes the environments, the layout,
+and the state.
+
+| File | Holds |
+| ---- | ----- |
+| `bootstrap.sh` | The script that prepares a project, one run per project |
+| `versions.tf` | The OpenTofu version and the provider versions |
+| `.terraform.lock.hcl` | The checksums of the providers from the OpenTofu registry |
+| `providers.tf` | The `gcs` backend and the `google` provider |
+| `variables.tf` | The inputs, with their validations |
+| `locals.tf` | The names built from the variables |
+| `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
+| `storage.tf` | The raw store, dataset, and control buckets |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
+| `outputs.tf` | The values that the GitHub environment needs |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+
+## Variables
+
+| Variable | Development | Production | Meaning |
+| -------- | ----------- | ---------- | ------- |
+| `environment` | `development` | `production` | The name of the environment. Only resource names read it |
+| `project_id` | `arkad-dev-516509` | `arkad-prod` | The project of the environment |
+| `region` | `europe-west6` | `europe-west6` | The region of every resource |
+| `github_repository` | `ironcapitaleu/arkad` | `ironcapitaleu/arkad` | The only repository whose tokens the provider accepts |
+| `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
+| `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
+| `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+
+The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
+
+A principal set names the pool by project number, and this configuration creates the pool. So
+each `*_principal_set` holds only the attribute, and the configuration adds the prefix
+`principalSet://iam.googleapis.com/<pool>/`
+([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)).
+
+No variable has a default. An empty value fails the plan with the name of the variable.
+
+## Bootstrap
+
+The owner runs the bootstrap once per project, after creating the project by hand
+([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)). It needs `gcloud` and a login
+as an owner of the project.
+
+1. Log in to `gcloud`, and give OpenTofu the same login:
+
+   ```bash
+   gcloud auth login
+   ```
+
+   ```bash
+   gcloud auth application-default login
+   ```
+
+2. Remove every role on the project from an identity that must not reach the state. In
+   development, remove the storage role of the agent account
+   ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)):
+
+   ```bash
+   gcloud projects remove-iam-policy-binding arkad-dev-516509 --member=serviceAccount:<agent account email> --role=roles/storage.admin
+   ```
+
+3. Run the script with the project ID and the region. It enables the APIs and creates the state
+   bucket `<project_id>-tofu-state` ([ADR 0086](../../docs/adr/0086-opentofu-state-in-gcs.md)).
+
+   ```bash
+   deploy/tofu/bootstrap.sh <project_id> <region>
+   ```
+
+The script changes nothing that exists. If the bucket exists, the script checks each setting of
+the list below. If one is missing, the script fails and prints how to add it.
+
+The bucket has these settings:
+
+- Location in the region, uniform bucket-level access, and public access prevention.
+- Object versioning on, so an old state can be restored.
+- A lifecycle rule that deletes every version under `plans/` 7 days after it is created.
+
+## First Apply
+
+The owner applies by hand once per project, after the bootstrap. It needs OpenTofu 1.10.0 or
+later. From then on, GitHub Actions plans and applies, and nobody applies by hand
+([`environments.md`](../design/environments.md), "State").
+
+Run the commands in `deploy/tofu/`.
+
+1. Connect the configuration to the state bucket of the project. If you ran `tofu init` in this
+   folder for another project, `-reconfigure` connects it to the new bucket. Never use
+   `-migrate-state`, because it copies the state of one project into the bucket of another.
+
+   ```bash
+   tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
+   ```
+
+2. Export the values of the environment from "Variables":
+
+   ```bash
+   export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_region=<region>
+   ```
+
+   ```bash
+   export TF_VAR_github_repository=ironcapitaleu/arkad TF_VAR_github_repository_id=851844471 TF_VAR_planner_principal_set=<planner_principal_set> TF_VAR_deployer_principal_set=<deployer_principal_set>
+   ```
+
+   ```bash
+   export TF_VAR_agent_members='<agent_members>'
+   ```
+
+3. Write the plan, and read it:
+
+   ```bash
+   tofu plan -out=tfplan
+   ```
+
+4. Apply the plan:
+
+   ```bash
+   tofu apply tfplan
+   ```
+
+5. Read the values for the GitHub environment: the provider of Workload Identity Federation, the
+   account emails, and the bucket names.
+
+   ```bash
+   tofu output
+   ```
+
+## Provider Upgrade
+
+After you add a provider or change a provider version in `versions.tf`, run this command in
+`deploy/tofu/`, and commit `.terraform.lock.hcl`:
+
+```bash
+tofu providers lock -platform=darwin_arm64 -platform=linux_amd64
+```

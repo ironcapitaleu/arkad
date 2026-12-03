@@ -6,7 +6,6 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::error::StateMachine as StateMachineError;
 use crate::shared::filing_day_reader::FilingDayReaderError;
 
 /// Error of a filing day whose filings did not all reach the writer.
@@ -24,18 +23,6 @@ pub enum FilingDayPipelineError {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
-
-    /// The filing machine rejected a filing, so the unit fails.
-    #[error(
-        "[RejectedFiling] The filing machine rejected the filing '{filing}', Caused by: {source}"
-    )]
-    RejectedFiling {
-        /// The accession number of the filing.
-        filing: String,
-        /// The error of the state or the transition that failed.
-        #[source]
-        source: StateMachineError,
-    },
 }
 
 #[cfg(test)]

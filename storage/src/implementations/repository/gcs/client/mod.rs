@@ -1,7 +1,7 @@
 //! # GCS Client
 //!
-//! Provides [`GcsClient`], which uploads, downloads, and lists the objects of one bucket through
-//! the GCS JSON API.
+//! Provides [`GcsClient`], which uploads, downloads, lists, and deletes the objects of one bucket,
+//! and reads their generations, through the GCS JSON API.
 //!
 //! ## Usage
 //!
@@ -60,6 +60,17 @@ pub enum UploadOutcome {
     PreconditionFailed,
 }
 
+/// What a delete with a generation precondition did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeleteOutcome {
+    /// GCS deleted the object.
+    Deleted,
+    /// The bucket holds no object of the name, so GCS deleted nothing.
+    Missing,
+    /// The generation of the object did not match the precondition, so GCS deleted nothing.
+    PreconditionFailed,
+}
+
 /// One object that a listing found: its name and its size.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedObject {
@@ -78,7 +89,8 @@ pub struct ObjectPage {
     pub next_page_token: Option<String>,
 }
 
-/// Uploads, downloads, and lists the objects of one bucket through the GCS JSON API.
+/// Uploads, downloads, lists, and deletes the objects of one bucket, and reads their generations,
+/// through the GCS JSON API.
 ///
 /// Each request carries the access token that its [`AccessTokenSource`] gives. The code that
 /// builds the client chooses the source. TLS goes through `rustls`. The client retries no request.
@@ -160,7 +172,7 @@ impl GcsClient {
         let (status, body) = self.send(request, &action).await?;
         match status {
             StatusCode::OK => {
-                let object: UploadedObject = self.parse(&body, &action)?;
+                let object: ObjectGeneration = self.parse(&body, &action)?;
                 let generation = self.number(&object.generation, &action)?;
                 Ok(UploadOutcome::Created { generation })
             }
@@ -180,12 +192,81 @@ impl GcsClient {
     /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 404.
     pub async fn download(&self, name: &str) -> Result<Option<Bytes>, BackendError> {
         let action = format!("the download of object '{name}'");
+        self.download_media(name, &[("alt", "media")], &action)
+            .await
+    }
+
+    /// Downloads the whole object of the generation, or returns `None` if the bucket holds no
+    /// object of the name and the generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`download`](Self::download).
+    pub async fn download_generation(
+        &self,
+        name: &str,
+        generation: u64,
+    ) -> Result<Option<Bytes>, BackendError> {
+        let action = format!("the download of generation {generation} of object '{name}'");
+        let generation = generation.to_string();
+        let query = [("alt", "media"), ("generation", generation.as_str())];
+        self.download_media(name, &query, &action).await
+    }
+
+    /// Reads the generation of the live object, or returns `None` if the bucket holds no object
+    /// of the name.
+    ///
+    /// The generation comes from the `generation` field of the object resource. The docs of the
+    /// JSON API name no response header with the generation for a download.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`BackendError::UnreachableStorage`] if a request fails before the whole answer arrives.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
+    /// - [`BackendError::FailedOperation`] if GCS answers another status than 200 or 404, or an
+    ///   answer of 200 names no generation.
+    pub async fn generation(&self, name: &str) -> Result<Option<u64>, BackendError> {
+        let action = format!("the metadata read of object '{name}'");
         let url = self.url(&["storage", "v1", "b", &self.bucket, "o", name]);
-        let request = self.http.get(url).query(&[("alt", "media")]);
+        let request = self.http.get(url).query(&[("fields", "generation")]);
         let (status, body) = self.send(request, &action).await?;
         match status {
-            StatusCode::OK => Ok(Some(body)),
+            StatusCode::OK => {
+                let object: ObjectGeneration = self.parse(&body, &action)?;
+                self.number(&object.generation, &action).map(Some)
+            }
             StatusCode::NOT_FOUND => Ok(None),
+            _ => Err(self.status_error(status, &body, &action)),
+        }
+    }
+
+    /// Deletes the object, only if the generation of the object matches.
+    ///
+    /// # Errors
+    ///
+    /// Returns:
+    /// - [`BackendError::UnreachableStorage`] if a request fails before the whole answer arrives.
+    /// - The error of the token source, if it gives no token.
+    /// - [`BackendError::UnauthorizedAccess`] if GCS answers 401 or 403.
+    /// - [`BackendError::FailedOperation`] if GCS answers another status than 204, 404, or 412.
+    pub async fn delete(
+        &self,
+        name: &str,
+        if_generation_match: u64,
+    ) -> Result<DeleteOutcome, BackendError> {
+        let action = format!("the delete of object '{name}'");
+        let url = self.url(&["storage", "v1", "b", &self.bucket, "o", name]);
+        let request = self
+            .http
+            .delete(url)
+            .query(&[("ifGenerationMatch", if_generation_match.to_string())]);
+        let (status, body) = self.send(request, &action).await?;
+        match status {
+            StatusCode::NO_CONTENT => Ok(DeleteOutcome::Deleted),
+            StatusCode::NOT_FOUND => Ok(DeleteOutcome::Missing),
+            StatusCode::PRECONDITION_FAILED => Ok(DeleteOutcome::PreconditionFailed),
             _ => Err(self.status_error(status, &body, &action)),
         }
     }
@@ -238,6 +319,23 @@ impl GcsClient {
             objects,
             next_page_token: page.next_page_token,
         })
+    }
+
+    /// Sends a download request of the object with the query.
+    async fn download_media(
+        &self,
+        name: &str,
+        query: &[(&str, &str)],
+        action: &str,
+    ) -> Result<Option<Bytes>, BackendError> {
+        let url = self.url(&["storage", "v1", "b", &self.bucket, "o", name]);
+        let request = self.http.get(url).query(query);
+        let (status, body) = self.send(request, action).await?;
+        match status {
+            StatusCode::OK => Ok(Some(body)),
+            StatusCode::NOT_FOUND => Ok(None),
+            _ => Err(self.status_error(status, &body, action)),
+        }
     }
 
     /// Returns the storage URL with the path segments. Each segment is percent-encoded, so a `/`
@@ -329,9 +427,9 @@ impl fmt::Debug for GcsClient {
     }
 }
 
-/// The fields of an upload answer that the client reads.
+/// The generation that an upload answer or a metadata answer names.
 #[derive(Deserialize)]
-struct UploadedObject {
+struct ObjectGeneration {
     generation: String,
 }
 
@@ -616,6 +714,57 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_ask_for_the_media_of_the_generation_when_downloading_a_generation() {
+        let server = server_with(answer(200, "PAR1")).await;
+        let client = client_of(&server);
+
+        let expected_result = "GET /storage/v1/b/fake-bucket/o/notes%2Fpart-0.parquet?alt=media&generation=1700 HTTP/1.1";
+
+        let _bytes = client.download_generation(NAME, 1700).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_ask_for_the_generation_field_when_reading_the_generation() {
+        let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+
+        let expected_result =
+            "GET /storage/v1/b/fake-bucket/o/notes%2Fpart-0.parquet?fields=generation HTTP/1.1";
+
+        let _generation = client.generation(NAME).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_generation_when_the_object_exists() {
+        let server = server_with(created_answer()).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(Some(1700));
+
+        let result = client.generation(NAME).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_gcs_answers_404_to_a_metadata_read() {
+        let server = server_with(answer(404, "Not Found")).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(None);
+
+        let result = client.generation(NAME).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_send_the_prefix_the_offset_and_the_page_token_when_listing() {
         let server = server_with(answer(200, "{}")).await;
         let client = client_of(&server);
@@ -715,6 +864,69 @@ mod tests {
         ));
 
         let result = client.list_page(prefix, None, None).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_if_generation_match_and_the_encoded_name_when_deleting() {
+        let server = server_with(answer(204, "")).await;
+        let client = client_of(&server);
+
+        let expected_result = "DELETE /storage/v1/b/fake-bucket/o/notes%2Fpart-0.parquet?ifGenerationMatch=1700 HTTP/1.1";
+
+        let _outcome = client.delete(NAME, 1700).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_deleted_when_gcs_answers_204_to_a_delete() {
+        let server = server_with(answer(204, "")).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(DeleteOutcome::Deleted);
+
+        let result = client.delete(NAME, 1700).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_when_gcs_answers_404_to_a_delete() {
+        let server = server_with(answer(404, "Not Found")).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(DeleteOutcome::Missing);
+
+        let result = client.delete(NAME, 1700).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_precondition_failed_when_gcs_answers_412_to_a_delete() {
+        let server = server_with(answer(412, "{}")).await;
+        let client = client_of(&server);
+
+        let expected_result = Ok(DeleteOutcome::PreconditionFailed);
+
+        let result = client.delete(NAME, 1700).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_gcs_answers_503_to_a_delete() {
+        let server = server_with(answer(503, "busy")).await;
+        let client = client_of(&server);
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered status 503 to the delete of object 'notes/part-0.parquet' in bucket 'fake-bucket', with the body busy",
+        ));
+
+        let result = client.delete(NAME, 1700).await;
 
         assert_eq!(result, expected_result);
     }

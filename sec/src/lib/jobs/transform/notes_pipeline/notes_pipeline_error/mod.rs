@@ -6,8 +6,6 @@
 use thiserror::Error;
 
 use crate::datasets::UnitWriteError;
-use crate::error::StateMachine as StateMachineError;
-use crate::shared::notes_archive::NotesTable;
 use crate::shared::notes_reader::NotesReaderError;
 
 /// Error of a Notes unit whose filings did not all reach the writer.
@@ -26,30 +24,15 @@ pub enum NotesPipelineError {
     #[error(transparent)]
     FailedUnitWrite(UnitWriteError),
 
-    /// The filing machine rejected a filing, so the unit fails.
+    /// The writer took a different number of filings than the reader sent, written and rejected.
     #[error(
-        "[RejectedFiling] The filing machine rejected the filing '{filing}', Caused by: {source}"
+        "[UnexpectedFilingCount] The reader sent {sent} filings, and the writer took {received}"
     )]
-    RejectedFiling {
-        /// The accession number of the filing.
-        filing: String,
-        /// The error of the state or the transition that failed.
-        #[source]
-        source: StateMachineError,
-    },
-
-    /// A row of `num.tsv` or `txt.tsv` has a smaller `adsh` than the row before it, so the reader
-    /// sent the writer the restart message. The unit needs the bucket split.
-    #[error(
-        "[UnexpectedRowOrder] A row of '{table}' with adsh '{adsh}' follows adsh '{previous_adsh}'"
-    )]
-    UnexpectedRowOrder {
-        /// The table of the row.
-        table: NotesTable,
-        /// The `adsh` of the row.
-        adsh: String,
-        /// The `adsh` of the row before it.
-        previous_adsh: String,
+    UnexpectedFilingCount {
+        /// The filings the reader sent.
+        sent: u64,
+        /// The filings the writer took.
+        received: u64,
     },
 }
 

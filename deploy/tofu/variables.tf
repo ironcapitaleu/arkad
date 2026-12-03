@@ -1,0 +1,79 @@
+variable "environment" {
+  description = "The name of the environment, such as `development`. Only resource names read it."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]*$", var.environment))
+    error_message = "The variable `environment` must be lowercase letters, digits, and hyphens, and start with a letter. Got '${var.environment}'."
+  }
+}
+
+variable "project_id" {
+  description = "The ID of the GCP project of the environment."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
+    error_message = "The variable `project_id` must be a GCP project ID. Got '${var.project_id}'."
+  }
+}
+
+variable "region" {
+  description = "The region of every resource, such as `europe-west6`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z]+-[a-z]+[0-9]+$", var.region))
+    error_message = "The variable `region` must be a GCP region. Got '${var.region}'."
+  }
+}
+
+variable "github_repository" {
+  description = "The GitHub repository, as `<owner>/<name>`, whose tokens the provider of Workload Identity Federation accepts."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "The variable `github_repository` must be `<owner>/<name>`. Got '${var.github_repository}'."
+  }
+}
+
+variable "github_repository_id" {
+  description = "The numeric ID of `github_repository`, as `gh api repos/<owner>/<name> --jq .id` prints it."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "The variable `github_repository_id` must be digits. Got '${var.github_repository_id}'."
+  }
+}
+
+variable "planner_principal_set" {
+  description = "The attribute of the GitHub token that `planner` trusts, such as `attribute.repository/ironcapitaleu/arkad`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^attribute\\.(repository|ref|environment)/.+$", var.planner_principal_set))
+    error_message = "The variable `planner_principal_set` must be `attribute.<repository|ref|environment>/<value>`. Got '${var.planner_principal_set}'."
+  }
+}
+
+variable "deployer_principal_set" {
+  description = "The attribute of the GitHub token that `deployer` trusts, such as `attribute.ref/refs/heads/main`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^attribute\\.(repository|ref|environment)/.+$", var.deployer_principal_set))
+    error_message = "The variable `deployer_principal_set` must be `attribute.<repository|ref|environment>/<value>`. Got '${var.deployer_principal_set}'."
+  }
+}
+
+variable "agent_members" {
+  description = "The members that get `roles/storage.objectAdmin` on the data buckets, such as the agent account of development, or `[]`."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for member in var.agent_members : can(regex("^serviceAccount:[^@]+@[^@]+$", member))])
+    error_message = "Each entry of `agent_members` must be `serviceAccount:<email>`."
+  }
+}

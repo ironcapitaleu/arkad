@@ -51,6 +51,12 @@ pub mod failed_request_execution;
 pub use failed_request_execution::FailedRequestExecution;
 pub mod failed_row_build;
 pub use failed_row_build::FailedRowBuild;
+pub mod failed_series_compare;
+pub use failed_series_compare::FailedSeriesCompare;
+pub mod failed_series_input_read;
+pub use failed_series_input_read::FailedSeriesInputRead;
+pub mod failed_series_unit_write;
+pub use failed_series_unit_write::FailedSeriesUnitWrite;
 pub mod incomplete_company_facts;
 pub use incomplete_company_facts::IncompleteCompanyFacts;
 pub mod invalid_cik_format;
@@ -185,6 +191,27 @@ pub enum State {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     FailedRowBuild(FailedRowBuild),
+
+    /// Indicates that a series task failed to read the rows of a unit of its plan. It is boxed,
+    /// because it is larger than the other state errors.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedSeriesInputRead(Box<FailedSeriesInputRead>),
+
+    /// Indicates that a series task failed to compare the new rows of an entity with its current
+    /// rows. It is boxed, because it is larger than the other state errors.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedSeriesCompare(Box<FailedSeriesCompare>),
+
+    /// Indicates that a series task failed to write its units. It is boxed, because it is larger
+    /// than the other state errors.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    FailedSeriesUnitWrite(Box<FailedSeriesUnitWrite>),
 
     /// Indicates that input data of a `State` is invalid and cannot be used to compute the output data.
     #[error(

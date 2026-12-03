@@ -54,8 +54,8 @@ pub use shared::{
     Sha256Digest,
 };
 pub use traits::repository::{
-    LeaseRepository, ListRepository, ReadListRepository, ReadRepository, ReadWriteRepository,
-    WriteRepository,
+    LeaseDeletion, LeaseRepository, ListRepository, ReadListRepository, ReadRepository,
+    ReadWriteRepository, WriteRepository,
 };
 pub use traits::resolver::{EntityResolver, ListingResolver};
 
