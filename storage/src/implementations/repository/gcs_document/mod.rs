@@ -1366,6 +1366,17 @@ mod tests {
     }
 
     #[test]
+    fn should_hold_every_key_when_a_root_name_starts_with_a_dash() {
+        let name = "-a";
+
+        let expected_result = "";
+
+        let result = lowest_open_key(name, 0);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_hold_the_keys_under_the_listing_directory_when_a_name_below_it_starts_with_a_dash() {
         let name = "sec/daily-index/-a";
 
