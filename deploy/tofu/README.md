@@ -70,12 +70,15 @@ The owner applies by hand once per project, after the bootstrap. It needs OpenTo
 later. From then on, GitHub Actions plans and applies, and nobody applies by hand
 ([`environments.md`](../design/environments.md), "State").
 
-Run the commands in `deploy/tofu/`.
+Run the commands in `deploy/tofu/`. The examples use development. For production, use
+`production` and `arkad-prod`.
 
-1. Connect the configuration to the state bucket of the project:
+1. Connect the configuration to the state bucket of the project. If this folder ran `tofu init`
+   for another project, `-reconfigure` connects it to the new bucket. Never use `-migrate-state`,
+   because it copies the state of one project into the bucket of another.
 
    ```bash
-   tofu init -backend-config=bucket=arkad-dev-516509-tofu-state
+   tofu init -reconfigure -backend-config=bucket=arkad-dev-516509-tofu-state
    ```
 
 2. Export the values of the GitHub environment:
