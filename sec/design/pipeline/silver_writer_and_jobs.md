@@ -515,9 +515,9 @@ of that run read the list. A rule by time alone misses such a unit.
   error means the lease failed.
 - Each task writes its `series_delta` unit with the key `<computed_at>-t<n>`, also with no changed
   row. `<computed_at>` prints as `YYYY-MM-DDTHHMMSS.mmmZ`, so two runs in one minute get two keys.
-- The run counts when `unit_manifests` holds `run_tasks` distinct unit keys of its `computed_at`.
-  Each task writes with its own `execution_id`.
-  Until then, no read takes its units, and the next plan compares against the run before it.
+- Each task writes with its own `execution_id`. The run counts when `unit_manifests` holds
+  `run_tasks` distinct unit keys of its `computed_at`. Until then, no read takes its units, and the
+  next plan compares against the run before it.
 
 ## One Writer per Unit Key
 

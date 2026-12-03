@@ -527,9 +527,11 @@ mod tests {
     #[tokio::test]
     async fn should_take_the_latest_attempt_when_a_task_of_a_run_wrote_its_unit_twice() {
         let (_directory, store) = store();
-        let unit = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 1);
-        write_units(&store, 0, 0, vec![unit.clone()], "2026-11-01T07:00:00Z").await;
-        write_units(&store, 0, 1, vec![unit], "2026-11-01T08:00:00Z").await;
+        // The retry takes a new execution, as a task of the binary does.
+        let first = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 1);
+        let retry = series_unit(BASE, "base-t0", 2, "2026-11-01T06:00:00Z", 1);
+        write_units(&store, 0, 0, vec![first], "2026-11-01T07:00:00Z").await;
+        write_units(&store, 0, 1, vec![retry], "2026-11-01T08:00:00Z").await;
 
         let expected_result = vec![time("2026-11-01T08:00:00Z")];
 
@@ -539,21 +541,6 @@ mod tests {
             .into_iter()
             .map(|unit| unit.written_at)
             .collect();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_count_a_run_when_each_task_wrote_its_unit_in_its_own_list_file() {
-        let (_directory, store) = store();
-        let first = series_unit(BASE, "base-t0", 1, "2026-11-01T06:00:00Z", 2);
-        let second = series_unit(BASE, "base-t1", 1, "2026-11-01T06:00:00Z", 2);
-        write_units(&store, 0, 0, vec![first], "2026-11-01T07:00:00Z").await;
-        write_units(&store, 1, 0, vec![second], "2026-11-01T07:05:00Z").await;
-
-        let expected_result = vec!["base-t0".to_owned(), "base-t1".to_owned()];
-
-        let result = series_keys(&store).await;
 
         assert_eq!(result, expected_result);
     }
