@@ -12,8 +12,7 @@ use storage::implementations::repository::gcs::{
 
 use crate::setting::{SettingError, invalid};
 
-/// The environment variable that overrides the base URL of the GCS JSON API, for example to
-/// point a run at an emulator.
+/// The environment variable that points a run at a GCS emulator, by its base URL.
 pub const GCS_STORAGE_URL_ENV_VAR: &str = "ARKAD_GCS_STORAGE_URL";
 
 /// The placeholder token that a run against an emulator sends. An emulator checks no token.
@@ -36,14 +35,17 @@ pub enum RunToken {
 }
 
 impl RunToken {
-    /// Creates the source of a run. `uses_emulator` wins over `on_cloud_run`. A run uses an
-    /// emulator when `ARKAD_GCS_STORAGE_URL` is set. Creating fetches no token.
+    /// Creates the source of a run. A set `ARKAD_GCS_STORAGE_URL` (`storage_url_value`) picks
+    /// [`RunToken::Emulator`], whatever `on_cloud_run` says. Creating fetches no token.
     ///
     /// # Errors
     ///
     /// Returns the error of [`MetadataToken::new`].
-    pub fn new(on_cloud_run: bool, uses_emulator: bool) -> Result<Self, BackendError> {
-        if uses_emulator {
+    pub fn new(
+        on_cloud_run: bool,
+        storage_url_value: Option<&String>,
+    ) -> Result<Self, BackendError> {
+        if storage_url_value.is_some() {
             return Ok(Self::Emulator);
         }
         if !on_cloud_run {
@@ -104,11 +106,12 @@ mod tests {
     #[test]
     fn should_take_the_metadata_token_when_the_run_is_on_cloud_run() {
         let on_cloud_run = true;
+        let storage_url_value = None;
 
         let expected_result = Ok(true);
 
-        let result =
-            RunToken::new(on_cloud_run, false).map(|token| matches!(token, RunToken::Metadata(_)));
+        let result = RunToken::new(on_cloud_run, storage_url_value)
+            .map(|token| matches!(token, RunToken::Metadata(_)));
 
         assert_eq!(result, expected_result);
     }
@@ -116,35 +119,38 @@ mod tests {
     #[test]
     fn should_take_the_gcloud_token_when_the_run_is_not_on_cloud_run() {
         let on_cloud_run = false;
+        let storage_url_value = None;
 
         let expected_result = Ok(true);
 
-        let result =
-            RunToken::new(on_cloud_run, false).map(|token| matches!(token, RunToken::Gcloud(_)));
+        let result = RunToken::new(on_cloud_run, storage_url_value)
+            .map(|token| matches!(token, RunToken::Gcloud(_)));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_take_the_emulator_token_when_the_run_uses_an_emulator_outside_cloud_run() {
-        let uses_emulator = true;
+    fn should_take_the_emulator_token_when_the_storage_url_is_set_outside_cloud_run() {
+        let on_cloud_run = false;
+        let value = "http://localhost:4443".to_owned();
 
         let expected_result = Ok(true);
 
-        let result =
-            RunToken::new(false, uses_emulator).map(|token| matches!(token, RunToken::Emulator));
+        let result = RunToken::new(on_cloud_run, Some(&value))
+            .map(|token| matches!(token, RunToken::Emulator));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_take_the_emulator_token_when_the_run_uses_an_emulator_on_cloud_run() {
-        let uses_emulator = true;
+    fn should_take_the_emulator_token_when_the_storage_url_is_set_on_cloud_run() {
+        let on_cloud_run = true;
+        let value = "http://localhost:4443".to_owned();
 
         let expected_result = Ok(true);
 
-        let result =
-            RunToken::new(true, uses_emulator).map(|token| matches!(token, RunToken::Emulator));
+        let result = RunToken::new(on_cloud_run, Some(&value))
+            .map(|token| matches!(token, RunToken::Emulator));
 
         assert_eq!(result, expected_result);
     }

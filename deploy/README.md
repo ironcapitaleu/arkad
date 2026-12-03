@@ -102,7 +102,7 @@ write-once stores of the datasets and the control store fail through it.
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
 | `ARKAD_CONTROL_BUCKET` | `leased-job`, and the jobs `<kind>-plan` and `<kind>-work` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. The binaries `transform` and `series` take, read, and delete the lease in this bucket. If the variable is unset or empty, a job on Cloud Run fails at startup, and a local run keeps the lease as files under `ARKAD_CONTROL_ROOT` |
-| `ARKAD_GCS_STORAGE_URL` | No job | The base URL of the GCS JSON API, such as `http://localhost:4443`. No binary reads it. If the variable is unset, the default is `https://storage.googleapis.com`. A value that is empty, is no URL, or takes no path fails. A run with the variable set sends a fixed placeholder token and runs no `gcloud` |
+| `ARKAD_GCS_STORAGE_URL` | No job | The base URL of a GCS emulator, such as `http://localhost:4443`. No binary reads it. `RunToken` sends a fixed placeholder token when the variable is set, and runs no `gcloud`, so the variable never points to a Google endpoint. If the variable is unset, the GCS JSON API is `https://storage.googleapis.com`. A value that is empty, is no URL, or takes no path fails |
 
 The workflows read the project and the region from the built-in variables
 `GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.
