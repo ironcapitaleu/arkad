@@ -53,13 +53,12 @@
 //! #     }
 //! # }
 //!
-//! let writer = DocumentStore::Filesystem(
-//!     FilesystemRepository::builder()
-//!         .writer()
-//!         .document_type::<Summary>()
-//!         .root("/data/arkad")
-//!         .build(),
-//! );
+//! let writer: DocumentStore<_, Summary> = FilesystemRepository::builder()
+//!     .writer()
+//!     .document_type::<Summary>()
+//!     .root("/data/arkad")
+//!     .build()
+//!     .into();
 //! let reader = writer.reader();
 //!
 //! let expected_result = "Filesystem repository at '/data/arkad' (Read)";
@@ -118,6 +117,18 @@ impl<A: Access, D: Document> DocumentStore<A, D> {
             ),
             Self::Gcs(store) => DocumentStore::Gcs(store.reader()),
         }
+    }
+}
+
+impl<A, D> From<FilesystemRepository<A, D>> for DocumentStore<A, D> {
+    fn from(store: FilesystemRepository<A, D>) -> Self {
+        Self::Filesystem(store)
+    }
+}
+
+impl<A, D> From<GcsDocumentRepository<A, D>> for DocumentStore<A, D> {
+    fn from(store: GcsDocumentRepository<A, D>) -> Self {
+        Self::Gcs(store)
     }
 }
 
@@ -316,7 +327,7 @@ mod tests {
             Arc::new(FakeAccessTokenSource::valid()),
         )
         .expect("Given the URL of a local server, the client should always build");
-        DocumentStore::Gcs(GcsDocumentRepository::new(client, "raw", ReadWrite))
+        GcsDocumentRepository::new(client, "raw", ReadWrite).into()
     }
 
     const fn implements_read_write<T: ReadWriteRepository>() {}

@@ -21,6 +21,8 @@ Both backends use the same layout ([`gcs_document_store.md`](gcs_document_store.
 Layout"). So a store of one backend reads what a store of the other backend wrote at the same
 place.
 
+`From` turns a repository of either backend into the store.
+
 ## Traits
 
 The store implements `WriteRepository` for a writing access, and `ReadRepository` and
