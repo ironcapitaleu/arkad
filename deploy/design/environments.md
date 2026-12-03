@@ -46,7 +46,7 @@ flowchart LR
 | Environment | Git ref that deploys it | Project | Region | Data |
 | ----------- | ----------------------- | ------- | ------ | ---- |
 | `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | A subset of companies |
-| `production` | A tag `vX.Y.Z` | Not created yet | `europe-west6` (Zürich) | All S&P 500 companies |
+| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | All S&P 500 companies |
 
 A person creates each project and links its billing once. OpenTofu manages every resource inside
 the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
@@ -134,9 +134,11 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
 2. `deploy/tofu/bootstrap.sh <project_id> <region>` enables the APIs the configuration needs and creates the
    state bucket. The bucket has versioning on. A lifecycle rule deletes every version under
    `plans/` 7 days after it is created. The script changes nothing that exists.
-3. The owner exports every value of the GitHub environment as `TF_VAR_*`, with `images` set to a
+3. The owner exports every value that [`README.md`](../tofu/README.md), "Variables", lists as
+   `TF_VAR_*`, with `images` set to a
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
-   `tofu init -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`. The apply creates
+   `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
+   ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
    the identities, the registry, and the jobs.
 4. In development, the first merge to `main` pushes the images and applies their references. In
    production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
@@ -287,7 +289,8 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The production project.** It does not exist yet. Its ID enters the GitHub environment
-  `production` when the owner creates it.
+- **The GitHub environments.** They do not exist yet. Before its first deploy, each one takes the
+  values that [`README.md`](../tofu/README.md), "Variables", lists, such as
+  `project_id = arkad-prod` for `production`.
 - **The roles of `deployer`.** The first apply in development checks the list above. A missing role
   fails the apply and names the permission.

@@ -16,11 +16,13 @@ and the state.
 
 ## Variables
 
-| Variable | Example | Meaning |
-| -------- | ------- | ------- |
-| `environment` | `development` | The name of the environment. Only resource names read it |
-| `project_id` | `arkad-dev-516509` | The project of the environment |
-| `region` | `europe-west6` | The region of every resource |
+| Variable | Development | Production | Meaning |
+| -------- | ----------- | ---------- | ------- |
+| `environment` | `development` | `production` | The name of the environment. Only resource names read it |
+| `project_id` | `arkad-dev-516509` | `arkad-prod` | The project of the environment |
+| `region` | `europe-west6` | `europe-west6` | The region of every resource |
+
+The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
 
 No variable has a default. An empty value fails the plan with the name of the variable.
 
@@ -52,7 +54,7 @@ as an owner of the project.
    bucket `<project_id>-tofu-state` ([ADR 0086](../../docs/adr/0086-opentofu-state-in-gcs.md)).
 
    ```bash
-   deploy/tofu/bootstrap.sh arkad-dev-516509 europe-west6
+   deploy/tofu/bootstrap.sh <project_id> <region>
    ```
 
 The script changes nothing that exists. If the bucket exists, the script checks each setting of
@@ -72,16 +74,18 @@ later. From then on, GitHub Actions plans and applies, and nobody applies by han
 
 Run the commands in `deploy/tofu/`.
 
-1. Connect the configuration to the state bucket of the project:
+1. Connect the configuration to the state bucket of the project. If you ran `tofu init` in this
+   folder for another project, `-reconfigure` connects it to the new bucket. Never use
+   `-migrate-state`, because it copies the state of one project into the bucket of another.
 
    ```bash
-   tofu init -backend-config=bucket=arkad-dev-516509-tofu-state
+   tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
    ```
 
-2. Export the values of the GitHub environment:
+2. Export the values of the environment from "Variables":
 
    ```bash
-   export TF_VAR_environment=development TF_VAR_project_id=arkad-dev-516509 TF_VAR_region=europe-west6
+   export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_region=<region>
    ```
 
 3. Write the plan, and read it:
