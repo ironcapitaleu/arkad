@@ -558,8 +558,10 @@ Parquet file cannot grow. So an append writes a new file of changed rows next to
 - A later run recomputes the entities of every `candidates` unit with a `written_at` after the
   latest `computed_at` in `unit_manifests` of a series run that counts. A unit written during a run
   is new for the next run too.
-- A series run counts when `unit_manifests` holds `run_tasks` distinct `unit_key` values with its
-  `execution_id`. Until then, no read takes its units, and the run does not move the recompute
+- A series run is the units of one plan, so its units share one `computed_at`. Each task writes
+  with its own `execution_id`. A run counts when `unit_manifests` holds `run_tasks` distinct
+  `unit_key` values with its `computed_at`
+  ([ADR 0095](../../../docs/adr/0095-series-run-is-the-units-of-one-computed-at.md)). Until then, no read takes its units, and the run does not move the recompute
   point. A retry of a task can add a second unit with the same key. A read takes, per `unit_key`
   of a run, only the unit with the latest `written_at`.
 - Each task writes its unit and its `unit_manifests` row, also if no row changed. A unit with no

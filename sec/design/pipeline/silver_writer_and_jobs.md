@@ -267,10 +267,11 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - `current_units_as_of(dataset, source, t)` takes the units with `written_at` at or before `t`.
 - `series_units(dataset)` takes the newest `series_base` of a run that counts, and every
   `series_delta` of a run that counts after it, as "Series Deltas" of the contract says. It groups
-  the series units of the dataset by `execution_id`, and keeps per `unit_key` the unit with the
-  latest `written_at`. A run counts when each unit has a `computed_at` and a `run_tasks` equal to
-  the count of its unit keys. If two base runs share the newest `computed_at`, the run with the
-  larger `execution_id` wins. If no `series_base` run counts, the call returns no unit.
+  the series units of the dataset by `computed_at`, so a run is the units of one plan, and keeps
+  per `unit_key` the unit with the latest `written_at`. A run counts when each unit has a
+  `computed_at` and a `run_tasks` equal to the count of its unit keys. If no `series_base` run
+  counts, the call returns no unit
+  ([ADR 0095](../../../docs/adr/0095-series-run-is-the-units-of-one-computed-at.md)).
 - `read_entities(files)` reads each part whole, checks its size and CRC32C against its entry, and
   decodes only the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
@@ -514,7 +515,8 @@ of that run read the list. A rule by time alone misses such a unit.
   error means the lease failed.
 - Each task writes its `series_delta` unit with the key `<computed_at>-t<n>`, also with no changed
   row. `<computed_at>` prints as `YYYY-MM-DDTHHMMSS.mmmZ`, so two runs in one minute get two keys.
-- The run counts when `unit_manifests` holds `run_tasks` distinct unit keys of its `execution_id`.
+- The run counts when `unit_manifests` holds `run_tasks` distinct unit keys of its `computed_at`.
+  Each task writes with its own `execution_id`.
   Until then, no read takes its units, and the next plan compares against the run before it.
 
 ## One Writer per Unit Key
