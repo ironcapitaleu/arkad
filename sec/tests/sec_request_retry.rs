@@ -79,7 +79,7 @@ async fn should_store_the_file_when_the_sec_answers_503_once_then_200() {
         .notes()
         .periods([PERIOD])
         .sec_client(sec_client)
-        .repository(repository)
+        .repository(repository.into())
         .retry_delays([])
         .run(|_, _| {})
         .await

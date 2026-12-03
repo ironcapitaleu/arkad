@@ -15,8 +15,9 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use jiff::civil::Date;
+use storage::implementations::repository::document_store::DocumentStore;
 use storage::implementations::repository::filesystem::{
-    Document, FilesystemRepository, IngestionMode, InputDocument, Read, Write,
+    Document, IngestionMode, InputDocument, Read, Write,
 };
 use storage::traits::repository::ReadRepository;
 use uuid::Uuid;
@@ -102,15 +103,15 @@ impl<C> DailyClient for C where
 {
 }
 
-type DailyIndexRepository = FilesystemRepository<Write, RawDocument<RawDailyIndex>>;
-type FullIndexRepository = FilesystemRepository<Write, RawDocument<RawFullIndex>>;
-type FilingIndexRepository = FilesystemRepository<Write, RawDocument<RawFilingIndex>>;
-type InstanceRepository = FilesystemRepository<Write, RawDocument<RawXbrlInstance>>;
-type InstanceReader = FilesystemRepository<Read, RawDocument<RawXbrlInstance>>;
-type FilingIndexReader = FilesystemRepository<Read, RawDocument<RawFilingIndex>>;
-type LabelsRepository = FilesystemRepository<Write, RawDocument<RawXbrlLabels>>;
-type LabelsReader = FilesystemRepository<Read, RawDocument<RawXbrlLabels>>;
-type SubmissionsRepository = FilesystemRepository<Write, RawDocument<RawSubmissions>>;
+type DailyIndexRepository = DocumentStore<Write, RawDocument<RawDailyIndex>>;
+type FullIndexRepository = DocumentStore<Write, RawDocument<RawFullIndex>>;
+type FilingIndexRepository = DocumentStore<Write, RawDocument<RawFilingIndex>>;
+type InstanceRepository = DocumentStore<Write, RawDocument<RawXbrlInstance>>;
+type InstanceReader = DocumentStore<Read, RawDocument<RawXbrlInstance>>;
+type FilingIndexReader = DocumentStore<Read, RawDocument<RawFilingIndex>>;
+type LabelsRepository = DocumentStore<Write, RawDocument<RawXbrlLabels>>;
+type LabelsReader = DocumentStore<Read, RawDocument<RawXbrlLabels>>;
+type SubmissionsRepository = DocumentStore<Write, RawDocument<RawSubmissions>>;
 
 /// The stores that one run writes to.
 #[derive(Debug, Clone)]
@@ -527,21 +528,9 @@ where
         let inputs: Vec<InputDocument> = detected.index.iter().cloned().collect();
         let inputs = &inputs;
         let readers = &StoreReaders {
-            instance: FilesystemRepository::builder()
-                .reader()
-                .document_type::<RawDocument<RawXbrlInstance>>()
-                .root(self.repositories.instance.root())
-                .build(),
-            labels: FilesystemRepository::builder()
-                .reader()
-                .document_type::<RawDocument<RawXbrlLabels>>()
-                .root(self.repositories.labels.root())
-                .build(),
-            filing_index: FilesystemRepository::builder()
-                .reader()
-                .document_type::<RawDocument<RawFilingIndex>>()
-                .root(self.repositories.filing_index.root())
-                .build(),
+            instance: self.repositories.instance.reader(),
+            labels: self.repositories.labels.reader(),
+            filing_index: self.repositories.filing_index.reader(),
         };
         let extractions = detected.filings.iter().map(|filing| async move {
             if let Some(skip) = readers.skip(filing).await {

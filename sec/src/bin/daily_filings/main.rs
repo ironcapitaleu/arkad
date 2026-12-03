@@ -63,15 +63,16 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         },
     )?;
     let sec_client = startup_sec_client()?;
-    let repositories = DailyFilingsRepositories {
-        daily_index: raw_writer(),
-        filing_index: raw_writer(),
-        instance: raw_writer(),
-        labels: raw_writer(),
-        submissions: raw_writer(),
-    };
+    let daily_index = raw_writer();
     // All five writers share the root of `ARKAD_STORAGE_ROOT`, so one call creates it.
-    startup_create_root(&repositories.daily_index)?;
+    startup_create_root(&daily_index)?;
+    let repositories = DailyFilingsRepositories {
+        daily_index: daily_index.into(),
+        filing_index: raw_writer().into(),
+        instance: raw_writer().into(),
+        labels: raw_writer().into(),
+        submissions: raw_writer().into(),
+    };
     let incremental = Extraction::incremental();
     let execution_id = incremental.id();
     let start = Instant::now();

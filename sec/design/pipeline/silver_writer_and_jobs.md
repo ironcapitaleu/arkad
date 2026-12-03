@@ -93,7 +93,7 @@ flowchart TB
 | Datasets | `sec`, module `datasets` | `ArrowRow`, the row types, the writer, the reader, and the decisions of the series plan in `datasets::series_plan` |
 | Plans | `sec`, modules `shared::plan_id` and `jobs::plan` | `PlanId` in `shared::plan_id`, because the series plan also prints it. In `jobs::plan`: the keys of a plan and of a done object, `write_plan` and `read_plan` through the write-once store, `latest_plan_id` and `is_unit_done`, which the carry-over reads, `record_unit_done`, which a worker task writes, and `LeaseTerms`, which give the lease expiry. Every job kind uses them |
 | Series jobs | `sec`, module `jobs::series` | `SeriesPlan`, the plan of a series run, with its `InputUnit` and `PlannedEntity`, and `plan_series`, the plan step |
-| Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing`, the plan step, and the task runner |
+| Transform jobs | `sec`, module `jobs::transform` | `RawDocumentSource`, its listing backend `RawStoreListing` over the `RawStoreReaders`, the plan step, and the task runner |
 | Series rules | `xbrl`, module `core::series` | `standardize_series`, the order of the rules per entity |
 
 Two traits of `storage` are new, `LeaseRepository` and `LeaseDeletion`. No existing trait changes
@@ -589,8 +589,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 
   The workflow `leased-job` reads the lease in the control bucket with its GCS generation. Both
   locations are checked before a root is created. These values fail at startup:
-  - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The raw store has no GCS
-    backend.
+  - `ARKAD_STORAGE_ROOT` with `gs://`: `UnsupportedRawStoreLocation`. The binaries build only a
+    filesystem raw store.
   - A path in `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` on Cloud Run, where `CLOUD_RUN_JOB` is
     set: `MissingGcsLocation`. A path on Cloud Run is a bucket mount, which has no hard links.
   - A `gs://` location with a prefix, such as `gs://bucket/a`: `UnsupportedPrefix`. The GCS

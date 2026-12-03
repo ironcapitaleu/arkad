@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 use futures_util::future::join;
 use jiff::ToSpan;
 use jiff::civil::Date;
-use storage::implementations::repository::filesystem::{FilesystemRepository, Write};
+use storage::implementations::repository::document_store::DocumentStore;
+use storage::implementations::repository::filesystem::Write;
 use thiserror::Error;
 
 use super::Backfill;
@@ -56,10 +57,10 @@ mod summary;
 pub use summary::{AllRunSummary, FailedAllBackfill};
 
 /// The store of the Notes files.
-type NotesWriter = FilesystemRepository<Write, RawDocument<RawNotesArchive>>;
+type NotesWriter = DocumentStore<Write, RawDocument<RawNotesArchive>>;
 
 /// The store of the full indexes of the catch-up.
-type FullIndexWriter = FilesystemRepository<Write, RawDocument<RawFullIndex>>;
+type FullIndexWriter = DocumentStore<Write, RawDocument<RawFullIndex>>;
 
 /// The number of days before the cut-over date at which the catch-up starts.
 ///
@@ -269,23 +270,20 @@ impl<C> AllBatchBuilder<Date, C, BackfillRepositories>
 where
     C: AllClient,
     ExtractNotesSuperState<ValidateNotesPeriod, NotesWriter, C>: IntoStateMachineStream,
-    DetectFilingsSuperState<
-        ValidateIndexDate,
-        FilesystemRepository<Write, RawDocument<RawDailyIndex>>,
-        C,
-    >: IntoStateMachineStream,
+    DetectFilingsSuperState<ValidateIndexDate, DocumentStore<Write, RawDocument<RawDailyIndex>>, C>:
+        IntoStateMachineStream,
     DetectQuarterFilingsSuperState<PrepareSecRequest<FullIndex>, FullIndexWriter, C>:
         IntoStateMachineStream,
     ExtractFilingSuperState<
         PrepareSecRequest<FilingIndex>,
-        FilesystemRepository<Write, RawDocument<RawFilingIndex>>,
-        FilesystemRepository<Write, RawDocument<RawXbrlInstance>>,
-        FilesystemRepository<Write, RawDocument<RawXbrlLabels>>,
+        DocumentStore<Write, RawDocument<RawFilingIndex>>,
+        DocumentStore<Write, RawDocument<RawXbrlInstance>>,
+        DocumentStore<Write, RawDocument<RawXbrlLabels>>,
         C,
     >: IntoStateMachineStream,
     ExtractSubmissionsSuperState<
         ValidateCikFormat,
-        FilesystemRepository<Write, RawDocument<RawSubmissions>>,
+        DocumentStore<Write, RawDocument<RawSubmissions>>,
         C,
     >: IntoStateMachineStream,
 {
@@ -441,6 +439,7 @@ mod tests {
 
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use storage::implementations::repository::filesystem::FilesystemRepository;
     use tempfile::TempDir;
 
     use super::*;
@@ -466,39 +465,46 @@ mod tests {
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
             daily_filings: DailyFilingsRepositories {
                 daily_index: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())
-                    .build(),
+                    .build()
+                    .into(),
                 filing_index: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())
-                    .build(),
+                    .build()
+                    .into(),
                 instance: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())
-                    .build(),
+                    .build()
+                    .into(),
                 labels: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())
-                    .build(),
+                    .build()
+                    .into(),
                 submissions: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())
-                    .build(),
+                    .build()
+                    .into(),
             },
             full_index: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
                 .root(root.path())
-                .build(),
+                .build()
+                .into(),
         }
     }
 
