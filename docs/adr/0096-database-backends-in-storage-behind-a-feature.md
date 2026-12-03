@@ -25,6 +25,9 @@ the Postgres client. Only `main` and these modules name it.
 [ADR 0017](0017-resolver-ports-in-storage.md), Decision 2, applies the same rule to a resolver
 adapter.
 
+[ADR 0075](0075-ports-with-one-user-live-in-that-crate.md) leaves open where the Postgres adapter
+of a port with one user lives, and names STA-565 to decide it. Decisions 3 and 4 answer it.
+
 This ADR supersedes ADR 0005 and takes over the adapter rule of STA-653. It binds STA-579 and
 STA-580, the first Postgres adapters, and the load step of
 [ADR 0001](0001-mvp-database.md), Amendment 1.
