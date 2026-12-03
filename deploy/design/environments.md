@@ -63,7 +63,8 @@ with its values, and no change to the code
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
   environment name, the project ID, the region, the state bucket, the provider of Workload
-  Identity Federation, and the emails of `planner` and `deployer`. Once the jobs exist, variables
+  Identity Federation, the emails of `planner` and `deployer`, and the path of the image
+  repository. Once the jobs exist, variables
   hold the schedule, the user agent of the SEC requests, the job sizes, and the source
   repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
   `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
@@ -221,6 +222,23 @@ release combines it with the config
 - **On a pull request,** no image is built. The plan job passes the references that the last apply
   stored, from `tofu output -json images`.
 
+`registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
+names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
+its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, and `series`.
+
+On a push to `main` or a manual run, `cd.yaml` runs with the GitHub environment `development` and
+reads three of its variables:
+
+| Variable | Value |
+| -------- | ----- |
+| `WORKLOAD_IDENTITY_PROVIDER` | The output `workload_identity_provider` |
+| `DEPLOYER_EMAIL` | The output `deployer_email` |
+| `IMAGE_REPOSITORY` | The output `image_repository` |
+
+It logs in as `deployer`, builds each image that has no tag `<sha>`, and pushes it. The job
+summary lists the reference of each image, pinned by digest. Each build turns off provenance and
+SBOM attestations, so the digest names one image manifest.
+
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
 always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset with no bypass
 actor. It blocks the update and the deletion of tags `v*`. So `<binary>:vX.Y.Z` in production
@@ -304,9 +322,10 @@ GCS store client and the lease client from them:
    later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
    rollback that deletes a bucket or a registry repository. Some tags block a rollback: a tag that
    added or forgot a bucket or a registry repository, and a tag that upgraded a provider. To roll
-   back past such a tag, roll forward with a new tag. The cleanup policy of production
-   keeps every image with a tag `v*`. The cleanup policy of development keeps the 10 most recent
-   versions of each binary and deletes older versions after 30 days. These numbers are a start
+   back past such a tag, roll forward with a new tag. Each repository has the same three
+   cleanup policies. A keep policy wins over the delete policy. They keep every image with a tag
+   `v*`, keep the 10 most recent versions of each binary, and delete other versions after 30 days.
+   Only production has tags `v*`, so production keeps every release image. These numbers are a start
    value, and the first month of pushes sets them (ADR 0087, "Open Questions"). A tag on a commit
    whose image is gone fails at the copy. If a tag run waits for an approval, reject it first, so
    the rollback can start.
