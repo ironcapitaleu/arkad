@@ -677,6 +677,8 @@ and the object API projection does not, add a backend that lists through the obj
 
 ## See Also
 
+- [`gcs_document_store.md`](./gcs_document_store.md): the listing of the GCS backend, which keeps
+  the order and the rules of the filesystem listing.
 - [`capability_split_trait_hierarchy.md`](./capability_split_trait_hierarchy.md): the read and write
   traits that `ListRepository` stands next to.
 - [`storage_traits_design.md`](../../../sec/design/data_model/storage_traits_design.md): the
