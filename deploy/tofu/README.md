@@ -13,6 +13,11 @@ and the state.
 | `.terraform.lock.hcl` | The checksums of the providers from the OpenTofu registry |
 | `providers.tf` | The `gcs` backend and the `google` provider |
 | `variables.tf` | The inputs, with their validations |
+| `locals.tf` | The names built from the variables |
+| `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
+| `iam.tf` | The accounts `planner` and `deployer`, their roles, and the claims they trust |
+| `outputs.tf` | The values that the GitHub environment needs |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
 
@@ -21,8 +26,17 @@ and the state.
 | `environment` | `development` | `production` | The name of the environment. Only resource names read it |
 | `project_id` | `arkad-dev-516509` | `arkad-prod` | The project of the environment |
 | `region` | `europe-west6` | `europe-west6` | The region of every resource |
+| `github_repository` | `ironcapitaleu/arkad` | `ironcapitaleu/arkad` | The only repository whose tokens the provider accepts |
+| `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
+| `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
+| `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
+
+A principal set names the pool by project number, and this configuration creates the pool. So
+each `*_principal_set` holds only the attribute, and the configuration adds the prefix
+`principalSet://iam.googleapis.com/<pool>/`
+([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)).
 
 No variable has a default. An empty value fails the plan with the name of the variable.
 
@@ -88,6 +102,10 @@ Run the commands in `deploy/tofu/`.
    export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_region=<region>
    ```
 
+   ```bash
+   export TF_VAR_github_repository=ironcapitaleu/arkad TF_VAR_github_repository_id=851844471 TF_VAR_planner_principal_set=<planner_principal_set> TF_VAR_deployer_principal_set=<deployer_principal_set>
+   ```
+
 3. Write the plan, and read it:
 
    ```bash
@@ -98,6 +116,13 @@ Run the commands in `deploy/tofu/`.
 
    ```bash
    tofu apply tfplan
+   ```
+
+5. Read the values for the GitHub environment: the provider of Workload Identity Federation and
+   the account emails.
+
+   ```bash
+   tofu output
    ```
 
 ## Provider Upgrade
