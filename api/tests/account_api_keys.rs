@@ -1,7 +1,8 @@
 //! # Account API Key Integration Tests
 //!
 //! Sends requests to the routes under `/v1/account/api-keys` through the router of the crate. A
-//! `FakeTokenVerifier` checks the login tokens, and a `FakeApiKeyRepository` stores the keys.
+//! `FakeTokenVerifier` checks the login tokens, a `FakeAccountPlanRepository` holds the plans, and
+//! a `FakeApiKeyRepository` stores the keys.
 //!
 //! ## External Dependencies
 //!
@@ -18,8 +19,10 @@ use api::shared::api_key_id::ApiKeyId;
 use api::shared::api_key_name::ApiKeyName;
 use api::shared::api_key_record::ApiKeyRecord;
 use api::shared::key_environment::KeyEnvironment;
+use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
+use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::token_verifier::VerifiedToken;
 use axum::body::Body;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
@@ -50,9 +53,15 @@ fn verifier() -> FakeTokenVerifier {
     FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token)
 }
 
+/// Returns a state with the plan store and without the key store.
+fn state_without_key_store() -> AppState {
+    AppState::new(Arc::new(verifier()), sample_plan_limits())
+        .with_account_plans(Arc::new(FakeAccountPlanRepository::default()))
+}
+
 /// Returns a state whose key routes store keys of the `test` environment in `repository`.
 fn state(repository: &Arc<FakeApiKeyRepository>) -> AppState {
-    AppState::new(Arc::new(verifier())).with_api_keys(ApiKeys::new(
+    state_without_key_store().with_api_keys(ApiKeys::new(
         Arc::clone(repository) as _,
         KeyEnvironment::Test,
     ))
@@ -362,7 +371,7 @@ async fn should_answer_403_login_required_when_the_credential_is_an_api_key() {
 
 #[tokio::test]
 async fn should_answer_501_not_implemented_when_creating_and_the_state_holds_no_key_store() {
-    let state = AppState::new(Arc::new(verifier()));
+    let state = state_without_key_store();
     let body = r#"{ "name": "CI pipeline" }"#;
 
     let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
@@ -555,7 +564,7 @@ async fn should_list_no_keys_when_the_account_has_no_keys() {
 
 #[tokio::test]
 async fn should_answer_501_not_implemented_when_listing_and_the_state_holds_no_key_store() {
-    let state = AppState::new(Arc::new(verifier()));
+    let state = state_without_key_store();
 
     let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
 
@@ -567,7 +576,7 @@ async fn should_answer_501_not_implemented_when_listing_and_the_state_holds_no_k
 
 #[tokio::test]
 async fn should_answer_501_not_implemented_when_revoking_and_the_state_holds_no_key_store() {
-    let state = AppState::new(Arc::new(verifier()));
+    let state = state_without_key_store();
     let key_id = "not-a-uuid";
 
     let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));

@@ -20,13 +20,24 @@ use crate::traits::api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PE
 ///
 /// It follows the contract of the trait and passes the checks in
 /// `tests::contracts::api_key_repository`. A `Mutex` makes each call atomic, so the limit holds
-/// for calls at the same time.
+/// for calls at the same time. [`FakeApiKeyRepository::failing`] creates one whose reads by digest
+/// fail.
 #[derive(Debug, Default)]
 pub struct FakeApiKeyRepository {
     records: Mutex<Vec<ApiKeyRecord>>,
+    read_error: Option<ReadError>,
 }
 
 impl FakeApiKeyRepository {
+    /// Creates an empty repository whose [`get`](ReadRepository::get) returns `error`.
+    #[must_use]
+    pub fn failing(error: ReadError) -> Self {
+        Self {
+            records: Mutex::default(),
+            read_error: Some(error),
+        }
+    }
+
     fn records(&self) -> MutexGuard<'_, Vec<ApiKeyRecord>> {
         self.records
             .lock()
@@ -40,6 +51,9 @@ impl ReadRepository for FakeApiKeyRepository {
     type Key = Sha256Digest;
 
     async fn get(&self, key: Sha256Digest) -> Result<Option<ApiKeyRecord>, ReadError> {
+        if let Some(error) = &self.read_error {
+            return Err(error.clone());
+        }
         Ok(self
             .records()
             .iter()

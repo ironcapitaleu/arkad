@@ -1,6 +1,9 @@
 //! # Sample Plan Limits
 //!
-//! Provides [`SAMPLE_PLAN_LIMITS_JSON`], a valid value of `PLAN_LIMITS` with made-up numbers.
+//! Provides [`SAMPLE_PLAN_LIMITS_JSON`], a valid value of `PLAN_LIMITS` with made-up numbers, and
+//! [`sample_plan_limits`], the [`PlanLimits`] it holds.
+
+use crate::config::PlanLimits;
 
 /// A valid value of `PLAN_LIMITS` for all four plans. Every number is made up.
 ///
@@ -31,3 +34,14 @@ pub const SAMPLE_PLAN_LIMITS_JSON: &str = r#"{
     }
   }
 }"#;
+
+/// Returns the [`PlanLimits`] of [`SAMPLE_PLAN_LIMITS_JSON`].
+///
+/// # Panics
+///
+/// Never panics: the sample value names every plan with valid limits.
+#[must_use]
+pub fn sample_plan_limits() -> PlanLimits {
+    PlanLimits::from_json(SAMPLE_PLAN_LIMITS_JSON)
+        .expect("Given the sample value, which names every plan with valid limits, parsing should always succeed")
+}
