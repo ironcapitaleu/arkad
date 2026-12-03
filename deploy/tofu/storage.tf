@@ -7,7 +7,7 @@ resource "google_storage_bucket" "data" {
   public_access_prevention    = "enforced"
   force_destroy               = false
 
-  # The raw store keeps one version per key. No data bucket keeps old versions.
+  # The raw store keeps one version per key.
   versioning {
     enabled = false
   }

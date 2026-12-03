@@ -29,7 +29,7 @@ locals {
 
   # `roles/storage.objectAdmin` on every data bucket for each entry of `agent_members`.
   agent_bucket_roles = {
-    for pair in setproduct(var.agent_members, keys(local.data_buckets)) :
+    for pair in setproduct(toset(var.agent_members), keys(local.data_buckets)) :
     "${pair[0]} ${pair[1]}" => { member = pair[0], bucket = pair[1] }
   }
 }

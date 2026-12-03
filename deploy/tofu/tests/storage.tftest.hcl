@@ -32,6 +32,14 @@ override_resource {
   }
 }
 
+override_resource {
+  target = google_service_account.deployer
+  values = {
+    name   = "projects/arkad-dev-516509/serviceAccounts/deployer@arkad-dev-516509.iam.gserviceaccount.com"
+    member = "serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"
+  }
+}
+
 variables {
   environment            = "development"
   project_id             = "arkad-dev-516509"
@@ -70,12 +78,12 @@ run "should_enforce_uniform_access_and_no_public_access_for_every_data_bucket" {
   }
 }
 
-run "should_turn_off_versioning_for_the_raw_store" {
+run "should_turn_off_versioning_and_force_destroy_for_every_data_bucket" {
   command = apply
 
   assert {
-    condition     = google_storage_bucket.data["raw"].versioning[0].enabled == false
-    error_message = "Got '${google_storage_bucket.data["raw"].versioning[0].enabled}'."
+    condition     = alltrue([for bucket in google_storage_bucket.data : bucket.versioning[0].enabled == false && bucket.force_destroy == false])
+    error_message = "Got '${jsonencode([for bucket in google_storage_bucket.data : [bucket.versioning[0].enabled, bucket.force_destroy]])}'."
   }
 }
 
@@ -110,8 +118,8 @@ run "should_grant_service_account_user_on_both_runtime_accounts_for_deployer" {
   command = apply
 
   assert {
-    condition     = jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser"])
-    error_message = "Got '${jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role}"])}'."
+    condition     = jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"]) == jsonencode(["projects/arkad-dev-516509/serviceAccounts/extract-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com", "projects/arkad-dev-516509/serviceAccounts/transform-runtime@arkad-dev-516509.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:deployer@arkad-dev-516509.iam.gserviceaccount.com"])
+    error_message = "Got '${jsonencode([for binding in google_service_account_iam_member.deployer_runtime_user : "${binding.service_account_id} ${binding.role} ${binding.member}"])}'."
   }
 }
 
@@ -141,8 +149,21 @@ run "should_grant_object_admin_on_every_data_bucket_when_agent_members_has_one_m
   }
 
   assert {
-    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_bucket : "${binding.role} ${binding.condition[0].title}"])) == jsonencode(["roles/storage.objectAdmin control-bucket-only", "roles/storage.objectAdmin datasets-bucket-only", "roles/storage.objectAdmin raw-bucket-only"])
-    error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_bucket : "${binding.role} ${binding.condition[0].title}"])}'."
+    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_bucket : "${binding.member} ${binding.role} ${binding.condition[0].title}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin control-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin datasets-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin raw-bucket-only"])
+    error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_bucket : "${binding.member} ${binding.role} ${binding.condition[0].title}"])}'."
+  }
+}
+
+run "should_grant_one_binding_per_bucket_when_agent_members_repeats_a_member" {
+  command = plan
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = length(google_project_iam_member.agent_bucket) == 3
+    error_message = "Got ${length(google_project_iam_member.agent_bucket)} bindings."
   }
 }
 
