@@ -102,7 +102,8 @@ variable "sec_user_agent" {
     error_message = "The variable `sec_user_agent` must be `<Company Name> <email>`, as the SEC asks."
   }
 
-  # The binaries send this placeholder when `ARKAD_SEC_USER_AGENT` is unset.
+  # The binaries send this placeholder, `DEFAULT_SEC_USER_AGENT` of
+  # `sec/src/lib/shared/user_agent/constants.rs`, when `ARKAD_SEC_USER_AGENT` is unset.
   validation {
     condition     = var.sec_user_agent != "Test Company contact@test.com"
     error_message = "The variable `sec_user_agent` must name a real contact, not the placeholder of the binaries."
