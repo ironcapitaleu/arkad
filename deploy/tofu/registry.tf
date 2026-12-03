@@ -10,8 +10,8 @@ resource "google_artifact_registry_repository" "images" {
 
   cleanup_policy_dry_run = false
 
-  # A keep policy wins over a delete policy. Only production has tags `v*`, so the same three
-  # policies keep every release image there, and keep 10 versions of each image in development.
+  # A keep policy wins over a delete policy. Every environment keeps the 10 most recent versions
+  # of each image. Only production has tags `v*`, so only production keeps every release image.
   cleanup_policies {
     id     = "keep-releases"
     action = "KEEP"

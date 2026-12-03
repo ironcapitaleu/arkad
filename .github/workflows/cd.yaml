@@ -10,9 +10,16 @@ permissions:
   contents: read
   id-token: write
 
+# Two runs of one commit push the same immutable tags, so the second run waits and reuses them.
+concurrency:
+  group: cd-${{ github.sha }}
+  cancel-in-progress: false
+
 jobs:
   images:
     name: Build and Push Images
+    # `deployer` trusts only `refs/heads/main` (ADR 0093). A manual run on another ref stops here.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # The GitHub environment holds the values of the GCP project (ADR 0090).
     environment: development
@@ -60,10 +67,16 @@ jobs:
           if digest="$(docker buildx imagetools inspect "${image}" --format '{{ .Manifest.Digest }}' 2> /dev/null)"; then
             echo "Reused ${image}"
           else
+            # The file stays outside the build context, so the next build reuses the build stage.
+            metadata="${RUNNER_TEMP}/metadata-${binary}.json"
             docker buildx build . --target "${binary}" --tag "${image}" --push \
-              --provenance=false --sbom=false --metadata-file metadata.json
-            digest="$(jq --raw-output '."containerimage.digest"' metadata.json)"
+              --provenance=false --sbom=false --metadata-file "${metadata}"
+            digest="$(jq --raw-output '."containerimage.digest"' "${metadata}")"
             echo "Pushed ${image}"
           fi
+          case "${digest}" in
+            sha256:*) ;;
+            *) echo "::error::No digest for ${image}, got '${digest}'"; exit 1 ;;
+          esac
           echo "${binary}: ${IMAGE_REPOSITORY}/${binary}@${digest}" | tee --append "${GITHUB_STEP_SUMMARY}"
         done
