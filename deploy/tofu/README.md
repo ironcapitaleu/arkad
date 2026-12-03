@@ -34,7 +34,7 @@ and the state.
 | `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 | `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 

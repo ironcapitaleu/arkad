@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `9e7d5b88`](https://linear.app/state-machine/issue/STA-320#comment-9e7d5b88), accessed 2026-12-02). Amendment 1: accepted by the owner on 2026-12-03 ([STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -32,6 +32,69 @@ Facts on 2026-12-02:
 3. **`arkad-dev-agent` has `roles/storage.objectAdmin` on the raw store, the datasets, and the
    control store of dev, and no role on the state bucket of OpenTofu.** It cannot read or change
    the state, and it cannot create or delete a bucket. A wider role needs an amendment.
+
+## Amendment 1: Agents Run and Observe the Jobs and Workflows of Dev
+
+Date: 2026-12-03.
+
+### Reason
+
+On 2026-12-03 an agent session read `gs://arkad-dev-516509-raw`. But
+`gcloud storage ls --project=arkad-dev-516509` and `gcloud run jobs list --region=europe-west6`
+failed with HTTP 403. So an agent cannot run a job or a workflow of dev to prove its own change,
+and it cannot read their state or logs. The owner chose "run and observe" for agents. Changes to
+the infrastructure still go only through a pull request and the apply of CD.
+
+### Decision
+
+1. **Each member of `agent_members` gets six project roles, and no condition limits them.** An
+   agent needs every job and every workflow of dev. A condition on a bucket name cannot hold the
+   list of buckets, because the list names the project, not a bucket.
+
+   | Role | Permissions it adds for the agent |
+   | ---- | --------------------------------- |
+   | `roles/run.jobsExecutorWithOverrides` | `run.jobs.run`, `run.jobs.runWithOverrides`, `run.executions.cancel` |
+   | `roles/run.viewer` | `run.jobs.get`, `run.jobs.list`, `run.executions.get`, `run.executions.list`, `run.tasks.get`, `run.tasks.list`, and other reads of Cloud Run |
+   | `roles/workflows.invoker` | `workflows.executions.create`, `workflows.executions.cancel`, `workflows.callbacks.send` |
+   | `roles/workflows.viewer` | `workflows.workflows.get`, `workflows.workflows.list`, `workflows.executions.get`, `workflows.executions.list`, and the reads of their steps |
+   | `roles/logging.viewer` | `logging.logEntries.list`, and other reads of Cloud Logging |
+   | The custom role `bucketLister` | `storage.buckets.list` only |
+
+2. **No role of an agent writes IAM, a job, a workflow, a schedule, the registry, or the state
+   bucket.** Besides the reads, the roles hold these permissions: `run.jobs.run`,
+   `run.jobs.runWithOverrides`, `run.executions.cancel`, `workflows.executions.create`,
+   `workflows.executions.cancel`, and `workflows.callbacks.send`. Each one starts, stops, or
+   continues an execution. Decision 3 of this ADR stays for the buckets.
+3. **The roles follow `agent_members`.** Prod sets `agent_members = []`, so prod gets none.
+
+### Options Considered
+
+Read on 2026-12-03 with `gcloud iam roles describe roles/<role>`.
+
+| Need | Chosen role | Other role | Why the other lost |
+| ---- | ----------- | ---------- | ------------------ |
+| Run a job with overrides, such as `transform-notes-plan` | `roles/run.jobsExecutorWithOverrides` | `roles/run.invoker`: `run.jobs.run`, `run.routes.invoke`, `run.instances.invoke` | No `run.jobs.runWithOverrides`, and it invokes services |
+| List the buckets | `bucketLister`: `storage.buckets.list` | `roles/storage.bucketViewer` (stage Beta): `storage.buckets.get`, `storage.buckets.list` | It also reads the metadata of every bucket, the state bucket included |
+| List the workflows | `roles/workflows.viewer` | `roles/workflows.invoker` alone | No `workflows.workflows.list` or `workflows.workflows.get` |
+
+### Consequences
+
+- An agent runs a job or a workflow of dev and reads its executions and logs with no step by hand.
+- A leak of the key also lets the holder run the jobs and the workflows of dev and cancel their
+  executions. It does not let the holder change them.
+- `roles/run.viewer` reads the IAM policy of each job, and `roles/logging.viewer` reads every log
+  of the project except the private logs.
+- The custom role `bucketLister` exists in every project. In prod no member holds it.
+- A job run outside the workflow `leased-job` skips the lease delete of the workflow. A direct
+  run of `<kind>-plan` with units writes `leases/<kind>`, and no workflow deletes it. Until it
+  expires or a person deletes it, the plan step of the next `leased-job` of that kind fails with
+  `LeaseHeld`. A direct run of `<kind>-work` passes the lease check of its tasks only with the plan
+  of the current lease. With that plan, it writes the same units as a worker step of `leased-job`
+  that runs at the same time. To run a whole job kind, an agent runs `leased-job` or the workflow that calls it.
+- With overrides, an agent can run `backfill` or `daily-filings` with more tasks than the job
+  sets. Each task sends SEC requests with the `User-Agent` that prod also uses. So a run with many
+  tasks can pass the request rate of the SEC, and the SEC can block that `User-Agent` for prod
+  too. This amendment adds no guard against it.
 
 ## Options Considered
 
@@ -78,3 +141,15 @@ Compared on 2026-12-02.
 - The answer of the owner:
   [STA-320 comment `3b4300f3`](https://linear.app/state-machine/issue/STA-320#comment-3b4300f3),
   accessed 2026-12-02.
+- `gcloud iam roles describe roles/<role>` for `run.invoker`, `run.viewer`,
+  `run.jobsExecutorWithOverrides`, `workflows.invoker`, `workflows.viewer`, `logging.viewer`, and
+  `storage.bucketViewer`, run in an agent session on 2026-12-03.
+- `gcloud storage ls --project=arkad-dev-516509` and
+  `gcloud run jobs list --project=arkad-dev-516509 --region=europe-west6`, run in an agent session
+  on 2026-12-03: HTTP 403.
+- The choice of "run and observe" by the owner:
+  [STA-684 comment `977014ba`](https://linear.app/state-machine/issue/STA-684#comment-977014ba),
+  accessed 2026-12-03.
+- The acceptance of Amendment 1 by the owner:
+  [STA-684 comment `2318de46`](https://linear.app/state-machine/issue/STA-684#comment-2318de46),
+  accessed 2026-12-03.

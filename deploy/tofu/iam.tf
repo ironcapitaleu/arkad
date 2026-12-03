@@ -135,6 +135,31 @@ resource "google_project_iam_member" "agent_bucket" {
   }
 }
 
+resource "google_project_iam_member" "agent_project" {
+  for_each = local.agent_project_roles
+
+  project = var.project_id
+  role    = each.value.role
+  member  = each.value.member
+}
+
+# No predefined role lists the buckets without also reading the metadata of each bucket. So this
+# role holds the list only.
+resource "google_project_iam_custom_role" "bucket_lister" {
+  role_id     = "bucketLister"
+  title       = "Bucket lister"
+  description = "Lists the buckets of the project"
+  permissions = ["storage.buckets.list"]
+}
+
+resource "google_project_iam_member" "agent_bucket_lister" {
+  for_each = toset(var.agent_members)
+
+  project = var.project_id
+  role    = google_project_iam_custom_role.bucket_lister.name
+  member  = each.value
+}
+
 # `workflow-runtime` reads and runs the jobs with overrides, starts `leased-job` and `silver-daily`,
 # and writes the log of `sys.log`.
 resource "google_project_iam_member" "workflow_runtime" {

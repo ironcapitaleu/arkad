@@ -114,7 +114,7 @@ The root configuration takes these variables:
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets and the project roles of `arkad-dev-agent` in "Identities" |
 | `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
 None of these variables has a default, and each `string` variable has a validation that rejects
@@ -158,7 +158,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
-| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, and the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 Each role on a bucket, the state bucket included, is a project role with a condition that names
 the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
