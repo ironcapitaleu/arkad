@@ -93,9 +93,10 @@ enum Step {
 /// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///
-/// `ARKAD_STORAGE_ROOT` names the raw store, a path. `ARKAD_DATASET_ROOT` names the datasets, and
-/// `ARKAD_CONTROL_ROOT` the plans, the done objects, and the leases. Each of the two names a path or
-/// `gs://bucket`, and a run on Cloud Run fails at startup without `gs://`.
+/// `ARKAD_STORAGE_ROOT` names the raw store, a path or `gs://bucket/prefix`. The prefix is optional.
+/// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans, the done objects, and
+/// the leases. Each of the two names a path or `gs://bucket`, and a run on Cloud Run fails at
+/// startup without `gs://`.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();

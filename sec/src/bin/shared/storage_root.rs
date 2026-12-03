@@ -14,7 +14,8 @@ use sec::shared::raw_document::RawDocument;
 use sec::shared::raw_source::{RawCompanyFacts, RawNotesArchive, RawSource};
 use storage::implementations::repository::filesystem::{FilesystemRepository, Write};
 
-/// The environment variable that names the root directory of the document store.
+/// The environment variable that names the raw store. A binary that builds a `RawStore` takes a
+/// path or `gs://bucket/prefix`. The writers of this module take a path only.
 pub const STORAGE_ROOT_ENV_VAR: &str = "ARKAD_STORAGE_ROOT";
 
 /// The root directory of the document store when `ARKAD_STORAGE_ROOT` is unset or empty.
