@@ -3,6 +3,8 @@
 // client and the store the same way.
 #[path = "../shared/batch_log.rs"]
 mod batch_log;
+#[path = "../shared/gcs_access.rs"]
+mod gcs_access;
 #[path = "../shared/json_log.rs"]
 mod json_log;
 #[path = "../shared/new_york_clock.rs"]
@@ -11,11 +13,22 @@ mod new_york_clock;
 mod run_dates;
 #[path = "../shared/sec_client.rs"]
 mod sec_client;
-// This binary uses only the generic writer, so the Company Facts and Notes items would fire
+// This binary uses only the raw store, so the write-once and lease stores would fire `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/run_stores.rs"]
+mod run_stores;
+// This binary uses only `invalid` and `SettingError`, so the other helpers would fire
 // `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/setting.rs"]
+mod setting;
+// This binary uses only the variable and the default root of the raw store, so the raw writers
+// would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
 mod storage_root;
+#[path = "../shared/store_location.rs"]
+mod store_location;
 
 use std::env;
 use std::error::Error;
@@ -26,13 +39,12 @@ use jiff::Timestamp;
 use sec::implementations::extraction::{DailyFilingsRepositories, Extraction, RunEvent};
 
 use batch_log::{
-    BatchEvent, daily_summary, log_error, log_item, log_summary, startup_create_root,
+    BatchEvent, daily_summary, log_error, log_item, log_summary, startup_raw_store,
     startup_sec_client,
 };
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
-use storage_root::raw_writer;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -63,15 +75,13 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         },
     )?;
     let sec_client = startup_sec_client()?;
-    let daily_index = raw_writer();
-    // All five writers share the root of `ARKAD_STORAGE_ROOT`, so one call creates it.
-    startup_create_root(&daily_index)?;
+    let raw_store = startup_raw_store()?;
     let repositories = DailyFilingsRepositories {
-        daily_index: daily_index.into(),
-        filing_index: raw_writer().into(),
-        instance: raw_writer().into(),
-        labels: raw_writer().into(),
-        submissions: raw_writer().into(),
+        daily_index: raw_store.writer(),
+        filing_index: raw_store.writer(),
+        instance: raw_store.writer(),
+        labels: raw_store.writer(),
+        submissions: raw_store.writer(),
     };
     let incremental = Extraction::incremental();
     let execution_id = incremental.id();
