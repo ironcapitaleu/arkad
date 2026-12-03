@@ -332,6 +332,8 @@ Then start it for `series`:
 gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
 ```
 
+After both runs end, resume the schedule as in "Run by Hand".
+
 If the run has a worker step, its result names `plan_id` and `tasks`. The lease exists from the
 plan step until the end of the worker step, so list it in that time:
 
