@@ -39,6 +39,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use bytes::Bytes;
+use jiff::Timestamp;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
 
@@ -71,13 +72,15 @@ pub enum DeleteOutcome {
     PreconditionFailed,
 }
 
-/// One object that a listing found: its name and its size.
+/// One object that a listing found: its name, its size, and the time GCS last stored it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedObject {
     /// The name of the object in the bucket.
     pub name: String,
     /// The number of bytes the object holds.
     pub size_in_bytes: u64,
+    /// The `updated` time of the object: when GCS stored its current generation.
+    pub updated_at: Timestamp,
 }
 
 /// One page of a listing.
@@ -345,7 +348,7 @@ impl GcsClient {
         let url = self.url(&["storage", "v1", "b", &self.bucket, "o"]);
         let mut query = vec![
             ("prefix", prefix),
-            ("fields", "items(name,size),nextPageToken"),
+            ("fields", "items(name,size,updated),nextPageToken"),
         ];
         query.extend(start_offset.map(|offset| ("startOffset", offset)));
         query.extend(page_token.map(|token| ("pageToken", token)));
@@ -361,6 +364,7 @@ impl GcsClient {
             .map(|item| {
                 Ok(ListedObject {
                     size_in_bytes: self.number(&item.size, &action)?,
+                    updated_at: self.timestamp(&item.updated, &action)?,
                     name: item.name,
                 })
             })
@@ -475,6 +479,16 @@ impl GcsClient {
             ))
         })
     }
+
+    /// Parses a time that GCS sends as an RFC 3339 string, such as the `updated` time of an object.
+    fn timestamp(&self, text: &str, action: &str) -> Result<Timestamp, BackendError> {
+        text.parse().map_err(|_| {
+            BackendError::failed_operation(format!(
+                "GCS answered {action} in bucket '{}' with '{text}', which is not an RFC 3339 time",
+                self.bucket
+            ))
+        })
+    }
 }
 
 impl fmt::Debug for GcsClient {
@@ -507,6 +521,7 @@ struct ListAnswer {
 struct ListedItem {
     name: String,
     size: String,
+    updated: String,
 }
 
 #[cfg(test)]
@@ -923,7 +938,7 @@ mod tests {
         let client = client_of(&server);
         let prefix = "notes/";
 
-        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%29%2CnextPageToken&startOffset=notes%2Fa&pageToken=page-2 HTTP/1.1";
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%2Cupdated%29%2CnextPageToken&startOffset=notes%2Fa&pageToken=page-2 HTTP/1.1";
 
         let _page = client
             .list_page(prefix, Some("notes/a"), Some("page-2"))
@@ -935,7 +950,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_return_the_objects_and_the_next_page_token_when_listing() {
-        let body = r#"{"items":[{"name":"notes/a","size":"4"},{"name":"notes/b","size":"2"}],"nextPageToken":"page-2"}"#;
+        let body = r#"{"items":[{"name":"notes/a","size":"4","updated":"2026-12-03T10:00:00Z"},{"name":"notes/b","size":"2","updated":"2026-12-03T10:00:00Z"}],"nextPageToken":"page-2"}"#;
         let server = server_with(answer(200, body)).await;
         let client = client_of(&server);
         let prefix = "notes/";
@@ -945,14 +960,36 @@ mod tests {
                 ListedObject {
                     name: "notes/a".to_owned(),
                     size_in_bytes: 4,
+                    updated_at: "2026-12-03T10:00:00Z"
+                        .parse()
+                        .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
                 },
                 ListedObject {
                     name: "notes/b".to_owned(),
                     size_in_bytes: 2,
+                    updated_at: "2026-12-03T10:00:00Z"
+                        .parse()
+                        .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
                 },
             ],
             next_page_token: Some("page-2".to_owned()),
         });
+
+        let result = client.list_page(prefix, None, None).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_operation_when_a_listed_time_is_not_rfc_3339() {
+        let body = r#"{"items":[{"name":"notes/a","size":"1","updated":"yesterday"}]}"#;
+        let server = server_with(answer(200, body)).await;
+        let client = client_of(&server);
+        let prefix = "notes/";
+
+        let expected_result = Err(BackendError::failed_operation(
+            "GCS answered the listing of prefix 'notes/' in bucket 'fake-bucket' with 'yesterday', which is not an RFC 3339 time",
+        ));
 
         let result = client.list_page(prefix, None, None).await;
 
@@ -992,7 +1029,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_return_failed_operation_when_a_listed_size_is_not_a_number() {
-        let body = r#"{"items":[{"name":"notes/a","size":"x"}]}"#;
+        let body = r#"{"items":[{"name":"notes/a","size":"x","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = server_with(answer(200, body)).await;
         let client = client_of(&server);
         let prefix = "notes/";

@@ -22,7 +22,7 @@
 pub mod builder;
 pub mod constants;
 pub(crate) mod key_walk;
-mod list_repository;
+pub(crate) mod list_repository;
 pub(crate) mod read_repository;
 pub(crate) mod temporary_file;
 pub(crate) mod write_repository;

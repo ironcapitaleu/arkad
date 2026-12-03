@@ -80,15 +80,21 @@
 //! # }
 //! ```
 
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::{Context, Poll, ready};
 
 use async_trait::async_trait;
 use bytes::Bytes;
+use futures_core::stream::{BoxStream, Stream};
+use jiff::Timestamp;
 
 use crate::error::{BackendError, ReadError, WriteError};
 use crate::implementations::repository::filesystem::implementations::key_walk::key_text;
+use crate::implementations::repository::filesystem::implementations::list_repository::OrderedReads;
 use crate::implementations::repository::filesystem::implementations::read_repository::{
     StoredDocumentType, check_stored_document_type, parse_metadata_json,
 };
@@ -97,12 +103,12 @@ use crate::implementations::repository::filesystem::implementations::write_repos
 };
 use crate::implementations::repository::filesystem::traits::access::{Access, CanRead, CanWrite};
 use crate::implementations::repository::filesystem::{
-    Document, DocumentKey, DocumentMetadata, FailedFilesystemOperationReason, METADATA_SUFFIX,
-    check_content,
+    Document, DocumentKey, DocumentMetadata, FailedFilesystemOperationReason, KeyPrefix,
+    ListedDocument, METADATA_SUFFIX, StoredDocument, check_content,
 };
-use crate::implementations::repository::gcs::GcsClient;
+use crate::implementations::repository::gcs::{GcsClient, ListedObject, ObjectPage};
 use crate::shared::Sha256Digest;
-use crate::traits::repository::{ReadRepository, WriteRepository};
+use crate::traits::repository::{ListRepository, ReadRepository, WriteRepository};
 
 /// Stores documents of one [`Document`] type `D` as objects of one GCS bucket, under a prefix,
 /// with the access the marker `A` allows.
@@ -122,6 +128,10 @@ use crate::traits::repository::{ReadRepository, WriteRepository};
 ///
 /// GCS answers 404 for a missing bucket as for a missing object. So the first `get` that finds no
 /// document checks once that the bucket exists, and `persist` to a missing bucket fails.
+///
+/// [`ListRepository`] lists the keys under a [`KeyPrefix`] in the order and with the rules of
+/// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository).
+/// It pairs each document with its metadata from one listing of the names under the prefix.
 pub struct GcsDocumentRepository<A, D> {
     client: GcsClient,
     // Empty, or the prefix followed by a `/`.
@@ -424,6 +434,339 @@ impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
     }
 }
 
+impl<A: CanRead, D: Document> ListRepository for GcsDocumentRepository<A, D>
+where
+    D::Context: Send,
+{
+    type Key = DocumentKey;
+    type Entry = ListedDocument<D::Context>;
+    type Filter = KeyPrefix;
+
+    /// Lists the key of each document under the prefix that has a document object and a metadata
+    /// object.
+    ///
+    /// Reads no object, so it yields the keys of every document type under the prefix. A key
+    /// comes out sorted by the bytes of the key text, each key once, as
+    /// [`FilesystemRepository`](crate::implementations::repository::filesystem::FilesystemRepository)
+    /// lists it. It skips a document without metadata, and metadata without its document. If the
+    /// filter carries a cursor, it yields only the keys that sort after it.
+    ///
+    /// # Errors
+    ///
+    /// Yields a [`ReadError::Backend`] item:
+    /// - with the error of [`GcsClient::list_page`]. The stream ends after it.
+    /// - for a metadata object whose key text forms no [`DocumentKey`], or is not the canonical
+    ///   text of its key. The stream continues after it.
+    fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
+        Box::pin(ListedPairs::new(
+            &self.client,
+            &self.prefix,
+            &filter,
+            |pair| matches!(pair.document, StoredDocument::Present { .. }),
+        ))
+        .map_keys()
+    }
+
+    /// Lists each document of type `D` under the prefix, with its metadata.
+    ///
+    /// Downloads the metadata object of each key. It never downloads a document. The size comes
+    /// from the listing, and [`ListedDocument::metadata_modified_at`] is the `updated` time of the
+    /// metadata object. It yields metadata without its document as [`StoredDocument::Missing`]. It
+    /// skips metadata of another document type. It downloads a fixed number of metadata objects at
+    /// once, and yields the entries in the order of [`list_keys`](ListRepository::list_keys).
+    ///
+    /// # Errors
+    ///
+    /// Yields a [`ReadError::Backend`] item for each error of
+    /// [`list_keys`](ListRepository::list_keys), and for a document whose metadata:
+    /// - holds the document type of `D` with another document type version.
+    /// - holds no valid metadata.
+    /// - fails its download, or no longer exists.
+    ///
+    /// The stream continues after an error item about one document.
+    fn list(&self, filter: KeyPrefix) -> BoxStream<'_, Result<Self::Entry, ReadError>> {
+        let pairs = ListedPairs::new(&self.client, &self.prefix, &filter, |_| true);
+        Box::pin(OrderedReads::new(Box::pin(pairs), move |pair| {
+            Box::pin(async move {
+                self.read_listed_document(pair)
+                    .await
+                    .map_err(ReadError::Backend)
+                    .transpose()
+            })
+        }))
+    }
+}
+
+impl<A: CanRead, D: Document> GcsDocumentRepository<A, D> {
+    /// Downloads the metadata of a listed key. Returns `None` for metadata of another document
+    /// type.
+    async fn read_listed_document(
+        &self,
+        pair: ListedPair,
+    ) -> Result<Option<ListedDocument<D::Context>>, BackendError> {
+        let metadata_name = self.metadata_name(&pair.key);
+        let metadata_json = self.client.download(&metadata_name).await?.ok_or_else(|| {
+            failed(
+                &FailedFilesystemOperationReason::MissingMetadataFile,
+                &metadata_name,
+            )
+        })?;
+        let on_metadata = |reason| failed(&reason, &metadata_name);
+        let stored: StoredDocumentType =
+            parse_metadata_json(&metadata_json).map_err(on_metadata)?;
+        if stored.document_type != D::DOCUMENT_TYPE.to_string() {
+            return Ok(None);
+        }
+        check_stored_document_type::<D>(stored).map_err(on_metadata)?;
+        let metadata = parse_metadata_json(&metadata_json).map_err(on_metadata)?;
+        Ok(Some(ListedDocument::new(
+            pair.key,
+            metadata,
+            pair.metadata_updated_at,
+            pair.document,
+        )))
+    }
+}
+
+/// One key of a listing that has a metadata object: what the listing found for its document, and
+/// the `updated` time of its metadata object.
+struct ListedPair {
+    key: DocumentKey,
+    document: StoredDocument,
+    metadata_updated_at: Timestamp,
+}
+
+/// What the listing found so far for one key text.
+#[derive(Clone, Copy, Default)]
+struct FoundObjects {
+    document_size: Option<u64>,
+    metadata_updated_at: Option<Timestamp>,
+}
+
+/// A future that reads one page of a listing.
+type PageRead<'a> = Pin<Box<dyn Future<Output = Result<ObjectPage, BackendError>> + Send + 'a>>;
+
+/// The keys of a listing that have a metadata object, in the order of their key text.
+///
+/// GCS lists the names in byte order. The metadata name of a key is the key text with
+/// [`METADATA_SUFFIX`] appended, so it can come after names that sort after the key. The stream
+/// holds each key until no later name can add to it or sort before it.
+struct ListedPairs<'a> {
+    client: &'a GcsClient,
+    repository_prefix: String,
+    listing_prefix: String,
+    cursor: Option<String>,
+    next_page_token: Option<String>,
+    page_read: Option<PageRead<'a>>,
+    is_last_page: bool,
+    found: BTreeMap<String, FoundObjects>,
+    ready: VecDeque<Result<ListedPair, ReadError>>,
+    keep: fn(&ListedPair) -> bool,
+}
+
+impl<'a> ListedPairs<'a> {
+    /// Starts a listing of the keys under the filter. A filter with a directory lists the names
+    /// that start with the repository prefix, the directory, and a `/`.
+    fn new(
+        client: &'a GcsClient,
+        repository_prefix: &str,
+        filter: &KeyPrefix,
+        keep: fn(&ListedPair) -> bool,
+    ) -> Self {
+        let directory = key_text(filter.as_path());
+        let listing_prefix = if directory.is_empty() {
+            repository_prefix.to_owned()
+        } else {
+            format!("{repository_prefix}{directory}/")
+        };
+        Self {
+            client,
+            repository_prefix: repository_prefix.to_owned(),
+            listing_prefix,
+            cursor: filter.start_after().map(|key| key_text(key.as_path())),
+            next_page_token: None,
+            page_read: None,
+            is_last_page: false,
+            found: BTreeMap::new(),
+            ready: VecDeque::new(),
+            keep,
+        }
+    }
+
+    /// Yields only the keys of the pairs.
+    fn map_keys(self: Pin<Box<Self>>) -> BoxStream<'a, Result<DocumentKey, ReadError>> {
+        Box::pin(PairKeys(self))
+    }
+
+    /// Returns the read of the next page, which starts at the name of the cursor.
+    fn read_next_page(&self) -> PageRead<'a> {
+        let client = self.client;
+        let prefix = self.listing_prefix.clone();
+        let start_offset = self
+            .cursor
+            .as_ref()
+            .map(|cursor| format!("{}{cursor}", self.repository_prefix));
+        let page_token = self.next_page_token.clone();
+        Box::pin(async move {
+            client
+                .list_page(&prefix, start_offset.as_deref(), page_token.as_deref())
+                .await
+        })
+    }
+
+    /// Records one listed object, then releases each key that no later name can change.
+    fn add(&mut self, object: &ListedObject) {
+        let text = object
+            .name
+            .strip_prefix(&self.repository_prefix)
+            .unwrap_or(&object.name)
+            .to_owned();
+        match text.strip_suffix(METADATA_SUFFIX) {
+            Some(key_text) => {
+                self.found
+                    .entry(key_text.to_owned())
+                    .or_default()
+                    .metadata_updated_at = Some(object.updated_at);
+            }
+            None => {
+                self.found.entry(text.clone()).or_default().document_size =
+                    Some(object.size_in_bytes);
+            }
+        }
+        let directory_length = self.listing_prefix.len() - self.repository_prefix.len();
+        self.release_below(lowest_open_key(&text, directory_length).to_owned().as_str());
+    }
+
+    /// Moves each found key that sorts before the bound into the ready queue.
+    fn release_below(&mut self, bound: &str) {
+        while let Some(entry) = self.found.first_entry() {
+            if entry.key().as_str() >= bound {
+                return;
+            }
+            let (text, found) = entry.remove_entry();
+            if let Some(pair) = self.pair(&text, found) {
+                self.ready.push_back(pair);
+            }
+        }
+    }
+
+    /// Moves every found key into the ready queue. At the end of the listing, no later name can
+    /// change a key.
+    fn release_all(&mut self) {
+        while let Some((text, found)) = self.found.pop_first() {
+            if let Some(pair) = self.pair(&text, found) {
+                self.ready.push_back(pair);
+            }
+        }
+    }
+
+    /// Returns the pair of a released key, or `None` for a key to skip: one without metadata, at
+    /// or before the cursor, or that the filter of the stream drops.
+    fn pair(&self, text: &str, found: FoundObjects) -> Option<Result<ListedPair, ReadError>> {
+        let metadata_updated_at = found.metadata_updated_at?;
+        if self.cursor.as_deref().is_some_and(|cursor| text <= cursor) {
+            return None;
+        }
+        let key = match DocumentKey::new(text) {
+            Ok(key) if key_text(key.as_path()) == text => key,
+            Ok(_) => return Some(Err(invalid_key_text(text, "the text is not canonical"))),
+            Err(error) => return Some(Err(invalid_key_text(text, &error.to_string()))),
+        };
+        let document = found
+            .document_size
+            .map_or(StoredDocument::Missing, |size_in_bytes| {
+                StoredDocument::Present { size_in_bytes }
+            });
+        let pair = ListedPair {
+            key,
+            document,
+            metadata_updated_at,
+        };
+        (self.keep)(&pair).then_some(Ok(pair))
+    }
+}
+
+impl Stream for ListedPairs<'_> {
+    type Item = Result<ListedPair, ReadError>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        loop {
+            if let Some(item) = this.ready.pop_front() {
+                return Poll::Ready(Some(item));
+            }
+            if this.is_last_page {
+                if this.found.is_empty() {
+                    return Poll::Ready(None);
+                }
+                this.release_all();
+                continue;
+            }
+            if this.page_read.is_none() {
+                this.page_read = Some(this.read_next_page());
+            }
+            let page_read = this
+                .page_read
+                .as_mut()
+                .expect("Given a page read set just above, the stream should always hold it");
+            let page = ready!(page_read.as_mut().poll(cx));
+            this.page_read = None;
+            match page {
+                Ok(page) => {
+                    this.is_last_page = page.next_page_token.is_none();
+                    this.next_page_token = page.next_page_token;
+                    for object in &page.objects {
+                        this.add(object);
+                    }
+                }
+                Err(error) => {
+                    this.is_last_page = true;
+                    this.found.clear();
+                    return Poll::Ready(Some(Err(ReadError::Backend(error))));
+                }
+            }
+        }
+    }
+}
+
+/// The keys of the pairs of a listing.
+struct PairKeys<'a>(Pin<Box<ListedPairs<'a>>>);
+
+impl Stream for PairKeys<'_> {
+    type Item = Result<DocumentKey, ReadError>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.0
+            .as_mut()
+            .poll_next(cx)
+            .map(|item| item.map(|pair| pair.map(|pair| pair.key)))
+    }
+}
+
+/// Returns the lowest key text that a name after `name` in byte order can still add to.
+///
+/// A later name adds its own text as a key, which sorts after `name`, or a metadata name adds its
+/// text without [`METADATA_SUFFIX`]. That text sorts before `name` only if it is a proper prefix
+/// `P` of `name` with `P` + [`METADATA_SUFFIX`] after `name`. The shortest such prefix is the
+/// lowest.
+///
+/// Every listed name starts with the listing directory, whose key text is `directory_length` bytes
+/// long with its `/`. A metadata name holds no `/` after its key, so its key holds the whole
+/// directory. So a prefix shorter than the directory cannot be a key.
+fn lowest_open_key(name: &str, directory_length: usize) -> &str {
+    name.char_indices()
+        .skip_while(|&(index, _)| index < directory_length)
+        .find(|&(index, _)| METADATA_SUFFIX.as_bytes() > &name.as_bytes()[index..])
+        .map_or(name, |(index, _)| &name[..index])
+}
+
+/// Returns the error of a listed metadata object whose key text names no key.
+fn invalid_key_text(text: &str, reason: &str) -> ReadError {
+    ReadError::Backend(BackendError::failed_operation(format!(
+        "GCS listed the metadata of '{text}', which names no key: {reason}"
+    )))
+}
+
 /// Returns the [`BackendError::FailedOperation`] of a reason on an object.
 fn failed(reason: &FailedFilesystemOperationReason, object_name: &str) -> BackendError {
     BackendError::failed_operation(format!("{reason}, Object: '{object_name}'"))
@@ -431,6 +774,7 @@ fn failed(reason: &FailedFilesystemOperationReason, object_name: &str) -> Backen
 
 #[cfg(test)]
 mod tests {
+    use std::future::poll_fn;
     use std::sync::Arc;
 
     use pretty_assertions::assert_eq;
@@ -439,8 +783,9 @@ mod tests {
     use crate::implementations::repository::filesystem::ReadWrite;
     use crate::tests::fixtures::fake_access_token_source::FakeAccessTokenSource;
     use crate::tests::fixtures::fake_gcs_server::{FakeGcsServer, answer};
+    use crate::tests::fixtures::fake_list_repository::collect;
     use crate::tests::fixtures::sample_document::{
-        SampleDocument, sample_document, sample_document_holding, sample_metadata,
+        SampleContext, SampleDocument, sample_document, sample_document_holding, sample_metadata,
     };
     use crate::traits::repository::ReadWriteRepository;
 
@@ -962,6 +1307,355 @@ mod tests {
         ))));
 
         let result = store.get(key).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    const UPDATED_AT: &str = "2026-12-03T10:00:00Z";
+
+    /// Returns a listing answer with the objects of the names and sizes.
+    fn page(objects: &[(&str, u64)], next_page_token: Option<&str>) -> Vec<u8> {
+        let items = objects
+            .iter()
+            .map(|(name, size)| {
+                format!(r#"{{"name":"{name}","size":"{size}","updated":"{UPDATED_AT}"}}"#)
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let token = next_page_token
+            .map(|token| format!(r#","nextPageToken":"{token}""#))
+            .unwrap_or_default();
+        answer(200, &format!(r#"{{"items":[{items}]{token}}}"#))
+    }
+
+    fn sec_prefix() -> KeyPrefix {
+        KeyPrefix::from(key("sec"))
+    }
+
+    #[test]
+    fn should_return_the_shortest_prefix_whose_metadata_name_sorts_after_the_name() {
+        let name = "sec/a.json.bak";
+
+        let expected_result = "sec/a";
+
+        let result = lowest_open_key(name, 0);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_name_when_no_prefix_can_add_metadata_after_it() {
+        let name = "sec/b";
+
+        let expected_result = "sec/b";
+
+        let result = lowest_open_key(name, 0);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_skip_the_prefixes_of_the_listing_directory_when_its_name_holds_a_dash() {
+        let name = "sec/daily-index/form.20261203.idx";
+
+        let expected_result = "sec/daily-index/form";
+
+        let result = lowest_open_key(name, "sec/daily-index/".len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_every_key_when_a_root_name_starts_with_a_dash() {
+        let name = "-a";
+
+        let expected_result = "";
+
+        let result = lowest_open_key(name, 0);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_keys_under_the_listing_directory_when_a_name_below_it_starts_with_a_dash() {
+        let name = "sec/daily-index/-a";
+
+        let expected_result = "sec/daily-index/";
+
+        let result = lowest_open_key(name, "sec/daily-index/".len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_the_first_key_before_reading_the_next_page_when_the_directory_holds_a_dash()
+     {
+        let server = FakeGcsServer::start(vec![
+            page(
+                &[
+                    ("raw/sec/daily-index/a.idx", 2),
+                    ("raw/sec/daily-index/a.idx.meta.json", 9),
+                    ("raw/sec/daily-index/b.idx", 2),
+                ],
+                Some("page-2"),
+            ),
+            page(&[("raw/sec/daily-index/b.idx.meta.json", 9)], None),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = KeyPrefix::from(key("sec/daily-index"));
+        let mut keys = store.list_keys(filter);
+
+        let expected_result = 1;
+
+        let _first = poll_fn(|context| keys.as_mut().poll_next(context)).await;
+        let result = server.requests().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_an_error_and_continue_when_a_listed_metadata_name_is_not_canonical() {
+        let server = FakeGcsServer::start(vec![page(
+            &[
+                ("raw/sec//a.json.meta.json", 9),
+                ("raw/sec/b.json", 2),
+                ("raw/sec/b.json.meta.json", 9),
+            ],
+            None,
+        )])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![
+            Err(ReadError::Backend(BackendError::failed_operation(
+                "GCS listed the metadata of 'sec//a.json', which names no key: the text is not canonical",
+            ))),
+            Ok(key("sec/b.json")),
+        ];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_the_key_error_when_a_listed_metadata_name_forms_no_key() {
+        let server = FakeGcsServer::start(vec![page(&[("raw/sec/a:b.meta.json", 9)], None)]).await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![Err(ReadError::Backend(BackendError::failed_operation(
+            "GCS listed the metadata of 'sec/a:b', which names no key: [ContainsNonPortableComponent] Document key 'sec/a:b' contains a component with '\\' or ':'",
+        )))];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_keys_with_both_objects_in_key_order_when_names_sit_between_a_pair() {
+        let server = FakeGcsServer::start(vec![page(
+            &[
+                ("raw/sec/a.json", 2),
+                ("raw/sec/a.json.bak", 2),
+                ("raw/sec/a.json.bak.meta.json", 9),
+                ("raw/sec/a.json.meta.json", 9),
+                ("raw/sec/b.json", 2),
+                ("raw/sec/b.json.meta.json", 9),
+            ],
+            None,
+        )])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![
+            Ok(key("sec/a.json")),
+            Ok(key("sec/a.json.bak")),
+            Ok(key("sec/b.json")),
+        ];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_a_document_without_metadata_and_metadata_without_its_document() {
+        let server = FakeGcsServer::start(vec![page(
+            &[
+                ("raw/sec/a.json", 2),
+                ("raw/sec/b.json.meta.json", 9),
+                ("raw/sec/c.json", 2),
+                ("raw/sec/c.json.meta.json", 9),
+            ],
+            None,
+        )])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![Ok(key("sec/c.json"))];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_pair_a_document_with_its_metadata_on_the_next_page() {
+        let server = FakeGcsServer::start(vec![
+            page(&[("raw/sec/a.json", 2)], Some("page-2")),
+            page(&[("raw/sec/a.json.meta.json", 9)], None),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![Ok(key("sec/a.json"))];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_start_the_listing_at_the_object_of_the_cursor() {
+        let server = FakeGcsServer::start(vec![page(&[], None)]).await;
+        let store = store_of(&server);
+        let filter = sec_prefix().starting_after(key("sec/a.json"));
+
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=raw%2Fsec%2F&fields=items%28name%2Csize%2Cupdated%29%2CnextPageToken&startOffset=raw%2Fsec%2Fa.json HTTP/1.1";
+
+        let _keys = collect(store.list_keys(filter)).await;
+        let result = server.requests()[0].request_line().to_owned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_key_of_the_cursor_when_listing() {
+        let server = FakeGcsServer::start(vec![page(
+            &[
+                ("raw/sec/a.json", 2),
+                ("raw/sec/a.json.meta.json", 9),
+                ("raw/sec/b.json", 2),
+                ("raw/sec/b.json.meta.json", 9),
+            ],
+            None,
+        )])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix().starting_after(key("sec/a.json"));
+
+        let expected_result = vec![Ok(key("sec/b.json"))];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_yield_one_error_and_end_when_gcs_answers_503_to_a_page() {
+        let server = FakeGcsServer::start(vec![
+            page(&[("raw/sec/a.json", 2)], Some("page-2")),
+            answer(503, "busy"),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = sec_prefix();
+
+        let expected_result = vec![Err(ReadError::Backend(BackendError::failed_operation(
+            "GCS answered status 503 to the listing of prefix 'raw/sec/' in bucket 'fake-bucket', with the body busy",
+        )))];
+
+        let result = collect(store.list_keys(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_metadata_the_document_size_and_the_update_time() {
+        let document = sample_document();
+        let server = FakeGcsServer::start(vec![
+            page(
+                &[
+                    (DOCUMENT_NAME, 2),
+                    (&format!("{DOCUMENT_NAME}.meta.json"), 9),
+                ],
+                None,
+            ),
+            answer(200, &metadata_json_of(&document)),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = KeyPrefix::root();
+
+        let expected_result = vec![Ok(ListedDocument::new(
+            document.key().clone(),
+            document.metadata().clone(),
+            UPDATED_AT
+                .parse()
+                .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
+            StoredDocument::Present { size_in_bytes: 2 },
+        ))];
+
+        let result = collect(store.list(filter)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_metadata_without_its_document_as_missing() {
+        let document = sample_document();
+        let server = FakeGcsServer::start(vec![
+            page(&[(&format!("{DOCUMENT_NAME}.meta.json"), 9)], None),
+            answer(200, &metadata_json_of(&document)),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = KeyPrefix::root();
+
+        let expected_result = vec![StoredDocument::Missing];
+
+        let result = collect(store.list(filter))
+            .await
+            .into_iter()
+            .map(|entry| {
+                entry
+                    .expect("Given valid metadata of the sample type, the entry should always list")
+                    .document()
+            })
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_metadata_of_another_document_type_when_listing() {
+        let server = FakeGcsServer::start(vec![
+            page(
+                &[
+                    (DOCUMENT_NAME, 2),
+                    (&format!("{DOCUMENT_NAME}.meta.json"), 9),
+                ],
+                None,
+            ),
+            answer(
+                200,
+                r#"{"document_type":"other","document_type_version":1}"#,
+            ),
+        ])
+        .await;
+        let store = store_of(&server);
+        let filter = KeyPrefix::root();
+
+        let expected_result: Vec<Result<ListedDocument<SampleContext>, ReadError>> = vec![];
+
+        let result = collect(store.list(filter)).await;
 
         assert_eq!(result, expected_result);
     }

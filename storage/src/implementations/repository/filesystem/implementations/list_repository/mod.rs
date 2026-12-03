@@ -114,7 +114,7 @@ impl Stream for KeysWithDocument {
 
 /// The outcome of reading one walked key: an item, an error, or `None` for a key to skip, such as
 /// metadata of another document type.
-type ReadOutcome<T> = Option<Result<T, ReadError>>;
+pub type ReadOutcome<T> = Option<Result<T, ReadError>>;
 
 /// One read in walk order, still running or done.
 enum OrderedRead<'a, T> {
@@ -123,21 +123,22 @@ enum OrderedRead<'a, T> {
     Done(Box<ReadOutcome<T>>),
 }
 
-/// The outcomes of a read of each walked key, up to [`METADATA_READS_IN_FLIGHT`] reads at once, in
-/// walk order.
+/// The outcomes of a read of each walked item `W`, up to [`METADATA_READS_IN_FLIGHT`] reads at
+/// once, in walk order.
 ///
 /// A read that finishes early waits in the queue until every read before it has finished.
-struct OrderedReads<'a, T, F> {
-    walk: Option<BoxStream<'static, Result<WalkedKey, ReadError>>>,
+pub struct OrderedReads<'a, W, T, F> {
+    walk: Option<BoxStream<'a, Result<W, ReadError>>>,
     read: F,
     in_flight: VecDeque<OrderedRead<'a, T>>,
 }
 
-impl<'a, T, F> OrderedReads<'a, T, F>
+impl<'a, W, T, F> OrderedReads<'a, W, T, F>
 where
-    F: FnMut(WalkedKey) -> BoxFuture<'a, ReadOutcome<T>>,
+    F: FnMut(W) -> BoxFuture<'a, ReadOutcome<T>>,
 {
-    const fn new(walk: BoxStream<'static, Result<WalkedKey, ReadError>>, read: F) -> Self {
+    /// Starts the reads of the items of the walk.
+    pub const fn new(walk: BoxStream<'a, Result<W, ReadError>>, read: F) -> Self {
         Self {
             walk: Some(walk),
             read,
@@ -145,7 +146,7 @@ where
         }
     }
 
-    /// Takes keys from the walk and starts their reads, until the reads in flight reach the bound
+    /// Takes items from the walk and starts their reads, until the reads in flight reach the bound
     /// or the walk has no key ready.
     fn start_reads(&mut self, cx: &mut Context<'_>) {
         while self.in_flight.len() < METADATA_READS_IN_FLIGHT {
@@ -166,9 +167,9 @@ where
     }
 }
 
-impl<'a, T, F> Stream for OrderedReads<'a, T, F>
+impl<'a, W, T, F> Stream for OrderedReads<'a, W, T, F>
 where
-    F: FnMut(WalkedKey) -> BoxFuture<'a, ReadOutcome<T>> + Unpin,
+    F: FnMut(W) -> BoxFuture<'a, ReadOutcome<T>> + Unpin,
 {
     type Item = Result<T, ReadError>;
 

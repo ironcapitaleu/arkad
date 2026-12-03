@@ -430,7 +430,7 @@ mod tests {
         let store = store_of(&server);
         let prefix = notes_prefix().starting_after(key("notes/a.parquet"));
 
-        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%29%2CnextPageToken&startOffset=notes%2Fa.parquet HTTP/1.1";
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%2Cupdated%29%2CnextPageToken&startOffset=notes%2Fa.parquet HTTP/1.1";
 
         let _items = collect(store.list_keys(prefix)).await;
         let result = server.requests()[0].request_line().to_owned();
@@ -444,7 +444,7 @@ mod tests {
         let store = store_of(&server);
         let prefix = KeyPrefix::root();
 
-        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=&fields=items%28name%2Csize%29%2CnextPageToken HTTP/1.1";
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=&fields=items%28name%2Csize%2Cupdated%29%2CnextPageToken HTTP/1.1";
 
         let _items = collect(store.list_keys(prefix)).await;
         let result = server.requests()[0].request_line().to_owned();
@@ -454,8 +454,9 @@ mod tests {
 
     #[tokio::test]
     async fn should_list_the_keys_of_every_page_in_the_order_of_gcs() {
-        let first = r#"{"items":[{"name":"notes/a-b.parquet","size":"1"},{"name":"notes/a/x.parquet","size":"1"}],"nextPageToken":"page-2"}"#;
-        let second = r#"{"items":[{"name":"notes/b.parquet","size":"1"}]}"#;
+        let first = r#"{"items":[{"name":"notes/a-b.parquet","size":"1","updated":"2026-12-03T10:00:00Z"},{"name":"notes/a/x.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}],"nextPageToken":"page-2"}"#;
+        let second =
+            r#"{"items":[{"name":"notes/b.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, first), answer(200, second)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
@@ -478,7 +479,7 @@ mod tests {
         let store = store_of(&server);
         let prefix = notes_prefix().starting_after(key("notes/a.parquet"));
 
-        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%29%2CnextPageToken&startOffset=notes%2Fa.parquet&pageToken=page-2 HTTP/1.1";
+        let expected_result = "GET /storage/v1/b/fake-bucket/o?prefix=notes%2F&fields=items%28name%2Csize%2Cupdated%29%2CnextPageToken&startOffset=notes%2Fa.parquet&pageToken=page-2 HTTP/1.1";
 
         let _items = collect(store.list_keys(prefix)).await;
         let result = server.requests()[1].request_line().to_owned();
@@ -488,7 +489,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_skip_the_key_equal_to_the_cursor_when_listing() {
-        let body = r#"{"items":[{"name":"notes/a.parquet","size":"1"},{"name":"notes/b.parquet","size":"1"}]}"#;
+        let body = r#"{"items":[{"name":"notes/a.parquet","size":"1","updated":"2026-12-03T10:00:00Z"},{"name":"notes/b.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, body)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix().starting_after(key("notes/a.parquet"));
@@ -502,7 +503,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_list_the_size_for_each_object_under_a_prefix() {
-        let body = r#"{"items":[{"name":"notes/a.parquet","size":"4"},{"name":"notes/b.parquet","size":"2"}]}"#;
+        let body = r#"{"items":[{"name":"notes/a.parquet","size":"4","updated":"2026-12-03T10:00:00Z"},{"name":"notes/b.parquet","size":"2","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, body)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
@@ -525,8 +526,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_yield_an_error_and_continue_when_a_listed_name_is_not_canonical() {
-        let body =
-            r#"{"items":[{"name":"notes/a//b","size":"0"},{"name":"notes/b.parquet","size":"1"}]}"#;
+        let body = r#"{"items":[{"name":"notes/a//b","size":"0","updated":"2026-12-03T10:00:00Z"},{"name":"notes/b.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, body)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
@@ -545,7 +545,8 @@ mod tests {
 
     #[tokio::test]
     async fn should_yield_the_key_error_when_a_listed_name_forms_no_key() {
-        let body = r#"{"items":[{"name":"notes/a:b","size":"0"}]}"#;
+        let body =
+            r#"{"items":[{"name":"notes/a:b","size":"0","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, body)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
@@ -561,8 +562,9 @@ mod tests {
 
     #[tokio::test]
     async fn should_skip_the_cursor_and_read_the_next_page_when_a_page_holds_only_the_cursor() {
-        let first = r#"{"items":[{"name":"notes/a.parquet","size":"1"}],"nextPageToken":"page-2"}"#;
-        let second = r#"{"items":[{"name":"notes/b.parquet","size":"1"}]}"#;
+        let first = r#"{"items":[{"name":"notes/a.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}],"nextPageToken":"page-2"}"#;
+        let second =
+            r#"{"items":[{"name":"notes/b.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}]}"#;
         let server = FakeGcsServer::start(vec![answer(200, first), answer(200, second)]).await;
         let store = store_of(&server);
         let prefix = notes_prefix().starting_after(key("notes/a.parquet"));
@@ -576,7 +578,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_yield_one_error_and_end_when_gcs_answers_503_to_a_page() {
-        let first = r#"{"items":[{"name":"notes/a.parquet","size":"1"}],"nextPageToken":"page-2"}"#;
+        let first = r#"{"items":[{"name":"notes/a.parquet","size":"1","updated":"2026-12-03T10:00:00Z"}],"nextPageToken":"page-2"}"#;
         let server = FakeGcsServer::start(vec![answer(200, first), answer(503, "busy")]).await;
         let store = store_of(&server);
         let prefix = notes_prefix();
