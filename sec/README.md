@@ -72,7 +72,7 @@ ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
 cargo run --features tracing-logging --bin taxonomy_elements
 ```
 
-Each extract binary builds a document store at startup. `ARKAD_STORAGE_ROOT` sets its root directory. If the variable is unset or empty, the root is `data`, relative to the working directory. The binary creates the root and its missing parents at startup. If it cannot, it stops at startup with an `io::Error`.
+Each extract binary builds a document store at startup. `ARKAD_STORAGE_ROOT` names its location: a path, or `gs://<bucket>/<prefix>` with an optional prefix for `backfill` and `daily_filings`. If the variable is unset or empty, the root is `data`, relative to the working directory. For a path, the binary creates the root and its missing parents at startup. If it cannot, it stops at startup with an error.
 
 `taxonomy_elements` builds no document store and no `SecClient`. `ARKAD_DATASET_ROOT` sets the root directory of its datasets. If the variable is unset or empty, the root is `datasets`, relative to the working directory. The binary creates the root at startup.
 
