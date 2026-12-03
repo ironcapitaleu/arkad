@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02). Amendment 2: Proposed, the owner confirms it |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02). Amendment 2: Accepted by the owner on 2026-12-03 ([STA-671 comment `37b45514`](https://linear.app/state-machine/issue/STA-671#comment-37b45514), accessed 2026-12-03) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
@@ -69,7 +69,7 @@ write-once store fails there.
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed, the owner confirms it |
+| Status | Accepted by the owner on 2026-12-03 ([STA-671 comment `37b45514`](https://linear.app/state-machine/issue/STA-671#comment-37b45514), accessed 2026-12-03) |
 | Date | 2026-12-03 |
 | Ticket | [STA-671](https://linear.app/state-machine/issue/STA-671), accessed 2026-12-03 |
 
