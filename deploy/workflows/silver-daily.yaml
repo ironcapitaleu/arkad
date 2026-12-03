@@ -19,7 +19,7 @@ main:
         assign:
           - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
           - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
-          - env:
+          - job_env:
               - name: ARKAD_JOB_KIND
                 value: transform-daily
           - transform_plan_env: []
@@ -46,21 +46,30 @@ main:
             steps:
               - add_units:
                   assign:
-                    - transform_plan_env: '${[{"name": "ARKAD_UNITS", "value": input.units}]}'
+                    - units_entry:
+                        name: ARKAD_UNITS
+                        value: ${input.units}
+                    - transform_plan_env: ${[units_entry]}
     - read_from:
         switch:
           - condition: ${map.get(input, "from") != null}
             steps:
               - add_from:
                   assign:
-                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_FROM", "value": map.get(input, "from")}])}'
+                    - from_entry:
+                        name: ARKAD_FROM
+                        value: ${map.get(input, "from")}
+                    - transform_plan_env: ${list.concat(transform_plan_env, [from_entry])}
     - read_to:
         switch:
           - condition: ${map.get(input, "to") != null}
             steps:
               - add_to:
                   assign:
-                    - transform_plan_env: '${list.concat(transform_plan_env, [{"name": "ARKAD_TO", "value": map.get(input, "to")}])}'
+                    - to_entry:
+                        name: ARKAD_TO
+                        value: ${map.get(input, "to")}
+                    - transform_plan_env: ${list.concat(transform_plan_env, [to_entry])}
     - read_series_mode:
         call: series_mode_env
         args:
@@ -77,7 +86,7 @@ main:
               timeout: 31536000
             argument:
               kind: transform-daily
-              env: ${env}
+              env: ${job_env}
               plan_env: ${transform_plan_env}
               tasks_from: units
               terms:

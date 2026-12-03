@@ -26,7 +26,7 @@ main:
           - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
           - control_bucket: ${sys.get_env("ARKAD_CONTROL_BUCKET")}
           - kind: ${args.kind}
-          - env: ${args.env}
+          - job_env: ${args.env}
           - plan_env: ${default(map.get(args, "plan_env"), [])}
           - tasks_from: ${args.tasks_from}
           - terms: ${args.terms}
@@ -51,13 +51,20 @@ main:
           location: ${location}
           job: ${work_job}
           terms: ${terms}
+    # An expression cannot hold a map, so each variable of a step is a map of its own first.
+    - plan_step_env:
+        assign:
+          - plan_step_entry:
+              name: ARKAD_JOB_STEP
+              value: plan
+          - plan_step_env: ${list.concat(list.concat([plan_step_entry], job_env), plan_env)}
     - plan_step:
         call: run_job
         args:
           project: ${project}
           location: ${location}
           job: ${plan_job}
-          env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "plan"}], env), plan_env)}'
+          container_env: ${plan_step_env}
           task_count: 1
           timeout_seconds: ${plan_step_timeout_seconds}
     - read_lease:
@@ -102,13 +109,22 @@ main:
                   object: ${plans_prefix + lease.plan_id + ".json"}
                   tasks_from: ${tasks_from}
                 result: tasks
+            - worker_step_env:
+                assign:
+                  - worker_step_entry:
+                      name: ARKAD_JOB_STEP
+                      value: work
+                  - plan_entry:
+                      name: ARKAD_PLAN
+                      value: ${lease.plan_id}
+                  - worker_step_env: ${list.concat(list.concat([worker_step_entry], job_env), [plan_entry])}
             - run_worker_job:
                 call: run_job
                 args:
                   project: ${project}
                   location: ${location}
                   job: ${work_job}
-                  env: '${list.concat(list.concat([{"name": "ARKAD_JOB_STEP", "value": "work"}], env), [{"name": "ARKAD_PLAN", "value": lease.plan_id}])}'
+                  container_env: ${worker_step_env}
                   task_count: ${tasks}
                   timeout_seconds: ${terms.task_timeout_seconds}
         except:
@@ -196,7 +212,7 @@ check_job_terms:
 # not succeed. The wait has the longest timeout of the connector, one year, because a worker step
 # can run for longer than a day. The task timeout of the execution ends each task before that.
 run_job:
-  params: [project, location, job, env, task_count, timeout_seconds]
+  params: [project, location, job, container_env, task_count, timeout_seconds]
   steps:
     - run:
         call: googleapis.run.v1.namespaces.jobs.run
@@ -206,7 +222,7 @@ run_job:
           body:
             overrides:
               containerOverrides:
-                - env: ${env}
+                - env: ${container_env}
               taskCount: ${task_count}
               timeoutSeconds: ${timeout_seconds}
           connector_params:
