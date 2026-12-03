@@ -250,19 +250,23 @@ delete, so the tests do not check a delete of a lease of another generation.
 ### Run on GCS From a Laptop
 
 A run from a laptop uses the binaries of "Run on a Local Disk", with `gs://` locations. Outside
-Cloud Run, a binary takes its access token from the `gcloud` login, so the login needs object
-access to the three buckets. Leave `ARKAD_GCS_STORAGE_URL` unset. Set the bucket names:
+Cloud Run, a binary takes its access token from the `gcloud` login. The login needs read access
+to the raw bucket, and read and write access to the datasets bucket and the control bucket. Leave
+`ARKAD_GCS_STORAGE_URL` unset. Set the bucket names:
 
 ```bash
 export RAW_BUCKET=<raw bucket> DATASET_BUCKET=<datasets bucket> CONTROL_BUCKET=<control bucket>
 ```
 
 The raw store must hold a Notes file below `sec/notes/`. A raw store on a local disk has the same
-layout as the bucket, so copy its folder `sec`:
+layout as the bucket. Copy the Notes file of one quarter, such as `2026q4`, and its metadata:
 
 ```bash
-gcloud storage cp -r data/sec "gs://$RAW_BUCKET/"
+gcloud storage cp "data/sec/notes/${QUARTER}_notes.zip" "data/sec/notes/${QUARTER}_notes.zip.meta.json" "gs://$RAW_BUCKET/sec/notes/"
 ```
+
+The run takes the lease of each job kind, as `silver-daily` does. Pause the schedule as in "Run by
+Hand" before the first plan step, and resume it after the last lease delete.
 
 Set the locations:
 
@@ -307,9 +311,9 @@ run. A second run logs the events of a second run.
 
 The jobs read the raw store through the mount `/mnt/raw`, so the Notes file must be in the raw
 bucket below `sec/notes/`, as above. If the datasets already hold the unit of the Notes file, the
-plan step plans the unit, and its task skips it. A run of `leased-job` takes the memory of a path
-workflow, so start it only while no `silver-daily` and no `silver-backfill` runs, and pause the
-schedule as in "Run by Hand". Start `leased-job` for `transform-notes`, with the argument that
+plan step plans the unit, and its task skips it. A run of `leased-job` uses as much Cloud Run
+memory as a path workflow. Start it only while no `silver-daily` and no `silver-backfill` runs.
+Pause the schedule as in "Run by Hand". Start `leased-job` for `transform-notes`, with the argument that
 `silver-backfill` passes:
 
 ```bash
@@ -322,8 +326,8 @@ Then start it for `series`:
 gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
 ```
 
-The result of each run names `plan_id` and `tasks`. The lease exists only while the worker step
-runs, so list it in that time:
+If the run has a worker step, its result names `plan_id` and `tasks`. The lease exists from the
+plan step until the end of the worker step, so list it in that time:
 
 ```bash
 gcloud storage ls "gs://$CONTROL_BUCKET/leases/"
@@ -339,9 +343,9 @@ gcloud storage ls -r "gs://$CONTROL_BUCKET/plans/"
 gcloud storage ls -r "gs://$DATASET_BUCKET/"
 ```
 
-The logs of the tasks hold the events `unit_written` and `series_task_finished` with the row
-counts:
+The logs of the tasks hold one event per unit or task, with the row counts, and every event of
+level `warn` or `error`:
 
 ```bash
-gcloud logging read 'resource.type="cloud_run_job" AND (jsonPayload.event="unit_written" OR jsonPayload.event="series_task_finished")' --freshness=1h --format=json
+gcloud logging read 'resource.type="cloud_run_job" AND (jsonPayload.event=("unit_written" OR "unit_skipped" OR "unit_failed" OR "series_task_finished" OR "series_task_failed") OR jsonPayload.level=("warn" OR "error"))' --freshness=1h --format=json
 ```
