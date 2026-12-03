@@ -120,14 +120,18 @@ impl Iterator for TableReader {
 
 impl TableReader {
     /// Returns the record as a row if its field count matches the header. Joins the extra fields
-    /// of a `txt.tsv` row into its last column. Any other count is an error that ends the read.
+    /// of a `txt.tsv` row into its last column if `footlen` still holds a count after the join.
+    /// Any other count is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
         if record.len() == expected {
             return Ok(TableRow(record));
         }
         if record.len() > expected && self.table == NotesTable::Txt {
-            return Ok(TableRow(joined_into_last_column(&record, expected)));
+            let row = joined_into_last_column(&record, expected);
+            if self.holds_count_in_footlen(&row) {
+                return Ok(TableRow(row));
+            }
         }
         self.done = true;
         Err(TableReadError::UnexpectedFieldCount {
@@ -136,6 +140,18 @@ impl TableReader {
             expected: field_count(expected),
             actual: field_count(record.len()),
         })
+    }
+}
+
+impl TableReader {
+    /// Returns `true` if the `footlen` field of the row is empty or all digits. A tab in the free
+    /// text of `footnote` moves text into `footlen`, so the extra fields are not all in `value`.
+    fn holds_count_in_footlen(&self, row: &StringRecord) -> bool {
+        self.columns
+            .iter()
+            .position(|column| column == "footlen")
+            .and_then(|index| row.get(index))
+            .is_some_and(|footlen| footlen.bytes().all(|byte| byte.is_ascii_digit()))
     }
 }
 
@@ -502,7 +518,7 @@ mod tests {
 
     #[test]
     fn should_join_the_extra_fields_into_value_when_a_txt_value_holds_unquoted_tabs() {
-        // A row of `2015q3`, line 51,013: the SEC wrote `value` with raw tabs and no quotes.
+        // Models the row of `2015q3`, line 51,013: a `value` with raw tabs and no quotes.
         let archive = open(&sample_with_txt(
             "0001104659-15-053836\tAmendmentDescription\tdei/2014\t20141231\t4\t0\ten-US\t32767\t0.01\t0.0\t0x00000000\t0\t\t0\t30\t30\t\t0\tDuration_1\tFirst part.\tSecond part.\tThird\n",
         ));
@@ -531,6 +547,26 @@ mod tests {
         let expected_result = Some(Ok(20));
 
         let result = reader.next().map(|row| row.map(|row| row.len()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_a_txt_footnote_holds_an_unquoted_tab() {
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\tNote a\tnote b\t12\tc\tvalue\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Err(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 21,
+        }));
+
+        let result = reader.next();
 
         assert_eq!(result, expected_result);
     }

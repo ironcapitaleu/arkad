@@ -69,8 +69,14 @@ task. At 10 parallel tasks, the step then asks for 80 GiB, twice the quota of 40
 - A full Notes backfill takes 20 rounds of the slowest task, not 8.
 - The binary `transform`, the workflow `silver-backfill`, and the job `transform-notes-work` hold the
   same terms: 4 parallel tasks and 8 GiB.
-- The peak memory of a Notes task on the full history is not measured. If the peak is far below
-  8 GiB, a smaller task allows more parallel tasks. The next `silver-backfill` run measures it.
+- Cloud Run needs at least 2 CPU for a task of more than 4 GiB. The binary `transform` starts one
+  worker per CPU, so a task now runs 2 workers, not 1. The peak memory of a task can grow with the
+  second worker.
+- The peak memory of a Notes task on the full history is not measured. The peak of 714 MB was
+  measured on `2024q1` with 1 worker, and tasks of 2 GiB still ran out of memory on the full
+  history. The next `silver-backfill` run records the peak per task from the Cloud Run metric
+  `container/memory/utilizations`. If the peak is far below 8 GiB, a smaller task allows more
+  parallel tasks.
 
 ## Options Considered
 
