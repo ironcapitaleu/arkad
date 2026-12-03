@@ -63,7 +63,8 @@ with its values, and no change to the code
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
   environment name, the project ID, the region, the state bucket, the provider of Workload
-  Identity Federation, the account emails, and the schedule. Its secrets hold every secret. CD
+  Identity Federation, and the emails of `planner` and `deployer`. Once the jobs exist, a variable
+  holds the schedule too. Its secrets hold every secret. CD
   passes the state bucket to `tofu init` with `-backend-config`, and each other value as a
   `TF_VAR_*`.
 - **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
@@ -318,6 +319,6 @@ environment runs at a time. Every merge still leaves `<binary>:<sha>` in develop
 
 - **Order of the daily run.** `daily_filings` must finish before `silver-daily` starts. Either one
   trigger starts a short workflow that runs both, or two triggers run with a margin.
-- **The roles of `deployer`.** The owner ran the first apply with an owner login. The first apply
-  of CD as `deployer` checks the list above. A missing role fails the apply and names the
+- **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
+  list above. A missing role fails the apply and names the
   permission.

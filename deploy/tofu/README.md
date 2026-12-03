@@ -17,7 +17,7 @@ and the state.
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
-| `outputs.tf` | The values that the GitHub environment needs |
+| `outputs.tf` | The values of the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
@@ -124,8 +124,8 @@ Run the commands in `deploy/tofu/`.
    tofu apply tfplan
    ```
 
-5. Read the values for the GitHub environment: the provider of Workload Identity Federation, the
-   account emails, and the bucket names.
+5. Read the values for the GitHub environment: the provider of Workload Identity Federation and
+   the emails of `planner` and `deployer`. "GitHub Environments" lists them.
 
    ```bash
    tofu output
@@ -134,7 +134,7 @@ Run the commands in `deploy/tofu/`.
 ## GitHub Environments
 
 The GitHub environments `development` and `production` hold the values of each environment as
-environment variables. None of them is secret, and neither environment holds a secret. GitHub
+environment variables. No variable and no environment holds a secret. GitHub
 rejects a variable name that starts with `GITHUB_`, so the names below use `REPOSITORY_*`.
 
 | Variable | Source |
