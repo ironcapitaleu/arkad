@@ -70,7 +70,8 @@ run "should_read_parquet_with_lists_and_big_decimals_for_every_external_table" {
   }
 }
 
-# The writer checks in one schema snapshot per dataset. A new column there must reach `bigquery/`.
+# The writer checks in one schema snapshot per schema version of a dataset. A new column in the
+# newest snapshot must reach `bigquery/`. The test compares the top-level column names, not the types.
 run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
   command = plan
 
@@ -83,7 +84,7 @@ run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
       findings           = "finding_row"
       taxonomy_elements  = "taxonomy_element_row"
       unit_manifests     = "unit_manifest_row"
-      } : jsonencode([for field in jsondecode(file("${path.module}/bigquery/${dataset}.json")) : field.name]) == jsonencode(flatten(regexall("(?m)^([a-z0-9_]+):", file("${path.module}/../../sec/src/lib/datasets/implementations/${row}/schema_v1.txt"))))
+      } : jsonencode([for field in jsondecode(file("${path.module}/bigquery/${dataset}.json")) : field.name]) == jsonencode(flatten(regexall("(?m)^([a-z0-9_]+):", file("${path.module}/../../sec/src/lib/datasets/implementations/${row}/schema_v${max([for snapshot in fileset("${path.module}/../../sec/src/lib/datasets/implementations/${row}", "schema_v*.txt") : tonumber(regex("[0-9]+", snapshot))]...)}.txt"))))
     ])
     error_message = "A file of `bigquery/` names other columns than the schema snapshot of its dataset."
   }
@@ -105,7 +106,7 @@ run "should_create_a_view_for_every_silver_dataset" {
 
   assert {
     condition     = jsonencode(sort(concat(keys(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests.table_id]))) == jsonencode(["as_is_facts", "candidates", "filings", "findings", "standardized_facts", "taxonomy_elements", "unit_manifests"])
-    error_message = "Got '${jsonencode(keys(google_bigquery_table.silver_current_units))}'."
+    error_message = "Got '${jsonencode(concat(keys(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests.table_id]))}'."
   }
 }
 
@@ -145,11 +146,11 @@ run "should_use_standard_sql_for_every_view" {
   }
 }
 
-run "should_grant_the_bigquery_admin_role_for_deployer" {
+run "should_grant_the_bigquery_data_owner_role_for_deployer" {
   command = plan
 
   assert {
-    condition     = contains(keys(google_project_iam_member.deployer), "roles/bigquery.admin")
+    condition     = contains(keys(google_project_iam_member.deployer), "roles/bigquery.dataOwner")
     error_message = "Got '${jsonencode(keys(google_project_iam_member.deployer))}'."
   }
 }

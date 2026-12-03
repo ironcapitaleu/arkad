@@ -80,7 +80,7 @@ locals {
   # The query of the view `unit_manifests`.
   current_unit_manifests_query = templatefile("${path.module}/bigquery/unit_manifests.sql.tftpl", { silver = local.silver })
 
-  # The tables that each view of a data dataset reads, with the columns it selects. `findings`
+  # The tables that each view other than `unit_manifests` reads, with the columns it selects. `findings`
   # joins its two tables, so its series rows get a null `source`.
   silver_view_tables = {
     as_is_facts        = [{ id = "as_is_facts_all_units", columns = "*" }]
@@ -94,7 +94,7 @@ locals {
     taxonomy_elements = [{ id = "taxonomy_elements_all_units", columns = "*" }]
   }
 
-  # The views of the data datasets, by view ID: the rows of the files of the current units.
+  # The views other than `unit_manifests`, by view ID: the rows of the files of the current units.
   silver_views = {
     for name, tables in local.silver_view_tables : name => {
       description = "The rows of `${name}` in the files of its current units, as the view `unit_manifests` lists them"

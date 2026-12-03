@@ -200,6 +200,8 @@ Compared on 2026-12-02.
 - A query of an agent session needs `bigquery.jobs.create` and `bigquery.tables.getData`, and the
   roles of Amendment 1 hold neither: the predefined roles of BigQuery
   ([BigQuery IAM roles and permissions](https://cloud.google.com/bigquery/docs/access-control), accessed 2026-12-03).
+- The free tier of 1 TB of query bytes a month:
+  ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-03).
 - The acceptance of Amendment 2 by the owner:
   [STA-687 comment `3f2e12a7`](https://linear.app/state-machine/issue/STA-687#comment-3f2e12a7),
   accessed 2026-12-03.

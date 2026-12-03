@@ -4,7 +4,7 @@ resource "google_bigquery_dataset" "silver" {
   description                = "The silver datasets of gs://${local.data_buckets["datasets"]}: one external table over every unit, and one view over the current units, per dataset"
   delete_contents_on_destroy = false
 
-  # `deployer` creates the dataset with `roles/bigquery.admin`, which the same apply grants.
+  # `deployer` creates the dataset with `roles/bigquery.dataOwner`, which the same apply grants.
   depends_on = [google_project_iam_member.deployer]
 }
 

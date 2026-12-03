@@ -1,11 +1,12 @@
--- The rows of `unit_manifests` of the current units, as the Rust reader `unit_reader` picks them.
+-- The rows of `unit_manifests` of the current units, by the rules of the Rust reader `unit_reader`.
 WITH
   manifests AS (
     SELECT * EXCEPT (execution)
     FROM `${silver}.unit_manifests_all_units`
   ),
-  -- Per unit key, the unit with the latest `written_at`. `execution_id` orders two units of one
-  -- `written_at`, so the view always returns the same unit.
+  -- Per unit key, the unit with the latest `written_at`. On a tie of `written_at`, the largest
+  -- `execution_id` wins, so the view always returns the same unit. `unit_reader` keeps the first
+  -- unit it lists, so on a tie it can return another unit.
   latest_units AS (
     SELECT *
     FROM manifests
@@ -16,7 +17,7 @@ WITH
     ) = 1
   ),
   -- Per `unit_key` of a series run, the unit with the latest `written_at`, so a retry of a task
-  -- replaces its first attempt.
+  -- replaces its first attempt. A tie works as above.
   series_units AS (
     SELECT *
     FROM manifests

@@ -153,7 +153,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
@@ -268,8 +268,8 @@ Scheduler job.
 unit of one silver dataset from the dataset bucket: the replaced units and the files of failed
 attempts too. Its folder keys, such as `source` and `unit_key`, are columns. Its schema comes from
 `deploy/tofu/bigquery/<dataset>.json`, which copies the schema snapshot of the dataset, because an
-empty bucket holds no file to detect a schema from. A test checks that each file names the columns
-of the snapshot.
+empty bucket holds no file to detect a schema from. A test checks that each file names the
+top-level columns of the newest snapshot. It does not check the types.
 
 Each view reads only the current units, as
 [`silver_layer.md`](../../sec/design/pipeline/silver_layer.md), "Replays" and "Series Deltas",
@@ -280,6 +280,9 @@ define them:
   that counts and of each later `series_delta` run that counts.
 - Each other view returns the rows whose file `_FILE_NAME` is in `files` of the view
   `unit_manifests`.
+- A query of a table fails while its files prefix holds no file. So in a new environment each view
+  fails until the first write of its dataset. The view `findings` fails until both
+  `findings/source=…` and `findings/unit_key=…` hold a file.
 - A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
   does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
 
