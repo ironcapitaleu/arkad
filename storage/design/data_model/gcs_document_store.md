@@ -55,8 +55,8 @@ The metadata goes first for two reasons:
   without metadata, which no listing finds.
 
 Step 2 downloads the whole stored document and checks its SHA-256 digest, the digest the metadata
-names. A check of the `md5Hash` of the object would need a second hash of the new bytes, and a
-composite object carries no `md5Hash`. A write whose stored metadata differs sends no download of
+names. A check of the `md5Hash` of the object needs a second hash of the new bytes. A composite
+object carries no `md5Hash`. A write whose stored metadata differs sends no download of
 the document.
 
 Two runs that write one key at once both succeed, and the last upload of each object wins. If the
@@ -72,7 +72,8 @@ returns `None`. A document without its metadata object fails.
 GCS answers 404 for a missing bucket as for a missing object. So a read that finds no document
 asks GCS whether the bucket exists, unless an earlier read of the repository found the bucket. A
 missing bucket fails with `BackendError::UnreachableStorage`, as a missing root does in the
-filesystem backend. A run pays for one extra request at most.
+filesystem backend. A repository sends the check until a read finds the bucket. Reads that run in
+parallel before then can each send one.
 
 The check lists at most one object of the bucket. So it needs `storage.objects.list`, which the
 object roles `objectViewer`, `objectUser`, and `objectAdmin` hold. It needs no bucket permission. A
