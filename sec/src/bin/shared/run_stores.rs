@@ -812,9 +812,9 @@ mod tests {
 
         let expected_result = (true, false);
 
-        let error = RunStores::new(&variables);
+        let outcome = RunStores::new(&variables);
         let result = (
-            matches!(error, Err(RunStoresError::InvalidSetting(_))),
+            matches!(outcome, Err(RunStoresError::InvalidSetting(_))),
             temporary.path().join("datasets").exists(),
         );
 
