@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `3a4b426f`](https://linear.app/state-machine/issue/STA-674#comment-3a4b426f), accessed 2026-12-03) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |
@@ -15,18 +15,24 @@ a job against the quota "Total memory allocation, in bytes, per project per regi
 (`MemAllocPerProjectRegion`).
 
 The quota of `arkad-dev-516509` in `europe-west6` is 40 GiB. An apply of the job `series-work`
-asked for 64 GiB and failed. A request to raise the quota to 80 GiB was denied on the same day.
+asked for 64 GiB and failed. Google denied a request to raise the quota to 80 GiB on the same day.
 
 The parallel tasks are a lease term. The binary `series`, the workflows `silver-daily` and
 `silver-backfill`, and the job `series-work` must hold the same number, or `leased-job` fails the
 run. Other jobs run while a series run runs: the extract job of the same day, such as `backfill`
 with 8 GiB or `daily-filings` with 1 GiB. The quota covers them too.
 
+The two path workflows can also overlap, because each job kind has its own lease. While
+`silver-daily` runs `series-work` (32 GiB with 8 tasks), a manual `silver-backfill` can run
+`transform-notes-work` (10 tasks of 2 GiB, 20 GiB). Together they take 52 GiB.
+
 ## Decision
 
 1. **A series run has 8 parallel tasks.** The 8 tasks take 32 GiB. That leaves 8 GiB for an
    extract job that runs at the same time.
-2. **The memory of a task stays at 4 GiB**, as [ADR 0081](0081-memory-of-a-series-task.md)
+2. **A person starts `silver-backfill` only while no `silver-daily` runs.** No quota of 40 GiB
+   holds the worker steps of both path workflows at once.
+3. **The memory of a task stays at 4 GiB**, as [ADR 0081](0081-memory-of-a-series-task.md)
    decides.
 
 ## Options Considered
@@ -50,11 +56,14 @@ with 8 GiB or `daily-filings` with 1 GiB. The quota covers them too.
   the parallel tasks, so the lease still covers the run.
 - The binary, the two workflows, and the job change in one PR. The unit tests of the binary check
   that the workflows pass the same terms.
-- Production has its own quota. The same 8 tasks fit its default quota.
 
 ## Open Questions
 
-- A raised quota reopens this decision. A request of a project with more billing history can pass.
+- If Google grants a quota of at least 72 GiB, option A becomes open again.
+- The quota of production. Check `MemAllocPerProjectRegion` of the production project before its
+  first apply.
+- How Cloud Run treats an execution whose tasks pass the quota at run time: it can queue a task or
+  fail it.
 - The time of a series run on real data. The first base run on GCS measures it.
 
 ## Sources
@@ -65,4 +74,5 @@ with 8 GiB or `daily-filings` with 1 GiB. The quota covers them too.
   2026-12-03: `preferredValue: '85899345920'`, `grantedValue: '42949672960'`, `stateDetail: Quota
   request denied`.
 - The choice of the owner in the session of 2026-12-03: "Lower to 8 tasks".
+- The review of ironcapitaleu/arkad#818 on 2026-12-03: the overlap of the two path workflows.
 - [ADR 0081](0081-memory-of-a-series-task.md), accepted.
