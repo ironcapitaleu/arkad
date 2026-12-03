@@ -476,8 +476,14 @@ mod tests {
     #[test]
     fn should_hold_the_concept_and_both_periods_for_an_overlap() {
         let finding = Finding::Overlap {
-            first: revenue_key(date(2025, 9, 27), 4),
-            second: revenue_key(date(2026, 3, 28), 4),
+            first: SeriesKey {
+                dimensions: segment(),
+                ..revenue_key(date(2025, 9, 27), 4)
+            },
+            second: SeriesKey {
+                dimensions: segment(),
+                ..revenue_key(date(2026, 3, 28), 4)
+            },
         };
 
         let expected_result = Some(FindingRow {
@@ -495,6 +501,8 @@ mod tests {
                 },
             ],
             unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Overlap, new_series_step())
         });
 
@@ -508,6 +516,7 @@ mod tests {
         let finding = Finding::Restatement {
             key: SeriesKey {
                 period_start: Some(date(2026, 6, 1)),
+                dimensions: segment(),
                 ..revenue_key(date(2026, 6, 27), 0)
             },
         };
@@ -520,6 +529,8 @@ mod tests {
                 period_start: Some(date(2026, 6, 1)),
             }],
             unit: Some(usd()),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
             ..finding_row(FindingKind::Restatement, new_series_step())
         });
 
