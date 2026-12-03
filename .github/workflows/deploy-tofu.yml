@@ -22,7 +22,6 @@ env:
   TOFU_VERSION: 1.10.7
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  STATE_BUCKET: ${{ vars.STATE_BUCKET }}
 
 jobs:
   plan:
@@ -35,7 +34,9 @@ jobs:
     defaults:
       run:
         working-directory: deploy/tofu
+    # `vars` holds the values of the GitHub environment only inside a job of that environment.
     env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
       TF_VAR_environment: ${{ vars.ENVIRONMENT }}
       TF_VAR_project_id: ${{ vars.PROJECT_ID }}
       TF_VAR_region: ${{ vars.REGION }}
@@ -105,9 +106,9 @@ jobs:
           | select(.type == "google_storage_bucket" or .type == "google_artifact_registry_repository")
           | select(.change.actions | index("delete")) | .address' plan.json)"
         if [ -n "${deletes}" ]; then
-          for address in ${deletes}; do
+          while IFS= read -r address; do
             echo "::error::The plan deletes ${address}, which holds data"
-          done
+          done <<< "${deletes}"
           exit 1
         fi
 
@@ -130,6 +131,8 @@ jobs:
     defaults:
       run:
         working-directory: deploy/tofu
+    env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
 
     steps:
     - uses: actions/checkout@v7

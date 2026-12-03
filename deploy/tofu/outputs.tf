@@ -34,6 +34,6 @@ output "image_repository" {
 }
 
 output "images" {
-  description = "The image of each binary, by image name, as the last apply stored it. The plan of a pull request passes it as `images`."
+  description = "The image of each binary, by image name, as the last apply stored it."
   value       = var.images
 }
