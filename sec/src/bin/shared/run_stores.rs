@@ -220,9 +220,9 @@ impl RawStore {
     /// Builds the raw store that `value` of `ARKAD_STORAGE_ROOT` names, or
     /// [`DEFAULT_STORAGE_ROOT`] if it is unset or empty.
     ///
-    /// A path builds a filesystem store and creates its root. `gs://bucket/prefix` builds a GCS
-    /// store, whose client takes the token and the storage URL of `variables`. The prefix is
-    /// optional. Building sends no request.
+    /// A path builds a filesystem store. `gs://bucket/prefix` builds a GCS store, whose client
+    /// takes the token and the storage URL of `variables`. The prefix is optional. Building
+    /// touches no disk and sends no request.
     ///
     /// # Errors
     ///
@@ -230,7 +230,6 @@ impl RawStore {
     /// - [`RunStoresError::InvalidStoreLocation`] if the value names no valid location.
     /// - [`RunStoresError::InvalidSetting`] if the value is no Unicode text, or the value names
     ///   `gs://` and `ARKAD_GCS_STORAGE_URL` holds no valid URL.
-    /// - [`RunStoresError::FailedRootCreation`] if the root directory cannot be created.
     /// - [`RunStoresError::FailedClientCreation`] with the error of [`RunToken::new`] or
     ///   [`GcsClient::new`].
     pub fn new(
@@ -238,14 +237,27 @@ impl RawStore {
         variables: &StoreVariables,
     ) -> Result<Self, RunStoresError> {
         match location_of(STORAGE_ROOT_ENV_VAR, value, DEFAULT_STORAGE_ROOT)? {
-            StoreLocation::Filesystem(root) => {
-                create_root_directory(&root)?;
-                Ok(Self::Filesystem(root))
-            }
+            StoreLocation::Filesystem(root) => Ok(Self::Filesystem(root)),
             StoreLocation::Gcs { bucket, prefix } => Ok(Self::Gcs {
                 client: GcsClients::new(variables).client(&bucket)?,
                 prefix,
             }),
+        }
+    }
+
+    /// Creates the root directory of a filesystem store, with every missing parent. A GCS store
+    /// needs none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RunStoresError::FailedRootCreation`] if the directory cannot be created.
+    // Only `backfill` and `daily_filings` write the raw store. `transform` includes this file too,
+    // so `dead_code` would fire there.
+    #[allow(dead_code)]
+    pub fn create_root(&self) -> Result<(), RunStoresError> {
+        match self {
+            Self::Filesystem(root) => create_root_directory(root),
+            Self::Gcs { .. } => Ok(()),
         }
     }
 
@@ -879,12 +891,30 @@ mod tests {
         let temporary = temporary_directory();
         let root = temporary.path().join("raw");
         let variables = StoreVariables::default();
+        let store = RawStore::new(Some(root.clone().into()), &variables)
+            .expect("Given a path, the raw store should always build");
 
         let expected_result = true;
 
-        RawStore::new(Some(root.clone().into()), &variables)
-            .expect("Given a writable path, the raw store should always build");
+        store
+            .create_root()
+            .expect("Given a writable path, the root should always be created");
         let result = root.is_dir();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_raw_root_when_the_raw_store_is_built() {
+        let temporary = temporary_directory();
+        let root = temporary.path().join("raw");
+        let variables = StoreVariables::default();
+
+        let expected_result = false;
+
+        RawStore::new(Some(root.clone().into()), &variables)
+            .expect("Given a path, the raw store should always build");
+        let result = root.exists();
 
         assert_eq!(result, expected_result);
     }

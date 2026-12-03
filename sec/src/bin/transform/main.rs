@@ -146,7 +146,8 @@ fn run_of(variables: &Variables, now: Timestamp) -> Result<Run, SettingError> {
 
 /// Builds the stores of a run from `raw`, the value of `ARKAD_STORAGE_ROOT`, and `variables`.
 ///
-/// The run stores check their locations first, so a run that fails there creates no raw root.
+/// The raw store touches no disk, and the run stores create their roots only after they check
+/// both locations. So a run that fails on any location creates no root.
 ///
 /// # Errors
 ///
@@ -155,10 +156,10 @@ fn stores_of(
     raw: Option<OsString>,
     variables: &StoreVariables,
 ) -> Result<Stores, run_stores::RunStoresError> {
-    let run = RunStores::new(variables)?;
+    let raw = RawStore::new(raw, variables)?;
     Ok(Stores {
-        raw: RawStore::new(raw, variables)?,
-        run,
+        raw,
+        run: RunStores::new(variables)?,
     })
 }
 
@@ -519,6 +520,25 @@ mod tests {
     use super::*;
 
     const NOW: &str = "2026-11-29T03:00:00Z";
+
+    #[test]
+    fn should_create_no_dataset_root_when_the_raw_store_names_another_scheme() {
+        let temporary = TempDir::new()
+            .expect("Given a writable temporary directory, creating one should succeed");
+        let datasets = temporary.path().join("datasets");
+        let variables = StoreVariables {
+            datasets: Some(datasets.clone().into()),
+            control: Some(temporary.path().join("control").into()),
+            ..StoreVariables::default()
+        };
+
+        let expected_result = false;
+
+        let _error = stores_of(Some("s3://arkad-dev-raw".into()), &variables);
+        let result = datasets.exists();
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_create_no_raw_root_when_the_control_location_names_a_prefix() {

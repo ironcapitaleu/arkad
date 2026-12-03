@@ -97,16 +97,17 @@ fn log_request_retry(error: &FailedSecRequest, url: &Url, retry: u32) {
     );
 }
 
-/// Builds the raw store that `ARKAD_STORAGE_ROOT` names, and logs a failure.
+/// Builds the raw store that `ARKAD_STORAGE_ROOT` names, creates its root, and logs a failure.
 ///
 /// # Errors
 ///
-/// Returns the error of [`RawStore::new`].
+/// Returns the error of [`RawStore::new`] or [`RawStore::create_root`].
 pub fn startup_raw_store() -> Result<RawStore, RunStoresError> {
     RawStore::new(
         env::var_os(STORAGE_ROOT_ENV_VAR),
         &StoreVariables::from_env(),
     )
+    .and_then(|store| store.create_root().map(|()| store))
     .inspect_err(|error| {
         tracing::error!(
             event = %BatchEvent::StartupFailed,
