@@ -63,7 +63,8 @@ with its values, and no change to the code
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
   environment name, the project ID, the region, the state bucket, the provider of Workload
-  Identity Federation, and the emails of `planner` and `deployer`. Once the jobs exist, variables
+  Identity Federation, the emails of `planner` and `deployer`, and the path of the image
+  repository. Once the jobs exist, variables
   hold the schedule, the user agent of the SEC requests, the job sizes, and the source
   repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
   `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
