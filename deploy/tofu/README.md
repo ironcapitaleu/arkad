@@ -17,7 +17,7 @@ and the state.
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
 | `storage.tf` | The raw store, dataset, and control buckets |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, and `transform-runtime`, their roles, and the claims they trust |
-| `outputs.tf` | The values of the GitHub environment, and the names of the data buckets and the runtime accounts |
+| `outputs.tf` | The provider and the emails of `planner` and `deployer` for the GitHub environment, and the names of the data buckets and the runtime accounts |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
 ## Variables
