@@ -64,9 +64,9 @@ with its values, and no change to the code
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
   environment name, the project ID, the region, the state bucket, the provider of Workload
   Identity Federation, and the emails of `planner` and `deployer`. Once the jobs exist, variables
-  hold the schedule, the user agent of the SEC requests, and the job sizes too. Its secrets hold every secret. CD
-  passes the state bucket to `tofu init` with `-backend-config`, and each other value as a
-  `TF_VAR_*`.
+  hold the schedule, the user agent of the SEC requests, the job sizes, and the source
+  repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
+  `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
 - **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
   environment name. The name only enters resource names. A value that differs between
   environments is a variable with no default. A resource that exists in one environment only
