@@ -114,7 +114,7 @@ The root configuration takes these variables:
 | `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets and the project roles of `arkad-dev-agent` in "Identities" |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the dataset `silver`, and the project roles of `arkad-dev-agent` in "Identities" |
 | `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
 None of these variables has a default, and each `string` variable has a validation that rejects
@@ -153,12 +153,12 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages, `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
-| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery dataset `silver`: `roles/bigquery.dataViewer` to read its tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 Each role on a bucket, the state bucket included, is a project role with a condition that names
 the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
@@ -254,6 +254,7 @@ always belongs to the commit of the git tag.
 | Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
 | Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
 | Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
+| BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The data stays in the dataset bucket |
 
 Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
 data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
@@ -262,6 +263,29 @@ data buckets in `region`, with versioning off and `force_destroy = false`. The o
 pins by digest ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)).
 `workflows.tf` creates one workflow per file of `deploy/workflows/` in `region`, and the Cloud
 Scheduler job.
+
+`bigquery.tf` creates the BigQuery dataset `silver` in `region`. Each external table reads every
+unit of one silver dataset from the dataset bucket: the replaced units and the files of failed
+attempts too. Its folder keys, such as `source` and `unit_key`, are columns. Its schema comes from
+`deploy/tofu/bigquery/<dataset>.json`, which copies the schema snapshot of the dataset, because an
+empty bucket holds no file to detect a schema from. A test checks that each file names the
+top-level columns of the newest snapshot. It does not check the types.
+
+Each view reads only the current units, as
+[`silver_layer.md`](../../sec/design/pipeline/silver_layer.md), "Replays" and "Series Deltas",
+define them:
+
+- The view `unit_manifests` returns the rows of the current units. Per unit key, it takes the
+  latest `written_at`. For a series dataset, it takes the units of the newest `series_base` run
+  that counts and of each later `series_delta` run that counts.
+- Each other view returns the rows whose file `_FILE_NAME` is in `files` of the view
+  `unit_manifests`.
+- A query of a table fails while the prefix of its files holds no file. So in a new environment
+  each view fails until the first write of its dataset. The view `findings` fails until both
+  `findings/source=…` and `findings/unit_key=…` hold a file. No query in BigQuery has checked
+  this yet.
+- A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
+  does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 

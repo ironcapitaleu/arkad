@@ -69,7 +69,7 @@ variable "deployer_principal_set" {
 }
 
 variable "agent_members" {
-  description = "The members that get `roles/storage.objectAdmin` on the data buckets and the roles to run and read the jobs and the workflows, such as the agent account of development, or `[]`."
+  description = "The members that get `roles/storage.objectAdmin` on the data buckets, the roles to run and read the jobs and the workflows, the role to read the metrics, and the roles to query the BigQuery dataset `silver`, such as the agent account of development, or `[]`."
   type        = list(string)
 
   validation {

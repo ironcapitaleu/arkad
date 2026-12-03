@@ -57,7 +57,7 @@ run "should_grant_no_project_role_when_agent_members_is_empty" {
   }
 }
 
-run "should_grant_the_roles_to_run_and_read_the_jobs_and_the_workflows_when_agent_members_has_one_member" {
+run "should_grant_the_roles_to_run_and_read_the_jobs_and_the_workflows_and_to_query_when_agent_members_has_one_member" {
   command = plan
 
   variables {
@@ -65,7 +65,7 @@ run "should_grant_the_roles_to_run_and_read_the_jobs_and_the_workflows_when_agen
   }
 
   assert {
-    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/logging.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.jobsExecutorWithOverrides", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.invoker", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.viewer"])
+    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/bigquery.jobUser", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/logging.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.jobsExecutorWithOverrides", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/run.viewer", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.invoker", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/workflows.viewer"])
     error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_project : "${binding.member} ${binding.role}"])}'."
   }
 }
@@ -104,7 +104,7 @@ run "should_grant_each_role_once_when_agent_members_repeats_a_member" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader) == 7
+    condition     = length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader) == 8
     error_message = "Got ${length(google_project_iam_member.agent_project) + length(google_project_iam_member.agent_bucket_lister) + length(google_project_iam_member.agent_metric_reader)} bindings."
   }
 }

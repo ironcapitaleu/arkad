@@ -1,0 +1,198 @@
+[
+  {
+    "name": "entity_scheme",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "concept",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "period_end",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "period_start",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "quarters",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dimensions",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "axis",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "member",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "unit",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "value",
+    "type": "BIGNUMERIC",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "confidence",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "rule",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "release_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "release_checksum",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "inputs",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "filing_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "concept_family",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "concept_name",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "taxonomy_version",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "period_end",
+        "type": "DATE",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "quarters",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "unit",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "dimensions",
+        "type": "RECORD",
+        "mode": "REPEATED",
+        "fields": [
+          {
+            "name": "axis",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "member",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
+      },
+      {
+        "name": "copy_rank",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "scope",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filing_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filed",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "accepted",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "decimals",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "decimals_infinite",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "blocked",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_bucket",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

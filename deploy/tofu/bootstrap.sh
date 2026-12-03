@@ -9,6 +9,7 @@ set -euo pipefail
 
 readonly APIS=(
   artifactregistry.googleapis.com
+  bigquery.googleapis.com
   cloudresourcemanager.googleapis.com
   cloudscheduler.googleapis.com
   iam.googleapis.com

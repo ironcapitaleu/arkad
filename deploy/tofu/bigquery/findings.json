@@ -1,0 +1,99 @@
+[
+  {
+    "name": "kind",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_scheme",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "concepts",
+    "type": "STRING",
+    "mode": "REPEATED"
+  },
+  {
+    "name": "periods",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "period_end",
+        "type": "DATE",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "quarters",
+        "type": "INTEGER",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "period_start",
+        "type": "DATE",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  {
+    "name": "subject",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "reason",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filing_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "confirmed_by",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "confidence",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "step",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "change",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "computed_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

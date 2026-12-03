@@ -46,9 +46,10 @@ locals {
   }
 
   # The predefined project roles of each entry of `agent_members`, by `<member> <role>`. With them,
-  # an agent runs and reads the jobs and the workflows, and reads their logs.
+  # an agent runs and reads the jobs and the workflows, reads their logs, and runs queries.
   agent_project_roles = {
     for pair in setproduct(toset(var.agent_members), [
+      "roles/bigquery.jobUser",
       "roles/logging.viewer",
       "roles/run.jobsExecutorWithOverrides",
       "roles/run.viewer",
@@ -56,6 +57,54 @@ locals {
       "roles/workflows.viewer",
     ]) :
     "${pair[0]} ${pair[1]}" => { member = pair[0], role = pair[1] }
+  }
+
+  # The BigQuery dataset `silver`, as a view query names it.
+  silver = "${var.project_id}.${google_bigquery_dataset.silver.dataset_id}"
+
+  # The external tables of `bigquery.tf`, by table ID. `files` matches the files of the table below
+  # the datasets bucket. `folder_keys` names the folders `<key>=<value>` that start each path, as
+  # `sec/design/pipeline/silver_layer.md`, "Paths", lists them. `findings` has two tables, because
+  # its series files have no `source=` folder.
+  silver_tables = {
+    as_is_facts_all_units        = { dataset = "as_is_facts", files = "as_is_facts/*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
+    filings_all_units            = { dataset = "filings", files = "filings/*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
+    candidates_all_units         = { dataset = "candidates", files = "candidates/*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
+    standardized_facts_all_units = { dataset = "standardized_facts", files = "standardized_facts/*", folder_keys = "{unit_key:STRING}" }
+    findings_all_units_by_source = { dataset = "findings", files = "findings/source=*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
+    findings_all_units_of_series = { dataset = "findings", files = "findings/unit_key=*", folder_keys = "{unit_key:STRING}" }
+    taxonomy_elements_all_units  = { dataset = "taxonomy_elements", files = "taxonomy_elements/*", folder_keys = "{unit_key:STRING}" }
+    unit_manifests_all_units     = { dataset = "unit_manifests", files = "unit_manifests/*", folder_keys = "{execution:STRING}" }
+  }
+
+  # The query of the view `unit_manifests`.
+  current_unit_manifests_query = templatefile("${path.module}/bigquery/unit_manifests.sql.tftpl", { silver = local.silver })
+
+  # The tables that each view other than `unit_manifests` reads, with the columns it selects. `findings`
+  # joins its two tables, so its series rows get a null `source`.
+  silver_view_tables = {
+    as_is_facts        = [{ id = "as_is_facts_all_units", columns = "*" }]
+    filings            = [{ id = "filings_all_units", columns = "*" }]
+    candidates         = [{ id = "candidates_all_units", columns = "*" }]
+    standardized_facts = [{ id = "standardized_facts_all_units", columns = "*" }]
+    findings = [
+      { id = "findings_all_units_by_source", columns = "* EXCEPT (source, unit_key), source, unit_key" },
+      { id = "findings_all_units_of_series", columns = "* EXCEPT (unit_key), CAST(NULL AS STRING) AS source, unit_key" },
+    ]
+    taxonomy_elements = [{ id = "taxonomy_elements_all_units", columns = "*" }]
+  }
+
+  # The views other than `unit_manifests`, by view ID: the rows of the files of the current units.
+  silver_views = {
+    for name, tables in local.silver_view_tables : name => {
+      description = "The rows of `${name}` in the files of its current units, as the view `unit_manifests` lists them"
+      query = templatefile("${path.module}/bigquery/current_rows.sql.tftpl", {
+        silver = local.silver
+        bucket = local.data_buckets["datasets"]
+        name   = name
+        tables = tables
+      })
+    }
   }
 
   # The path where a job that reads or writes the raw store mounts its bucket. The jobs set
