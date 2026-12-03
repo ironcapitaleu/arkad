@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-669 comment `3d214cb7`](https://linear.app/state-machine/issue/STA-669#comment-3d214cb7) and, for the wording of Decision 3, [STA-669 comment `75fe33e5`](https://linear.app/state-machine/issue/STA-669#comment-75fe33e5), both accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-670 comment `8201b904`](https://linear.app/state-machine/issue/STA-670#comment-8201b904), accessed 2026-12-02). Amendment 2: Proposed, the owner confirms it |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-669](https://linear.app/state-machine/issue/STA-669), accessed 2026-12-02 |
@@ -64,6 +64,37 @@ write-once store fails there.
 - The consequence "the current jobs need no change" no longer holds for those two variables.
 - A prefix needs a prefix in `GcsClient`, and a matching path for the lease in `leased-job`.
 - The rule does not cover binaries other than `transform` and `series`.
+
+## Amendment 2: The Raw Store Takes a Bucket and a Prefix
+
+| Field | Value |
+| ----- | ----- |
+| Status | Proposed, the owner confirms it |
+| Date | 2026-12-03 |
+| Ticket | [STA-671](https://linear.app/state-machine/issue/STA-671), accessed 2026-12-03 |
+
+**Reason.** The raw store has a GCS backend, `GcsDocumentRepository`. It names each object by a
+prefix and the key of its document. So item 3 of Amendment 1 no longer holds. The raw store keeps
+no lease, so no workflow reads an object at the root of its bucket.
+
+**Decision.**
+
+1. `ARKAD_STORAGE_ROOT` takes a path or `gs://bucket/prefix`. The prefix is optional. A `gs://`
+   value builds the GCS backend of the raw store, under the prefix.
+2. The binaries `backfill`, `daily_filings`, and `transform` read the raw store this way.
+3. On Cloud Run, a path in `ARKAD_STORAGE_ROOT` still builds the filesystem backend, on the bucket
+   mount. The raw store makes no hard links, so a mount works.
+
+Items 1 and 2 of Amendment 1 stay as they are.
+
+**Consequences.**
+
+- `UnsupportedRawStoreLocation` no longer exists. A `gs://` value in `ARKAD_STORAGE_ROOT` starts
+  the run.
+- A job can move its raw store from the mount to `gs://<bucket>/<prefix>` by a change of the
+  variable alone. The layout is the same on both backends.
+- The amendment does not cover `extraction` and `stream_etl`. They run on no job, and take a path
+  only.
 
 ## Options Considered
 

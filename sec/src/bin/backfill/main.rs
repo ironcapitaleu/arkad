@@ -5,6 +5,8 @@
 mod batch_log;
 #[path = "../shared/files_in_flight.rs"]
 mod files_in_flight;
+#[path = "../shared/gcs_access.rs"]
+mod gcs_access;
 #[path = "../shared/json_log.rs"]
 mod json_log;
 #[path = "../shared/new_york_clock.rs"]
@@ -13,11 +15,22 @@ mod new_york_clock;
 mod notes_periods;
 #[path = "../shared/sec_client.rs"]
 mod sec_client;
-// This binary uses only the Notes writer and the generic writer, so the Company Facts items would
-// fire `dead_code`.
+// This binary uses only the raw store, so the write-once and lease stores would fire `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/run_stores.rs"]
+mod run_stores;
+// This binary uses only `invalid` and `SettingError`, so the other helpers would fire
+// `dead_code`.
+#[allow(dead_code)]
+#[path = "../shared/setting.rs"]
+mod setting;
+// This binary uses only the variable and the default root of the raw store, so the raw writers
+// would fire `dead_code`.
 #[allow(dead_code)]
 #[path = "../shared/storage_root.rs"]
 mod storage_root;
+#[path = "../shared/store_location.rs"]
+mod store_location;
 
 use std::env;
 use std::error::Error;
@@ -38,14 +51,13 @@ use sec::shared::notes_period::NotesPeriod;
 use uuid::Uuid;
 
 use batch_log::{
-    BatchEvent, daily_summary, log_error, log_item, log_summary, startup_create_root,
+    BatchEvent, daily_summary, log_error, log_item, log_summary, startup_raw_store,
     startup_sec_client,
 };
 use files_in_flight::{FILES_IN_FLIGHT_ENV_VAR, InvalidFilesInFlight, files_in_flight};
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use notes_periods::notes_periods;
-use storage_root::{raw_notes_archive_writer, raw_writer};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -67,19 +79,17 @@ async fn main() -> ExitCode {
 async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     let sec_client = startup_sec_client()?;
     let files_in_flight = files_in_flight_from_env()?;
-    let notes_repository = raw_notes_archive_writer();
-    // Every writer shares the root of `ARKAD_STORAGE_ROOT`, so one call creates it.
-    startup_create_root(&notes_repository)?;
+    let raw_store = startup_raw_store()?;
     let repositories = BackfillRepositories {
-        notes: notes_repository.into(),
+        notes: raw_store.writer(),
         daily_filings: DailyFilingsRepositories {
-            daily_index: raw_writer().into(),
-            filing_index: raw_writer().into(),
-            instance: raw_writer().into(),
-            labels: raw_writer().into(),
-            submissions: raw_writer().into(),
+            daily_index: raw_store.writer(),
+            filing_index: raw_store.writer(),
+            instance: raw_store.writer(),
+            labels: raw_store.writer(),
+            submissions: raw_store.writer(),
         },
-        full_index: raw_writer().into(),
+        full_index: raw_store.writer(),
     };
     let backfill = Extraction::backfill();
     let execution_id = backfill.id();

@@ -102,11 +102,11 @@ generation.
 
 | Variable | Set on | Meaning |
 | -------- | ------ | ------- |
-| `ARKAD_STORAGE_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The path of the raw store, `data` if unset or empty. A `gs://` value fails at startup |
+| `ARKAD_STORAGE_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The raw store: a path, or `gs://<bucket>/<prefix>` with an optional prefix. `data` if unset or empty |
 | `ARKAD_DATASET_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The datasets: a path, or `gs://<bucket>`. `datasets` if unset or empty |
 | `ARKAD_CONTROL_ROOT` | The jobs `<kind>-plan` and `<kind>-work` | The plans, the done objects, and the leases: a path, or `gs://<bucket>`. `control` if unset or empty |
 | `ARKAD_CONTROL_BUCKET` | `leased-job` | The bucket that holds `leases/<kind>` and `plans/<kind>/<plan id>.json`. It names the bucket of `ARKAD_CONTROL_ROOT` |
-| `ARKAD_GCS_STORAGE_URL` | No job | The base URL of a GCS emulator, such as `http://localhost:4443`. `transform` and `series` read it when a store names `gs://`. `RunToken` sends a fixed placeholder token when the variable is set, and runs no `gcloud`. So the variable must not point to a Google endpoint. If the variable is unset, the GCS JSON API is `https://storage.googleapis.com`. A value that is empty, is no URL, or takes no path fails |
+| `ARKAD_GCS_STORAGE_URL` | No job | The base URL of a GCS emulator, such as `http://localhost:4443`. `backfill`, `daily_filings`, `transform`, and `series` read it when a store names `gs://`. `RunToken` sends a fixed placeholder token when the variable is set, and runs no `gcloud`. So the variable must not point to a Google endpoint. If the variable is unset, the GCS JSON API is `https://storage.googleapis.com`. A value that is empty, is no URL, or takes no path fails |
 
 The workflows read the project and the region from the built-in variables
 `GOOGLE_CLOUD_PROJECT_ID` and `GOOGLE_CLOUD_LOCATION`.

@@ -261,7 +261,7 @@ data buckets in `region`, with versioning off and `force_destroy = false`. The o
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
-| Variable | Jobs | Value now | Once the raw store takes `gs://` |
+| Variable | Jobs | Value now | Planned value |
 | -------- | ---- | --------- | -------------------------------- |
 | `ARKAD_STORAGE_ROOT` | All | The mount path of the raw store, for example `/mnt/raw` | `gs://<project_id>-raw` |
 | `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
@@ -276,10 +276,12 @@ and `series` fail at startup if `ARKAD_DATASET_ROOT` or `ARKAD_CONTROL_ROOT` nam
 Each store variable holds a location. The scheme picks the backend
 ([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 1).
 `ARKAD_DATASET_ROOT` and `ARKAD_CONTROL_ROOT` take a path or `gs://bucket`, with no prefix.
-`ARKAD_STORAGE_ROOT` takes a path only.
+`ARKAD_STORAGE_ROOT` takes a path or `gs://bucket/prefix`, with an optional prefix
+([ADR 0091](../../docs/adr/0091-store-location-scheme-picks-the-backend.md), Amendment 2). The
+jobs keep the mount path until the planned value is set.
 
-`sec/src/bin/shared/gcs_access.rs` defines two GCS settings. `transform` and `series` build each
-GCS store client and the lease client from them:
+`sec/src/bin/shared/gcs_access.rs` defines two GCS settings. `backfill`, `daily_filings`,
+`transform`, and `series` build each GCS store client and the lease client from them:
 
 - **Base URL.** `ARKAD_GCS_STORAGE_URL` holds the base URL of a GCS emulator, such as
   `http://localhost:4443`. Unset, the base URL is `https://storage.googleapis.com`. The Cloud Run
