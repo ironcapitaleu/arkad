@@ -905,7 +905,7 @@ mod tests {
     }
 
     #[test]
-    fn should_create_nothing_when_the_raw_store_names_a_bucket() {
+    fn should_succeed_without_a_request_when_the_raw_store_names_a_bucket() {
         let value = Some(OsString::from("gs://arkad-dev-raw/raw"));
         let variables = StoreVariables::default();
         let store = RawStore::new(value, &variables)
