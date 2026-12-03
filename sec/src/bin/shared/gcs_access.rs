@@ -16,12 +16,19 @@ use crate::setting::{SettingError, invalid};
 /// point a run at an emulator.
 pub const GCS_STORAGE_URL_ENV_VAR: &str = "ARKAD_GCS_STORAGE_URL";
 
+/// The placeholder token that a run against an emulator sends. An emulator checks no token.
+pub const EMULATOR_TOKEN: &str = "emulator";
+
 /// The access token source of a run.
 ///
-/// On Cloud Run, the token comes from the metadata server. Elsewhere, a laptop or a CI job, it
-/// comes from the active `gcloud` login, because no metadata server answers there.
+/// A run against an emulator sends [`EMULATOR_TOKEN`], so it needs no `gcloud` and sends no real
+/// token to a host outside Google. On Cloud Run, the token comes from the metadata server.
+/// Elsewhere, a laptop or a CI job, it comes from the active `gcloud` login, because no metadata
+/// server answers there.
 #[derive(Debug)]
 pub enum RunToken {
+    /// The placeholder token of a run against an emulator.
+    Emulator,
     /// The token of the service account of the Cloud Run job.
     Metadata(MetadataToken),
     /// The token of the local `gcloud` login.
@@ -29,13 +36,16 @@ pub enum RunToken {
 }
 
 impl RunToken {
-    /// Creates the [`MetadataToken`] if `on_cloud_run` is set, and the [`GcloudToken`] otherwise.
-    /// Creating fetches no token.
+    /// Creates the source of a run. `uses_emulator` wins over `on_cloud_run`. A run uses an
+    /// emulator when `ARKAD_GCS_STORAGE_URL` is set. Creating fetches no token.
     ///
     /// # Errors
     ///
     /// Returns the error of [`MetadataToken::new`].
-    pub fn new(on_cloud_run: bool) -> Result<Self, BackendError> {
+    pub fn new(on_cloud_run: bool, uses_emulator: bool) -> Result<Self, BackendError> {
+        if uses_emulator {
+            return Ok(Self::Emulator);
+        }
         if !on_cloud_run {
             return Ok(Self::Gcloud(GcloudToken::new()));
         }
@@ -54,6 +64,7 @@ impl AccessTokenSource for RunToken {
     /// Returns the error of [`AccessTokenSource::access_token`] of the source.
     async fn access_token(&self) -> Result<String, BackendError> {
         match self {
+            Self::Emulator => Ok(EMULATOR_TOKEN.to_owned()),
             Self::Metadata(token) => token.access_token().await,
             Self::Gcloud(token) => token.access_token().await,
         }
@@ -97,7 +108,7 @@ mod tests {
         let expected_result = Ok(true);
 
         let result =
-            RunToken::new(on_cloud_run).map(|token| matches!(token, RunToken::Metadata(_)));
+            RunToken::new(on_cloud_run, false).map(|token| matches!(token, RunToken::Metadata(_)));
 
         assert_eq!(result, expected_result);
     }
@@ -108,7 +119,43 @@ mod tests {
 
         let expected_result = Ok(true);
 
-        let result = RunToken::new(on_cloud_run).map(|token| matches!(token, RunToken::Gcloud(_)));
+        let result =
+            RunToken::new(on_cloud_run, false).map(|token| matches!(token, RunToken::Gcloud(_)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_emulator_token_when_the_run_uses_an_emulator_outside_cloud_run() {
+        let uses_emulator = true;
+
+        let expected_result = Ok(true);
+
+        let result =
+            RunToken::new(false, uses_emulator).map(|token| matches!(token, RunToken::Emulator));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_emulator_token_when_the_run_uses_an_emulator_on_cloud_run() {
+        let uses_emulator = true;
+
+        let expected_result = Ok(true);
+
+        let result =
+            RunToken::new(true, uses_emulator).map(|token| matches!(token, RunToken::Emulator));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_placeholder_token_when_the_run_uses_an_emulator() {
+        let token = RunToken::Emulator;
+
+        let expected_result = Ok("emulator".to_owned());
+
+        let result = token.access_token().await;
 
         assert_eq!(result, expected_result);
     }
