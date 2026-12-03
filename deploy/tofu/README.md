@@ -10,7 +10,7 @@ and the state.
 | ---- | ----- |
 | `bootstrap.sh` | The script that prepares a project, one run per project |
 | `versions.tf` | The OpenTofu version and the provider versions |
-| `.terraform.lock.hcl` | The checksums of the providers. Commit it after each provider upgrade |
+| `.terraform.lock.hcl` | The checksums of the providers from the OpenTofu registry. After each provider upgrade, run `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` and commit the file |
 | `providers.tf` | The `gcs` backend and the `google` provider |
 | `variables.tf` | The inputs, with their validations |
 
