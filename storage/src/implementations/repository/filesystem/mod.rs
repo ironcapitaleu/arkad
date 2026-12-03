@@ -363,7 +363,7 @@ impl<A, D> FilesystemRepository<A, D> {
 ///
 /// Returns [`FailedFilesystemOperationReason::UnexpectedDocumentSize`] if the size differs, or
 /// [`FailedFilesystemOperationReason::UnexpectedDocumentDigest`] if the digest differs.
-fn check_content<C>(
+pub(crate) fn check_content<C>(
     bytes: &[u8],
     found_digest: Sha256Digest,
     metadata: &DocumentMetadata<C>,

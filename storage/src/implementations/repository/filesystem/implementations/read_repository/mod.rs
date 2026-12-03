@@ -129,9 +129,9 @@ pub(super) async fn read_metadata_file(
 /// The `document_type` and `document_type_version` of a metadata file, which a read checks before
 /// it parses the rest.
 #[derive(Deserialize)]
-pub(super) struct StoredDocumentType {
-    pub(super) document_type: String,
-    pub(super) document_type_version: u32,
+pub struct StoredDocumentType {
+    pub document_type: String,
+    pub document_type_version: u32,
 }
 
 /// Checks that a metadata file holds the document type and the document type version of `D`.
