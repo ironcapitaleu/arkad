@@ -74,10 +74,6 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 10 | 1 hour | 2 | 2 GiB |
 | `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 8 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
 
-Start `silver-backfill` only while no `silver-daily` runs. The worker steps of both path workflows
-need more memory together than the Cloud Run quota of 40 GiB in the region of development
-([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
-
 Both path workflows take the argument `series_mode`. Any value other than `base` fails the
 workflow before the transform starts.
 
@@ -154,6 +150,12 @@ their overrides, `roles/storage.objectAdmin` on the control bucket, `roles/workf
 start `leased-job`, and `roles/logging.logWriter`.
 
 ### Run by Hand
+
+`silver-backfill` and `silver-daily` never run at the same time. Start `silver-backfill` only while
+no `silver-daily` runs, and pause the schedule of `silver-daily` until `silver-backfill` ends.
+`series-work` of one path workflow (32 GiB) and a worker step of the other take more than the
+Cloud Run quota of 40 GiB in the region of development
+([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
 
 ```bash
 gcloud workflows run silver-daily --location="$REGION" --data='{"units":"all"}'

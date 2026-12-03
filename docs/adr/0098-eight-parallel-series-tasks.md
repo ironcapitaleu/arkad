@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `3a4b426f`](https://linear.app/state-machine/issue/STA-674#comment-3a4b426f), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |
@@ -30,8 +30,10 @@ The two path workflows can also overlap, because each job kind has its own lease
 
 1. **A series run has 8 parallel tasks.** The 8 tasks take 32 GiB. That leaves 8 GiB for an
    extract job that runs at the same time.
-2. **A person starts `silver-backfill` only while no `silver-daily` runs.** No quota of 40 GiB
-   holds the worker steps of both path workflows at once.
+2. **`silver-backfill` and `silver-daily` never run at the same time.** A person starts
+   `silver-backfill` only while no `silver-daily` runs, and pauses the schedule of `silver-daily`
+   until `silver-backfill` ends. `series-work` of one path workflow (32 GiB) and a worker step of
+   the other take more than 40 GiB.
 3. **The memory of a task stays at 4 GiB**, as [ADR 0081](0081-memory-of-a-series-task.md)
    decides.
 
@@ -74,5 +76,5 @@ The two path workflows can also overlap, because each job kind has its own lease
   2026-12-03: `preferredValue: '85899345920'`, `grantedValue: '42949672960'`, `stateDetail: Quota
   request denied`.
 - The choice of the owner in the session of 2026-12-03: "Lower to 8 tasks".
-- The review of ironcapitaleu/arkad#818 on 2026-12-03: the overlap of the two path workflows.
+- The review of ([ironcapitaleu/arkad#818](https://github.com/ironcapitaleu/arkad/pull/818), accessed 2026-12-03): the overlap of the two path workflows.
 - [ADR 0081](0081-memory-of-a-series-task.md), accepted.
