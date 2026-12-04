@@ -57,9 +57,9 @@ pub struct FilingCandidates {
 /// of the part. A period falls within another if it has the same entity, end, length, and unit,
 /// and holds each of its dimensions. For a value without dimensions, every period falls within it.
 /// So an other part with a member, such as the noncontrolling interest on the equity components
-/// axis, also stops the part. For a segment fact, an other part outside its dimensions, such as one
-/// on a sibling segment or on an axis the segment lacks, blocks only if its absolute value is at
-/// least 1% of the value without dimensions of the standard concept.
+/// axis, also stops the part. For a segment fact, an other part outside its dimensions blocks only
+/// if its absolute value is at least 1% of the value without dimensions of the standard concept. A
+/// sibling segment and an axis that the segment lacks lie outside.
 /// If the standard concept has no such value, each other part outside blocks.
 ///
 /// A total of [`PartAliases::other_part_totals`] blocks the part in the same way, but only if the
@@ -313,13 +313,12 @@ impl OutsideParts<'_, '_> {
             periods.iter().any(|(other, value)| {
                 other.has_span_of(self.period)
                     && !other.falls_within(self.period)
+                    && is_present(*value)
                     && match (value, self.consolidated) {
-                        (None, _) => true,
-                        (Some(value), None) => !value.is_zero(),
+                        (None, _) | (Some(_), None) => true,
                         (Some(value), Some(consolidated)) => {
-                            !value.is_zero()
-                                && value.abs() * BigDecimal::from(100)
-                                    >= consolidated * BigDecimal::from(MATERIAL_SHARE_PERCENT)
+                            value.abs() * BigDecimal::from(100)
+                                >= consolidated * BigDecimal::from(MATERIAL_SHARE_PERCENT)
                         }
                     }
             })
