@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-14. Amendment 1: Accepted by the project lead on 2026-11-14 |
+| Status | Accepted by the project lead on 2026-11-14. Amendment 1: Accepted by the project lead on 2026-11-14. Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-694 comment `77775f9e`](https://linear.app/state-machine/issue/STA-694), accessed 2026-12-04) |
 | Date | 2026-11-13 |
 | Deciders | The project lead |
 | Ticket | [STA-430](https://linear.app/state-machine/issue/STA-430) |
@@ -57,6 +57,46 @@ names no date, every date without rows counts as a day without filings, as befor
   a weekend. Measured on 2026-11-14: `2024/QTR1` names March 31, 2024, a Sunday. `2023/QTR3` names
   September 30, 2023, a Saturday. So a closed quarter never leaves a date after its header.
 - A header that the parser cannot read turns the check off without an alert.
+
+## Amendment 2: The Catch-Up Also Stores the Daily Index of Each Date
+
+Date: 2026-12-04.
+
+**Reason.** Silver lists the filings of a day from its stored daily index. The raw store listing
+hands out a filing only if the daily index of its day is stored, and the `filing_day` unit reads
+that daily index. The catch-up stored no daily index, so `silver-daily` wrote no unit for a day of
+the catch-up. Measured on 2026-12-04 in `arkad-dev-516509`: after the catch-up from 2026-10-24 to
+2026-12-03, silver held no `filing_day` unit from 2026-10-24 to 2026-11-29
+([STA-694](https://linear.app/state-machine/issue/STA-694), accessed 2026-12-04).
+
+**Decision.** For each date of the catch-up, the run also detects and stores the daily index of
+the date, as `daily_filings` does. The full index still selects the filings to extract. A date
+whose daily index fails still runs the filings of the full index, so the raw store holds them.
+Their failures count in the summary of the run. The date then fails or is pending under the
+pending rule of the daily index.
+
+**Options considered.**
+
+| Option | Requests | Code that changes |
+| ------ | -------- | ----------------- |
+| **A (chosen): the catch-up stores each daily index** | One per date, plus one quarter listing per date without filings | The catch-up |
+| B: silver lists a day from the full index | None | The raw store listing and the `filing_day` unit, which both read the daily index |
+
+A changes one run, and silver keeps one source per day. B gives a day two sources in silver, with
+the differences of a filing that the SEC sent again (see "Consequences").
+
+**Consequences.**
+
+- The catch-up sends one more request per date. For a catch-up of 41 dates, that is about 41 to
+  60 requests, against about 15,000 for the filings.
+- The bullet "The catch-up sends one request per quarter in place of one request per day" holds
+  for the selection of the filings only.
+- A filing that only the daily index lists, such as the 20-F below, is in the silver listing, but
+  the catch-up does not fetch it. Silver skips a filing whose instance the store does not hold.
+- A filing that only the full index lists for a date is stored, but silver does not list it,
+  because silver lists a day from its daily index.
+- A date after `Last Data Received` runs no filing, even if its daily index lists filings.
+  The date fails or is pending, and a later run reads it again.
 
 ## Options Considered
 

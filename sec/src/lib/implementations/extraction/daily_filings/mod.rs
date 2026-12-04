@@ -384,36 +384,14 @@ where
         };
         let mut outcomes = Vec::with_capacity(self.dates.len());
         for &date in &self.dates {
-            let unit = Unit::Date(date);
-            let detection = with_retry(
-                &self.retry_delays,
-                || {
-                    self.incremental
-                        .daily_index()
-                        .date(date.to_string())
-                        .sec_client(self.sec_client.clone())
-                        .repository(self.repositories.daily_index.clone())
-                        .build()
-                        .run_to_detected_filings(|item| observer(&unit, RunEvent::Item(item)))
-                },
-                |error| observer(&unit, RunEvent::Error(error, ErrorKind::Retried)),
-            )
-            .await;
-            let outcome = match detection {
+            let outcome = match self.detect_daily_filings(date, &observer).await {
                 Ok(detected) => DateOutcome::Processed {
                     filings: self.extract_filings(date, &detected, &observer).await,
                     companies: self
                         .extract_companies(date, &detected.filings, &observer)
                         .await,
                 },
-                Err(error) if is_pending(&error, date, first_date, self.as_of) => {
-                    observer(&unit, RunEvent::Error(&error, ErrorKind::Pending));
-                    DateOutcome::Pending(error)
-                }
-                Err(error) => {
-                    observer(&unit, RunEvent::Error(&error, ErrorKind::Failed));
-                    DateOutcome::Failed(error)
-                }
+                Err(error) => self.unprocessed(error, date, first_date, &observer),
             };
             outcomes.push((date, outcome));
         }
@@ -426,10 +404,16 @@ where
     ///
     /// For each quarter, oldest first, the run runs one [`DetectQuarterFilingsSuperState`] for the
     /// dates of the run in that quarter, and stores the full index in `full_index`. Then, for each
-    /// of those dates, it runs the filings with that date filed and their companies, as
-    /// [`run`](Self::run) does. Each filing records the stored full index as the input of its
+    /// of those dates, it detects and stores the daily index of the date, and runs the filings
+    /// with that date filed in the full index and their companies, as [`run`](Self::run) does.
+    /// Each filing records the stored full index as the input of its
     /// files. A date up to the header line `Last Data Received` without a filing in the full index
     /// counts as a day without filings.
+    ///
+    /// The run stores the daily index of a date, but does not run the filings that the daily index
+    /// lists. The full index selects the filings. A date whose daily index fails still runs the
+    /// filings of the full index, then fails or is pending as in [`run`](Self::run). Its failed
+    /// filings count in the summary.
     ///
     /// A date after that header line without a filing has no rows yet, so it fails with a
     /// [`MissingFullIndexDate`]. It is pending instead under the rule of a missing
@@ -513,6 +497,7 @@ where
                         .collect(),
                     index: detected.index.clone(),
                 };
+                let daily_index = self.detect_daily_filings(date, &observer).await;
                 if day.filings.is_empty()
                     && let Some(error) = missing_full_index_date(
                         date,
@@ -520,23 +505,89 @@ where
                         self.incremental.id(),
                     )
                 {
-                    let (kind, outcome) = if is_pending(&error, date, first_date, self.as_of) {
-                        (ErrorKind::Pending, DateOutcome::Pending(error.clone()))
-                    } else {
-                        (ErrorKind::Failed, DateOutcome::Failed(error.clone()))
-                    };
-                    observer(&Unit::Date(date), RunEvent::Error(&error, kind));
-                    outcomes.push((date, outcome));
+                    outcomes.push((date, self.unprocessed(error, date, first_date, &observer)));
                     continue;
                 }
-                let outcome = DateOutcome::Processed {
-                    filings: self.extract_filings(date, &day, &observer).await,
-                    companies: self.extract_companies(date, &day.filings, &observer).await,
+                let filings = self.extract_filings(date, &day, &observer).await;
+                let companies = self.extract_companies(date, &day.filings, &observer).await;
+                let outcome = match daily_index {
+                    Ok(_) => DateOutcome::Processed { filings, companies },
+                    Err(error) => DateOutcome::Unlisted {
+                        filings,
+                        companies,
+                        pending: self.observe_date_error(&error, date, first_date, &observer),
+                        daily_index: error,
+                    },
                 };
                 outcomes.push((date, outcome));
             }
         }
         DailyRunSummary(outcomes)
+    }
+
+    /// Returns the outcome of `date` when `error` stops it before its filings run: pending under
+    /// the pending rule, failed otherwise. Calls `observer` with [`Unit::Date`] and the error.
+    fn unprocessed(
+        &self,
+        error: StreamError,
+        date: Date,
+        first_date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> DateOutcome {
+        if self.observe_date_error(&error, date, first_date, observer) {
+            DateOutcome::Pending(error)
+        } else {
+            DateOutcome::Failed(error)
+        }
+    }
+
+    /// Calls `observer` with [`Unit::Date`], `error`, and its [`ErrorKind`], and returns `true` if
+    /// `date` is pending under the pending rule.
+    fn observe_date_error(
+        &self,
+        error: &StreamError,
+        date: Date,
+        first_date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> bool {
+        let pending = is_pending(error, date, first_date, self.as_of);
+        let kind = if pending {
+            ErrorKind::Pending
+        } else {
+            ErrorKind::Failed
+        };
+        observer(&Unit::Date(date), RunEvent::Error(error, kind));
+        pending
+    }
+
+    /// Detects the filings of `date` in its daily index, and stores the daily index. A
+    /// detection that fails with a transient SEC failure runs again after each retry delay.
+    ///
+    /// Calls `observer` with [`Unit::Date`], each stream item, and each retried error.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`StreamError`] of the last attempt.
+    async fn detect_daily_filings(
+        &self,
+        date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> Result<DetectedFilings, StreamError> {
+        let unit = Unit::Date(date);
+        with_retry(
+            &self.retry_delays,
+            || {
+                self.incremental
+                    .daily_index()
+                    .date(date.to_string())
+                    .sec_client(self.sec_client.clone())
+                    .repository(self.repositories.daily_index.clone())
+                    .build()
+                    .run_to_detected_filings(|item| observer(&unit, RunEvent::Item(item)))
+            },
+            |error| observer(&unit, RunEvent::Error(error, ErrorKind::Retried)),
+        )
+        .await
     }
 
     /// Runs one filing machine per detected filing, at most [`in_flight`](Self::in_flight) at

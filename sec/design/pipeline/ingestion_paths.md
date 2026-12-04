@@ -340,8 +340,12 @@ can later replace the dates with the full index minus the stored filings (see
 [`repository_listing.md`](../../../storage/design/data_model/repository_listing.md), "Bookmark or
 Full Index"). This changes only the input of the source, not the shape of the facade.
 
-`run_from_full_index` runs one `DetectQuarterFilingsSuperState` per quarter, with retry, and then
-the filings of each date as `run` does. Its rules for a quarter:
+`run_from_full_index` runs one `DetectQuarterFilingsSuperState` per quarter, with retry. Then,
+for each date, it detects and stores the daily index of the date, and runs the filings of the date
+as `run` does. Silver lists a day from its stored daily index
+([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2). A date whose daily index
+fails still runs its filings, then fails or is pending under the pending rule of the daily index.
+The rules of `run_from_full_index` for a quarter:
 
 - If the SEC answers 403 or 404 for the full index, each date of the quarter is pending, if the
   first date of the quarter in the run is recent and is not the first date of the run. This is
