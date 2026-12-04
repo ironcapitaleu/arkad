@@ -331,13 +331,11 @@ The key of a finding is `kind`, the entity, `concepts`, `periods`, `unit`, `dime
 `filing_id`, and `subject`, for a filing row and for a series row. So a `Gap` of `Revenue` in USD
 and one in CNY have two keys, as do a `Gap` of `Assets` for the whole entity and one for a segment.
 For `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and
-`SumMismatch`, the key also holds `reason`, the name of the check. `operating-cash-flow` and
-`net-change-in-cash` both count `NetIncome` and `ShareBasedCompensation`, so both can flag
-`MixedStarts` for these two concepts in one period
+`SumMismatch`, the key also holds `reason`, the name of the check
 ([ADR 0101](../../../docs/adr/0101-unit-and-dimensions-in-the-key-of-a-finding.md), Amendment 1).
 A null `unit` matches a null `unit`. The series rows of `findings` are append-only like `standardized_facts`. A null `filing_id` matches a
 null `filing_id` (`IS NOT DISTINCT FROM`), and a null `subject` matches a null `subject`. A finding is open from its
-`new` row until a later `resolved` row of the same key. A `changed` row records a new `reason` of a kind other than a check, a new
+`new` row until a later `resolved` row of the same key. A `changed` row records a new `reason` of a finding that is not from a check, a new
 `confirmed_by`, or a new `confidence` of an open finding.
 
 A dataset, not a report, for three reasons:

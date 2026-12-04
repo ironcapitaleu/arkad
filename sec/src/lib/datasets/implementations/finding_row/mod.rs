@@ -155,15 +155,23 @@ impl FindingKind {
     /// `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and `SumMismatch`.
     #[must_use]
     pub const fn names_its_check(self) -> bool {
-        matches!(
-            self,
+        match self {
             Self::RollUpMismatch
-                | Self::NegativeOther
-                | Self::MixedStarts
-                | Self::MixedScopes
-                | Self::RollForwardMismatch
-                | Self::SumMismatch
-        )
+            | Self::NegativeOther
+            | Self::MixedStarts
+            | Self::MixedScopes
+            | Self::RollForwardMismatch
+            | Self::SumMismatch => true,
+            Self::UndeclaredFamily
+            | Self::UnmappedRow
+            | Self::Conflict
+            | Self::Gap
+            | Self::Overlap
+            | Self::Restatement
+            | Self::SuspiciousPeriod
+            | Self::MissingRequired
+            | Self::MissingReport => false,
+        }
     }
 
     /// Returns the kind whose text is `text`, or `None` if no kind has it.
@@ -242,7 +250,8 @@ impl FindingStep {
 pub enum FindingChange {
     /// The finding opens.
     New,
-    /// The reason, the confirming filing, or the confidence of an open finding changes.
+    /// The reason of a finding that is not from a check, the confirming filing, or the confidence
+    /// of an open finding changes.
     Changed,
     /// The finding closes.
     Resolved,
@@ -349,8 +358,7 @@ impl DigestRow for FindingRow {
     }
 
     /// Appends the key of a finding: `kind`, the entity, `concepts`, `periods`, `unit`,
-    /// `dimensions`, `filing_id`, and `subject`, then `reason` for a kind of a check. Two groups
-    /// can flag the same concepts in one period, and only the name of the check tells them apart.
+    /// `dimensions`, `filing_id`, and `subject`, then `reason` for a kind of a check.
     fn write_row_key(&self, byte_form: &mut ByteForm) {
         byte_form
             .utf8(self.kind.as_str())
