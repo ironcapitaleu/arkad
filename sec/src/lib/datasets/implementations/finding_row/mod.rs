@@ -151,6 +151,29 @@ impl FindingKind {
         }
     }
 
+    /// Returns `true` for a kind of a check, whose `reason` names the check: `RollUpMismatch`,
+    /// `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and `SumMismatch`.
+    #[must_use]
+    pub const fn names_its_check(self) -> bool {
+        match self {
+            Self::RollUpMismatch
+            | Self::NegativeOther
+            | Self::MixedStarts
+            | Self::MixedScopes
+            | Self::RollForwardMismatch
+            | Self::SumMismatch => true,
+            Self::UndeclaredFamily
+            | Self::UnmappedRow
+            | Self::Conflict
+            | Self::Gap
+            | Self::Overlap
+            | Self::Restatement
+            | Self::SuspiciousPeriod
+            | Self::MissingRequired
+            | Self::MissingReport => false,
+        }
+    }
+
     /// Returns the kind whose text is `text`, or `None` if no kind has it.
     #[must_use]
     pub fn from_name(text: &str) -> Option<Self> {
@@ -227,7 +250,8 @@ impl FindingStep {
 pub enum FindingChange {
     /// The finding opens.
     New,
-    /// The reason, the confirming filing, or the confidence of an open finding changes.
+    /// The reason of a finding that is not from a check, the confirming filing, or the confidence
+    /// of an open finding changes.
     Changed,
     /// The finding closes.
     Resolved,
@@ -334,7 +358,7 @@ impl DigestRow for FindingRow {
     }
 
     /// Appends the key of a finding: `kind`, the entity, `concepts`, `periods`, `unit`,
-    /// `dimensions`, `filing_id`, and `subject`.
+    /// `dimensions`, `filing_id`, and `subject`, then `reason` for a kind of a check.
     fn write_row_key(&self, byte_form: &mut ByteForm) {
         byte_form
             .utf8(self.kind.as_str())
@@ -348,6 +372,9 @@ impl DigestRow for FindingRow {
             self.filing.as_ref().map(ToString::to_string).as_deref(),
         );
         utf8_or_null(byte_form, self.subject.as_deref());
+        if self.kind.names_its_check() {
+            utf8_or_null(byte_form, self.reason.as_deref());
+        }
     }
 
     /// Appends every column in schema order, without `computed_at`, `execution_id`, and
@@ -1366,6 +1393,38 @@ mod tests {
         let result = byte_form.as_bytes();
 
         assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_two_keys_when_two_mixed_starts_rows_differ_only_in_the_group() {
+        // Models `operating-cash-flow` and `net-change-in-cash`, which both count `NetIncome` and
+        // `ShareBasedCompensation`.
+        let mut operating = finding_row(FindingKind::MixedStarts, FindingStep::Filing);
+        operating.reason = Some("operating-cash-flow".to_owned());
+        let mut net_change = operating.clone();
+        net_change.reason = Some("net-change-in-cash".to_owned());
+
+        let mut operating_key = ByteForm::new();
+        operating.write_row_key(&mut operating_key);
+        let mut net_change_key = ByteForm::new();
+        net_change.write_row_key(&mut net_change_key);
+
+        assert_ne!(operating_key.as_bytes(), net_change_key.as_bytes());
+    }
+
+    #[test]
+    fn should_write_one_key_when_two_gap_rows_differ_only_in_the_reason() {
+        let mut unknown = finding_row(FindingKind::Gap, FindingStep::Filing);
+        unknown.reason = None;
+        let mut known = unknown.clone();
+        known.reason = Some("FiscalYearChange".to_owned());
+
+        let mut unknown_key = ByteForm::new();
+        unknown.write_row_key(&mut unknown_key);
+        let mut known_key = ByteForm::new();
+        known.write_row_key(&mut known_key);
+
+        assert_eq!(unknown_key.as_bytes(), known_key.as_bytes());
     }
 
     #[test]
