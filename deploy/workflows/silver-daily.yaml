@@ -93,7 +93,7 @@ main:
                 parallel_tasks: 4
                 task_timeout_seconds: 3600
                 attempts: 2
-                memory: 1Gi
+                memory: 4Gi
           result: transform
         except:
           as: error
