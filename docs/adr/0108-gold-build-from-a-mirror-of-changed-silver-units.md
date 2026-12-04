@@ -33,7 +33,8 @@ Terms:
    affects no company.
 2. **The ledger finds the changed units.** A current unit that the ledger lacks is inserted. A
    ledger row that is no longer current is deleted. The read of the new units filters on the Hive
-   columns `unit_key` and `source`.
+   columns `unit_key` and `source`, and on `_FILE_NAME` with the files of `unit_manifests`. A
+   build that finds a newer build in `build_runs` than at its start fails and changes nothing.
 3. **The build rebuilds each affected company in full.** A company is affected if the build
    inserted or deleted one of its mirror rows. Its rows in every output table are deleted and
    written again.

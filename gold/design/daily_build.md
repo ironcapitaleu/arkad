@@ -83,7 +83,8 @@ a small part of it.
 
 Each mirror table holds the rows of one silver dataset that gold reads, for the current units
 only. Each row keeps the `unit_key` of its unit, and `source` where the silver dataset has one. A
-mirror row is a copy. The procedures choose the current row of a key, as the silver views do.
+mirror row is a copy. Within the current units, the procedures choose the current row of a key,
+as the silver view `segments` does for `standardized_facts`.
 
 | Table | Rows from silver | Filter | Columns | Clustered by |
 | ----- | ---------------- | ------ | ------- | ------------ |
@@ -164,10 +165,10 @@ uses only the plain variables `${gold}` and `${silver}`, the full names of the t
 | `build_companies()` | Writes `companies` and `filings` |
 
 Each `build_*` procedure deletes the rows of the affected companies from its tables, then inserts
-their new rows. `build_companies` also writes `tickers` of every company, as "Mirror Tables" says.
-`screener` holds no ticker. The export takes the `ticker` column of `screener.json` from
-`companies.tickers`. It reads only the mirror and the output tables written before it. The order of the
-list is the order of the calls.
+their new rows. Each `build_*` procedure reads only the mirror and the output tables written before
+it. The order of the list is the order of the calls. `build_companies` also writes `tickers` of
+every company, as "Mirror Tables" says. `screener` holds no ticker. The export takes the `ticker`
+column of `screener.json` from `companies.tickers`.
 
 BigQuery runs a multi-statement transaction over DML on native tables
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
@@ -207,25 +208,35 @@ the datasets `standardized_facts`, `as_is_facts`, `filings`, and `company_ticker
 2. **Delete set.** A ledger row with no current unit. A replaced unit and each unit of an older
    series base land here.
 3. **Guard.** If the Parquet files of the insert set hold more than 2 GB, and the mode is
-   `daily`, `build` raises an error before it reads a row of silver, and changes nothing. The files of a unit list their
-   bytes in `unit_manifests`. A full read of silver needs a person to start the mode `full`.
+   `daily`, `build` raises an error before it reads a row of silver, and changes nothing. The
+   files of a unit list their bytes in `unit_manifests`. A full read of silver needs a person to start the mode `full`.
 4. **Delete.** Delete the mirror rows whose `source` and `unit_key` belong to the delete set. A
    replaced unit keeps its `unit_key`, so its old version is in the delete set and its new version
    is in the insert set.
 5. **Insert.** Insert the rows of the insert set. After the guard and before the transaction,
    `build` reads them from the `*_all_units` external tables, with the filters of "Mirror Tables",
    into a temporary table. So the transaction holds DML on native tables only.
-
-Steps 1 to 3 run in `build` before any read of silver. Steps 4 to 7 run in `refresh_mirror`,
-inside the transaction.
 6. **Affected companies.** Collect the `entity_id` of each row that step 4 deleted or step 5
    inserted.
 7. **Ledger.** Delete the rows of the delete set. Insert the rows of the insert set with the
    `build_id`.
 
-The read of step 5 must filter the Hive columns themselves: `unit_key IN (…)` and `source IN (…)`.
-BigQuery then reads only the files of those units. A filter on a `STRUCT` of the two columns
-skips no file. Measured on 2026-12-04: the read of two filing days through `unit_key IN (SELECT …)`
+Steps 1 to 3 run in `build` before any read of silver. Steps 4 to 7 run in `refresh_mirror`,
+inside the transaction. First, `refresh_mirror` checks that the latest `build_id` of `build_runs`
+is the one that `build` saw when it computed the sets. If another build committed in between, it
+raises an error, and the run fails and changes nothing. So two overlapping runs of `gold-daily`
+never insert a unit twice.
+
+The read of step 5 filters in two ways:
+
+- On the Hive columns themselves: `unit_key IN (…)` and `source IN (…)`. BigQuery then reads only
+  the folders of those units. A filter on a `STRUCT` of the two columns skips no folder.
+- On `_FILE_NAME IN (…)`, with the files that `unit_manifests` lists for the units of the insert
+  set, as the silver views do. A folder also holds the files of a replaced version and of a failed
+  attempt of its unit, and this filter skips them. A test case holds two executions of one unit,
+  and expects the rows of the latest only.
+
+Measured on 2026-12-04: the read of two filing days through `unit_key IN (SELECT …)`
 processed 1 MB. The read of all current units of `as_is_facts` through
 `STRUCT(source, unit_key) IN (SELECT …)` billed 136 GB, which is a scan of every unit, the replaced
 ones included.
@@ -388,8 +399,8 @@ because development also runs other queries.
 
 A daily build bills about 1 to 4 GB, so about 30 to 120 GB a month. The workflow sets
 `maximum_bytes_billed` of the job that calls `gold.build` to 10 GB in the mode `daily`, and to
-60 GB in the mode `full`. A build over the limit fails and changes nothing. So a daily build bills
-300 GB a month at most. STA-713 checks that BigQuery applies the limit to the whole script. The guard of "Changed Units"
+60 GB in the mode `full`. A build over the limit fails and changes nothing. If BigQuery applies the
+limit to the whole script, a daily build bills 300 GB a month at most. STA-713 checks this. The guard of "Changed Units"
 stops a daily build whose insert set holds more than 2 GB of Parquet. A full rebuild reads every
 current unit once. The files of the current units of `as_is_facts`, `standardized_facts`, and
 `filings` hold about 12.3 GB, so a full rebuild bills an estimated 20 to 40 GB. The mirror and the
