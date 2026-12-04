@@ -150,10 +150,12 @@ Three steps run on these values, in this order:
 
 1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
    nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
-   runs over the latest filing for each date within one year before and after the date. One split
-   of the next step gives a gap of at most 100.5. The check drops correct values in two cases:
-   two splits within one year multiply to 500 or more, or most nearby values are in the wrong
-   scale.
+   runs over the latest filing for each date within one year before and after the date, the date
+   itself included. One split of the next step gives a gap of at most 100.5. The check fails in
+   three cases:
+   - Two splits within one year multiply to 500 or more. The check drops correct values.
+   - Most nearby values are in the wrong scale. The check drops correct values.
+   - No other date lies within one year. The check misses a wrong value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both values must come from the same rule of the
    list above, and a sum from the same members. Divide the later value by the earlier value. The
