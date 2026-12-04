@@ -25,13 +25,25 @@ resource "google_service_account" "transform_runtime" {
 resource "google_service_account" "workflow_runtime" {
   account_id   = "workflow-runtime"
   display_name = "workflow-runtime"
-  description  = "Runs the workflows of `deploy/workflows/` in ${var.environment}"
+  description  = "Runs the workflows of `deploy/workflows/` but `gold-daily` in ${var.environment}"
 }
 
 resource "google_service_account" "scheduler_runtime" {
   account_id   = "scheduler-runtime"
   display_name = "scheduler-runtime"
   description  = "Starts the workflow `daily-run` from Cloud Scheduler in ${var.environment}"
+}
+
+resource "google_service_account" "gold_build" {
+  account_id   = "gold-build"
+  display_name = "gold-build"
+  description  = "Runs the workflow `gold-daily` and its BigQuery procedures in ${var.environment}"
+}
+
+resource "google_service_account" "gold_export" {
+  account_id   = "gold-export"
+  display_name = "gold-export"
+  description  = "Runs the job `gold-export`, which writes the gold files to their bucket in ${var.environment}"
 }
 
 resource "google_service_account_iam_member" "planner_workload_identity_user" {
@@ -89,6 +101,7 @@ resource "google_project_iam_member" "deployer" {
     "roles/iam.workloadIdentityPoolAdmin",
     "roles/resourcemanager.projectIamAdmin",
     "roles/run.admin",
+    "roles/secretmanager.admin",
     "roles/storage.admin",
     "roles/workflows.admin",
   ])
@@ -105,6 +118,8 @@ resource "google_service_account_iam_member" "deployer_runtime_user" {
     transform-runtime = google_service_account.transform_runtime.name
     workflow-runtime  = google_service_account.workflow_runtime.name
     scheduler-runtime = google_service_account.scheduler_runtime.name
+    gold-build        = google_service_account.gold_build.name
+    gold-export       = google_service_account.gold_export.name
   }
 
   service_account_id = each.value
@@ -233,4 +248,49 @@ resource "google_project_iam_member" "scheduler_runtime_invoker" {
   project = var.project_id
   role    = "roles/workflows.invoker"
   member  = google_service_account.scheduler_runtime.member
+}
+
+# `gold-build` runs the queries of the procedures. It lists the executions of `gold-daily` and
+# `daily-run` to find a run that overlaps.
+resource "google_project_iam_member" "gold_build" {
+  for_each = toset([
+    "roles/bigquery.jobUser",
+    "roles/workflows.viewer",
+  ])
+
+  project = var.project_id
+  role    = each.value
+  member  = google_service_account.gold_build.member
+}
+
+# `gold-daily` loads the SEC file of tickers from the raw store, and reads nothing else there.
+resource "google_project_iam_member" "gold_build_company_tickers" {
+  project = var.project_id
+  role    = "roles/storage.objectViewer"
+  member  = google_service_account.gold_build.member
+
+  condition {
+    title      = "raw-company-tickers-only"
+    expression = "resource.name.startsWith(\"projects/_/buckets/${local.data_buckets["raw"]}/objects/sec/company_tickers/\")"
+  }
+}
+
+# The public read of the gold files is a bucket binding, and `roles/viewer` cannot read the policy
+# of a bucket. So this role holds the read of a bucket policy only, for `planner`.
+resource "google_project_iam_custom_role" "bucket_policy_reader" {
+  role_id     = "bucketPolicyReader"
+  title       = "Bucket policy reader"
+  description = "Reads the IAM policy of a bucket"
+  permissions = ["storage.buckets.getIamPolicy"]
+}
+
+resource "google_project_iam_member" "planner_gold_files_policy_reader" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.bucket_policy_reader.name
+  member  = google_service_account.planner.member
+
+  condition {
+    title      = "gold-files-bucket-only"
+    expression = local.bucket_conditions["gold-files"]
+  }
 }

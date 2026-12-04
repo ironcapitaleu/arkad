@@ -26,6 +26,15 @@ override_resource {
 }
 
 override_resource {
+  target = google_service_account.gold_export
+  values = {
+    email  = "gold-export@arkad-dev-516509.iam.gserviceaccount.com"
+    name   = "projects/arkad-dev-516509/serviceAccounts/gold-export@arkad-dev-516509.iam.gserviceaccount.com"
+    member = "serviceAccount:gold-export@arkad-dev-516509.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
   target = google_service_account.transform_runtime
   values = {
     email  = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com"
@@ -49,6 +58,7 @@ variables {
     daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
     transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
     series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
   }
 }
 
@@ -65,7 +75,7 @@ run "should_set_the_memory_and_cpu_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits }) == jsonencode({ backfill = { cpu = "2", memory = "8Gi" }, daily-filings = { cpu = "1", memory = "1Gi" }, series-plan = { cpu = "1", memory = "512Mi" }, series-work = { cpu = "1", memory = "4Gi" }, transform-daily-plan = { cpu = "1", memory = "512Mi" }, transform-daily-work = { cpu = "1", memory = "4Gi" }, transform-notes-plan = { cpu = "1", memory = "512Mi" }, transform-notes-work = { cpu = "2", memory = "8Gi" } })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits }) == jsonencode({ backfill = { cpu = "2", memory = "8Gi" }, daily-filings = { cpu = "1", memory = "1Gi" }, gold-export = { cpu = "1", memory = "2Gi" }, series-plan = { cpu = "1", memory = "512Mi" }, series-work = { cpu = "1", memory = "4Gi" }, transform-daily-plan = { cpu = "1", memory = "512Mi" }, transform-daily-work = { cpu = "1", memory = "4Gi" }, transform-notes-plan = { cpu = "1", memory = "512Mi" }, transform-notes-work = { cpu = "2", memory = "8Gi" } })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].resources[0].limits })}'."
   }
 }
@@ -74,7 +84,7 @@ run "should_set_the_parallel_tasks_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 1, series-work = 8, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 4 })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism }) == jsonencode({ backfill = 1, daily-filings = 1, gold-export = 1, series-plan = 1, series-work = 8, transform-daily-plan = 1, transform-daily-work = 4, transform-notes-plan = 1, transform-notes-work = 4 })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].parallelism })}'."
   }
 }
@@ -92,7 +102,7 @@ run "should_set_the_task_timeout_of_job_kinds_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].timeout }) == jsonencode({ backfill = "43200s", daily-filings = "1800s", series-plan = "600s", series-work = "1800s", transform-daily-plan = "600s", transform-daily-work = "3600s", transform-notes-plan = "600s", transform-notes-work = "3600s" })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].timeout }) == jsonencode({ backfill = "43200s", daily-filings = "1800s", gold-export = "1800s", series-plan = "600s", series-work = "1800s", transform-daily-plan = "600s", transform-daily-work = "3600s", transform-notes-plan = "600s", transform-notes-work = "3600s" })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].timeout })}'."
   }
 }
@@ -101,7 +111,7 @@ run "should_set_the_retries_to_the_attempts_minus_one_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].max_retries }) == jsonencode({ backfill = 1, daily-filings = 1, series-plan = 0, series-work = 1, transform-daily-plan = 0, transform-daily-work = 1, transform-notes-plan = 0, transform-notes-work = 1 })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].max_retries }) == jsonencode({ backfill = 1, daily-filings = 1, gold-export = 0, series-plan = 0, series-work = 1, transform-daily-plan = 0, transform-daily-work = 1, transform-notes-plan = 0, transform-notes-work = 1 })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].max_retries })}'."
   }
 }
@@ -110,7 +120,7 @@ run "should_run_as_the_runtime_account_of_its_path_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].service_account }) == jsonencode({ backfill = "extract-runtime@arkad-dev-516509.iam.gserviceaccount.com", daily-filings = "extract-runtime@arkad-dev-516509.iam.gserviceaccount.com", series-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", series-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-daily-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-daily-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-notes-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-notes-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com" })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].service_account }) == jsonencode({ backfill = "extract-runtime@arkad-dev-516509.iam.gserviceaccount.com", daily-filings = "extract-runtime@arkad-dev-516509.iam.gserviceaccount.com", gold-export = "gold-export@arkad-dev-516509.iam.gserviceaccount.com", series-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", series-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-daily-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-daily-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-notes-plan = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com", transform-notes-work = "transform-runtime@arkad-dev-516509.iam.gserviceaccount.com" })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].service_account })}'."
   }
 }
@@ -119,7 +129,7 @@ run "should_pin_the_image_of_its_binary_by_digest_for_every_job" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].image }) == jsonencode({ backfill = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111", daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222", series-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444", series-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444", transform-daily-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-daily-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-notes-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-notes-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333" })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].image }) == jsonencode({ backfill = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111", daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222", gold-export = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555", series-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444", series-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444", transform-daily-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-daily-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-notes-plan = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333", transform-notes-work = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333" })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].image })}'."
   }
 }
@@ -164,7 +174,7 @@ run "should_mount_the_raw_store_bucket_at_mnt_raw_when_the_binary_reads_or_write
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for mount in job.template[0].template[0].containers[0].volume_mounts : mount.mount_path] }) == jsonencode({ backfill = ["/mnt/raw"], daily-filings = ["/mnt/raw"], series-plan = [], series-work = [], transform-daily-plan = ["/mnt/raw"], transform-daily-work = ["/mnt/raw"], transform-notes-plan = ["/mnt/raw"], transform-notes-work = ["/mnt/raw"] })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for mount in job.template[0].template[0].containers[0].volume_mounts : mount.mount_path] }) == jsonencode({ backfill = ["/mnt/raw"], daily-filings = ["/mnt/raw"], gold-export = [], series-plan = [], series-work = [], transform-daily-plan = ["/mnt/raw"], transform-daily-work = ["/mnt/raw"], transform-notes-plan = ["/mnt/raw"], transform-notes-work = ["/mnt/raw"] })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].containers[0].volume_mounts })}'."
   }
 }
@@ -173,7 +183,7 @@ run "should_mount_the_raw_store_read_only_when_the_job_runs_as_transform_runtime
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for volume in job.template[0].template[0].volumes : "${volume.gcs[0].bucket} ${volume.gcs[0].read_only}"] }) == jsonencode({ backfill = ["arkad-dev-516509-raw false"], daily-filings = ["arkad-dev-516509-raw false"], series-plan = [], series-work = [], transform-daily-plan = ["arkad-dev-516509-raw true"], transform-daily-work = ["arkad-dev-516509-raw true"], transform-notes-plan = ["arkad-dev-516509-raw true"], transform-notes-work = ["arkad-dev-516509-raw true"] })
+    condition     = jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => [for volume in job.template[0].template[0].volumes : "${volume.gcs[0].bucket} ${volume.gcs[0].read_only}"] }) == jsonencode({ backfill = ["arkad-dev-516509-raw false"], daily-filings = ["arkad-dev-516509-raw false"], gold-export = [], series-plan = [], series-work = [], transform-daily-plan = ["arkad-dev-516509-raw true"], transform-daily-work = ["arkad-dev-516509-raw true"], transform-notes-plan = ["arkad-dev-516509-raw true"], transform-notes-work = ["arkad-dev-516509-raw true"] })
     error_message = "Got '${jsonencode({ for name, job in google_cloud_run_v2_job.etl : name => job.template[0].template[0].volumes })}'."
   }
 }
@@ -219,6 +229,7 @@ run "should_fail_when_an_image_has_a_tag_instead_of_a_digest" {
       daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
       transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform:latest"
       series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
     }
   }
 
@@ -234,6 +245,7 @@ run "should_fail_when_an_image_names_another_binary_than_its_key" {
       daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
       transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
       series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
     }
   }
 

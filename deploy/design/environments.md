@@ -114,7 +114,7 @@ The root configuration takes these variables:
 | `job_sizes` | `{ transform-daily-work = { memory = "4Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the dataset `silver`, and the project roles of `arkad-dev-agent` in "Identities" |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in "Identities" |
 | `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
 None of these variables has a default, and each `string` variable has a validation that rejects
@@ -152,17 +152,21 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
-| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, and `gold-export`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
-| `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
+| `workflow-runtime` | Every workflow but `gold-daily` | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `gold-export` included, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store, and `roles/secretmanager.secretAccessor` on the secret `pages-deploy-hook`, so `daily-run` calls the deploy hook |
+| `gold-build` | The workflow `gold-daily` and its BigQuery procedures | `roles/bigquery.dataEditor` on the dataset `gold`, `roles/bigquery.dataViewer` on the dataset `silver`, `roles/storage.objectViewer` on the datasets and on `sec/company_tickers/` of the raw store, and on the project `roles/bigquery.jobUser` to run the procedures and `roles/workflows.viewer` to list the executions of `gold-daily` and `daily-run` |
+| `gold-export` | The job `gold-export` | `roles/bigquery.dataViewer` on the dataset `gold`, `roles/storage.objectAdmin` on the bucket of the gold files |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
-| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery dataset `silver`: `roles/bigquery.dataViewer` to read its tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery datasets `silver` and `gold`: `roles/bigquery.dataViewer` to read their tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 Each role on a bucket, the state bucket included, is a project role with a condition that names
 the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
 `planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The public read of the bucket of the gold files is the one bucket binding, because a project role
+cannot name `allUsers`. `planner` reads its policy with the custom role `bucketPolicyReader`.
 The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
@@ -193,8 +197,9 @@ variable names. The configuration adds the prefix of the pool to the claim
 
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
   of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
-- **Secret Manager** holds each secret that a job or a service reads at runtime. The data path
-  needs none today.
+- **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
+  `pages-deploy-hook` holds the URL of the deploy hook of the Pages project. OpenTofu creates it
+  without a value, in `region`, with deletion protection.
 - The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
   source, and the configuration grants the access only.
 
@@ -223,7 +228,7 @@ release combines it with the config
 
 `registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
 names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
-its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, and `series`.
+its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`.
 
 On a push to `main` or a manual run, `cd.yaml` runs with the GitHub environment `development` and
 reads three of its variables:
@@ -251,18 +256,32 @@ always belongs to the commit of the git tag.
 | Raw store bucket | `<project_id>-raw` | Bronze. Versioning off |
 | Dataset bucket | `<project_id>-datasets` | Silver |
 | Control bucket | `<project_id>-control` | Plans, done objects, and `leases/<kind>` |
-| Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
-| Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
+| Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work`, `gold-export` | Sizes from `deploy/README.md`, "Job Kinds". `gold-export`: 1 CPU, 2 GiB, 30 minutes, 1 attempt |
+| Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill`, `gold-daily` | From `deploy/workflows/` |
 | Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
 | BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The data stays in the dataset bucket |
+| BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, the procedure `refresh_mirror(mode, build_id)`, and the view `segment_labels` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
+| Gold files bucket | `<project_id>-gold-files` | The releases of the gold files. Public read. A lifecycle rule deletes each object under `releases/` after 90 days |
+| Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value |
 
-Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
-data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+Every bucket has uniform bucket-level access. Every bucket but the bucket of the gold files has no
+public access. `storage.tf` creates the three data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
 `extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 `jobs.tf` creates the Cloud Run jobs in `region`, each from the image that the variable `images`
 pins by digest ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)).
 `workflows.tf` creates one workflow per file of `deploy/workflows/` in `region`, and the Cloud
-Scheduler job.
+Scheduler job. `gold-daily` runs as `gold-build`, and every other workflow runs as
+`workflow-runtime`.
+
+`gold.tf` creates the dataset `gold` in the location of `silver`. Each table takes its columns, its
+description, and its clustering from its file in `deploy/tofu/bigquery/gold/`. Each procedure
+`build_<table>` empties its table with `TRUNCATE TABLE` and inserts the rows of the `SELECT` of
+`gold/sql/<table>.sql`, with the columns of the schema file in order. `templatefile` fills in
+`${gold}` and `${silver}`, the full names of the two datasets. The script `refresh_mirror.sql` is
+the body of the procedure `refresh_mirror(mode STRING, build_id STRING)`. So a new SQL file and its
+schema file add a procedure and a table, and no file of OpenTofu changes. The view
+`segment_labels` holds the rows of `gold/segment_labels.csv`, with a null `cik` for an empty
+`cik`.
 
 `bigquery.tf` creates the BigQuery dataset `silver` in `region`. Each external table reads every
 unit of one silver dataset from the dataset bucket: the replaced units and the files of failed
@@ -315,6 +334,8 @@ The stores of a job come from its variables. Their values follow what the binari
 | `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
 | `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
+| `ARKAD_GOLD_DATASET` | `gold-export` | `<project_id>.gold` | Same |
+| `ARKAD_GOLD_FILES_BUCKET` | `gold-export` | `<project_id>-gold-files` | Same |
 
 A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
 path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`

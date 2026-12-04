@@ -1,0 +1,5 @@
+-- Rebuilds `${table}` from the SELECT of `gold/sql/${table}.sql`.
+TRUNCATE TABLE `${gold}.${table}`;
+INSERT INTO `${gold}.${table}` (${columns})
+${select}
+;

@@ -69,7 +69,7 @@ jobs:
       id: build
       run: |
         images='{}'
-        for binary in backfill daily-filings transform series; do
+        for binary in backfill daily-filings transform series gold-export; do
           image="${IMAGE_REPOSITORY}/${binary}:${GITHUB_SHA}"
           if digest="$(docker buildx imagetools inspect "${image}" --format '{{ .Manifest.Digest }}' 2> /dev/null)"; then
             echo "Reused ${image}"
