@@ -265,6 +265,33 @@ mod run_loop {
     }
 
     #[tokio::test]
+    async fn should_send_no_submissions_request_when_a_new_date_runs_without_submissions() {
+        let root = temporary_root();
+        let sec_client = sec_client();
+        let submissions = SubmissionsMode::Skip;
+        let _ = Extraction::incremental()
+            .daily_filings()
+            .dates([date("2026-10-26")])
+            .as_of(date("2026-10-28"))
+            .sec_client(sec_client.clone())
+            .repositories(repositories(&root))
+            .submissions(submissions)
+            .run(|_, _| {})
+            .await;
+
+        let expected_result = None;
+
+        let result = sec_client
+            .inner
+            .request_counts
+            .per_key()
+            .get(SUBMISSIONS_URL)
+            .copied();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_request_only_the_daily_index_when_a_stored_date_runs_again_without_submissions()
     {
         let root = temporary_root();

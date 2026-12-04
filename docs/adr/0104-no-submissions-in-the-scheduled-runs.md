@@ -55,6 +55,8 @@ Measured on 2026-12-04 in the Cloud Run logs of `arkad-dev-516509`:
   rate limit.
 - A new filing has a null industry code, unless an earlier run stored the `submissions` file of
   its company. The `filings` rows that silver already wrote keep their industry code.
+- A new filing whose company has a stored `submissions` file takes the SIC of the day of that
+  fetch, which can be months old. `sic_retrieved_at` names that day.
 - The screener cannot filter new filings by industry code.
 - `backfill().submissions()` still fetches the files of a list of CIKs on request.
 

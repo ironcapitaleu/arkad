@@ -238,7 +238,7 @@ pub struct StoredIndustry {
 - If the store holds no `submissions` file for the CIK, `industry` is `None`, and the `sic_*`
   columns of `filings` stay null. The `backfill` and `daily_filings` binaries fetch no
   `submissions` file ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)),
-  so a filing day without a file stored by an earlier run has this case. A `submissions` file whose `sic` is empty, is not a
+  so this case holds for each company whose `submissions` file no earlier run stored. A `submissions` file whose `sic` is empty, is not a
   string, or breaks a rule of an industry code also gives `None`. It still enters the inputs of
   the unit. A `submissions` file that is not a JSON object with at most one `sic` field, or a
   JSON array with at most one element, fails the unit.
