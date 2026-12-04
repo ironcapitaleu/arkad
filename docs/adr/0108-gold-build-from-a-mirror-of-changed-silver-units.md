@@ -40,7 +40,9 @@ Terms:
 4. **A guard stops a large daily read.** If the files of the new units hold more than 2 GB, the
    daily build fails and changes nothing. A person starts the full rebuild.
 5. **The SQL lives in `gold/sql/` as BigQuery procedures.** OpenTofu creates them as routines in
-   `gold`. The workflow `gold-daily` calls `gold.build` in one transaction.
+   `gold`. The workflow `gold-daily` calls `gold.build`. It finds the changed units and applies
+   the guard, reads the new rows from the external tables, then changes the tables in one
+   transaction.
 6. **The SQL tests run in BigQuery in development.** A runner writes small inputs as Parquet in
    the Hive layout of silver, creates external tables over them in a dataset `gold_test_<run>`
    that expires after one day, runs the procedures, and compares the output.

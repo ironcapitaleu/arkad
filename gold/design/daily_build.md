@@ -126,7 +126,7 @@ silver column it comes from: an amount is `BIGNUMERIC`, a ratio is `FLOAT64`.
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `cik`, `filing_id` | The per-share values of `statement_lines` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business` or `geographic`), `member`, `name`, `name_source` (`mapping` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `cik`, `axis`, `member`, `fiscal_year_end` | `segments` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `cik`, `accession_number` | `filings` |
-| `screener` | Company | `cik` and each column of `screener.json` | `cik` | `screener.json` |
+| `screener` | Company | `cik` and each column of `screener.json` except `ticker` | `cik` | `screener.json` |
 
 All output tables are clustered by `cik`. A row with a `null` value stays out of `statement_lines`
 and `metrics`. The export writes `null` for each period without a row.
@@ -155,8 +155,8 @@ uses only the plain variables `${gold}` and `${silver}`, the full names of the t
 
 | Procedure | Does |
 | --------- | ---- |
-| `build(mode, build_id)` | Reads the rows of the insert set into a temporary table, then runs the steps below in one transaction, and writes `build_runs` |
-| `refresh_mirror(mode)` | Finds the changed units, deletes and inserts their mirror rows, writes the ledger, and fills the temporary table `affected_companies` |
+| `build(mode, build_id)` | Computes the insert and delete sets and applies the guard. Then it reads the rows of the insert set into a temporary table, runs the steps below in one transaction, and writes `build_runs` |
+| `refresh_mirror()` | Takes the sets and the temporary table of `build`. Deletes and inserts the mirror rows, writes the ledger, and fills the temporary table `affected_companies` |
 | `build_statements()` | Writes `statement_periods` and `statement_lines` |
 | `build_shares()` | Writes `shares` and `split_events` |
 | `build_metrics()` | Writes `metrics`, the split-adjusted per-share values, and `screener` |
@@ -164,7 +164,9 @@ uses only the plain variables `${gold}` and `${silver}`, the full names of the t
 | `build_companies()` | Writes `companies` and `filings` |
 
 Each `build_*` procedure deletes the rows of the affected companies from its tables, then inserts
-their new rows. It reads only the mirror and the output tables written before it. The order of the
+their new rows. `build_companies` also writes `tickers` of every company, as "Mirror Tables" says.
+`screener` holds no ticker. The export takes the `ticker` column of `screener.json` from
+`companies.tickers`. It reads only the mirror and the output tables written before it. The order of the
 list is the order of the calls.
 
 BigQuery runs a multi-statement transaction over DML on native tables
@@ -183,18 +185,20 @@ The SQL tests run in BigQuery in development, not in an emulator.
 - The runner writes the inputs as Parquet files under `gs://<project>-gold/tests/<run>/`, in the
   Hive layout of silver. It creates the `*_all_units` external tables and the view
   `unit_manifests` over them, as `deploy/tofu/` does for silver. So a test reads files the way the
-  daily build does.
+  daily build does. Creating an external table bills nothing.
 - The runner runs the call and compares each output table with the expected rows. It also fails if
-  `refresh_mirror` holds the text `STRUCT(`, the filter form that reads every unit.
+  a file of `gold/sql/` holds the text `STRUCT(`, the filter form that reads every unit.
 - CI runs the suite on each pull request that changes `gold/sql/` or the gold schemas, as the
-  service account `gold-tester`. It can create datasets with the prefix `gold_test_`, write under
-  `tests/` of the bucket `<project>-gold`, and run jobs. It cannot read `silver` or `gold`.
-- A load bills nothing. Each query bills at least 10 MB. A suite of 50 statements bills about
+  service account `gold-tester`. It can create datasets with the prefix `gold_test_` and run jobs.
+  It can write objects in the bucket `<project>-gold` under an IAM condition
+  `resource.name.startsWith("projects/_/buckets/<project>-gold/objects/tests/")`, so it cannot
+  change `extracts/`. It cannot read `silver` or `gold`.
+- Each query bills at least 10 MB. A suite of 50 statements bills about
   0.5 GB.
 
 ## Changed Units
 
-`refresh_mirror` compares the view `silver.unit_manifests` with the ledger. It reads the units of
+`build` compares the view `silver.unit_manifests` with the ledger. It reads the units of
 the datasets `standardized_facts`, `as_is_facts`, `filings`, and `company_tickers`.
 
 1. **Insert set.** A current unit with no ledger row of the same `dataset`, `source`, `unit_kind`,
@@ -203,14 +207,17 @@ the datasets `standardized_facts`, `as_is_facts`, `filings`, and `company_ticker
 2. **Delete set.** A ledger row with no current unit. A replaced unit and each unit of an older
    series base land here.
 3. **Guard.** If the Parquet files of the insert set hold more than 2 GB, and the mode is
-   `daily`, the procedure raises an error and changes nothing. The files of a unit list their
+   `daily`, `build` raises an error before it reads a row of silver, and changes nothing. The files of a unit list their
    bytes in `unit_manifests`. A full read of silver needs a person to start the mode `full`.
 4. **Delete.** Delete the mirror rows whose `source` and `unit_key` belong to the delete set. A
    replaced unit keeps its `unit_key`, so its old version is in the delete set and its new version
    is in the insert set.
-5. **Insert.** Insert the rows of the insert set. `build` reads them from the `*_all_units`
-   external tables, with the filters of "Mirror Tables", into a temporary table before the
-   transaction starts. So the transaction holds DML on native tables only.
+5. **Insert.** Insert the rows of the insert set. After the guard and before the transaction,
+   `build` reads them from the `*_all_units` external tables, with the filters of "Mirror Tables",
+   into a temporary table. So the transaction holds DML on native tables only.
+
+Steps 1 to 3 run in `build` before any read of silver. Steps 4 to 7 run in `refresh_mirror`,
+inside the transaction.
 6. **Affected companies.** Collect the `entity_id` of each row that step 4 deleted or step 5
    inserted.
 7. **Ledger.** Delete the rows of the delete set. Insert the rows of the insert set with the
@@ -379,8 +386,10 @@ because development also runs other queries.
 | Extract jobs | 0 | Extract jobs bill nothing |
 | SQL tests, per CI run | About 0.5 GB | Estimate, 50 statements at 10 MB |
 
-A daily build bills about 1 to 4 GB, so about 30 to 120 GB a month. The limit for a daily build in
-development is 10 GB billed, which is 300 GB a month at most. The guard of "Changed Units"
+A daily build bills about 1 to 4 GB, so about 30 to 120 GB a month. The workflow sets
+`maximum_bytes_billed` of the job that calls `gold.build` to 10 GB in the mode `daily`, and to
+60 GB in the mode `full`. A build over the limit fails and changes nothing. So a daily build bills
+300 GB a month at most. STA-713 checks that BigQuery applies the limit to the whole script. The guard of "Changed Units"
 stops a daily build whose insert set holds more than 2 GB of Parquet. A full rebuild reads every
 current unit once. The files of the current units of `as_is_facts`, `standardized_facts`, and
 `filings` hold about 12.3 GB, so a full rebuild bills an estimated 20 to 40 GB. The mirror and the
