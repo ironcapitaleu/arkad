@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0001045810",
+    "block": "quarterly",
+    "period_end": "2025-04-27",
+    "concept": "EarningsPerShareBasic",
+    "value": 0.77,
+    "derived": false,
+    "filing_id": "sec:0001045810-25-000116",
+    "filed": "2025-05-28"
+  },
+  {
+    "cik": "0001045810",
+    "block": "quarterly",
+    "period_end": "2025-04-27",
+    "concept": "NetIncome",
+    "value": 18775000000,
+    "derived": false,
+    "filing_id": "sec:0001045810-25-000116",
+    "filed": "2025-05-28"
+  },
+  {
+    "cik": "0001045810",
+    "block": "quarterly",
+    "period_end": "2025-07-27",
+    "concept": "NetIncome",
+    "value": 26422000000,
+    "derived": true,
+    "filing_id": "sec:0001045810-25-000209",
+    "filed": "2025-08-27"
+  }
+]

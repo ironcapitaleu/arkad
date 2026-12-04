@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-03-30",
+    "period_end": "2025-06-28",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 94036000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-25-000073",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2024-09-29",
+    "period_end": "2025-06-28",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 313695000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-25-000073",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2024-09-29",
+    "period_end": "2025-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 416161000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-25-000079",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-06-29",
+    "period_end": "2025-09-27",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 102466000000,
+    "rule": "core/period/q4-from-fy@1",
+    "filing_id": "sec:0000320193-25-000079",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2025-09-27",
+    "quarters": 0,
+    "unit": "USD",
+    "value": 359241000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-25-000079",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

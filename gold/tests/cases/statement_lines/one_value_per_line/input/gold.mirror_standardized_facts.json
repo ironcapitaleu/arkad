@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2022-09-25",
+    "period_end": "2022-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 117154000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-23-000006",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2022-10-02",
+    "period_end": "2022-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 110000000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000320193-23-000006",
+    "computed_at": "2026-11-03T07:00:00Z"
+  }
+]

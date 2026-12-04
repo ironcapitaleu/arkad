@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0001234567",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "concept": "Assets",
+    "value": 5000,
+    "derived": false,
+    "filing_id": "sec:0001234567-24-000001",
+    "filed": null
+  },
+  {
+    "cik": "0001234567",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "EarningsPerShareBasic",
+    "value": 1.5,
+    "derived": false,
+    "filing_id": "sec:0001234567-25-000001",
+    "filed": "2025-03-01"
+  },
+  {
+    "cik": "0001234567",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 1000,
+    "derived": false,
+    "filing_id": "sec:0001234567-25-000001",
+    "filed": "2025-03-01"
+  }
+]
