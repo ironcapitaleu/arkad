@@ -72,9 +72,11 @@ pub use summary::{DailyRunSummary, FailedDailyRun};
 /// The number of filing machines, and of `submissions` machines, that one date runs at once
 /// without a call to [`DailyFilingsBuilder::in_flight`].
 ///
-/// With 8 machines, the `daily_filings` binary reached the cap of the rate limiter of the SEC
-/// client. The catch-up of `backfill().all()` was not measured with 8.
-pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 8;
+/// On Cloud Run with the store on a mounted bucket, a filing machine held its slot for 3.3 s on
+/// average for 2.8 requests. To fill the cap of the rate limiter, about 11 machines must run at
+/// once, and about 15 while the Notes step slows the writes. The rate limiter caps the requests at
+/// the SEC whatever this value.
+pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 16;
 
 /// The number of days that the pending rule counts back from
 /// [`as_of`](DailyFilingsBuilder::as_of), `as_of` included. A pending date does not fail the run,
@@ -591,7 +593,7 @@ where
     }
 
     /// Runs one filing machine per detected filing, at most [`in_flight`](Self::in_flight) at
-    /// once, in the order of the filings. Each machine records the index of `detected`, daily or full, as
+    /// once, and returns the outcomes in the order of the filings. Each machine records the index of `detected`, daily or full, as
     /// the input of its files.
     ///
     /// A filing runs no machine if its stored instance passes the size and SHA-256 check and its
@@ -652,14 +654,12 @@ where
                 result,
             }
         });
-        futures_util::stream::iter(extractions)
-            .buffered(self.in_flight)
-            .collect()
-            .await
+        in_input_order(extractions, self.in_flight).await
     }
 
     /// Runs one `submissions` machine per distinct CIK of `filings`, at most
-    /// [`in_flight`](Self::in_flight) at once, in the order in which each CIK first appears.
+    /// [`in_flight`](Self::in_flight) at once, and returns the outcomes in the order in which each
+    /// CIK first appears.
     /// Returns no outcome with [`SubmissionsMode::Skip`].
     async fn extract_companies(
         &self,
@@ -703,11 +703,29 @@ where
                 result,
             }
         });
-        futures_util::stream::iter(extractions)
-            .buffered(self.in_flight)
-            .collect()
-            .await
+        in_input_order(extractions, self.in_flight).await
     }
+}
+
+/// Runs `machines`, at most `in_flight` at once, and returns their outputs in the order of
+/// `machines`.
+///
+/// A machine starts as soon as any running machine ends. A slow machine holds only its own slot,
+/// so it does not stop the machines after it.
+async fn in_input_order<T>(
+    machines: impl Iterator<Item = impl Future<Output = T>>,
+    in_flight: usize,
+) -> Vec<T> {
+    let mut outputs: Vec<(usize, T)> = futures_util::stream::iter(
+        machines
+            .enumerate()
+            .map(|(index, machine)| async move { (index, machine.await) }),
+    )
+    .buffer_unordered(in_flight)
+    .collect()
+    .await;
+    outputs.sort_unstable_by_key(|(index, _)| *index);
+    outputs.into_iter().map(|(_, output)| output).collect()
 }
 
 /// Returns the error of `date` if the full index of its quarter does not cover it yet: if `date`
