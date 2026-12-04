@@ -107,6 +107,7 @@ every company on each run, from this table.
 | Table | One row per | Columns | Key |
 | ----- | ----------- | ------- | --- |
 | `built_units` | Unit whose rows the mirror holds | `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`, `written_at`, `computed_at`, `build_id`, `built_at` | `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`, `written_at` |
+| `build_lock` | Nothing: it holds one row | `build_id`, `locked_at` | None |
 | `build_runs` | Run of `gold.build` | `build_id`, `mode`, `started_at`, `finished_at`, `inserted_units`, `deleted_units`, `affected_companies`, `as_of` | `build_id` |
 
 `as_of` is the date of the latest `written_at` among the units of the ledger after the build. The
@@ -226,8 +227,9 @@ inside the transaction. First, `refresh_mirror` checks the ledger against the se
 the insert set already has a ledger row, or a unit of the delete set has none, another build
 committed in between. Then `refresh_mirror` raises an error, and the run fails and changes nothing.
 The check covers a build that committed before the transaction started, because a transaction
-reads a snapshot. For a build that commits while the transaction runs, BigQuery cancels one of the
-two, because both delete rows of the same tables
+reads a snapshot. For a build that commits while the transaction runs, `refresh_mirror` first
+updates the one row of `build_lock` with its `build_id`. Every build updates that row, whatever its
+sets hold, so BigQuery cancels one of two overlapping transactions
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
 2026-12-04). So two overlapping runs of `gold-daily` never insert a unit twice. STA-713 confirms the
 rule with two overlapping runs in development. No test case covers this check,
