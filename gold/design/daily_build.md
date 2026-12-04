@@ -41,7 +41,7 @@ flowchart TD
     silver --> guard
 
     subgraph golddaily ["workflow gold-daily"]
-        guard["Step 0<br/>list the executions of gold-daily<br/>fails if another one is ACTIVE"] --> load
+        guard["Step 0<br/>list the executions of gold-daily and daily-run<br/>fails if another one is ACTIVE"] --> load
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: view silver.standardized_facts<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
@@ -69,12 +69,17 @@ flowchart TD
 ### Daily Order
 
 STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
-optional map. If the map holds `full: true`, `refresh_mirror` runs in the mode `full`. Only a
-person sets it. The `build_id` is the ID of the workflow execution.
+optional map with two keys:
+
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it.
+- `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+  sets it. Step 0 skips that execution.
+
+The `build_id` is the ID of the workflow execution.
 
 | Step | Call | Reads | Writes | `maximum_bytes_billed` |
 | ---- | ---- | ----- | ------ | ---------------------- |
-| 0 | List the executions of `gold-daily` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
+| 0 | List the executions of `gold-daily` and `daily-run` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | View `silver.standardized_facts` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
@@ -92,10 +97,13 @@ person sets it. The `build_id` is the ID of the workflow execution.
 | 15 | `CALL gold.build_segments()` | `mirror_as_is_facts`, `statement_periods`, view `segment_labels` | `segments` | 5 GB |
 | 16 | `CALL gold.build_files()` | Every output table above, `build_runs` | `files` | 5 GB |
 
-Step 0 stops two runs that overlap. If it finds an execution of `gold-daily` other than its own,
-the run fails and changes nothing. So no two runs call the procedures at the same time. The body
-of a `build_<table>` procedure has no transaction, and two runs that overlap would both run
-`TRUNCATE TABLE` before either runs `INSERT`. The table would then hold its rows twice.
+Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
+argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
+state `ACTIVE`. If it finds one other than its own execution and its `parent_execution`, the run
+fails and changes nothing. So no run calls the procedures while another run builds or while
+`gold-export` of a `daily-run` reads `gold.files`. The body of a `build_<table>` procedure has no
+transaction. If two runs overlap, both can run `TRUNCATE TABLE` before either runs `INSERT`, and
+the table then holds its rows twice.
 
 The workflow returns the bytes billed of each step. A failed step fails the workflow, and no later
 step runs. A step reads only the view `segment_labels` and tables that an earlier step wrote.
@@ -296,6 +304,10 @@ also scans the whole view. So `refresh_mirror` reads the external table, never t
 among the current units of `standardized_facts`, `as_is_facts`, and `filings` in
 `silver.unit_manifests`. `files.sql` writes it into each file.
 
+Only `daily-run` starts the job `gold-export`. A run of `gold-daily` that a person starts, such as
+one with `full: true`, writes no release. The site shows its tables after the export of the next
+`daily-run`.
+
 ## The SQL
 
 The SQL lives in `gold/sql/`, one file per table. OpenTofu (STA-708) creates one procedure
@@ -367,8 +379,8 @@ folders by `source` and `unit_key`, or files by `_FILE_NAME`. STA-713 measures t
 read in development.
 
 Before the cases, the runner checks the filter on the as-is units. A file of `gold/sql/` fails the
-run if it reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`. It also fails if it
-holds `(source, unit_key)`, or a `STRUCT(` with `unit_key`. Only `unit_key IN UNNEST(...)` skips
+run if one of its statements reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`. It
+also fails if it holds `(source, unit_key)`, `(unit_key, source)`, or a `STRUCT(` with `unit_key`. Only `unit_key IN UNNEST(...)` skips
 the folders of the other units, as "The Read of the Insert Set" says.
 
 ## The Export Job
@@ -390,7 +402,7 @@ The job runs these checks. One failed check fails the job:
 1. Each file passes its JSON Schema of `gold/contract/`. The binary compiles the schemas in.
 2. All arrays of each table of a file have the same length.
 3. Each date of `segments.fiscal_year_ends` is a date of `financials.annual.period_ends`.
-4. `companies.json` lists each company file.
+4. Each company of `companies.json` has a company file, and `companies.json` lists each company file.
 
 The job also logs one `warn` event `segment_label_missing` with the count of segment members that
 got their label by the rule of "Segment Labels".
@@ -559,7 +571,7 @@ STA-708 creates the service accounts and their roles.
 | Principal | Roles | Why |
 | --------- | ----- | --- |
 | `gold-build` | `roles/bigquery.dataEditor` on `gold`, `roles/bigquery.dataViewer` on `silver`, `roles/bigquery.jobUser` on the project | Runs the workflow `gold-daily` and its procedures |
-| `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` in step 0 |
+| `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` and `daily-run` in step 0 |
 | `gold-build` | `roles/storage.objectViewer` on the datasets bucket, and on the raw bucket under `sec/company_tickers/` | Reads the external tables of silver and the tickers file |
 | `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files` | Reads `gold.files` and writes the release |
 | The runtime of `daily-run` | Runs `gold-daily` and the job `gold-export`, reads the secret `pages-deploy-hook` | Starts the steps and calls the deploy hook |

@@ -78,7 +78,9 @@ REFERENCE = re.compile(r"`?\$\{(gold|silver)\}\.(\w+)`?")
 FILE_NAME = re.compile(r"\b_FILE_NAME\b", re.IGNORECASE)
 STRUCT_CALL = re.compile(r"\bSTRUCT\s*\(", re.IGNORECASE)
 UNIT_KEY_IN_UNNEST = re.compile(r"\bunit_key\s+IN\s+UNNEST\s*\(", re.IGNORECASE)
-TUPLE_OF_UNIT_KEY = re.compile(r"\(\s*source\s*,\s*unit_key\s*\)", re.IGNORECASE)
+TUPLE_OF_UNIT_KEY = re.compile(
+    r"\(\s*(?:source\s*,\s*unit_key|unit_key\s*,\s*source)\s*\)", re.IGNORECASE
+)
 
 
 class CaseError(Exception):
@@ -124,13 +126,17 @@ def lint_sql_files():
 
 def lint_unit_filter(text):
     """Returns why the text reads every as-is unit, or `None`."""
-    if "as_is_facts_all_units" in text and not UNIT_KEY_IN_UNNEST.search(text):
-        return "it reads `as_is_facts_all_units` with no `unit_key IN UNNEST(`, so it reads every unit"
+    for statement in text.split(";"):
+        if "as_is_facts_all_units" in statement and not UNIT_KEY_IN_UNNEST.search(statement):
+            return (
+                "a statement reads `as_is_facts_all_units` with no `unit_key IN UNNEST(`, "
+                "so it reads every unit"
+            )
     for match in STRUCT_CALL.finditer(text):
         if "unit_key" in parenthesized(text, match.end() - 1):
             return "a filter on a `STRUCT(` with `unit_key` reads every unit"
     if TUPLE_OF_UNIT_KEY.search(text):
-        return "a filter on `(source, unit_key)` reads every unit"
+        return "a filter on a tuple of `source` and `unit_key` reads every unit"
     return None
 
 
