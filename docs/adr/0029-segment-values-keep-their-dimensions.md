@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)) |
+| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)). Amendment 2: Proposed. The project lead confirms |
 | Date | 2026-11-15 |
 | Deciders | The project lead |
 | Ticket | [STA-502](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer) |
@@ -81,6 +81,51 @@ the part rule. Every other alias list of decision 1 applies to it as before.
 
 - A new disclosure kind that holds values per segment needs a further amendment.
 - The rule covers tiers 1 and 2 only. The as-is layer keeps the per-share fact with its dimensions.
+
+## Amendment 2: An Other Part Outside the Segment Does Not Block a Segment Part
+
+Date: 2026-12-04.
+
+**Reason.** Decision 1 runs tiers 1 and 2 on a segment fact with no exception, so the part rule
+ran as on a value without dimensions: an other part in any dimension of the period blocked the
+part. A company often reports an other part for the whole company only. Alphabet's 10-K for 2025
+(`0001652044-26-000018`) reports `RevenueNotFromContractWithCustomer` of -127,000,000 USD, its
+hedging gains, without dimensions. It reports the revenue of each segment as
+`RevenueFromContractWithCustomerExcludingAssessedTax`, a part of `Revenue`. The hedging gains
+blocked that part on every segment, so Google Cloud got no revenue (58,705,000,000 USD). Amazon
+reports no such other part, so its segments got revenue.
+
+In dev on 2026-12-04, of 2,800,390 segment periods with
+`RevenueFromContractWithCustomerExcludingAssessedTax`, 415,219 (14.8%) in 15,545 filings had no
+`Revenue` candidate. The query joined `silver.as_is_facts` with `silver.candidates` on filing,
+period, and dimensions. Not every one of them comes from this cause.
+
+**Decision.** In the part rule, an other part or a total of other parts counts for a period only if
+it falls within the period: the same entity, end, length, and unit, and each dimension of the
+period. For a value without dimensions, every period of the filing falls within it, so its check
+stays as before, and decision 1 of ADR 0049 holds for it unchanged. For a segment fact, an other
+part counts in the same dimensions, or in dimensions that add axes to them.
+
+**Options.**
+
+| Option | Google Cloud revenue | Other part in the segment, such as lease income of Google Cloud |
+| ------ | -------------------- | --------------------------------------------------------------- |
+| **A: other parts in the same or added dimensions (chosen)** | 58,705,000,000 | Blocks |
+| B: other parts in the same dimensions only | 58,705,000,000 | Blocks only without an added axis |
+| C: no change, other parts in any dimension | None | Blocks |
+
+- A keeps one rule for both kinds of value: a value without dimensions holds no dimension, so
+  each period falls within it.
+- B misses an other part that a company reports on its segment and one more axis, such as a
+  product line.
+- C drops the segment part whenever the company reports any other part anywhere.
+
+**Consequences.**
+
+- A segment can get its part when the company reports an other part only for the whole company.
+  If the segment measure includes that other part, the segment value is low by its share. ASC
+  280 lets the company choose the segment measure, so the rule takes the filed value.
+- The rows of a fixed input change, so `transform_version` goes to 3, and silver runs again.
 
 ## Options Considered
 
