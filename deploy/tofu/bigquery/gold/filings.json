@@ -1,0 +1,50 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per filing of a company",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "accession_number",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The accession number of the filing"
+    },
+    {
+      "name": "form",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The form of the filing, such as `10-K` or `10-Q/A`"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date the SEC received the filing"
+    },
+    {
+      "name": "period_of_report",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period the filing reports on"
+    },
+    {
+      "name": "fiscal_year",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The fiscal year the filing reports on"
+    },
+    {
+      "name": "fiscal_period",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The fiscal period the filing reports on, such as `FY` or `Q2`"
+    }
+  ]
+}

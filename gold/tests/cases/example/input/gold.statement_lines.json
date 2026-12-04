@@ -1,0 +1,42 @@
+[
+  {
+    "cik": "0000320193",
+    "block": "annual",
+    "period_end": "2025-09-27",
+    "concept": "Revenue",
+    "value": 416161000000,
+    "derived": false,
+    "filing_id": "0000320193-25-000079",
+    "filed": "2025-10-31"
+  },
+  {
+    "cik": "0000320193",
+    "block": "annual",
+    "period_end": "2025-09-27",
+    "concept": "NetIncomeLoss",
+    "value": 112010000000,
+    "derived": false,
+    "filing_id": "0000320193-25-000079",
+    "filed": "2025-10-31"
+  },
+  {
+    "cik": "0000320193",
+    "block": "annual",
+    "period_end": "2025-09-27",
+    "concept": "EarningsPerShareBasic",
+    "value": 7.49,
+    "derived": false,
+    "filing_id": "0000320193-25-000079",
+    "filed": "2025-10-31"
+  },
+  {
+    "cik": "0000320193",
+    "block": "quarterly",
+    "period_end": "2025-09-27",
+    "concept": "Revenue",
+    "value": null,
+    "derived": true,
+    "filing_id": null,
+    "filed": null
+  }
+]
