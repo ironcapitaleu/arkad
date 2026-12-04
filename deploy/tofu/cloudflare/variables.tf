@@ -58,6 +58,11 @@ variable "redirect_hosts" {
   }
 
   validation {
+    condition     = length(distinct(var.redirect_hosts)) == length(var.redirect_hosts)
+    error_message = "The variable `redirect_hosts` must not hold a host twice."
+  }
+
+  validation {
     condition     = !contains(var.redirect_hosts, var.canonical_domain)
     error_message = "The variable `redirect_hosts` must not hold `canonical_domain`, or the domain redirects to itself."
   }

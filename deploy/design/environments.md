@@ -81,7 +81,6 @@ with its values, and no change to the code
   input that does not come from the GitHub environment, because it is the output of the build, not
   a setting. See "Images".
 
-
 ## Layout of the Code
 
 ```text

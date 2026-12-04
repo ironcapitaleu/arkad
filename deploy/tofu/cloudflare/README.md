@@ -38,7 +38,8 @@ account, and both environments share the Pages project
 | `redirect_list_id` | `280c268509894003ad758769066eaeb4` | The same | The Bulk Redirect list `arkad_frontend`, to which each environment adds the item of its `pages_target` |
 | `redirect_hosts` | `["www.arkadic.dev"]` | `["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]` | The hosts that redirect to `canonical_domain` with a 301, keeping the path and the query string |
 
-No variable has a default. An empty value fails the plan with the name of the variable. A host
+No variable has a default. An empty string fails the plan with the name of the variable.
+`redirect_hosts` can be `[]`. A host
 of `redirect_hosts` is an apex domain or one label below it, and its zone is its last two labels.
 
 ## Token

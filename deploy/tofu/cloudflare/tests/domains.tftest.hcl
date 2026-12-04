@@ -102,6 +102,16 @@ run "should_redirect_the_pages_target_to_the_canonical_domain" {
   }
 }
 
+run "should_reject_a_redirect_host_given_twice" {
+  command = plan
+
+  variables {
+    redirect_hosts = ["arkadic.eu", "arkadic.eu"]
+  }
+
+  expect_failures = [var.redirect_hosts]
+}
+
 run "should_set_the_zone_settings_on_every_zone" {
   command = plan
 
