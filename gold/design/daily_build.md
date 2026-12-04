@@ -107,7 +107,7 @@ every company on each run, from this table.
 | Table | One row per | Columns | Key |
 | ----- | ----------- | ------- | --- |
 | `built_units` | Unit whose rows the mirror holds | `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`, `written_at`, `computed_at`, `build_id`, `built_at` | `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`, `written_at` |
-| `build_lock` | The table: one row, or two after two first builds | `build_id`, `locked_at` | None |
+| `build_lock` | The table: one row, or more after first builds that overlap | `build_id`, `locked_at` | None |
 | `build_runs` | Run of `gold.build` | `build_id`, `mode`, `started_at`, `finished_at`, `inserted_units`, `deleted_units`, `affected_companies`, `as_of` | `build_id` |
 
 `as_of` is the date of the latest `written_at` among the units of the ledger after the build. The
@@ -228,9 +228,9 @@ inside the transaction. Three more steps stop two overlapping builds:
 - Before the transaction, `build` inserts the row of `build_lock` if the table holds none. A test
   runs the same `build`, so each test dataset gets the row too.
 - Inside the transaction, `refresh_mirror` first updates every row of `build_lock` with its
-  `build_id`. If the update changes no row (`@@row_count = 0`), it raises an error. If two first
-  builds both insert a row, the table holds two rows. Each build updates both, so two transactions
-  still conflict.
+  `build_id`. If the update changes no row (`@@row_count = 0`), it raises an error. If first builds
+  overlap, each can insert a row, and the table holds more than one. Each build updates every row,
+  so two transactions still conflict.
 - Then `refresh_mirror` checks the ledger against the sets. If a unit of the insert set already
   has a ledger row, or a unit of the delete set has none, another build committed in between.
   Then `refresh_mirror` raises an error, and the run fails and changes no table but `build_lock`.
