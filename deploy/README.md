@@ -92,7 +92,7 @@ job each. The variable `images` of the module pins the image of each binary by d
 | Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
 | --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
 | `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
-| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
+| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1, or 2 if the memory is more than 4 GiB | "Job Kinds" | "Job Kinds" | "Job Kinds" |
 | `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
 | `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
 

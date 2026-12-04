@@ -45,16 +45,18 @@ minute and the maximum over the tasks, read on 2026-12-04:
 | Base, `series-work-rffb4` | 64 | 66% of 4 GiB, about 2.7 GiB | All tasks passed |
 | Delta, `series-work-vk6zr` | 50 | 88% of 4 GiB before the first task was stopped | 11 tasks failed |
 
-Why a delta task needs more memory than a base task is not measured.
+No measurement shows why a delta task needs more memory than a base task.
 
 ### Decision
 
-1. **A task of the worker step of `series` gets 8 GiB and 2 CPU.** Cloud Run needs at least 2 CPU
-   for a task of more than 4 GiB.
-2. **The series run has 4 parallel tasks.** The 4 tasks take 32 GiB, as the 8 tasks of 4 GiB did.
-   ADR 0098, Amendment 2, holds this count.
+1. **Decision 1 no longer holds. A task of the worker step of `series` gets 8 GiB and 2 CPU.**
+   Cloud Run needs at least 2 CPU for a task of more than 4 GiB.
+2. **The series run has 4 parallel tasks**, as ADR 0098, Amendment 2, decides.
 3. **Decision 2 stays.** A read that holds fewer candidates at once is later work in
    [STA-664](https://linear.app/state-machine/issue/STA-664) (accessed 2026-12-04).
+4. **The memory does not grow past 8 GiB.** Any larger task breaks the quota of 40 GiB at 4
+   parallel tasks. If a delta task runs out of memory at 8 GiB, the fix is the read of STA-664, or
+   1 worker per task.
 
 | Option | Memory of the step | Parallel tasks | Room for an extract job under 40 GiB |
 | ------ | ------------------ | -------------- | ------------------------------------ |
@@ -66,8 +68,8 @@ Why a delta task needs more memory than a base task is not measured.
 ### Consequences
 
 - A base run of 64 tasks takes 16 waves, not 8.
-- The binary `series` starts one worker per CPU, so a task runs 2 workers, not 1. The peak memory of
-  a task can grow with the second worker.
+- The binary `series` starts one worker per CPU, so a task runs 2 workers, not 1. The second worker adds to
+  the peak memory of a task.
 - The peak of a delta task at 8 GiB is not measured. The next `silver-daily` run records it from
   `container/memory/utilizations`. If the peak is far below 8 GiB, a smaller task allows more
   parallel tasks.

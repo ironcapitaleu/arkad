@@ -95,6 +95,8 @@ asks for 64 GiB, more than the quota of 40 GiB.
    extract job that runs at the same time: `backfill` with 8 GiB, or `daily-filings` with 1 GiB.
 2. **Decision 2 stays.** `series-work` of one path workflow (32 GiB) and `transform-notes-work` of
    the other (32 GiB) take 64 GiB.
+3. **Decision 3 no longer holds.** A series task gets 8 GiB and 2 CPU, as
+   [ADR 0081](0081-memory-of-a-series-task.md), Amendment 1, decides.
 
 ### Consequences
 
