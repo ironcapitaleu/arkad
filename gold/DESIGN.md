@@ -146,20 +146,22 @@ The values come from `CommonStockSharesOutstanding`, the latest filed value for 
    and `CapitalClassC` are members, only `CommonClassC` counts.
 3. Otherwise the value of the member `CommonStock` of the axis `EquityComponents` counts.
 
-Two checks drop a value:
+Three steps run on these values, in this order:
 
-- A value below one hundredth of the median of the company is a filing in the wrong scale, such
-  as thousands of shares.
-- A value more than 25% below the values at the dates before and after it is an incomplete total,
-  such as a sum that misses a class of stock. At the first and the last date, the check compares
-  with the one neighboring value.
-
-A split shows as a jump between two filed values for the same date: a later filing restates the
-value of an earlier one. Both values must come from the same rule of the list above, and a sum
-from the same members. The ratio of the restated value to the earlier value is the split ratio.
-It counts if it lies within 3% of `n`, of `1/n`, or of `1.5`, for a whole number `n` from 2 to 100.
-So a 50:1 split, a 1:8 reverse split, and a 3:2 split all count. The company reports the split in
-the first filing that shows the restated value.
+1. **Wrong scale.** Take the filings for one date, oldest first. A value more than 100 times
+   smaller or larger than each neighboring filing is in the wrong scale, such as thousands of
+   shares. It does not count.
+2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
+   filing restates the value of the earlier one. Both values must come from the same rule of the
+   list above, and a sum from the same members. The ratio of the later value to the earlier value
+   is a split if it lies within 0.5% of `n`, `1/n`, `3/2`, or `2/3`, for a whole number `n` from
+   2 to 100. The split takes the nearest of these values, so a ratio of 19.99 gives 20. The
+   company reports the split in the first filing that shows it. The same split in another filing
+   within nine months counts once.
+3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
+   the dates before and after it is an incomplete total, such as a sum that misses a class of
+   stock. It does not count. At the first and the last date, the check compares with the one
+   neighboring value.
 
 ### `segments`
 
@@ -185,7 +187,7 @@ amendments of both, oldest first.
 | `accession_number` | The accession number, such as `0000320193-26-000026` |
 | `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
 | `filed` | The filing date |
-| `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end, so it can differ from a date of `period_ends` by a few days |
+| `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
 
 ## Fixtures
