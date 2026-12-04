@@ -1,20 +1,31 @@
 -- Table: mirror_filings. Inputs: silver.filings. Ticket: STA-713.
 -- One row per 10-K, 10-Q, 10-KT, or 10-QT filing, amendments included: per accession number.
--- Stub: it reads no table and returns no rows, with the columns and types of the table.
+-- The rule of one row per filing is in `gold/DESIGN.md`, "Current Rows".
 SELECT
-  CAST(NULL AS STRING) AS filing_id,
-  CAST(NULL AS STRING) AS cik,
-  CAST(NULL AS STRING) AS accession_number,
-  CAST(NULL AS STRING) AS form,
-  CAST(NULL AS BOOL) AS is_amendment,
-  CAST(NULL AS DATE) AS filed,
-  CAST(NULL AS TIMESTAMP) AS accepted,
-  CAST(NULL AS DATE) AS period_of_report,
-  CAST(NULL AS INT64) AS fiscal_year,
-  CAST(NULL AS STRING) AS fiscal_period,
-  CAST(NULL AS STRING) AS company_name,
-  CAST(NULL AS STRING) AS sic,
-  CAST(NULL AS INT64) AS fiscal_year_end_month,
-  ARRAY<STRING>[] AS tickers,
-  CAST(NULL AS STRING) AS source
-FROM UNNEST(ARRAY<INT64>[])
+  filing_id,
+  LPAD(entity_id, 10, '0') AS cik,
+  REGEXP_REPLACE(filing_id, r'^sec:', '') AS accession_number,
+  form,
+  is_amendment,
+  filed,
+  accepted,
+  period_of_report,
+  fiscal_year,
+  fiscal_period,
+  company_name,
+  IF(industry_scheme = 'sic', industry_code, NULL) AS sic,
+  fiscal_year_end_month,
+  ARRAY(
+    SELECT ticker.item.symbol
+    FROM UNNEST(tickers) AS ticker WITH OFFSET AS position
+    WHERE ticker.item.symbol IS NOT NULL
+    ORDER BY position
+  ) AS tickers,
+  source
+FROM `${silver}.filings`
+WHERE form IN ('10-K', '10-Q', '10-KT', '10-QT', '10-K/A', '10-Q/A', '10-KT/A', '10-QT/A')
+-- The instance document holds the exact period of report, so its row wins over a Notes row.
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY REGEXP_REPLACE(filing_id, r'^sec:', '')
+  ORDER BY IF(source = 'instance', 0, 1), loaded_at DESC
+) = 1

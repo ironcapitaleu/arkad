@@ -1,0 +1,5 @@
+{
+  "description": "A key with an old and a new row keeps the row with the latest computed_at. On a tie of computed_at, the row with the latest loaded_at wins. Another unit is another key.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select"
+}
