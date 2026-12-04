@@ -71,7 +71,7 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 
 | Job kind | Variables of both steps | Variables of the plan step | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
 | -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
-| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 1 GiB |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 4 GiB ([ADR 0105](../docs/adr/0105-memory-of-a-transform-daily-task.md)) |
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 4 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 1 hour | 2 | 8 GiB |
 | `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 8 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
 
