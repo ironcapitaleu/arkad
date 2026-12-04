@@ -352,14 +352,15 @@ because development also runs other queries.
 | ---- | ------------ | ------ |
 | Read the manifests and the ledger | About 30 MB | 10 MB minimum per query, 3 queries |
 | Mirror: 4 filing days of `as_is_facts` | 23 MB | Measured on 2026-12-04 |
-| Mirror: the filings of the same days | Below 20 MB | Estimate, the files hold 4 MB |
+| Mirror: the filings of the same days | 10 MB | Estimate: the files of all 27 filing days hold less than 5 MB, and a query bills at least 10 MB |
 | Mirror: one series delta of `standardized_facts` | 149 MB for 1,789 companies | Measured on 2026-12-04, a delta of 18 tasks |
 | Mirror: one Notes file, once a month | 267 MB | Measured on 2026-12-04, unit `2026_10` |
 | Rebuild of the affected companies | 0.5 to 3 GB | Estimate: 10 statements over at most 3 GB of mirror and output, clustered by company |
 | Extract jobs | 0 | Extract jobs bill nothing |
 | SQL tests, per CI run | About 0.5 GB | Estimate, 50 statements at 10 MB |
 
-A daily build bills about 1 to 4 GB, so about 30 to 120 GB a month. The guard of "Changed Units"
+A daily build bills about 1 to 4 GB, so about 30 to 120 GB a month. The limit for a daily build in
+development is 10 GB billed, which is 300 GB a month at most. The guard of "Changed Units"
 stops a daily build whose insert set holds more than 2 GB of Parquet. A full rebuild reads every
 current unit once. The files of the current units of `as_is_facts`, `standardized_facts`, and
 `filings` hold about 12.3 GB, so a full rebuild bills an estimated 20 to 40 GB. The mirror and the
