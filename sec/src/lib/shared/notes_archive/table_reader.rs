@@ -23,9 +23,9 @@ use super::table_read_error::TableReadError;
 /// rules, such as a `"` at the start of a field that no `"` closes. Each item is one row, or the
 /// first error. After an error, the reader returns `None`.
 ///
-/// A row needs one field per column. If the quoted fields give another count, only `txt.tsv` takes
-/// a row with more fields: its last column `value` holds free text, and some rows of the SEC hold
-/// a tab in it without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
+/// A row needs one field per column. If the quoted fields give another count, the row fails with
+/// [`TableReadError::UnexpectedFieldCount`]. One exception: a `txt.tsv` row with more fields. Its
+/// last column `value` holds free text, and some rows of the SEC hold a tab in it without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
 /// its text. It tries the quoted fields first. If `footlen` or `context` then moves, it tries the
 /// split at each tab.
 ///
@@ -125,9 +125,8 @@ impl Iterator for TableReader {
 
 impl TableReader {
     /// Returns the fields of the record, with its quoted fields read, if their count matches the
-    /// header. Joins the extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
-    /// after the join. It tries the quoted fields first. If a fixed field then moves, it tries the
-    /// split at each tab. Any other count is an error that ends the read.
+    /// header. Joins the extra fields of a `txt.tsv` row into its last column, as the type docs
+    /// say. Any other count is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
         let quoted = unquoted(&record);
@@ -629,7 +628,8 @@ mod tests {
 
     #[test]
     fn should_fail_with_unexpected_field_count_when_the_quoted_fields_give_another_count() {
-        // `"A\tB"` reads as one quoted field, so the row has 2 fields, not 3.
+        // `"A\tB"` reads as one quoted field, so the row has 2 fields. The split at each tab would
+        // give 3.
         let content = b"dimhash\tsegments\tsegt\n0x01\t\"A\tB\"\n";
         let archive = open(&sample_with_dim(content));
         let mut reader = archive
@@ -687,6 +687,28 @@ mod tests {
         let result = reader
             .next()
             .map(|row| row.map(|row| row.get(19).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_the_quoted_fields_of_a_txt_row_give_fewer_fields()
+     {
+        // The quoted footnote `"Note\ta"` gives 19 fields. The split at each tab would give 20.
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\t\"Note\ta\"\t6\tc\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 19,
+        });
+
+        let result = reader.find_map(Result::err);
 
         assert_eq!(result, expected_result);
     }

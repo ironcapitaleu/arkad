@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04). Amendment 2 accepted by the project owner on 2026-12-04 ([STA-686 comment `0e21e8eb`](https://linear.app/state-machine/issue/STA-686), accessed 2026-12-04) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04). Amendment 2 accepted by the project owner on 2026-12-04 ([STA-686 comment `0e21e8eb`](https://linear.app/state-machine/issue/STA-686#comment-0e21e8eb), accessed 2026-12-04) |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
