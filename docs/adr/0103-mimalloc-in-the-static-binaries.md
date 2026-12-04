@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed on 2026-12-04, to be confirmed by the owner |
+| Status | Accepted by the owner on 2026-12-04, in [#841](https://github.com/ironcapitaleu/arkad/pull/841), accessed 2026-12-04 |
 | Date | 2026-12-04 |
 | Deciders | The owner |
 | Ticket | [STA-686](https://linear.app/state-machine/issue/STA-686), accessed 2026-12-04 |
