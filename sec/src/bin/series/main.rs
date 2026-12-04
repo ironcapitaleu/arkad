@@ -47,12 +47,6 @@ use plan::{PlanFailure, plan_with_one_retry};
 use run_stores::{RunStores, StoreVariables};
 use settings::{JobStep, Variables, WorkTask, lease_terms};
 
-/// Runs the plan step or one task of the worker step of the series job, as `ARKAD_JOB_STEP` names
-/// it, and logs the result.
-///
-/// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans, the done objects,
-/// and the leases. Each names a path or `gs://bucket`, and a run on Cloud Run fails at startup
-/// without `gs://`.
 /// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
 /// makes the memory of a run with many threads grow, and slows the run. On another architecture,
 /// the binary keeps the allocator of its libc.
@@ -60,6 +54,12 @@ use settings::{JobStep, Variables, WorkTask, lease_terms};
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// Runs the plan step or one task of the worker step of the series job, as `ARKAD_JOB_STEP` names
+/// it, and logs the result.
+///
+/// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans, the done objects,
+/// and the leases. Each names a path or `gs://bucket`, and a run on Cloud Run fails at startup
+/// without `gs://`.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();

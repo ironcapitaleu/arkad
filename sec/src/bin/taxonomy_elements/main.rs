@@ -48,11 +48,6 @@ impl Display for ReleaseEvent {
     }
 }
 
-/// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
-/// `ARKAD_DATASET_ROOT` names, and logs the result.
-///
-/// Each run is one task with a new execution ID, so a run never writes into the folder of an
-/// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
 /// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
 /// makes the memory of a run with many threads grow, and slows the run. On another architecture,
 /// the binary keeps the allocator of its libc.
@@ -60,6 +55,11 @@ impl Display for ReleaseEvent {
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
+/// `ARKAD_DATASET_ROOT` names, and logs the result.
+///
+/// Each run is one task with a new execution ID, so a run never writes into the folder of an
+/// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
