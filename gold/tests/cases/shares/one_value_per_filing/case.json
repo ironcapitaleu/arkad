@@ -1,0 +1,6 @@
+{
+  "description": "A filing in an instance unit and in a Notes file counts once, with the value of the instance unit. A copy with a copy rank above 0 and a duration do not count. A date before 2014 has no row.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

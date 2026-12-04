@@ -1,0 +1,6 @@
+{
+  "description": "A ratio within 0.5% of n, 1/n, 3/2, or 2/3 takes that value: 1.503 gives 3/2, 19.99 gives 20, and 0.6667 gives 2/3. A ratio of 1.03 or 1.6 shows no split. A split of the same ratio nine months or more after the counted split counts again.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

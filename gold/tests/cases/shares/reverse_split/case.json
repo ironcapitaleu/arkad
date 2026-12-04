@@ -1,0 +1,6 @@
+{
+  "description": "A reverse split of 1 for 10 divides each value filed before it by 10. The split factor is 0.1 at each date whose first filing comes before the reverse split.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

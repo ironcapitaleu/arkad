@@ -1,0 +1,6 @@
+{
+  "description": "A split of 4 for 1 multiplies each value filed before the split by 4. The split factor is 4 at each date whose first filing comes before the split.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}
