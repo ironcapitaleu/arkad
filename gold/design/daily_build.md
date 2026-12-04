@@ -268,7 +268,7 @@ reaches it at build time:
 | Domain | `arkadic.dev` | `arkadic.com` |
 | Deploy step | `POST …/pages/projects/arkad-frontend/deployments` with `branch=dev` | The same with `branch=main` |
 
-The deploy step reads a Cloudflare API token with the permission "Pages: Edit" from Secret
+The deploy step reads a Cloudflare API token with the permission "Pages Write" from Secret
 Manager. A push to the frontend also builds with the last release, so the data and the code of the
 frontend deploy on their own schedules.
 

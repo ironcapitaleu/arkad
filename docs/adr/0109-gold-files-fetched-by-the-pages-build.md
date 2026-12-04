@@ -57,7 +57,8 @@ Compared on 2026-12-04, against the Pages project as the Cloudflare API showed i
 
 Facts behind the tables:
 
-- The Pages project holds a Git source, so Pages refuses a Direct Upload to it. B needs a second
+- `wrangler pages deploy` can deploy to a project with a Git source. But each deployment holds the
+  whole site, so an upload of the data alone to `arkad-frontend` serves no app. B needs a second
   project.
 - The files are public on the site. A public bucket of the same files shows nothing new.
 - The company file of Apple is 63 KB, and 15 KB compressed (ADR 0106). About 6,300 company files
@@ -65,9 +66,9 @@ Facts behind the tables:
 - A daily deploy of both branches uses about 60 of the 500 builds a month of the free plan
   ([Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits), accessed
   2026-12-04).
-- The bucket of each environment is in `europe-west6`. Each fetch of the archive is internet
-  egress of GCS, which costs about US$0.12 per GB. About 100 builds a month fetch about 10 GB,
-  so about US$1.20 a month.
+- Each fetch of the archive is internet egress of GCS. The SKU `22EB-AAE8-FBCD`, "Download
+  Worldwide Destinations (excluding Asia & Australia)", bills the first 100 GiB of a month at 0,
+  then US$0.12 per GiB. About 100 builds a month fetch about 10 GB.
 
 Why A won:
 
@@ -85,8 +86,8 @@ Why A won:
 - A preview branch of the frontend builds with the data of development.
 - The bucket `<project>-gold-files` is the only bucket with public read. Its files are already
   public on the site.
-- The egress of the archive costs about US$1 a month, outside the free tier of GCS in
-  `europe-west6`.
+- The egress of the archive stays below the 100 GiB a month that GCS bills at 0, up to about
+  1,000 builds a month.
 - The token of the Pages API must come from OpenTofu or from the owner. `deploy/tofu/cloudflare/`
   has no CD yet.
 
@@ -103,10 +104,11 @@ Why A won:
   `GET /accounts/<account>/pages/projects/arkad-frontend`. It shows the GitHub source, the build
   command `npm run build`, and the output directory `dist`.
 - ([Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/),
-  accessed 2026-12-04): a project with a Git source takes no Direct Upload.
+  accessed 2026-12-04): `wrangler pages deploy` on a project with a Git source.
 - ([Pages create deployment](https://developers.cloudflare.com/api/resources/pages/subresources/projects/subresources/deployments/methods/create/),
-  accessed 2026-12-04): the field `branch`.
-- ([Cloud Storage pricing](https://cloud.google.com/storage/pricing), accessed 2026-12-04): the
-  egress to the internet.
+  accessed 2026-12-04): the field `branch`, which deploys the `HEAD` of the branch, and the
+  permission "Pages Write".
+- The Cloud Billing catalog, service `95FF-2EF5-5EA1` (Cloud Storage), SKU `22EB-AAE8-FBCD`,
+  read on 2026-12-04.
 - [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the size of the company file of
   Apple.
