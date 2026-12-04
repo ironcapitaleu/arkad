@@ -6,7 +6,7 @@
   "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "as_of": { "$ref": "#/$defs/date" },
     "company": {
       "type": "object",
@@ -50,11 +50,12 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["member", "name", "revenue", "operating_income"],
+            "required": ["axis", "member", "name", "revenue", "operating_income"],
             "additionalProperties": false,
             "properties": {
+              "axis": { "enum": ["business", "geographic"] },
               "member": { "type": "string", "minLength": 1 },
-              "name": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 24 },
               "revenue": { "$ref": "#/$defs/values" },
               "operating_income": { "$ref": "#/$defs/values" }
             }
