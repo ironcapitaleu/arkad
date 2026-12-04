@@ -27,7 +27,8 @@ use super::table_read_error::TableReadError;
 /// the line at each tab. If that also gives another count, only `txt.tsv` takes a row with more
 /// fields: its last column `value` holds free text, and some rows of the SEC hold a tab in it
 /// without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
-/// its text. It tries the quoted fields first, then the split at each tab.
+/// its text. It tries the quoted fields first. If `footlen` or `context` then moves, it tries the
+/// split at each tab.
 ///
 /// The reader holds its own reference to the zipped bytes, so readers of two tables can run on two
 /// threads. It checks the CRC-32 and a member shorter than its unzipped size after the last row,
@@ -127,14 +128,14 @@ impl TableReader {
     /// Returns the fields of the record, with its quoted fields read, if their count matches the
     /// header. Otherwise returns the record split at each tab if its count matches. Joins the
     /// extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
-    /// after the join, first with the quoted fields read, then split at each tab. Any other count
-    /// is an error that ends the read.
+    /// after the join. It tries the quoted fields first. If a fixed field then moves, it tries the
+    /// split at each tab. Any other count is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
-        let quoted = unquoted(&record);
-        if let Some(row) = quoted.as_ref().filter(|row| row.len() == expected) {
-            return Ok(TableRow(row.clone()));
-        }
+        let quoted = match unquoted(&record) {
+            Some(row) if row.len() == expected => return Ok(TableRow(row)),
+            other => other,
+        };
         if record.len() == expected {
             return Ok(TableRow(record));
         }
@@ -632,6 +633,7 @@ mod tests {
 
     #[test]
     fn should_split_at_each_tab_when_the_quoted_fields_give_another_count() {
+        // Models an old-dialect row: `"A` and `B"` are text, and a `"` closes no field.
         let content = b"dimhash\tsegments\tsegt\n0x01\t\"A\tB\"\n";
         let archive = open(&sample_with_dim(content));
         let mut reader = archive

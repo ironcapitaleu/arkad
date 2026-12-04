@@ -980,8 +980,8 @@ quarantines the row or the filing, and the file goes on.
    ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md), Amendment 1). One
    exception: a `txt.tsv` row with more fields than the header. Its last column
    `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
-   extra fields into `value` with a tab, first with the quoted fields read, then split at each
-   tab. If `footlen` then holds no count, or `context` starts
+   extra fields into `value` with a tab. It tries the quoted fields first, then the split at each
+   tab. If `footlen` then holds no count after both, or `context` starts
    with a digit, a tab split the free text of `footnote`, and the row fails. The check misses two
    tabs in `footnote` with an empty or all-digit piece between them. In 2015q3, each of the 8 rows
    with extra fields has an empty `footnote`.

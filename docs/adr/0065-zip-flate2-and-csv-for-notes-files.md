@@ -74,9 +74,9 @@ expected field count.
    and ends with a `"` before the next tab or the end of the line. The reader takes the text
    between the quotes, with each `""` as one `"`. Any other field is text as written.
 3. **The reader checks the field count.** If the quoted fields give another count than the header,
-   the reader takes the split at each tab if that count matches. A row of `txt.tsv` with more
-   fields joins the extra fields into `value`, first with the quoted fields read, then split at
-   each tab.
+   the reader takes the split at each tab if that count matches. If a row of `txt.tsv` has more
+   fields, the reader joins the extra fields into `value`. It tries the quoted fields first. If
+   `footlen` or `context` then moves, it tries the split at each tab.
 
 ### Consequences
 
