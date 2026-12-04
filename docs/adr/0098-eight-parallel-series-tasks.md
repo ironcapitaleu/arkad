@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03). Amendment 2 proposed on 2026-12-04. The owner confirms it |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03). Amendment 2 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |

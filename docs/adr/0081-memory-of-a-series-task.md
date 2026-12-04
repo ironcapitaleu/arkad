@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01). Amendment 1 proposed on 2026-12-04. The owner confirms it |
+| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01). Amendment 1 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04) |
 | Date | 2026-12-01 |
 | Deciders | The owner |
 | Ticket | [STA-559](https://linear.app/state-machine/issue/STA-559), accessed 2026-12-01 |
