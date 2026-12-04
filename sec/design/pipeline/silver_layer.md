@@ -217,7 +217,7 @@ instead of every fact. The provenance of an attribute sits in one row per filing
 | `tickers` | `list<struct<symbol: utf8, exchange: utf8 nullable>>` | `dei:TradingSymbol` and `dei:SecurityExchangeName`, one entry per share class |
 | `fiscal_year_end_raw` | `utf8`, nullable | `0930` from `sub.tsv`, or `--09-27` from the instance |
 | `fiscal_year_end_month` | `uint8`, nullable | The month of the nearest month end, see below |
-| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The `submissions` file of a new filing. Null for a Notes filing |
+| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The `submissions` file of a new filing. Null for a Notes filing, and for a new filing whose company has no stored `submissions` file |
 | Ingestion provenance | as in `as_is_facts` | The raw document of the filing |
 
 - Every attribute names its raw document. The name, the ticker, and the fiscal year end come from

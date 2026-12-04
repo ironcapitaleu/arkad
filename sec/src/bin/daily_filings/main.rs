@@ -36,7 +36,9 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use jiff::Timestamp;
-use sec::implementations::extraction::{DailyFilingsRepositories, Extraction, RunEvent};
+use sec::implementations::extraction::{
+    DailyFilingsRepositories, Extraction, RunEvent, SubmissionsMode,
+};
 
 use batch_log::{
     BatchEvent, daily_summary, log_error, log_item, log_summary, startup_raw_store,
@@ -100,6 +102,9 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         .as_of(previous_day_in_new_york(now))
         .sec_client(sec_client)
         .repositories(repositories)
+        // Silver reads only the industry code from a `submissions` file, and a null industry code
+        // is valid. Each company would cost one request at the rate limit of the SEC.
+        .submissions(SubmissionsMode::Skip)
         .run(move |unit, event| match event {
             RunEvent::Item(item) => log_item(execution_id, unit, item),
             RunEvent::Error(error, kind) => log_error(execution_id, unit, error, kind),
