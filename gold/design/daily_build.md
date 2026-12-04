@@ -319,6 +319,16 @@ Measured on 2026-12-04, for the monthly Notes unit `2026_10`: the read of
 `refresh_mirror.sql`, with the filters above, read 3 files and returned 5,886 rows. It processed
 265 MB and billed 265 MB. The `SET` of its variables billed 10 MB.
 
+The filter on `_FILE_NAME` skips files. Measured on 2026-12-04, for the filing day 2026-12-03,
+whose folder held the file of its current version and the file of an older one:
+
+| Read | Files | Rows | Processed | Billed |
+| ---- | ----- | ---- | --------- | ------ |
+| With the filter on `_FILE_NAME` | 1 | 45,226 | 9.5 MB | 10 MB |
+| Without it | 2 | 90,452 | 19.0 MB | 19.9 MB |
+
+Without the filter, the read returns each row of the unit twice.
+
 ### Runs and `as_of`
 
 `build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
