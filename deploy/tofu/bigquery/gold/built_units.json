@@ -1,0 +1,54 @@
+{
+  "clustering": [],
+  "description": "One row per silver unit of `as_is_facts` whose rows `mirror_as_is_facts` holds",
+  "schema": [
+    {
+      "name": "dataset",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The silver dataset of the unit"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the unit, such as `instance`"
+    },
+    {
+      "name": "unit_kind",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The kind of the unit in `unit_manifests`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the unit"
+    },
+    {
+      "name": "execution_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The execution that wrote the unit"
+    },
+    {
+      "name": "written_at",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the execution wrote the unit"
+    },
+    {
+      "name": "build_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The build that copied the rows of the unit into the mirror"
+    },
+    {
+      "name": "built_at",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the build copied the rows of the unit"
+    }
+  ]
+}

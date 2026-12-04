@@ -1,0 +1,27 @@
+# Builds the tables of the dataset `gold` from silver, after `silver-daily` in `daily-run`. The
+# build ID is the execution ID of this workflow.
+#
+# Argument, optional, as a map:
+#   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
+#         Unset means mode `daily`: `refresh_mirror` reads the changed units only.
+#
+# Steps (STA-717), in this order:
+#   1. Load `gs://<project>-raw/sec/company_tickers/latest.json` into `gold.mirror_company_tickers`
+#      with a load job (WRITE_TRUNCATE).
+#   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`, and
+#      `gold.refresh_mirror(mode, build_id)`.
+#   3. CALL `gold.build_<table>()` for `tickers`, `companies`, `filings`, `statement_periods`,
+#      `statement_lines`, `split_events`, `shares`, `per_share_lines`, `metrics`, `screener`,
+#      `segments`, and `files`.
+#   4. Return the bytes billed of each step.
+#
+# Each CALL sets `maximum_bytes_billed`: 20 GB for each mirror step of a daily run, 120 GB for
+# `refresh_mirror` in mode `full`, and 5 GB for each `build_<table>`. A failed step fails the
+# workflow, and no later step runs.
+#
+# Stub: the workflow runs no step and returns an empty map.
+main:
+  params: [input]
+  steps:
+    - done:
+        return: {}

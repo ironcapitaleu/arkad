@@ -1,0 +1,5 @@
+{
+  "sql": "./example.sql",
+  "mode": "select",
+  "args": {}
+}
