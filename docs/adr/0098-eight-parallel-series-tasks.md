@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03). Amendment 2 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03). Amendment 2 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04). Amendment 3 accepted by the owner on 2026-12-04 ([STA-724 comment `f708265e`](https://linear.app/state-machine/issue/STA-724#comment-f708265e), accessed 2026-12-04) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |
@@ -104,6 +104,60 @@ asks for 64 GiB, more than the quota of 40 GiB.
 - The binary `series`, the workflows `silver-daily` and `silver-backfill`, and the job `series-work`
   hold the same terms: 4 parallel tasks and 8 GiB.
 
+## Amendment 3: Eight Notes Tasks of 4 GiB
+
+Date: 2026-12-04. Ticket: [STA-724](https://linear.app/state-machine/issue/STA-724), accessed
+2026-12-04.
+
+### Reason
+
+Amendment 1 gave a Notes task 8 GiB before its peak was known. Execution
+`transform-notes-work-p5qcx` of 2026-12-04 wrote all 80 Notes units with 4 tasks of 2 CPU and
+8 GiB, with mimalloc ([ADR 0103](0103-mimalloc-in-the-static-binaries.md)):
+
+- The step took 66 minutes. The units took 15,077 s in total, so the step time is about the unit
+  time divided by the parallel tasks.
+- The largest value of `container/memory/utilizations` over the run was 0.39 of 8 GiB, 3.1 GiB, in
+  the minute that 2021q1 ran. The metric has no task label, so this is the largest task of that
+  minute.
+
+Measured locally on 2026-12-04 with 2 CPU, the largest unit, 2021q1 (850 MB zipped), peaks at
+3.47 GiB. With parts of 64 MB ([ADR 0082](0082-count-check-for-the-bucket-split.md),
+Amendment 1), it peaks at 2.65 GiB in the same time, 250 s.
+
+The quotas of `arkad-dev-516509` in `europe-west6` are 40 GiB of memory
+(`MemAllocPerProjectRegion`) and 20 vCPU (`CpuAllocPerProjectRegion`).
+
+### Decision
+
+1. **A task of `transform-notes-work` has 4 GiB and 2 CPU.**
+2. **`transform-notes-work` has 8 parallel tasks.** The 8 tasks take 32 GiB and 16 vCPU. That
+   leaves 8 GiB and 4 vCPU for an extract job: `backfill` with 8 GiB and 2 CPU, or
+   `daily-filings` with 1 GiB and 1 CPU.
+3. **Decision 2 stays.** `series-work` of one path workflow (32 GiB) and `transform-notes-work` of
+   the other (32 GiB) take 64 GiB.
+
+| Option | Memory of the step | vCPU | Headroom over 2.65 GiB | Rounds for 80 Notes files | Expected step time |
+| ------ | ------------------ | ---- | ---------------------- | ------------------------- | ------------------ |
+| 4 tasks of 8 GiB | 32 GiB | 8 | 3.0× | 20 | 66 minutes, measured |
+| 6 tasks of 5 GiB | 30 GiB | 12 | 1.9× | 14 | about 44 minutes |
+| **8 tasks of 4 GiB (chosen)** | 32 GiB | 16 | 1.5× | 10 | about 33 minutes |
+| 10 tasks of 3 GiB | 30 GiB | 20 | 1.1× | 8 | about 26 minutes, with no vCPU left for `backfill` |
+
+The expected times scale the measured 66 minutes by 4 divided by the parallel tasks. The plan
+hands out the largest units first, so the last round holds small units.
+
+### Consequences
+
+- A full Notes step takes about 33 minutes, not 66. The next `silver-backfill` measures it.
+- A Notes unit larger than 2021q1 can pass 4 GiB. The peak grows with the size of the unit: 1.03
+  GiB for 75 MB zipped, 1.93 GiB for 663 MB, 2.65 GiB for 850 MB. If a unit runs out of memory,
+  this decision reopens.
+- 1 CPU allows at most 4 GiB on Cloud Run, but this task keeps 2 CPU. With 1 CPU, 2021q1 took
+  391 s, not 248 s.
+- The binary `transform`, the workflow `silver-backfill`, and the job `transform-notes-work` hold
+  the same terms: 8 parallel tasks and 4 GiB.
+
 ## Options Considered
 
 | Option | Memory of the worker step | Room for an extract job under 40 GiB | Waves of tasks for 64 run tasks |
@@ -149,3 +203,15 @@ asks for 64 GiB, more than the quota of 40 GiB.
   silver-backfill` on 2026-12-03: execution `transform-notes-work-4gwqw`, 80 tasks, parallelism 10,
   limits 1 CPU and 2Gi, "Total of 65 tasks failed".
 - The choice of the owner in the session of 2026-12-03: "8 GiB, 2 CPU".
+- Amendment 3: Cloud Monitoring `run.googleapis.com/container/memory/utilizations` of
+  `transform-notes-work`, 2026-12-04 10:53 to 12:00 UTC, and the event `task_summary` of each
+  task of `transform-notes-work-p5qcx` in Cloud Logging, read on 2026-12-04.
+- Amendment 3: `serviceruntime.googleapis.com/quota/limit` of `run.googleapis.com` in
+  `europe-west6`, read on 2026-12-04: `MemAllocPerProjectRegion` 42949672960,
+  `CpuAllocPerProjectRegion` 20000.
+- Amendment 3: the local runs of 2026-12-04 in the Linear document "STA-690 Findings: Memory and
+  Time of the Notes Silver Job"
+  ([link](https://linear.app/state-machine/document/sta-690-findings-memory-and-time-of-the-notes-silver-job-957f873f73f2),
+  accessed 2026-12-04).
+- Amendment 3: the choice of the owner in the session of 2026-12-04, on 8 tasks of 2 CPU and
+  4 GiB: "let's do it then!!!!"

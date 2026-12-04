@@ -578,9 +578,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   machine per filing and runs them on its threads. No machine forks or joins.
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
-  `transform-notes` and of `transform-daily` each set 4 parallel tasks
-  ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)
-  sets those of `transform-notes`). Both set a task
+  `transform-notes` set 8 parallel tasks of 4 GiB
+  ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)).
+  Those of `transform-daily` set 4 parallel tasks. Both set a task
   timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path
   or `gs://bucket/prefix`, `data` if it is unset or empty. `RawStore` reads it through the
   filesystem or the GCS backend.
