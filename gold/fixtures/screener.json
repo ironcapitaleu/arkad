@@ -1,10 +1,10 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "as_of": "2026-12-04",
   "columns": {
     "cik": ["0000320193", "0000789019", "0001018724", "0001045810", "0001326801", "0001652044"],
     "ticker": ["AAPL", "MSFT", "AMZN", "NVDA", "META", "GOOGL"],
-    "name": ["Apple Inc.", "MICROSOFT CORP", "AMAZON.COM, INC.", "NVIDIA CORP", "META PLATFORMS, INC.", "ALPHABET INC."],
+    "name": ["Apple Inc.", "MICROSOFT CORP", "AMAZON COM INC", "NVIDIA CORP", "Meta Platforms, Inc.", "Alphabet Inc."],
     "currency": ["USD", "USD", "USD", "USD", "USD", "USD"],
     "latest_quarter_end": ["2026-09-26", "2026-09-30", "2026-09-30", "2026-07-26", "2026-09-30", "2026-09-30"],
     "revenue_ttm": [478834000000, 346445000000, 797455000000, 302969000000, 241606000000, 471098000000],
