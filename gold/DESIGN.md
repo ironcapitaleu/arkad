@@ -148,16 +148,17 @@ The values come from `CommonStockSharesOutstanding`, the latest filed value for 
 
 Three steps run on these values, in this order:
 
-1. **Wrong scale.** Take the filings for one date, oldest first. A value more than 100 times
-   smaller or larger than each neighboring filing is in the wrong scale, such as thousands of
-   shares. It does not count.
+1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
+   company is in the wrong scale, such as thousands of shares. It does not count. The median runs
+   over the latest filing for each date. No split of the next step reaches a gap of 500.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both values must come from the same rule of the
-   list above, and a sum from the same members. The ratio of the later value to the earlier value
-   is a split if it lies within 0.5% of `n`, `1/n`, `3/2`, or `2/3`, for a whole number `n` from
-   2 to 100. The split takes the nearest of these values, so a ratio of 19.99 gives 20. The
-   company reports the split in the first filing that shows it. The same split in another filing
-   within nine months counts once.
+   list above, and a sum from the same members. Divide the later value by the earlier value. The
+   ratio is a split if it lies within 0.5% of `n`, `1/n`, `3/2`, or `2/3`. Here `n` is a whole
+   number from 2 to 100. The split takes the nearest of these values, so a ratio of 19.99 gives
+   20. The company reports the split in the first filing that shows it. A later filing that shows
+   a split of the same ratio within nine months of the first one shows the same split. It counts
+   once.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total, such as a sum that misses a class of
    stock. It does not count. At the first and the last date, the check compares with the one
