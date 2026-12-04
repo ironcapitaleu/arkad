@@ -69,8 +69,9 @@ Both sizes wrote the same row counts.
 - The writers of `transform-daily` and `series` use the same constant, so their parts get smaller
   too. Their memory and time are not measured.
 - A series task reads every part of its `candidates`, `filings`, `findings`, and
-  `standardized_facts` units whole, and records one input per part. So it sends about 4 times as many reads for the same bytes, and its
-  list of inputs grows about 4 times. Its time is not measured.
+  `standardized_facts` units whole, and records one input per part. For a unit past 64 MB, it
+  sends about 4 times as many reads for the same bytes, and its list of inputs grows about 4
+  times. Its time is not measured.
 - The peak memory of the writer stays at about one part, now 64 MB of rows, in both splits.
 
 ## Options Considered
