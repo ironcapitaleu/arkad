@@ -460,6 +460,41 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns a `MixedStarts` of `group`, as the series step gives it.
+    fn new_mixed_starts(group: &str) -> FindingRow {
+        FindingRow {
+            kind: FindingKind::MixedStarts,
+            ..new_finding(group)
+        }
+    }
+
+    /// Returns the `MixedStarts` of [`new_mixed_starts`] as the run writes it, with the change
+    /// `new`.
+    fn written_mixed_starts(group: &str) -> FindingRow {
+        FindingRow {
+            kind: FindingKind::MixedStarts,
+            ..written_finding(group, FindingChange::New)
+        }
+    }
+
+    #[test]
+    fn should_write_two_findings_when_two_new_mixed_starts_differ_only_in_the_reason() {
+        let current = Vec::new();
+        let new = vec![
+            new_mixed_starts("operating-cash-flow"),
+            new_mixed_starts("net-change-in-cash"),
+        ];
+
+        let expected_result = vec![
+            written_mixed_starts("net-change-in-cash"),
+            written_mixed_starts("operating-cash-flow"),
+        ];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_write_a_changed_finding_when_the_confirming_filing_differs() {
         let current = vec![finding("Untagged", FindingChange::New, time(1))];
