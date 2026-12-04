@@ -4,7 +4,7 @@
 -- - `values_within_7_days`: a value ends 1 to 7 days from the period of report, as for a filer
 --   with a 52-53 week year.
 -- - `no_value_at_period_end`: the entity has values, but none near this period of report.
--- - `entity_without_any_value`: the entity has no value in `standardized_facts` at all.
+-- - `entity_without_any_value`: the entity has no consolidated value in `standardized_facts`.
 WITH
   -- The current row of each key, as `silver_layer.md`, "`standardized_facts`", defines it.
   current_values AS (

@@ -1,7 +1,8 @@
 -- Findings per kind, source, and year. The year is the year of the first period of the finding.
--- `source` is `notes` or `instance` for a finding of the parse or standardize filing step, and
--- `series` for a finding of the series step. `UndeclaredFamily` and `UnmappedRow` have no period,
--- so their year is null. A series finding counts while it is open, as `silver_layer.md`,
+-- It reads the series rows, and the filing rows of `UndeclaredFamily` and `UnmappedRow`, which
+-- have no series row. The series step copies each `Conflict`, so its filing row is left out.
+-- `source` is `notes` or `instance` for the two parser kinds, and `series` for the others. The
+-- parser kinds have no period, so their year is null. A series finding counts while it is open, as `silver_layer.md`,
 -- "`findings`", defines it: its latest row is not `resolved`.
 WITH
   series_findings_now AS (
@@ -19,7 +20,7 @@ WITH
   open_findings AS (
     SELECT *
     FROM `silver.findings`
-    WHERE step != 'series'
+    WHERE step = 'filing' AND kind IN ('UndeclaredFamily', 'UnmappedRow')
     UNION ALL
     SELECT *
     FROM series_findings_now

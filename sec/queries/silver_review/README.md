@@ -14,7 +14,7 @@ bq query --project_id="$PROJECT" --use_legacy_sql=false < coverage_per_concept.s
 
 | Query | Answers | Bytes billed |
 | ----- | ------- | ------------ |
-| [`findings_per_kind_and_year.sql`](findings_per_kind_and_year.sql) | How many findings of each kind silver holds per year | 5.9 GB |
+| [`findings_per_kind_and_year.sql`](findings_per_kind_and_year.sql) | How many findings of each kind silver holds per year | 0.6 GB |
 | [`coverage_per_concept.sql`](coverage_per_concept.sql) | How many annual reports have a value of each standard concept | 11.8 GB |
 | [`gaps_annual_reports.sql`](gaps_annual_reports.sql) | Which annual reports have no value at their period end | 11.8 GB |
 | [`gaps_entities_without_values.sql`](gaps_entities_without_values.sql) | Which entities have filings but no standardized fact, by taxonomy | 25.4 GB |
@@ -24,8 +24,8 @@ bq query --project_id="$PROJECT" --use_legacy_sql=false < coverage_per_concept.s
 
 The bytes billed are the measurement of 2026-12-04 in dev. They grow with silver. A view of
 `silver` cannot skip files by a filter, so each query reads every current unit of the datasets it
-names. The current-row rule reads every row of `standardized_facts` in a window function, so the
-queries on it bill more than a plain scan. `gaps_entities_without_values.sql` reads `as_is_facts`.
+names. The current-row rules read the key columns of each row, such as `dimensions` and
+`computed_at`. So the queries on `standardized_facts` and `findings` bill more than a plain count. `gaps_entities_without_values.sql` reads `as_is_facts`.
 Keep it out of a dashboard that refreshes.
 
 ## Charts
