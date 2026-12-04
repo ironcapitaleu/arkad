@@ -51,8 +51,6 @@ use xbrl::core::candidate::CandidateValue;
 use xbrl::core::fact::FilingSource;
 use xbrl::core::filing::{EntityId, FilingId};
 use xbrl::core::period::{Duration, Period};
-use xbrl::core::taxonomy::Taxonomy;
-use xbrl::core::taxonomy::registry::Registry;
 use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 use xbrl::us_gaap::UsGaap;
 
@@ -282,10 +280,8 @@ async fn fixture_filing() -> StandardizedFiling {
         rows: notes_fixture_rows(),
         source: notes_source(),
     };
-    let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
-    let registry = Registry::new(vec![plugin]).expect("Given one plug-in, the registry builds");
     let context = FilingContext {
-        registry: RegistryHandle::new(Box::leak(Box::new(registry))),
+        registry: RegistryHandle::us_gaap(),
         transform_version: 1,
         execution_id: Uuid::nil(),
         loaded_at: Timestamp::UNIX_EPOCH,

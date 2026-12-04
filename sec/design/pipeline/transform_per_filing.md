@@ -373,9 +373,12 @@ job design says.
 `FilingContext` holds the registry, the `transform_version`, the `execution_id`, and `loaded_at`.
 Every state of the machine takes it.
 
-- The task builds one `Registry` at its start and keeps it for its whole run, as
-  `&'static Registry<'static>`. The `UsGaap` plug-in is a static value, so the registry borrows
-  nothing short-lived.
+- The task builds one `Registry` at its start with `RegistryHandle::us_gaap`, and keeps it for its
+  whole run, as `&'static Registry<'static>`. The `UsGaap` plug-in is a static value, so the
+  registry borrows nothing short-lived.
+- The registry holds `UsGaap` as `Plugin::WithSegmentAxes`. The alias rule gives a candidate for a
+  fact with dimensions only if the registry names each of its axes as a segment axis. A registry
+  from `Registry::new` names none, so it gives no segment candidate.
 - `RegistryHandle` wraps the reference. Its `Eq`, `Ord`, and `Hash` compare the release IDs of the
   plug-ins, so the context has the value traits that every state context needs.
 - A test passes a registry of fake plug-ins through the same handle.

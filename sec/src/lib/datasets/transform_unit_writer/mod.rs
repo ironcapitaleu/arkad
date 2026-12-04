@@ -474,7 +474,7 @@ mod tests {
         let expected_result = vec![
             ("as_is_facts".to_owned(), 613),
             ("filings".to_owned(), 1),
-            ("candidates".to_owned(), 88),
+            ("candidates".to_owned(), 104),
             ("findings".to_owned(), 0),
         ];
 
@@ -710,7 +710,7 @@ mod tests {
         let expected_result = vec![
             (Some(NotesSplit::Buckets), 613),
             (Some(NotesSplit::Buckets), 1),
-            (Some(NotesSplit::Buckets), 88),
+            (Some(NotesSplit::Buckets), 104),
             (Some(NotesSplit::Buckets), 0),
         ];
 

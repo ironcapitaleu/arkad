@@ -10,7 +10,8 @@ use std::hash::{Hash, Hasher};
 use jiff::Timestamp;
 use state_maschine::prelude::Context as SMContext;
 use uuid::Uuid;
-use xbrl::core::taxonomy::registry::Registry;
+use xbrl::core::taxonomy::registry::{Plugin, Registry};
+use xbrl::us_gaap::UsGaap;
 
 use crate::traits::state_machine::state::Context;
 
@@ -28,6 +29,23 @@ impl RegistryHandle {
     #[must_use]
     pub const fn new(registry: &'static Registry<'static>) -> Self {
         Self(registry)
+    }
+
+    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes.
+    ///
+    /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
+    /// of its axes as a segment axis. A transform task takes this registry. The function leaks the
+    /// plug-in and the registry, so call it once per task.
+    ///
+    /// # Panics
+    ///
+    /// Never panics: the `us-gaap` plug-in alone always gives a registry.
+    #[must_use]
+    pub fn us_gaap() -> Self {
+        let plugin: &'static UsGaap = Box::leak(Box::new(UsGaap::new()));
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(plugin)])
+            .expect("Given the us-gaap plug-in alone, the families of the registry are distinct");
+        Self(Box::leak(Box::new(registry)))
     }
 
     /// Returns the registry.
