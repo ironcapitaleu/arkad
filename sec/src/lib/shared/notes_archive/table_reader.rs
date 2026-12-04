@@ -23,10 +23,9 @@ use super::table_read_error::TableReadError;
 /// rules, such as a `"` at the start of a field that no `"` closes. Each item is one row, or the
 /// first error. After an error, the reader returns `None`.
 ///
-/// A row needs one field per column. If the quoted fields give another count, the reader splits
-/// the line at each tab. If that also gives another count, only `txt.tsv` takes a row with more
-/// fields: its last column `value` holds free text, and some rows of the SEC hold a tab in it
-/// without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
+/// A row needs one field per column. If the quoted fields give another count, only `txt.tsv` takes
+/// a row with more fields: its last column `value` holds free text, and some rows of the SEC hold
+/// a tab in it without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
 /// its text. It tries the quoted fields first. If `footlen` or `context` then moves, it tries the
 /// split at each tab.
 ///
@@ -126,18 +125,15 @@ impl Iterator for TableReader {
 
 impl TableReader {
     /// Returns the fields of the record, with its quoted fields read, if their count matches the
-    /// header. Otherwise returns the record split at each tab if its count matches. Joins the
-    /// extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
+    /// header. Joins the extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
     /// after the join. It tries the quoted fields first. If a fixed field then moves, it tries the
     /// split at each tab. Any other count is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
-        let quoted = match unquoted(&record) {
-            Some(row) if row.len() == expected => return Ok(TableRow(row)),
-            other => other,
-        };
-        if record.len() == expected {
-            return Ok(TableRow(record));
+        let quoted = unquoted(&record);
+        let actual = quoted.as_ref().map_or(record.len(), StringRecord::len);
+        if actual == expected {
+            return Ok(TableRow(quoted.unwrap_or(record)));
         }
         if self.table == NotesTable::Txt {
             let sources = quoted.iter().chain(std::iter::once(&record));
@@ -153,7 +149,7 @@ impl TableReader {
             table: self.table,
             line: record.position().map_or(0, csv::Position::line),
             expected: field_count(expected),
-            actual: field_count(record.len()),
+            actual: field_count(actual),
         })
     }
 
@@ -632,23 +628,22 @@ mod tests {
     }
 
     #[test]
-    fn should_split_at_each_tab_when_the_quoted_fields_give_another_count() {
-        // Models an old-dialect row: `"A` and `B"` are text, and a `"` closes no field.
+    fn should_fail_with_unexpected_field_count_when_the_quoted_fields_give_another_count() {
+        // `"A\tB"` reads as one quoted field, so the row has 2 fields, not 3.
         let content = b"dimhash\tsegments\tsegt\n0x01\t\"A\tB\"\n";
         let archive = open(&sample_with_dim(content));
         let mut reader = archive
             .table(NotesTable::Dim)
             .expect("Given a valid header, the start of the read should always succeed");
 
-        let expected_result = Some(Ok(vec![
-            "0x01".to_owned(),
-            "\"A".to_owned(),
-            "B\"".to_owned(),
-        ]));
+        let expected_result = Some(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Dim,
+            line: 2,
+            expected: 3,
+            actual: 2,
+        });
 
-        let result = reader
-            .next()
-            .map(|row| row.map(|row| row.fields().map(str::to_owned).collect::<Vec<String>>()));
+        let result = reader.find_map(Result::err);
 
         assert_eq!(result, expected_result);
     }
