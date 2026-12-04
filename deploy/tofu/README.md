@@ -1,7 +1,8 @@
 # OpenTofu
 
-This folder holds the one root configuration of OpenTofu for every environment
-([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). No file holds a
+This folder holds the root configuration of OpenTofu for GCP in every environment
+([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). `cloudflare/` holds
+the root configuration for Cloudflare. No file holds a
 project ID or a value of one environment. Each value comes from a variable.
 [`../design/environments.md`](../design/environments.md) describes the environments, the layout,
 and the state.
@@ -24,6 +25,7 @@ and the state.
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, and `scheduler-runtime`, their roles, the roles of `agent_members`, the custom roles `jobReader` and `leaseDeleter`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+| `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
 
 ## Variables
 

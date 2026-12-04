@@ -2,8 +2,8 @@
 
 This document describes the two cloud environments of Arkad, `development` and `production`, and
 the path from a merge to a running job. It covers the data path from the raw store (bronze) to the
-datasets (silver). The `api` service, Supabase, and Cloudflare follow in their own tickets and
-extend this document.
+datasets (silver), and the domains of the frontend on Cloudflare. The `api` service and Supabase
+follow in their own tickets and extend this document.
 
 ## Overview
 
@@ -58,7 +58,8 @@ twelve-factor app takes its config from its environment. A new environment needs
 with its values, and no change to the code
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
 
-- **One root configuration** in `deploy/tofu/`. No folder or file exists per environment.
+- **One root configuration per provider**: GCP in `deploy/tofu/`, Cloudflare in
+  `deploy/tofu/cloudflare/` (Amendment 2 of ADR 0090). No folder or file exists per environment.
 - **The git ref picks the GitHub environment.** CD uses the GitHub environment `development` on
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
@@ -80,8 +81,6 @@ with its values, and no change to the code
   input that does not come from the GitHub environment, because it is the output of the build, not
   a setting. See "Images".
 
-`ironcapitaleu/infra` deploys the frontend the same way.
-
 ## Layout of the Code
 
 ```text
@@ -96,6 +95,7 @@ deploy/
 │   ├── variables.tf              the inputs below, with their validations
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
+│   ├── cloudflare/               the root configuration of Cloudflare, see "Domains of the Frontend"
 │   └── modules/                  a module only where a kind of resource repeats
 └── workflows/                    the Cloud Workflows files (ADR 0084)
 ```
@@ -373,8 +373,46 @@ sets `concurrency` to one group per environment, `deploy-development` or `deploy
 environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
 cancels the waiting one, and applies every change. Every merge still leaves `<binary>:<sha>` in development.
 
+## Domains of the Frontend
+
+Cloudflare Pages serves the frontend. Both environments share the Pages project `arkad-frontend`,
+and each environment adds its own canonical domain to it
+([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
+configuration `deploy/tofu/cloudflare/` holds the resources of an environment: the records,
+the custom domain, the redirect rules, the list item, and the Turnstile widget. Its [`README.md`](../tofu/cloudflare/README.md) lists
+the values.
+
+| Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
+| ----------- | ---------------- | --------- | ------ | -------------------- |
+| `development` | `arkadic.dev` | `dev.frontend-3l9.pages.dev` | The branch `dev` | `www.arkadic.dev` |
+| `production` | `arkadic.com` | `frontend-3l9.pages.dev` | The branch `main` | `www.arkadic.com`, `arkadic.eu`, `www.arkadic.eu` |
+
+```mermaid
+flowchart LR
+    eu["arkadic.eu, www.arkadic.eu, www.arkadic.com"] -- "301" --> com["arkadic.com"]
+    wwwdev["www.arkadic.dev"] -- "301" --> dev["arkadic.dev"]
+    pmain["frontend-3l9.pages.dev (main)"] -- "301 (Bulk Redirect)" --> com
+    pdev["dev.frontend-3l9.pages.dev (dev)"] -- "301 (Bulk Redirect)" --> dev
+    com -- "CNAME" --> pmain
+    dev -- "CNAME" --> pdev
+```
+
+- A redirect keeps the path and the query string. A redirect host has a proxied `AAAA` record to
+  `100::`, so that its requests reach the redirect rule.
+- The `pages.dev` host of an environment redirects to its canonical domain with a 301, through an
+  item of the Bulk Redirect list `arkad_frontend` of the account. The item leaves the subdomains alone, so the
+  preview of each branch stays reachable.
+- Each zone has SSL mode `strict`, and HTTPS always on.
+- The Turnstile widget of an environment allows only its canonical domain. Its site key is the
+  variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
+  under "Preview" for development.
+- The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
+  exist outside OpenTofu. The configuration reads the zones by name.
+
 ## Open Points
 
+- **The deploy of Cloudflare.** CD does not plan or apply `deploy/tofu/cloudflare/`. The owner
+  applies it by hand, as its `README.md` says, until a workflow does.
 - **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
   list above. A missing role fails the apply and names the
   permission.

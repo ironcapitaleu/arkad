@@ -1,0 +1,118 @@
+# OpenTofu for Cloudflare
+
+This folder holds the root configuration of OpenTofu for the Cloudflare side of the frontend in
+every environment. It follows the rules of the root configuration in [`../`](../README.md): no
+file holds a value of one environment, and each value comes from a variable
+([ADR 0090](../../../docs/adr/0090-one-opentofu-root-for-every-environment.md), Amendment 2).
+[`../../design/environments.md`](../../design/environments.md), "Domains of the Frontend",
+describes the domains.
+
+| File | Holds |
+| ---- | ----- |
+| `versions.tf` | The OpenTofu version and the version of the `cloudflare` provider |
+| `.terraform.lock.hcl` | The checksums of the provider from the OpenTofu registry |
+| `providers.tf` | The `gcs` backend, under the prefix `cloudflare`, and the `cloudflare` provider |
+| `variables.tf` | The inputs, with their validations |
+| `locals.tf` | The zone of each redirect host, and the settings of every zone |
+| `zones.tf` | The zones, read by name, and their settings: SSL `strict`, and HTTPS always on |
+| `pages.tf` | The custom domain of the environment on the Pages project, and its CNAME record |
+| `redirects.tf` | A proxied record for each redirect host, one redirect ruleset per zone, and the item of the Bulk Redirect list that sends `pages_target` to the canonical domain |
+| `turnstile.tf` | The Turnstile widget of the contact page |
+| `outputs.tf` | The URL of the frontend and the site key of the Turnstile widget |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+
+The configuration manages none of the zones, not the Pages project, and not the Bulk Redirect list
+`arkad_frontend` or its account rule. The zones exist in the
+account, and both environments share the Pages project
+([ADR 0107](../../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)).
+
+## Variables
+
+| Variable | Development | Production | Meaning |
+| -------- | ----------- | ---------- | ------- |
+| `environment` | `development` | `production` | The name of the environment. Only resource names read it |
+| `account_id` | `60b160cbacedf684282d13e2cea55832` | The same | The Cloudflare account of the zones, the Pages project, and the widget |
+| `pages_project` | `arkad-frontend` | The same | The Pages project of the frontend |
+| `pages_target` | `dev.frontend-3l9.pages.dev` | `frontend-3l9.pages.dev` | The `pages.dev` host that the canonical domain points to: the alias of the branch `dev`, or the project host, which serves `main` |
+| `canonical_domain` | `arkadic.dev` | `arkadic.com` | The domain that serves the frontend |
+| `redirect_list_id` | `280c268509894003ad758769066eaeb4` | The same | The Bulk Redirect list `arkad_frontend`, to which each environment adds the item of its `pages_target` |
+| `redirect_hosts` | `["www.arkadic.dev"]` | `["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]` | The hosts that redirect to `canonical_domain` with a 301, keeping the path and the query string |
+
+No variable has a default. An empty string fails the plan with the name of the variable.
+`redirect_hosts` can be `[]`. A host
+of `redirect_hosts` is an apex domain or one label below it, and its zone is its last two labels.
+
+## Token
+
+The provider reads an API token of the account from `CLOUDFLARE_API_TOKEN`. The token needs these
+permissions:
+
+| Scope | Permission |
+| ----- | ---------- |
+| Account | Cloudflare Pages: Edit |
+| Account | Turnstile: Edit |
+| Account | Account Filter Lists: Edit |
+| Zone | Zone: Read |
+| Zone | Zone Settings: Edit |
+| Zone | DNS: Edit |
+| Zone | Single Redirect: Edit |
+
+Limit the token to the account and the zones of the environment.
+
+## Apply
+
+The owner applies by hand, with the login of `gcloud` that "First Apply" of
+[`../README.md`](../README.md) uses. Run the commands in `deploy/tofu/cloudflare/`.
+
+1. Connect the configuration to the state bucket of the project of the environment. The state
+   sits under the prefix `cloudflare`, next to the state of `deploy/tofu/`:
+
+   ```bash
+   tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
+   ```
+
+2. Export the token and the values of "Variables":
+
+   ```bash
+   export CLOUDFLARE_API_TOKEN=<token>
+   ```
+
+   ```bash
+   export TF_VAR_environment=<environment> TF_VAR_account_id=<account_id> TF_VAR_pages_project=<pages_project> TF_VAR_pages_target=<pages_target>
+   ```
+
+   ```bash
+   export TF_VAR_canonical_domain=<canonical_domain> TF_VAR_redirect_hosts='<redirect_hosts>' TF_VAR_redirect_list_id=<redirect_list_id>
+   ```
+
+3. Before the first apply in development, delete the item `dev.frontend-3l9.pages.dev/` of the
+   list `arkad_frontend` in the dashboard. It sends the alias to `dev.ironcapital.app`, and the
+   item of this configuration has the same source. The other three items of the list, read on
+   2026-12-04, have the sources `www.ironcapital.eu/`, `www.ironcapital.app/`, and
+   `www.iron-capital.eu/`, so none collides with the item of production.
+
+4. Write the plan, read it, and apply it:
+
+   ```bash
+   tofu plan -out=tfplan
+   ```
+
+   ```bash
+   tofu apply tfplan
+   ```
+
+5. Read the site key of the widget, and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
+   for development under "Preview", for production under "Production". Then redeploy the branch.
+
+   ```bash
+   tofu output turnstile_sitekey
+   ```
+
+## Provider Upgrade
+
+After you change the provider version in `versions.tf`, run this command in
+`deploy/tofu/cloudflare/`, and commit `.terraform.lock.hcl`:
+
+```bash
+tofu providers lock -platform=darwin_arm64 -platform=linux_amd64
+```
