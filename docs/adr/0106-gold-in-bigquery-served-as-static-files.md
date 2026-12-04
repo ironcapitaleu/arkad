@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) of 2026-12-04: Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04) |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
@@ -51,7 +51,7 @@ Terms:
 
 ## Amendment 1: Read Rule, Tests, Delivery, and Coverage
 
-> **Proposed on 2026-12-04. The project lead confirms.** It changes decision 2 and answers three of
+> **Accepted by the project lead on 2026-12-04** ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). It changes decision 2 and answers three of
 > the four Open Questions. Decisions 1 and 3 to 5 stay.
 
 ### Why
