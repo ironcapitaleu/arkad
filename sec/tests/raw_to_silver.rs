@@ -640,7 +640,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_instance_sourc
 }
 
 #[test]
-fn should_write_104_candidates_and_none_blocked_per_source_for_the_fixture_filing() {
+fn should_write_the_candidates_and_none_blocked_per_source_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
     let candidates = &first.candidates;
     let blocked = |rows: &[CandidateRow]| {
@@ -682,7 +682,7 @@ fn should_write_no_conflict_and_one_mixed_starts_finding_per_year_for_the_fixtur
 }
 
 #[test]
-fn should_write_108_standardized_facts_for_the_fixture_filing() {
+fn should_write_the_standardized_facts_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
 
     let expected_result = 108;

@@ -536,8 +536,8 @@ can remove such files once no attempt of their execution runs.
 - The old unit stays. A read "as silver held it at T" takes, per unit key, the latest unit written at
   or before T.
 - So a replay replaces exactly the rows of its unit for a default read, and deletes nothing.
-- `transform_version` changes only when the parser output changes. A golden test pins the output of
-  the fixtures to the version. If the output changes and the version does not, the test fails.
+- `transform_version` changes when the byte form or the rows of a fixed input change. The golden
+  test pins the byte form to the version. A change of the rows needs a bump by hand.
 - The raw store keeps one version of `submissions`. So a replay of a `filing_day` after a new fetch
   takes the SIC of the new fetch, and `sic_retrieved_at` shows it.
 

@@ -39,6 +39,7 @@ use sec::shared::filing_context::{FilingContext, RegistryHandle};
 use sec::shared::filing_input::NotesFilingInput;
 use sec::shared::series_task::{SeriesTask, SeriesTaskContext};
 use sec::shared::standardized_filing::StandardizedFiling;
+use sec::shared::transform_version::TRANSFORM_VERSION;
 use sec::tests::fixtures::sample_source_document::notes_source;
 use sec::traits::state_machine::state::State;
 use storage::JobKind;
@@ -241,7 +242,7 @@ where
         unit_kind: UnitKind::NotesFile,
         unit_key: unit_key.to_owned(),
         inputs: Vec::new(),
-        transform_version: 1,
+        transform_version: TRANSFORM_VERSION,
         split: None,
         computed_at: None,
         run_tasks: None,
@@ -282,7 +283,7 @@ async fn fixture_filing() -> StandardizedFiling {
     };
     let context = FilingContext {
         registry: RegistryHandle::us_gaap(),
-        transform_version: 1,
+        transform_version: TRANSFORM_VERSION,
         execution_id: Uuid::nil(),
         loaded_at: Timestamp::UNIX_EPOCH,
     };
@@ -341,7 +342,7 @@ const fn terms() -> LeaseTerms {
 
 fn run(execution_id: Uuid) -> RunColumns {
     RunColumns {
-        transform_version: 1,
+        transform_version: TRANSFORM_VERSION,
         execution_id,
         loaded_at: Timestamp::now(),
     }

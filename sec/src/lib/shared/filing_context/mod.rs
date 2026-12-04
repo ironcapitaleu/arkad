@@ -164,6 +164,22 @@ mod tests {
         hasher.finish()
     }
 
+    #[test]
+    fn should_name_the_segment_axes_of_us_gaap_for_the_us_gaap_registry() {
+        let family = xbrl::core::concept::NamespaceFamily::new("us-gaap")
+            .expect("Given a hardcoded family, the creation should always succeed");
+
+        // `UsGaap` names 7 segment axes, such as `BusinessSegments`.
+        let expected_result = Some(7);
+
+        let result = RegistryHandle::us_gaap()
+            .registry()
+            .segment_axes(&family)
+            .map(|plugin| plugin.segment_axes().len());
+
+        assert_eq!(result, expected_result);
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_filing_context() {
