@@ -68,6 +68,8 @@ Both sizes wrote the same row counts.
 - A unit writes about 4 times as many Parquet files, and 2% more bytes.
 - The writers of `transform-daily` and `series` use the same constant, so their parts get smaller
   too. Their memory and time are not measured.
+- A series task reads every part of a `candidates` unit whole, so it sends about 4 times as many
+  reads for the same bytes. Its time is not measured.
 - The peak memory of the writer stays at about one part, now 64 MB of rows, in both splits.
 
 ## Options Considered
@@ -107,9 +109,9 @@ Both sizes wrote the same row counts.
 - `PART_FLUSH_BYTES = 256_000_000` in `sec/src/lib/datasets/unit_writer/constants.rs` at commit
   `e976a3a2f38da18d5a571d6d91c6a7abba0f3d8b`.
 - Amendment 1: the local runs of 2026-12-04 above, sampled every 0.5 s from `/proc/<pid>/status`
-  (`VmRSS`). The Linear document "STA-690 Findings: Memory and Time of the Notes Silver Job"
-  ([link](https://linear.app/state-machine/document/sta-690-findings-memory-and-time-of-the-notes-silver-job-957f873f73f2),
-  accessed 2026-12-04) holds the profile.
+  (`VmRSS`).
+  [Linear document "STA-690 Findings: Memory and Time of the Notes Silver Job"](https://linear.app/state-machine/document/sta-690-findings-memory-and-time-of-the-notes-silver-job-957f873f73f2)
+  (accessed 2026-12-04) holds the profile.
 - The channels of 2 × N filings: `let capacity = 2 * workers.get();` in
   `sec/src/lib/jobs/transform/notes_pipeline/mod.rs` at commit
   `e976a3a2f38da18d5a571d6d91c6a7abba0f3d8b`.

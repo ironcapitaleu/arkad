@@ -718,7 +718,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_flush_at_64_mb_when_a_write_starts() {
+    async fn should_set_the_flush_size_to_64_mb_for_a_new_writer() {
         let (_directory, store) = store();
 
         let expected_result = 64_000_000;
