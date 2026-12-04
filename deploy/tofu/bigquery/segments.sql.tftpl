@@ -1,6 +1,5 @@
--- One row per segment value of `standardized_facts` and per pair of its dimensions. A segment
--- value is the current row of a key with dimensions: its latest `computed_at`, unless that row
--- has `change` = `removed`. A short duration, of 0 quarters, adds `period_start` to the key.
+-- One row per segment value of `standardized_facts` and per pair of its dimensions. The current
+-- row of a key follows `silver_layer.md`, "`standardized_facts`".
 WITH current_values AS (
   SELECT *
   FROM `${silver}.standardized_facts`
