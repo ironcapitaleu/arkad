@@ -92,7 +92,8 @@ run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
 
 # The writer names each list element `item`, and BigQuery reads it as a field of each element. A
 # list column without that field reads every value as NULL. The check covers the list columns of
-# the top level and of the element of a list, such as `inputs.item.dimensions`.
+# the top level and of the element of a list, such as `inputs.item.dimensions`. It does not reach a
+# deeper list.
 run "should_hold_one_field_named_item_for_every_list_column" {
   command = plan
 

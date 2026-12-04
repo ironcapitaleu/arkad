@@ -60,7 +60,7 @@ Measured on 2026-12-04 in dev, on the files of the STA-686 runs, as `arkad-dev-a
 ## Sources
 
 - `sec/src/lib/datasets/implementations/unit_manifest_row/mod.rs` and `schema_v1.txt` at commit
-  `47803c3d`: the writer and the list shape.
+  `c09190d7`: the writer and the list shape.
 - `bq query` in dev on 2026-12-04: `TO_JSON_STRING(files)` of `unit_manifests_all_units` with the
   schema without `item` returned `[{"path":null,"bytes":null,"crc32c":null,"row_count":null}]`.
 - `bq query` in dev on 2026-12-04 with temporary external tables and the schema with `item`: 106,453
