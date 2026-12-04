@@ -538,7 +538,7 @@ the code:
   20 minutes cover the rest of the plan step, at most 10 minutes, and the start of the worker step.
   The series plan step reads the clock before it reads the entities of the `candidates` units, so
   for a series run the 10 minutes also cover those reads. For 80 Notes files,
-  10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
+  4 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 40 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
   plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
@@ -577,7 +577,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   machine per filing and runs them on its threads. No machine forks or joins.
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
-  `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
+  `transform-notes` and of `transform-daily` each set 4 parallel tasks
+  ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)
+  sets those of `transform-notes`). Both set a task
   timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path
   or `gs://bucket/prefix`, `data` if it is unset or empty. `RawStore` reads it through the
   filesystem or the GCS backend.
