@@ -4,7 +4,8 @@ Gold holds the companies and their facts, ready to serve. The screener and the c
 frontend read gold as static JSON files. This document defines those files: their paths, their
 fields, and how each value comes from silver.
 [ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md) records why gold lives in
-BigQuery and reaches the frontend as files.
+BigQuery and reaches the frontend as files. [`design/daily_build.md`](design/daily_build.md)
+describes the tables, the daily build, and the export.
 
 ## The Files
 

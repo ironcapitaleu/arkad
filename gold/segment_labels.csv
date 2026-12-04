@@ -1,0 +1,23 @@
+cik,member,label
+0000320193,AmericasSegment,Americas
+0000320193,EuropeSegment,Europe
+0000320193,GreaterChinaSegment,Greater China
+0000320193,JapanSegment,Japan
+0000320193,RestOfAsiaPacificSegment,Rest of Asia Pacific
+0000789019,IntelligentCloud,Intelligent Cloud
+0000789019,MorePersonalComputing,More Personal Computing
+0000789019,ProductivityAndBusinessProcesses,Productivity & Business
+0001018724,AmazonWebServicesSegment,AWS
+0001018724,InternationalSegment,International
+0001018724,NorthAmericaSegment,North America
+0001045810,AllOther,All Other
+0001045810,ComputeAndNetworking,Compute & Networking
+0001045810,Gpu,GPU
+0001045810,Graphics,Graphics
+0001045810,TegraProcessor,Tegra Processor
+0001326801,FamilyOfApps,Family of Apps
+0001326801,RealityLabs,Reality Labs
+0001652044,GoogleInc.,Google
+0001652044,GoogleCloud,Google Cloud
+0001652044,GoogleServices,Google Services
+0001652044,AllOtherSegments,Other Bets
