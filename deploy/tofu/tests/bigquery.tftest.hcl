@@ -91,13 +91,20 @@ run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
 }
 
 # The writer names each list element `item`, and BigQuery reads it as a field of each element. A
-# list column without that field reads every value as NULL.
+# list column without that field reads every value as NULL. The check covers the list columns of
+# the top level and of the element of a list, such as `inputs.item.dimensions`.
 run "should_hold_one_field_named_item_for_every_list_column" {
   command = plan
 
   assert {
-    condition     = alltrue(flatten([for table in google_bigquery_table.silver_all_units : [for field in jsondecode(table.external_data_configuration[0].schema) : length(field.fields) == 1 && field.fields[0].name == "item" if field.mode == "REPEATED"]]))
-    error_message = "Got '${jsonencode(flatten([for key, table in google_bigquery_table.silver_all_units : [for field in jsondecode(table.external_data_configuration[0].schema) : "${key}.${field.name}: ${jsonencode([for inner in field.fields : inner.name])}" if field.mode == "REPEATED"]]))}'."
+    condition = alltrue(flatten([for table in google_bigquery_table.silver_all_units : [
+      for field in flatten([for column in jsondecode(table.external_data_configuration[0].schema) : concat([column], try(column.fields[0].fields, []))]) :
+      length(try(field.fields, [])) == 1 && try(field.fields[0].name, "") == "item" if field.mode == "REPEATED"
+    ]]))
+    error_message = "Got '${jsonencode(flatten([for key, table in google_bigquery_table.silver_all_units : [
+      for field in flatten([for column in jsondecode(table.external_data_configuration[0].schema) : concat([column], try(column.fields[0].fields, []))]) :
+      "${key}.${field.name}: ${jsonencode([for inner in try(field.fields, []) : inner.name])}" if field.mode == "REPEATED"
+    ]]))}'."
   }
 }
 

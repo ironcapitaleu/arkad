@@ -269,7 +269,8 @@ unit of one silver dataset from the dataset bucket: the replaced units and the f
 attempts too. Its folder keys, such as `source` and `unit_key`, are columns. Its schema comes from
 `deploy/tofu/bigquery/<dataset>.json`, which copies the schema snapshot of the dataset, because an
 empty bucket holds no file to detect a schema from. A test checks that each file names the
-top-level columns of the newest snapshot. It does not check the types.
+top-level columns of the newest snapshot. It does not check the types. Another test checks that
+each list column holds one field `item`.
 
 The writer names the element of each list `item`, and BigQuery keeps that name as a field. So a
 query reads a list column through `item`, as in
