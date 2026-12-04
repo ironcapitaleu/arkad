@@ -209,9 +209,8 @@ hands out the largest units first, so the last round holds small units.
 - Amendment 3: `serviceruntime.googleapis.com/quota/limit` of `run.googleapis.com` in
   `europe-west6`, read on 2026-12-04: `MemAllocPerProjectRegion` 42949672960,
   `CpuAllocPerProjectRegion` 20000.
-- Amendment 3: the local runs of 2026-12-04 in the Linear document "STA-690 Findings: Memory and
-  Time of the Notes Silver Job"
-  ([link](https://linear.app/state-machine/document/sta-690-findings-memory-and-time-of-the-notes-silver-job-957f873f73f2),
-  accessed 2026-12-04).
+- Amendment 3: the local runs of 2026-12-04 in the
+  [Linear document "STA-690 Findings: Memory and Time of the Notes Silver Job"](https://linear.app/state-machine/document/sta-690-findings-memory-and-time-of-the-notes-silver-job-957f873f73f2)
+  (accessed 2026-12-04).
 - Amendment 3: the choice of the owner in the session of 2026-12-04, on 8 tasks of 2 CPU and
   4 GiB: "let's do it then!!!!"
