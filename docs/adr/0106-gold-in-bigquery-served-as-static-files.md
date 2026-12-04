@@ -66,7 +66,7 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
 
 - A full read of the view `silver.standardized_facts` bills about 8.1 GB.
 - A full read of the columns of the view `silver.filings` that gold needs billed 110 MB, for
-  429,292 rows.
+  429,292 rows. 417,275 of them have the form of a 10-K or a 10-Q, or a variant of one.
 - A full read of `as_is_facts` bills about 98 GB.
 - A read of the changed units of `silver.as_is_facts_all_units` for one filing day (2026-12-03),
   with the unit keys in a script variable and `unit_key IN UNNEST(keys)`, processed 6.5 MB and
@@ -101,12 +101,13 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
   columns `cik`, `member`, and `label`. A label has at most 24 characters. An empty `cik` matches
   every company. For a member without an entry, a fixed rule builds the label from the member
   name:
-  - Drop a final `Segment`, `Segments`, or `Member`.
+  - Drop a final `Segment`, `Segments`, or `Member`, and a final period.
   - Split the words before a capital that follows a lowercase letter, and before a digit that
     follows a letter.
   - Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
   - If the label has more than 24 characters, keep the leading whole words that fit in 23, and
-    add `…`.
+    add `…`. If the first word alone has more than 23 characters, keep its first 23, and add
+    `…`.
 - **Coverage.** Every company with a 10-K or 10-Q in silver: 15,298 on 2026-12-04, against the
   limit of 20,000 files of a Pages deployment.
 - **Changed units.** A ledger of built units finds them, for `as_is_facts` only. Decision 1 of this
@@ -115,9 +116,17 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
 
 ### Consequences of the Amendment
 
-- A daily build bills about 8.1 GB for `standardized_facts`, 0.11 GB for `filings`, at least 20 MB
-  for the changed units of `as_is_facts`, and the rebuild of the output tables. A month of daily
-  builds stays below the free tier of 1 TiB, but uses a large part of it.
+- A daily build bills an estimated 23 GB: 8.1 GB for `standardized_facts`, 0.11 GB for `filings`,
+  about 1.1 GB for the changed units of `as_is_facts`, and about 13.4 GB for the rebuild of the
+  output tables. The 1.1 GB is mostly the `DELETE` of the units that are no longer current. This
+  `DELETE` bills the size of the native copy of `as_is_facts`, an estimated 1 GB. A Notes file adds
+  about 0.27 GB once a month.
+- Thirty daily builds bill about 680 GB, 62% of the free tier of 1 TiB (1,100 GB). On 2026-12-04,
+  other work in dev used about 600 GB of December. If the builds start on 2026-12-05, December
+  passes the free tier by about 110 GB, about US$1.
+- 680 GB a month passes the 500 GB of the second event under "Open Questions". This amendment
+  answers that event: the native tables keep the parts of `standardized_facts`, `filings`, and
+  `as_is_facts` that gold needs.
 - A restated value in `standardized_facts` or `filings` reaches gold on the next daily build,
   because the build reads both views in full.
 - A wrong SQL change can pass CI, because CI runs no query. How CI tests the SQL stays open.
@@ -132,8 +141,10 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
 - The job statistics: `bq show -j` in `arkad-dev-516509`, on 2026-12-04, for the read of the
   changed units (`gold_measure_scriptvar2_1796405504`), the count of companies
   (`gold_measure_coverage_1796405516`), and the read of `filings`
-  (`gold_adr_filings_view_1796406149`). The 8.1 GB and the 98 GB come from the jobs that "Sources"
-  names. The 136 GB comes from the job `bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`.
+  (`gold_measure_filings_view_1796406785`). The 8.1 GB and the 98 GB come from the jobs that
+  "Sources" names. The 136 GB comes from the job `bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`.
+- The 600 GB of other work in December: the use of the project on 2026-12-04, as the work on STA-707
+  stated it. No job of this amendment measured it. The sizes of the native tables are estimates.
 - ([SEC company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04):
   the file of tickers and names.
 - ([Pages deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/),

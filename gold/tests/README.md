@@ -1,8 +1,8 @@
 # Gold SQL Tests
 
 `run.py` runs the SQL files of `gold/sql/` against BigQuery with literal input rows and compares
-the result with the expected rows. A developer runs it in the project `arkad-dev-516509` while they
-write a query. CI does not run it.
+the result with the expected rows. An agent or a person runs it in the project `arkad-dev-516509`
+while they write a query. CI does not run it.
 
 ## Run
 

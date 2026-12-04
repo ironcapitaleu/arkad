@@ -35,9 +35,12 @@ Terms:
    all rows of its table, with the columns in schema order. It uses only the variables `${gold}`
    and `${silver}`. Only `mirror_standardized_facts.sql`, `mirror_filings.sql`, and
    `refresh_mirror.sql` read silver. Every other file reads only tables of `gold`.
-2. **OpenTofu wraps each file as a procedure `gold.build_<table>()`.** The procedure deletes all
-   rows of its table and inserts the rows of the `SELECT`, in one transaction. No step creates or
-   replaces a table at run time. The procedures write with DML only.
+2. **OpenTofu wraps each file as a procedure `gold.build_<table>()`.** The body of the procedure is
+   `TRUNCATE TABLE ${gold}.<table>; INSERT INTO ${gold}.<table> (<columns>) <select>;`, with no
+   transaction. `TRUNCATE TABLE` bills 0 bytes, but a `DELETE` bills the size of the whole table.
+   The export reads the tables only after every step of `gold-daily` passed. A failed step fails
+   the run before the export, so no export reads a half-built table. No step creates or replaces a
+   table at run time. The procedures write with DML only.
 3. **Two staging tables copy the silver views in full each day.** `mirror_standardized_facts` reads
    the view `silver.standardized_facts`, and `mirror_filings` reads the view `silver.filings`.
 4. **`mirror_as_is_facts` holds the changed units through the ledger.** The script
@@ -46,7 +49,8 @@ Terms:
    units that the ledger lacks, and deletes the rows of the units that are no longer current. The
    read filters on the Hive column `unit_key` with a script variable. In the mode `full`, it reads
    every unit. Only a person starts the mode `full`. The script also writes `build_lock` and
-   `build_runs`.
+   `build_runs`. It changes `mirror_as_is_facts`, the ledger, and `build_runs` in one transaction,
+   with a `DELETE` of the rows of the units that are no longer current.
 5. **The workflow `gold-daily` calls the procedures in a fixed order.** The steps:
    1. A free load job copies the SEC tickers file into `mirror_company_tickers`.
    2. The workflow calls `build_mirror_standardized_facts`, `build_mirror_filings`, and
@@ -69,14 +73,19 @@ Measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-west6`).
 
 | Option for the read of silver | Bytes billed per day | Restatement of an older period | Parts |
 | ----------------------------- | -------------------- | ------------------------------ | ----- |
-| **A (chosen):** full read of `standardized_facts` and `filings`, changed units of `as_is_facts` | About 11 to 16 GB | The next daily build holds it | One ledger, for one dataset |
+| **A (chosen):** full read of `standardized_facts` and `filings`, changed units of `as_is_facts` | About 23 GB | The next daily build holds it | One ledger, for one dataset |
 | B: changed units of every dataset, rebuild of each affected company | About 1 to 4 GB (estimate of the earlier design) | The build finds each affected company and rebuilds it in every output table | A ledger for three datasets, sets of affected companies in every procedure |
-| C: full read of every dataset, `as_is_facts` included | About 106 GB | The next daily build holds it | None |
+| C: full read of every dataset, `as_is_facts` included | About 120 GB | The next daily build holds it | None |
 
 | Option for the procedures | Files that two tickets edit |
 | ------------------------- | --------------------------- |
 | **One procedure per table (chosen)** | None: each ticket owns the files of its tables |
 | One procedure per group of tables, such as `gold.build` | The file of the group |
+
+| Option for the body of a procedure | Bytes billed to empty the table | A reader sees |
+| ---------------------------------- | ------------------------------- | ------------- |
+| **`TRUNCATE TABLE`, then `INSERT`, no transaction (chosen)** | 0 | An empty table while the step runs, or after the `INSERT` fails |
+| `DELETE ... WHERE TRUE` and `INSERT` in one transaction | The size of the table, about 6 GB a day over all tables | The rows of the last good run until the commit |
 
 | Option for the runner | Fits the daily run | Version control | New service |
 | --------------------- | ------------------ | --------------- | ----------- |
@@ -103,29 +112,41 @@ Facts behind the tables:
   10 MB. The step that fills the variable billed 10 MB.
 - A read of `as_is_facts_all_units` with `STRUCT(source, unit_key) IN (SELECT …)` billed 136 GB.
   The filter on the `STRUCT` skipped no unit.
+- `TRUNCATE TABLE` is a metadata operation and bills nothing. A `DELETE` bills the size of the
+  whole table.
 - The statements query of ADR 0106 produced 11.0 million rows and 820 MB for all companies.
 - BigQuery bills at least 10 MB per query. It bills the first 1 TiB of queries of a month at 0,
   and US$8.75 per TiB above it in `europe-west6` (ADR 0106).
 
-The cost of a daily build under option A:
+The table below gives the cost of a daily build under option A. The sizes of the gold tables are
+estimates: a count of rows times the bytes of a row. `mirror_standardized_facts` holds about 11
+million rows, 1.7 GB. `mirror_as_is_facts` holds about 4 million rows, 1 GB. `statement_lines`
+holds about 1.3 GB.
 
 | Step | Bytes billed | Source |
 | ---- | ------------ | ------ |
 | Load of the SEC tickers file | 0 | Load jobs bill nothing |
-| `build_mirror_standardized_facts` | About 8.1 GB | Measured, ADR 0106 |
-| `build_mirror_filings` | About 0.11 GB | Measured on 2026-12-04 |
-| `refresh_mirror`, one filing day | About 20 MB | Measured on 2026-12-04 |
-| `refresh_mirror`, one Notes file, once a month | About 0.27 GB | Measured on 2026-12-04 for the earlier design |
-| The 12 procedures of the output tables | An estimated 3 to 7 GB | Estimate: each reads native tables of at most about 1 GB, such as the staging table of `standardized_facts` and `statement_lines`. `files` reads every output table |
+| `build_mirror_standardized_facts` | 8.1 GB | Measured, ADR 0106 |
+| `build_mirror_filings` | 0.11 GB | Measured on 2026-12-04 |
+| `refresh_mirror`, one filing day | 1.1 GB | Keys and read of the changed units: 10 MB each, measured on 2026-12-04. Ledger, lock, and run: about 60 MB. The `DELETE` of the units that are no longer current: the size of `mirror_as_is_facts`, an estimated 1 GB |
+| `refresh_mirror`, one Notes file, once a month | 0.27 GB more | Measured on 2026-12-04 |
+| The 12 procedures of the output tables | 13.4 GB | Estimate: each reads its input tables. The largest, `build_files`, reads every output table, about 3 GB. `TRUNCATE TABLE` bills 0 |
 
-A daily build bills about 11 to 16 GB. Thirty daily builds bill about 340 to 480 GB, a third to a
-half of the free tier of 1 TiB.
+A daily build bills about 23 GB. Thirty daily builds bill about 680 GB, 62% of the free tier of
+1 TiB (1,100 GB). On 2026-12-04, other work in dev used about 600 GB of December. If the daily
+builds start on 2026-12-05, December reaches about 1,210 GB, about 110 GB or US$1 over the free
+tier.
+
+Each call stays under its `maximum_bytes_billed`: 8.1 GB and 1.1 GB under 20 GB, about 99 GB of
+the mode `full` under 120 GB, and at most 3 GB of an output table under 5 GB.
 
 Why A won:
 
 - The project lead rejected B on 2026-12-04 for its complexity. Each procedure of B must know the
   affected companies of three datasets.
-- C bills about 3.2 TB a month, about US$17 above the free tier, before any other query of dev.
+- C bills about 3.6 TB a month, about US$21 above the free tier, before any other query of dev.
+- `TRUNCATE TABLE` empties a table for 0 bytes. A `DELETE` of all rows in a transaction bills about
+  6 GB a day over all tables, a quarter more than the build.
 - A reads changed units only where a full read costs too much, and one ledger covers that dataset.
 - One procedure per table lets each ticket change its own files only. One procedure per group puts
   the work of several tickets into one file.
@@ -136,12 +157,16 @@ Why A won:
 
 ## Consequences
 
-- Each output table holds the result of the latest successful call of its procedure. If a step
-  fails, the later tables, `files` included, keep the rows of the last good run.
+- Each table holds the rows of the latest call of its procedure. If the `INSERT` of a step fails,
+  its table stays empty until the next good run, and the later tables keep the rows of the last
+  good run. A failed step stops the run before the export.
+- Two executions of `gold-daily` that overlap can truncate a table twice before either inserts,
+  and the table then holds its rows twice. The lock of `refresh_mirror` does not cover the
+  procedures of the output tables.
 - A restated value of `standardized_facts` or `filings` reaches every output table on the next
   daily build.
-- A month of daily builds uses a third to a half of the free tier. Other queries of dev share the
-  rest.
+- A month of daily builds uses about 62% of the free tier. Other queries of dev share the other
+  420 GB. In December, the builds and the 600 GB of other work pass the free tier by about 110 GB.
 - A change to a filter of `mirror_as_is_facts` needs a run in the mode `full`, because older units
   hold the old filter. That run bills up to about 98 GB.
 - CI runs no SQL. A wrong SQL change passes CI if no agent ran the local runner on it.
@@ -150,8 +175,9 @@ Why A won:
 ## Open Questions
 
 - How CI tests the SQL. The project tracks this as an open point.
-- STA-713 measures a daily build in dev. If a daily build bills more than about 25 GB, or a month
-  passes about 700 GB, this decision reopens.
+- STA-713 measures a daily build in dev. If a daily build bills more than about 30 GB, or a month
+  passes about 900 GB, this decision reopens.
+- STA-717 decides how the workflow stops a second execution of `gold-daily` while one runs.
 - STA-717 checks that `maximum_bytes_billed` applies to each `CALL` as a whole.
 - Two overlapping runs rely on the lock row of `build_lock` and on BigQuery to cancel one of two
   transactions of `refresh_mirror`. STA-713 checks this with two overlapping runs in dev.
@@ -163,11 +189,17 @@ Why A won:
   (accessed 2026-12-04).
 - The job statistics: `bq show -j` in `arkad-dev-516509`, on 2026-12-04, for the read of the
   changed units (`gold_measure_scriptvar2_1796405504`), the read of `filings`
-  (`gold_adr_filings_view_1796406149`), and the read through the `STRUCT` filter
+  (`gold_measure_filings_view_1796406785`, 110 MB billed, 429,292 rows, 417,275 of the forms of
+  gold), and the read through the `STRUCT` filter
   (`bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`).
+- The 600 GB of other work in December: the use of the project on 2026-12-04, as the work on STA-707
+  stated it. No job of this ADR measured it.
+- The table sizes: estimates of this ADR, not measured. STA-713 measures them.
 - [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the full reads of
   `standardized_facts` and `as_is_facts`, the output of the statements query, and the price per TiB.
 - ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-04): the free
   tier, the minimum of 10 MB per query, and free loads.
 - ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
   2026-12-04): transactions over DML on native tables.
+- ([TRUNCATE TABLE statement](https://cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax#truncate_table_statement),
+  accessed 2026-12-04): a metadata operation that bills nothing.

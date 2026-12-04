@@ -1,6 +1,7 @@
-//! # Gold Export
+//! # Export Job
 //!
-//! Provides the binary `gold-export`, the Cloud Run job that exports the gold files.
+//! Provides the binary `gold-export`, the Cloud Run job that exports the static JSON files of the
+//! frontend.
 //!
 //! The binary is a stub. It exports no file and exits with status 0.
 
