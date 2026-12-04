@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in [#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04 |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04) |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
@@ -85,6 +85,11 @@ expected field count.
   tables, measured on 2026-12-04.
 - All 80 Notes files of the raw store of development read every row of all eight tables without
   an error, measured on 2026-12-04.
+- In the same 80 files, the split at each tab never replaces quoted fields that give another
+  count. So no row of a file with quoted fields loses a field to this rule.
+- In the same 80 files, 162 rows of `txt.tsv` join extra fields into `value`: 45 rows after the
+  quoted fields are read, and 117 rows after the split at each tab. All 162 rows are in files from
+  2009q2 to 2016q1.
 - A field of an old file that is wrapped in `"` with no `"` inside, such as `"CNA"`, loses its
   quotes, as with `"` as the quote of `csv`.
 - The rule needs no field to hold a newline. In 2015q1, 2020q1, and 2024q1, no field does.
