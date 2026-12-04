@@ -1,0 +1,234 @@
+[
+  {
+    "filing_id": "sec:0000320193-26-000001",
+    "entity_id": "320193",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": null,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 14900000000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-02",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-02/v-a/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_start": null,
+    "period_end": "2026-10-17",
+    "quarters": null,
+    "unit": "shares",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassAMember"
+        }
+      }
+    ],
+    "value_numeric": 100,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "Revenues",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "value_numeric": 500,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "OperatingSegmentsMember"
+        }
+      }
+    ],
+    "value_numeric": 200,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      }
+    ],
+    "value_numeric": 300,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "SalesRevenueNet",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "CN"
+        }
+      }
+    ],
+    "value_numeric": 50,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "Revenues",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "value_numeric": 120,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "Revenues",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "IPhoneMember"
+        }
+      }
+    ],
+    "value_numeric": 900,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "Revenues",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value_numeric": 1000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "concept_name": "NetIncomeLoss",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "value_numeric": 90,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  }
+]

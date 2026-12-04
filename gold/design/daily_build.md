@@ -178,8 +178,9 @@ from `gold/segment_labels.csv`, so a change to the mapping deploys through CD.
 
 ## Staging
 
-STA-713 builds the three procedures that write the staging tables. Two of them read a full silver
-view each day. The third reads only the changed as-is units, through the ledger.
+Three SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirror_filings.sql`,
+and `refresh_mirror.sql`. The first two read a full silver view each day. The third reads only the
+changed as-is units, through the ledger.
 
 ### Full Reads of the Views
 
@@ -201,10 +202,12 @@ the filing of the first input of the fact. A row of the view enters the table if
 
 `mirror_filings` has the columns `filing_id`, `cik`, `accession_number`, `form`, `is_amendment`,
 `filed`, `accepted`, `period_of_report`, `fiscal_year`, `fiscal_period`, `company_name`, `sic`,
-`fiscal_year_end_month`, `tickers`, and `source`. It holds one row per accession number. If a
-filing has a row from the instance and a row from a Notes file, the instance row wins. The forms
-are 10-K, 10-Q, 10-KT, 10-QT, and the amendment `/A` of each. The column `tickers` keeps the
-tickers of silver, but no output table reads it. The tickers of the files come from the SEC file,
+`fiscal_year_end_month`, `tickers`, and `source`. It holds one row per accession number: the
+`filing_id` without its prefix `sec:`. If a filing has a row from the instance and a row from a
+Notes file, the instance row wins. Among rows of one source, the latest `loaded_at` wins. The forms
+are 10-K, 10-Q, 10-KT, 10-QT, and the amendment `/A` of each. `sic` is the industry code of silver
+if its scheme is `sic`. The column `tickers` keeps the symbols of silver in their order, but no
+output table reads it. The tickers of the files come from the SEC file,
 as "Tickers" says.
 
 ### The Ledger of As-Is Units
@@ -235,13 +238,13 @@ A row of silver enters the table in one of two cases:
    and a retry that replaces a unit land here.
 2. **Delete set.** A ledger row with no current unit. A replaced unit lands here.
 3. **Guard.** In the mode `daily`, if the Parquet files of the insert set hold more than 2 GB,
-   `refresh_mirror` raises an error before it reads a row of silver. It changes nothing. The files
+   `refresh_mirror` raises an error before it reads an as-is fact. It changes nothing. The files
    of a unit list their bytes in `unit_manifests`. A person starts the mode `full` for a larger
    read.
 4. **Read.** Read the rows of the insert set into a temporary table, before the transaction.
 5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
-   `unit_key` belong to the delete set. A replaced unit keeps its `unit_key`, so its old version is
-   in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
+   `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
+   its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
    whole table, an estimated 1 GB, as "Cost" says.
 6. **Insert.** Insert the rows of the temporary table.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
@@ -249,7 +252,13 @@ A row of silver enters the table in one of two cases:
 8. **Run.** Insert the row of `build_runs`.
 
 In the mode `full`, `refresh_mirror` empties `mirror_as_is_facts` and the ledger, and every current
-as-is unit is in the insert set. The guard does not apply.
+as-is unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
+with the argument `full: true` of `gold-daily`. The first run needs it, because the empty ledger
+puts every as-is unit, about 12 GB of files, in the insert set.
+
+`refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
+Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
+`description`.
 
 ### The Lock and the Ledger Check
 
@@ -262,16 +271,17 @@ Three more steps of `refresh_mirror` stop two overlapping runs from inserting a 
   overlap, each can insert a row, so the table can hold more than one. Each run updates every row,
   so two transactions still conflict.
 - Then `refresh_mirror` checks the ledger against the sets. If a unit of the insert set already
-  has a ledger row, or a unit of the delete set has none, another run committed in between. Then
-  `refresh_mirror` raises an error, and the run changes no table but `build_lock`.
+  has a ledger row, or a unit of the delete set has none, another run committed in between. In the
+  mode `full`, a ledger row outside the delete set shows the same. Then `refresh_mirror` rolls back
+  the transaction and raises an error, and the run changes no table but `build_lock`.
 
 The ledger check covers a run that committed before the transaction started, because a
 transaction reads a snapshot. The lock covers a run that commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
 2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
-last good run wrote them. No test case covers the lock, because a case needs a pause between
-the read and the transaction. STA-713 checks the lock with two overlapping runs in development.
+last good run wrote them. No test covers the lock. A case needs a pause between the read and the
+transaction, and a test with two overlapping runs needs the procedure in development.
 
 ### The Read of the Insert Set
 
@@ -280,22 +290,34 @@ The read of step 4 filters on the Hive columns `source` and `unit_key` of
 takes its keys from a script variable:
 
 ```sql
-DECLARE keys ARRAY<STRING> DEFAULT (
-  SELECT ARRAY_AGG(unit_key) FROM `${silver}.unit_manifests` WHERE ...
-);
-SELECT ... FROM `${silver}.as_is_facts_all_units`
-WHERE source = 'instance' AND unit_key IN UNNEST(keys);
+SET (..., instance_keys, notes_keys, insert_paths) = (SELECT AS STRUCT ... FROM refresh_insert_set);
+SELECT * FROM `${silver}.as_is_facts_all_units`
+WHERE source = 'instance'
+  AND unit_key IN UNNEST(instance_keys)
+  AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
+UNION ALL
+SELECT * FROM `${silver}.as_is_facts_all_units`
+WHERE source = 'notes' AND ...
 ```
 
-The read runs once per `source`, each with its own variable. It also filters on `_FILE_NAME`, with
-the files that `unit_manifests` lists for the units of the insert set. A folder also holds the
-files of a replaced version and of a failed attempt of its unit, and this filter skips them.
+Each `source` has its own variable of keys. The read also filters on `_FILE_NAME`, with the files
+that `unit_manifests` lists for the units of the insert set. A folder also holds the files of a
+replaced version and of a failed attempt of its unit, and this filter skips them. A manifest lists
+the path of a file below the bucket, and `_FILE_NAME` starts with `gs://<bucket>/`. The SQL knows
+only `${gold}` and `${silver}`, not the bucket, so the filter drops the bucket from `_FILE_NAME`.
+
+One `SET` statement fills all variables of the script, because each statement bills at least 10 MB
+for each table it reads.
 
 Measured on 2026-12-04, for the filing day 2026-12-03: the read processed 6.5 MB and billed 10 MB,
 the minimum of a query. The `DECLARE` billed 10 MB too. A filter on `STRUCT(source, unit_key)`
 skips no folder: the same read of all current units billed 136 GB. A filter outside a silver view
 also scans the whole view. So `refresh_mirror` reads the external table, never the view
 `as_is_facts`.
+
+Measured on 2026-12-04, for the monthly Notes unit `2026_10`: the read of
+`refresh_mirror.sql`, with the filters above, read 3 files and returned 5,886 rows. It processed
+265 MB and billed 265 MB. The `SET` of its variables billed 10 MB.
 
 ### Runs and `as_of`
 

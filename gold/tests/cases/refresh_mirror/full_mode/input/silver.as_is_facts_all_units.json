@@ -1,0 +1,36 @@
+[
+  {
+    "filing_id": "sec:0000320193-26-000001",
+    "entity_id": "320193",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": null,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 14900000000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-02",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-02/v-a/part-0.parquet"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000002",
+    "entity_id": "0000789019",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": null,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 7400000000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/as_is_facts/source=instance/unit_key=2026-12-03/v-b/part-0.parquet"
+  }
+]
