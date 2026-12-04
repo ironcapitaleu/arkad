@@ -153,8 +153,8 @@ hands out the largest units first, so the last round holds small units.
 - A Notes unit larger than 2021q1 can pass 4 GiB. The peak grows with the size of the unit: 1.03
   GiB for 75 MB zipped, 1.93 GiB for 663 MB, 2.65 GiB for 850 MB. If a unit runs out of memory,
   this decision reopens.
-- 1 CPU allows at most 4 GiB on Cloud Run, but this task keeps 2 CPU. With 1 CPU, 2021q1 took
-  391 s, not 248 s.
+- With 1 CPU, Cloud Run allows at most 4 GiB. The task keeps 2 CPU: with 1 CPU, 2021q1 took
+  391 s, not 250 s.
 - The binary `transform`, the workflow `silver-backfill`, and the job `transform-notes-work` hold
   the same terms: 8 parallel tasks and 4 GiB.
 

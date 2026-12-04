@@ -893,7 +893,7 @@ holds the measurement.
 
 | Job | Task timeout | Memory | Parallel tasks |
 | --- | ------------ | ------ | -------------- |
-| `transform`, Notes | 1 hour | 8 GiB and 2 CPU ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)). Measured peak 714 MB on `2024q1` with 1 worker and the bucket split. Tasks of 2 GiB ran out of memory on the full history | 4 |
+| `transform`, Notes | 1 hour | 4 GiB and 2 CPU ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)). Measured peak 3.1 GiB on Cloud Run, and 2.65 GiB locally on `2021q1` with parts of 64 MB. Tasks of 2 GiB ran out of memory on the full history | 8 |
 | `transform`, days | 1 hour | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)). Tasks of 1 GiB ran out of memory on the peak days of 10-Q filings | 4 |
 | `series`, work | 30 minutes | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). Measured peak about 2.7 GiB for a base task on real data. Delta tasks of 4 GiB ran out of memory | 4 ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
