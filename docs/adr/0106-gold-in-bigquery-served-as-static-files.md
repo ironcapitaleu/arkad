@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)) |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) of 2026-12-04: Proposed. The project lead confirms |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
@@ -48,6 +48,96 @@ Terms:
    the data that no file can hold, such as saved screens.
 5. **The files carry their schema.** `gold/contract/` holds a JSON Schema for each file. A change
    to a schema raises its `schema_version`.
+
+## Amendment 1: Read Rule, Tests, Delivery, and Coverage
+
+> **Proposed on 2026-12-04. The project lead confirms.** It changes decision 2 and answers three of
+> the four Open Questions. Decisions 1 and 3 to 5 stay.
+
+### Why
+
+The project lead made four decisions on 2026-12-04 for the ticket
+[STA-707](https://linear.app/state-machine/issue/STA-707) (accessed 2026-12-04). The design of the
+daily build read the changed units of every silver dataset. Then a change to one unit of
+`standardized_facts` or `filings` made the build find each affected company and rebuild its rows
+in every output table. The lead rejected that rebuild for its complexity.
+
+Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-west6`), read only:
+
+- A full read of the view `silver.standardized_facts` bills about 8.1 GB.
+- A full read of the columns of the view `silver.filings` that gold needs billed 110 MB, for
+  429,292 rows.
+- A full read of `as_is_facts` bills about 98 GB.
+- A read of the changed units of `silver.as_is_facts_all_units` for one filing day (2026-12-03),
+  with the unit keys in a script variable and `unit_key IN UNNEST(keys)`, processed 6.5 MB and
+  billed 10 MB. The step that fills the variable billed 10 MB.
+- A filter on `STRUCT(source, unit_key)` skipped no unit and billed 136 GB.
+- `silver.filings` holds 15,298 companies with a 10-K or 10-Q, the first filed on 2009-04-15.
+  6,486 of them filed one since 2024-12-04.
+
+### Decision
+
+1. **Only the read of `as_is_facts` uses changed units.** This part changes decision 2. A ledger
+   in gold lists the units of `as_is_facts` that gold holds. Each day, the build reads the units
+   that `silver.unit_manifests` lists and the ledger lacks, and deletes the rows of the units that
+   are no longer current. The build reads the views `silver.standardized_facts` and
+   `silver.filings` in full each day. A full read of `as_is_facts` runs only when a person starts
+   it.
+2. **Agents test the SQL in BigQuery in dev.** A local runner creates the input tables of a case
+   from literal rows in the session of one script, runs the SQL, and compares the output. Agents
+   run it while they work. CI runs no BigQuery query, and no CI account for SQL tests exists.
+3. **The files reach Pages through a bucket and a deploy hook.** The export job writes one archive
+   and a pointer `latest.json` to a public GCS bucket. Then the daily run calls the deploy hook of
+   the branch `dev` of the Pages project `arkad-frontend`. The build of the frontend downloads the
+   archive that the pointer names. No Pages API token exists.
+4. **The files cover every company with a 10-K or 10-Q in silver.** The tickers and the names come
+   from the SEC file `company_tickers.json`. The job `daily-filings` copies it each day, and the
+   daily build loads it into gold.
+
+### Answers to the Open Questions
+
+- **Tickers and names.** The SEC file `company_tickers.json` gives the tickers and the name of
+  each company. The labels of segment members come from `gold/segment_labels.csv`, with the
+  columns `cik`, `member`, and `label`. A label has at most 24 characters. An empty `cik` matches
+  every company. For a member without an entry, a fixed rule builds the label from the member
+  name:
+  - Drop a final `Segment`, `Segments`, or `Member`.
+  - Split the words before a capital that follows a lowercase letter, and before a digit that
+    follows a letter.
+  - Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
+  - If the label has more than 24 characters, keep the leading whole words that fit in 23, and
+    add `…`.
+- **Coverage.** Every company with a 10-K or 10-Q in silver: 15,298 on 2026-12-04, against the
+  limit of 20,000 files of a Pages deployment.
+- **Changed units.** A ledger of built units finds them, for `as_is_facts` only. Decision 1 of this
+  amendment holds the rule.
+- **Prices.** This question stays open.
+
+### Consequences of the Amendment
+
+- A daily build bills about 8.1 GB for `standardized_facts`, 0.11 GB for `filings`, at least 20 MB
+  for the changed units of `as_is_facts`, and the rebuild of the output tables. A month of daily
+  builds stays below the free tier of 1 TiB, but uses a large part of it.
+- A restated value in `standardized_facts` or `filings` reaches gold on the next daily build,
+  because the build reads both views in full.
+- A wrong SQL change can pass CI, because CI runs no query. How CI tests the SQL stays open.
+- The files cover about 15,300 companies. The room under 20,000 files shrinks with each new
+  filer and with each file of the frontend.
+- A company without an entry in `company_tickers.json` has no ticker in the files.
+
+### Sources of the Amendment
+
+- The four decisions of the lead: [STA-707 comment `c8cca06b`](https://linear.app/state-machine/issue/STA-707#comment-c8cca06b-8b7b-4707-9da7-61d9fb7a4cdf)
+  (accessed 2026-12-04).
+- The job statistics: `bq show -j` in `arkad-dev-516509`, on 2026-12-04, for the read of the
+  changed units (`gold_measure_scriptvar2_1796405504`), the count of companies
+  (`gold_measure_coverage_1796405516`), and the read of `filings`
+  (`gold_adr_filings_view_1796406149`). The 8.1 GB and the 98 GB come from the jobs that "Sources"
+  names. The 136 GB comes from the job `bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`.
+- ([SEC company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04):
+  the file of tickers and names.
+- ([Pages deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/),
+  accessed 2026-12-04): a URL that starts a build of one branch.
 
 ## Options Considered
 
