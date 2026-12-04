@@ -59,6 +59,13 @@ use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use notes_periods::notes_periods;
 
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();

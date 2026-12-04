@@ -53,6 +53,13 @@ impl Display for ReleaseEvent {
 ///
 /// Each run is one task with a new execution ID, so a run never writes into the folder of an
 /// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();

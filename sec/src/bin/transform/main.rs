@@ -97,6 +97,13 @@ enum Step {
 /// `ARKAD_DATASET_ROOT` names the datasets, and `ARKAD_CONTROL_ROOT` the plans, the done objects, and
 /// the leases. Each of the two names a path or `gs://bucket`, and a run on Cloud Run fails at
 /// startup without `gs://`.
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
