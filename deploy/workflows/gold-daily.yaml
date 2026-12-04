@@ -6,6 +6,8 @@
 #         Unset means mode `daily`: `refresh_mirror` reads the changed units only.
 #
 # Steps (STA-717), in this order:
+#   0. List the executions of `gold-daily` with the state `ACTIVE`. If it finds an execution other
+#      than its own, the run fails and changes nothing.
 #   1. Load `gs://<project>-raw/sec/company_tickers/latest.json` into `gold.mirror_company_tickers`
 #      with a load job (WRITE_TRUNCATE).
 #   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`, and

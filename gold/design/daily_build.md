@@ -38,9 +38,10 @@ this order. A failed step fails the run, and no later step starts.
 flowchart TD
     sched["Cloud Scheduler 07:13 UTC<br/>starts the workflow daily-run"] --> filings_job["job daily-filings<br/>out: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json"]
     filings_job --> silver["workflow silver-daily<br/>out: silver units"]
-    silver --> load
+    silver --> guard
 
     subgraph golddaily ["workflow gold-daily"]
+        guard["Step 0<br/>list the executions of gold-daily<br/>fails if another one is ACTIVE"] --> load
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: view silver.standardized_facts<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
@@ -59,7 +60,7 @@ flowchart TD
         seg --> files["Step 16<br/>build_files<br/>in: every output table above, build_runs<br/>out: files"]
     end
 
-    files --> export["job gold-export<br/>in: gold.files<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
+    files --> export["job gold-export<br/>in: gold.files, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
     export --> hook["deploy hook of branch dev<br/>secret pages-deploy-hook"]
     hook --> pages["Cloudflare Pages build<br/>in: latest.json and the archive<br/>out: public/data/"]
     pages --> site["arkadic.dev"]
@@ -73,6 +74,7 @@ person sets it. The `build_id` is the ID of the workflow execution.
 
 | Step | Call | Reads | Writes | `maximum_bytes_billed` |
 | ---- | ---- | ----- | ------ | ---------------------- |
+| 0 | List the executions of `gold-daily` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | View `silver.standardized_facts` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
@@ -90,12 +92,19 @@ person sets it. The `build_id` is the ID of the workflow execution.
 | 15 | `CALL gold.build_segments()` | `mirror_as_is_facts`, `statement_periods`, view `segment_labels` | `segments` | 5 GB |
 | 16 | `CALL gold.build_files()` | Every output table above, `build_runs` | `files` | 5 GB |
 
+Step 0 stops two runs that overlap. If it finds an execution of `gold-daily` other than its own,
+the run fails and changes nothing. So no two runs call the procedures at the same time. The body
+of a `build_<table>` procedure has no transaction, and two runs that overlap would both run
+`TRUNCATE TABLE` before either runs `INSERT`. The table would then hold its rows twice.
+
 The workflow returns the bytes billed of each step. A failed step fails the workflow, and no later
 step runs. A step reads only the view `segment_labels` and tables that an earlier step wrote.
 "Cost" checks each `maximum_bytes_billed` against the estimate of its step.
 
-After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. Then it calls the deploy
-hook of the Pages project. If the export fails, `daily-run` calls no hook.
+After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
+`gold-daily` to the job as the container environment variable `GOLD_BUILD_ID`, an override of this
+run of the job. Then `daily-run` calls the deploy hook of the Pages project. If the export fails,
+`daily-run` calls no hook.
 
 ## Dataset `gold`
 
@@ -282,7 +291,7 @@ also scans the whole view. So `refresh_mirror` reads the external table, never t
 
 ### Runs and `as_of`
 
-`build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`, `finished_at`,
+`build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
 `inserted_units`, `deleted_units`, and `as_of`. `as_of` is the date of the latest `written_at`
 among the current units of `standardized_facts`, `as_is_facts`, and `filings` in
 `silver.unit_manifests`. `files.sql` writes it into each file.
@@ -339,8 +348,10 @@ Without a case, the runner runs every case under `gold/tests/cases/`. A case is 
 The runner builds one BigQuery script and runs it with `bq query`:
 
 1. For each input table, it creates a temporary table from the literal rows, typed by the schema
-   of the table. A silver view uses the subset of columns that the case gives.
-2. It rewrites each reference to `${gold}.<table>` and `${silver}.<table>` to the temporary table.
+   of the table. A silver view uses the subset of columns that the case gives. A silver external
+   table gets a column `file_name` for its pseudo column `_FILE_NAME`.
+2. It rewrites each reference to `${gold}.<table>` and `${silver}.<table>` to the temporary table,
+   and each `_FILE_NAME` to `file_name`.
 3. In the mode `select`, it runs the file as `CREATE TEMP TABLE _result AS <sql>`. In the mode
    `script`, it runs the file, with a `DECLARE` for each value of `args`.
 4. It ends with one `SELECT` that returns each expected table as JSON rows.
@@ -348,8 +359,17 @@ The runner builds one BigQuery script and runs it with `bq query`:
    decimal strings.
 
 The runner reads no real table and writes no table. A temporary table lives only in the session of
-the script. Each run sets `--maximum_bytes_billed=1000000000`. The runner also fails if a file of
-`gold/sql/` holds the text `STRUCT(` next to `unit_key`, the filter form that reads every unit.
+the script. Each run sets `--maximum_bytes_billed=1000000000`.
+
+A case checks the rows that the SQL returns or writes for its input rows. A temporary table has no
+Hive folders and no Parquet files. So the runner does not test whether the read of step 4 skips
+folders by `source` and `unit_key`, or files by `_FILE_NAME`. STA-713 measures the bytes of that
+read in development.
+
+Before the cases, the runner checks the filter on the as-is units. A file of `gold/sql/` fails the
+run if it reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`. It also fails if it
+holds `(source, unit_key)`, or a `STRUCT(` with `unit_key`. Only `unit_key IN UNNEST(...)` skips
+the folders of the other units, as "The Read of the Insert Set" says.
 
 ## The Export Job
 
@@ -361,6 +381,9 @@ service account `gold-export`.
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 computes no value. Each row holds the path and the JSON text of one file.
+
+The job names the release `<as_of>-<build_id>`. It reads `build_id` from the environment variable
+`GOLD_BUILD_ID`, which `daily-run` sets. It reads `as_of` from the body of `companies.json`.
 
 The job runs these checks. One failed check fails the job:
 
@@ -427,7 +450,8 @@ JSON object, and it holds only current values. Each entry has a position, `cik_s
    job. The load reads the file as CSV with one column `body`, the tab as the field delimiter, and
    no quote character. So the table holds one row with the whole file as text.
 3. **Parse.** `tickers.sql` parses `body` with the JSON functions of BigQuery. It writes one row
-   per CIK.
+   per CIK. If `mirror_company_tickers` holds a number of rows other than 1, `tickers.sql` raises an
+   error, and the step fails the run. A file with more than one line loads as more than one row.
 4. **Main ticker.** The main ticker of a company is its entry with the lowest position in the file.
    It comes first in `tickers`. `name` is the title of that entry.
 
@@ -494,6 +518,7 @@ in full, or the columns the step needs.
 
 | Step | Bytes billed per day | Basis | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
+| 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | A load job bills nothing | None |
 | 2. `build_mirror_standardized_facts` | 8.1 GB | Full read of the view `silver.standardized_facts`, measured | 20 GB |
 | 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
@@ -534,6 +559,7 @@ STA-708 creates the service accounts and their roles.
 | Principal | Roles | Why |
 | --------- | ----- | --- |
 | `gold-build` | `roles/bigquery.dataEditor` on `gold`, `roles/bigquery.dataViewer` on `silver`, `roles/bigquery.jobUser` on the project | Runs the workflow `gold-daily` and its procedures |
+| `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` in step 0 |
 | `gold-build` | `roles/storage.objectViewer` on the datasets bucket, and on the raw bucket under `sec/company_tickers/` | Reads the external tables of silver and the tickers file |
 | `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files` | Reads `gold.files` and writes the release |
 | The runtime of `daily-run` | Runs `gold-daily` and the job `gold-export`, reads the secret `pages-deploy-hook` | Starts the steps and calls the deploy hook |
@@ -550,9 +576,8 @@ STA-708 creates the service accounts and their roles.
   110 GB. STA-713 measures the table sizes and the bytes of each step after the first run.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.
-- **Overlapping runs.** The body of a `build_<table>` procedure has no transaction. If two
-  executions of `gold-daily` overlap, both can run `TRUNCATE TABLE` before either runs `INSERT`, and
-  the table then holds its rows twice. The lock of `refresh_mirror` covers only its own
-  transaction. STA-717 decides how the workflow stops a second execution.
+- **Account of `gold-daily`.** Until STA-708 gives the workflow `gold-daily` the account
+  `gold-build`, it runs as the account `workflow-runtime`, as the other workflows do. The stub runs
+  no step, so it needs no role.
 - **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
   hook.

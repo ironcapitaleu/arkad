@@ -31,9 +31,9 @@ Terms:
 
 ## Decision
 
-1. **Each gold table has one SQL file with one `SELECT`.** The file `gold/sql/<table>.sql` yields
-   all rows of its table, with the columns in schema order. It uses only the variables `${gold}`
-   and `${silver}`. Only `mirror_standardized_facts.sql`, `mirror_filings.sql`, and
+1. **Each output table and each of the two full staging tables has one SQL file with one
+   `SELECT`.** The file `gold/sql/<table>.sql` yields all rows of its table, with the columns in
+   schema order. It uses only the variables `${gold}` and `${silver}`. Only `mirror_standardized_facts.sql`, `mirror_filings.sql`, and
    `refresh_mirror.sql` read silver. Every other file reads only tables of `gold`.
 2. **OpenTofu wraps each file as a procedure `gold.build_<table>()`.** The body of the procedure is
    `TRUNCATE TABLE ${gold}.<table>; INSERT INTO ${gold}.<table> (<columns>) <select>;`, with no
@@ -115,8 +115,8 @@ Facts behind the tables:
 - `TRUNCATE TABLE` is a metadata operation and bills nothing. A `DELETE` bills the size of the
   whole table.
 - The statements query of ADR 0106 produced 11.0 million rows and 820 MB for all companies.
-- BigQuery bills at least 10 MB per query. It bills the first 1 TiB of queries of a month at 0,
-  and US$8.75 per TiB above it in `europe-west6` (ADR 0106).
+- BigQuery bills at least 10 MB per query. It bills nothing for the first 1 TiB (1,100 GB) of
+  queries each month, and US$8.75 per TiB above it in `europe-west6` (ADR 0106).
 
 The table below gives the cost of a daily build under option A. The sizes of the gold tables are
 estimates: a count of rows times the bytes of a row. `mirror_standardized_facts` holds about 11
@@ -160,9 +160,10 @@ Why A won:
 - Each table holds the rows of the latest call of its procedure. If the `INSERT` of a step fails,
   its table stays empty until the next good run, and the later tables keep the rows of the last
   good run. A failed step stops the run before the export.
-- Two executions of `gold-daily` that overlap can truncate a table twice before either inserts,
-  and the table then holds its rows twice. The lock of `refresh_mirror` does not cover the
-  procedures of the output tables.
+- The body of a procedure has no transaction, so two executions of `gold-daily` that overlap
+  would truncate a table twice before either inserts. So the first step of `gold-daily` lists the
+  executions of `gold-daily` with the state `ACTIVE`. If it finds another one, the run fails and
+  changes nothing.
 - A restated value of `standardized_facts` or `filings` reaches every output table on the next
   daily build.
 - A month of daily builds uses about 62% of the free tier. Other queries of dev share the other
@@ -177,7 +178,6 @@ Why A won:
 - How CI tests the SQL. The project tracks this as an open point.
 - STA-713 measures a daily build in dev. If a daily build bills more than about 30 GB, or a month
   passes about 900 GB, this decision reopens.
-- STA-717 decides how the workflow stops a second execution of `gold-daily` while one runs.
 - STA-717 checks that `maximum_bytes_billed` applies to each `CALL` as a whole.
 - Two overlapping runs rely on the lock row of `build_lock` and on BigQuery to cancel one of two
   transactions of `refresh_mirror`. STA-713 checks this with two overlapping runs in dev.

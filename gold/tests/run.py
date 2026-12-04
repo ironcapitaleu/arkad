@@ -7,8 +7,9 @@ Without a case folder, the runner runs every case under `gold/tests/cases/`. Eac
 BigQuery script: one temp table per input table, the SQL file under test, and one final SELECT
 that returns each expected table as JSON. The script reads no real table and writes no table.
 
-Before the cases, the runner checks each file of `gold/sql/` for the text `STRUCT(` next to
-`unit_key`. A filter on `STRUCT(source, unit_key)` makes BigQuery read every silver unit.
+Before the cases, the runner checks the filter of each file of `gold/sql/` that reads
+`as_is_facts_all_units`. Only `unit_key IN UNNEST(...)` makes BigQuery skip the folders of the other
+units. A filter on `(source, unit_key)` or on a `STRUCT(...)` with `unit_key` reads every unit.
 
 The runner exits with status 1 if a check or a case fails. See `gold/tests/README.md`.
 """
@@ -43,6 +44,11 @@ SILVER_PATH_COLUMNS = {
     "unit_manifests_all_units": ["execution"],
 }
 
+# The column that stands for the pseudo column `_FILE_NAME` of a silver external table. BigQuery
+# reserves the prefix `_FILE_` for column names, so the temp table names it `file_name`, and the
+# runner rewrites `_FILE_NAME` in the SQL to it.
+FILE_NAME_COLUMN = "file_name"
+
 # The view `gold.segment_labels`, built by OpenTofu from `gold/segment_labels.csv`.
 SEGMENT_LABELS_SCHEMA = [
     {"name": "cik", "type": "STRING", "mode": "NULLABLE"},
@@ -69,7 +75,10 @@ NUMBER_TYPES = {"INTEGER", "INT64", "NUMERIC", "BIGNUMERIC"}
 FLOAT_TYPES = {"FLOAT", "FLOAT64"}
 
 REFERENCE = re.compile(r"`?\$\{(gold|silver)\}\.(\w+)`?")
+FILE_NAME = re.compile(r"\b_FILE_NAME\b", re.IGNORECASE)
 STRUCT_CALL = re.compile(r"\bSTRUCT\s*\(", re.IGNORECASE)
+UNIT_KEY_IN_UNNEST = re.compile(r"\bunit_key\s+IN\s+UNNEST\s*\(", re.IGNORECASE)
+TUPLE_OF_UNIT_KEY = re.compile(r"\(\s*source\s*,\s*unit_key\s*\)", re.IGNORECASE)
 
 
 class CaseError(Exception):
@@ -103,16 +112,26 @@ def find_cases():
 
 
 def lint_sql_files():
-    """Returns the count of files of `gold/sql/` that hold `STRUCT(` next to `unit_key`."""
+    """Returns the count of files of `gold/sql/` whose filter on the as-is units reads every unit."""
     failures = 0
     for path in sorted(GOLD_SQL.glob("*.sql")):
-        text = strip_comments(path.read_text())
-        for match in STRUCT_CALL.finditer(text):
-            if "unit_key" in parenthesized(text, match.end() - 1):
-                print(f"FAIL lint {path.relative_to(ROOT)}: `STRUCT(` next to `unit_key` reads every silver unit")
-                failures += 1
-                break
+        reason = lint_unit_filter(strip_comments(path.read_text()))
+        if reason:
+            print(f"FAIL lint {path.relative_to(ROOT)}: {reason}")
+            failures += 1
     return failures
+
+
+def lint_unit_filter(text):
+    """Returns why the text reads every as-is unit, or `None`."""
+    if "as_is_facts_all_units" in text and not UNIT_KEY_IN_UNNEST.search(text):
+        return "it reads `as_is_facts_all_units` with no `unit_key IN UNNEST(`, so it reads every unit"
+    for match in STRUCT_CALL.finditer(text):
+        if "unit_key" in parenthesized(text, match.end() - 1):
+            return "a filter on a `STRUCT(` with `unit_key` reads every unit"
+    if TUPLE_OF_UNIT_KEY.search(text):
+        return "a filter on `(source, unit_key)` reads every unit"
+    return None
 
 
 def strip_comments(text):
@@ -182,6 +201,7 @@ def build_script(case_dir, case):
         statements.extend(create_input(temp_name(dataset, table), fields, rows))
 
     body = REFERENCE.sub(lambda match: temp_name(match.group(1), match.group(2)), sql)
+    body = FILE_NAME.sub(FILE_NAME_COLUMN, body)
     if "${" in strip_comments(body):
         raise CaseError("the SQL holds a variable other than `${gold}.<table>` or `${silver}.<table>`")
 
@@ -275,6 +295,8 @@ def silver_schema(table):
         return None
     fields = read_json(path)
     path_columns = SILVER_PATH_COLUMNS.get(table, SILVER_PATH_COLUMNS.get(dataset, []))
+    if table.endswith("_all_units"):
+        path_columns = path_columns + [FILE_NAME_COLUMN]
     names = {field["name"] for field in fields}
     return fields + [{"name": name, "type": "STRING", "mode": "NULLABLE"} for name in path_columns if name not in names]
 

@@ -96,7 +96,7 @@ Why A won:
 - Each data change starts a build of `dev`. A build takes the minutes of `npm run build`.
 - A failed check writes no pointer, so each later build uses the last good release.
 - A preview branch of the frontend builds with the data of dev. A failed download makes a preview
-  use the fixtures, and fails the build of `dev` or `main`.
+  use the fixtures, and fails the build of `dev`.
 - The bucket `<project>-gold-files` is the only bucket with public read. Its files are already
   public on the site.
 - At about 230 MB an archive, about 400 builds a month stay below the 100 GiB of free egress.
