@@ -110,7 +110,7 @@ locals {
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the
   # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit
   # `<currency>/shares`. `scope` adds the column `<column>_scope`. The placement of each concept
-  # follows `xbrl/DESIGN.md`, "Roll-Up Tree".
+  # follows `xbrl/DESIGN.md`, "Placement of the Concepts".
   statement_views = {
     income_statements = {
       statement = "income statement"

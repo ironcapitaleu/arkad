@@ -317,9 +317,11 @@ column per line of the statement. They follow these rules:
 - **Values.** A line holds the current value of its key without dimensions, as for `segments`. A
   line with no value reads NULL. A value keeps the sign of the filing, so an expense or a payment
   is positive (`xbrl/DESIGN.md`, "Groups"). The views hold no "other" lines: the statement output
-  type of `xbrl` computes them (`xbrl/DESIGN.md`, section "Other" Lines).
+  type of `xbrl` computes them (`xbrl/DESIGN.md`, "\"Other\" Lines").
 - **Fiscal year.** A fiscal year ends on each `period_end` where `Revenue` or `NetIncome` has a
-  value with `quarters` 4. The column `fiscal_year_end` holds that date. It labels a 52-53 week
+  value with `quarters` 4. A date where a 10-Q of the entity ends and no annual report ends is no
+  fiscal year end: some filers, such as utilities, report twelve months in a 10-Q. In dev, 810 of
+  128,193 rows had such a date (2026-12-04). The column `fiscal_year_end` holds that date. It labels a 52-53 week
   year by its exact end, such as 2025-09-27 for Apple. No column holds `fiscal_year` of
   `filings`: a year that appears only as a comparative column of a later report has no filing of
   its own.
