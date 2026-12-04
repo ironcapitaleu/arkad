@@ -307,6 +307,63 @@ async fn should_run_the_filings_of_the_full_index_when_the_daily_index_of_the_da
 }
 
 #[tokio::test]
+async fn should_name_the_failed_filings_of_a_date_when_its_daily_index_is_absent() {
+    let dates = [date("2026-09-30")];
+    let as_of = date("2026-10-31");
+    let sec_client = RoutingSecClient::new().route(
+        FULL_INDEX_URL_OF_2026_Q3,
+        200,
+        "application/octet-stream",
+        SAMPLE_FULL_INDEX_2026_Q3.as_bytes(),
+    );
+
+    let expected_result = vec![json!({
+        "date": "2026-09-30",
+        "detection": "failed",
+        "failed": [
+            "0001493152-26-044953",
+            "0001193125-26-409138",
+            "0001170010-26-000104",
+            "0001104659-26-112415",
+        ],
+    })];
+
+    let result = failed_filings(&run(&temporary_root(), &dates, as_of, &sec_client).await);
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_the_failed_filings_of_a_pending_date_when_its_daily_index_is_absent() {
+    let dates = [date("2026-10-01"), date("2026-10-02")];
+    let as_of = date("2026-10-03");
+    let sec_client = RoutingSecClient::new()
+        .route(
+            FULL_INDEX_URL_OF_2026_Q4,
+            200,
+            "application/octet-stream",
+            SAMPLE_FULL_INDEX_2026_Q4.as_bytes(),
+        )
+        .route(
+            DAILY_INDEX_URL_OF_2026_10_01,
+            200,
+            "application/octet-stream",
+            SAMPLE_DAILY_INDEX_2026_10_01.as_bytes(),
+        );
+
+    // The three filings of 2026-10-01 and the one of the pending 2026-10-02 fail, and so do the
+    // `submissions` files of their four companies.
+    let expected_result = Err(8);
+
+    let result = run(&temporary_root(), &dates, as_of, &sec_client)
+        .await
+        .result()
+        .map_err(|error| error.failures);
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_count_a_recent_date_as_pending_when_its_daily_index_is_absent() {
     let dates = [date("2026-10-01"), date("2026-10-02")];
     let as_of = date("2026-10-03");

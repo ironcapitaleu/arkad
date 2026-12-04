@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-14. Amendment 1: Accepted by the project lead on 2026-11-14. Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-694 comment `6e234c0a`](https://linear.app/state-machine/issue/STA-694), accessed 2026-12-04) |
+| Status | Accepted by the project lead on 2026-11-14. Amendment 1: Accepted by the project lead on 2026-11-14. Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-694 comment `77775f9e`](https://linear.app/state-machine/issue/STA-694), accessed 2026-12-04) |
 | Date | 2026-11-13 |
 | Deciders | The project lead |
 | Ticket | [STA-430](https://linear.app/state-machine/issue/STA-430) |
@@ -72,7 +72,8 @@ the catch-up. Measured on 2026-12-04 in `arkad-dev-516509`: after the catch-up f
 **Decision.** For each date of the catch-up, the run also detects and stores the daily index of
 the date, as `daily_filings` does. The full index still selects the filings to extract. A date
 whose daily index fails still runs the filings of the full index, so the raw store holds them.
-The date then fails or is pending under the pending rule of the daily index.
+Their failures count in the summary of the run. The date then fails or is pending under the
+pending rule of the daily index.
 
 **Options considered.**
 
@@ -94,7 +95,7 @@ the differences of a filing that the SEC sent again (see "Consequences").
   the catch-up does not fetch it. Silver skips a filing whose instance the store does not hold.
 - A filing that only the full index lists for a date is stored, but silver does not list it,
   because silver lists a day from its daily index.
-- A date after `Last Data Received` runs no filing, also if its daily index lists filings.
+- A date after `Last Data Received` runs no filing, even if its daily index lists filings.
   The date fails or is pending, and a later run reads it again.
 
 ## Options Considered

@@ -410,9 +410,10 @@ where
     /// files. A date up to the header line `Last Data Received` without a filing in the full index
     /// counts as a day without filings.
     ///
-    /// The run stores the daily index of a date, and never runs its filings. A date whose daily
-    /// index fails still runs the filings of the full index, then fails or is pending as in
-    /// [`run`](Self::run).
+    /// The run stores the daily index of a date, but does not run the filings that the daily index
+    /// lists. The full index selects the filings. A date whose daily index fails still runs the
+    /// filings of the full index, then fails or is pending as in [`run`](Self::run). Its failed
+    /// filings count in the summary.
     ///
     /// A date after that header line without a filing has no rows yet, so it fails with a
     /// [`MissingFullIndexDate`]. It is pending instead under the rule of a missing
@@ -511,7 +512,12 @@ where
                 let companies = self.extract_companies(date, &day.filings, &observer).await;
                 let outcome = match daily_index {
                     Ok(_) => DateOutcome::Processed { filings, companies },
-                    Err(error) => self.unprocessed(error, date, first_date, &observer),
+                    Err(error) => DateOutcome::Unlisted {
+                        filings,
+                        companies,
+                        pending: self.observe_date_error(&error, date, first_date, &observer),
+                        daily_index: error,
+                    },
                 };
                 outcomes.push((date, outcome));
             }
@@ -528,18 +534,30 @@ where
         first_date: Date,
         observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
     ) -> DateOutcome {
-        let pending = is_pending(&error, date, first_date, self.as_of);
+        if self.observe_date_error(&error, date, first_date, observer) {
+            DateOutcome::Pending(error)
+        } else {
+            DateOutcome::Failed(error)
+        }
+    }
+
+    /// Calls `observer` with [`Unit::Date`], `error`, and its [`ErrorKind`], and returns `true` if
+    /// `date` is pending under the pending rule.
+    fn observe_date_error(
+        &self,
+        error: &StreamError,
+        date: Date,
+        first_date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> bool {
+        let pending = is_pending(error, date, first_date, self.as_of);
         let kind = if pending {
             ErrorKind::Pending
         } else {
             ErrorKind::Failed
         };
-        observer(&Unit::Date(date), RunEvent::Error(&error, kind));
-        if pending {
-            DateOutcome::Pending(error)
-        } else {
-            DateOutcome::Failed(error)
-        }
+        observer(&Unit::Date(date), RunEvent::Error(error, kind));
+        pending
     }
 
     /// Detects the filings of `date` in its daily index, and stores the daily index. A
