@@ -36,6 +36,18 @@ pub enum RowFilter {
     /// `entity_bucket`, so this filter reads the rows of a task from those datasets. The part must
     /// have both columns.
     Entities(BTreeSet<EntityId>),
+    /// The rows whose entity is in `entities`, in a part with the column `entity_bucket`.
+    ///
+    /// The reader skips the row groups as for [`RowFilter::EntityBuckets`] with `buckets`, and
+    /// keeps the rows as for [`RowFilter::Entities`] with `entities`. So it holds only the rows
+    /// of the entities, though a bucket holds the rows of other entities too. `buckets` must hold
+    /// the bucket of each entity of `entities`. The part must have all three columns.
+    EntitiesInBuckets {
+        /// The buckets of the entities.
+        buckets: BTreeSet<u8>,
+        /// The entities whose rows the reader keeps.
+        entities: BTreeSet<EntityId>,
+    },
 }
 
 impl RowFilter {
@@ -50,7 +62,7 @@ impl RowFilter {
         &self,
         part: &ArrowReaderMetadata,
     ) -> Result<Option<Vec<usize>>, String> {
-        let Self::EntityBuckets(buckets) = self else {
+        let (Self::EntityBuckets(buckets) | Self::EntitiesInBuckets { buckets, .. }) = self else {
             return Ok(None);
         };
         let converter = StatisticsConverter::try_new(
@@ -87,15 +99,15 @@ impl RowFilter {
         ))
     }
 
-    /// Returns the predicate of [`RowFilter::Entities`] for a part with the schema, or `None` for
-    /// the other filters.
+    /// Returns the predicate of [`RowFilter::Entities`] and [`RowFilter::EntitiesInBuckets`] for a
+    /// part with the schema, or `None` for the other filters.
     ///
     /// The predicate reads only the entity columns, and fails on a part without them.
     pub(crate) fn entity_predicate(
         &self,
         part: &SchemaDescriptor,
     ) -> Option<parquet::arrow::arrow_reader::RowFilter> {
-        let Self::Entities(entities) = self else {
+        let (Self::Entities(entities) | Self::EntitiesInBuckets { entities, .. }) = self else {
             return None;
         };
         let mut ids_by_scheme: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -126,6 +138,9 @@ impl RowFilter {
     }
 
     /// Returns the rows of the batch that the filter keeps.
+    ///
+    /// Only [`RowFilter::EntityBuckets`] drops rows here. The predicate of the entity filters
+    /// drops their rows before the batch exists.
     ///
     /// # Errors
     ///
