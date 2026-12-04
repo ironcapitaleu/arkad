@@ -1,9 +1,10 @@
-# Container images for the binaries `backfill`, `daily_filings`, `series`, `taxonomy_elements`,
-# and `transform`, one image per binary.
+# Container images for the binaries `backfill`, `daily_filings`, `gold-export`, `series`,
+# `taxonomy_elements`, and `transform`, one image per binary.
 #
 # Build from the repository root, one target per image:
 #   docker build --target backfill -t arkad-backfill .
 #   docker build --target daily-filings -t arkad-daily-filings .
+#   docker build --target gold-export -t arkad-gold-export .
 #   docker build --target series -t arkad-series .
 #   docker build --target taxonomy-elements -t arkad-taxonomy-elements .
 #   docker build --target transform -t arkad-transform .
@@ -35,8 +36,11 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
     && rustup target add x86_64-unknown-linux-musl
 WORKDIR /arkad
 COPY . .
-RUN cargo zigbuild --release --locked -p sec --features tracing-logging \
+# `--features` applies to each selected package that declares the feature, so only `sec` gets
+# `tracing-logging`.
+RUN cargo zigbuild --release --locked -p sec -p gold --features tracing-logging \
         --bin backfill --bin daily_filings --bin series --bin taxonomy_elements --bin transform \
+        --bin gold-export \
         --target x86_64-unknown-linux-musl
 # An empty home directory to copy with its owner into the runtime stage.
 RUN mkdir -p /out/home/arkad
@@ -72,3 +76,7 @@ ENTRYPOINT ["/usr/local/bin/transform"]
 FROM runtime AS series
 COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/series /usr/local/bin/series
 ENTRYPOINT ["/usr/local/bin/series"]
+
+FROM runtime AS gold-export
+COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/gold-export /usr/local/bin/gold-export
+ENTRYPOINT ["/usr/local/bin/gold-export"]
