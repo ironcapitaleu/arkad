@@ -406,11 +406,12 @@ where
     /// dates of the run in that quarter, and stores the full index in `full_index`. Then, for each
     /// of those dates, it detects and stores the daily index of the date, and runs the filings
     /// with that date filed in the full index and their companies, as [`run`](Self::run) does.
-    /// Silver lists the filings of a day from its stored daily index. Each filing records the stored full index as the input of its
+    /// Each filing records the stored full index as the input of its
     /// files. A date up to the header line `Last Data Received` without a filing in the full index
     /// counts as a day without filings.
     ///
-    /// A date whose daily index fails runs no filing, and fails or is pending as in
+    /// The run stores the daily index of a date, and never runs its filings. A date whose daily
+    /// index fails still runs the filings of the full index, then fails or is pending as in
     /// [`run`](Self::run).
     ///
     /// A date after that header line without a filing has no rows yet, so it fails with a
@@ -495,10 +496,7 @@ where
                         .collect(),
                     index: detected.index.clone(),
                 };
-                if let Err(error) = self.detect_daily_filings(date, &observer).await {
-                    outcomes.push((date, self.unprocessed(error, date, first_date, &observer)));
-                    continue;
-                }
+                let daily_index = self.detect_daily_filings(date, &observer).await;
                 if day.filings.is_empty()
                     && let Some(error) = missing_full_index_date(
                         date,
@@ -509,9 +507,11 @@ where
                     outcomes.push((date, self.unprocessed(error, date, first_date, &observer)));
                     continue;
                 }
-                let outcome = DateOutcome::Processed {
-                    filings: self.extract_filings(date, &day, &observer).await,
-                    companies: self.extract_companies(date, &day.filings, &observer).await,
+                let filings = self.extract_filings(date, &day, &observer).await;
+                let companies = self.extract_companies(date, &day.filings, &observer).await;
+                let outcome = match daily_index {
+                    Ok(_) => DateOutcome::Processed { filings, companies },
+                    Err(error) => self.unprocessed(error, date, first_date, &observer),
                 };
                 outcomes.push((date, outcome));
             }

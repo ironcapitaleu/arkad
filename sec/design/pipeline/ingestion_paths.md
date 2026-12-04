@@ -344,8 +344,8 @@ Full Index"). This changes only the input of the source, not the shape of the fa
 for each date, it detects and stores the daily index of the date, and runs the filings of the date
 as `run` does. Silver lists a day from its stored daily index
 ([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2). A date whose daily index
-fails runs no filing, and fails or is pending under the pending rule of the daily index. Its rules
-for a quarter:
+fails still runs its filings, then fails or is pending under the pending rule of the daily index.
+The rules of `run_from_full_index` for a quarter:
 
 - If the SEC answers 403 or 404 for the full index, each date of the quarter is pending, if the
   first date of the quarter in the run is recent and is not the first date of the run. This is

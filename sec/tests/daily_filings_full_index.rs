@@ -15,7 +15,9 @@ use sec::implementations::extraction::{
     DailyFilingsRepositories, DailyRunSummary, Extraction, RunEvent, Unit,
 };
 use sec::shared::raw_document::RawDocument;
-use sec::tests::fixtures::data::daily_index::with_daily_indexes_of_2026_q3_and_q4;
+use sec::tests::fixtures::data::daily_index::{
+    SAMPLE_DAILY_INDEX_2026_10_01, with_daily_indexes_of_2026_q3_and_q4,
+};
 use sec::tests::fixtures::data::full_index::{
     SAMPLE_FULL_INDEX_2026_Q3, SAMPLE_FULL_INDEX_2026_Q4,
 };
@@ -29,6 +31,8 @@ const FULL_INDEX_URL_OF_2026_Q3: &str =
     "https://www.sec.gov/Archives/edgar/full-index/2026/QTR3/form.idx";
 const FULL_INDEX_URL_OF_2026_Q4: &str =
     "https://www.sec.gov/Archives/edgar/full-index/2026/QTR4/form.idx";
+const DAILY_INDEX_URL_OF_2026_10_01: &str =
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261001.idx";
 
 fn date(value: &str) -> Date {
     value
@@ -238,11 +242,12 @@ async fn should_store_the_full_index_of_each_quarter_when_the_dates_span_two_qua
 async fn should_store_the_daily_index_of_each_date_when_the_dates_span_two_quarters() {
     let root = temporary_root();
     let dates = [date("2026-09-30"), date("2026-10-01")];
+    let as_of = date("2026-10-31");
     let sec_client = sec_client(200);
 
     let expected_result = (true, true);
 
-    let _ = run(&root, &dates, date("2026-10-31"), &sec_client).await;
+    let _ = run(&root, &dates, as_of, &sec_client).await;
     let result = (
         root.path()
             .join("sec/daily-index/form.20260930.idx")
@@ -265,9 +270,63 @@ async fn should_fail_an_old_date_when_its_daily_index_is_absent() {
         SAMPLE_FULL_INDEX_2026_Q3.as_bytes(),
     );
 
+    let as_of = date("2026-10-31");
+
     let expected_result = vec!["failed", "failed"];
 
-    let result = detections(&dates, date("2026-10-31"), &sec_client).await;
+    let result = detections(&dates, as_of, &sec_client).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_run_the_filings_of_the_full_index_when_the_daily_index_of_the_date_is_absent() {
+    let dates = [date("2026-09-30")];
+    let as_of = date("2026-10-31");
+    let sec_client = RoutingSecClient::new().route(
+        FULL_INDEX_URL_OF_2026_Q3,
+        200,
+        "application/octet-stream",
+        SAMPLE_FULL_INDEX_2026_Q3.as_bytes(),
+    );
+    let counted_client = sec_client.clone();
+
+    // The full index lists four selected filings with the date filed 2026-09-30.
+    let expected_result = 4;
+
+    let _ = run(&temporary_root(), &dates, as_of, &sec_client).await;
+    let result = counted_client
+        .inner
+        .request_counts
+        .per_key()
+        .keys()
+        .filter(|url| url.starts_with("https://www.sec.gov/Archives/edgar/data/"))
+        .count();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_a_recent_date_as_pending_when_its_daily_index_is_absent() {
+    let dates = [date("2026-10-01"), date("2026-10-02")];
+    let as_of = date("2026-10-03");
+    let sec_client = RoutingSecClient::new()
+        .route(
+            FULL_INDEX_URL_OF_2026_Q4,
+            200,
+            "application/octet-stream",
+            SAMPLE_FULL_INDEX_2026_Q4.as_bytes(),
+        )
+        .route(
+            DAILY_INDEX_URL_OF_2026_10_01,
+            200,
+            "application/octet-stream",
+            SAMPLE_DAILY_INDEX_2026_10_01.as_bytes(),
+        );
+
+    let expected_result = vec!["processed", "pending"];
+
+    let result = detections(&dates, as_of, &sec_client).await;
 
     assert_eq!(result, expected_result);
 }

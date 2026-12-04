@@ -79,7 +79,7 @@ The dashed box marks an endpoint with working code that no production run calls.
 | Capability | Today | How | Notes |
 | ---------- | ----- | --- | ----- |
 | Backfill of history (Notes files from 2009 to last month) | Yes | `backfill` binary, Notes step, on demand | The `backfill` image exists. No Cloud Run job runs it yet |
-| Catch-up from 7 days before the cut-over date to yesterday | Yes | `backfill` binary, catch-up, at the same time as the Notes step | One full index per quarter selects the filings. One daily index per date is stored for silver. The store check skips the filings that are stored |
+| Catch-up from 7 days before the cut-over date to yesterday | Yes | `backfill` binary, catch-up, at the same time as the Notes step | One full index per quarter selects the filings. The catch-up stores one daily index per date for silver. The store check skips the filings that are stored |
 | New filings each day | Yes | `daily_filings` binary with `ARKAD_FROM=yesterday-3` | The `daily-filings` image exists. No schedule yet |
 | Company data (`submissions`) | Partly | The facade, with `SubmissionsMode::Fetch`: one file per company of the day. The `backfill` and `daily_filings` binaries set `Skip` ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)) | No scheduled run stores `submissions`. No run stores `submissions` for a company that appears only in the Notes files. The screener reads the ticker, name, and SIC as filed from the Notes files. `backfill().submissions()` reconciles one company |
 | Company Facts | No, but the code exists | Only `stream_etl` (469 S&P 500 companies) and the `extraction` demo call it | Company Facts drops every value with a dimension |
@@ -244,8 +244,8 @@ filed is still in range. The store check skips each filing that is stored.
 [ADR 0003](../../../docs/adr/0003-full-index-source.md) records the rule.
 
 The catch-up also stores the daily index of each date, one request per date. Silver lists the
-filings of a day from its stored daily index, so without it `silver-daily` writes no unit for the
-day ([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2).
+filings of a day from its stored daily index. If a day has no stored daily index, `silver-daily`
+writes no unit for the day ([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2).
 
 ### The Daily Run and Its Window
 
