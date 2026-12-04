@@ -443,6 +443,86 @@ mod tests {
         }
     }
 
+    /// Returns the outcome of a date whose filings ran, as [`processed`] builds it, after its daily
+    /// index failed with `daily_index`.
+    fn unlisted(
+        filing_results: Vec<Result<Fetch, StreamError>>,
+        company_results: Vec<Result<(), StreamError>>,
+        daily_index: StreamError,
+        pending: bool,
+    ) -> DateOutcome {
+        let DateOutcome::Processed { filings, companies } =
+            processed(filing_results, company_results)
+        else {
+            unreachable!("`processed` always returns `DateOutcome::Processed`")
+        };
+        DateOutcome::Unlisted {
+            filings,
+            companies,
+            daily_index,
+            pending,
+        }
+    }
+
+    #[test]
+    fn should_count_an_unlisted_date_as_one_failure_when_its_daily_index_failed_on_an_old_date() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-09-30"),
+            unlisted(
+                vec![Ok(Fetch::Downloaded)],
+                vec![Ok(())],
+                missing_daily_index("2026-09-30"),
+                false,
+            ),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_filings_and_the_daily_index_error_when_an_unlisted_date_is_pending() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-10-30"),
+            unlisted(
+                vec![Ok(Fetch::Downloaded)],
+                vec![Ok(())],
+                configuration_error(),
+                true,
+            ),
+        )]);
+
+        let expected_result = vec![json!({
+            "date": "2026-10-30",
+            "detection": "pending",
+            "failed_state": "Validate CIK Format",
+            "error": "[StreamError][00000000-0000-0000-0000-000000000000] 'state_failed' in 'Validate CIK Format', Caused by: [InvalidConfiguration] Invalid configuration of the state machine",
+            "filings": {
+                "selected": 1,
+                "stored": 1,
+                "already_stored": 0,
+                "skipped_unextractable": 0,
+                "unextractable": [],
+                "failed": [],
+            },
+            "submissions": {
+                "companies": 1,
+                "stored": 1,
+                "failed": [],
+            },
+        })];
+
+        let result = summary.entries();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_count_a_missing_index_as_pending_when_the_date_is_two_days_before_as_of() {
         let run_date = date("2026-10-29");
