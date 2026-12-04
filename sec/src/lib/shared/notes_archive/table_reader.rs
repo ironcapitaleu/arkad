@@ -16,13 +16,18 @@ use super::table_read_error::TableReadError;
 
 /// Reads the rows of one table of a Notes file, in the order of the member.
 ///
-/// The reader follows the dialect of the Notes files: a tab between fields, `"` around a field
-/// that holds a tab or a quote, and `""` for a quote inside such a field. Each item is one row, or
-/// the first error. After an error, the reader returns `None`.
+/// The reader follows the dialect of the Notes files: one row per line and a tab between fields.
+/// A field is quoted if it starts with `"`, doubles each `"` inside, and ends with a `"` before the
+/// next tab or the end of the line. The reader takes the text between the quotes, with each `""`
+/// as one `"`. Any other field is text as written: some files of the SEC hold a `"` in a field
+/// without these rules, for example a field that starts with a `"` that no `"` closes. Each item
+/// is one row, or the first error. After an error, the reader returns `None`.
 ///
-/// A row needs one field per column. Only `txt.tsv` takes a row with more fields: its last column
-/// `value` holds free text, and some rows of the SEC hold a tab in it without quotes. The reader
-/// joins the extra fields back into `value` with a tab, so the row keeps its text.
+/// A row needs one field per column. If the quoted fields give another count, the reader splits
+/// the line at each tab. If that also gives another count, only `txt.tsv` takes a row with more
+/// fields: its last column `value` holds free text, and some rows of the SEC hold a tab in it
+/// without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
+/// its text.
 ///
 /// The reader holds its own reference to the zipped bytes, so readers of two tables can run on two
 /// threads. It checks the CRC-32 and a member shorter than its unzipped size after the last row,
@@ -47,7 +52,7 @@ impl TableReader {
     ) -> Result<Self, TableReadError> {
         let mut rows = ReaderBuilder::new()
             .delimiter(b'\t')
-            .quote(b'"')
+            .quoting(false)
             .has_headers(false)
             .flexible(true)
             .from_reader(member.stream());
@@ -119,11 +124,15 @@ impl Iterator for TableReader {
 }
 
 impl TableReader {
-    /// Returns the record as a row if its field count matches the header. Joins the extra fields
-    /// of a `txt.tsv` row into its last column if its fixed fields stay in place after the join.
-    /// Any other count is an error that ends the read.
+    /// Returns the fields of the record, with its quoted fields read, if their count matches the
+    /// header. Otherwise returns the record split at each tab if its count matches. Joins the
+    /// extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
+    /// after the join. Any other count is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
+        if let Some(row) = unquoted(&record).filter(|row| row.len() == expected) {
+            return Ok(TableRow(row));
+        }
         if record.len() == expected {
             return Ok(TableRow(record));
         }
@@ -163,6 +172,50 @@ impl TableReader {
 /// Returns a field count as `u64`, the type of the counts in [`TableReadError`].
 fn field_count(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+/// Returns the fields of the line of the record with each quoted field read, or `None` if the
+/// line holds no `"`. The record holds the line split at each tab.
+fn unquoted(record: &StringRecord) -> Option<StringRecord> {
+    if !record.iter().any(|field| field.contains('"')) {
+        return None;
+    }
+    let line = record.iter().collect::<Vec<&str>>().join("\t");
+    let mut fields = StringRecord::new();
+    let mut rest = line.as_str();
+    loop {
+        let (field, after) = quoted_field(rest).unwrap_or_else(|| {
+            rest.find('\t').map_or_else(
+                || (rest.to_owned(), ""),
+                |tab| (rest[..tab].to_owned(), &rest[tab..]),
+            )
+        });
+        fields.push_field(&field);
+        match after.strip_prefix('\t') {
+            Some(next) => rest = next,
+            None => return Some(fields),
+        }
+    }
+}
+
+/// Returns the text of the quoted field at the start of `rest`, and the rest after its closing
+/// quote, or `None` if `rest` does not start with a quoted field.
+fn quoted_field(rest: &str) -> Option<(String, &str)> {
+    let mut inner = rest.strip_prefix('"')?;
+    let mut text = String::new();
+    loop {
+        let quote = inner.find('"')?;
+        text.push_str(&inner[..quote]);
+        let after = &inner[quote + 1..];
+        if let Some(escaped) = after.strip_prefix('"') {
+            text.push('"');
+            inner = escaped;
+        } else if after.is_empty() || after.starts_with('\t') {
+            return Some((text, after));
+        } else {
+            return None;
+        }
+    }
 }
 
 /// Returns the first `columns - 1` fields of the record, and the rest joined with a tab as the last
@@ -511,6 +564,66 @@ mod tests {
         }));
 
         let result = reader.next();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_a_quote_as_text_when_a_field_starts_with_a_quote_that_no_quote_closes() {
+        // Models the row of `tag.tsv` in `2015q1`, line 464,198: `tlabel` starts with `"`.
+        let archive = open(&sample_with_dim(
+            b"dimhash\tsegments\tsegt\n0x01\t\" Axis=A;\t0\n0x02\tAxis=B;\t1\n",
+        ));
+        let reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result: Result<Vec<Vec<String>>, TableReadError> = Ok(vec![
+            vec!["0x01".to_owned(), "\" Axis=A;".to_owned(), "0".to_owned()],
+            vec!["0x02".to_owned(), "Axis=B;".to_owned(), "1".to_owned()],
+        ]);
+
+        let result: Result<Vec<Vec<String>>, TableReadError> = reader
+            .map(|row| row.map(|row| row.fields().map(str::to_owned).collect()))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_quotes_as_text_when_a_field_without_a_tab_is_in_quotes() {
+        // Models `num.tsv` in `2020q1`: `"Net sales" and "Sundry income (expense) - net."`.
+        let archive = open(&sample_with_dim(
+            b"dimhash\tsegments\tsegt\n0x01\t\"Net sales\" and \"Other.\"\t0\n",
+        ));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("\"Net sales\" and \"Other.\"".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(1).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_each_doubled_quote_as_one_quote_when_a_field_is_quoted() {
+        // Models `dim.tsv` in `2024q1`: `"InvestmentIdentifier=Corbett (""CTSI"");"`.
+        let archive = open(&sample_with_dim(
+            b"dimhash\tsegments\tsegt\n0x01\t\"Id=Corbett (\"\"CTSI\"\");\"\t0\n",
+        ));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("Id=Corbett (\"CTSI\");".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(1).map(str::to_owned)));
 
         assert_eq!(result, expected_result);
     }

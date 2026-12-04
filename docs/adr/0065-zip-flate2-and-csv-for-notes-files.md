@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 proposed on 2026-12-04, to be confirmed by the project owner |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
@@ -44,6 +44,48 @@ Terms:
    row, and a fixed field count. `csv` checks UTF-8 and the field count of each row.
 4. **No type of `zip` or `csv` crosses the public interface of the reader.** The errors hold the
    text of a crate error, and a row is a type of `sec`.
+
+## Amendment 1: A Quote Is Text Unless It Quotes the Whole Field
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+Execution `transform-notes-work-z829d` of `silver-backfill` ran on the full history of 80 Notes
+files on 2026-12-03. By 00:32 UTC, nine units had failed with `UnexpectedFieldCount` in `tag.tsv`:
+2014q1, 2015q1, 2016q1, 2017q1, 2018q1, 2018q2, 2019q2, 2020q1, and 2020q2. The files use two forms
+of quotes. Measured on 2026-12-04:
+
+| File | Form | Example |
+| ---- | ---- | ------- |
+| 2024q1 | Each field with a `"` or a tab is in quotes, and each `"` inside is doubled | `"Information pertaining to the revolving line of credit loan agreement (the ""A-1 Line of Credit"") …"` in `tag.tsv` |
+| 2015q1, 2020q1 | A `"` is text as the filer wrote it | `" Funds Receivable Held For The Benefit Of Members [Table Text Block]` in `tag.tsv` of 2015q1, line 464,198, with no closing `"` |
+
+A reader with `"` as the quote reads the field of 2015q1 to the next `"`, past the tabs and the end
+of the row. In 2015q1 and 2020q1, a split on every tab reads every row of all eight tables with the
+expected field count.
+
+### Decision
+
+1. **`csv` splits each line at each tab.** The reader sets a tab as the delimiter, no quote, no
+   header row, and no fixed field count. `csv` checks UTF-8.
+2. **`sec` reads a quoted field.** A field is quoted if it starts with `"`, doubles each `"` inside,
+   and ends with a `"` before the next tab or the end of the line. The reader takes the text
+   between the quotes, with each `""` as one `"`. Any other field is text as written.
+3. **The reader checks the field count.** If the quoted fields give another count than the header,
+   the reader takes the split at each tab if that count matches.
+
+### Consequences
+
+- `sec` keeps a parser of quoted fields of about 40 lines, with its own tests.
+- 2024q1 reads to the same rows as with `"` as the quote of `csv`: 0 differences in all eight
+  tables, measured on 2026-12-04.
+- All 80 Notes files of the raw store of development read every row of all eight tables without
+  an error, measured on 2026-12-04.
+- A field of an old file that is wrapped in `"` with no `"` inside, such as `"CNA"`, loses its
+  quotes, as with `"` as the quote of `csv`.
+- The rule needs no field to hold a newline. In 2015q1, 2020q1, and 2024q1, no field does.
 
 ## Options Considered
 

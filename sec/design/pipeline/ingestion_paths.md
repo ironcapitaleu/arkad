@@ -896,11 +896,18 @@ column `dimhash`, and the metadata member names it `dimh`. Measured on 2026-11-2
 `2026_10`. The header check of layer 3 holds this one alias
 ([ADR 0057](../../../docs/adr/0057-dim-hash-header-alias.md)).
 
-**Quoting.** A field can be in double quotes and hold a tab. Two rows of `dim.tsv` in 2024q1 do
-this. A split on every tab reads them with 4 fields instead of 3. A reader that follows the CSVW
-default dialect (tab delimiter, `"` as quote) reads all rows of all eight tables in 2024q1 with the
-expected field count. No field holds a newline. No line ends with CRLF. All tables decode as
-UTF-8.
+**Quoting.** The files use two forms. Measured on 2026-12-04 in 2015q1, 2020q1, and 2024q1.
+
+- In 2024q1, each field that holds a `"` or a tab is in double quotes, and each `"` inside is
+  doubled. Two rows of `dim.tsv` quote a field that holds a tab, so a split on every tab reads them
+  with 4 fields instead of 3. 23,218 fields of `txt.tsv` and 3,079 of `tag.tsv` are quoted.
+- In 2015q1 and 2020q1, a `"` is text as the filer wrote it. A field can start with a `"` that no
+  `"` closes, for example `tlabel` on line 464,198 of `tag.tsv` in 2015q1, or hold single quotes
+  such as `"Net sales" and "Sundry income (expense) - net."` in `num.tsv` of 2020q1. A split on
+  every tab reads every row of all eight tables with the expected field count. A reader that takes
+  `"` as a quote reads past the end of such a row.
+
+No field holds a newline. No line ends with CRLF. All tables decode as UTF-8.
 
 **Content of `sub.tsv`.** 2024q1 holds 24,364 filings of 6,587 companies, filed from 2024-01-02 to
 2024-03-29. The most common forms are 8-K (16,272), 10-K (3,987), and 10-Q (1,044). The column
@@ -964,9 +971,14 @@ quarantines the row or the filing, and the file goes on.
    deflate, every member name has no path separator, and the unzipped size stays under a limit.
    Proposed limit: 16 GB unzipped per file, and 50 times the zipped size per member. Measured
    maximum ratio in 2024q1: 12.8 (`cal.tsv`).
-3. **Table format**, in each read state: UTF-8, a quote-aware tab-separated reader, a header equal
-   to the columns in the metadata member, the same field count in every row, and the CRC-32 of
-   the member. One exception: a `txt.tsv` row with more fields than the header. Its last column
+3. **Table format**, in each read state: UTF-8, one row per line with a tab between fields, a
+   header equal to the columns in the metadata member, the same field count in every row, and the
+   CRC-32 of the member. A field is quoted if it starts with `"`, doubles each `"` inside, and ends
+   with a `"` before the next tab or the end of the line. The reader takes its text without the
+   quotes. Any other field is text as written. If the quoted fields give another count than the
+   header, the reader splits the line at each tab
+   ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md), Amendment 1). One
+   exception: a `txt.tsv` row with more fields than the header. Its last column
    `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
    extra fields into `value` with a tab. If `footlen` then holds no count, or `context` starts
    with a digit, a tab split the free text of `footnote`, and the row fails. The check misses two
