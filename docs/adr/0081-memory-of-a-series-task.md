@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01) |
+| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01). Amendment 1 proposed on 2026-12-04. The owner confirms it |
 | Date | 2026-12-01 |
 | Deciders | The owner |
 | Ticket | [STA-559](https://linear.app/state-machine/issue/STA-559), accessed 2026-12-01 |
@@ -24,6 +24,55 @@ choice binds the Cloud Run job of `series`, and every later change to the read o
 2. **A read that holds fewer candidates at once is later work.**
    [STA-664](https://linear.app/state-machine/issue/STA-664) (accessed 2026-12-01) holds it. If it
    lands, a new measurement can lower the memory again.
+
+## Amendment 1: A Series Task Gets 8 GiB and 2 CPU
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+The first delta run of `series` on real data ran out of memory. On 2026-12-04, `silver-daily` ran
+the days from 2026-10-26 to 2026-12-03 after a base run of `silver-backfill`. Its worker step
+`series-work-vk6zr` had 50 tasks of 4 GiB. 11 tasks failed on both attempts, and Cloud Run reported
+"The configured memory limit was reached" for each.
+
+The Cloud Run metric `container/memory/utilizations` of `series-work`, as the 99th percentile per
+minute and the maximum over the tasks, read on 2026-12-04:
+
+| Run | Tasks | Highest value | Result |
+| --- | ----- | ------------- | ------ |
+| Base, `series-work-rffb4` | 64 | 66% of 4 GiB, about 2.7 GiB | All tasks passed |
+| Delta, `series-work-vk6zr` | 50 | 88% of 4 GiB before the first task was stopped | 11 tasks failed |
+
+Why a delta task needs more memory than a base task is not measured.
+
+### Decision
+
+1. **A task of the worker step of `series` gets 8 GiB and 2 CPU.** Cloud Run needs at least 2 CPU
+   for a task of more than 4 GiB.
+2. **The series run has 4 parallel tasks.** The 4 tasks take 32 GiB, as the 8 tasks of 4 GiB did.
+   ADR 0098, Amendment 2, holds this count.
+3. **Decision 2 stays.** A read that holds fewer candidates at once is later work in
+   [STA-664](https://linear.app/state-machine/issue/STA-664) (accessed 2026-12-04).
+
+| Option | Memory of the step | Parallel tasks | Room for an extract job under 40 GiB |
+| ------ | ------------------ | -------------- | ------------------------------------ |
+| **8 GiB and 2 CPU, 4 tasks (chosen)** | 32 GiB | 4 | 8 GiB, which fits `backfill` |
+| 6 GiB and 2 CPU, 6 tasks | 36 GiB | 6 | 4 GiB, which does not fit `backfill` |
+| 4 GiB, shorter date ranges per run | 32 GiB | 8 | 8 GiB. No measurement shows that a shorter delta fits |
+| 8 GiB and 2 CPU, 8 tasks | 64 GiB | 8 | None, the apply fails |
+
+### Consequences
+
+- A base run of 64 tasks takes 16 waves, not 8.
+- The binary `series` starts one worker per CPU, so a task runs 2 workers, not 1. The peak memory of
+  a task can grow with the second worker.
+- The peak of a delta task at 8 GiB is not measured. The next `silver-daily` run records it from
+  `container/memory/utilizations`. If the peak is far below 8 GiB, a smaller task allows more
+  parallel tasks.
+- The open question on the peak of the static binary on real data is answered for a base run:
+  about 2.7 GiB.
 
 ## Options Considered
 

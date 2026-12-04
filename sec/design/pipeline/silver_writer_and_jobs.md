@@ -400,8 +400,9 @@ next by the `TryFrom` transitions:
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
   task with 783,552 candidate rows peaks at 2,304 MiB. The read alone, in its own process, peaks at
-  1,874 MiB. A series task gets 4 GiB
-  ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). The example `series_measure` of `sec`
+  1,874 MiB. On real data, a base task peaks at about 2.7 GiB, and delta tasks run out of
+  memory at 4 GiB. A series task gets 8 GiB and 2 CPU
+  ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). The example `series_measure` of `sec`
   gives these numbers. The worker threads of `StandardizeSeries` borrow the candidates, so a task
   holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
   the state, so a task holds them twice.
@@ -644,8 +645,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   ([ADR 0085](../../../docs/adr/0085-one-workflow-runs-each-leased-job.md)). Its steps are in
   [`deploy/README.md`](../../../deploy/README.md), "A Run of `leased-job`".
 - The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
-  set 8 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task
-  ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)).
+  set 4 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task
+  ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)).
   `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
   value fails the plan step at startup.
 - If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
@@ -894,7 +895,7 @@ holds the measurement.
 | --- | ------------ | ------ | -------------- |
 | `transform`, Notes | 1 hour | 8 GiB and 2 CPU ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)). Measured peak 714 MB on `2024q1` with 1 worker and the bucket split. Tasks of 2 GiB ran out of memory on the full history | 4 |
 | `transform`, days | 1 hour | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)). Tasks of 1 GiB ran out of memory on the peak days of 10-Q filings | 4 |
-| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 8 ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)) |
+| `series`, work | 30 minutes | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). Measured peak about 2.7 GiB for a base task on real data. Delta tasks of 4 GiB ran out of memory | 4 ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling
@@ -995,10 +996,9 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
-  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static binary with
-  mimalloc ([ADR 0103](../../../docs/adr/0103-mimalloc-in-the-static-binaries.md)) is not measured,
-  and the peak grows with the worker count. STA-664 holds a read that holds fewer
+- **Memory of a series task.** The peak of a delta task is not measured. Delta tasks ran out of
+  memory at 4 GiB, and a base task peaks at about 2.7 GiB. A task of 8 GiB runs 2 workers, and the
+  peak grows with the worker count. STA-664 holds a read that holds fewer
   candidates at once.
 - **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
   task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,

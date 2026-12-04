@@ -133,10 +133,10 @@ run_series:
             plan_env: ${plan_env}
             tasks_from: run_tasks
             terms:
-              parallel_tasks: 8
+              parallel_tasks: 4
               task_timeout_seconds: 1800
               attempts: 2
-              memory: 4Gi
+              memory: 8Gi
         result: series
     - done:
         return: ${series}
