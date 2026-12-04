@@ -156,11 +156,20 @@ run "should_read_the_external_table_of_unit_manifests_for_the_view_unit_manifest
   }
 }
 
+run "should_read_the_current_values_with_dimensions_of_standardized_facts_for_the_view_segments" {
+  command = plan
+
+  assert {
+    condition     = "${google_bigquery_table.silver_segments.table_id}\n${google_bigquery_table.silver_segments.view[0].query}" == "segments\n-- One row per segment value of `standardized_facts` and per pair of its dimensions. A segment\n-- value is the current row of a key with dimensions: its latest `computed_at`, unless that row\n-- has `change` = `removed`. A short duration, of 0 quarters, adds `period_start` to the key.\nWITH current_values AS (\n  SELECT *\n  FROM `arkad-dev-516509.silver.standardized_facts`\n  WHERE ARRAY_LENGTH(dimensions) > 0\n  QUALIFY ROW_NUMBER() OVER (\n    PARTITION BY entity_scheme, entity_id, concept, period_end, quarters, unit,\n      TO_JSON_STRING(dimensions), IF(quarters = 0, period_start, NULL)\n    ORDER BY computed_at DESC, loaded_at DESC\n  ) = 1\n)\nSELECT\n  entity_scheme, entity_id, concept, period_start, period_end, quarters,\n  pair.item.axis AS axis, pair.item.member AS member, dimensions,\n  unit, value, confidence, rule, restated, scope\nFROM current_values, UNNEST(dimensions) AS pair\nWHERE change != 'removed'\n"
+    error_message = "Got '${google_bigquery_table.silver_segments.view[0].query}'."
+  }
+}
+
 run "should_use_standard_sql_for_every_view" {
   command = plan
 
   assert {
-    condition     = alltrue([for view in concat(values(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests]) : view.view[0].use_legacy_sql == false])
+    condition     = alltrue([for view in concat(values(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests, google_bigquery_table.silver_segments]) : view.view[0].use_legacy_sql == false])
     error_message = "A view uses legacy SQL."
   }
 }

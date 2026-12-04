@@ -293,6 +293,14 @@ define them:
 - A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
   does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
 
+The view `segments` reads the view `standardized_facts`. It holds one row per segment value and
+per pair of its dimensions, with the columns `axis` and `member`, and the full `dimensions`. A
+segment value is the current row of a key with dimensions: its latest `computed_at`, unless that
+row has `change` = `removed` (`silver_layer.md`, "`standardized_facts`"). A value on two axes, such
+as Alphabet's operating income on `BusinessSegments` and `ConsolidationItems`, gives two rows. To
+find the operating income of Google Cloud, filter on `axis` = `BusinessSegments` and `member` =
+`GoogleCloud`. Members stay as the company files them, so they do not compare across companies.
+
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
 | Variable | Jobs | Value now | Planned value |
