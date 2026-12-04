@@ -2,9 +2,9 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)) |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)) |
 | Date | 2026-12-04 |
-| Deciders | The owner |
+| Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
 
 ## Context
@@ -19,7 +19,7 @@ Silver in dev holds the standardized facts of every 10-K and 10-Q, and BigQuery 
 [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed 2026-12-04) built the
 statements, metrics, shares outstanding, and segments of six companies from silver with SQL.
 
-The owner set three goals on 2026-12-04: the screener and the company pages load fast, the work
+The project lead set three goals on 2026-12-04: the screener and the company pages load fast, the work
 reaches real data with the least new infrastructure, and the cost stays in the free tiers.
 
 The choice binds the daily build of gold, the export job, the data client of the frontend, and the

@@ -35,7 +35,7 @@
       "additionalProperties": false,
       "properties": {
         "cik": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{10}$" } },
-        "ticker": { "type": "array", "items": { "type": ["string", "null"] } },
+        "ticker": { "type": "array", "items": { "type": ["string", "null"], "minLength": 1 } },
         "name": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "currency": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z]{3}$" } },
         "latest_quarter_end": {

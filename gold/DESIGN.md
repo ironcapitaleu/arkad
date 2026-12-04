@@ -32,7 +32,8 @@ for six companies.
 - **Amounts** are in units of the currency of the company, not in thousands. The currency is the
   `currency` field, such as `USD`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
-  per share.
+  per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
+  value over the product of the splits that the company reported after that filing.
 - **Ratios** are fractions: `0.25` means 25%.
 - **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
 - **Periods** run oldest first.
@@ -50,8 +51,8 @@ for six companies.
 One entry per company. The screener filters and sorts these columns in the browser.
 
 The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
-of the four quarterly values. It is `null` if one of the four values is missing, or if the four
-quarter ends span other than about nine months (260 to 290 days).
+of the four quarterly values. It is `null` if one of the four values is missing, or if the first
+and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
 | Column | Value |
 | ------ | ----- |
@@ -105,8 +106,10 @@ ratio that needs a price, such as the price-to-earnings ratio.
   - A balance, such as `Assets`, holds the value at the period end.
 - **`derived`**: for each line with at least one derived quarter, one boolean per period. `true`
   marks a derived quarter: a quarterly value that no filing reports, computed from two cumulative
-  values. For example, a fourth quarter is the fiscal year minus the first nine months. Per-share
-  values are never derived, because they do not add up over periods.
+  values. For example, a fourth quarter is the fiscal year minus the first nine months. Silver
+  derives the fourth quarters, with the rule `core/period/q4-from-fy`. Gold derives the other
+  quarters of a flow that a company reports only as year-to-date values. Per-share values are
+  never derived, because they do not add up over periods.
 - **`metrics`**: values computed from the lines of the same period.
 
 | Metric | Value |
@@ -128,10 +131,12 @@ A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenu
 The common shares outstanding at each balance sheet date, adjusted for stock splits.
 
 - **`period_ends`**: the balance sheet dates.
-- **`shares_outstanding`**: the shares outstanding, times `split_factor`. So every value counts
-  shares on the basis of the latest split.
-- **`split_factor`**: the product of the stock splits after the date. `1` if no split follows.
-  The value as filed is `shares_outstanding` over `split_factor`.
+- **`shares_outstanding`**: the latest filed value for the date, times the product of the stock
+  splits that the company reported after that filing. So every value counts shares on the basis
+  of the latest split.
+- **`split_factor`**: the product of the stock splits that the company reported after the first
+  filing for the date. `1` if none. The value of that first filing is `shares_outstanding` over
+  `split_factor`. So `split_factor` never rises from one date to a later one.
 
 The values come from `CommonStockSharesOutstanding`, the latest filed value for each date:
 
@@ -140,11 +145,17 @@ The values come from `CommonStockSharesOutstanding`, the latest filed value for 
    and `CapitalClassC` are members, only `CommonClassC` counts.
 3. Otherwise the value of the member `CommonStock` of the axis `EquityComponents` counts.
 
-A value below one hundredth of the median of the company is a filing in the wrong scale, such as
-thousands of shares. It does not count.
+Two checks drop a value:
 
-A split shows as a jump in the ratio of a restated value to its first filed value. A split
-factor is a ratio between 1.5 and 30 that lies close to a whole number.
+- A value below one hundredth of the median of the company is a filing in the wrong scale, such
+  as thousands of shares.
+- A value more than 25% below the values at the dates before and after it is an incomplete total,
+  such as a sum that misses a class of stock.
+
+A split shows as a jump between two filed values for the same date: a later filing restates the
+value of an earlier one. Both values must come from the same rule of the list above, and a sum
+from the same members. A split ratio lies between 1.5 and 30, close to a whole number. The
+company reports the split in the first filing that shows the restated value.
 
 ### `segments`
 
@@ -162,12 +173,13 @@ operating income comes from `OperatingIncomeLoss`.
 
 ### `filings`
 
-The 10-K and 10-Q filings of the company and their amendments, oldest first.
+The 10-K and 10-Q filings of the company, their transition reports (`10-KT`, `10-QT`), and the
+amendments of both, oldest first.
 
 | Column | Value |
 | ------ | ----- |
 | `accession_number` | The accession number, such as `0000320193-26-000026` |
-| `form` | `10-K`, `10-Q`, `10-K/A`, or `10-Q/A` |
+| `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
 | `filed` | The filing date |
 | `period_of_report` | The end of the period that the filing covers, or `null` |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |

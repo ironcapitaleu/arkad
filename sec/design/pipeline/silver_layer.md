@@ -88,7 +88,10 @@ flowchart LR
     ST --> CK
     AS --> CK
     CK --> LD --> PG
-    ST --> GB --> BQ
+    ST --> GB
+    AS --> GB
+    FI --> GB
+    GB --> BQ
     TE --> LD
 ```
 
