@@ -4,7 +4,7 @@ WITH
   units AS (
     SELECT
       dataset,
-      IFNULL(source, 'series') AS source,
+      IFNULL(source, unit_kind) AS source,
       unit_kind,
       unit_key,
       row_count,

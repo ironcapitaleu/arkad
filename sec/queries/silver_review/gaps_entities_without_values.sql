@@ -1,7 +1,22 @@
 -- Gaps: the entities with a filing and no row in `standardized_facts`, by the taxonomy of their
--- as-is facts. This query reads `as_is_facts`, so it bills about 6.4 GB. Run it by hand, not from a
+-- as-is facts. This query reads `as_is_facts`, so it bills about 25 GB. Run it by hand, not from a
 -- dashboard that refreshes.
 WITH
+  -- The current row of each key, as `silver_layer.md`, "`standardized_facts`", defines it.
+  current_values AS (
+    SELECT entity_id, concept, period_start, period_end, quarters, dimensions, change
+    FROM `silver.standardized_facts`
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY entity_scheme, entity_id, concept, period_end, quarters, unit,
+        TO_JSON_STRING(dimensions), IF(quarters = 0, period_start, NULL)
+      ORDER BY computed_at DESC, loaded_at DESC
+    ) = 1
+  ),
+  values_now AS (
+    SELECT *
+    FROM current_values
+    WHERE change != 'removed'
+  ),
   entity_filings AS (
     SELECT entity_id, COUNT(*) AS filings
     FROM `silver.filings`
@@ -9,7 +24,7 @@ WITH
   ),
   entities_with_values AS (
     SELECT DISTINCT entity_id
-    FROM `silver.standardized_facts`
+    FROM values_now
   ),
   entities_without_values AS (
     SELECT entity_filings.*

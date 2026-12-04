@@ -6,6 +6,21 @@
 -- - `no_value_at_period_end`: the entity has values, but none near this period of report.
 -- - `entity_without_any_value`: the entity has no value in `standardized_facts` at all.
 WITH
+  -- The current row of each key, as `silver_layer.md`, "`standardized_facts`", defines it.
+  current_values AS (
+    SELECT entity_id, concept, period_start, period_end, quarters, dimensions, change
+    FROM `silver.standardized_facts`
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY entity_scheme, entity_id, concept, period_end, quarters, unit,
+        TO_JSON_STRING(dimensions), IF(quarters = 0, period_start, NULL)
+      ORDER BY computed_at DESC, loaded_at DESC
+    ) = 1
+  ),
+  values_now AS (
+    SELECT *
+    FROM current_values
+    WHERE change != 'removed'
+  ),
   annual_reports AS (
     SELECT DISTINCT entity_id, form, period_of_report
     FROM `silver.filings`
@@ -13,8 +28,8 @@ WITH
   ),
   value_ends AS (
     SELECT DISTINCT entity_id, period_end
-    FROM `silver.standardized_facts`
-    WHERE ARRAY_LENGTH(dimensions) = 0 AND change != 'removed'
+    FROM values_now
+    WHERE ARRAY_LENGTH(dimensions) = 0
   ),
   entities AS (
     SELECT DISTINCT entity_id
