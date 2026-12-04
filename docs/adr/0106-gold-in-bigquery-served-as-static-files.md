@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)) |
 | Date | 2026-12-04 |
 | Deciders | The owner |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |

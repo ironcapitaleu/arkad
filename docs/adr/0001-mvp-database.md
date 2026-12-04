@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-10-21. The student reviews it by 2026-11-06. If that review changes the decision, a new ADR supersedes this ADR. The project lead accepted [Amendment 1](#amendment-1-load-reads-silver) of 2026-11-08 on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). The amendment comes from the silver prototype, not from the student's review, so it amends this ADR. [Amendment 2](#amendment-2-gold-facts-in-bigquery) of 2026-12-04 is Proposed. The project lead confirms it. |
+| Status | Accepted by the project lead on 2026-10-21. The student reviews it by 2026-11-06. If that review changes the decision, a new ADR supersedes this ADR. The project lead accepted [Amendment 1](#amendment-1-load-reads-silver) of 2026-11-08 on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). The amendment comes from the silver prototype, not from the student's review, so it amends this ADR. The project lead accepted [Amendment 2](#amendment-2-gold-facts-in-bigquery) of 2026-12-04 on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). |
 | Date | 2026-10-21 |
 | Deciders | The project lead. The master's student reviews it after a two-week leave. |
 | Ticket | [STA-272](https://linear.app/state-machine/issue/STA-272) |
@@ -147,8 +147,8 @@ tier, in a schema that the Data API does not expose, with no `pg_duckdb`.
 
 ## Amendment 2: Gold Facts in BigQuery
 
-> **Proposed on 2026-12-04. The project lead confirms.** It moves the fact tier out of Postgres. It
-> keeps the graph tier and the rest of the Decision.
+> **Proposed on 2026-12-04, accepted by the project lead on 2026-12-04.** It moves the fact tier out
+> of Postgres. It keeps the graph tier and the rest of the Decision.
 
 ### Why
 
