@@ -539,7 +539,7 @@ the code:
   20 minutes cover the rest of the plan step, at most 10 minutes, and the start of the worker step.
   The series plan step reads the clock before it reads the entities of the `candidates` units, so
   for a series run the 10 minutes also cover those reads. For 80 Notes files,
-  4 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 40 hours and 20 minutes.
+  8 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 20 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
   plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
