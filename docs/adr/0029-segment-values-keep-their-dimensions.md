@@ -106,8 +106,9 @@ income without dimensions. Its segments report only contract revenue, such as 98
 for the Consumer Bank. That is the fee income of the segment, not its revenue.
 
 **Decision.** In the part rule, an other part in the same dimensions as a segment fact, or in
-dimensions that add axes to them, blocks the part, as before. An other part outside these
-dimensions blocks only if its absolute value is at least 1% of the consolidated value of the
+dimensions that add axes to them, blocks the part, as before. An other part anywhere else lies outside
+the segment, such as one without dimensions, on a sibling segment, or on an axis the segment
+lacks. It blocks only if its absolute value is at least 1% of the consolidated value of the
 standard concept. If the standard concept has no consolidated value, it always blocks. A value
 without dimensions keeps the check over every dimension. The rule for a total of other parts in
 the amendment to ADR 0049 does not change.

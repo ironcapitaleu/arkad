@@ -1385,10 +1385,11 @@ segments. No standard concept holds them, so they stay as-is facts.
   confidence levels are the same.
 - A fact with an axis that the plug-in of its concept does not name gives no candidate.
 - In the part rule, an other part in the same dimensions as a segment fact blocks its part. So
-  does an other part in dimensions that add axes to them. An other part outside these dimensions
-  blocks only if its absolute value is at least 1% of the consolidated value of the standard
+  does an other part in dimensions that add axes to them. An other part anywhere else lies outside the
+  segment, such as one without dimensions, on a sibling segment, or on an axis the segment lacks.
+  It blocks only if its absolute value is at least 1% of the consolidated value of the standard
   concept. If the standard concept has no consolidated value, it always blocks. So the hedging
-  gains of Alphabet, 0.03% of its revenue, leave the revenue of Google Cloud. The net interest
+  gains of Alphabet, 0.03% of its revenue, do not block the revenue of Google Cloud. The net interest
   income of a bank still blocks the fee revenue of its segments.
   [ADR 0029](../docs/adr/0029-segment-values-keep-their-dimensions.md), Amendment 2, records why.
 - A conflict on a segment fact blocks the candidate of its own dimensions. The candidate of the
