@@ -62,3 +62,13 @@ variable "redirect_hosts" {
     error_message = "The variable `redirect_hosts` must not hold `canonical_domain`, or the domain redirects to itself."
   }
 }
+
+variable "redirect_list_id" {
+  description = "The ID of the Bulk Redirect list of the account, such as the list `arkad_frontend`. An account rule redirects each request whose URL matches an item of the list."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{32}$", var.redirect_list_id))
+    error_message = "The variable `redirect_list_id` must be 32 lowercase hex digits. Got '${var.redirect_list_id}'."
+  }
+}

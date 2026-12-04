@@ -398,6 +398,10 @@ flowchart LR
 
 - A redirect keeps the path and the query string. A redirect host has a proxied `AAAA` record to
   `100::`, so that its requests reach the redirect rule.
+- The `pages.dev` host of an environment redirects to its canonical domain with a 301, through an
+  item of the Bulk Redirect list `arkad_frontend` of the account. A `pages.dev` host is in no zone
+  of the account, so only a Bulk Redirect reaches it. The item leaves the subdomains alone, so the
+  preview of each branch stays reachable.
 - Each zone has SSL mode `strict`, and HTTPS always on.
 - The Turnstile widget of an environment allows only its canonical domain. Its site key is the
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,

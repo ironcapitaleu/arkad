@@ -39,3 +39,22 @@ resource "cloudflare_ruleset" "redirect" {
     }
   }]
 }
+
+# A `pages.dev` host is in no zone of the account, so only a Bulk Redirect of the account reaches
+# it. The item sends `pages_target` to the canonical domain, so that the site has one address. It
+# leaves the subdomains of `pages_target` alone, because the previews of the branches live there.
+resource "cloudflare_list_item" "pages_target" {
+  account_id = var.account_id
+  list_id    = var.redirect_list_id
+  comment    = "Redirects ${var.pages_target} to ${var.canonical_domain} (${var.environment})"
+
+  redirect = {
+    source_url            = "${var.pages_target}/"
+    target_url            = "https://${var.canonical_domain}"
+    status_code           = 301
+    include_subdomains    = false
+    subpath_matching      = true
+    preserve_path_suffix  = true
+    preserve_query_string = true
+  }
+}

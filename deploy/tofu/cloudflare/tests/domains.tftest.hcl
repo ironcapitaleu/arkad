@@ -17,6 +17,7 @@ variables {
   pages_target     = "frontend-3l9.pages.dev"
   canonical_domain = "arkadic.com"
   redirect_hosts   = ["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]
+  redirect_list_id = "280c268509894003ad758769066eaeb4"
 }
 
 run "should_point_the_canonical_domain_to_the_pages_target" {
@@ -81,6 +82,23 @@ run "should_give_each_redirect_host_a_proxied_record" {
   assert {
     condition     = toset([for host, record in cloudflare_dns_record.redirect : host if record.proxied]) == toset(["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"])
     error_message = "Each redirect host must have a proxied record, so its requests reach the rule."
+  }
+}
+
+run "should_redirect_the_pages_target_to_the_canonical_domain" {
+  command = plan
+
+  assert {
+    condition = jsonencode(cloudflare_list_item.pages_target.redirect) == jsonencode({
+      include_subdomains    = false
+      preserve_path_suffix  = true
+      preserve_query_string = true
+      source_url            = "frontend-3l9.pages.dev/"
+      status_code           = 301
+      subpath_matching      = true
+      target_url            = "https://arkadic.com"
+    })
+    error_message = "The list item must send `pages_target` and its paths, but not its subdomains, to `canonical_domain` with a 301."
   }
 }
 

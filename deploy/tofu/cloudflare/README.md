@@ -16,12 +16,13 @@ describes the domains.
 | `locals.tf` | The zone of each redirect host, and the settings of every zone |
 | `zones.tf` | The zones, read by name, and their settings: SSL `strict`, and HTTPS always on |
 | `pages.tf` | The custom domain of the environment on the Pages project, and its CNAME record |
-| `redirects.tf` | A proxied record for each redirect host, and one redirect ruleset per zone |
+| `redirects.tf` | A proxied record for each redirect host, one redirect ruleset per zone, and the item of the Bulk Redirect list that sends `pages_target` to the canonical domain |
 | `turnstile.tf` | The Turnstile widget of the contact page |
 | `outputs.tf` | The URL of the frontend and the site key of the Turnstile widget |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
-The configuration manages none of the zones and not the Pages project. The zones exist in the
+The configuration manages none of the zones, not the Pages project, and not the Bulk Redirect list
+`arkad_frontend` or its account rule. The zones exist in the
 account, and both environments share the Pages project
 ([ADR 0107](../../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)).
 
@@ -34,6 +35,7 @@ account, and both environments share the Pages project
 | `pages_project` | `arkad-frontend` | The same | The Pages project of the frontend |
 | `pages_target` | `dev.frontend-3l9.pages.dev` | `frontend-3l9.pages.dev` | The `pages.dev` host that the canonical domain points to: the alias of the branch `dev`, or the project host, which serves `main` |
 | `canonical_domain` | `arkadic.dev` | `arkadic.com` | The domain that serves the frontend |
+| `redirect_list_id` | `280c268509894003ad758769066eaeb4` | The same | The Bulk Redirect list `arkad_frontend`, to which each environment adds the item of its `pages_target` |
 | `redirect_hosts` | `["www.arkadic.dev"]` | `["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]` | The hosts that redirect to `canonical_domain` with a 301, keeping the path and the query string |
 
 No variable has a default. An empty value fails the plan with the name of the variable. A host
@@ -48,6 +50,7 @@ permissions:
 | ----- | ---------- |
 | Account | Cloudflare Pages: Edit |
 | Account | Turnstile: Edit |
+| Account | Account Filter Lists: Edit |
 | Zone | Zone: Read |
 | Zone | Zone Settings: Edit |
 | Zone | DNS: Edit |
@@ -78,10 +81,14 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
    ```
 
    ```bash
-   export TF_VAR_canonical_domain=<canonical_domain> TF_VAR_redirect_hosts='<redirect_hosts>'
+   export TF_VAR_canonical_domain=<canonical_domain> TF_VAR_redirect_hosts='<redirect_hosts>' TF_VAR_redirect_list_id=<redirect_list_id>
    ```
 
-3. Write the plan, read it, and apply it:
+3. Before the first apply in development, delete the item `dev.frontend-3l9.pages.dev/` of the
+   list `arkad_frontend` in the dashboard. It sends the alias to `dev.ironcapital.app`, and the
+   item of this configuration has the same source.
+
+4. Write the plan, read it, and apply it:
 
    ```bash
    tofu plan -out=tfplan
@@ -91,7 +98,7 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
    tofu apply tfplan
    ```
 
-4. Read the site key of the widget, and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
+5. Read the site key of the widget, and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
    for development under "Preview", for production under "Production". Then redeploy the branch.
 
    ```bash

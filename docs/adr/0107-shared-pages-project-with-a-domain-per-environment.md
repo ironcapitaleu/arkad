@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
+| Status | Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04). Amendment 1: Accepted by the owner on 2026-12-04 ([STA-696 comment `e1546260`](https://linear.app/state-machine/issue/STA-696#comment-e1546260), accessed 2026-12-04) |
 | Date | 2026-12-04 |
 | Deciders | The owner |
 | Ticket | [STA-696](https://linear.app/state-machine/issue/STA-696), accessed 2026-12-04 |
@@ -43,6 +43,31 @@ of the environment redirects to it with a 301.
    `arkadic.dev`. The redirect keeps the path and the query string.
 4. **`arkadic.dev` is public.** No Cloudflare Access policy protects it.
 5. **Each environment has its own Turnstile widget**, which allows only its canonical domain.
+
+## Amendment 1: The pages.dev Host Redirects to the Canonical Domain
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-04 ([STA-696 comment `e1546260`](https://linear.app/state-machine/issue/STA-696#comment-e1546260), accessed 2026-12-04) |
+| Date | 2026-12-04 |
+
+**Reason.** The account holds a Bulk Redirect list, `arkad_frontend`, and an account rule
+`http.request.full_uri in $arkad_frontend`, read through the API on 2026-12-04. One item of the
+list sends `dev.frontend-3l9.pages.dev` to `https://dev.ironcapital.app`. A `pages.dev` host is in
+no zone of the account, so a redirect rule of a zone cannot reach it. Without a redirect, each
+`pages.dev` host serves a second copy of the site.
+
+**Decision.** Each environment adds one item to the list `arkad_frontend`: its `pages_target`
+redirects to its canonical domain with a 301, with the path and the query string. The item does
+not include the subdomains of `pages_target`, because the previews of the branches live there. The
+list and its account rule stay outside OpenTofu, as the Pages project does.
+
+**Consequences.**
+
+- `frontend-3l9.pages.dev` redirects to `arkadic.com`, and `dev.frontend-3l9.pages.dev` to
+  `arkadic.dev`. The preview of each other branch stays reachable at its own `pages.dev` host.
+- The item of `dev.frontend-3l9.pages.dev` that sends it to `dev.ironcapital.app` must go before
+  the first apply in development, because the sources collide.
 
 ## Options Considered
 
@@ -86,9 +111,12 @@ shows search engines two copies of each page.
 
 - The Cloudflare API, read on 2026-12-04 with an account token: `GET /zones`,
   `GET /zones/<zone>/dns_records`, `GET /zones/<zone>/rulesets`,
-  `GET /accounts/<account>/pages/projects`, and `GET /accounts/<account>/challenges/widgets`.
+  `GET /accounts/<account>/pages/projects`, and `GET /accounts/<account>/challenges/widgets`, `GET /accounts/<account>/rules/lists`, and
+  `GET /accounts/<account>/rulesets/phases/http_request_redirect/entrypoint`.
 - The answers of the owner in the chat of the session of STA-696, 2026-12-04: the canonical domain
   `arkadic.com`, a public `arkadic.dev`, the zones on the account, one shared Pages project, a 301
   for `arkadic.eu`, and Turnstile widgets in code.
 - ([Add a custom domain to a branch](https://developers.cloudflare.com/pages/how-to/custom-branch-aliases/),
+  accessed 2026-12-04).
+- ([Redirect *.pages.dev to a custom domain](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/),
   accessed 2026-12-04).
