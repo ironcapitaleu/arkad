@@ -39,9 +39,8 @@ pub enum RowFilter {
     /// The rows whose entity is in `entities`, in a part with the column `entity_bucket`.
     ///
     /// The reader skips the row groups as for [`RowFilter::EntityBuckets`] with `buckets`, and
-    /// keeps the rows as for [`RowFilter::Entities`] with `entities`. So it holds only the rows
-    /// of the entities, though a bucket holds the rows of other entities too. `buckets` must hold
-    /// the bucket of each entity of `entities`. The part must have all three columns.
+    /// keeps the rows as for [`RowFilter::Entities`] with `entities`. `buckets` must hold the
+    /// bucket of each entity of `entities`. The part must have all three columns.
     EntitiesInBuckets {
         /// The buckets of the entities.
         buckets: BTreeSet<u8>,
@@ -240,8 +239,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
-    async fn should_keep_only_the_row_group_of_the_bucket_when_the_filter_names_one_bucket() {
+    /// Returns the footer of a part with one row group per bucket: 3, 5, and 7.
+    async fn three_bucket_metadata() -> ArrowReaderMetadata {
         let (_directory, store) = store();
         let rows = [3, 5, 7]
             .map(|entity_bucket| FakeRow {
@@ -258,11 +257,15 @@ mod tests {
             .await
             .expect("Given a part that the writer wrote, the read should always succeed")
             .expect("Given a part that the writer wrote, the part should always exist");
-        let metadata = ArrowReaderMetadata::load(&part.bytes, ArrowReaderOptions::new())
-            .expect("Given a part that the writer wrote, the footer should always load");
+        ArrowReaderMetadata::load(&part.bytes, ArrowReaderOptions::new())
+            .expect("Given a part that the writer wrote, the footer should always load")
+    }
+
+    #[tokio::test]
+    async fn should_keep_only_the_row_group_of_the_bucket_when_the_filter_names_one_bucket() {
+        let metadata = three_bucket_metadata().await;
         let filter = RowFilter::EntityBuckets(BTreeSet::from([5]));
 
-        // The part has one row group per bucket: 3, 5, and 7.
         let expected_result = Ok(Some(vec![1]));
 
         let result = filter.row_groups(&metadata);
@@ -273,30 +276,12 @@ mod tests {
     #[tokio::test]
     async fn should_keep_only_the_row_group_of_the_bucket_when_the_filter_names_entities_in_buckets()
      {
-        let (_directory, store) = store();
-        let rows = [3, 5, 7]
-            .map(|entity_bucket| FakeRow {
-                filing_id: "0000320193-24-000006".to_owned(),
-                entity_bucket,
-                unit: None,
-            })
-            .to_vec();
-        let unit = unit_with_part(&store, notes_unit("2024q1", 1), rows).await;
-        let key = DocumentKey::new(&unit.files[0].path)
-            .expect("Given a path that the writer built, the key should always form");
-        let part = store
-            .get(key)
-            .await
-            .expect("Given a part that the writer wrote, the read should always succeed")
-            .expect("Given a part that the writer wrote, the part should always exist");
-        let metadata = ArrowReaderMetadata::load(&part.bytes, ArrowReaderOptions::new())
-            .expect("Given a part that the writer wrote, the footer should always load");
+        let metadata = three_bucket_metadata().await;
         let filter = RowFilter::EntitiesInBuckets {
             buckets: BTreeSet::from([5]),
             entities: BTreeSet::from([cik("0000000001")]),
         };
 
-        // The part has one row group per bucket: 3, 5, and 7.
         let expected_result = Ok(Some(vec![1]));
 
         let result = filter.row_groups(&metadata);

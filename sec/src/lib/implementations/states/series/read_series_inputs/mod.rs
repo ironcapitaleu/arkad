@@ -99,7 +99,7 @@ where
         if entities.is_empty() {
             return Ok(rows);
         }
-        let buckets = RowFilter::EntitiesInBuckets {
+        let in_buckets = RowFilter::EntitiesInBuckets {
             buckets: self.input.buckets(),
             entities: entities.clone(),
         };
@@ -120,7 +120,7 @@ where
                 CandidateRow::DATASET => {
                     rows.candidates.push((
                         preference(),
-                        self.read(unit, &buckets, &mut rows.inputs).await?,
+                        self.read(unit, &in_buckets, &mut rows.inputs).await?,
                     ));
                 }
                 FilingRow::DATASET => {
@@ -142,7 +142,7 @@ where
                 }
                 StandardizedFactRow::DATASET => {
                     rows.facts
-                        .extend(self.read(unit, &buckets, &mut rows.inputs).await?);
+                        .extend(self.read(unit, &in_buckets, &mut rows.inputs).await?);
                 }
                 other => {
                     return Err(Self::failed(

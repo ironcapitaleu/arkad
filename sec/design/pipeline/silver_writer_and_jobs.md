@@ -372,10 +372,9 @@ next by the `TryFrom` transitions:
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
 | `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
-- `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the rows of the
-  entities of the task in the row groups of their buckets, and the current `standardized_facts`
-  rows the same way. It reads
-  the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+- `ReadSeriesInputs` reads every `candidates` part of the plan. In the row groups of the buckets
+  of the task, it decodes only the rows of the entities of the task. It reads the current
+  `standardized_facts` rows the same way. It reads the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
   filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
