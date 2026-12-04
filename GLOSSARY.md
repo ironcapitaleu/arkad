@@ -327,3 +327,21 @@ state value holds one whole filing.
 Every fact and header of one filing, gathered in one place before any step reads it.
 
 - **Related:** Filing Step, Split.
+
+## Gold Data
+
+### Derived Quarter
+
+A quarterly value that no filing reports. Gold computes it as the difference of two cumulative
+values of the same fiscal year.
+
+- **Example:** the fourth quarter of a fiscal year, as the fiscal year minus its first nine months.
+- **Related:** Standardized Fact, Trailing Twelve Months.
+
+### Trailing Twelve Months
+
+The latest four quarters of a company, as one period. A flow over the trailing twelve months is the
+sum of its four quarterly values.
+
+- **Synonyms:** TTM.
+- **Related:** Derived Quarter.

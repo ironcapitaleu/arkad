@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-10-21. The student reviews it by 2026-11-06. If that review changes the decision, a new ADR supersedes this ADR. The project lead accepted [Amendment 1](#amendment-1-load-reads-silver) of 2026-11-08 on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). The amendment comes from the silver prototype, not from the student's review, so it amends this ADR. |
+| Status | Accepted by the project lead on 2026-10-21. The student reviews it by 2026-11-06. If that review changes the decision, a new ADR supersedes this ADR. The project lead accepted [Amendment 1](#amendment-1-load-reads-silver) of 2026-11-08 on 2026-11-14 ([STA-512 comment `e112485d`](https://linear.app/state-machine/issue/STA-512/docs-replace-the-storage-trait-design-with-an-overview-and-adrs#comment-e112485d)). The amendment comes from the silver prototype, not from the student's review, so it amends this ADR. [Amendment 2](#amendment-2-gold-facts-in-bigquery) of 2026-12-04 is Proposed. The project lead confirms it. |
 | Date | 2026-10-21 |
 | Deciders | The project lead. The master's student reviews it after a two-week leave. |
 | Ticket | [STA-272](https://linear.app/state-machine/issue/STA-272) |
@@ -144,6 +144,32 @@ tier, in a schema that the Data API does not expose, with no `pg_duckdb`.
   silver instead of raw records. `PgGraphStore` and `PgFactStore` keep their shared `PgPool`,
   because the load of one unit writes both tiers in one transaction.
 - A parser fix reruns transform and then load. It never rewrites Postgres from the raw store.
+
+## Amendment 2: Gold Facts in BigQuery
+
+> **Proposed on 2026-12-04. The project lead confirms.** It moves the fact tier out of Postgres. It
+> keeps the graph tier and the rest of the Decision.
+
+### Why
+
+Silver in dev holds the standardized facts of every 10-K and 10-Q, and BigQuery reads them. SQL in
+BigQuery builds the statements of the screener and the company page from silver. No load step to
+Postgres exists. [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md) compares the options
+and holds the measurements.
+
+### Decision
+
+1. **The fact tier of gold lives in native BigQuery tables, not in Postgres.** ADR 0106 holds the
+   decision: how gold is built, and how the frontend reads it.
+2. **The graph tier stays in Postgres**, as the Decision above says.
+
+### Consequences of the Amendment
+
+- The load of Amendment 1 writes no facts to Postgres. If gold loads the graph from silver, the
+  load follows Amendment 1.
+- The trigger "Serve the screener as a CDN snapshot" of [Triggers to Revisit](#triggers-to-revisit)
+  has no action left. ADR 0106 serves the screener as a file from the CDN.
+- The 50 GB trigger of the fact tier measures BigQuery storage, not Postgres.
 
 ## Query Needs of the MVP
 

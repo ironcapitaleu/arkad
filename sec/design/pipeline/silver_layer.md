@@ -10,7 +10,7 @@
 > **Marks:** "Measured" means checked on 2026-11-07 or 2026-11-08 against a downloaded SEC file. "Estimate" means
 > not measured. "Decided" names a decision of the owner. Every other statement is a proposal.
 
-Silver is the processed layer between the raw store (bronze) and Postgres (gold). This document
+Silver is the processed layer between the raw store (bronze) and gold. This document
 fixes what silver holds, in which format and layout, how provenance and time reach each row, and how
 the transform fills it.
 
@@ -34,7 +34,7 @@ the transform fills it.
 | ----- | ------- | ----- | ---------- |
 | Bronze | The SEC files, unchanged, each with a JSON metadata file | The raw store, a GCS bucket | Extract |
 | Silver | As-is facts, filings, standardized facts, findings, and reference data, in Parquet | Its own GCS bucket | Transform, a Cloud Run job |
-| Gold | The company brain ([ADR 0007](../../../docs/adr/0007-gold-company-brain.md)). The screener and the `/v1` API read it | Supabase Postgres ([ADR 0001](../../../docs/adr/0001-mvp-database.md)) | Load, from silver |
+| Gold | The company brain ([ADR 0007](../../../docs/adr/0007-gold-company-brain.md)). The screener and the `/v1` API read it | The facts in native BigQuery tables ([ADR 0106](../../../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), [`gold/DESIGN.md`](../../../gold/DESIGN.md)). The graph in Supabase Postgres ([ADR 0001](../../../docs/adr/0001-mvp-database.md)) | The facts: SQL in BigQuery, from silver. The graph: Load, from silver |
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,7 @@ flowchart LR
     SE["Standardize series<br/>per entity bucket"]:::step
     CK["Checks"]:::step
     LD["Load"]:::step
+    GB["Build gold<br/>(SQL in BigQuery)"]:::step
 
     subgraph S["Silver: Parquet"]
         AS[("as_is_facts")]:::silver
@@ -66,8 +67,9 @@ flowchart LR
         SF2[("unit_manifests")]:::silver
     end
 
-    subgraph G["Gold: Postgres"]
-        PG[("fact tier,<br/>graph tier,<br/>screener")]:::gold
+    subgraph G["Gold"]
+        BQ[("fact tables,<br/>BigQuery")]:::gold
+        PG[("graph tier,<br/>Postgres")]:::gold
     end
 
     NZ --> SP --> PA
@@ -86,6 +88,7 @@ flowchart LR
     ST --> CK
     AS --> CK
     CK --> LD --> PG
+    ST --> GB --> BQ
     TE --> LD
 ```
 

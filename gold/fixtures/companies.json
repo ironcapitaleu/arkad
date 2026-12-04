@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-04",
+  "columns": {
+    "cik": ["0000320193", "0000789019", "0001018724", "0001045810", "0001326801", "0001652044"],
+    "name": ["Apple Inc.", "MICROSOFT CORP", "AMAZON.COM, INC.", "NVIDIA CORP", "META PLATFORMS, INC.", "ALPHABET INC."],
+    "tickers": [
+      ["AAPL"],
+      ["MSFT"],
+      ["AMZN"],
+      ["NVDA"],
+      ["META"],
+      ["GOOGL", "GOOG"]
+    ]
+  }
+}
