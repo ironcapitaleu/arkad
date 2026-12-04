@@ -694,8 +694,9 @@ mod tests {
     #[test]
     fn should_fail_with_unexpected_field_count_when_the_quoted_fields_of_a_txt_row_give_fewer_fields()
      {
-        // The quoted footnote `"Note\ta"` gives 19 fields. The split at each tab would give 20.
-        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\t\"Note\ta\"\t6\tc\n";
+        // The quoted pair `"a\tb"` gives 19 fields. The split at each tab gives 20, with `footlen`
+        // and `context` in place.
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\"a\tb\"\t3\t3\tNote\t6\tc\tx\n";
         let archive = open(&sample_with_txt(rows));
         let mut reader = archive
             .table(NotesTable::Txt)
