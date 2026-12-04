@@ -1,0 +1,159 @@
+//! # Settings
+//!
+//! Provides the [`Settings`] of a run, which the job reads from the environment.
+
+use thiserror::Error;
+
+use gold::file_source::TableId;
+use gold::shared::{BuildId, BuildIdError};
+
+/// The environment variable that names the files table, as `project.dataset.table`.
+pub const FILES_TABLE_ENV_VAR: &str = "ARKAD_FILES_TABLE";
+
+/// The environment variable that names the bucket of the releases.
+pub const FILES_BUCKET_ENV_VAR: &str = "ARKAD_FILES_BUCKET";
+
+// Deviation: the name of the variable names the storage layer, because the workflow that starts
+// the job sets it under this name.
+/// The environment variable that holds the ID of the build that wrote the files table.
+pub const BUILD_ID_ENV_VAR: &str = "GOLD_BUILD_ID";
+
+/// The environment variable that Cloud Run sets in each task of a job.
+pub const CLOUD_RUN_JOB_ENV_VAR: &str = "CLOUD_RUN_JOB";
+
+/// The settings of one run of the job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    /// The files table.
+    pub table: TableId,
+    /// The bucket of the releases.
+    pub bucket: String,
+    /// The ID of the build that wrote the files table.
+    pub build_id: BuildId,
+}
+
+impl Settings {
+    /// Creates the settings from the values of [`FILES_TABLE_ENV_VAR`], [`FILES_BUCKET_ENV_VAR`],
+    /// and [`BUILD_ID_ENV_VAR`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SettingError`] if a value is missing or empty, if the table is not
+    /// `project.dataset.table`, or if the build ID is not valid.
+    pub fn new(
+        table: Option<String>,
+        bucket: Option<String>,
+        build_id: Option<String>,
+    ) -> Result<Self, SettingError> {
+        let table = required(table, FILES_TABLE_ENV_VAR)?;
+        let bucket = required(bucket, FILES_BUCKET_ENV_VAR)?;
+        let build_id = required(build_id, BUILD_ID_ENV_VAR)?;
+        let parts: Vec<&str> = table.split('.').collect();
+        let table = match parts.as_slice() {
+            [project, dataset, name] if parts.iter().all(|part| !part.is_empty()) => TableId {
+                project: (*project).to_owned(),
+                dataset: (*dataset).to_owned(),
+                table: (*name).to_owned(),
+            },
+            _ => {
+                return Err(SettingError::InvalidTable { value: table });
+            }
+        };
+        let build_id = BuildId::new(&build_id)?;
+        Ok(Self {
+            table,
+            bucket,
+            build_id,
+        })
+    }
+}
+
+/// Returns the value, or a [`SettingError::MissingSetting`] if it is missing or empty.
+fn required(value: Option<String>, name: &'static str) -> Result<String, SettingError> {
+    value
+        .filter(|value| !value.is_empty())
+        .ok_or(SettingError::MissingSetting { name })
+}
+
+/// The error of a setting that is missing or not valid.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum SettingError {
+    /// The environment variable is unset or empty.
+    #[error("[MissingSetting] Required environment variable '{name}' is unset or empty")]
+    MissingSetting {
+        /// The name of the variable.
+        name: &'static str,
+    },
+    /// The value of the table variable does not have three non-empty parts.
+    #[error(
+        "[InvalidTable] The files table is not 'project.dataset.table', Reason: 'The value is {value}'"
+    )]
+    InvalidTable {
+        /// The value of the variable.
+        value: String,
+    },
+    /// The value of the build ID variable is not a build ID.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    InvalidBuildId(#[from] BuildIdError),
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_split_the_table_into_its_parts_when_every_value_is_set() {
+        let table = Some("arkad-dev-516509.exports.files".to_owned());
+        let bucket = Some("arkad-dev-516509-files".to_owned());
+        let build_id = Some("run_1".to_owned());
+
+        let expected_result = Ok(Settings {
+            table: TableId {
+                project: "arkad-dev-516509".to_owned(),
+                dataset: "exports".to_owned(),
+                table: "files".to_owned(),
+            },
+            bucket: "arkad-dev-516509-files".to_owned(),
+            build_id: BuildId::new("run_1")
+                .expect("Given a hardcoded valid build ID, the creation should always succeed"),
+        });
+
+        let result = Settings::new(table, bucket, build_id);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_variable_when_the_build_id_is_unset() {
+        let table = Some("arkad-dev-516509.exports.files".to_owned());
+        let bucket = Some("arkad-dev-516509-files".to_owned());
+        let build_id = None;
+
+        let expected_result = Err(SettingError::MissingSetting {
+            name: BUILD_ID_ENV_VAR,
+        });
+
+        let result = Settings::new(table, bucket, build_id);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_table_has_two_parts() {
+        let table = Some("exports.files".to_owned());
+        let bucket = Some("arkad-dev-516509-files".to_owned());
+        let build_id = Some("run_1".to_owned());
+
+        let expected_result = Err(SettingError::InvalidTable {
+            value: "exports.files".to_owned(),
+        });
+
+        let result = Settings::new(table, bucket, build_id);
+
+        assert_eq!(result, expected_result);
+    }
+}

@@ -1,0 +1,210 @@
+//! # Contract
+//!
+//! Provides the [`Contract`] that checks the body of a file against the contract of its kind.
+//!
+//! The frontend reads the files without a server in between, so a file that breaks the contract
+//! breaks a page. The contract is the JSON Schema of each kind, compiled into the binary, plus
+//! two checks that JSON Schema cannot express: the lengths of the arrays of a table, and the
+//! fiscal years of the segments.
+//!
+//! ## Modules
+//!
+//! - [`file_check`]: The [`FileCheck`] that names a check, and the [`CheckFailure`] of a file.
+//! - [`file_kind`]: The [`FileKind`] of a file.
+//! - [`table_lengths`]: The check of the lengths of the arrays of each table.
+
+use std::collections::BTreeSet;
+
+use jsonschema::Validator;
+use serde_json::Value;
+
+pub mod file_check;
+pub mod file_kind;
+pub mod table_lengths;
+
+pub use file_check::{CheckFailure, FileCheck};
+pub use file_kind::FileKind;
+pub use table_lengths::check_table_lengths;
+
+/// The JSON Schema of the list of companies.
+pub const COMPANIES_SCHEMA: &str = include_str!("../../contract/companies.schema.json");
+
+/// The JSON Schema of the screener.
+pub const SCREENER_SCHEMA: &str = include_str!("../../contract/screener.schema.json");
+
+/// The JSON Schema of a company file.
+pub const COMPANY_SCHEMA: &str = include_str!("../../contract/company.schema.json");
+
+/// The number of characters of a schema error that a [`CheckFailure`] keeps. The text of a
+/// schema error holds the failing value, which can be a whole table.
+pub const MAX_SCHEMA_ERROR_CHARACTERS: usize = 500;
+
+/// Checks the body of a file against the contract of its kind.
+///
+/// Creating a [`Contract`] compiles the three schemas once. The schemas check each `format`, so
+/// a date such as `2026-02-30` fails.
+#[derive(Debug)]
+pub struct Contract {
+    companies: Validator,
+    screener: Validator,
+    company: Validator,
+}
+
+impl Contract {
+    /// Creates a [`Contract`] from the schemas compiled into the binary.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a compiled-in schema is not a valid JSON Schema. A unit test compiles each
+    /// schema, so a release build never holds an invalid one.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            companies: validator(COMPANIES_SCHEMA),
+            screener: validator(SCREENER_SCHEMA),
+            company: validator(COMPANY_SCHEMA),
+        }
+    }
+
+    /// Checks the body against the schema of the kind, then the lengths of its tables, then, for
+    /// a company file, the fiscal years of its segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CheckFailure`] of the first check that fails: [`FileCheck::Schema`],
+    /// [`FileCheck::TableLengths`], or [`FileCheck::SegmentYears`].
+    pub fn check(&self, kind: FileKind, body: &Value) -> Result<(), CheckFailure> {
+        let validator = match kind {
+            FileKind::Companies => &self.companies,
+            FileKind::Screener => &self.screener,
+            FileKind::Company => &self.company,
+        };
+        validator.validate(body).map_err(|error| {
+            let reason = format!("At '{}': {error}", error.instance_path());
+            CheckFailure::new(
+                FileCheck::Schema,
+                reason
+                    .chars()
+                    .take(MAX_SCHEMA_ERROR_CHARACTERS)
+                    .collect::<String>(),
+            )
+        })?;
+        check_table_lengths(kind, body)?;
+        if kind == FileKind::Company {
+            check_segment_years(body)?;
+        }
+        Ok(())
+    }
+}
+
+impl Default for Contract {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Compiles the JSON Schema text, with the check of each `format`.
+fn validator(schema: &str) -> Validator {
+    let schema: Value = serde_json::from_str(schema)
+        .expect("Given a schema compiled into the binary, which a unit test parses, the parse should always succeed");
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .expect("Given a schema compiled into the binary, which a unit test compiles, the build should always succeed")
+}
+
+/// Checks that each fiscal year end of the segments of a company file is an annual period end
+/// of its financials.
+///
+/// # Errors
+///
+/// Returns a [`CheckFailure`] of [`FileCheck::SegmentYears`] that names the first fiscal year end
+/// that is no annual period end.
+pub fn check_segment_years(body: &Value) -> Result<(), CheckFailure> {
+    let dates = |value: &Value| -> Vec<String> {
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect()
+    };
+    let period_ends: BTreeSet<String> = dates(&body["financials"]["annual"]["period_ends"])
+        .into_iter()
+        .collect();
+    dates(&body["segments"]["fiscal_year_ends"])
+        .into_iter()
+        .find(|date| !period_ends.contains(date))
+        .map_or(Ok(()), |date| {
+            Err(CheckFailure::new(
+                FileCheck::SegmentYears,
+                format!("The fiscal year end '{date}' of the segments is no annual period end"),
+            ))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn should_compile_each_schema_when_creating_the_contract() {
+        let _contract = Contract::new();
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_a_date_does_not_exist() {
+        let contract = Contract::new();
+        let body = json!({"schema_version": 2, "as_of": "2026-02-30", "columns": {"cik": [], "name": [], "tickers": []}});
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Companies, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_date_when_a_segment_year_is_no_annual_period_end() {
+        let body = json!({
+            "financials": {"annual": {"period_ends": ["2024-12-31", "2025-12-31"]}},
+            "segments": {"fiscal_year_ends": ["2024-12-31", "2025-06-30"]}
+        });
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::SegmentYears,
+            "The fiscal year end '2025-06-30' of the segments is no annual period end",
+        ));
+
+        let result = check_segment_years(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_the_company_has_no_segments() {
+        let body = json!({
+            "financials": {"annual": {"period_ends": ["2025-12-31"]}},
+            "segments": {"fiscal_year_ends": []}
+        });
+
+        let expected_result = Ok(());
+
+        let result = check_segment_years(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    #[test]
+    const fn should_implement_auto_traits_for_contract() {
+        implements_auto_traits::<Contract>();
+    }
+}
