@@ -21,8 +21,9 @@ use crate::datasets::{ArrowRow, UnitManifestRow, UnitReadError};
 ///
 /// Reads each part of `unit.files` whole through [`ReadRepository`], in the order of the list, and
 /// checks its size and CRC32C against the entry of the list. It skips the row groups that the
-/// filter excludes by their statistics. For [`RowFilter::Entities`], it decodes the entity columns
-/// first, and the other columns only for the rows that the filter keeps. It decodes with the
+/// filter excludes by their statistics. For [`RowFilter::Entities`] and
+/// [`RowFilter::EntitiesInBuckets`], it decodes the entity columns first, and the other columns
+/// only for the rows that the filter keeps. It decodes with the
 /// `schema_version` of the unit, so a unit of an older schema version reads into the current row
 /// type.
 ///

@@ -281,9 +281,14 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - `read_files::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does, for a unit
   that a plan names by its files. `read_files_with_inputs` also returns the path and the SHA-256 of
   each part, which a series unit lists in its `inputs`.
-- The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
-  row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
-  other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
+- The filter is `RowFilter::All`, `RowFilter::EntityBuckets(set)`, `RowFilter::Entities(set)`,
+  or `RowFilter::EntitiesInBuckets { buckets, entities }`. The bucket filter skips each row group
+  whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the other rows of
+  the kept row groups. The entity filter decodes the entity columns first, and the other columns
+  only for the rows of the set. `EntitiesInBuckets` skips the row groups as the bucket filter does,
+  and keeps the rows as the entity filter does. `ReadSeriesInputs` uses it on the `candidates` and
+  `standardized_facts` parts, so a delta task with entities in many buckets holds only the rows of
+  its entities.
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
   `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
   step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
@@ -367,9 +372,9 @@ next by the `TryFrom` transitions:
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
 | `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
-- `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
-  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
-  the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+- `ReadSeriesInputs` reads every `candidates` part of the plan. In the row groups of the buckets
+  of the task, it decodes only the rows of the entities of the task. It reads the current
+  `standardized_facts` rows the same way. It reads the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
   filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only

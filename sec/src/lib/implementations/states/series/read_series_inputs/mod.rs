@@ -41,7 +41,7 @@ pub use constants::STATE_NAME;
 /// Reads the rows of the entities of one series task from the units of its plan.
 ///
 /// - `candidates` and `standardized_facts`: it decodes only the row groups of the buckets of the
-///   task.
+///   task, and in them only the rows of the entities of the task.
 /// - `filings` and `findings`: it decodes the other columns only for the rows of the entities of
 ///   the task.
 /// - It keeps the `filings` and `candidates` rows of one unit per filing, by
@@ -99,7 +99,10 @@ where
         if entities.is_empty() {
             return Ok(rows);
         }
-        let buckets = RowFilter::EntityBuckets(self.input.buckets());
+        let in_buckets = RowFilter::EntitiesInBuckets {
+            buckets: self.input.buckets(),
+            entities: entities.clone(),
+        };
         let by_entity = RowFilter::Entities(entities.clone());
         let plan = self.input.plan();
         for unit in &plan.inputs {
@@ -117,7 +120,7 @@ where
                 CandidateRow::DATASET => {
                     rows.candidates.push((
                         preference(),
-                        self.read(unit, &buckets, &mut rows.inputs).await?,
+                        self.read(unit, &in_buckets, &mut rows.inputs).await?,
                     ));
                 }
                 FilingRow::DATASET => {
@@ -139,7 +142,7 @@ where
                 }
                 StandardizedFactRow::DATASET => {
                     rows.facts
-                        .extend(self.read(unit, &buckets, &mut rows.inputs).await?);
+                        .extend(self.read(unit, &in_buckets, &mut rows.inputs).await?);
                 }
                 other => {
                     return Err(Self::failed(
@@ -539,6 +542,58 @@ mod tests {
             .into_iter()
             .map(|inputs| inputs.candidates)
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the count of `candidates` and `standardized_facts` rows that the read holds before
+    /// it groups the rows by entity.
+    async fn held_rows(
+        task: SeriesTask,
+        store: WriteOnceFilesystemRepository,
+    ) -> Result<(usize, usize), FailedSeriesInputRead> {
+        let state = ReadSeriesInputs::new(task, context(store));
+        let rows = state.read_task_rows().await?;
+        let candidates = rows.candidates.iter().map(|(_, rows)| rows.len()).sum();
+        Ok((candidates, rows.facts.len()))
+    }
+
+    #[tokio::test]
+    async fn should_hold_no_candidate_of_another_entity_of_the_bucket_when_the_task_reads() {
+        let (_directory, store) = store();
+        let other = Candidate {
+            entity: other_entity(),
+            ..candidate(&apple_source(), "2")
+        };
+        let rows = vec![
+            candidate_row(candidate(&apple_source(), "1")),
+            candidate_row(other),
+        ];
+        let task = apple_task(vec![input(&store, 1, rows).await]);
+
+        let expected_result = Ok((1, 0));
+
+        let result = held_rows(task, store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_hold_no_fact_of_another_entity_of_the_bucket_when_the_task_reads() {
+        let (_directory, store) = store();
+        let period = candidate(&apple_source(), "1").period;
+        let apple_fact = fact_row(standardized(period, "1"));
+        let other_fact = fact_row(StandardizedFact {
+            entity: other_entity(),
+            ..standardized(period, "2")
+        });
+        let task = apple_task(vec![
+            series_input(&store, 1, vec![apple_fact, other_fact]).await,
+        ]);
+
+        let expected_result = Ok((0, 1));
+
+        let result = held_rows(task, store).await;
 
         assert_eq!(result, expected_result);
     }
