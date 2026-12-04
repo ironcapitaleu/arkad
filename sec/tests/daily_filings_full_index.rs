@@ -15,6 +15,7 @@ use sec::implementations::extraction::{
     DailyFilingsRepositories, DailyRunSummary, Extraction, RunEvent, Unit,
 };
 use sec::shared::raw_document::RawDocument;
+use sec::tests::fixtures::data::daily_index::with_daily_indexes_of_2026_q3_and_q4;
 use sec::tests::fixtures::data::full_index::{
     SAMPLE_FULL_INDEX_2026_Q3, SAMPLE_FULL_INDEX_2026_Q4,
 };
@@ -41,10 +42,11 @@ fn temporary_root() -> TempDir {
     )
 }
 
-/// Returns a client that serves the full index of 2026 Q3, and answers `q4_status` for the full
-/// index of 2026 Q4. Every other URL answers 404.
+/// Returns a client that serves the full index of 2026 Q3, answers `q4_status` for the full
+/// index of 2026 Q4, and serves the daily indexes of [`with_daily_indexes_of_2026_q3_and_q4`].
+/// Every other URL answers 404.
 fn sec_client(q4_status: u16) -> RoutingSecClient {
-    RoutingSecClient::new()
+    with_daily_indexes_of_2026_q3_and_q4(RoutingSecClient::new())
         .route(
             FULL_INDEX_URL_OF_2026_Q3,
             200,
@@ -232,6 +234,44 @@ async fn should_store_the_full_index_of_each_quarter_when_the_dates_span_two_qua
     assert_eq!(result, expected_result);
 }
 
+#[tokio::test]
+async fn should_store_the_daily_index_of_each_date_when_the_dates_span_two_quarters() {
+    let root = temporary_root();
+    let dates = [date("2026-09-30"), date("2026-10-01")];
+    let sec_client = sec_client(200);
+
+    let expected_result = (true, true);
+
+    let _ = run(&root, &dates, date("2026-10-31"), &sec_client).await;
+    let result = (
+        root.path()
+            .join("sec/daily-index/form.20260930.idx")
+            .exists(),
+        root.path()
+            .join("sec/daily-index/form.20261001.idx")
+            .exists(),
+    );
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_fail_an_old_date_when_its_daily_index_is_absent() {
+    let dates = [date("2026-09-29"), date("2026-09-30")];
+    let sec_client = RoutingSecClient::new().route(
+        FULL_INDEX_URL_OF_2026_Q3,
+        200,
+        "application/octet-stream",
+        SAMPLE_FULL_INDEX_2026_Q3.as_bytes(),
+    );
+
+    let expected_result = vec!["failed", "failed"];
+
+    let result = detections(&dates, date("2026-10-31"), &sec_client).await;
+
+    assert_eq!(result, expected_result);
+}
+
 /// Runs `dates` as `run` does in a new temp dir, and returns the detection of each date.
 async fn detections(dates: &[Date], as_of: Date, sec_client: &RoutingSecClient) -> Vec<String> {
     run(&temporary_root(), dates, as_of, sec_client)
@@ -393,9 +433,10 @@ Form Type   Company Name                                                  CIK   
 10-Q             DARDEN RESTAURANTS INC                                        940944      2026-11-13  edgar/data/940944/0000940944-26-000042.txt
 ";
 
-/// Returns a client that answers the full index of 2026 Q4 with `body`.
+/// Returns a client that answers the full index of 2026 Q4 with `body`, and serves the daily
+/// indexes of [`with_daily_indexes_of_2026_q3_and_q4`].
 fn sec_client_with_q4(body: &'static [u8]) -> RoutingSecClient {
-    RoutingSecClient::new().route(
+    with_daily_indexes_of_2026_q3_and_q4(RoutingSecClient::new()).route(
         FULL_INDEX_URL_OF_2026_Q4,
         200,
         "application/octet-stream",

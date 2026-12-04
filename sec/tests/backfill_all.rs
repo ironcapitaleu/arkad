@@ -25,6 +25,7 @@ use sec::implementations::extraction::{
     SubmissionsMode,
 };
 use sec::shared::raw_document::RawDocument;
+use sec::tests::fixtures::data::daily_index::with_daily_indexes_of_2026_q3_and_q4;
 use sec::tests::fixtures::data::full_index::{
     SAMPLE_FULL_INDEX_2026_Q3, SAMPLE_FULL_INDEX_2026_Q4,
 };
@@ -72,19 +73,23 @@ fn temporary_root() -> TempDir {
     )
 }
 
-/// Returns a client that serves the Notes file of each of `periods` and an empty full index of
-/// 2026 Q3 and of 2026 Q4. Every other URL answers 404.
+/// Returns a client that serves the Notes file of each of `periods`, an empty full index of
+/// 2026 Q3 and of 2026 Q4, and the daily indexes of
+/// [`with_daily_indexes_of_2026_q3_and_q4`]. Every other URL answers 404.
 fn sec_client(periods: &[&str]) -> RoutingSecClient {
     periods
         .iter()
-        .fold(RoutingSecClient::new(), |sec_client, period| {
-            sec_client.route(
-                &format!("{NOTES_URL}{period}_notes.zip"),
-                200,
-                "application/zip",
-                SAMPLE_NOTES_ZIP,
-            )
-        })
+        .fold(
+            with_daily_indexes_of_2026_q3_and_q4(RoutingSecClient::new()),
+            |sec_client, period| {
+                sec_client.route(
+                    &format!("{NOTES_URL}{period}_notes.zip"),
+                    200,
+                    "application/zip",
+                    SAMPLE_NOTES_ZIP,
+                )
+            },
+        )
         .route(
             FULL_INDEX_URL_OF_2026_Q3,
             200,
@@ -428,7 +433,7 @@ async fn should_count_the_missed_cut_over_period_and_the_failed_period_when_both
 #[tokio::test]
 async fn should_send_no_submissions_request_when_the_catch_up_skips_submissions() {
     let root = temporary_root();
-    let sec_client = RoutingSecClient::new()
+    let sec_client = with_daily_indexes_of_2026_q3_and_q4(RoutingSecClient::new())
         .route(
             &format!("{NOTES_URL}2026_09_notes.zip"),
             200,

@@ -1,3 +1,5 @@
+use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
+
 /// The daily index of 2026-10-27, cut to its 11 header lines and 19 of its 5,071 rows.
 ///
 /// Downloaded from the SEC on 2026-10-30. The rows keep their order and their bytes. Row 10 is
@@ -17,3 +19,50 @@ pub const SAMPLE_DAILY_INDEX_2026_09_30: &str = include_str!("form.20260930.idx"
 /// Downloaded from the SEC on 2026-11-13. The rows keep their order and their bytes. Three rows
 /// hold a selected form.
 pub const SAMPLE_DAILY_INDEX_2026_10_01: &str = include_str!("form.20261001.idx");
+
+/// The URL of the daily index of 2026-09-30.
+const DAILY_INDEX_URL_OF_2026_09_30: &str =
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR3/form.20260930.idx";
+/// The URL of the daily index of 2026-10-01.
+const DAILY_INDEX_URL_OF_2026_10_01: &str =
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261001.idx";
+/// The URL of the listing of the daily indexes of 2026 Q3.
+const DAILY_INDEX_LISTING_URL_OF_2026_Q3: &str =
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR3/index.json";
+/// The URL of the listing of the daily indexes of 2026 Q4.
+const DAILY_INDEX_LISTING_URL_OF_2026_Q4: &str =
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json";
+
+/// Returns `sec_client` with routes for the daily indexes of 2026 Q3 and Q4.
+///
+/// The client serves [`SAMPLE_DAILY_INDEX_2026_09_30`] and [`SAMPLE_DAILY_INDEX_2026_10_01`]. The
+/// listing of Q3 names 2026-09-30, and the listing of Q4 names 2026-12-31. So every other date of
+/// the two quarters before those dates counts as a day without filings.
+#[must_use]
+pub fn with_daily_indexes_of_2026_q3_and_q4(sec_client: RoutingSecClient) -> RoutingSecClient {
+    sec_client
+        .route(
+            DAILY_INDEX_URL_OF_2026_09_30,
+            200,
+            "application/octet-stream",
+            SAMPLE_DAILY_INDEX_2026_09_30.as_bytes(),
+        )
+        .route(
+            DAILY_INDEX_URL_OF_2026_10_01,
+            200,
+            "application/octet-stream",
+            SAMPLE_DAILY_INDEX_2026_10_01.as_bytes(),
+        )
+        .route(
+            DAILY_INDEX_LISTING_URL_OF_2026_Q3,
+            200,
+            "application/json",
+            br#"{"directory":{"item":[{"name":"form.20260930.idx"}]}}"#,
+        )
+        .route(
+            DAILY_INDEX_LISTING_URL_OF_2026_Q4,
+            200,
+            "application/json",
+            br#"{"directory":{"item":[{"name":"form.20261231.idx"}]}}"#,
+        )
+}
