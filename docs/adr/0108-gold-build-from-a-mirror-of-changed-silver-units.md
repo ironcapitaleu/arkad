@@ -112,7 +112,7 @@ Why A won:
   build bills more than 10 GB, this decision reopens.
 - If silver writes its own change log of entities, the ledger becomes redundant.
 - Two builds whose transactions overlap rely on BigQuery to cancel one of two transactions that
-  update the same row of `build_lock`. STA-713 confirms this with two overlapping runs in development.
+  update the rows of `build_lock`. STA-713 confirms this with two overlapping runs in development.
 
 ## Sources
 
