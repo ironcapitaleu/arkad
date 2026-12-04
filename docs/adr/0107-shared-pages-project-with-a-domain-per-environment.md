@@ -111,7 +111,8 @@ shows search engines two copies of each page.
 
 - The Cloudflare API, read on 2026-12-04 with an account token: `GET /zones`,
   `GET /zones/<zone>/dns_records`, `GET /zones/<zone>/rulesets`,
-  `GET /accounts/<account>/pages/projects`, and `GET /accounts/<account>/challenges/widgets`, `GET /accounts/<account>/rules/lists`, and
+  `GET /accounts/<account>/pages/projects`, `GET /accounts/<account>/challenges/widgets`,
+  `GET /accounts/<account>/rules/lists`, and
   `GET /accounts/<account>/rulesets/phases/http_request_redirect/entrypoint`.
 - The answers of the owner in the chat of the session of STA-696, 2026-12-04: the canonical domain
   `arkadic.com`, a public `arkadic.dev`, the zones on the account, one shared Pages project, a 301

@@ -161,6 +161,16 @@ run "should_reject_a_redirect_host_equal_to_the_canonical_domain" {
   expect_failures = [var.redirect_hosts]
 }
 
+run "should_reject_a_redirect_list_id_that_is_not_hex" {
+  command = plan
+
+  variables {
+    redirect_list_id = "arkad_frontend"
+  }
+
+  expect_failures = [var.redirect_list_id]
+}
+
 run "should_reject_an_empty_canonical_domain" {
   command = plan
 

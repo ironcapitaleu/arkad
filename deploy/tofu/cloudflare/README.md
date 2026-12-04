@@ -87,7 +87,9 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
 
 3. Before the first apply in development, delete the item `dev.frontend-3l9.pages.dev/` of the
    list `arkad_frontend` in the dashboard. It sends the alias to `dev.ironcapital.app`, and the
-   item of this configuration has the same source.
+   item of this configuration has the same source. The other three items of the list, read on
+   2026-12-04, have the sources `www.ironcapital.eu/`, `www.ironcapital.app/`, and
+   `www.iron-capital.eu/`, so none collides with the item of production.
 
 4. Write the plan, read it, and apply it:
 

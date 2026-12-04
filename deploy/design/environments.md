@@ -379,7 +379,7 @@ Cloudflare Pages serves the frontend. Both environments share the Pages project 
 and each environment adds its own canonical domain to it
 ([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
 configuration `deploy/tofu/cloudflare/` holds the records, the custom domain, the redirect rules,
-and the Turnstile widget of an environment. Its [`README.md`](../tofu/cloudflare/README.md) lists
+the item of the Bulk Redirect list, and the Turnstile widget of an environment. Its [`README.md`](../tofu/cloudflare/README.md) lists
 the values.
 
 | Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
@@ -391,22 +391,23 @@ the values.
 flowchart LR
     eu["arkadic.eu, www.arkadic.eu, www.arkadic.com"] -- "301" --> com["arkadic.com"]
     wwwdev["www.arkadic.dev"] -- "301" --> dev["arkadic.dev"]
-    com -- "CNAME" --> main["frontend-3l9.pages.dev (main)"]
-    dev -- "CNAME" --> alias["dev.frontend-3l9.pages.dev (dev)"]
+    pmain["frontend-3l9.pages.dev (main)"] -- "301 (Bulk Redirect)" --> com
+    pdev["dev.frontend-3l9.pages.dev (dev)"] -- "301 (Bulk Redirect)" --> dev
+    com -- "CNAME" --> pmain
+    dev -- "CNAME" --> pdev
 ```
 
 - A redirect keeps the path and the query string. A redirect host has a proxied `AAAA` record to
   `100::`, so that its requests reach the redirect rule.
 - The `pages.dev` host of an environment redirects to its canonical domain with a 301, through an
-  item of the Bulk Redirect list `arkad_frontend` of the account. A `pages.dev` host is in no zone
-  of the account, so only a Bulk Redirect reaches it. The item leaves the subdomains alone, so the
+  item of the Bulk Redirect list `arkad_frontend` of the account. The item leaves the subdomains alone, so the
   preview of each branch stays reachable.
 - Each zone has SSL mode `strict`, and HTTPS always on.
 - The Turnstile widget of an environment allows only its canonical domain. Its site key is the
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
   under "Preview" for development.
-- The zones and the Pages project exist outside OpenTofu. The configuration reads the zones by
-  name.
+- The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
+  exist outside OpenTofu. The configuration reads the zones by name.
 
 ## Open Points
 
