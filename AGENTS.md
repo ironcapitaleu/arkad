@@ -347,7 +347,7 @@ records the decision, the measured options, and the fallback.
 - **TLS goes through `rustls`.** Never add a dependency that links OpenSSL or `native-tls`, or that
   needs a system library at runtime. If you add a dependency, run `cargo tree -i openssl-sys`. It
   must find no package.
-- **Allocate with mimalloc on x86_64.** Each binary sets `mimalloc::MiMalloc` as its
+- **Allocate with mimalloc on x86_64.** Each binary that runs in a container sets `mimalloc::MiMalloc` as its
   `#[global_allocator]` under `#[cfg(target_arch = "x86_64")]`. The allocator of musl makes the
   memory of a run with many threads grow
   ([ADR 0103](docs/adr/0103-mimalloc-in-the-static-binaries.md)).
