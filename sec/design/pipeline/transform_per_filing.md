@@ -409,7 +409,7 @@ The extraction design sets four layers of validation, each in the state that fir
 | Layer | Where | On failure |
 | ----- | ----- | ---------- |
 | 2. Container | The Notes reader, step 1: the ZIP signature, the ZIP index, the eight tables and one metadata member, deflate only, no path separator in a member name, the size limits | Bad unit |
-| 3. Table format | The table readers of the Notes reader: UTF-8, quote-aware tab-separated fields, the header equal to the columns of the metadata member, one field count per table, the CRC-32 of each member | Bad unit |
+| 3. Table format | The table readers of the Notes reader: UTF-8, tab-separated fields with the quote rule of [`ingestion_paths.md`](ingestion_paths.md) "Validation", the header equal to the columns of the metadata member, one field count per table, the CRC-32 of each member | Bad unit |
 | 4. Row content, one row | The parsers. A row that breaks a rule of a core type gives an `UnmappedRow` finding | The row: an `UnmappedRow` finding, and `dropped_rows`, reason `UnmappedRow` |
 | 4. Row content, one filing | The parse states. A `sub` row or a cover fact that breaks a rule, an instance that is not XML | The filing: a rejected filing |
 | 4. Row content, the unit | The Notes reader. Two `sub` rows with one `adsh` | Bad unit |
@@ -501,7 +501,7 @@ silver.
 Each ticket fits one PR under 400 reviewable lines (estimate). The list gives the order.
 
 1. FEATURE: the Notes table reader: open the archive with the checks of layer 2, and a
-   quote-aware TSV reader with the checks of layer 3.
+   TSV reader with the quote rule and the checks of layer 3.
 2. FEATURE: the stream split of the Notes reader: the maps of `sub`, `dim`, and `tag`, the form
    selection, the merge of `num` and `txt` by `adsh`, `NotesFilingInput`, and the stop on the first
    row out of order.
