@@ -285,7 +285,7 @@ where
     /// Writes the held rows as the next part, and drops them.
     async fn flush(&mut self) -> Result<(), UnitWriteError> {
         let part_number = u32::try_from(self.files.len())
-            .expect("Given parts of about 256 MB, a unit never holds more than u32::MAX parts");
+            .expect("Given parts of about 64 MB, a unit never holds more than u32::MAX parts");
         let rows = mem::take(&mut self.rows);
         let file = write_part(self.store, &self.location, part_number, rows).await?;
         self.files.push(file);
@@ -713,6 +713,18 @@ mod tests {
                 .expect("Given whole digest groups, the unit should always finish")
         };
         let result: Vec<u64> = unit.row.files.iter().map(|file| file.row_count).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_flush_at_64_mb_when_a_write_starts() {
+        let (_directory, store) = store();
+
+        let expected_result = 64_000_000;
+
+        let writer = writer(&store, spec(1, 1)).await;
+        let result = writer.flush_bytes;
 
         assert_eq!(result, expected_result);
     }

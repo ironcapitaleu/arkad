@@ -834,8 +834,9 @@ one hour, and each replay of the backfill runs every Notes file again.
   run puts one `adsh` in the same bucket. A hasher with a random seed per instance, such as the
   default of `HashMap`, drops or doubles filings. Each pass groups its rows by `adsh` and hands one
   filing at a time to the parse state.
-- **Parts.** The silver writer of the task runner writes a Parquet part per about 256 MB of rows,
-  in B and in C (`part-<n>.parquet`). It then drops the rows, so it never holds
+- **Parts.** The silver writer of the task runner writes a Parquet part per about 64 MB of rows,
+  in B and in C (`part-<n>.parquet`)
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1). It then drops the rows, so it never holds
   a whole Notes file.
   Inside a part, rows sort by `filing_id`.
 - `candidates` sorts each part by `entity_bucket`, then by `filing_id`, and starts a new row group
