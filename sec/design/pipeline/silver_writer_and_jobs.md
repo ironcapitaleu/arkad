@@ -989,8 +989,9 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   `entity_bucket` as `candidates` has it.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
 - **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
-  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static musl binary
-  is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
+  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static binary with
+  mimalloc ([ADR 0103](../../../docs/adr/0103-mimalloc-in-the-static-binaries.md)) is not measured,
+  and the peak grows with the worker count. STA-664 holds a read that holds fewer
   candidates at once.
 - **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
   task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,

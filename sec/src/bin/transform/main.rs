@@ -90,6 +90,13 @@ enum Step {
     Work(WorkTask),
 }
 
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
 ///

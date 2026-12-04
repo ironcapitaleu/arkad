@@ -47,6 +47,13 @@ use plan::{PlanFailure, plan_with_one_retry};
 use run_stores::{RunStores, StoreVariables};
 use settings::{JobStep, Variables, WorkTask, lease_terms};
 
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Runs the plan step or one task of the worker step of the series job, as `ARKAD_JOB_STEP` names
 /// it, and logs the result.
 ///
