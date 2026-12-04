@@ -19,15 +19,15 @@ use super::table_read_error::TableReadError;
 /// The reader follows the dialect of the Notes files: one row per line and a tab between fields.
 /// A field is quoted if it starts with `"`, doubles each `"` inside, and ends with a `"` before the
 /// next tab or the end of the line. The reader takes the text between the quotes, with each `""`
-/// as one `"`. Any other field is text as written: some files of the SEC hold a `"` in a field
-/// without these rules, for example a field that starts with a `"` that no `"` closes. Each item
-/// is one row, or the first error. After an error, the reader returns `None`.
+/// as one `"`. Any other field is text as written. Some SEC files hold a `"` that breaks these
+/// rules, such as a `"` at the start of a field that no `"` closes. Each item is one row, or the
+/// first error. After an error, the reader returns `None`.
 ///
 /// A row needs one field per column. If the quoted fields give another count, the reader splits
 /// the line at each tab. If that also gives another count, only `txt.tsv` takes a row with more
 /// fields: its last column `value` holds free text, and some rows of the SEC hold a tab in it
 /// without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
-/// its text.
+/// its text. It tries the quoted fields first, then the split at each tab.
 ///
 /// The reader holds its own reference to the zipped bytes, so readers of two tables can run on two
 /// threads. It checks the CRC-32 and a member shorter than its unzipped size after the last row,
@@ -127,19 +127,24 @@ impl TableReader {
     /// Returns the fields of the record, with its quoted fields read, if their count matches the
     /// header. Otherwise returns the record split at each tab if its count matches. Joins the
     /// extra fields of a `txt.tsv` row into its last column if its fixed fields stay in place
-    /// after the join. Any other count is an error that ends the read.
+    /// after the join, first with the quoted fields read, then split at each tab. Any other count
+    /// is an error that ends the read.
     fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
         let expected = self.columns.len();
-        if let Some(row) = unquoted(&record).filter(|row| row.len() == expected) {
-            return Ok(TableRow(row));
+        let quoted = unquoted(&record);
+        if let Some(row) = quoted.as_ref().filter(|row| row.len() == expected) {
+            return Ok(TableRow(row.clone()));
         }
         if record.len() == expected {
             return Ok(TableRow(record));
         }
-        if record.len() > expected && self.table == NotesTable::Txt {
-            let row = joined_into_last_column(&record, expected);
-            if self.holds_fixed_fields_in_place(&row) {
-                return Ok(TableRow(row));
+        if self.table == NotesTable::Txt {
+            let sources = quoted.iter().chain(std::iter::once(&record));
+            for source in sources.filter(|source| source.len() > expected) {
+                let row = joined_into_last_column(source, expected);
+                if self.holds_fixed_fields_in_place(&row) {
+                    return Ok(TableRow(row));
+                }
             }
         }
         self.done = true;
@@ -571,9 +576,8 @@ mod tests {
     #[test]
     fn should_keep_a_quote_as_text_when_a_field_starts_with_a_quote_that_no_quote_closes() {
         // Models the row of `tag.tsv` in `2015q1`, line 464,198: `tlabel` starts with `"`.
-        let archive = open(&sample_with_dim(
-            b"dimhash\tsegments\tsegt\n0x01\t\" Axis=A;\t0\n0x02\tAxis=B;\t1\n",
-        ));
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\" Axis=A;\t0\n0x02\tAxis=B;\t1\n";
+        let archive = open(&sample_with_dim(content));
         let reader = archive
             .table(NotesTable::Dim)
             .expect("Given a valid header, the start of the read should always succeed");
@@ -593,9 +597,8 @@ mod tests {
     #[test]
     fn should_keep_the_quotes_as_text_when_a_field_without_a_tab_is_in_quotes() {
         // Models `num.tsv` in `2020q1`: `"Net sales" and "Sundry income (expense) - net."`.
-        let archive = open(&sample_with_dim(
-            b"dimhash\tsegments\tsegt\n0x01\t\"Net sales\" and \"Other.\"\t0\n",
-        ));
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"Net sales\" and \"Other.\"\t0\n";
+        let archive = open(&sample_with_dim(content));
         let mut reader = archive
             .table(NotesTable::Dim)
             .expect("Given a valid header, the start of the read should always succeed");
@@ -612,9 +615,8 @@ mod tests {
     #[test]
     fn should_read_each_doubled_quote_as_one_quote_when_a_field_is_quoted() {
         // Models `dim.tsv` in `2024q1`: `"InvestmentIdentifier=Corbett (""CTSI"");"`.
-        let archive = open(&sample_with_dim(
-            b"dimhash\tsegments\tsegt\n0x01\t\"Id=Corbett (\"\"CTSI\"\");\"\t0\n",
-        ));
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"Id=Corbett (\"\"CTSI\"\");\"\t0\n";
+        let archive = open(&sample_with_dim(content));
         let mut reader = archive
             .table(NotesTable::Dim)
             .expect("Given a valid header, the start of the read should always succeed");
@@ -624,6 +626,27 @@ mod tests {
         let result = reader
             .next()
             .map(|row| row.map(|row| row.get(1).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_split_at_each_tab_when_the_quoted_fields_give_another_count() {
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"A\tB\"\n";
+        let archive = open(&sample_with_dim(content));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(vec![
+            "0x01".to_owned(),
+            "\"A".to_owned(),
+            "B\"".to_owned(),
+        ]));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.fields().map(str::to_owned).collect::<Vec<String>>()));
 
         assert_eq!(result, expected_result);
     }
@@ -649,6 +672,24 @@ mod tests {
         let result = reader
             .next()
             .map(|row| row.ok().and_then(|row| row.get(19).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_join_the_extra_fields_into_value_when_a_txt_row_also_holds_a_quoted_footnote_with_a_tab()
+     {
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\t\"Note\ta\"\t6\tc\tFirst\tSecond\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("First\tSecond".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(19).map(str::to_owned)));
 
         assert_eq!(result, expected_result);
     }
