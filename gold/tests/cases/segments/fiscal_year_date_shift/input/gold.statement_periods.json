@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2014-12-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2016-01-03"
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2016-12-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2016-09-30"
+  }
+]

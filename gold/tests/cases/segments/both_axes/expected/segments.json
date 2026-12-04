@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0000000002",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud Platform",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 500,
+    "operating_income": 50
+  },
+  {
+    "cik": "0000000002",
+    "axis": "business",
+    "member": "US",
+    "name": "United States",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 450,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000002",
+    "axis": "geographic",
+    "member": "US",
+    "name": "United States",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 400,
+    "operating_income": null
+  }
+]

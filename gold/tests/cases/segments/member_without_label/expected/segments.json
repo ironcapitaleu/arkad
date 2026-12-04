@@ -1,0 +1,72 @@
+[
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "ProductivityAndBusinessProcessesSegment",
+    "name": "Productivity and…",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 10,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "Region2Segment",
+    "name": "Region 2",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 11,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "GoogleInc.",
+    "name": "Google Inc",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 12,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "Supercalifragilisticexpialidocious",
+    "name": "Supercalifragilisticexp…",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 13,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "TheOfficeOfTheFutureMember",
+    "name": "The Office of the Future",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 14,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "Europe",
+    "name": "EMEA",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 15,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "Asia",
+    "name": "Asia",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 16,
+    "operating_income": null
+  }
+]

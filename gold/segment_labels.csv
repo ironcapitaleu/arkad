@@ -23,13 +23,17 @@ cik,member,label
 0001045810,AllOther,All Other
 0001045810,ChinaIncludingHongKong,China (incl. Hong Kong)
 0001045810,ComputeAndNetworking,Compute & Networking
+0001045810,ComputeAndNetworkingSegment,Compute & Networking
 0001045810,Gpu,GPU
 0001045810,Graphics,Graphics
+0001045810,GraphicsSegment,Graphics
 0001045810,OtherCountries,Other Countries
+0001045810,SG,Singapore
 0001045810,TW,Taiwan
 0001045810,TegraProcessor,Tegra Processor
 0001045810,US,United States
 0001326801,AsiaPacific,Asia-Pacific
+0001326801,CN,China
 0001326801,Europe,Europe
 0001326801,FamilyOfApps,Family of Apps
 0001326801,RealityLabs,Reality Labs

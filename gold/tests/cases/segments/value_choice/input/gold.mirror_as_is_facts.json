@@ -1,0 +1,128 @@
+[
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "Revenues",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 125,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 120,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "SalesRevenueNet",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Devices"
+        }
+      }
+    ],
+    "value_numeric": 81,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "Revenues",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Devices"
+        }
+      }
+    ],
+    "value_numeric": 80,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 40,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 40,
+    "copy_rank": 0,
+    "filed": "2026-02-01",
+    "source": "notes"
+  }
+]

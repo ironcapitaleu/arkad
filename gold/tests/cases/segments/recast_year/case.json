@@ -1,0 +1,6 @@
+{
+  "description": "Checks that the latest filing that reports an axis for a fiscal year gives all segment values of that axis and year. The members of an older filing for the same year do not count. The other axis keeps the values of its own latest filing.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

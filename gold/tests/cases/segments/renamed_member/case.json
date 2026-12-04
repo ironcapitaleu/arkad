@@ -1,0 +1,6 @@
+{
+  "description": "Checks that two members that differ only by a final `Segment` count as one segment. The segment shows the member of its earliest fiscal year, and a member of another name stays a segment of its own.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

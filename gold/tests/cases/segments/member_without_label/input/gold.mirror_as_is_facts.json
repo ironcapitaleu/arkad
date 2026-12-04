@@ -1,0 +1,149 @@
+[
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ProductivityAndBusinessProcessesSegment"
+        }
+      }
+    ],
+    "value_numeric": 10,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Region2Segment"
+        }
+      }
+    ],
+    "value_numeric": 11,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "GoogleInc."
+        }
+      }
+    ],
+    "value_numeric": 12,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Supercalifragilisticexpialidocious"
+        }
+      }
+    ],
+    "value_numeric": 13,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "TheOfficeOfTheFutureMember"
+        }
+      }
+    ],
+    "value_numeric": 14,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Europe"
+        }
+      }
+    ],
+    "value_numeric": 15,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Asia"
+        }
+      }
+    ],
+    "value_numeric": 16,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  }
+]

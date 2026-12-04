@@ -1,0 +1,6 @@
+{
+  "description": "Checks the names of members. A row of `segment_labels` for the company wins over a row with an empty `cik`, and both give `name_source` `mapping`. A member without a row gets its name by the rule, with `name_source` `rule`: the rule drops a final `Segment`, `Member`, or period, splits the words, writes small words in lowercase, and cuts a name over 24 characters.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

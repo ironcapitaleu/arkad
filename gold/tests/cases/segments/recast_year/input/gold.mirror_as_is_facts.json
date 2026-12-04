@@ -1,0 +1,149 @@
+[
+  {
+    "filing_id": "sec:0000000005-18-000007",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2016-12-31",
+    "period_end": "2017-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Google"
+        }
+      }
+    ],
+    "value_numeric": 100,
+    "copy_rank": 0,
+    "filed": "2018-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-18-000007",
+    "cik": "0000000005",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": "2016-12-31",
+    "period_end": "2017-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Google"
+        }
+      }
+    ],
+    "value_numeric": 30,
+    "copy_rank": 0,
+    "filed": "2018-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-18-000007",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2016-12-31",
+    "period_end": "2017-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      }
+    ],
+    "value_numeric": 70,
+    "copy_rank": 0,
+    "filed": "2018-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-19-000004",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2016-12-31",
+    "period_end": "2017-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      }
+    ],
+    "value_numeric": 90,
+    "copy_rank": 0,
+    "filed": "2019-02-05",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-19-000004",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2016-12-31",
+    "period_end": "2017-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 10,
+    "copy_rank": 0,
+    "filed": "2019-02-05",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-19-000004",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2017-12-31",
+    "period_end": "2018-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      }
+    ],
+    "value_numeric": 120,
+    "copy_rank": 0,
+    "filed": "2019-02-05",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-19-000004",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2017-12-31",
+    "period_end": "2018-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 15,
+    "copy_rank": 0,
+    "filed": "2019-02-05",
+    "source": "notes"
+  }
+]
