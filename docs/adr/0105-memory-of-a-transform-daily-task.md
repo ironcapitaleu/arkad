@@ -21,7 +21,7 @@ Measured on 2026-12-04 in `arkad-dev-516509`, execution `transform-daily-work-lx
 - The 99th percentile of the Cloud Run metric `container/memory/utilizations` over the job was 91%
   of 1 GiB.
 
-A task of 1 GiB fails on a peak day. On other days, it uses up to 91% of its memory. The peak memory of a
+A task of 1 GiB fails on a peak day. Over the job, the 99th percentile of memory use was 91%. The peak memory of a
 peak day is not measured.
 
 The memory is a lease term. The job `transform-daily-work` and the workflow `silver-daily` must
@@ -55,6 +55,8 @@ hold the same value, or `leased-job` fails the run.
 - ADR 0098 counts `transform-daily-work` at 4 GiB. The step now takes 16 GiB. With `backfill`
   (8 GiB), `series-work` (32 GiB) and `transform-daily-work` take 56 GiB, still more than the quota
   of 40 GiB. So the rule of ADR 0098 that the two path workflows never overlap still holds.
+- `transform-notes-work` (32 GiB) and `transform-daily-work` (16 GiB) take 48 GiB, more than the
+  quota of 40 GiB. At 1 GiB per task they took 36 GiB. The rule of ADR 0098 keeps them apart.
 
 ## Sources
 
