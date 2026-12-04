@@ -132,11 +132,12 @@ The common shares outstanding at each balance sheet date, adjusted for stock spl
 
 - **`period_ends`**: the balance sheet dates.
 - **`shares_outstanding`**: the latest filed value for the date, times the product of the stock
-  splits that the company reported after that filing. So every value counts shares on the basis
-  of the latest split.
+  splits that the company reported after that filing, rounded to a whole share. So every value
+  counts shares on the basis of the latest split.
 - **`split_factor`**: the product of the stock splits that the company reported after the first
   filing for the date. `1` if none. The value of that first filing is `shares_outstanding` over
-  `split_factor`. So `split_factor` never rises from one date to a later one.
+  `split_factor`. So `split_factor` changes only where a split lies between two dates: it falls
+  at a split and rises at a reverse split.
 
 The values come from `CommonStockSharesOutstanding`, the latest filed value for each date:
 
@@ -150,12 +151,15 @@ Two checks drop a value:
 - A value below one hundredth of the median of the company is a filing in the wrong scale, such
   as thousands of shares.
 - A value more than 25% below the values at the dates before and after it is an incomplete total,
-  such as a sum that misses a class of stock.
+  such as a sum that misses a class of stock. At the first and the last date, the check compares
+  with the one neighboring value.
 
 A split shows as a jump between two filed values for the same date: a later filing restates the
 value of an earlier one. Both values must come from the same rule of the list above, and a sum
-from the same members. A split ratio lies between 1.5 and 30, close to a whole number. The
-company reports the split in the first filing that shows the restated value.
+from the same members. The ratio of the restated value to the earlier value is the split ratio.
+It counts if it lies within 3% of `n`, of `1/n`, or of `1.5`, for a whole number `n` from 2 to 100.
+So a 50:1 split, a 1:8 reverse split, and a 3:2 split all count. The company reports the split in
+the first filing that shows the restated value.
 
 ### `segments`
 
@@ -181,7 +185,7 @@ amendments of both, oldest first.
 | `accession_number` | The accession number, such as `0000320193-26-000026` |
 | `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
 | `filed` | The filing date |
-| `period_of_report` | The end of the period that the filing covers, or `null` |
+| `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end, so it can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
 
 ## Fixtures

@@ -37,7 +37,7 @@
       "properties": {
         "period_ends": { "$ref": "#/$defs/dates" },
         "shares_outstanding": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
-        "split_factor": { "type": "array", "items": { "type": "number", "minimum": 1 } }
+        "split_factor": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 } }
       }
     },
     "segments": {
