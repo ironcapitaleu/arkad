@@ -299,11 +299,13 @@ segment value is the current row of a key with dimensions: its latest `computed_
 row has `change` = `removed` (`silver_layer.md`, "`standardized_facts`"). A value on two axes, such
 as Alphabet's operating income on `BusinessSegments` and `ConsolidationItems`, gives two rows. To
 find the operating income of Google Cloud, filter on `axis` = `BusinessSegments` and `member` =
-`GoogleCloud`. A member can also hold one value in two forms, such as AWS revenue on
-`BusinessSegments` alone and with `ProductOrService` added. So a sum over one axis can count a
-value twice. To read one value per member, pick one form by its `dimensions`, for example
-`ARRAY_LENGTH(dimensions) = 1`. Members stay as the company files them, so they do not compare
-across companies.
+`GoogleCloud`. A member can also hold values in two forms, such as `BusinessSegments` alone and
+with `ConsolidationItems` = `OperatingSegments` added. The two forms often differ
+([ADR 0029](../../docs/adr/0029-segment-values-keep-their-dimensions.md)). So a sum over one axis
+can count a member twice. To sum one axis, pick one form per company by its `dimensions`. A
+filter on `ARRAY_LENGTH(dimensions) = 1` drops each value that a company files only with two
+axes, such as the operating income of Google Cloud. Members stay as the company files them, so
+they do not compare across companies.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
