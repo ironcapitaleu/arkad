@@ -128,6 +128,7 @@ mod tests {
     use std::collections::hash_map::DefaultHasher;
 
     use pretty_assertions::assert_eq;
+    use xbrl::core::concept::NamespaceFamily;
     use xbrl::tests::fixtures::sample_taxonomy::{declaration, plugin};
 
     use super::*;
@@ -166,7 +167,7 @@ mod tests {
 
     #[test]
     fn should_name_the_segment_axes_of_us_gaap_for_the_us_gaap_registry() {
-        let family = xbrl::core::concept::NamespaceFamily::new("us-gaap")
+        let family = NamespaceFamily::new("us-gaap")
             .expect("Given a hardcoded family, the creation should always succeed");
 
         // `UsGaap` names 7 segment axes, such as `BusinessSegments`.
