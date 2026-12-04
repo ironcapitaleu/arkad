@@ -22,7 +22,9 @@ It holds this cap whatever the number of slots.
 
 [STA-509](https://linear.app/state-machine/issue/STA-509) set the default to 8 on 2026-11-13. It
 measured one date in a cloud container with a store on the local filesystem. 8 slots reached 9.0
-requests per second, and 12 and 16 added no speed.
+requests per second. 12 added no speed. One of the two runs with 16 took 76.8 s at 5.1 requests
+per second, against 43 s for both runs with 8. The peak memory of the `daily_filings` binary was
+50 to 82 MB at every value.
 
 [STA-689](https://linear.app/state-machine/issue/STA-689) read the logs of the Cloud Run execution
 `backfill-lqcn4` of 2026-12-03, with the store on a mounted bucket:
@@ -86,6 +88,10 @@ dates without `submissions` requests, as
 - A run on Cloud Run with 16 slots must confirm the replay: the run time, requests per second,
   peak memory, and the 429 and 503 answers. [STA-722](https://linear.app/state-machine/issue/STA-722)
   holds this run. A run below 85 % of the limit reopens the cap.
+- The `daily-filings` job runs with 1 GiB of memory. Each machine holds the documents it
+  downloads, so 16 machines hold about twice the bodies of 8. STA-509 measured 50 to 82 MB on a
+  local store, but no run measured the job on Cloud Run with 16. Its first scheduled run after the
+  merge answers this. An out-of-memory exit of that job reopens the cap.
 - A change of the store, such as a store that writes without a rename, changes the time per
   machine and reopens the cap.
 

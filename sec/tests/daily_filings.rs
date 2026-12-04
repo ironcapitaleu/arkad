@@ -95,9 +95,9 @@ mod run_loop {
     const THIRD_LABEL_FILE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000049/alco-20260908_lab.xml";
 
-    /// The wait before the second attempt of the slow first filing. It is long enough for the two
-    /// other filings to finish in a filesystem store.
-    const SLOW_RETRY_DELAY: Duration = Duration::from_millis(500);
+    /// The wait before the second attempt of the slow first machine. It is long enough for the
+    /// other machines to finish in a filesystem store on a loaded runner.
+    const SLOW_RETRY_DELAY: Duration = Duration::from_secs(2);
 
     /// Returns a client that serves [`DAILY_INDEX_WITH_THREE_FILINGS`], answers the folder of the
     /// first filing with `first_folder_index`, and answers the folders of the second and the third
@@ -1115,6 +1115,35 @@ mod run_loop {
                 failed
                     .iter()
                     .map(|filing| filing["accession_number"].clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_failed_companies_in_index_order_when_the_first_company_fails_last() {
+        let sec_client = RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                200,
+                "application/octet-stream",
+                DAILY_INDEX_WITH_TWO_COMPANIES,
+            )
+            .route(QTR4_LISTING_URL, 200, "application/json", QTR4_LISTING)
+            .route(SUBMISSIONS_URL, 503, "text/html", b"")
+            .route(SECOND_SUBMISSIONS_URL, 404, "text/html", b"");
+
+        let expected_result = json!(["0000003545", "0000320193"]);
+
+        let summary = run_two_in_flight_with_slow_retry(sec_client, |_, _| {}).await;
+        let result: Value = summary.entries()[0]["submissions"]["failed"]
+            .as_array()
+            .map(|failed| {
+                failed
+                    .iter()
+                    .map(|company| company["cik"].clone())
                     .collect()
             })
             .unwrap_or_default();

@@ -1637,8 +1637,8 @@ All super-states of one run share one `execution_id`. For each date, in this ord
    `run_to_documents` returns the `FilingDocumentsRef`. At most `in_flight(n)` machines run at
    once, by default `DEFAULT_MACHINES_IN_FLIGHT` (16). A slot frees as soon as its machine ends,
    so a slow machine does not stop the machines after it. The outcomes return in the order of
-   the filings. The global rate limiter of `SecClient` caps the requests at the SEC whatever the
-   cap. [ADR 0111](../../../docs/adr/0111-catch-up-machines-finish-in-any-order.md) holds the
+   the filings. The global rate limiter of `SecClient` caps the requests at the SEC for any value
+   of `in_flight`. [ADR 0111](../../../docs/adr/0111-catch-up-machines-finish-in-any-order.md) holds the
    choice of the cap and of the order.
 3. One `ExtractSubmissionsSuperState` for each distinct CIK of the selected filings, with the
    ingestion mode `incremental`, and the same cap. It runs for the CIK of a failed
@@ -1648,7 +1648,7 @@ The dates run one after another, so each entry of the summary belongs to one dat
 
 Measured on 2026-11-13 in the cloud container, with the `daily_filings` binary alone: the run of
 2026-11-02 (388 requests) in a fresh store, twice for each value, in the order 4, 8, 12, 16, 16,
-12, 8, 4. The catch-up of `backfill().all()` was not measured with 8. With 4 machines, it ran
+12, 8, 4. With 4 machines, the catch-up of `backfill().all()` ran
 below the rate limit in 2 of 3 runs while Notes files downloaded (see
 [The Steps at the Same Time](#the-steps-at-the-same-time)).
 
@@ -1661,8 +1661,8 @@ below the rate limit in 2 of 3 runs while Notes files downloaded (see
 
 Each machine sends its requests one after another and mostly waits for the SEC. With 4 machines,
 the run time follows the answer time of the SEC. With 8, both runs reached about 9 requests per
-second, the cap of the rate limiter (1 request each 110 ms). Above 8, the requests only wait
-longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
+second, the cap of the rate limiter (1 request each 110 ms). On this local store, above 8
+machines the requests only wait longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
 
 This measurement wrote to a local filesystem, so a machine spent almost all its time on requests.
 On Cloud Run with the store on a mounted bucket, a machine also holds its slot during its writes,

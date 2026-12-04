@@ -72,10 +72,9 @@ pub use summary::{DailyRunSummary, FailedDailyRun};
 /// The number of filing machines, and of `submissions` machines, that one date runs at once
 /// without a call to [`DailyFilingsBuilder::in_flight`].
 ///
-/// On Cloud Run with the store on a mounted bucket, a filing machine held its slot for 3.3 s on
-/// average for 2.8 requests. To fill the cap of the rate limiter, about 11 machines must run at
-/// once, and about 15 while the Notes step slows the writes. The rate limiter caps the requests at
-/// the SEC whatever this value.
+/// A machine holds its slot during its writes to the store too, so more machines run than the
+/// rate limiter lets requests through at once. The rate limiter of the SEC client caps the
+/// requests for any value.
 pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 16;
 
 /// The number of days that the pending rule counts back from
