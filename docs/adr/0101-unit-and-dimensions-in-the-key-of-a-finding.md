@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-660 comment `7c23f6cf`](https://linear.app/state-machine/issue/STA-660#comment-7c23f6cf), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-04, in the pull request of `fix/finding-key-check-name` |
+| Status | Accepted by the owner on 2026-12-03 ([STA-660 comment `7c23f6cf`](https://linear.app/state-machine/issue/STA-660#comment-7c23f6cf), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-04, in [#842](https://github.com/ironcapitaleu/arkad/pull/842), accessed 2026-12-04 |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-660](https://linear.app/state-machine/issue/STA-660), accessed 2026-12-03 |
