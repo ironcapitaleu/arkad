@@ -25,9 +25,10 @@ use super::table_read_error::TableReadError;
 ///
 /// A row needs one field per column. If the quoted fields give another count, the row fails with
 /// [`TableReadError::UnexpectedFieldCount`]. One exception: a `txt.tsv` row with more fields. Its
-/// last column `value` holds free text, and some rows of the SEC hold a tab in it without quotes. The reader joins the extra fields back into `value` with a tab, so the row keeps
-/// its text. It tries the quoted fields first. If `footlen` or `context` then moves, it tries the
-/// split at each tab.
+/// last column `value` holds free text, and some rows of the SEC hold a tab in it without quotes.
+/// The reader joins the extra fields back into `value` with a tab, so the row keeps its text. It
+/// tries the quoted fields first. If `footlen` or `context` then moves, it tries the split at each
+/// tab.
 ///
 /// The reader holds its own reference to the zipped bytes, so readers of two tables can run on two
 /// threads. It checks the CRC-32 and a member shorter than its unzipped size after the last row,
