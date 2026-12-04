@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 proposed on 2026-12-04, to be confirmed by the project owner |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04, in [#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04 |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
@@ -62,7 +62,7 @@ of quotes. Measured on 2026-12-04:
 | 2024q1 | Each field with a `"` or a tab is in quotes, and each `"` inside is doubled | `"Information pertaining to the revolving line of credit loan agreement (the ""A-1 Line of Credit"") …"` in `tag.tsv` |
 | 2015q1, 2020q1 | A `"` is text as the filer wrote it | `" Funds Receivable Held For The Benefit Of Members [Table Text Block]` in `tag.tsv` of 2015q1, line 464,198, with no closing `"` |
 
-A reader with `"` as the quote reads the field of 2015q1 to the next `"`, past the tabs and the end
+With `"` as the quote, `csv` reads this field of 2015q1 to the next `"`, past the tabs and the end
 of the row. In 2015q1 and 2020q1, a split on every tab reads every row of all eight tables with the
 expected field count.
 
@@ -74,7 +74,9 @@ expected field count.
    and ends with a `"` before the next tab or the end of the line. The reader takes the text
    between the quotes, with each `""` as one `"`. Any other field is text as written.
 3. **The reader checks the field count.** If the quoted fields give another count than the header,
-   the reader takes the split at each tab if that count matches.
+   the reader takes the split at each tab if that count matches. A row of `txt.tsv` with more
+   fields joins the extra fields into `value`, first with the quoted fields read, then split at
+   each tab.
 
 ### Consequences
 
