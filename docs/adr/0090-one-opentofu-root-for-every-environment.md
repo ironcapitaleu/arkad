@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02). Amendment 2: Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02). Amendment 2: Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -68,7 +68,7 @@ the commit and with the git tag, so a tag always finds the images of its own com
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
 | Date | 2026-12-04 |
 
 **Reason.** [STA-696](https://linear.app/state-machine/issue/STA-696) (accessed 2026-12-04) puts
