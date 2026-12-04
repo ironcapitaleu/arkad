@@ -57,7 +57,7 @@ Compared on 2026-12-04, against the Pages project as the Cloudflare API showed i
 | B: as A, but the daily run starts the build through the Pages API | An API token with "Pages Write", in Secret Manager | A public bucket, an API token | No |
 | C: the export commits the files to the frontend repository | A write token for `ironcapitaleu/frontend` | None | No |
 | D: the files in R2 (ADR 0106, option D) | A Cloudflare token for R2 | An R2 bucket, a domain, a copy step | Yes |
-| E: as A, but a private bucket, and the Pages build downloads through a V4 signed URL | A key of a service account, in the settings of the Pages project | A step that signs the URL | No |
+| E: as A, but a private bucket, and the Pages build downloads through a V4 signed URL | A key of a service account: in Secret Manager if the daily run signs, in the settings of the Pages project if the build signs | A step that signs the URL | No |
 | F: as A, but a private bucket, and a build-only endpoint of `/v1`, such as `GET /v1/internal/gold/latest`, serves the release | A token for the endpoint, in the settings of the Pages project | The API in each environment, the endpoint, the token | No |
 
 | Option for the writer | Checks before publishing | Bytes billed |
@@ -97,7 +97,7 @@ Why A won:
   token can change every Pages project of the account.
 - C puts about 15,300 changed files into the history of the frontend each day.
 - D adds the infrastructure that ADR 0106 rejected below 20,000 files.
-- E fails a frontend push 7 days after the last release, if the daily run signs the URL. If the
+- E: if the daily run signs the URL, a build of `dev` fails 7 days after the last release. If the
   Pages build signs it, a key of a service account sits outside Google Cloud and never expires.
 - F needs `/v1` in both environments, which does not run today. A person sets its token by hand,
   and each build sends the archive through the API. The files are public on the site after the
