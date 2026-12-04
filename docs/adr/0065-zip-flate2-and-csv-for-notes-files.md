@@ -85,8 +85,9 @@ expected field count.
   tables, measured on 2026-12-04.
 - All 80 Notes files of the raw store of development read every row of all eight tables without
   an error, measured on 2026-12-04.
-- In the same 80 files, the split at each tab never replaces quoted fields that give another
-  count. So no row of a file with quoted fields loses a field to this rule.
+- In the same 80 files, no row takes the split at each tab after its quoted fields give another
+  count. The rule keeps this split for old files with a stray `"`. In a file with quoted fields,
+  the split can read a row that is missing a field as a row with stray `"`, with no error.
 - In the same 80 files, 162 rows of `txt.tsv` join extra fields into `value`: 45 rows after the
   quoted fields are read, and 117 rows after the split at each tab. All 162 rows are in files from
   2009q2 to 2016q1.
