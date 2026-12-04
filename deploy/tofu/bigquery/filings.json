@@ -70,14 +70,21 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "symbol",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "exchange",
-        "type": "STRING",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "symbol",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "exchange",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },

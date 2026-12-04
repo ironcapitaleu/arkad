@@ -269,7 +269,14 @@ unit of one silver dataset from the dataset bucket: the replaced units and the f
 attempts too. Its folder keys, such as `source` and `unit_key`, are columns. Its schema comes from
 `deploy/tofu/bigquery/<dataset>.json`, which copies the schema snapshot of the dataset, because an
 empty bucket holds no file to detect a schema from. A test checks that each file names the
-top-level columns of the newest snapshot. It does not check the types.
+top-level columns of the newest snapshot. It does not check the types. Another test checks that
+each list column holds one field `item`.
+
+The writer names the element of each list `item`, and BigQuery keeps that name as a field. So a
+query reads a list column through `item`, as in
+`SELECT file.item.path FROM silver.unit_manifests, UNNEST(files) AS file`.
+[ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md) records why the
+writer keeps the name.
 
 Each view reads only the current units, as
 [`silver_layer.md`](../../sec/design/pipeline/silver_layer.md), "Replays" and "Series Deltas",
@@ -282,8 +289,7 @@ define them:
   `unit_manifests`.
 - A query of a table fails while the prefix of its files holds no file. So in a new environment
   each view fails until the first write of its dataset. The view `findings` fails until both
-  `findings/source=…` and `findings/unit_key=…` hold a file. No query in BigQuery has checked
-  this yet.
+  `findings/source=…` and `findings/unit_key=…` hold a file.
 - A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
   does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
 

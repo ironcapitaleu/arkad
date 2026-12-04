@@ -55,14 +55,21 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "axis",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "member",
-        "type": "STRING",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "axis",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "member",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },
@@ -98,8 +105,15 @@
   },
   {
     "name": "footnotes",
-    "type": "STRING",
-    "mode": "REPEATED"
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "item",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      }
+    ]
   },
   {
     "name": "filed",
