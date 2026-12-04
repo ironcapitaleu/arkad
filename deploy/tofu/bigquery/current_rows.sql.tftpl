@@ -6,7 +6,7 @@ UNION ALL
 SELECT ${table.columns}
 FROM `${silver}.${table.id}`
 WHERE _FILE_NAME IN (
-  SELECT CONCAT('gs://${bucket}/', file.path)
+  SELECT CONCAT('gs://${bucket}/', file.item.path)
   FROM `${silver}.unit_manifests`, UNNEST(files) AS file
   WHERE dataset = '${name}'
 )

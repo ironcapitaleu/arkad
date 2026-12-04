@@ -35,14 +35,21 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "axis",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "member",
-        "type": "STRING",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "axis",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "member",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },
@@ -82,61 +89,75 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "filing_id",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "concept_family",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "concept_name",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "taxonomy_version",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "period_end",
-        "type": "DATE",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "quarters",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "unit",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "dimensions",
+        "name": "item",
         "type": "RECORD",
-        "mode": "REPEATED",
+        "mode": "NULLABLE",
         "fields": [
           {
-            "name": "axis",
+            "name": "filing_id",
             "type": "STRING",
             "mode": "NULLABLE"
           },
           {
-            "name": "member",
+            "name": "concept_family",
             "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "concept_name",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "taxonomy_version",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "period_end",
+            "type": "DATE",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "quarters",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "unit",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "dimensions",
+            "type": "RECORD",
+            "mode": "REPEATED",
+            "fields": [
+              {
+                "name": "item",
+                "type": "RECORD",
+                "mode": "NULLABLE",
+                "fields": [
+                  {
+                    "name": "axis",
+                    "type": "STRING",
+                    "mode": "NULLABLE"
+                  },
+                  {
+                    "name": "member",
+                    "type": "STRING",
+                    "mode": "NULLABLE"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "copy_rank",
+            "type": "INTEGER",
             "mode": "NULLABLE"
           }
         ]
-      },
-      {
-        "name": "copy_rank",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
       }
     ]
   },

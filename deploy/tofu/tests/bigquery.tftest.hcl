@@ -90,6 +90,17 @@ run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
   }
 }
 
+# The writer names each list element `item`, and BigQuery reads it as a field of each element. A
+# list column without that field reads every value as NULL.
+run "should_hold_one_field_named_item_for_every_list_column" {
+  command = plan
+
+  assert {
+    condition     = alltrue(flatten([for table in google_bigquery_table.silver_all_units : [for field in jsondecode(table.external_data_configuration[0].schema) : length(field.fields) == 1 && field.fields[0].name == "item" if field.mode == "REPEATED"]]))
+    error_message = "Got '${jsonencode(flatten([for key, table in google_bigquery_table.silver_all_units : [for field in jsondecode(table.external_data_configuration[0].schema) : "${key}.${field.name}: ${jsonencode([for inner in field.fields : inner.name])}" if field.mode == "REPEATED"]]))}'."
+  }
+}
+
 # A column with the name of a folder key of its own path would clash with the column that the
 # folder adds.
 run "should_name_no_column_after_a_folder_key_for_every_external_table" {
@@ -114,7 +125,7 @@ run "should_read_only_the_files_of_the_current_units_for_the_view_filings" {
   command = plan
 
   assert {
-    condition     = google_bigquery_table.silver_current_units["filings"].view[0].query == "-- The rows of `filings` in the files of its current units.\nSELECT *\nFROM `arkad-dev-516509.silver.filings_all_units`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'filings'\n)\n"
+    condition     = google_bigquery_table.silver_current_units["filings"].view[0].query == "-- The rows of `filings` in the files of its current units.\nSELECT *\nFROM `arkad-dev-516509.silver.filings_all_units`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.item.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'filings'\n)\n"
     error_message = "Got '${google_bigquery_table.silver_current_units["filings"].view[0].query}'."
   }
 }
@@ -123,7 +134,7 @@ run "should_join_both_tables_with_a_null_source_for_series_rows_for_the_view_fin
   command = plan
 
   assert {
-    condition     = google_bigquery_table.silver_current_units["findings"].view[0].query == "-- The rows of `findings` in the files of its current units.\nSELECT * EXCEPT (source, unit_key), source, unit_key\nFROM `arkad-dev-516509.silver.findings_all_units_by_source`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'findings'\n)\nUNION ALL\nSELECT * EXCEPT (unit_key), CAST(NULL AS STRING) AS source, unit_key\nFROM `arkad-dev-516509.silver.findings_all_units_of_series`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'findings'\n)\n"
+    condition     = google_bigquery_table.silver_current_units["findings"].view[0].query == "-- The rows of `findings` in the files of its current units.\nSELECT * EXCEPT (source, unit_key), source, unit_key\nFROM `arkad-dev-516509.silver.findings_all_units_by_source`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.item.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'findings'\n)\nUNION ALL\nSELECT * EXCEPT (unit_key), CAST(NULL AS STRING) AS source, unit_key\nFROM `arkad-dev-516509.silver.findings_all_units_of_series`\nWHERE _FILE_NAME IN (\n  SELECT CONCAT('gs://arkad-dev-516509-datasets/', file.item.path)\n  FROM `arkad-dev-516509.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'findings'\n)\n"
     error_message = "Got '${google_bigquery_table.silver_current_units["findings"].view[0].query}'."
   }
 }
