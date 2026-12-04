@@ -223,16 +223,16 @@ the datasets `standardized_facts`, `as_is_facts`, `filings`, and `company_ticker
    `build_id`.
 
 Steps 1 to 3 run in `build` before any read of silver. Steps 4 to 7 run in `refresh_mirror`,
-inside the transaction. Two more steps stop two overlapping builds:
+inside the transaction. Three more steps stop two overlapping builds:
 
 - Before the transaction, `build` inserts the row of `build_lock` if the table holds none. A test
   runs the same `build`, so each test dataset gets the row too.
-- Inside the transaction, `refresh_mirror` first updates the row of `build_lock` with its
-  `build_id`. If the update changes a number of rows other than 1 (`@@row_count`), it raises an
-  error.
+- Inside the transaction, `refresh_mirror` first updates every row of `build_lock` with its
+  `build_id`. If the update changes no row (`@@row_count = 0`), it raises an error. Two first
+  builds can both insert a row, and any changed row still makes two transactions conflict.
 - Then `refresh_mirror` checks the ledger against the sets. If a unit of the insert set already
   has a ledger row, or a unit of the delete set has none, another build committed in between.
-  Then `refresh_mirror` raises an error, and the run fails and changes nothing.
+  Then `refresh_mirror` raises an error, and the run fails and changes no table but `build_lock`.
 
 The ledger check covers a build that committed before the transaction started, because a
 transaction reads a snapshot. The lock covers a build that commits while the transaction runs:
