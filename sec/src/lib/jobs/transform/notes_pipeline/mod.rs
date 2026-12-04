@@ -447,7 +447,7 @@ mod tests {
     async fn should_push_the_rows_of_the_fixture_filing_to_the_writer() {
         let archive = open(fixture_filing_members());
 
-        let expected_result = vec![613, 1, 88, 0];
+        let expected_result = vec![613, 1, 104, 0];
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -459,7 +459,7 @@ mod tests {
     async fn should_write_every_filing_when_the_filings_outnumber_the_channels() {
         let archive = filings_of(fixture_filing_members(), 10);
 
-        let expected_result = vec![6130, 10, 880, 0];
+        let expected_result = vec![6130, 10, 1040, 0];
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -518,7 +518,7 @@ mod tests {
         let expected_result = vec![
             (Some(NotesSplit::Buckets), 6130),
             (Some(NotesSplit::Buckets), 10),
-            (Some(NotesSplit::Buckets), 880),
+            (Some(NotesSplit::Buckets), 1040),
             (Some(NotesSplit::Buckets), 0),
         ];
 
@@ -695,7 +695,7 @@ mod tests {
     async fn should_write_the_unit_when_one_of_20_filings_is_rejected() {
         let archive = filings_with_rejected(20, 1);
 
-        let expected_result = vec![11_647, 19, 1672, 0];
+        let expected_result = vec![11_647, 19, 1976, 0];
 
         let (_, finished, _) = run_to_finish(archive).await;
         let result: Vec<u64> = finished

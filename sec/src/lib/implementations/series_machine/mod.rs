@@ -196,10 +196,10 @@ mod tests {
             .await
             .expect("Given the units of the fixture filing, the series task should succeed");
 
-        // The fixture filing gives 92 standardized facts and 2 findings: the `MixedStarts` of
+        // The fixture filing gives 108 standardized facts and 2 findings: the `MixedStarts` of
         // `operating-cash-flow` in each quarter, as `xbrl/tests/roll_up_real_filing.rs` checks.
         let expected_result = (
-            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 92)],
+            vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 108)],
             vec![(UnitKind::SeriesBase, "base-t0".to_owned(), 2)],
         );
 

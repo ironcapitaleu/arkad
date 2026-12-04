@@ -10,7 +10,8 @@ use std::hash::{Hash, Hasher};
 use jiff::Timestamp;
 use state_maschine::prelude::Context as SMContext;
 use uuid::Uuid;
-use xbrl::core::taxonomy::registry::Registry;
+use xbrl::core::taxonomy::registry::{Plugin, Registry};
+use xbrl::us_gaap::UsGaap;
 
 use crate::traits::state_machine::state::Context;
 
@@ -28,6 +29,23 @@ impl RegistryHandle {
     #[must_use]
     pub const fn new(registry: &'static Registry<'static>) -> Self {
         Self(registry)
+    }
+
+    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes.
+    ///
+    /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
+    /// of its axes as a segment axis. A transform task takes this registry. The function leaks the
+    /// plug-in and the registry, so call it once per task.
+    ///
+    /// # Panics
+    ///
+    /// Never panics: the `us-gaap` plug-in alone always gives a registry.
+    #[must_use]
+    pub fn us_gaap() -> Self {
+        let plugin: &'static UsGaap = Box::leak(Box::new(UsGaap::new()));
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(plugin)])
+            .expect("Given the us-gaap plug-in alone, the families of the registry are distinct");
+        Self(Box::leak(Box::new(registry)))
     }
 
     /// Returns the registry.
@@ -110,6 +128,7 @@ mod tests {
     use std::collections::hash_map::DefaultHasher;
 
     use pretty_assertions::assert_eq;
+    use xbrl::core::concept::NamespaceFamily;
     use xbrl::tests::fixtures::sample_taxonomy::{declaration, plugin};
 
     use super::*;
@@ -144,6 +163,22 @@ mod tests {
         let mut hasher = DefaultHasher::new();
         handle.hash(&mut hasher);
         hasher.finish()
+    }
+
+    #[test]
+    fn should_name_the_segment_axes_of_us_gaap_for_the_us_gaap_registry() {
+        let family = NamespaceFamily::new("us-gaap")
+            .expect("Given a hardcoded family, the creation should always succeed");
+
+        // `UsGaap` names 7 segment axes, such as `BusinessSegments`.
+        let expected_result = Some(7);
+
+        let result = RegistryHandle::us_gaap()
+            .registry()
+            .segment_axes(&family)
+            .map(|plugin| plugin.segment_axes().len());
+
+        assert_eq!(result, expected_result);
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}

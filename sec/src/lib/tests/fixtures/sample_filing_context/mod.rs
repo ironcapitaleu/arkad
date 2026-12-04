@@ -8,7 +8,6 @@ use uuid::Uuid;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::registry::Registry;
 use xbrl::tests::fixtures::data::fixture_taxonomy;
-use xbrl::us_gaap::UsGaap;
 
 use crate::shared::filing_context::{FilingContext, RegistryHandle};
 
@@ -21,26 +20,24 @@ use crate::shared::filing_context::{FilingContext, RegistryHandle};
 #[must_use]
 pub fn fixture_context() -> FilingContext {
     let plugin: &'static dyn Taxonomy = Box::leak(Box::new(fixture_taxonomy()));
-    context_of(plugin)
+    context_of_plugin(plugin)
 }
 
-/// Returns a [`FilingContext`] whose registry holds the `us-gaap` plug-in with its alias lists. The
-/// function leaks the plug-in and the registry, so the handle lives for `'static`.
-///
-/// # Panics
-///
-/// Never panics: the `us-gaap` plug-in alone always gives a registry.
+/// Returns a [`FilingContext`] on [`RegistryHandle::us_gaap`], the registry of a transform task.
 #[must_use]
 pub fn us_gaap_context() -> FilingContext {
-    let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
-    context_of(plugin)
+    context_of(RegistryHandle::us_gaap())
 }
 
-fn context_of(plugin: &'static dyn Taxonomy) -> FilingContext {
+fn context_of_plugin(plugin: &'static dyn Taxonomy) -> FilingContext {
     let registry = Registry::new(vec![plugin])
         .expect("Given one plug-in with distinct families, the creation should always succeed");
+    context_of(RegistryHandle::new(Box::leak(Box::new(registry))))
+}
+
+fn context_of(registry: RegistryHandle) -> FilingContext {
     FilingContext {
-        registry: RegistryHandle::new(Box::leak(Box::new(registry))),
+        registry,
         transform_version: 1,
         execution_id: Uuid::nil(),
         loaded_at: Timestamp::UNIX_EPOCH,
