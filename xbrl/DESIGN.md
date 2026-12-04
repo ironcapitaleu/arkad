@@ -1384,7 +1384,14 @@ segments. No standard concept holds them, so they stay as-is facts.
   most one candidate per standard concept, period, and set of dimensions. The rule IDs and the
   confidence levels are the same.
 - A fact with an axis that the plug-in of its concept does not name gives no candidate.
-- The part rule stays as it is. An other part in any dimension blocks a part.
+- In the part rule, an other part in the same dimensions as a segment fact blocks its part. So
+  does an other part in dimensions that add axes to them. An other part anywhere else lies outside the
+  segment, such as one without dimensions, on a sibling segment, or on an axis the segment lacks.
+  It blocks only if its absolute value is at least 1% of the consolidated value of the standard
+  concept. If the standard concept has no consolidated value, it always blocks. So the hedging
+  gains of Alphabet, 0.03% of its revenue, do not block the revenue of Google Cloud. The net interest
+  income of a bank still blocks the fee revenue of its segments.
+  [ADR 0029](../docs/adr/0029-segment-values-keep-their-dimensions.md), Amendment 2, records why.
 - A conflict on a segment fact blocks the candidate of its own dimensions. The candidate of the
   consolidated value stays.
 - **`core/dedup/newest-filing@1`** keys on the dimensions already. A segment series is one entity,
@@ -1896,7 +1903,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     finding then names the first of the two standard concepts, in the order of `aliases()`.
   - The part rule runs only if no concept of the alias list resolves. Of the parts that the filing
     reports, the first that no other part blocks wins, with confidence `Synonym`.
-  - An other part in the same period and unit blocks the part, in any dimension. Then the
+  - An other part in the same period and unit blocks the part. For a value without dimensions, it
+    blocks in any dimension. For a segment value, "Resolution of a Segment Value" gives the
+    rule. Then the
     standard concept gets no value from tiers 1 and 2. A value of zero does not block, because
     then the part equals the whole.
   - A total of other parts blocks the part only if the filing reports none of the other parts in
@@ -2388,8 +2397,9 @@ Rules the code fixes where the table above leaves a choice:
   name order wins.
 - If no concept of an alias list resolves, the part rule runs on its `PartAliases`. Of the parts
   that the filing reports, the first that no other part blocks wins, with `Synonym`. An other part
-  in the same period and unit blocks a part, in any dimension. A value of zero does not block. A
-  conflict does.
+  in the same period and unit blocks a part. For a value without dimensions, it blocks in any
+  dimension. For a segment value, "Resolution of a Segment Value" gives the rule. A value of zero
+  does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
   same period, unit, and set of dimensions. The candidate holds the sum of the lines, with
   `Computed`. A conflict on a line blocks it.
