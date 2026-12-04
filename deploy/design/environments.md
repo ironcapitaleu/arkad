@@ -275,6 +275,8 @@ each list column holds one field `item`.
 The writer names the element of each list `item`, and BigQuery keeps that name as a field. So a
 query reads a list column through `item`, as in
 `SELECT file.item.path FROM silver.unit_manifests, UNNEST(files) AS file`.
+[ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md) records why the
+writer keeps the name.
 
 Each view reads only the current units, as
 [`silver_layer.md`](../../sec/design/pipeline/silver_layer.md), "Replays" and "Series Deltas",
