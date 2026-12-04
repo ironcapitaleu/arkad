@@ -979,9 +979,9 @@ quarantines the row or the filing, and the file goes on.
    CRC-32 of the member. A field is quoted if it starts with `"`, doubles each `"` inside, and ends
    with a `"` before the next tab or the end of the line. The reader takes its text without the
    quotes. Any other field is text as written. If the quoted fields give another count than the
-   header, the reader splits the line at each tab
-   ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md), Amendment 1). One
-   exception: a `txt.tsv` row with more fields than the header. Its last column
+   header, the row fails
+   ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md), Amendments 1 and 2).
+   One exception: a `txt.tsv` row with more fields than the header. Its last column
    `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
    extra fields into `value` with a tab. It tries the quoted fields first, then the split at each
    tab. If `footlen` then holds no count after both, or `context` starts

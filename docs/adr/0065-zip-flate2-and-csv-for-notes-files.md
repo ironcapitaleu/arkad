@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04). Amendment 2 accepted by the project owner on 2026-12-04 ([STA-686 comment `0e21e8eb`](https://linear.app/state-machine/issue/STA-686#comment-0e21e8eb), accessed 2026-12-04) |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
@@ -94,6 +94,32 @@ expected field count.
 - A field of an old file that is wrapped in `"` with no `"` inside, such as `"CNA"`, loses its
   quotes, as with `"` as the quote of `csv`.
 - The rule needs no field to hold a newline. In 2015q1, 2020q1, and 2024q1, no field does.
+
+## Amendment 2: A Row Whose Quoted Fields Give Another Count Fails
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+Rule 3 of Amendment 1 lets the reader take the split at each tab if the quoted fields give another
+count than the header. In the 80 Notes files of the raw store of development, no row takes this
+split, measured on 2026-12-04. The split can read a row that is missing a field as a row with a
+stray `"`, with no error.
+
+### Decision
+
+1. **A row whose quoted fields give another count than the header fails** with
+   `UnexpectedFieldCount`. The reader no longer takes the split at each tab for such a row.
+2. **`txt.tsv` keeps both sources of its join.** It joins the extra fields of the quoted fields
+   into `value` first, then those of the split at each tab. 117 rows of the 80 files need the
+   split at each tab.
+
+### Consequences
+
+- The 80 Notes files read the same rows as with Amendment 1.
+- A future file with a stray `"` pair that encloses a tab fails the unit instead of reading the
+  row. The error names the table, the line, and both counts.
 
 ## Options Considered
 
