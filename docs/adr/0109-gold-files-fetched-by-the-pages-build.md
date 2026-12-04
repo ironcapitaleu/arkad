@@ -97,8 +97,9 @@ Why A won:
   token can change every Pages project of the account.
 - C puts about 15,300 changed files into the history of the frontend each day.
 - D adds the infrastructure that ADR 0106 rejected below 20,000 files.
-- E: if the daily run signs the URL, a build of `dev` fails 7 days after the last release. If the
-  Pages build signs it, a key of a service account sits outside Google Cloud and never expires.
+- E: if the daily run signs the URL, a build of `dev` or of a preview fails 7 days after the last
+  release. If the Pages build signs it, a key of a service account sits outside Google Cloud and
+  never expires.
 - F needs `/v1` in both environments, which does not run today. A person sets its token by hand,
   and each build sends the archive through the API. The files are public on the site after the
   deploy, so a private bucket keeps nothing secret.
