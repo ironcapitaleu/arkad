@@ -160,10 +160,10 @@ Why A won:
 - Each table holds the rows of the latest call of its procedure. If the `INSERT` of a step fails,
   its table stays empty until the next good run, and the later tables keep the rows of the last
   good run. A failed step stops the run before the export.
-- The body of a procedure has no transaction, so two executions of `gold-daily` that overlap
-  would truncate a table twice before either inserts. So the first step of `gold-daily` lists the
-  executions of `gold-daily` with the state `ACTIVE`. If it finds another one, the run fails and
-  changes nothing.
+- The body of a procedure has no transaction. If two executions of `gold-daily` overlap, both can
+  truncate a table before either inserts. So the first step of `gold-daily` lists the executions
+  of `gold-daily` and `daily-run` with the state `ACTIVE`. If it finds one other than its own and
+  the `daily-run` that started it, the run fails and changes nothing.
 - A restated value of `standardized_facts` or `filings` reaches every output table on the next
   daily build.
 - A month of daily builds uses about 62% of the free tier. Other queries of dev share the other

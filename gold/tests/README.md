@@ -20,8 +20,8 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
 
 1. It checks the filter on the as-is units in each file of `gold/sql/`. A file fails the run in
    one of these cases:
-   - It reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`.
-   - It holds `(source, unit_key)`.
+   - A statement reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`.
+   - It holds `(source, unit_key)` or `(unit_key, source)`.
    - It holds a `STRUCT(` with `unit_key` in its arguments.
 
    Only `unit_key IN UNNEST(...)` makes BigQuery skip the folders of the other units. The other
@@ -48,7 +48,8 @@ the script.
 
 ## Cases
 
-A case is a folder `gold/tests/cases/<table>/<case_name>/`:
+A case is a folder `gold/tests/cases/<table>/<case_name>/`, or `gold/tests/cases/runner/<case_name>/`
+for a case that tests the runner itself:
 
 | File | Content |
 | ---- | ------- |

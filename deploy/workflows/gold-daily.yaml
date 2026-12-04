@@ -4,10 +4,13 @@
 # Argument, optional, as a map:
 #   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
 #         Unset means mode `daily`: `refresh_mirror` reads the changed units only.
+#   parent_execution: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+#                     sets it. Step 0 skips that execution.
 #
 # Steps (STA-717), in this order:
-#   0. List the executions of `gold-daily` with the state `ACTIVE`. If it finds an execution other
-#      than its own, the run fails and changes nothing.
+#   0. List the executions of `gold-daily` and `daily-run` with the state `ACTIVE`. If it finds an
+#      execution other than its own and its argument `parent_execution` (the `daily-run` that
+#      started it), the run fails and changes nothing.
 #   1. Load `gs://<project>-raw/sec/company_tickers/latest.json` into `gold.mirror_company_tickers`
 #      with a load job (WRITE_TRUNCATE).
 #   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`, and
