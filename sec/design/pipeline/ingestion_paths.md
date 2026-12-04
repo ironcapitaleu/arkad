@@ -243,7 +243,10 @@ Extraction::incremental()
 - The units of `daily_filings()` are the dates. Per date, the facade runs
   `DetectFilingsSuperState` once, one `ExtractFilingSuperState` per selected filing, and one
   `ExtractSubmissionsSuperState` per distinct CIK. The chain is code in the facade, not a fork of
-  one machine.
+  one machine. With `submissions(SubmissionsMode::Skip)`, the facade runs no
+  `ExtractSubmissionsSuperState`, and `all()` passes the mode to its catch-up. The `backfill` and
+  `daily_filings` binaries set `Skip`
+  ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)).
 - `incremental()` also offers `daily_index()`, `filing()`, and `submissions()` for one unit.
   `backfill()` offers `notes()`, `company_facts()`, and `submissions()`.
 - `companyfacts` goes through the facade: `backfill().company_facts()` takes `cik(c)` for one

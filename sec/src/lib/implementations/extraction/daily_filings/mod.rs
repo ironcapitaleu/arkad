@@ -5,7 +5,8 @@
 //!
 //! [`IncrementalDailyFilings::dates`] returns a [`DailyFilingsBuilder`], whose [`run`] runs the
 //! dates in order, one date at a time. For each date, the run detects the filings, then extracts
-//! each filing, then the `submissions` file of each company. Before it sends a request for a
+//! each filing, then the `submissions` file of each company, unless [`SubmissionsMode::Skip`] is
+//! set. Before it sends a request for a
 //! filing, the run reads the store. It skips a filing whose stored XBRL instance passes the size
 //! and SHA-256 check, and a filing whose stored folder index lists no XBRL instance.
 //!
@@ -79,6 +80,16 @@ pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 8;
 /// [`as_of`](DailyFilingsBuilder::as_of), `as_of` included. A pending date does not fail the run,
 /// because a later run reads it again.
 pub const PENDING_DAYS: i64 = 3;
+
+/// Whether a run fetches the `submissions` file of each company of a date.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum SubmissionsMode {
+    /// Fetches the `submissions` file of each distinct CIK of the selected filings of a date.
+    #[default]
+    Fetch,
+    /// Sends no `submissions` request. The summary of each date holds no company.
+    Skip,
+}
 
 /// The SEC client that every machine of a run accepts.
 pub trait DailyClient:
@@ -171,6 +182,7 @@ impl IncrementalDailyFilings {
             repositories: NoRepositories,
             in_flight: DEFAULT_MACHINES_IN_FLIGHT,
             retry_delays: DEFAULT_RETRY_DELAYS.to_vec(),
+            submissions: SubmissionsMode::Fetch,
         }
     }
 }
@@ -178,8 +190,8 @@ impl IncrementalDailyFilings {
 /// Builds and runs the new-filing path over many dates.
 ///
 /// Set [`as_of`](Self::as_of), [`sec_client`](Self::sec_client), and
-/// [`repositories`](Self::repositories), in any order. [`in_flight`](Self::in_flight) and
-/// [`retry_delays`](Self::retry_delays) are optional. Then call [`run`](Self::run).
+/// [`repositories`](Self::repositories), in any order. [`in_flight`](Self::in_flight),
+/// [`retry_delays`](Self::retry_delays), and [`submissions`](Self::submissions) are optional. Then call [`run`](Self::run).
 ///
 /// `run` needs the stores:
 ///
@@ -238,6 +250,7 @@ pub struct DailyFilingsBuilder<A, C, R> {
     repositories: R,
     in_flight: usize,
     retry_delays: Vec<Duration>,
+    submissions: SubmissionsMode,
 }
 
 impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
@@ -257,6 +270,7 @@ impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -273,6 +287,7 @@ impl<A, R> DailyFilingsBuilder<A, NoSecClient, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -293,6 +308,7 @@ impl<A, C> DailyFilingsBuilder<A, C, NoRepositories> {
             repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -314,6 +330,16 @@ impl<A, C, R> DailyFilingsBuilder<A, C, R> {
     pub fn retry_delays(self, retry_delays: impl IntoIterator<Item = Duration>) -> Self {
         Self {
             retry_delays: retry_delays.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// Sets whether the run fetches the `submissions` files. The default is
+    /// [`SubmissionsMode::Fetch`].
+    #[must_use]
+    pub fn submissions(self, submissions: SubmissionsMode) -> Self {
+        Self {
+            submissions,
             ..self
         }
     }
@@ -339,7 +365,8 @@ where
     ///
     /// The dates run one after another, never at once. For each date, the run runs detection,
     /// then one filing machine per selected filing that the store cannot skip, then one
-    /// `submissions` machine per distinct CIK of the selected filings. At most
+    /// `submissions` machine per distinct CIK of the selected filings, unless
+    /// [`SubmissionsMode::Skip`] is set. At most
     /// [`in_flight`](Self::in_flight) filing machines run at once, and the same for `submissions`
     /// machines. The detection of a date, a filing machine, and a `submissions` machine that fail
     /// with a transient SEC failure run again after each retry delay. A failure does not stop the
@@ -582,12 +609,16 @@ where
 
     /// Runs one `submissions` machine per distinct CIK of `filings`, at most
     /// [`in_flight`](Self::in_flight) at once, in the order in which each CIK first appears.
+    /// Returns no outcome with [`SubmissionsMode::Skip`].
     async fn extract_companies(
         &self,
         date: Date,
         filings: &[FilingRef],
         observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
     ) -> Vec<CompanyOutcome> {
+        if self.submissions == SubmissionsMode::Skip {
+            return Vec::new();
+        }
         let mut ciks: Vec<&Cik> = Vec::new();
         for filing in filings {
             if !ciks.contains(&filing.cik()) {

@@ -17,7 +17,8 @@ mod run_loop {
     use jiff::civil::Date;
     use pretty_assertions::assert_eq;
     use sec::implementations::extraction::{
-        DailyFilingsRepositories, DailyRunSummary, Extraction, FailedDailyRun, RunEvent, Unit,
+        DailyFilingsRepositories, DailyRunSummary, Extraction, FailedDailyRun, RunEvent,
+        SubmissionsMode, Unit,
     };
     use sec::shared::raw_document::RawDocument;
     use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
@@ -258,6 +259,58 @@ mod run_loop {
         let expected_result =
             BTreeMap::from([(INDEX_URL.to_string(), 1), (SUBMISSIONS_URL.to_string(), 1)]);
 
+        let result = second_client.inner.request_counts.per_key();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_request_the_filing_but_not_submissions_when_a_new_date_runs_without_submissions()
+     {
+        let root = temporary_root();
+        let sec_client = sec_client();
+        let submissions = SubmissionsMode::Skip;
+
+        let expected_result = BTreeMap::from([
+            (INDEX_URL.to_string(), 1),
+            (FOLDER_INDEX_URL.to_string(), 1),
+            (INSTANCE_URL.to_string(), 1),
+            (LABEL_FILE_URL.to_string(), 1),
+        ]);
+
+        let _ = Extraction::incremental()
+            .daily_filings()
+            .dates([date("2026-10-26")])
+            .as_of(date("2026-10-28"))
+            .sec_client(sec_client.clone())
+            .repositories(repositories(&root))
+            .submissions(submissions)
+            .run(|_, _| {})
+            .await;
+        let result = sec_client.inner.request_counts.per_key();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_request_only_the_daily_index_when_a_stored_date_runs_again_without_submissions()
+    {
+        let root = temporary_root();
+        store_first_run(&root).await;
+        let second_client = sec_client();
+        let submissions = SubmissionsMode::Skip;
+
+        let expected_result = BTreeMap::from([(INDEX_URL.to_string(), 1)]);
+
+        let _ = Extraction::incremental()
+            .daily_filings()
+            .dates([date("2026-10-26")])
+            .as_of(date("2026-10-28"))
+            .sec_client(second_client.clone())
+            .repositories(repositories(&root))
+            .submissions(submissions)
+            .run(|_, _| {})
+            .await;
         let result = second_client.inner.request_counts.per_key();
 
         assert_eq!(result, expected_result);

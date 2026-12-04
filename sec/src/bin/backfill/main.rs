@@ -43,7 +43,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use sec::implementations::extraction::{
     BackfillRepositories, DailyFilingsRepositories, Extraction, FailedNotesProbe, NotesRunSummary,
-    RunEvent,
+    RunEvent, SubmissionsMode,
 };
 use sec::shared::http_client::implementations::sec_client::SecClient;
 use sec::shared::http_client::implementations::sec_client::error::FailedSecRequest;
@@ -112,6 +112,9 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         .sec_client(sec_client)
         .repositories(repositories)
         .in_flight(files_in_flight)
+        // Silver reads only the industry code from a `submissions` file, and a null industry code
+        // is valid. Each company would cost one request at the rate limit of the SEC.
+        .submissions(SubmissionsMode::Skip)
         .run(move |unit, event| match event {
             RunEvent::Item(item) => log_item(execution_id, unit, item),
             RunEvent::Error(error, kind) => log_error(execution_id, unit, error, kind),

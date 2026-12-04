@@ -224,7 +224,7 @@ pub use company_facts::{
 };
 pub use daily_filings::{
     DEFAULT_MACHINES_IN_FLIGHT, DailyClient, DailyFilingsBuilder, DailyFilingsRepositories,
-    DailyRunSummary, FailedDailyRun, IncrementalDailyFilings, PENDING_DAYS,
+    DailyRunSummary, FailedDailyRun, IncrementalDailyFilings, PENDING_DAYS, SubmissionsMode,
 };
 pub use notes::{
     BackfillNotes, DEFAULT_FILES_IN_FLIGHT, FailedBackfill, FailedNotesProbe, MAX_UNPUBLISHED,

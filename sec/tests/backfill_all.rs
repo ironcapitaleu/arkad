@@ -22,8 +22,12 @@ use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use sec::implementations::extraction::{
     AllRunSummary, BackfillRepositories, DailyFilingsRepositories, Extraction, FailedAllBackfill,
+    SubmissionsMode,
 };
 use sec::shared::raw_document::RawDocument;
+use sec::tests::fixtures::data::full_index::{
+    SAMPLE_FULL_INDEX_2026_Q3, SAMPLE_FULL_INDEX_2026_Q4,
+};
 use sec::tests::fixtures::data::notes_archive::SAMPLE_NOTES_ZIP;
 use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
 use serde_json::{Value, json};
@@ -417,6 +421,58 @@ async fn should_count_the_missed_cut_over_period_and_the_failed_period_when_both
     });
 
     let result = run_all(&root, sec_client, &periods).await.result();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_send_no_submissions_request_when_the_catch_up_skips_submissions() {
+    let root = temporary_root();
+    let sec_client = RoutingSecClient::new()
+        .route(
+            &format!("{NOTES_URL}2026_09_notes.zip"),
+            200,
+            "application/zip",
+            SAMPLE_NOTES_ZIP,
+        )
+        .route(
+            FULL_INDEX_URL_OF_2026_Q3,
+            200,
+            "application/octet-stream",
+            SAMPLE_FULL_INDEX_2026_Q3.as_bytes(),
+        )
+        .route(
+            FULL_INDEX_URL_OF_2026_Q4,
+            200,
+            "application/octet-stream",
+            SAMPLE_FULL_INDEX_2026_Q4.as_bytes(),
+        );
+    let counted_client = sec_client.clone();
+    let submissions = SubmissionsMode::Skip;
+
+    // The run reached the filings, and sent no `submissions` request.
+    let expected_result = (true, 0);
+
+    let _ = Extraction::backfill()
+        .all()
+        .periods(["2026_09"])
+        .until(date("2026-10-01"))
+        .sec_client(sec_client)
+        .repositories(repositories(&root))
+        .retry_delays(Vec::new())
+        .submissions(submissions)
+        .run(|_, _| {})
+        .await;
+    let requested_urls = counted_client.inner.request_counts.per_key();
+    let result = (
+        requested_urls
+            .keys()
+            .any(|url| url.starts_with("https://www.sec.gov/Archives/edgar/data/")),
+        requested_urls
+            .keys()
+            .filter(|url| url.starts_with("https://data.sec.gov/submissions/"))
+            .count(),
+    );
 
     assert_eq!(result, expected_result);
 }
