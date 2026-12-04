@@ -28,7 +28,9 @@ Terms:
 
 1. **The mirror holds the silver rows that gold reads.** Three tables hold the filtered rows of
    `standardized_facts`, `as_is_facts`, and `filings`, with the `unit_key` of each row. The
-   computation of gold reads the mirror, never the external tables.
+   computation of gold reads the mirror, never the external tables. A fourth table holds the
+   latest fetch of the tickers, once silver holds them. A new fetch replaces it as a whole and
+   affects no company.
 2. **The ledger finds the changed units.** A current unit that the ledger lacks is inserted. A
    ledger row that is no longer current is deleted. The read of the new units filters on the Hive
    columns `unit_key` and `source`.
@@ -39,8 +41,9 @@ Terms:
    daily build fails and changes nothing. A person starts the full rebuild.
 5. **The SQL lives in `gold/sql/` as BigQuery procedures.** OpenTofu creates them as routines in
    `gold`. The workflow `gold-daily` calls `gold.build` in one transaction.
-6. **The SQL tests run in BigQuery in development.** A runner loads small inputs into a dataset
-   `gold_test_<run>` that expires after one day, runs the procedures, and compares the output.
+6. **The SQL tests run in BigQuery in development.** A runner writes small inputs as Parquet in
+   the Hive layout of silver, creates external tables over them in a dataset `gold_test_<run>`
+   that expires after one day, runs the procedures, and compares the output.
 
 ## Options Considered
 

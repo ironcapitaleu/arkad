@@ -90,11 +90,16 @@ mirror row is a copy. The procedures choose the current row of a key, as the sil
 | `mirror_standardized_facts` | `standardized_facts_all_units` | No dimension, no `scope`, `period_end` on or after 2014-01-01 | `entity_id`, `concept`, `period_start`, `period_end`, `quarters`, `unit`, `value`, `rule`, `restated`, `change`, `computed_at`, `loaded_at`, `unit_key` | `entity_id`, `concept` |
 | `mirror_as_is_facts` | `as_is_facts_all_units` | `CommonStockSharesOutstanding` with any dimensions, or a segment fact: `quarters` 4, one of the four segment concepts of `../DESIGN.md`, and a dimension on the axis `BusinessSegments` or `Geographical` | `filing_id`, `entity_id`, `concept_name`, `period_start`, `period_end`, `quarters`, `unit`, `dimensions`, `value_numeric`, `copy_rank`, `filed`, `accepted`, `source`, `unit_key` | `entity_id`, `concept_name` |
 | `mirror_filings` | `filings_all_units` | `form` is a 10-K or a 10-Q, a transition report, or an amendment of one | `filing_id`, `entity_id`, `form`, `is_amendment`, `filed`, `accepted`, `period_of_report`, `fiscal_year`, `fiscal_period`, `company_name`, `industry_code`, `fiscal_year_end_month`, `tickers`, `source`, `unit_key` | `entity_id` |
-| `mirror_company_tickers` | `company_tickers_all_units` | The latest fetch | `entity_id`, `ticker`, `exchange`, `position`, `fetched_at`, `unit_key` | `entity_id` |
+| `mirror_company_tickers` | `company_tickers_all_units` | The unit of the latest fetch only | `entity_id`, `ticker`, `exchange`, `position`, `fetched_at`, `unit_key` | `entity_id` |
 
 `dimensions` keeps the shape of silver: an array of `item` records with `axis` and `member`
 ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)). The silver dataset
 `company_tickers` does not exist yet. "Sources" names it, and the mirror reads it once it exists.
+
+`mirror_company_tickers` differs from the other mirror tables. Each fetch is a new unit, and the
+older fetches stay current in `unit_manifests`. So `refresh_mirror` replaces the whole table when a
+newer fetch exists, and a fetch adds no affected company. `build_companies` writes the tickers of
+every company on each run, from this table.
 
 ### Control Tables
 
@@ -113,7 +118,7 @@ silver column it comes from: an amount is `BIGNUMERIC`, a ratio is `FLOAT64`.
 
 | Table | One row per | Columns | Key | Feeds |
 | ----- | ----------- | ------- | --- | ----- |
-| `companies` | Company | `cik`, `name`, `tickers` (`ARRAY<STRING>`, the main ticker first), `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `in_scope` | `cik` | `companies.json`, `company` |
+| `companies` | Company | `cik`, `name`, `tickers` (`ARRAY<STRING>`, the main ticker first), `currency`, `fiscal_year_end_month`, `sic`, `latest_filed` | `cik` | `companies.json`, `company` |
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `cik`, `block`, `period_end` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived` | `cik`, `block`, `period_end`, `concept` | `financials.*.lines`, `financials.*.derived` |
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` | `cik`, `block`, `period_end`, `metric` | `financials.*.metrics` |
@@ -150,7 +155,7 @@ uses only the plain variables `${gold}` and `${silver}`, the full names of the t
 
 | Procedure | Does |
 | --------- | ---- |
-| `build(mode, build_id)` | Runs the steps below in one transaction, and writes `build_runs` |
+| `build(mode, build_id)` | Reads the rows of the insert set into a temporary table, then runs the steps below in one transaction, and writes `build_runs` |
 | `refresh_mirror(mode)` | Finds the changed units, deletes and inserts their mirror rows, writes the ledger, and fills the temporary table `affected_companies` |
 | `build_statements()` | Writes `statement_periods` and `statement_lines` |
 | `build_shares()` | Writes `shares` and `split_events` |
@@ -171,14 +176,19 @@ good build wrote them.
 
 The SQL tests run in BigQuery in development, not in an emulator.
 
-- Each test case is a folder in `gold/sql/tests/`. It holds the input rows of each silver table as
+- Each test case is a folder in `gold/sql/tests/`. It holds the input rows of each silver unit as
   newline-delimited JSON, the call, and the expected rows of each output table.
 - A runner creates a dataset `gold_test_<run>` with a default table expiration of one day. It
-  renders the schemas and the procedures into it, loads the inputs as native tables with the names
-  of the silver tables, runs the call, and compares each output table with the expected rows.
+  renders the schemas and the procedures into it.
+- The runner writes the inputs as Parquet files under `gs://<project>-gold/tests/<run>/`, in the
+  Hive layout of silver. It creates the `*_all_units` external tables and the view
+  `unit_manifests` over them, as `deploy/tofu/` does for silver. So a test reads files the way the
+  daily build does.
+- The runner runs the call and compares each output table with the expected rows. It also fails if
+  `refresh_mirror` holds the text `STRUCT(`, the filter form that reads every unit.
 - CI runs the suite on each pull request that changes `gold/sql/` or the gold schemas, as the
-  service account `gold-tester`. It can create datasets with the prefix `gold_test_` and run jobs.
-  It cannot read `silver` or `gold`.
+  service account `gold-tester`. It can create datasets with the prefix `gold_test_`, write under
+  `tests/` of the bucket `<project>-gold`, and run jobs. It cannot read `silver` or `gold`.
 - A load bills nothing. Each query bills at least 10 MB. A suite of 50 statements bills about
   0.5 GB.
 
@@ -198,8 +208,9 @@ the datasets `standardized_facts`, `as_is_facts`, `filings`, and `company_ticker
 4. **Delete.** Delete the mirror rows whose `source` and `unit_key` belong to the delete set. A
    replaced unit keeps its `unit_key`, so its old version is in the delete set and its new version
    is in the insert set.
-5. **Insert.** Insert the rows of the insert set, read from the `*_all_units` external tables with
-   the filters of "Mirror Tables".
+5. **Insert.** Insert the rows of the insert set. `build` reads them from the `*_all_units`
+   external tables, with the filters of "Mirror Tables", into a temporary table before the
+   transaction starts. So the transaction holds DML on native tables only.
 6. **Affected companies.** Collect the `entity_id` of each row that step 4 deleted or step 5
    inserted.
 7. **Ledger.** Delete the rows of the delete set. Insert the rows of the insert set with the
@@ -233,8 +244,7 @@ The job runs these checks. One failed check fails the job:
 
 1. Each file passes its JSON Schema of `gold/contract/`. The binary compiles the schemas in.
 2. All arrays of each table have the same length.
-3. Each in-scope company of `companies` has a company file, and `companies.json` lists each
-   company file.
+3. Each company in scope has a company file, and `companies.json` lists each company file.
 4. Each date of `segments.fiscal_year_ends` is a date of `financials.annual.period_ends`.
 
 The job then writes the release to the public bucket `<project>-gold-files`:
@@ -260,6 +270,9 @@ reaches it at build time:
    URLs are constants of the script, because the bucket names are not secret.
 3. If the script finds no manifest or a wrong SHA-256, the build fails. Pages keeps serving the
    last good deployment.
+4. Until production has its first release, the constant of `main` is empty, and the script copies
+   the fixtures of the frontend into `public/data/`. STA-715 sets the constant once a release of
+   production exists.
 
 | | Development | Production |
 | - | ----------- | ---------- |
@@ -292,7 +305,13 @@ that the fixtures show. [STA-692](https://linear.app/state-machine/issue/STA-692
 2026-12-04) checks those values.
 
 Silver names the geographic axis `Geographical`. A member of `BusinessSegments` gets the `axis`
-value `business`, and a member of `Geographical` gets `geographic`.
+value `business`, and a member of `Geographical` gets `geographic`. One member can sit on both
+axes, so `axis` is part of the key of a segment.
+
+Contract version 1 of `company.schema.json` has no `axis` and no limit on the length of `name`.
+[STA-712](https://linear.app/state-machine/issue/STA-712) (accessed 2026-12-04) adds both to the
+schema, to `../DESIGN.md`, and to the fixtures, with `schema_version` 2. Until then, the export
+writes only the members of `BusinessSegments`.
 
 ### Tickers
 
@@ -322,7 +341,7 @@ A member without a row gets its label by this rule:
 2. Split the name into words before each capital letter that follows a lowercase letter, and
    before each digit that follows a letter.
 3. Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
-4. If the label is longer than 24 characters, keep the longest run of whole words that fits in 23
+4. If the label is longer than 24 characters, keep the leading whole words that fit in 23
    characters, and add `…`.
 
 So `AmazonWebServicesSegment` becomes `Amazon Web Services`. The column `name_source` of
@@ -333,19 +352,20 @@ So `AmazonWebServicesSegment` becomes `Amazon Web Services`. The column `name_so
 ## Coverage
 
 The files cover each company with a 10-K or 10-Q filed in the last 24 months
-([ADR 0110](../../docs/adr/0110-gold-files-cover-active-filers.md)). `companies.in_scope` marks
-them. The build computes every company of the mirror, and the export writes the files of the
-companies in scope.
+([ADR 0110](../../docs/adr/0110-gold-files-cover-active-filers.md)). The build computes every
+company of the mirror. The export applies the rule: a company is in scope if its `latest_filed` is
+on or after `as_of` less 24 months. So a company leaves the files on the day its last filing turns
+24 months old, without a build of that company.
 
-- On 2026-12-04, silver in development holds 6,253 companies with a 10-K or 10-Q filed since
-  2025-06-01, and 15,298 with any such filing.
+- On 2026-12-04, silver in development holds 6,486 companies with a 10-K or 10-Q filed since
+  2024-12-04, and 15,298 with any such filing.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files.
 - No free machine-readable source lists the members of the S&P 500. The list belongs to S&P Dow
   Jones Indices.
 
 ## Cost
 
-BigQuery bills the first 1 TiB of queries of a month at 0. The daily build must stay far below it,
+BigQuery bills nothing for the first 1 TiB of queries each month. The daily build must stay far below it,
 because development also runs other queries.
 
 | Step | Bytes billed | Source |
@@ -385,4 +405,6 @@ Broadcom.
   Git source. No run has checked it yet. If it fails, a deploy hook of the project starts the build.
 - **Coverage.** The lead decides between the active filers, every SEC filer, and the S&P 500
   (ADR 0110).
+- **Alerts.** A daily build that trips the guard fails the run `daily-run`. No alert on a failed
+  run exists yet, so a person sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.

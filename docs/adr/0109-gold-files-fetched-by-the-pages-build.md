@@ -61,7 +61,7 @@ Facts behind the tables:
   whole site, so an upload of the data alone to `arkad-frontend` serves no app. B needs a second
   project.
 - The files are public on the site. A public bucket of the same files shows nothing new.
-- The company file of Apple is 63 KB, and 15 KB compressed (ADR 0106). About 6,300 company files
+- The company file of Apple is 63 KB, and 15 KB compressed (ADR 0106). About 6,500 company files
   give an archive of an estimated 50 to 100 MB.
 - A daily deploy of both branches uses about 60 of the 500 builds a month of the free plan
   ([Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits), accessed
@@ -75,7 +75,7 @@ Why A won:
 - A changes neither the Pages project nor its settings, and keeps no secret in Cloudflare.
 - B moves the data to another origin and needs an upload tool, which no static binary of this
   workspace holds.
-- C puts about 6,300 changed files into the history of the frontend each day.
+- C puts about 6,500 changed files into the history of the frontend each day.
 - D adds the infrastructure that ADR 0106 rejected below 20,000 files.
 - E stores a key with no expiry outside GCP.
 
