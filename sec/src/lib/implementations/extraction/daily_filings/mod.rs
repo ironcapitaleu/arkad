@@ -72,8 +72,8 @@ pub use summary::{DailyRunSummary, FailedDailyRun};
 /// The number of filing machines, and of `submissions` machines, that one date runs at once
 /// without a call to [`DailyFilingsBuilder::in_flight`].
 ///
-/// A machine holds its slot during its writes to the store too, so more machines run than the
-/// rate limiter lets requests through at once. The rate limiter of the SEC client caps the
+/// A machine also holds its slot while it writes to the store, so the cap is above the number of
+/// machines that the rate limiter alone keeps busy. The rate limiter of the SEC client caps the
 /// requests for any value.
 pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 16;
 
