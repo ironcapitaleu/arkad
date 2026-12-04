@@ -1,0 +1,50 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per company with a 10-K or 10-Q",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "name",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The name of the company"
+    },
+    {
+      "name": "tickers",
+      "type": "STRING",
+      "mode": "REPEATED",
+      "description": "The ticker symbols of the company, the main ticker first"
+    },
+    {
+      "name": "currency",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The currency of the statements of the company, such as `USD`"
+    },
+    {
+      "name": "fiscal_year_end_month",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The month of the end of the fiscal year, 1 to 12"
+    },
+    {
+      "name": "sic",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The SIC code of the company"
+    },
+    {
+      "name": "latest_filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The filing date of the latest 10-K or 10-Q of the company"
+    }
+  ]
+}

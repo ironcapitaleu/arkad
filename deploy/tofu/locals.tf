@@ -31,6 +31,7 @@ locals {
   # The workflows of `../workflows/`, by name, each with its environment variables.
   workflows = {
     daily-run       = {}
+    gold-daily      = {}
     leased-job      = { ARKAD_CONTROL_BUCKET = local.data_buckets["control"] }
     silver-daily    = {}
     silver-backfill = {}

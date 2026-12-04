@@ -1,0 +1,6 @@
+{
+  "description": "Checks the column names, their order, and their types of the stub against the schema of `statement_periods`. The stub returns no rows for any input.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

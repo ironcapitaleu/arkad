@@ -1,0 +1,32 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per stock split of a company: per CIK and filing",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The filing that reports the split"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The filing date of the filing"
+    },
+    {
+      "name": "ratio",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The count of new shares per old share"
+    }
+  ]
+}

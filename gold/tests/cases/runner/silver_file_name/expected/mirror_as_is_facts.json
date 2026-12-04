@@ -1,0 +1,11 @@
+[
+  {
+    "filing_id": "0000320193-26-000001",
+    "cik": "0000320193",
+    "concept_name": "CommonStockSharesOutstanding",
+    "dimensions": [],
+    "value_numeric": 14900000000,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]
