@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-674 comment `9f01db6d`](https://linear.app/state-machine/issue/STA-674#comment-9f01db6d), accessed 2026-12-03). The owner accepted decision 2 on 2026-12-03 ([STA-674 comment `4abdbdc6`](https://linear.app/state-machine/issue/STA-674#comment-4abdbdc6), accessed 2026-12-03). Amendment 1 accepted by the owner on 2026-12-03 ([STA-686 comment `257d7a5a`](https://linear.app/state-machine/issue/STA-686#comment-257d7a5a), accessed 2026-12-03). Amendment 2 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-674](https://linear.app/state-machine/issue/STA-674), accessed 2026-12-03 |
@@ -77,6 +77,32 @@ task. At 10 parallel tasks, the step then asks for 80 GiB, twice the quota of 40
   history. The next `silver-backfill` run records the peak per task from the Cloud Run metric
   `container/memory/utilizations`. If the peak is far below 8 GiB, a smaller task allows more
   parallel tasks.
+
+## Amendment 2: Four Series Tasks of 8 GiB
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+Delta tasks of `series` ran out of memory at 4 GiB on 2026-12-04. A series task now gets 8 GiB and
+2 CPU ([ADR 0081](0081-memory-of-a-series-task.md), Amendment 1). At 8 parallel tasks, the step
+asks for 64 GiB, more than the quota of 40 GiB.
+
+### Decision
+
+1. **A series run has 4 parallel tasks.** The 4 tasks of 8 GiB take 32 GiB. That leaves 8 GiB for an
+   extract job that runs at the same time: `backfill` with 8 GiB, or `daily-filings` with 1 GiB.
+2. **Decision 2 stays.** `series-work` of one path workflow (32 GiB) and `transform-notes-work` of
+   the other (32 GiB) take 64 GiB.
+3. **Decision 3 no longer holds.** A series task gets 8 GiB and 2 CPU, as
+   [ADR 0081](0081-memory-of-a-series-task.md), Amendment 1, decides.
+
+### Consequences
+
+- A series run with more than 4 tasks takes more waves. A base run of 64 tasks takes 16.
+- The binary `series`, the workflows `silver-daily` and `silver-backfill`, and the job `series-work`
+  hold the same terms: 4 parallel tasks and 8 GiB.
 
 ## Options Considered
 

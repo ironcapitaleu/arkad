@@ -73,7 +73,7 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 | -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
 | `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 4 GiB ([ADR 0105](../docs/adr/0105-memory-of-a-transform-daily-task.md)) |
 | `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 4 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 1 hour | 2 | 8 GiB |
-| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 8 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
+| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 4 ([ADR 0098, Amendment 2](../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) | 30 minutes | 2 | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)) |
 
 Both path workflows take the argument `series_mode`. Any value other than `base` fails the
 workflow before the transform starts.
@@ -92,7 +92,7 @@ job each. The variable `images` of the module pins the image of each binary by d
 | Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
 | --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
 | `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
-| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
+| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1, or 2 if the memory is more than 4 GiB | "Job Kinds" | "Job Kinds" | "Job Kinds" |
 | `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
 | `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
 
@@ -331,7 +331,7 @@ gcloud workflows run leased-job --location="$REGION" --data='{"kind":"transform-
 Then start it for `series`:
 
 ```bash
-gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
+gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":4,"task_timeout_seconds":1800,"attempts":2,"memory":"8Gi"}}'
 ```
 
 If the run has a worker step, its result names `plan_id` and `tasks`. The lease exists from the

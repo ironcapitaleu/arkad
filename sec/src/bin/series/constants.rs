@@ -30,7 +30,7 @@ pub const TASK_ATTEMPT_ENV_VAR: &str = "CLOUD_RUN_TASK_ATTEMPT";
 
 /// The number of tasks of the worker step that run at once.
 pub const PARALLEL_TASKS: NonZeroUsize =
-    NonZeroUsize::new(8).expect("Given the literal eight, the value should never be zero");
+    NonZeroUsize::new(4).expect("Given the literal four, the value should never be zero");
 
 /// The time after which Cloud Run stops an attempt of a task.
 pub const TASK_TIMEOUT: SignedDuration = SignedDuration::from_mins(30);
