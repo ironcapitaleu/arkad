@@ -378,8 +378,8 @@ cancels the waiting one, and applies every change. Every merge still leaves `<bi
 Cloudflare Pages serves the frontend. Both environments share the Pages project `arkad-frontend`,
 and each environment adds its own canonical domain to it
 ([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
-configuration `deploy/tofu/cloudflare/` holds the records, the custom domain, the redirect rules,
-the item of the Bulk Redirect list, and the Turnstile widget of an environment. Its [`README.md`](../tofu/cloudflare/README.md) lists
+configuration `deploy/tofu/cloudflare/` holds the resources of an environment: the records,
+the custom domain, the redirect rules, the list item, and the Turnstile widget. Its [`README.md`](../tofu/cloudflare/README.md) lists
 the values.
 
 | Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
