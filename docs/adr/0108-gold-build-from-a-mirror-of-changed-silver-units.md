@@ -111,6 +111,8 @@ Why A won:
 - STA-713 measures the bytes of a daily build and of a full rebuild in development. If a daily
   build bills more than 10 GB, this decision reopens.
 - If silver writes its own change log of entities, the ledger becomes redundant.
+- Two builds whose transactions overlap rely on BigQuery to cancel one of two transactions that
+  change the same table. STA-713 confirms this with two overlapping runs in development.
 
 ## Sources
 

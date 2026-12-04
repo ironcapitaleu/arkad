@@ -156,7 +156,7 @@ uses only the plain variables `${gold}` and `${silver}`, the full names of the t
 
 | Procedure | Does |
 | --------- | ---- |
-| `build(mode, build_id)` | Computes the insert and delete sets and applies the guard. Then it reads the rows of the insert set into a temporary table, runs the steps below and writes `build_runs`, in one transaction |
+| `build(mode, build_id)` | Computes the insert and delete sets and applies the guard. Then it reads the rows of the insert set into a temporary table. Then, in one transaction, it runs the steps below and writes `build_runs` |
 | `refresh_mirror()` | Takes the sets and the temporary table of `build`. Deletes and inserts the mirror rows, writes the ledger, and fills the temporary table `affected_companies` |
 | `build_statements()` | Writes `statement_periods` and `statement_lines` |
 | `build_shares()` | Writes `shares` and `split_events` |
@@ -225,7 +225,12 @@ Steps 1 to 3 run in `build` before any read of silver. Steps 4 to 7 run in `refr
 inside the transaction. First, `refresh_mirror` checks the ledger against the sets. If a unit of
 the insert set already has a ledger row, or a unit of the delete set has none, another build
 committed in between. Then `refresh_mirror` raises an error, and the run fails and changes nothing.
-So two overlapping runs of `gold-daily` never insert a unit twice. No test case covers this check,
+The check covers a build that committed before the transaction started, because a transaction
+reads a snapshot. For a build that commits while the transaction runs, BigQuery cancels one of the
+two, because both delete rows of the same tables
+([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
+2026-12-04). So two overlapping runs of `gold-daily` never insert a unit twice. STA-713 confirms the
+rule with two overlapping runs in development. No test case covers this check,
 because a case would need a hook between `build` and `refresh_mirror`.
 
 The read of step 5 filters in two ways:
