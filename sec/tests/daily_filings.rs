@@ -265,10 +265,19 @@ mod run_loop {
     }
 
     #[tokio::test]
-    async fn should_send_no_submissions_request_when_a_new_date_runs_without_submissions() {
+    async fn should_request_the_filing_but_not_submissions_when_a_new_date_runs_without_submissions()
+     {
         let root = temporary_root();
         let sec_client = sec_client();
         let submissions = SubmissionsMode::Skip;
+
+        let expected_result = BTreeMap::from([
+            (INDEX_URL.to_string(), 1),
+            (FOLDER_INDEX_URL.to_string(), 1),
+            (INSTANCE_URL.to_string(), 1),
+            (LABEL_FILE_URL.to_string(), 1),
+        ]);
+
         let _ = Extraction::incremental()
             .daily_filings()
             .dates([date("2026-10-26")])
@@ -278,15 +287,7 @@ mod run_loop {
             .submissions(submissions)
             .run(|_, _| {})
             .await;
-
-        let expected_result = None;
-
-        let result = sec_client
-            .inner
-            .request_counts
-            .per_key()
-            .get(SUBMISSIONS_URL)
-            .copied();
+        let result = sec_client.inner.request_counts.per_key();
 
         assert_eq!(result, expected_result);
     }
@@ -298,6 +299,9 @@ mod run_loop {
         store_first_run(&root).await;
         let second_client = sec_client();
         let submissions = SubmissionsMode::Skip;
+
+        let expected_result = BTreeMap::from([(INDEX_URL.to_string(), 1)]);
+
         let _ = Extraction::incremental()
             .daily_filings()
             .dates([date("2026-10-26")])
@@ -307,9 +311,6 @@ mod run_loop {
             .submissions(submissions)
             .run(|_, _| {})
             .await;
-
-        let expected_result = BTreeMap::from([(INDEX_URL.to_string(), 1)]);
-
         let result = second_client.inner.request_counts.per_key();
 
         assert_eq!(result, expected_result);

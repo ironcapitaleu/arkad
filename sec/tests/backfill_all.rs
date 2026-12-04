@@ -450,7 +450,8 @@ async fn should_send_no_submissions_request_when_the_catch_up_skips_submissions(
     let counted_client = sec_client.clone();
     let submissions = SubmissionsMode::Skip;
 
-    let expected_result = 0;
+    // The run reached the filings, and sent no `submissions` request.
+    let expected_result = (true, 0);
 
     let _ = Extraction::backfill()
         .all()
@@ -462,13 +463,16 @@ async fn should_send_no_submissions_request_when_the_catch_up_skips_submissions(
         .submissions(submissions)
         .run(|_, _| {})
         .await;
-    let result = counted_client
-        .inner
-        .request_counts
-        .per_key()
-        .keys()
-        .filter(|url| url.starts_with("https://data.sec.gov/submissions/"))
-        .count();
+    let requested_urls = counted_client.inner.request_counts.per_key();
+    let result = (
+        requested_urls
+            .keys()
+            .any(|url| url.starts_with("https://www.sec.gov/Archives/edgar/data/")),
+        requested_urls
+            .keys()
+            .filter(|url| url.starts_with("https://data.sec.gov/submissions/"))
+            .count(),
+    );
 
     assert_eq!(result, expected_result);
 }
