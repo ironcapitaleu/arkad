@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01). Amendment 1 accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04) |
+| Status | Accepted by the owner on 2026-12-01 ([STA-559 comment `d15d2519`](https://linear.app/state-machine/issue/STA-559#comment-d15d2519), accessed 2026-12-01). Amendment 1, decisions 1 to 3, accepted by the owner on 2026-12-04 ([STA-686 comment `51365e5d`](https://linear.app/state-machine/issue/STA-686#comment-51365e5d), accessed 2026-12-04). Decision 4 accepted by the owner on 2026-12-04 ([STA-686 comment `75a1d94e`](https://linear.app/state-machine/issue/STA-686#comment-75a1d94e), accessed 2026-12-04) |
 | Date | 2026-12-01 |
 | Deciders | The owner |
 | Ticket | [STA-559](https://linear.app/state-machine/issue/STA-559), accessed 2026-12-01 |
@@ -54,9 +54,9 @@ No measurement shows why a delta task needs more memory than a base task.
 2. **The series run has 4 parallel tasks**, as ADR 0098, Amendment 2, decides.
 3. **Decision 2 stays.** A read that holds fewer candidates at once is later work in
    [STA-664](https://linear.app/state-machine/issue/STA-664) (accessed 2026-12-04).
-4. **The memory does not grow past 8 GiB.** Any larger task breaks the quota of 40 GiB at 4
-   parallel tasks. If a delta task runs out of memory at 8 GiB, the fix is the read of STA-664, or
-   1 worker per task.
+4. **The memory does not grow past 8 GiB.** A larger task at 4 parallel tasks leaves less than
+   8 GiB of the quota of 40 GiB, so `backfill` cannot run beside the series run. If a delta task
+   runs out of memory at 8 GiB, the fix is the read of STA-664, or 1 worker per task.
 
 | Option | Memory of the step | Parallel tasks | Room for an extract job under 40 GiB |
 | ------ | ------------------ | -------------- | ------------------------------------ |
