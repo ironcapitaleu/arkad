@@ -4,6 +4,8 @@
 # Argument, optional, as a map:
 #   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
 #         Unset means mode `daily`: `refresh_mirror` reads the changed units only.
+#   parent_execution: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+#                     sets it. Step 0 skips that execution.
 #
 # Steps (STA-717), in this order:
 #   0. List the executions of `gold-daily` and `daily-run` with the state `ACTIVE`. If it finds an

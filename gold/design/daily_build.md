@@ -69,8 +69,13 @@ flowchart TD
 ### Daily Order
 
 STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
-optional map. If the map holds `full: true`, `refresh_mirror` runs in the mode `full`. Only a
-person sets it. The `build_id` is the ID of the workflow execution.
+optional map with two keys:
+
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it.
+- `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+  sets it. Step 0 skips that execution.
+
+The `build_id` is the ID of the workflow execution.
 
 | Step | Call | Reads | Writes | `maximum_bytes_billed` |
 | ---- | ---- | ----- | ------ | ---------------------- |
