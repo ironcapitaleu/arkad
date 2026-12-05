@@ -216,7 +216,7 @@ impl PeriodKey {
 
 /// Returns `true` if `element` has no unit of its own, or if `unit` is its unit.
 fn has_unit_of(element: CanonicalElementKind, unit: &Unit) -> bool {
-    element.unit().is_none_or(|text| unit.to_string() == text)
+    element.unit().is_none_or(|text| unit.has_text(text))
 }
 
 fn plugins<'a>(copies: &Copies<'_>, registry: &Registry<'a>) -> Vec<&'a dyn Taxonomy> {

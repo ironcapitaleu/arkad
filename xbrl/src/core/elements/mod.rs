@@ -305,6 +305,17 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_unit_when_measured_follows_another_trait_in_the_list() {
+        let concept = ShareCountConcept::SharesOutstanding;
+
+        let expected_result = Some("shares");
+
+        let result = unit_of!(concept; Summed, Timed, Measured);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_reject_the_name_when_no_concept_has_it() {
         let name = "Expenses";
 

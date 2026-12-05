@@ -5333,12 +5333,17 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_shares_outstanding_when_the_filing_reports_no_share_count() {
+    fn should_give_no_shares_outstanding_when_the_filing_reports_only_the_shares_issued() {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in with distinct families, the registry should always start");
         let filing = source("0000320193-24-000123", date(2024, 11, 1));
-        let facts = vec![fact(&filing, "Revenues", "391035000000")];
+        let mut issued = fact(&filing, "CommonStockSharesIssued", "15116786000");
+        issued.unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+        let facts = vec![issued];
 
         let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
 

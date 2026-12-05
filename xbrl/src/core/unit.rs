@@ -163,6 +163,25 @@ impl Unit {
             _ => false,
         }
     }
+
+    /// Returns `true` if `text` is the text form of the unit, without building that text.
+    pub(crate) fn has_text(&self, text: &str) -> bool {
+        match text.split_once(Self::DIVISION) {
+            Some((numerator, denominator)) => {
+                side_has_text(&self.numerator, numerator)
+                    && side_has_text(&self.denominator, denominator)
+            }
+            None => self.denominator.is_empty() && side_has_text(&self.numerator, text),
+        }
+    }
+}
+
+fn side_has_text(measures: &[Measure], side: &str) -> bool {
+    let mut texts = side.split(Unit::MULTIPLICATION);
+    measures
+        .iter()
+        .all(|measure| texts.next() == Some(measure.as_str()))
+        && texts.next().is_none()
 }
 
 impl FromStr for Unit {
@@ -454,6 +473,62 @@ mod tests {
         let expected_result = "USD*shares/pure";
 
         let result = unit.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_have_the_text_when_the_text_is_the_text_form_of_the_unit() {
+        let unit = Unit::new(
+            vec![measure("shares"), measure("USD")],
+            vec![measure("pure")],
+        )
+        .expect("Given a hardcoded numerator with measures, the creation should always succeed");
+        let text = "USD*shares/pure";
+
+        let expected_result = true;
+
+        let result = unit.has_text(text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_have_the_text_when_the_text_divides_and_the_unit_does_not() {
+        let unit = Unit::from_str("shares")
+            .expect("Given a hardcoded unit with one measure, the parse should always succeed");
+        let text = "shares/USD";
+
+        let expected_result = false;
+
+        let result = unit.has_text(text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_have_the_text_when_the_unit_divides_and_the_text_does_not() {
+        let unit = Unit::from_str("USD/shares").expect(
+            "Given a hardcoded unit with one measure per side, the parse should always succeed",
+        );
+        let text = "USD";
+
+        let expected_result = false;
+
+        let result = unit.has_text(text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_have_the_text_when_the_text_holds_an_extra_measure() {
+        let unit = Unit::from_str("shares")
+            .expect("Given a hardcoded unit with one measure, the parse should always succeed");
+        let text = "shares*USD";
+
+        let expected_result = false;
+
+        let result = unit.has_text(text);
 
         assert_eq!(result, expected_result);
     }
