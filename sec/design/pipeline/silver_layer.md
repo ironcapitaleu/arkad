@@ -127,7 +127,7 @@ store holds today.
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
-| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv` | Parse filing |
+| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
@@ -382,14 +382,18 @@ The two paths give these labels:
 | Path | Raw document | Members | Roles |
 | ---- | ------------ | ------- | ----- |
 | Backfill | Notes `tag.tsv`, column `tlabel` | Each member that a `dim.tsv` row of the filing names | `label` only |
-| New filing | None. The parse of an instance writes no row | None | None |
+| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels` | Each member that the file labels | `label` and `terseLabel` |
 
 - The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
   `AmericasSegmentMember`. It takes the row of the filing (`custom` 1, `version` the accession
   number). If the filing defines no such tag, it takes the standard tag (`custom` 0) of the
   highest `version`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
-- A filing without a member writes no row and no error.
+- The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US`, the language that the
+  EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
+  the first one counts.
+- A filing without `lab.xml`, or without a member, writes no row and no error. A `lab.xml` that is
+  not XML rejects the filing, as an invalid instance does.
 - **Which source wins.** If a filing has rows from both paths, a read takes the rows of
   `source_kind` `instance`, by the rule of [Current Facts](#current-facts). The Notes rows count
   only for a filing that no instance unit holds.
