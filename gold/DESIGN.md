@@ -284,8 +284,10 @@ member of one of two axes, and the field `axis` names the axis:
    filing with only operating income facts, even if the second filing is later. So if a company
    recasts its segments, the new members replace the old members in each year for which the new
    filing reports revenue on the axis. The rule has two limits:
-   - If the new filing tags its segment revenue with a second axis, step 1 drops that revenue.
-     The older filing then wins, and the year shows the old members and their operating income.
+   - If a filing tags its segment revenue with a second axis, step 1 drops that revenue. If an
+     older filing has revenue on the axis for the year, the older filing wins. The year then shows
+     the old members with their revenue and operating income, and the operating income of the new
+     members drops. If no older filing has revenue, the year shows the new members with no revenue.
    - If a later filing reports the revenue of one member for an old year, such as a sold segment,
      that filing wins. The year then shows only the members of that filing.
 4. **Renamed members.** Two members of one axis are one segment if their names are equal after
