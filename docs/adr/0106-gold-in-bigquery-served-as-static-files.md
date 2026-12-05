@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 2](#amendment-2-segment-names-from-the-filed-labels) accepted by the project lead on 2026-12-05 ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 2](#amendment-2-segment-names-from-the-filed-labels) accepted by the project lead on 2026-12-05 ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). Its decision 2 accepted by the project lead on 2026-12-05 ([STA-764 comment `94fc8b2f`](https://linear.app/state-machine/issue/STA-764#comment-94fc8b2f), accessed 2026-12-05). |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
@@ -152,7 +152,7 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
 
 ## Amendment 2: Segment Names From the Filed Labels
 
-> **Accepted by the project lead on 2026-12-05** ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). It changes the answer of Amendment 1 to the Open
+> **Accepted by the project lead on 2026-12-05** ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). Decision 2 accepted by the project lead on 2026-12-05 ([STA-764 comment `94fc8b2f`](https://linear.app/state-machine/issue/STA-764#comment-94fc8b2f), accessed 2026-12-05). It changes the answer of Amendment 1 to the Open
 > Question "Tickers and names" for the labels of segment members. The rest of Amendment 1 stays.
 
 ### Why
@@ -185,12 +185,12 @@ Facts on 2026-12-05:
    the rule builds from the member name.** No file of the repository holds a label. The daily
    build copies the labels of `silver.member_labels` into a staging table of gold, as it copies
    `silver.filings`.
-2. **The label of a member is the label of the latest filing that reports the member and gives it
-   a label.** In that filing, `terseLabel` wins over `label`. A final ` [Member]`, ` [Domain]`, or
-   ` [Axis]` is dropped. A label of more than 24 characters is cut as the rule cuts a name.
+2. **The label of a segment is the label of the latest filing that reports a member of the segment
+   and gives that member a label.** Only the filing that gold picks for a fiscal year counts. In
+   that filing, `terseLabel` wins over `label`. A final ` [Member]`, ` [Domain]`, or ` [Axis]` is
+   dropped. A label of more than 24 characters is cut as the rule cuts a name.
 3. **The rule also splits after a run of two or more capitals that a capital and a lowercase
-   letter follow.** So `USAndCanadaMember` becomes `US and Canada`, and `IPhoneMember` stays
-   `IPhone`.
+   letter follow.** So `USAndCanada` becomes `US and Canada`, and `IPhone` stays `IPhone`.
 
 ### Options of the Amendment
 

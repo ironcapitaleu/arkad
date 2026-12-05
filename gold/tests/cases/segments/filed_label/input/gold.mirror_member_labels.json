@@ -47,5 +47,12 @@
     "member": "Retail",
     "role": "label",
     "label": "Retail of Another Company"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "cik": "0000000004",
+    "member": "Retail",
+    "role": "label",
+    "label": "Retail of a Filing Not Picked"
   }
 ]

@@ -145,5 +145,26 @@
     "copy_rank": 0,
     "filed": "2026-02-10",
     "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "cik": "0000000004",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Retail"
+        }
+      }
+    ],
+    "value_numeric": 31,
+    "copy_rank": 0,
+    "filed": "2026-08-10",
+    "source": "notes"
   }
 ]
