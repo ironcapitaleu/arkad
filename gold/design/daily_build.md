@@ -274,13 +274,14 @@ Three more steps of `refresh_mirror` stop two overlapping runs from inserting a 
   so two transactions still conflict.
 - Then `refresh_mirror` compares the ledger with the snapshot, on all columns. If a row is in one
   of them and not in the other, another run committed after the snapshot. Then `refresh_mirror`
-  rolls back the transaction and raises an error, and the run changes no table but `build_lock`.
+  rolls back the transaction and raises an error, and the run changes no table. A first run keeps
+  the row it inserted into `build_lock`.
 
-The snapshot comes before the read of the manifests. So a run that committed before the snapshot
-wrote its ledger rows before this run read the manifests, and this run sees the same versions or
+The snapshot comes before the read of the manifests. A run that committed before the snapshot
+wrote its ledger rows before this run read the manifests. So this run sees the same versions or
 later ones. The ledger check covers a run that committed after the snapshot and before the
-transaction started, because a transaction reads a snapshot of its own. The lock covers a run that
-commits while the transaction runs.
+transaction started, because a transaction reads the tables as they were when it started. The lock
+covers a run that commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
 2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
@@ -570,7 +571,7 @@ in full, or the columns the step needs.
 | 1. Load of the tickers | 0 | A load job bills nothing | None |
 | 2. `build_mirror_standardized_facts` | 8.1 GB | Full read of the view `silver.standardized_facts`, measured | 20 GB |
 | 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 1.1 GB. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 1.1 GB on a day with a changed unit, 0.1 GB without. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set and the insert set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB. A day without a changed unit skips the `DELETE` | 20 GB |
 | 5. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
 | 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and four columns of `mirror_standardized_facts` | 5 GB |
 | 7. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
@@ -590,13 +591,14 @@ step. Step 16 has the least room: 3 GB under a cap of 5 GB. In the mode `full`, 
 reads every current as-is unit, about 98 GB, and deletes about 1 GB, under its cap of 120 GB. If a
 step passes its cap, BigQuery cancels the step, and the run fails.
 
-A daily run bills about 23 GB. 30 daily runs bill about 680 GB, 62% of the free tier. The other
-work in development keeps about 420 GB of each month.
+A daily run bills about 23 GB on a day with a changed unit, and about 22 GB without. The estimate
+takes 9 of 30 days without a changed unit, such as weekends and holidays. Then 30 daily runs bill
+about 670 GB, 61% of the free tier. The other work in development keeps about 430 GB of each month.
 
 The first month leaves little headroom. On 2026-12-04, other work in development used about 600 GB
-of December. If the daily runs start on 2026-12-05, the 27 runs of December bill about 610 GB.
-December then reaches about 1,210 GB, about 110 GB over the free tier. That costs about US$1, plus
-the cost of each other query of December.
+of December. If the daily runs start on 2026-12-05, the 27 runs of December bill about 600 GB. 9 of
+these runs fall on a weekend or on 2026-12-25. December then reaches about 1,200 GB, about 100 GB
+over the free tier. That costs about US$1, plus the cost of each other query of December.
 
 The staging and output tables take an estimated 7 GB of the 10 GiB of free storage.
 
@@ -621,7 +623,7 @@ STA-708 creates the service accounts and their roles.
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
 - **Cost.** A daily run bills an estimated 23 GB, and December passes the free tier by about
-  110 GB. STA-713 measures the table sizes and the bytes of each step after the first run.
+  100 GB. STA-713 measures the table sizes and the bytes of each step after the first run.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.
 - **Account of `gold-daily`.** Until STA-708 gives the workflow `gold-daily` the account
