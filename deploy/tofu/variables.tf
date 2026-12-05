@@ -69,7 +69,7 @@ variable "deployer_principal_set" {
 }
 
 variable "agent_members" {
-  description = "The members that get `roles/storage.objectAdmin` on the data buckets, the roles to run and read the jobs and the workflows, the role to read the metrics, and the roles to query the BigQuery dataset `silver`, such as the agent account of development, or `[]`."
+  description = "The members that get `roles/storage.objectAdmin` on the data buckets, the roles to run and read the jobs and the workflows, the role to read the metrics, and the roles to query the BigQuery datasets `silver` and `gold`, such as the agent account of development, or `[]`."
   type        = list(string)
 
   validation {
@@ -79,12 +79,12 @@ variable "agent_members" {
 }
 
 variable "images" {
-  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, and `series`. Each value is `<repository>/<image name>@sha256:<digest>`."
+  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`. Each value is `<repository>/<image name>@sha256:<digest>`."
   type        = map(string)
 
   validation {
-    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series"])
-    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, and `series`. Got '${join(", ", keys(var.images))}'."
+    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series", "gold-export"])
+    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`. Got '${join(", ", keys(var.images))}'."
   }
 
   validation {

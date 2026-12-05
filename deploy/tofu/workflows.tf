@@ -3,7 +3,7 @@ resource "google_workflows_workflow" "data_path" {
 
   name            = each.key
   region          = var.region
-  service_account = google_service_account.workflow_runtime.email
+  service_account = lookup(local.workflow_accounts, each.key, google_service_account.workflow_runtime.email)
   source_contents = file("${path.module}/../workflows/${each.key}.yaml")
   user_env_vars   = each.value
 }

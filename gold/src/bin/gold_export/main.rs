@@ -3,7 +3,40 @@
 //! Provides the binary `gold-export`, the Cloud Run job that exports the static JSON files of the
 //! frontend.
 //!
-//! The binary is a stub. It exports no file and exits with status 0.
+//! The job reads the files table through the `BigQuery` API, checks each file, and writes one
+//! release to the bucket of the files. It reads its settings from the environment:
+//!
+//! - `ARKAD_FILES_TABLE`: the files table, as `project.dataset.table`.
+//! - `ARKAD_FILES_BUCKET`: the bucket of the releases.
+//! - `GOLD_BUILD_ID`: the ID of the build that wrote the table.
+//!
+//! On Cloud Run (`CLOUD_RUN_JOB` is set), the job takes its access token from the metadata
+//! server. Elsewhere it takes the token of the local `gcloud` login. The job exits with status 1
+//! if a setting is missing or if the export fails, and then writes no pointer.
+
+use std::env;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use gold::export::export;
+use gold::file_source::TableDataSource;
+use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
+use gold::release_store::GcsReleaseStore;
+use storage::implementations::repository::gcs::constants::{GCS_STORAGE_URL, METADATA_SERVER_URL};
+use storage::implementations::repository::gcs::{
+    AccessTokenSource, GcloudToken, MetadataToken, Url,
+};
+
+use json_log::init_logger;
+use settings::{
+    BUILD_ID_ENV_VAR, CLOUD_RUN_JOB_ENV_VAR, FILES_BUCKET_ENV_VAR, FILES_TABLE_ENV_VAR, Settings,
+};
+
+// The binary writes the log lines of the `sec` binaries, so it includes their logger instead of a
+// copy.
+#[path = "../../../../sec/src/bin/shared/json_log.rs"]
+mod json_log;
+mod settings;
 
 /// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
 /// makes the memory of a run with many threads grow, and slows the run. On another architecture,
@@ -12,7 +45,71 @@
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-// The test build of the binary flags the empty `main` as a `const fn` candidate. Rust does not
-// allow a `const` `main`.
-#[allow(clippy::missing_const_for_fn)]
-fn main() {}
+#[tokio::main]
+async fn main() -> ExitCode {
+    let _guard = init_logger();
+    let settings = match Settings::new(
+        env::var(FILES_TABLE_ENV_VAR).ok(),
+        env::var(FILES_BUCKET_ENV_VAR).ok(),
+        env::var(BUILD_ID_ENV_VAR).ok(),
+    ) {
+        Ok(settings) => settings,
+        Err(error) => {
+            tracing::error!(
+                event = "export_failed",
+                message = "The export job did not start",
+                error = %error,
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    tracing::info!(
+        event = "export_started",
+        message = "The export job started",
+        table = %settings.table,
+        bucket = %settings.bucket,
+        build_id = %settings.build_id,
+    );
+    match run(&settings, env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some()).await {
+        Ok(manifest) => {
+            tracing::info!(
+                event = "export_finished",
+                message = "The export job wrote the release and the pointer",
+                archive = %manifest.archive,
+                as_of = %manifest.as_of,
+                files = manifest.files,
+                sha256 = %manifest.sha256,
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            tracing::error!(
+                event = "export_failed",
+                message = "The export job wrote no pointer",
+                error = %error,
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Builds the source and the store of the run, and exports the release.
+async fn run(
+    settings: &Settings,
+    on_cloud_run: bool,
+) -> Result<gold::export::Manifest, Box<dyn std::error::Error>> {
+    let token_source: Arc<dyn AccessTokenSource> = if on_cloud_run {
+        let metadata_url = Url::parse(METADATA_SERVER_URL)
+            .expect("Given the hardcoded metadata server URL, the parse should always succeed");
+        Arc::new(MetadataToken::new(&metadata_url)?)
+    } else {
+        Arc::new(GcloudToken::new())
+    };
+    let api_url = Url::parse(BIGQUERY_API_URL)
+        .expect("Given the hardcoded BigQuery API URL, the parse should always succeed");
+    let storage_url = Url::parse(GCS_STORAGE_URL)
+        .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
+    let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
+    let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
+    Ok(export(&source, &store, &settings.build_id).await?)
+}
