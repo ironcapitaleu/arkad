@@ -1,0 +1,7 @@
+{
+  "description": "If gold.shares holds two rows of one period end, the step fails.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.shares holds two rows of one period end for 0000000005"
+}

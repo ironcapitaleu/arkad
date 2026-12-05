@@ -1,0 +1,7 @@
+{
+  "description": "If gold.build_runs holds no run, the step fails.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.build_runs has no run, or its latest run has no as_of"
+}

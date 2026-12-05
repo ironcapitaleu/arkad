@@ -8,8 +8,10 @@
 -- - A ratio (FLOAT64) prints with CAST AS STRING, the shortest text that reads back as the same
 --   value. NaN and infinity print as null.
 -- - A string, a date, and a small INT64 print with TO_JSON_STRING, which prints null for NULL.
--- - A missing value prints as null. A table that a file shows as columns gets one array entry per
---   period, fiscal year, or company, so every array of a table has the same length.
+-- - A missing value prints as null.
+-- A table that a file shows as columns gets one array entry per period, fiscal year, or company.
+-- So all arrays of one table have the same length. If an input table holds two rows for one entry,
+-- the step fails. The second row would shift every later entry of its array to the wrong period.
 -- The tables tickers and split_events reach the files through companies, shares, and
 -- per_share_lines, so this file does not read them.
 WITH
@@ -17,7 +19,8 @@ contract AS (
   SELECT 2 AS schema_version
 ),
 
--- `as_of` of the latest run. If the latest run has no as_of, or no run exists, the step fails.
+-- `as_of` of the latest run, by started_at. If no run exists, or the latest run has no as_of, the
+-- step fails.
 run AS (
   SELECT
     IFNULL(
@@ -27,7 +30,7 @@ run AS (
         ORDER BY started_at DESC, build_id DESC
         LIMIT 1
       ),
-      ERROR('The latest run of gold.build_runs has no as_of')
+      ERROR('gold.build_runs has no run, or its latest run has no as_of')
     ) AS as_of_json
 ),
 
@@ -48,14 +51,28 @@ periods AS (
 
 -- The per-share lines come from per_share_lines, which holds them adjusted for splits.
 line_values AS (
-  SELECT cik, block, period_end, concept, CAST(value AS STRING) AS value_json, IFNULL(derived, FALSE) AS derived
-  FROM `${gold}.statement_lines`
-  WHERE value IS NOT NULL
-    AND concept NOT IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted')
-  UNION ALL
-  SELECT cik, block, period_end, concept, CAST(value AS STRING) AS value_json, FALSE AS derived
-  FROM `${gold}.per_share_lines`
-  WHERE value IS NOT NULL
+  SELECT
+    cik,
+    block,
+    period_end,
+    concept,
+    IF(
+      COUNT(*) > 1,
+      ERROR(CONCAT('gold.statement_lines or gold.per_share_lines holds two values of ', concept, ' at ', CAST(period_end AS STRING), ' for ', cik)),
+      ANY_VALUE(value_json)
+    ) AS value_json,
+    LOGICAL_OR(derived) AS derived
+  FROM (
+    SELECT cik, block, period_end, concept, CAST(value AS STRING) AS value_json, IFNULL(derived, FALSE) AS derived
+    FROM `${gold}.statement_lines`
+    WHERE value IS NOT NULL
+      AND concept NOT IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted')
+    UNION ALL
+    SELECT cik, block, period_end, concept, CAST(value AS STRING) AS value_json, FALSE AS derived
+    FROM `${gold}.per_share_lines`
+    WHERE value IS NOT NULL
+  )
+  GROUP BY cik, block, period_end, concept
 ),
 
 -- A block shows a line if the line has a value at one of its period ends.
@@ -119,11 +136,16 @@ metric_values AS (
     block,
     period_end,
     metric,
-    COALESCE(
-      CAST(amount AS STRING),
-      IF(value IS NULL OR IS_NAN(value) OR IS_INF(value), NULL, CAST(value AS STRING))
+    IF(
+      COUNT(*) > 1,
+      ERROR(CONCAT('gold.metrics holds two values of ', metric, ' at ', CAST(period_end AS STRING), ' for ', cik)),
+      ANY_VALUE(COALESCE(
+        CAST(amount AS STRING),
+        IF(value IS NULL OR IS_NAN(value) OR IS_INF(value), NULL, CAST(value AS STRING))
+      ))
     ) AS value_json
   FROM `${gold}.metrics`
+  GROUP BY cik, block, period_end, metric
 ),
 
 metric_arrays AS (
@@ -214,6 +236,11 @@ shares AS (
     ) AS shares_json
   FROM `${gold}.shares`
   GROUP BY cik
+  HAVING IF(
+    COUNT(*) > COUNT(DISTINCT period_end),
+    ERROR(CONCAT('gold.shares holds two rows of one period end for ', cik)),
+    TRUE
+  )
 ),
 
 segment_years AS (
@@ -226,6 +253,11 @@ segment_entries AS (
   SELECT cik, axis, member, MAX(name) AS name
   FROM `${gold}.segments`
   GROUP BY cik, axis, member
+  HAVING IF(
+    COUNT(*) > COUNT(DISTINCT fiscal_year_end),
+    ERROR(CONCAT('gold.segments holds two rows of one fiscal year for ', cik, ', ', axis, ', ', member)),
+    TRUE
+  )
 ),
 
 segment_arrays AS (
@@ -326,23 +358,57 @@ company_files AS (
   LEFT JOIN filings USING (cik)
 ),
 
--- The list files hold one entry per company, by CIK.
+-- The list files hold one entry per company, by CIK. The arrays come from an aggregate over the
+-- companies, which gives one row even without companies, and the header joins that row.
 companies_file AS (
   SELECT
     'companies.json' AS path,
     CAST(NULL AS STRING) AS cik,
     'companies' AS kind,
-    ANY_VALUE(header.schema_version) AS schema_version,
+    header.schema_version,
     CONCAT(
-      '{', ANY_VALUE(header.fields_json),
-      ',"columns":{"cik":[', IFNULL(STRING_AGG(TO_JSON_STRING(companies.cik), ',' ORDER BY companies.cik), ''),
-      '],"name":[', IFNULL(STRING_AGG(TO_JSON_STRING(companies.name), ',' ORDER BY companies.cik), ''),
-      '],"tickers":[', IFNULL(STRING_AGG(TO_JSON_STRING(companies.tickers), ',' ORDER BY companies.cik), ''),
+      '{', header.fields_json,
+      ',"columns":{"cik":[', IFNULL(lists.cik, ''),
+      '],"name":[', IFNULL(lists.name, ''),
+      '],"tickers":[', IFNULL(lists.tickers, ''),
       ']}}'
     ) AS body
   FROM header
-  LEFT JOIN `${gold}.companies` AS companies
-    ON TRUE
+  CROSS JOIN (
+    SELECT
+      STRING_AGG(TO_JSON_STRING(cik), ',' ORDER BY cik) AS cik,
+      STRING_AGG(TO_JSON_STRING(name), ',' ORDER BY cik) AS name,
+      STRING_AGG(TO_JSON_STRING(tickers), ',' ORDER BY cik) AS tickers
+    FROM `${gold}.companies`
+  ) AS lists
+),
+
+-- Each company of gold.companies gets an entry. A company without a screener row gets nulls.
+screener_entries AS (
+  SELECT
+    companies.cik,
+    companies.tickers[SAFE_OFFSET(0)] AS ticker,
+    companies.name,
+    companies.currency,
+    screener.latest_quarter_end,
+    IFNULL(CAST(screener.revenue_ttm AS STRING), 'null') AS revenue_ttm,
+    IF(screener.revenue_growth_ttm IS NULL OR IS_NAN(screener.revenue_growth_ttm) OR IS_INF(screener.revenue_growth_ttm), 'null', CAST(screener.revenue_growth_ttm AS STRING)) AS revenue_growth_ttm,
+    IF(screener.gross_margin_ttm IS NULL OR IS_NAN(screener.gross_margin_ttm) OR IS_INF(screener.gross_margin_ttm), 'null', CAST(screener.gross_margin_ttm AS STRING)) AS gross_margin_ttm,
+    IF(screener.operating_margin_ttm IS NULL OR IS_NAN(screener.operating_margin_ttm) OR IS_INF(screener.operating_margin_ttm), 'null', CAST(screener.operating_margin_ttm AS STRING)) AS operating_margin_ttm,
+    IFNULL(CAST(screener.net_income_ttm AS STRING), 'null') AS net_income_ttm,
+    IF(screener.net_margin_ttm IS NULL OR IS_NAN(screener.net_margin_ttm) OR IS_INF(screener.net_margin_ttm), 'null', CAST(screener.net_margin_ttm AS STRING)) AS net_margin_ttm,
+    IF(screener.research_development_share_ttm IS NULL OR IS_NAN(screener.research_development_share_ttm) OR IS_INF(screener.research_development_share_ttm), 'null', CAST(screener.research_development_share_ttm AS STRING)) AS research_development_share_ttm,
+    IFNULL(CAST(screener.free_cash_flow_ttm AS STRING), 'null') AS free_cash_flow_ttm,
+    IF(screener.free_cash_flow_margin_ttm IS NULL OR IS_NAN(screener.free_cash_flow_margin_ttm) OR IS_INF(screener.free_cash_flow_margin_ttm), 'null', CAST(screener.free_cash_flow_margin_ttm AS STRING)) AS free_cash_flow_margin_ttm,
+    IFNULL(CAST(screener.cash_and_investments AS STRING), 'null') AS cash_and_investments,
+    IFNULL(CAST(screener.long_term_debt AS STRING), 'null') AS long_term_debt,
+    IFNULL(CAST(screener.net_debt AS STRING), 'null') AS net_debt,
+    IFNULL(CAST(screener.equity AS STRING), 'null') AS equity,
+    IFNULL(CAST(screener.shares_outstanding AS STRING), 'null') AS shares_outstanding,
+    IF(screener.shares_change_1y IS NULL OR IS_NAN(screener.shares_change_1y) OR IS_INF(screener.shares_change_1y), 'null', CAST(screener.shares_change_1y AS STRING)) AS shares_change_1y
+  FROM `${gold}.companies` AS companies
+  LEFT JOIN `${gold}.screener` AS screener
+    USING (cik)
 ),
 
 screener_file AS (
@@ -350,60 +416,40 @@ screener_file AS (
     'screener.json' AS path,
     CAST(NULL AS STRING) AS cik,
     'screener' AS kind,
-    ANY_VALUE(header.schema_version) AS schema_version,
+    header.schema_version,
     CONCAT(
-      '{', ANY_VALUE(header.fields_json),
-      ',"columns":{"cik":[', IFNULL(STRING_AGG(TO_JSON_STRING(entries.cik), ',' ORDER BY entries.cik), ''),
-      '],"ticker":[', IFNULL(STRING_AGG(TO_JSON_STRING(entries.ticker), ',' ORDER BY entries.cik), ''),
-      '],"name":[', IFNULL(STRING_AGG(TO_JSON_STRING(entries.name), ',' ORDER BY entries.cik), ''),
-      '],"currency":[', IFNULL(STRING_AGG(TO_JSON_STRING(entries.currency), ',' ORDER BY entries.cik), ''),
-      '],"latest_quarter_end":[', IFNULL(STRING_AGG(TO_JSON_STRING(entries.latest_quarter_end), ',' ORDER BY entries.cik), ''),
-      '],"revenue_ttm":[', IFNULL(STRING_AGG(entries.revenue_ttm, ',' ORDER BY entries.cik), ''),
-      '],"revenue_growth_ttm":[', IFNULL(STRING_AGG(entries.revenue_growth_ttm, ',' ORDER BY entries.cik), ''),
-      '],"gross_margin_ttm":[', IFNULL(STRING_AGG(entries.gross_margin_ttm, ',' ORDER BY entries.cik), ''),
-      '],"operating_margin_ttm":[', IFNULL(STRING_AGG(entries.operating_margin_ttm, ',' ORDER BY entries.cik), ''),
-      '],"net_income_ttm":[', IFNULL(STRING_AGG(entries.net_income_ttm, ',' ORDER BY entries.cik), ''),
-      '],"net_margin_ttm":[', IFNULL(STRING_AGG(entries.net_margin_ttm, ',' ORDER BY entries.cik), ''),
-      '],"research_development_share_ttm":[', IFNULL(STRING_AGG(entries.research_development_share_ttm, ',' ORDER BY entries.cik), ''),
-      '],"free_cash_flow_ttm":[', IFNULL(STRING_AGG(entries.free_cash_flow_ttm, ',' ORDER BY entries.cik), ''),
-      '],"free_cash_flow_margin_ttm":[', IFNULL(STRING_AGG(entries.free_cash_flow_margin_ttm, ',' ORDER BY entries.cik), ''),
-      '],"cash_and_investments":[', IFNULL(STRING_AGG(entries.cash_and_investments, ',' ORDER BY entries.cik), ''),
-      '],"long_term_debt":[', IFNULL(STRING_AGG(entries.long_term_debt, ',' ORDER BY entries.cik), ''),
-      '],"net_debt":[', IFNULL(STRING_AGG(entries.net_debt, ',' ORDER BY entries.cik), ''),
-      '],"equity":[', IFNULL(STRING_AGG(entries.equity, ',' ORDER BY entries.cik), ''),
-      '],"shares_outstanding":[', IFNULL(STRING_AGG(entries.shares_outstanding, ',' ORDER BY entries.cik), ''),
-      '],"shares_change_1y":[', IFNULL(STRING_AGG(entries.shares_change_1y, ',' ORDER BY entries.cik), ''),
-      ']}}'
+      '{', header.fields_json,
+      ',"columns":{', lists.columns_json,
+      '}}'
     ) AS body
   FROM header
-  LEFT JOIN (
-    -- Each company of gold.companies gets an entry. A company without a screener row gets nulls.
+  CROSS JOIN (
     SELECT
-      companies.cik,
-      companies.tickers[SAFE_OFFSET(0)] AS ticker,
-      companies.name,
-      companies.currency,
-      screener.latest_quarter_end,
-      IFNULL(CAST(screener.revenue_ttm AS STRING), 'null') AS revenue_ttm,
-      IF(screener.revenue_growth_ttm IS NULL OR IS_NAN(screener.revenue_growth_ttm) OR IS_INF(screener.revenue_growth_ttm), 'null', CAST(screener.revenue_growth_ttm AS STRING)) AS revenue_growth_ttm,
-      IF(screener.gross_margin_ttm IS NULL OR IS_NAN(screener.gross_margin_ttm) OR IS_INF(screener.gross_margin_ttm), 'null', CAST(screener.gross_margin_ttm AS STRING)) AS gross_margin_ttm,
-      IF(screener.operating_margin_ttm IS NULL OR IS_NAN(screener.operating_margin_ttm) OR IS_INF(screener.operating_margin_ttm), 'null', CAST(screener.operating_margin_ttm AS STRING)) AS operating_margin_ttm,
-      IFNULL(CAST(screener.net_income_ttm AS STRING), 'null') AS net_income_ttm,
-      IF(screener.net_margin_ttm IS NULL OR IS_NAN(screener.net_margin_ttm) OR IS_INF(screener.net_margin_ttm), 'null', CAST(screener.net_margin_ttm AS STRING)) AS net_margin_ttm,
-      IF(screener.research_development_share_ttm IS NULL OR IS_NAN(screener.research_development_share_ttm) OR IS_INF(screener.research_development_share_ttm), 'null', CAST(screener.research_development_share_ttm AS STRING)) AS research_development_share_ttm,
-      IFNULL(CAST(screener.free_cash_flow_ttm AS STRING), 'null') AS free_cash_flow_ttm,
-      IF(screener.free_cash_flow_margin_ttm IS NULL OR IS_NAN(screener.free_cash_flow_margin_ttm) OR IS_INF(screener.free_cash_flow_margin_ttm), 'null', CAST(screener.free_cash_flow_margin_ttm AS STRING)) AS free_cash_flow_margin_ttm,
-      IFNULL(CAST(screener.cash_and_investments AS STRING), 'null') AS cash_and_investments,
-      IFNULL(CAST(screener.long_term_debt AS STRING), 'null') AS long_term_debt,
-      IFNULL(CAST(screener.net_debt AS STRING), 'null') AS net_debt,
-      IFNULL(CAST(screener.equity AS STRING), 'null') AS equity,
-      IFNULL(CAST(screener.shares_outstanding AS STRING), 'null') AS shares_outstanding,
-      IF(screener.shares_change_1y IS NULL OR IS_NAN(screener.shares_change_1y) OR IS_INF(screener.shares_change_1y), 'null', CAST(screener.shares_change_1y AS STRING)) AS shares_change_1y
-    FROM `${gold}.companies` AS companies
-    LEFT JOIN `${gold}.screener` AS screener
-      USING (cik)
-  ) AS entries
-    ON TRUE
+      CONCAT(
+        '"cik":[', IFNULL(STRING_AGG(TO_JSON_STRING(cik), ',' ORDER BY cik), ''),
+        '],"ticker":[', IFNULL(STRING_AGG(TO_JSON_STRING(ticker), ',' ORDER BY cik), ''),
+        '],"name":[', IFNULL(STRING_AGG(TO_JSON_STRING(name), ',' ORDER BY cik), ''),
+        '],"currency":[', IFNULL(STRING_AGG(TO_JSON_STRING(currency), ',' ORDER BY cik), ''),
+        '],"latest_quarter_end":[', IFNULL(STRING_AGG(TO_JSON_STRING(latest_quarter_end), ',' ORDER BY cik), ''),
+        '],"revenue_ttm":[', IFNULL(STRING_AGG(revenue_ttm, ',' ORDER BY cik), ''),
+        '],"revenue_growth_ttm":[', IFNULL(STRING_AGG(revenue_growth_ttm, ',' ORDER BY cik), ''),
+        '],"gross_margin_ttm":[', IFNULL(STRING_AGG(gross_margin_ttm, ',' ORDER BY cik), ''),
+        '],"operating_margin_ttm":[', IFNULL(STRING_AGG(operating_margin_ttm, ',' ORDER BY cik), ''),
+        '],"net_income_ttm":[', IFNULL(STRING_AGG(net_income_ttm, ',' ORDER BY cik), ''),
+        '],"net_margin_ttm":[', IFNULL(STRING_AGG(net_margin_ttm, ',' ORDER BY cik), ''),
+        '],"research_development_share_ttm":[', IFNULL(STRING_AGG(research_development_share_ttm, ',' ORDER BY cik), ''),
+        '],"free_cash_flow_ttm":[', IFNULL(STRING_AGG(free_cash_flow_ttm, ',' ORDER BY cik), ''),
+        '],"free_cash_flow_margin_ttm":[', IFNULL(STRING_AGG(free_cash_flow_margin_ttm, ',' ORDER BY cik), ''),
+        '],"cash_and_investments":[', IFNULL(STRING_AGG(cash_and_investments, ',' ORDER BY cik), ''),
+        '],"long_term_debt":[', IFNULL(STRING_AGG(long_term_debt, ',' ORDER BY cik), ''),
+        '],"net_debt":[', IFNULL(STRING_AGG(net_debt, ',' ORDER BY cik), ''),
+        '],"equity":[', IFNULL(STRING_AGG(equity, ',' ORDER BY cik), ''),
+        '],"shares_outstanding":[', IFNULL(STRING_AGG(shares_outstanding, ',' ORDER BY cik), ''),
+        '],"shares_change_1y":[', IFNULL(STRING_AGG(shares_change_1y, ',' ORDER BY cik), ''),
+        ']'
+      ) AS columns_json
+    FROM screener_entries
+  ) AS lists
 )
 
 SELECT path, cik, kind, schema_version, body FROM companies_file
