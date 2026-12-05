@@ -1,0 +1,125 @@
+[
+  {
+    "entity_id": "0001018724",
+    "concept": "Revenue",
+    "period_start": "2014-01-01",
+    "period_end": "2014-03-31",
+    "quarters": 1,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 600,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 10,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "CashAndEquivalents",
+    "period_start": null,
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 20,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": "cash_restricted",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2013-01-01",
+    "period_end": "2013-12-31",
+    "quarters": 4,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 30,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  }
+]

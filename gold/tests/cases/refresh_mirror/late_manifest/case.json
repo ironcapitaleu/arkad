@@ -1,0 +1,9 @@
+{
+  "description": "The manifest row of the Notes unit 2026_11 appears after the last run, with a written_at before that run. The ledger lacks the unit, so the script reads it. The unit 2026-12-04 has a file but no manifest row yet, so the script does not read it.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  }
+}
