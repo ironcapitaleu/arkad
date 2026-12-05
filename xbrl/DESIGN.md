@@ -894,8 +894,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
 | ----- | -------- | ---- | ---------- |
 | Bank with a total | `Revenues`, then `RevenuesNetOfInterestExpense` | `us-gaap/alias/revenue@1` | `Exact`, or `Synonym` for `RevenuesNetOfInterestExpense` |
 | Bank with no total | `InterestIncomeExpenseNet` + `NoninterestIncome` | `us-gaap/total/revenue@1`, the line total | `Computed` |
-| Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@1` | `Synonym` |
-| Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@1` | `Synonym` |
+| Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
+| Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 
 - The `Revenue` of a bank is its net revenue: net interest income plus noninterest income, before
   the provision for credit losses.
@@ -1392,6 +1392,16 @@ segments. No standard concept holds them, so they stay as-is facts.
   gains of Alphabet, 0.03% of its revenue, do not block the revenue of Google Cloud. The net interest
   income of a bank still blocks the fee revenue of its segments.
   [ADR 0029](../docs/adr/0029-segment-values-keep-their-dimensions.md), Amendment 2, records why.
+- A part of `parts_checked_for_segments` gives a segment value only if the filing shows that the
+  part is the whole. The filing must report the part without dimensions in the same span, and that
+  value must lie within 0.5% (`WHOLE_PART_ALLOWANCE_BASIS_POINTS`) of the consolidated value. If
+  the standard concept has no consolidated value, the part gives no segment value. The check reads
+  the facts of one filing only. The checked parts of `Revenue` are the five parts below
+  `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
+  `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The rule is `us-gaap/part/revenue@2`. So the
+  goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
+  segment value. [ADR 0114](../docs/adr/0114-segment-revenue-from-a-part-needs-the-whole.md)
+  records why.
 - A conflict on a segment fact blocks the candidate of its own dimensions. The candidate of the
   consolidated value stays.
 - **`core/dedup/newest-filing@1`** keys on the dimensions already. A segment series is one entity,
@@ -1879,7 +1889,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   part of the total. Such a concept gives the standard concept a different meaning per filer, and
   the `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@1`.
+- A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.

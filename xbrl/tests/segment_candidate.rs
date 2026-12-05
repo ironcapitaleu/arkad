@@ -139,7 +139,7 @@ fn should_give_a_part_candidate_of_the_segment_when_the_filing_reports_the_part_
 
     let expected_result = vec![(
         IncomeStatementConcept::Revenue.element(),
-        rule("us-gaap/part/revenue@1"),
+        rule("us-gaap/part/revenue@2"),
         dimensions(&cloud),
         synonym(24_000_000_000),
     )];
@@ -292,6 +292,33 @@ fn should_block_only_the_segment_candidate_when_the_segment_fact_has_a_conflict(
             CandidateValue::Blocked,
         ),
     ];
+
+    let result = resolve(&facts, &registry);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_give_no_segment_candidate_from_the_goods_part_when_the_rest_of_the_segment_revenue_is_contract_revenue()
+ {
+    let us_gaap = UsGaap::new();
+    let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+        .expect("Given one plug-in with distinct families, the registry should always start");
+    let united_states = [("Geographical", "US")];
+    let facts = vec![
+        fact_with("Revenues", "60000000", &[]),
+        fact_with("SalesRevenueGoodsNet", "45000000", &[]),
+        fact_with("ContractsRevenue", "15000000", &[]),
+        fact_with("SalesRevenueGoodsNet", "6316000", &united_states),
+        fact_with("ContractsRevenue", "7758000", &united_states),
+    ];
+
+    let expected_result = vec![(
+        IncomeStatementConcept::Revenue.element(),
+        rule("us-gaap/alias/revenue@1"),
+        Dimensions::default(),
+        exact(60_000_000),
+    )];
 
     let result = resolve(&facts, &registry);
 
