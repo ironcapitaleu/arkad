@@ -30,16 +30,30 @@ At start, the binary fetches the public keys for login tokens from the Supabase 
 
 At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits, so a deployment sets the value from a secret.
 
-With the local Supabase stack running (see "Local Supabase Stack"), start the binary with `cargo run -p api`. The `[env]` table of `.cargo/config.toml` sets `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` for a local run, with made-up plan limits. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`.
+To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
+
+```bash
+cp .env.example .env
+cargo run -p api
+```
+
+A debug build loads `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
 
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
-- `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`. Until the key store is live, they answer `501` with the code `not_implemented`.
+- `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`. Until the key store and the plan store are live, they answer `501` with the code `not_implemented`.
 - `GET /v1/openapi.json` serves the OpenAPI 3.1 spec of `/v1`. `utoipa` generates it from the handlers.
 - If `INTERNAL_DOCS_ENABLED=true`, the binary serves Swagger UI at `/internal/docs`. The page is off by default.
 - Every response carries an `X-Request-Id` header.
 - A path that no route matches answers `404` with an RFC 9457 problem body, sent as `application/problem+json`, with the code `not_found`.
-- A handler that takes an `AuthenticatedAccount` runs only for a request with a valid login token in `Authorization: Bearer <token>`. Without the header, the request gets `401` with the code `missing_credentials`. With a token that fails its check, it gets `401` with the code `invalid_credentials`. Both answers carry a `WWW-Authenticate` header with the `Bearer` scheme. The `invalid_credentials` answer adds `error="invalid_token"`.
+- The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
+  - Without the header, the request gets `401` with the code `missing_credentials`.
+  - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. A malformed key and a key of another environment fail before any store read.
+  - A revoked API key gets `401` with the code `revoked_api_key`.
+  - An API key of a plan without API access gets `403` with the code `plan_required`.
+  - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
+  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials` and `revoked_api_key` add `error="invalid_token"`.
+  - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
 
 The repository holds the spec in `api/openapi.json`, and a test fails if the generated spec differs from it. If you change a route, write the file again and commit it: `UPDATE_OPENAPI=1 cargo test -p api --test openapi`.
 
@@ -623,7 +637,8 @@ off until their OAuth apps exist. The Supabase CLI runs the whole stack in Docke
 viewer that catches every mail. It needs no Supabase account.
 
 Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
-and Docker, and start the Docker daemon. Then create the environment file and the signing key once:
+and Docker, and start the Docker daemon. Then create `supabase/.env` and the signing key once. The
+Supabase CLI reads its variables from `supabase/.env`:
 
 ```bash
 cp supabase/.env.example supabase/.env
@@ -641,6 +656,9 @@ Start the stack. The first start downloads the images:
 ```bash
 supabase start
 ```
+
+On a new database, `supabase start` applies every migration of `supabase/migrations/`. On a
+running stack, `supabase migration up` applies the new ones.
 
 `supabase start` prints the URLs and the publishable key. Request a sign-in code with the
 publishable key:

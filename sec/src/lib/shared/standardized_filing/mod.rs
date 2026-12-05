@@ -109,6 +109,7 @@ mod tests {
                 company: CompanyAttributes::default(),
             },
             findings: Vec::new(),
+            member_labels: Vec::new(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),

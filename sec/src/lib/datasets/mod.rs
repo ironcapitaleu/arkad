@@ -14,7 +14,7 @@
 //! - [`traits`]: The [`ArrowRow`] contract of a row type, the [`PartOrder`] of its rows in a
 //!   part, and the [`SeriesRow`] of a series dataset.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
-//!   [`FilingRow`], [`FindingRow`], [`SegmentAxisRow`], [`StandardizedFactRow`],
+//!   [`FilingRow`], [`FindingRow`], [`MemberLabelRow`], [`SegmentAxisRow`], [`StandardizedFactRow`],
 //!   [`TaxonomyElementRow`], and [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
@@ -23,10 +23,10 @@
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
 //! - [`task_manifest_writer`]: [`write_task_manifest()`] and the [`TaskLocation`] of a list file.
-//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the four datasets of a transform
+//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the five datasets of a transform
 //!   unit, and its [`SourceRows`].
-//! - [`taxonomy_elements_writer`]: [`write_taxonomy_elements()`], which writes the
-//!   `taxonomy_elements` unit of one release, and [`taxonomy_element_rows()`].
+//! - [`taxonomy_elements_writer`]: [`write_release_units()`], which writes the
+//!   `taxonomy_elements` unit and the `segment_axes` unit of one release, and their rows.
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
 //! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`],
 //!   [`read_rows()`] with its [`RowFilter`], and [`read_entities()`].
@@ -65,8 +65,9 @@ pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
 pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FindingChange, FindingKind, FindingPeriod,
-    FindingRow, FindingStep, Provenance, ReconciliationMember, RunColumns, SegmentAxisRow,
-    SicSource, SourceKind, StandardizedFactRow, TaxonomyElementRow, UnitManifestRow,
+    FindingRow, FindingStep, MemberLabelRow, Provenance, ReconciliationMember, RunColumns,
+    SegmentAxisRow, SicSource, SourceKind, StandardizedFactRow, TaxonomyElementRow,
+    UnitManifestRow,
 };
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};
@@ -75,7 +76,8 @@ pub use series_compare::compare_series;
 pub use series_compare_error::SeriesCompareError;
 pub use task_manifest_writer::{TaskLocation, write_task_manifest};
 pub use taxonomy_elements_writer::{
-    TaxonomyElementsWrite, release_unit_key, taxonomy_element_rows, write_taxonomy_elements,
+    ReleaseUnitWrite, ReleaseWrite, release_unit_key, segment_axis_rows, taxonomy_element_rows,
+    write_release_units,
 };
 pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWriter};

@@ -1,7 +1,8 @@
 //! # Check Tolerance
 //!
 //! Provides the tolerance and the confidence that every check of a series shares:
-//! [`exceeds_tolerance`] and [`weakest`].
+//! [`exceeds_tolerance`] and [`weakest`]. [`exceeds_basis_points`] compares one amount with one
+//! base.
 
 use bigdecimal::BigDecimal;
 
@@ -22,6 +23,15 @@ pub(super) fn exceeds_tolerance(
         .map(|fact| fact.value.abs())
         .max()
         .unwrap_or_default();
+    exceeds_basis_points(amount, &base, basis_points)
+}
+
+/// Returns `true` if the absolute value of `amount` lies outside `basis_points` of `base`.
+pub(super) fn exceeds_basis_points(
+    amount: &BigDecimal,
+    base: &BigDecimal,
+    basis_points: u32,
+) -> bool {
     amount.abs() * BigDecimal::from(BASIS_POINTS_DIVISOR) > base * BigDecimal::from(basis_points)
 }
 

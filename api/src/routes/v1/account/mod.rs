@@ -2,7 +2,8 @@
 //!
 //! Provides the routes under `/v1/account`, which manage the account of the caller.
 //!
-//! Each route accepts a login token only. An API key gets `403 login_required`.
+//! Each route accepts a login token only. An API key gets `403 login_required` before the access
+//! check reads any store.
 //!
 //! ## Modules
 //!

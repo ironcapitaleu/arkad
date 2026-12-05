@@ -1,0 +1,67 @@
+[
+  {
+    "name": "filing_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_scheme",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "entity_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "member",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "role",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "label",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_kind",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "source_sha256",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ingestion_mode",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

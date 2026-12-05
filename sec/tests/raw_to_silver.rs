@@ -706,7 +706,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
         "dimensions: 0",
         "value: 2442000000",
         "confidence: Synonym",
-        "rule: us-gaap/part/revenue@1",
+        "rule: us-gaap/part/revenue@2",
         "release_id: us-gaap/2026",
         concat!(
             "inputs: sec:0001628280-26-068246 ",

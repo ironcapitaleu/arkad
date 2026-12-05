@@ -1,10 +1,10 @@
 //! # Build Filing Rows State
 //!
 //! Provides the [`BuildFilingRows`] state, which turns a [`StandardizedFiling`] into the
-//! [`FilingRows`] of the four datasets of a transform unit.
+//! [`FilingRows`] of the five datasets of a transform unit.
 //!
 //! The state adds the run columns of the context to each row, and the ingestion provenance of the
-//! raw document to each row of `as_is_facts` and `filings`. It computes the entity bucket of each
+//! raw document to each row of `as_is_facts`, `filings`, and `member_labels`. It computes the entity bucket of each
 //! candidate, and turns the parser findings and the `Conflict` findings into rows with
 //! `step = filing`. It then builds the record batch of each dataset once, so a value that does not
 //! fit its column fails the filing here and not the write of the unit.
@@ -27,8 +27,8 @@ use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
 
 use crate::datasets::{
-    ArrowRow, ArrowRowError, AsIsFactRow, CandidateRow, FilingRow, FindingRow, Provenance,
-    RunColumns, SicSource,
+    ArrowRow, ArrowRowError, AsIsFactRow, CandidateRow, FilingRow, FindingRow, MemberLabelRow,
+    Provenance, RunColumns, SicSource,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::failed_row_build::FailedRowBuild;
@@ -43,7 +43,7 @@ pub mod constants;
 pub use constants::STATE_NAME;
 
 /// Turns the as-is output, the candidates, and the findings of one source of one filing into the
-/// [`FilingRows`] of the four datasets.
+/// [`FilingRows`] of the five datasets.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BuildFilingRows {
     input: StandardizedFiling,
@@ -96,6 +96,16 @@ impl BuildFilingRows {
                     provenance: provenance.clone(),
                 })
                 .collect(),
+            member_labels: parsed
+                .member_labels
+                .iter()
+                .map(|label| MemberLabelRow {
+                    filing: parsed.filing.id.clone(),
+                    entity: entity.clone(),
+                    label: label.clone(),
+                    provenance: provenance.clone(),
+                })
+                .collect(),
             filing: FilingRow {
                 filing: parsed.filing.clone(),
                 sic_source: parsed.industry_source.as_ref().map(|industry| SicSource {
@@ -136,6 +146,7 @@ fn check_arrow_form(rows: &FilingRows) -> Result<(), ArrowRowError> {
     FilingRow::to_batch(std::slice::from_ref(&rows.filing))?;
     CandidateRow::to_batch(&rows.candidates)?;
     FindingRow::to_batch(&rows.findings)?;
+    MemberLabelRow::to_batch(&rows.member_labels)?;
     Ok(())
 }
 
@@ -256,6 +267,7 @@ mod tests {
     use xbrl::core::fact::FactValue;
     use xbrl::core::filing::EntityId;
     use xbrl::core::finding::Finding;
+    use xbrl::core::member_label::{LabelRole, MemberLabel};
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
     use super::*;
@@ -344,6 +356,40 @@ mod tests {
         };
 
         let result = output_of(input).await.filing.provenance;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_a_label_row_of_the_filing_and_the_notes_file_when_the_parser_gave_a_label()
+    {
+        let mut input = fixture_standardized_filing().await;
+        let label = MemberLabel {
+            member: "AmericasSegment".to_owned(),
+            role: LabelRole::Label,
+            text: "Americas".to_owned(),
+        };
+        input.parsed.member_labels.push(label.clone());
+
+        let expected_result = vec![MemberLabelRow {
+            filing: input.parsed.filing.id.clone(),
+            entity: EntityId::new("http://www.sec.gov/CIK", "0002082247")
+                .expect("Given a hardcoded scheme and CIK, the creation should always succeed"),
+            label,
+            provenance: Provenance {
+                source_kind: SourceKind::Notes,
+                source_key: "sec/notes/2025q3_notes.zip".to_owned(),
+                source_sha256: Sha256Digest::of(b"notes"),
+                ingestion_mode: IngestionMode::Backfill,
+                run: RunColumns {
+                    transform_version: 1,
+                    execution_id: Uuid::nil(),
+                    loaded_at: Timestamp::UNIX_EPOCH,
+                },
+            },
+        }];
+
+        let result = output_of(input).await.member_labels;
 
         assert_eq!(result, expected_result);
     }

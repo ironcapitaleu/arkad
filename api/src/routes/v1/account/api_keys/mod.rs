@@ -3,7 +3,7 @@
 //! Provides the routes under `/v1/account/api-keys`, and the [`ApiKeys`] store they use.
 //!
 //! The routes answer `501 not_implemented` while the [`AppState`](crate::AppState) holds no
-//! [`ApiKeys`].
+//! [`ApiKeys`], or no plan store for the access check.
 
 use std::sync::Arc;
 
@@ -63,6 +63,17 @@ impl ApiKeys {
             repository,
             environment,
         }
+    }
+
+    /// Returns the store of the keys.
+    pub(crate) fn repository(&self) -> Arc<dyn ApiKeyRepository> {
+        Arc::clone(&self.repository)
+    }
+
+    /// Returns the environment of the server: new keys get it, and the access check accepts only
+    /// keys of it.
+    pub(crate) const fn environment(&self) -> KeyEnvironment {
+        self.environment
     }
 }
 
@@ -184,7 +195,7 @@ pub struct ApiKeyList {
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The account holds 10 active keys", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to create the key", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn create_api_key(
@@ -280,7 +291,7 @@ const fn invalid_body(rejection: &JsonRejection) -> ApiError {
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to list the keys", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn list_api_keys(
@@ -331,7 +342,7 @@ pub async fn list_api_keys(
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The account has no key with the ID", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to revoke the key", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn revoke_api_key(

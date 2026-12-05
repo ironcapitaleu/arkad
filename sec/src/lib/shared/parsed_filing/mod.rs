@@ -10,6 +10,7 @@ use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::fact::AsIsFact;
 use xbrl::core::filing::Filing;
 use xbrl::core::finding::Finding;
+use xbrl::core::member_label::MemberLabel;
 
 use crate::error::State as StateError;
 use crate::shared::filing_input::StoredIndustry;
@@ -26,6 +27,8 @@ pub struct ParsedFiling {
     pub filing: Filing,
     /// The parser findings: `UnmappedRow` and `UndeclaredFamily`.
     pub findings: Vec<Finding>,
+    /// The labels of the members of the filing. Empty if the raw document holds none.
+    pub member_labels: Vec<MemberLabel>,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,
     /// The stored `submissions` file that gave the industry of an instance filing, or `None`.
@@ -121,6 +124,7 @@ mod tests {
                 company: CompanyAttributes::default(),
             },
             findings,
+            member_labels: Vec::new(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),

@@ -1,112 +1,108 @@
 //! # Authenticated Account
 //!
-//! Provides the [`AuthenticatedAccount`] extractor, which gives a handler the account of the
-//! login token in the `Authorization: Bearer` header.
+//! Provides the [`AuthenticatedAccount`] extractor, which gives a handler the account, the
+//! credential kind, the plan, and the depth of a request.
 //!
-//! A handler that takes an [`AuthenticatedAccount`] runs only for a request with a valid token.
-//! Every other request gets a `401` or `403` problem body, so no handler checks the token itself.
+//! The [`check_access`](super::check_access) middleware builds the value. A handler that takes an
+//! [`AuthenticatedAccount`] runs only for a request that passed the middleware, so no handler
+//! checks the credential itself.
 
-use std::sync::Arc;
+use std::future::{Future, ready};
 
-use axum::extract::{FromRef, FromRequestParts};
-use axum::http::HeaderMap;
-use axum::http::header::AUTHORIZATION;
+use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use serde_json::json;
 
 use crate::error::ApiError;
 use crate::logging::ApiEvent;
 use crate::shared::account_id::AccountId;
-use crate::traits::token_verifier::{TokenError, TokenVerifier};
+use crate::shared::account_plan::AccountPlan;
+use crate::shared::channel::Channel;
+use crate::shared::depth::Depth;
 
-/// The scheme of the `Authorization` header that carries a login token.
-const BEARER_SCHEME: &str = "Bearer";
-
-/// The start of every API key. A bearer credential with it is an API key, not a login token.
-const API_KEY_PREFIX: &str = "ak_";
-
-/// The account of a request whose `Authorization: Bearer` header holds a valid login token.
+/// The account of a request that passed the access check, with what its plan allows.
 ///
-/// The extractor reads the token and checks it with the [`TokenVerifier`] of the router state. The
-/// state must give an `Arc<dyn TokenVerifier>` through [`FromRef`].
-///
-/// | Request | Rejection |
-/// | ------- | --------- |
-/// | No `Authorization` header with the `Bearer` scheme and a token | [`ApiError::MissingCredentials`] |
-/// | The credential is an API key, which starts with `ak_` | [`ApiError::LoginRequired`] |
-/// | The verifier rejects the token | [`ApiError::InvalidCredentials`] |
-/// | The verifier cannot fetch its signing keys | [`ApiError::InternalError`] |
+/// The extractor reads the value that [`check_access`](super::check_access) puts into the
+/// extensions of the request. On a route without that middleware, the extractor rejects the
+/// request with [`ApiError::InternalError`], so a route that misses the middleware fails closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthenticatedAccount {
     account_id: AccountId,
+    channel: Channel,
+    plan: AccountPlan,
+    depth: Depth,
 }
 
 impl AuthenticatedAccount {
-    /// Returns the account of the login token, from its `sub` claim.
+    /// Creates the account of a request that arrived on `channel`, with the `plan` of the account
+    /// and the `depth` that the plan gives the channel.
+    #[must_use]
+    pub(crate) const fn new(
+        account_id: AccountId,
+        channel: Channel,
+        plan: AccountPlan,
+        depth: Depth,
+    ) -> Self {
+        Self {
+            account_id,
+            channel,
+            plan,
+            depth,
+        }
+    }
+
+    /// Returns the account: the account of the API key, or the `sub` claim of the login token.
     #[must_use]
     pub const fn account_id(&self) -> AccountId {
         self.account_id
     }
+
+    /// Returns the kind of credential the request arrived with.
+    #[must_use]
+    pub const fn channel(&self) -> Channel {
+        self.channel
+    }
+
+    /// Returns the plan of the account.
+    #[must_use]
+    pub const fn plan(&self) -> AccountPlan {
+        self.plan
+    }
+
+    /// Returns the data that the plan gives the channel of the request.
+    #[must_use]
+    pub const fn depth(&self) -> Depth {
+        self.depth
+    }
 }
 
-impl<S> FromRequestParts<S> for AuthenticatedAccount
-where
-    S: Send + Sync,
-    Arc<dyn TokenVerifier>: FromRef<S>,
-{
+impl<S: Send + Sync> FromRequestParts<S> for AuthenticatedAccount {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
-        let token = bearer_token(&parts.headers).ok_or(ApiError::MissingCredentials)?;
-        if token.starts_with(API_KEY_PREFIX) {
-            return Err(ApiError::LoginRequired);
-        }
-        let verifier = Arc::<dyn TokenVerifier>::from_ref(state);
-        let account_id = verifier
-            .verify(token)
-            .await
-            .inspect_err(|error| log_failed_key_fetch(error, parts.uri.path()))?
-            .account_id;
-        Ok(Self { account_id })
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        ready(parts.extensions.get::<Self>().copied().ok_or_else(|| {
+            tracing::error!(
+                event = %ApiEvent::RequestFailed,
+                message = %"[MissingAuthenticatedAccount] The route runs without the access check",
+                context = %json!({ "path": parts.uri.path() }),
+            );
+            ApiError::InternalError
+        }))
     }
-}
-
-/// Logs a [`TokenError::FailedKeyFetch`] as an `error` event, because the client gets a `500`.
-///
-/// Every other [`TokenError`] is a fault of the client, so it logs nothing.
-fn log_failed_key_fetch(error: &TokenError, path: &str) {
-    if matches!(error, TokenError::FailedKeyFetch { .. }) {
-        tracing::error!(
-            event = %ApiEvent::RequestFailed,
-            message = %format!(
-                "[FailedTokenCheck] Failed to check the login token, Caused by: {error}"
-            ),
-            context = %json!({ "path": path }),
-        );
-    }
-}
-
-/// Returns the token of the `Authorization: Bearer <token>` header, if the request has one.
-///
-/// The scheme matches in any case, as RFC 9110 requires. A header value that is not visible ASCII
-/// holds no token.
-fn bearer_token(headers: &HeaderMap) -> Option<&str> {
-    let value = headers.get(AUTHORIZATION)?.to_str().ok()?;
-    let (scheme, token) = value.split_once(' ')?;
-    let token = token.trim();
-    (scheme.eq_ignore_ascii_case(BEARER_SCHEME) && !token.is_empty()).then_some(token)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU16;
+
     use axum::http::Request;
-    use jiff::Timestamp;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     use super::*;
-    use crate::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
-    use crate::traits::token_verifier::VerifiedToken;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
 
@@ -115,133 +111,45 @@ mod tests {
         implements_auto_traits::<AuthenticatedAccount>();
     }
 
-    fn account_id() -> AccountId {
-        AccountId::from_uuid(Uuid::from_u128(1))
+    fn account() -> AuthenticatedAccount {
+        let fiscal_years = NonZeroU16::new(3)
+            .expect("Given the hardcoded nonzero number 3, building it should always succeed");
+        AuthenticatedAccount::new(
+            AccountId::from_uuid(Uuid::from_u128(1)),
+            Channel::ApiKey,
+            AccountPlan::Free,
+            Depth::Recent { fiscal_years },
+        )
     }
 
-    fn verifier() -> Arc<dyn TokenVerifier> {
-        let verified = VerifiedToken {
-            account_id: account_id(),
-            session_id: "session-1".to_owned(),
-            expires_at: Timestamp::MAX,
-        };
-        Arc::new(FakeTokenVerifier::default().accepting("good-token", verified))
-    }
-
-    /// Returns the parts of a `GET /` request with the given `Authorization` header.
-    fn parts(authorization: Option<&str>) -> Parts {
-        let mut request = Request::get("/");
-        if let Some(value) = authorization {
-            request = request.header(AUTHORIZATION, value);
-        }
-        request
+    /// Returns the parts of a `GET /` request.
+    fn parts() -> Parts {
+        Request::get("/")
             .body(())
-            .expect("Given a hardcoded method, path, and header, building the request should always succeed")
+            .expect("Given a hardcoded method and path, building the request should always succeed")
             .into_parts()
             .0
     }
 
     #[tokio::test]
-    async fn should_return_the_account_of_the_token_when_the_verifier_accepts_the_token() {
-        let mut parts = parts(Some("Bearer good-token"));
-        let state = verifier();
+    async fn should_return_the_account_of_the_extensions_when_the_access_check_ran() {
+        let mut parts = parts();
+        parts.extensions.insert(account());
 
-        let expected_result = Ok(AuthenticatedAccount {
-            account_id: account_id(),
-        });
+        let expected_result = Ok(account());
 
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
+        let result = AuthenticatedAccount::from_request_parts(&mut parts, &()).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
-    async fn should_return_the_account_of_the_token_when_the_scheme_is_lowercase() {
-        let mut parts = parts(Some("bearer good-token"));
-        let state = verifier();
-
-        let expected_result = Ok(AuthenticatedAccount {
-            account_id: account_id(),
-        });
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_login_required_when_the_credential_is_an_api_key() {
-        let mut parts = parts(Some(
-            "Bearer ak_test_003aUlTJC7tjlCTQj2uNU3MFagCXG9LRKRcwGkBIDlf_0gEjkX",
-        ));
-        let state = verifier();
-
-        let expected_result = Err(ApiError::LoginRequired);
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_missing_credentials_when_the_request_has_no_authorization_header() {
-        let mut parts = parts(None);
-        let state = verifier();
-
-        let expected_result = Err(ApiError::MissingCredentials);
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_missing_credentials_when_the_scheme_is_basic() {
-        let mut parts = parts(Some("Basic dXNlcjpwYXNz"));
-        let state = verifier();
-
-        let expected_result = Err(ApiError::MissingCredentials);
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_missing_credentials_when_the_bearer_header_has_no_token() {
-        let mut parts = parts(Some("Bearer "));
-        let state = verifier();
-
-        let expected_result = Err(ApiError::MissingCredentials);
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_invalid_credentials_when_the_verifier_rejects_the_token() {
-        let mut parts = parts(Some("Bearer forged-token"));
-        let state = verifier();
-
-        let expected_result = Err(ApiError::InvalidCredentials);
-
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_reject_with_internal_error_when_the_verifier_cannot_fetch_its_keys() {
-        let mut parts = parts(Some("Bearer good-token"));
-        let state: Arc<dyn TokenVerifier> =
-            Arc::new(FakeTokenVerifier::failing(TokenError::FailedKeyFetch {
-                reason: "the JWKS endpoint answered 503".to_owned(),
-            }));
+    async fn should_reject_with_internal_error_when_the_access_check_did_not_run() {
+        let mut parts = parts();
 
         let expected_result = Err(ApiError::InternalError);
 
-        let result = AuthenticatedAccount::from_request_parts(&mut parts, &state).await;
+        let result = AuthenticatedAccount::from_request_parts(&mut parts, &()).await;
 
         assert_eq!(result, expected_result);
     }

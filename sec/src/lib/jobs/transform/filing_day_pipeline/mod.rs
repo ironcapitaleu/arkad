@@ -333,7 +333,7 @@ mod tests {
         let root = temp_root();
         store_day(root.path(), 10, INSTANCE_DOCUMENT.as_bytes()).await;
 
-        let expected_result = vec![6130, 10, 1060, 0];
+        let expected_result = vec![6130, 10, 1060, 0, 0];
 
         let (_, units) = run(root.path()).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();

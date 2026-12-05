@@ -60,7 +60,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store yet",
+            "description": "The server has no key store or no plan store yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -150,7 +150,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store yet",
+            "description": "The server has no key store or no plan store yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -237,7 +237,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store yet",
+            "description": "The server has no key store or no plan store yet",
             "content": {
               "application/problem+json": {
                 "schema": {

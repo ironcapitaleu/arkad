@@ -1,7 +1,7 @@
 //! # Notes Parser
 //!
 //! Maps the rows of one filing of the SEC Financial Statement and Notes data set into
-//! [`AsIsFact`] values and one [`Filing`].
+//! [`AsIsFact`] values, one [`Filing`], and the [`MemberLabel`] values of its members.
 //!
 //! The transform opens the Notes ZIP, splits its tables by `adsh`, and hands this parser the rows of
 //! one filing as [`NotesFiling`]. The parser reads no file. Its rules make a Notes row equal to the
@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use self::row::{DimRow, NumRow, SubRow, TagRow, TxtRow};
+use self::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 use crate::adapter::edgar::as_is::{
     Candidate, NumberedCopies, number_copies, undeclared_families, unsplit_namespace,
 };
@@ -25,6 +25,7 @@ use crate::core::fact::{
 use crate::core::filing::Filing;
 use crate::core::finding::Finding;
 use crate::core::invalid_value::InvalidValue;
+use crate::core::member_label::{LabelRole, MemberLabel};
 use crate::core::period::Period;
 use crate::core::taxonomy::registry::Registry;
 use crate::core::unit::Unit;
@@ -46,6 +47,8 @@ pub struct NotesFiling {
     pub dim: Vec<DimRow>,
     /// The `tag` rows that the `num` rows name through `tag` and `version`.
     pub tag: Vec<TagRow>,
+    /// The `tag` rows of the members that the `dim` rows name, at most one per member.
+    pub members: Vec<MemberTagRow>,
 }
 
 /// The as-is facts, the filing, and the findings of one Notes filing.
@@ -58,6 +61,9 @@ pub struct NotesFacts {
     pub filing: Filing,
     /// One finding per row the parser dropped, then one per undeclared family.
     pub findings: Vec<Finding>,
+    /// The label of each member of [`NotesFiling::members`], in the role [`LabelRole::Label`], in
+    /// the order of the rows.
+    pub member_labels: Vec<MemberLabel>,
     /// The `num` and `txt` rows the parser read.
     pub rows_in: u64,
     /// The rows that repeat a fact of an earlier row, and that give no fact and no finding.
@@ -131,9 +137,19 @@ pub fn parse(rows: &NotesFiling, registry: &Registry<'_>) -> Result<NotesFacts, 
         facts,
         filing,
         findings,
+        member_labels: member_labels(&rows.members),
         rows_in,
         duplicate_rows,
     })
+}
+
+/// Returns the label of each member row, in the role [`LabelRole::Label`]. A row whose tag is not a
+/// member or whose `tlabel` is empty gives no label.
+fn member_labels(members: &[MemberTagRow]) -> Vec<MemberLabel> {
+    members
+        .iter()
+        .filter_map(|row| MemberLabel::of_element(&row.tag, LabelRole::Label, &row.tlabel))
+        .collect()
 }
 
 struct Parser<'a> {
@@ -333,6 +349,7 @@ mod tests {
                 version: "us-gaap/2026".to_owned(),
                 datatype: "perShare".to_owned(),
             }],
+            members: vec![],
         }
     }
 
@@ -485,6 +502,55 @@ mod tests {
             .iter()
             .filter_map(|fact| fact.unit.as_ref().map(ToString::to_string))
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_one_label_per_member_row_when_the_filing_has_member_rows() {
+        let members = vec![
+            MemberTagRow {
+                tag: "AmericasSegmentMember".to_owned(),
+                version: ADSH.to_owned(),
+                custom: "1".to_owned(),
+                tlabel: "Americas".to_owned(),
+            },
+            MemberTagRow {
+                tag: "OperatingSegmentsMember".to_owned(),
+                version: "us-gaap/2026".to_owned(),
+                custom: "0".to_owned(),
+                tlabel: "Operating Segments".to_owned(),
+            },
+            MemberTagRow {
+                tag: "EuropeSegmentMember".to_owned(),
+                version: ADSH.to_owned(),
+                custom: "1".to_owned(),
+                tlabel: String::new(),
+            },
+        ];
+        let rows = NotesFiling {
+            members,
+            ..notes_filing(vec![])
+        };
+        let plugin = us_gaap();
+        let registry = registry(&plugin);
+
+        let expected_result = vec![
+            MemberLabel {
+                member: "AmericasSegment".to_owned(),
+                role: LabelRole::Label,
+                text: "Americas".to_owned(),
+            },
+            MemberLabel {
+                member: "OperatingSegments".to_owned(),
+                role: LabelRole::Label,
+                text: "Operating Segments".to_owned(),
+            },
+        ];
+
+        let result = parse(&rows, &registry)
+            .expect("Given a valid sub row, the parse should always succeed")
+            .member_labels;
 
         assert_eq!(result, expected_result);
     }

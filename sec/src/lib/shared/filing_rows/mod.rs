@@ -1,6 +1,6 @@
 //! # Filing Rows
 //!
-//! Provides [`FilingRows`], the rows of one filing for the four datasets of a transform unit.
+//! Provides [`FilingRows`], the rows of one filing for the five datasets of a transform unit.
 
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
@@ -8,13 +8,13 @@ use std::hash::{Hash, Hasher};
 use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::filing::FilingId;
 
-use crate::datasets::{AsIsFactRow, CandidateRow, FilingRow, FindingRow};
+use crate::datasets::{AsIsFactRow, CandidateRow, FilingRow, FindingRow, MemberLabelRow};
 use crate::error::State as StateError;
 use crate::shared::source_counts::SourceCounts;
 use crate::traits::state_machine::state::StateData;
 
-/// The rows of one filing for `as_is_facts`, `filings`, `candidates`, and `findings`, and the
-/// counts of its source rows.
+/// The rows of one filing for `as_is_facts`, `filings`, `candidates`, `findings`, and
+/// `member_labels`, and the counts of its source rows.
 #[derive(Debug, Clone)]
 pub struct FilingRows {
     /// The filing of the rows.
@@ -27,6 +27,8 @@ pub struct FilingRows {
     pub candidates: Vec<CandidateRow>,
     /// The `UnmappedRow`, `UndeclaredFamily`, and `Conflict` findings, with `step = filing`.
     pub findings: Vec<FindingRow>,
+    /// One row per label of a member.
+    pub member_labels: Vec<MemberLabelRow>,
     /// The source rows of the filing and the rows the parse dropped.
     pub counts: SourceCounts,
 }

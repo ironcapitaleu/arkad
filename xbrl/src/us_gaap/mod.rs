@@ -491,6 +491,7 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
             .map(|(part, others)| (concept(US_GAAP_FAMILY, part), concepts(others)))
             .collect(),
         other_part_totals: concepts(definition.other_part_totals()),
+        parts_checked_for_segments: concepts(definition.parts_checked_for_segments()),
     }
 }
 
@@ -1475,7 +1476,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
             Some(Confidence::Synonym),
         )];
 
@@ -1495,7 +1496,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
             Some(Confidence::Synonym),
         )];
 
@@ -1730,7 +1731,7 @@ mod tests {
                 concept("us-gaap", "RevenuesNetOfInterestExpense"),
             ],
             parts: Some(PartAliases {
-                rule: rule("us-gaap/part/revenue@1"),
+                rule: rule("us-gaap/part/revenue@2"),
                 parts: vec![
                     concept(
                         "us-gaap",
@@ -2078,6 +2079,13 @@ mod tests {
                     ),
                 ],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![
+                    concept("us-gaap", "SalesRevenueGoodsNet"),
+                    concept("us-gaap", "SalesRevenueServicesNet"),
+                    concept("us-gaap", "UtilityRevenue"),
+                    concept("us-gaap", "ElectricUtilityRevenue"),
+                    concept("us-gaap", "OilAndGasRevenue"),
+                ],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -2164,6 +2172,7 @@ mod tests {
                 parts: vec![concept("us-gaap", "NetIncomeLoss")],
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![
                     concept("us-gaap", "ProfitLoss"),
                     concept(
@@ -2248,6 +2257,7 @@ mod tests {
                 parts: vec![concept("us-gaap", "StockholdersEquity")],
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -2417,6 +2427,7 @@ mod tests {
             parts: vec![concept("us-gaap", "Depreciation")],
             own_other_parts: vec![],
             other_part_totals: vec![],
+            parts_checked_for_segments: vec![],
             other_parts: vec![
                 concept("us-gaap", "AdjustmentForAmortization"),
                 concept(
@@ -2477,6 +2488,7 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "PaymentForAcquisitionCryptoAsset"),
                         concept("us-gaap", "PaymentsForDelayedTaxExemptExchange"),
@@ -2495,6 +2507,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "PaymentsOfCapitalDistribution"),
                         concept("us-gaap", "PaymentsOfDividendsMinorityInterest"),
@@ -2512,6 +2525,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "PaymentsForRepurchaseOfCommonStock")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -2538,6 +2552,7 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![concept(
                         "us-gaap",
                         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
@@ -2581,6 +2596,7 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -2613,6 +2629,7 @@ mod tests {
                     ],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -2656,6 +2673,7 @@ mod tests {
                 )],
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![
                     concept("us-gaap", "OtherComprehensiveIncomeLossNetOfTax"),
                     concept(
@@ -2809,6 +2827,7 @@ mod tests {
                 parts: vec![concept("us-gaap", "ComprehensiveIncomeNetOfTax")],
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -3351,6 +3370,7 @@ mod tests {
             parts: vec![concept("us-gaap", "InterestExpenseNonoperating")],
             own_other_parts: vec![],
             other_part_totals: vec![],
+            parts_checked_for_segments: vec![],
             other_parts: vec![
                 concept("us-gaap", "InterestExpenseOperating"),
                 concept(
@@ -3389,6 +3409,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out the parts of each income statement concept, so it passes 100 lines.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_parts_of_income_statement_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
@@ -3401,6 +3423,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "CostOfGoodsAndServicesSold")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "AmortizationOfMortgageServicingRightsMSRs"),
                         concept("us-gaap", "AmortizationOfValueOfBusinessAcquiredVOBA"),
@@ -3429,6 +3452,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "GeneralAndAdministrativeExpense")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "MarketingExpense"),
                         concept("us-gaap", "OtherSellingGeneralAndAdministrativeExpense"),
@@ -3447,6 +3471,7 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3469,6 +3494,7 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "IncomeLossFromEquityMethodInvestments"),
                         concept(
@@ -3650,6 +3676,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "Cash")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "DueFromBanks"),
                         concept("us-gaap", "InterestBearingDepositsInBanks"),
@@ -3674,6 +3701,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "MarketableSecuritiesCurrent")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "EquitySecuritiesFvNi"),
                         concept("us-gaap", "OtherShortTermInvestments"),
@@ -3699,6 +3727,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "FiniteLivedIntangibleAssetsNet")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3745,6 +3774,7 @@ mod tests {
                     ],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3767,6 +3797,7 @@ mod tests {
                     ],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
                         concept("us-gaap", "ShortTermBorrowings"),
@@ -3780,6 +3811,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "AdditionalPaidInCapitalCommonStock")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![concept("us-gaap", "AdditionalPaidInCapitalPreferredStock")],
                 },
             ),
@@ -3790,6 +3822,7 @@ mod tests {
                     parts: vec![concept("us-gaap", "TreasuryStockCommonValue")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
                     other_parts: vec![concept("us-gaap", "TreasuryStockPreferredValue")],
                 },
             ),
@@ -4133,6 +4166,7 @@ mod tests {
                         "us-gaap",
                         "NetCashProvidedByUsedInDiscontinuedOperations",
                     )],
+                    parts_checked_for_segments: vec![],
                 },
             ),
             (
@@ -4152,6 +4186,7 @@ mod tests {
                         "us-gaap",
                         "NetCashProvidedByUsedInDiscontinuedOperations",
                     )],
+                    parts_checked_for_segments: vec![],
                 },
             ),
             (
@@ -4171,6 +4206,7 @@ mod tests {
                         "us-gaap",
                         "NetCashProvidedByUsedInDiscontinuedOperations",
                     )],
+                    parts_checked_for_segments: vec![],
                 },
             ),
         ];
@@ -4556,7 +4592,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
             Some(Confidence::Synonym),
         )];
 
@@ -4576,7 +4612,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
             Some(Confidence::Synonym),
         )];
 
@@ -4596,7 +4632,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
             Some(Confidence::Synonym),
         )];
 

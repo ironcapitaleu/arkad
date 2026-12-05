@@ -3,7 +3,7 @@
 //! Provides [`Columns`], the position of each column a row type of `xbrl` needs in the header of its
 //! table, and one function per table that builds the row type from a [`TableRow`].
 
-use xbrl::adapter::edgar::notes::row::{DimRow, NumRow, SubRow, TagRow, TxtRow};
+use xbrl::adapter::edgar::notes::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 
 use super::notes_reader_error::NotesReaderError;
 use crate::shared::notes_archive::{NotesTable, TableRow};
@@ -30,6 +30,9 @@ pub(super) const DIM_COLUMNS: [&str; 3] = ["dimhash", "segments", "segt"];
 
 /// The columns of `tag.tsv` that [`tag_row`] reads, in the order of its fields.
 pub(super) const TAG_COLUMNS: [&str; 3] = ["tag", "version", "datatype"];
+
+/// The columns of `tag.tsv` that [`member_tag_row`] reads, in the order of its fields.
+pub(super) const MEMBER_TAG_COLUMNS: [&str; 4] = ["tag", "version", "custom", "tlabel"];
 
 /// The position in the header of each of `N` columns, in the order of the names they came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,6 +195,17 @@ pub(super) fn tag_row(columns: &Columns<3>, row: &TableRow) -> TagRow {
     }
 }
 
+/// Builds the [`MemberTagRow`] of one row of `tag.tsv`.
+pub(super) fn member_tag_row(columns: &Columns<4>, row: &TableRow) -> MemberTagRow {
+    let [tag, version, custom, tlabel] = columns.fields(row);
+    MemberTagRow {
+        tag,
+        version,
+        custom,
+        tlabel,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bytes::Bytes;
@@ -296,6 +310,35 @@ mod tests {
         };
 
         let result = tag_row(&columns, &row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_member_tag_row_from_the_columns_of_the_header_when_the_header_holds_more_columns()
+     {
+        let (header, row) = only_row(
+            NotesTable::Tag,
+            TAG_HEADER,
+            &[
+                ("tag", "AmericasSegmentMember"),
+                ("version", "0000320193-24-000006"),
+                ("custom", "1"),
+                ("abstract", "1"),
+                ("tlabel", "Americas"),
+            ],
+        );
+        let columns = Columns::new(NotesTable::Tag, &header, MEMBER_TAG_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = MemberTagRow {
+            tag: "AmericasSegmentMember".to_owned(),
+            version: "0000320193-24-000006".to_owned(),
+            custom: "1".to_owned(),
+            tlabel: "Americas".to_owned(),
+        };
+
+        let result = member_tag_row(&columns, &row);
 
         assert_eq!(result, expected_result);
     }

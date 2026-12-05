@@ -13,7 +13,7 @@
 > is a proposal.
 
 This document sets the filing step of the transform. A transform task turns one raw document into
-whole filings. Each filing becomes the rows of four silver datasets. The task runner, the silver
+whole filings. Each filing becomes the rows of five silver datasets. The task runner, the silver
 writer, the job plan, and the series step are set in
 [`silver_writer_and_jobs.md`](silver_writer_and_jobs.md). This document fills in the reader threads
 of that runner, and does not change its shape. The silver contract is
@@ -272,6 +272,7 @@ pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     pub filing: Filing,
     pub findings: Vec<Finding>,         // UnmappedRow and UndeclaredFamily
+    pub member_labels: Vec<MemberLabel>,
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -284,13 +285,14 @@ pub struct StandardizedFiling {
     pub conflicts: Vec<Finding>,        // Finding::Conflict only
 }
 
-/// The rows of one filing for the four datasets of a transform unit.
+/// The rows of one filing for the five datasets of a transform unit.
 pub struct FilingRows {
     pub filing_id: FilingId,
     pub as_is_facts: Vec<AsIsFactRow>,
     pub filing: FilingRow,
     pub candidates: Vec<CandidateRow>,
     pub findings: Vec<FindingRow>,      // step = filing
+    pub member_labels: Vec<MemberLabelRow>,
     pub counts: SourceCounts,
 }
 ```
