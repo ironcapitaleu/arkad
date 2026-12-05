@@ -45,7 +45,7 @@ const INSTANCE_FACTS_TABLE: &str = "instance_facts";
 /// The table of `source_rows` of `filings` for a filing day: one row per instance.
 const INSTANCES_TABLE: &str = "instances";
 
-/// The three raw stores that the filing day reader reads. The reader thread takes ownership of
+/// The four raw stores that the filing day reader reads. The reader thread takes ownership of
 /// the stores, so clone them to run both passes.
 #[derive(Debug, Clone)]
 pub struct FilingDayStores<D, I, L, S> {

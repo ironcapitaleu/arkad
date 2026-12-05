@@ -45,8 +45,7 @@ pub use error::FilingDayUnitError;
 #[derive(Debug, Clone)]
 pub struct FilingDayUnitWork<'s, D, I, L, S, W> {
     /// The raw stores of the daily indexes, the instances, the label files, and the `submissions`
-    /// files. Each pass
-    /// gives its reader thread a copy.
+    /// files. Each pass gives its reader thread a copy.
     pub stores: FilingDayStores<D, I, L, S>,
     /// The store of the datasets.
     pub datasets: &'s W,

@@ -7,8 +7,9 @@
 //! the counts of the parser into [`SourceCounts`]. It sets the industry of the company from the stored
 //! `submissions` file, since the instance has no industry code. It reads the member labels of the
 //! stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
-//! no label. It fails if the bytes of the instance are not UTF-8, if the instance or the label file
-//! is not XML, if the label file is not UTF-8, or if a cover fact is missing or breaks a rule.
+//! no label. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
+//! and gets a [`Finding::InvalidLabelFile`]. The state fails if the bytes of the instance are not
+//! UTF-8, if the instance is not XML, or if a cover fact is missing or breaks a rule.
 //!
 //! ## Modules
 //!
@@ -30,6 +31,7 @@ use xbrl::adapter::edgar::company_facts::SEC_FILING_SOURCE;
 use xbrl::adapter::edgar::instance::{self, InstanceFiling};
 use xbrl::adapter::edgar::labels;
 use xbrl::core::filing::FilingId;
+use xbrl::core::finding::Finding;
 use xbrl::core::member_label::MemberLabel;
 use xbrl::error::parsing::ParseErrorKind;
 
@@ -49,8 +51,8 @@ pub use constants::STATE_NAME;
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
 /// A successful output holds the facts, the filing, and the findings of the parser, the member
-/// labels of the label file, the industry of the stored `submissions` file, and the fact elements of the instance with the elements the
-/// parser dropped.
+/// labels of the label file, the industry of the stored `submissions` file, and the fact elements
+/// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
     input: InstanceFilingInput,
@@ -84,8 +86,7 @@ impl State for ParseInstanceFiling {
     /// # Errors
     ///
     /// Returns [`StateError::InvalidInstanceText`] if the bytes of the instance are not UTF-8, and
-    /// [`StateError::FailedInstanceParse`] if the instance parser rejects the text or the label
-    /// file is not UTF-8 or not XML.
+    /// [`StateError::FailedInstanceParse`] if the instance parser rejects the text.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let reference = &self.input.filing;
         let accession_number = reference.accession_number().value();
@@ -95,8 +96,7 @@ impl State for ParseInstanceFiling {
         let id = FilingId::new(SEC_FILING_SOURCE, accession_number).expect(
             "Given an accession number of digits and dashes, the creation of a filing ID should always succeed",
         );
-        let member_labels = member_labels(self.input.labels.as_deref(), &id)
-            .map_err(|error| FailedInstanceParse::new(STATE_NAME, error))?;
+        let labels = member_labels(self.input.labels.as_deref(), &id);
         let input = InstanceFiling {
             document,
             id,
@@ -105,6 +105,14 @@ impl State for ParseInstanceFiling {
         let parsed = instance::parse(&input, self.context.registry.registry())
             .map_err(|error| FailedInstanceParse::new(STATE_NAME, error))?;
         let counts = SourceCounts::new(parsed.rows_in, parsed.duplicate_rows, &parsed.findings);
+        let mut findings = parsed.findings;
+        let member_labels = labels.unwrap_or_else(|reason| {
+            findings.push(Finding::InvalidLabelFile {
+                filing: input.id.clone(),
+                reason,
+            });
+            Vec::new()
+        });
         let mut filing = parsed.filing;
         filing.company.industry = self
             .input
@@ -114,7 +122,7 @@ impl State for ParseInstanceFiling {
         self.output = Some(ParsedFiling {
             facts: parsed.facts,
             filing,
-            findings: parsed.findings,
+            findings,
             member_labels,
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
@@ -126,18 +134,19 @@ impl State for ParseInstanceFiling {
 
 /// Returns the member labels of the label file `bytes` of the filing `filing`, or none if the
 /// filing has no label file.
-fn member_labels(
-    bytes: Option<&[u8]>,
-    filing: &FilingId,
-) -> Result<Vec<MemberLabel>, ParseErrorKind> {
+///
+/// # Errors
+///
+/// Returns the error of the UTF-8 decoder or of the XML parser if `bytes` are not UTF-8 or not XML.
+fn member_labels(bytes: Option<&[u8]>, filing: &FilingId) -> Result<Vec<MemberLabel>, String> {
     let Some(bytes) = bytes else {
         return Ok(Vec::new());
     };
-    let text = std::str::from_utf8(bytes).map_err(|error| ParseErrorKind::InvalidLabelXml {
-        filing: filing.clone(),
-        reason: error.to_string(),
-    })?;
-    labels::parse(text, filing)
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    labels::parse(text, filing).map_err(|error| match error {
+        ParseErrorKind::InvalidLabelXml { reason, .. } => reason,
+        other => other.to_string(),
+    })
 }
 
 impl SMState for ParseInstanceFiling {
@@ -381,7 +390,7 @@ mod tests {
 </link:linkbase>"#;
 
     #[tokio::test]
-    async fn should_give_no_member_label_when_the_store_holds_no_label_file() {
+    async fn should_give_no_member_label_when_the_input_holds_no_label_file() {
         let document = INSTANCE_DOCUMENT.as_bytes();
 
         let expected_result: Vec<MemberLabel> = Vec::new();
@@ -422,22 +431,65 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
-    async fn should_return_failed_instance_parse_when_the_label_file_is_not_utf_8() {
+    /// Returns the facts count, the member labels, and the label file findings of the output of
+    /// the fixture instance with the label file `labels`.
+    async fn label_outcome_of(labels: &[u8]) -> (usize, Vec<MemberLabel>, Vec<Finding>) {
         let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
-        state.input.labels = Some(b"<link\xff>".to_vec());
+        state.input.labels = Some(labels.to_vec());
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, a bad label file should never fail the parse");
+        let output = state
+            .into_parts()
+            .1
+            .expect("Given a computed state, the output should always be present");
+        let findings = output
+            .findings
+            .into_iter()
+            .filter(|finding| matches!(finding, Finding::InvalidLabelFile { .. }))
+            .collect();
+        (output.facts.len(), output.member_labels, findings)
+    }
 
-        let expected_result = Err(StateError::FailedInstanceParse(FailedInstanceParse::new(
-            "Parse Instance Filing",
-            ParseErrorKind::InvalidLabelXml {
-                filing: FilingId::new("sec", "0001628280-26-068246").expect(
-                    "Given a hardcoded source and accession number, the creation should always succeed",
-                ),
+    fn fixture_filing_id() -> FilingId {
+        FilingId::new("sec", "0001628280-26-068246").expect(
+            "Given a hardcoded source and accession number, the creation should always succeed",
+        )
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_facts_and_give_a_finding_when_the_label_file_is_not_utf_8() {
+        let labels = b"<link\xff>";
+
+        let expected_result = (
+            613,
+            Vec::new(),
+            vec![Finding::InvalidLabelFile {
+                filing: fixture_filing_id(),
                 reason: "invalid utf-8 sequence of 1 bytes from index 5".to_owned(),
-            },
-        )));
+            }],
+        );
 
-        let result = state.compute_output_data_async().await;
+        let result = label_outcome_of(labels).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_facts_and_give_a_finding_when_the_label_file_is_not_xml() {
+        let labels = b"<link:linkbase>";
+
+        let expected_result = (
+            613,
+            Vec::new(),
+            vec![Finding::InvalidLabelFile {
+                filing: fixture_filing_id(),
+                reason: "an unknown namespace prefix 'link' at 1:2".to_owned(),
+            }],
+        );
+
+        let result = label_outcome_of(labels).await;
 
         assert_eq!(result, expected_result);
     }

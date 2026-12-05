@@ -210,7 +210,9 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
 4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
-   none, `labels` is `None`, and the filing gives no `member_labels` row.
+   none, `labels` is `None`, and the filing gives no `member_labels` row. If the file is not
+   UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
+   finding in place of the rows.
 5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
 6. It hands one `InstanceFilingInput` per filing to the channel.
 7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
@@ -250,7 +252,6 @@ pub struct StoredIndustry {
   the day again with the SIC. The write log and the queue hand out no reference for a
   `submissions` file, so with them the day keeps the null until a replay. A day outside the window
   keeps the null until a replay, with every backend.
-- The label file stays unread. The company labels stay out of the MVP.
 - The reader reads one instance at a time. The largest unit of the prototype held 394.7 MB of XML
   for 167 filings, with a peak of 78 MB (measured).
 
@@ -274,7 +275,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     pub filing: Filing,
-    pub findings: Vec<Finding>,         // UnmappedRow and UndeclaredFamily
+    pub findings: Vec<Finding>,         // UnmappedRow, UndeclaredFamily, InvalidLabelFile
     pub member_labels: Vec<MemberLabel>,
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
