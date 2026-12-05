@@ -392,7 +392,7 @@ The two paths give these labels:
   label of the taxonomy, not of the filing.
 - The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
   EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
-  the first one counts.
+  the label of the first arc counts.
 - A filing without `lab.xml`, or without a member, writes no row and no error. If the `lab.xml` is
   not UTF-8 or not XML, the filing keeps its facts, writes no `member_labels` row, and writes an
   `InvalidLabelFile` finding.

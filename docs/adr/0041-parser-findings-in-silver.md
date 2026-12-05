@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-21 ([STA-497 comment `1f6e81fa`](https://linear.app/state-machine/issue/STA-497#comment-1f6e81fa)). Amendment 1: Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-11-21 ([STA-497 comment `1f6e81fa`](https://linear.app/state-machine/issue/STA-497#comment-1f6e81fa)). Amendment 1: Accepted by the project lead on 2026-12-05 ([STA-763 comment `e3f06fed`](https://linear.app/state-machine/issue/STA-763#comment-e3f06fed), accessed 2026-12-05) |
 | Date | 2026-11-21 |
 | Deciders | The project lead |
 | Ticket | [STA-497](https://linear.app/state-machine/issue/STA-497) |
@@ -74,8 +74,8 @@ not depend on them.
 | C: keep the facts, log only | Written | The log only | None |
 
 - B blocks `as_is_facts`, `filings`, and `candidates` of a filing for a dataset of display names.
-- C keeps the record only in the log, which a replay does not rebuild, as for option B of the
-  decision.
+- C keeps the record only in the log, which a replay does not rebuild. Option B of the original
+  decision has the same gap.
 
 **Consequences.**
 
