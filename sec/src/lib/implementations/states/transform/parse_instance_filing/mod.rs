@@ -106,6 +106,7 @@ impl State for ParseInstanceFiling {
             facts: parsed.facts,
             filing,
             findings: parsed.findings,
+            member_labels: Vec::new(),
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
             counts,

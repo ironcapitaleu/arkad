@@ -48,7 +48,7 @@ run "should_create_an_external_table_for_every_silver_dataset" {
   command = plan
 
   assert {
-    condition     = jsonencode(sort(distinct([for table in google_bigquery_table.silver_all_units : table.external_data_configuration[0].hive_partitioning_options[0].source_uri_prefix]))) == jsonencode(["gs://arkad-dev-516509-datasets/as_is_facts/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/candidates/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/filings/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/findings/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/findings/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/segment_axes/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/standardized_facts/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/taxonomy_elements/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/unit_manifests/{execution:STRING}"])
+    condition     = jsonencode(sort(distinct([for table in google_bigquery_table.silver_all_units : table.external_data_configuration[0].hive_partitioning_options[0].source_uri_prefix]))) == jsonencode(["gs://arkad-dev-516509-datasets/as_is_facts/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/candidates/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/filings/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/findings/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/findings/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/member_labels/{source:STRING}/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/segment_axes/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/standardized_facts/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/taxonomy_elements/{unit_key:STRING}", "gs://arkad-dev-516509-datasets/unit_manifests/{execution:STRING}"])
     error_message = "Got '${jsonencode([for table in google_bigquery_table.silver_all_units : table.external_data_configuration[0].hive_partitioning_options[0].source_uri_prefix])}'."
   }
 }
@@ -83,6 +83,7 @@ run "should_name_the_columns_of_the_schema_snapshot_for_every_external_table" {
       candidates         = "candidate_row"
       standardized_facts = "standardized_fact_row"
       findings           = "finding_row"
+      member_labels      = "member_label_row"
       segment_axes       = "segment_axis_row"
       taxonomy_elements  = "taxonomy_element_row"
       unit_manifests     = "unit_manifest_row"
@@ -126,7 +127,7 @@ run "should_create_a_view_for_every_silver_dataset" {
   command = plan
 
   assert {
-    condition     = jsonencode(sort(concat(keys(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests.table_id]))) == jsonencode(["as_is_facts", "candidates", "filings", "findings", "segment_axes", "standardized_facts", "taxonomy_elements", "unit_manifests"])
+    condition     = jsonencode(sort(concat(keys(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests.table_id]))) == jsonencode(["as_is_facts", "candidates", "filings", "findings", "member_labels", "segment_axes", "standardized_facts", "taxonomy_elements", "unit_manifests"])
     error_message = "Got '${jsonencode(concat(keys(google_bigquery_table.silver_current_units), [google_bigquery_table.silver_current_unit_manifests.table_id]))}'."
   }
 }

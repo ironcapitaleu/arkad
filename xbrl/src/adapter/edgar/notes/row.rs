@@ -58,6 +58,9 @@ pub const NIL_DCML: &str = "-32768";
 /// The `datatype` of a per-share tag in `tag.tsv`.
 pub const PER_SHARE_DATA_TYPE: &str = "perShare";
 
+/// The `custom` of a tag that a filing defines, in `tag.tsv`.
+pub const CUSTOM_TAG: &str = "1";
+
 /// The measure that `num.uom` drops from a per-share unit.
 pub const SHARES_MEASURE: &str = "shares";
 
@@ -518,6 +521,28 @@ impl TagRow {
     #[must_use]
     pub fn is_per_share(&self) -> bool {
         self.datatype == PER_SHARE_DATA_TYPE
+    }
+}
+
+/// A row of `tag.tsv` whose tag is a member: its label.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MemberTagRow {
+    /// The local name of the member, for example `AmericasSegmentMember`.
+    pub tag: String,
+    /// The taxonomy version, or the accession number for an extension.
+    pub version: String,
+    /// `1` for a tag of the filing, `0` for a tag of a standard taxonomy.
+    pub custom: String,
+    /// The standard label: of the filing for a tag of the filing, of the taxonomy for a standard
+    /// tag.
+    pub tlabel: String,
+}
+
+impl MemberTagRow {
+    /// Returns `true` if the tag belongs to the filing and not to a standard taxonomy.
+    #[must_use]
+    pub fn is_custom(&self) -> bool {
+        self.custom == CUSTOM_TAG
     }
 }
 

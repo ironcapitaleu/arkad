@@ -1,0 +1,13 @@
+filing_id: utf8
+entity_scheme: utf8
+entity_id: utf8
+member: utf8
+role: utf8
+label: utf8
+source_kind: utf8
+source_key: utf8
+source_sha256: utf8
+ingestion_mode: utf8
+transform_version: utf8
+execution_id: utf8
+loaded_at: timestamp[ms, +00:00]

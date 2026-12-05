@@ -1,7 +1,8 @@
 //! # Provenance
 //!
 //! Provides [`Provenance`], the ingestion provenance and the [`RunColumns`] that every row of
-//! `as_is_facts` and `filings` carries, and [`SourceKind`], the kind of its raw document.
+//! `as_is_facts`, `filings`, and `member_labels` carries, and [`SourceKind`], the kind of its raw
+//! document.
 
 use std::fmt;
 use std::str::FromStr;
