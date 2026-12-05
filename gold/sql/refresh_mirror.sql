@@ -13,7 +13,9 @@ DECLARE instance_keys ARRAY<STRING>;
 DECLARE notes_keys ARRAY<STRING>;
 DECLARE insert_paths ARRAY<STRING>;
 DECLARE run_as_of DATE;
+DECLARE changed_units INT64;
 DECLARE conflicts INT64;
+DECLARE failure STRING;
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
   RAISE USING MESSAGE = FORMAT("[InvalidMode] The mode must be 'daily' or 'full', Reason: '%t'", run_mode);
@@ -21,6 +23,13 @@ END IF;
 IF run_id IS NULL OR run_id = '' THEN
   RAISE USING MESSAGE = '[MissingBuildId] The build ID must not be empty';
 END IF;
+
+-- A snapshot of the ledger, taken before the read of the manifests. Both sets come from it, and
+-- the transaction compares the ledger with it. A run that commits after this statement changes the
+-- ledger, and the comparison finds the change.
+CREATE OR REPLACE TEMP TABLE refresh_ledger AS
+SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, build_id, built_at
+FROM `${gold}.built_units`;
 
 -- The current units of the three datasets that gold reads.
 CREATE OR REPLACE TEMP TABLE refresh_current_units AS
@@ -38,7 +47,7 @@ WHERE unit.dataset = 'as_is_facts'
     run_mode = 'full'
     OR NOT EXISTS (
       SELECT 1
-      FROM `${gold}.built_units` AS ledger
+      FROM refresh_ledger AS ledger
       WHERE ledger.dataset = unit.dataset
         AND ledger.source IS NOT DISTINCT FROM unit.source
         AND ledger.unit_kind = unit.unit_kind
@@ -52,7 +61,7 @@ WHERE unit.dataset = 'as_is_facts'
 -- ledger row.
 CREATE OR REPLACE TEMP TABLE refresh_delete_set AS
 SELECT ledger.dataset, ledger.source, ledger.unit_kind, ledger.unit_key, ledger.execution_id, ledger.written_at
-FROM `${gold}.built_units` AS ledger
+FROM refresh_ledger AS ledger
 WHERE run_mode = 'full'
   OR NOT EXISTS (
     SELECT 1
@@ -69,13 +78,14 @@ WHERE run_mode = 'full'
 -- 10 MB. Only a filter on `unit_key` through a variable makes BigQuery skip the folders of the
 -- other units. A folder also holds the files of a replaced version or a failed attempt of its unit,
 -- so the read keeps only the files that the manifests list.
-SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths) = (
+SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths, changed_units) = (
   SELECT AS STRUCT
     (SELECT DATE(MAX(written_at)) FROM refresh_current_units),
     (SELECT IFNULL(SUM(file.item.bytes), 0) FROM refresh_insert_set, UNNEST(files) AS file),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'instance'),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'notes'),
-    (SELECT IFNULL(ARRAY_AGG(file.item.path), []) FROM refresh_insert_set, UNNEST(files) AS file)
+    (SELECT IFNULL(ARRAY_AGG(file.item.path), []) FROM refresh_insert_set, UNNEST(files) AS file),
+    (SELECT COUNT(*) FROM refresh_insert_set) + (SELECT COUNT(*) FROM refresh_delete_set)
 );
 
 -- Guard: a daily run reads at most 2 GB of Parquet files. It fails before it reads an as-is fact.
@@ -149,48 +159,24 @@ BEGIN
     RAISE USING MESSAGE = '[MissingBuildLock] The table build_lock holds no row';
   END IF;
 
-  -- A run that committed after the sets were read changed the ledger.
+  -- A run that committed after the snapshot changed the ledger. Set operations treat NULLs as equal.
   SET conflicts = (
     SELECT COUNT(*)
-    FROM refresh_insert_set AS unit
-    WHERE run_mode = 'daily'
-      AND EXISTS (
-        SELECT 1
-        FROM `${gold}.built_units` AS ledger
-        WHERE ledger.dataset = unit.dataset
-          AND ledger.source IS NOT DISTINCT FROM unit.source
-          AND ledger.unit_kind = unit.unit_kind
-          AND ledger.unit_key = unit.unit_key
-          AND ledger.execution_id IS NOT DISTINCT FROM unit.execution_id
-          AND ledger.written_at = unit.written_at
+    FROM (
+      (
+        SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, build_id, built_at
+        FROM `${gold}.built_units`
+        EXCEPT DISTINCT
+        SELECT * FROM refresh_ledger
       )
-  ) + (
-    SELECT COUNT(*)
-    FROM refresh_delete_set AS gone
-    WHERE NOT EXISTS (
-      SELECT 1
-      FROM `${gold}.built_units` AS ledger
-      WHERE ledger.dataset = gone.dataset
-        AND ledger.source IS NOT DISTINCT FROM gone.source
-        AND ledger.unit_kind = gone.unit_kind
-        AND ledger.unit_key = gone.unit_key
-        AND ledger.execution_id IS NOT DISTINCT FROM gone.execution_id
-        AND ledger.written_at = gone.written_at
+      UNION ALL
+      (
+        SELECT * FROM refresh_ledger
+        EXCEPT DISTINCT
+        SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, build_id, built_at
+        FROM `${gold}.built_units`
+      )
     )
-  ) + (
-    SELECT COUNT(*)
-    FROM `${gold}.built_units` AS ledger
-    WHERE run_mode = 'full'
-      AND NOT EXISTS (
-        SELECT 1
-        FROM refresh_delete_set AS gone
-        WHERE gone.dataset = ledger.dataset
-          AND gone.source IS NOT DISTINCT FROM ledger.source
-          AND gone.unit_kind = ledger.unit_kind
-          AND gone.unit_key = ledger.unit_key
-          AND gone.execution_id IS NOT DISTINCT FROM ledger.execution_id
-          AND gone.written_at = ledger.written_at
-      )
   );
   IF conflicts > 0 THEN
     RAISE USING MESSAGE = FORMAT(
@@ -199,28 +185,31 @@ BEGIN
     );
   END IF;
 
-  -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`.
-  DELETE FROM `${gold}.mirror_as_is_facts` AS fact
-  WHERE run_mode = 'full'
-    OR EXISTS (
-      SELECT 1
-      FROM (
-        SELECT source, unit_key FROM refresh_delete_set
-        UNION ALL
-        SELECT source, unit_key FROM refresh_insert_set
-      ) AS changed
-      WHERE changed.source = fact.source
-        AND changed.unit_key = fact.unit_key
-    );
+  -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. The
+  -- `DELETE` bills the size of the whole table, so a run without a changed unit skips it.
+  IF run_mode = 'full' OR changed_units > 0 THEN
+    DELETE FROM `${gold}.mirror_as_is_facts` AS fact
+    WHERE run_mode = 'full'
+      OR EXISTS (
+        SELECT 1
+        FROM (
+          SELECT source, unit_key FROM refresh_delete_set
+          UNION ALL
+          SELECT source, unit_key FROM refresh_insert_set
+        ) AS changed
+        WHERE changed.source = fact.source
+          AND changed.unit_key = fact.unit_key
+      );
 
-  INSERT INTO `${gold}.mirror_as_is_facts` (
-    filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
-    value_numeric, copy_rank, filed, accepted, source, unit_key
-  )
-  SELECT
-    filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
-    value_numeric, copy_rank, filed, accepted, source, unit_key
-  FROM refresh_new_rows;
+    INSERT INTO `${gold}.mirror_as_is_facts` (
+      filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
+      value_numeric, copy_rank, filed, accepted, source, unit_key
+    )
+    SELECT
+      filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
+      value_numeric, copy_rank, filed, accepted, source, unit_key
+    FROM refresh_new_rows;
+  END IF;
 
   DELETE FROM `${gold}.built_units` AS ledger
   WHERE run_mode = 'full'
@@ -252,6 +241,13 @@ BEGIN
 
   COMMIT TRANSACTION;
 EXCEPTION WHEN ERROR THEN
-  ROLLBACK TRANSACTION;
-  RAISE USING MESSAGE = @@error.message;
+  -- A failed `COMMIT` can end the transaction, and the `ROLLBACK` then fails. The script keeps the
+  -- first error and raises it.
+  SET failure = @@error.message;
+  BEGIN
+    ROLLBACK TRANSACTION;
+  EXCEPTION WHEN ERROR THEN
+    SET failure = failure;
+  END;
+  RAISE USING MESSAGE = failure;
 END;

@@ -231,7 +231,8 @@ A row of silver enters the table in one of two cases:
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
 
-`refresh_mirror` compares the as-is units of `silver.unit_manifests` with the ledger:
+`refresh_mirror` first copies the ledger into a temporary table, the snapshot. Then it compares the
+as-is units of `silver.unit_manifests` with the snapshot:
 
 1. **Insert set.** A current as-is unit with no ledger row of the same `dataset`, `source`,
    `unit_kind`, `unit_key`, `execution_id`, and `written_at`. A new filing day, a new Notes file,
@@ -245,7 +246,8 @@ A row of silver enters the table in one of two cases:
 5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
    `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
    its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
-   whole table, an estimated 1 GB, as "Cost" says.
+   whole table, an estimated 1 GB, as "Cost" says. If both sets are empty, the mode `daily` skips
+   the `DELETE` and the `INSERT` of step 6.
 6. **Insert.** Insert the rows of the temporary table.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
    `build_id`.
@@ -270,13 +272,15 @@ Three more steps of `refresh_mirror` stop two overlapping runs from inserting a 
   `build_id`. If the update changes no row (`@@row_count = 0`), it raises an error. If first runs
   overlap, each can insert a row, so the table can hold more than one. Each run updates every row,
   so two transactions still conflict.
-- Then `refresh_mirror` checks the ledger against the sets. If a unit of the insert set already
-  has a ledger row, or a unit of the delete set has none, another run committed in between. In the
-  mode `full`, a ledger row outside the delete set shows the same. Then `refresh_mirror` rolls back
-  the transaction and raises an error, and the run changes no table but `build_lock`.
+- Then `refresh_mirror` compares the ledger with the snapshot, on all columns. If a row is in one
+  of them and not in the other, another run committed after the snapshot. Then `refresh_mirror`
+  rolls back the transaction and raises an error, and the run changes no table but `build_lock`.
 
-The ledger check covers a run that committed before the transaction started, because a
-transaction reads a snapshot. The lock covers a run that commits while the transaction runs.
+The snapshot comes before the read of the manifests. So a run that committed before the snapshot
+wrote its ledger rows before this run read the manifests, and this run sees the same versions or
+later ones. The ledger check covers a run that committed after the snapshot and before the
+transaction started, because a transaction reads a snapshot of its own. The lock covers a run that
+commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
 2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
@@ -310,7 +314,7 @@ One `SET` statement fills all variables of the script, because each statement bi
 for each table it reads.
 
 Measured on 2026-12-04, for the filing day 2026-12-03: the read processed 6.5 MB and billed 10 MB,
-the minimum of a query. The `DECLARE` billed 10 MB too. A filter on `STRUCT(source, unit_key)`
+the minimum of a query. The statement that set the keys billed 10 MB too. A filter on `STRUCT(source, unit_key)`
 skips no folder: the same read of all current units billed 136 GB. A filter outside a silver view
 also scans the whole view. So `refresh_mirror` reads the external table, never the view
 `as_is_facts`.

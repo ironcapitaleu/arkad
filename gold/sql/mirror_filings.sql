@@ -24,8 +24,9 @@ SELECT
   source
 FROM `${silver}.filings`
 WHERE form IN ('10-K', '10-Q', '10-KT', '10-QT', '10-K/A', '10-Q/A', '10-KT/A', '10-QT/A')
--- The instance document holds the exact period of report, so its row wins over a Notes row.
+-- The instance document holds the exact period of report, so its row wins over a Notes row. On a tie
+-- of `loaded_at`, the latest `unit_key` wins, so each rebuild picks the same row.
 QUALIFY ROW_NUMBER() OVER (
   PARTITION BY REGEXP_REPLACE(filing_id, r'^sec:', '')
-  ORDER BY IF(source = 'instance', 0, 1), loaded_at DESC
+  ORDER BY IF(source = 'instance', 0, 1), loaded_at DESC, unit_key DESC
 ) = 1
