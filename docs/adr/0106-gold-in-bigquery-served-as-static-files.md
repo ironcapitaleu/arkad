@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 2](#amendment-2-segment-names-from-the-filed-labels): Proposed. The project lead confirms it |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 2](#amendment-2-segment-names-from-the-filed-labels) accepted by the project lead on 2026-12-05 ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
@@ -152,7 +152,7 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
 
 ## Amendment 2: Segment Names From the Filed Labels
 
-> **Proposed.** The project lead confirms it. It changes the answer of Amendment 1 to the Open
+> **Accepted by the project lead on 2026-12-05** ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). It changes the answer of Amendment 1 to the Open
 > Question "Tickers and names" for the labels of segment members. The rest of Amendment 1 stays.
 
 ### Why
