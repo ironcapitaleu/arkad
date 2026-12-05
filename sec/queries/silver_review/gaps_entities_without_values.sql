@@ -1,6 +1,6 @@
 -- Gaps: the entities with a filing and no row in `standardized_facts`, by the taxonomy of their
--- as-is facts. This query reads `as_is_facts`, so it bills about 25 GB. Run it by hand, not from a
--- dashboard that refreshes.
+-- as-is facts. This query reads `as_is_facts`, so it bills about 25 GB. Run it by hand, not on a
+-- schedule.
 WITH
   -- The current row of each key, as `silver_layer.md`, "`standardized_facts`", defines it.
   current_values AS (

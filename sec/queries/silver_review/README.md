@@ -2,8 +2,7 @@
 
 These queries read the BigQuery views of the dataset `silver` (`deploy/tofu/bigquery.tf`). They
 measure what silver holds: the findings, the coverage of the standard concepts, the gaps, and the
-size of each unit. The Looker Studio dashboard of the silver review uses each query except
-`gaps_entities_without_values.sql` as one data source.
+size of each unit.
 
 The queries name the dataset without a project, so BigQuery reads `silver` of the project that runs
 the job. Run a query with:
@@ -25,8 +24,8 @@ bq query --project_id="$PROJECT" --use_legacy_sql=false < coverage_per_concept.s
 The bytes billed are the measurement of 2026-12-04 in dev. They grow with silver. A view of
 `silver` cannot skip files by a filter, so each query reads every current unit of the datasets it
 names. The current-row rules read the key columns of each row, such as `dimensions` and
-`computed_at`. So the queries on `standardized_facts` and `findings` bill more than a plain count. `gaps_entities_without_values.sql` reads `as_is_facts`.
-Keep it out of a dashboard that refreshes.
+`computed_at`. So the queries on `standardized_facts` and `findings` bill more than a plain count.
+`gaps_entities_without_values.sql` reads `as_is_facts`, so run it by hand and not on a schedule.
 
 ## Charts
 
