@@ -274,6 +274,7 @@ mod tests {
                 ("candidates".to_owned(), 104),
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
+                ("member_labels".to_owned(), 0),
             ]),
         });
 

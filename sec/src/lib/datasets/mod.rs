@@ -14,8 +14,8 @@
 //! - [`traits`]: The [`ArrowRow`] contract of a row type, the [`PartOrder`] of its rows in a
 //!   part, and the [`SeriesRow`] of a series dataset.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
-//!   [`FilingRow`], [`FindingRow`], [`StandardizedFactRow`], [`TaxonomyElementRow`], and
-//!   [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
+//!   [`FilingRow`], [`FindingRow`], [`MemberLabelRow`], [`StandardizedFactRow`],
+//!   [`TaxonomyElementRow`], and [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
 //!   [`kept_units()`], the rank of that unit, and [`UnitPreference`].
@@ -23,7 +23,7 @@
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
 //! - [`task_manifest_writer`]: [`write_task_manifest()`] and the [`TaskLocation`] of a list file.
-//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the four datasets of a transform
+//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the five datasets of a transform
 //!   unit, and its [`SourceRows`].
 //! - [`taxonomy_elements_writer`]: [`write_taxonomy_elements()`], which writes the
 //!   `taxonomy_elements` unit of one release, and [`taxonomy_element_rows()`].
@@ -65,8 +65,8 @@ pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
 pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FindingChange, FindingKind, FindingPeriod,
-    FindingRow, FindingStep, Provenance, RunColumns, SicSource, SourceKind, StandardizedFactRow,
-    TaxonomyElementRow, UnitManifestRow,
+    FindingRow, FindingStep, MemberLabelRow, Provenance, RunColumns, SicSource, SourceKind,
+    StandardizedFactRow, TaxonomyElementRow, UnitManifestRow,
 };
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};

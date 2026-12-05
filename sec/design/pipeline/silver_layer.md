@@ -63,6 +63,7 @@ flowchart LR
         CA[("candidates")]:::silver
         ST[("standardized_facts")]:::silver
         FN[("findings")]:::silver
+        ML[("member_labels")]:::silver
         TE[("taxonomy_elements")]:::silver
         SF2[("unit_manifests")]:::silver
     end
@@ -77,6 +78,7 @@ flowchart LR
     SU -- "SIC of a new filing" --> PA
     PA --> AS
     PA --> FI
+    PA --> ML
     PA --> SF
     AS -. replay .-> SF
     SF --> CA
@@ -125,14 +127,16 @@ store holds today.
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
+| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv` | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
 and a view builds the history (see [Company Attributes Over Time](#company-attributes-over-time)).
-Labels of the taxonomy live in `taxonomy_elements`. The company labels of `lab.xml` stay out of
-the MVP.
+Labels of the taxonomy live in `taxonomy_elements`. The labels that a filing gives the members of
+its axes live in `member_labels` ([ADR 0029](../../../docs/adr/0029-segment-values-keep-their-dimensions.md),
+Amendment 3). Silver stores no other company label.
 
 ### Kinds of Values
 
@@ -359,6 +363,36 @@ The standardize filing step writes `Conflict`. The series step writes `RollUpMis
 [`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity", and copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks. A
 read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily` and
 `UnmappedRow`, which have only `step = filing`.
+
+### `member_labels`
+
+One row per filing, member, and label role, per raw document. A member is an element whose name
+ends in `Member`. The parse filing step writes the rows next to the `as_is_facts` of the filing.
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `filing_id`, `entity_scheme`, `entity_id` | `utf8` | The filing, as in `as_is_facts`. `entity_id` is the CIK, and `filing_id` holds the accession number |
+| `member` | `utf8` | `MemberLabel::member`: the element name without `Member`, as `dimensions` of `as_is_facts` names the member, for example `AmericasSegment` |
+| `role` | `utf8` | `label` or `terseLabel` |
+| `label` | `utf8` | The text of the label, without leading and trailing whitespace |
+| Ingestion provenance | as in `as_is_facts` | The raw document of the filing |
+
+The two paths give these labels:
+
+| Path | Raw document | Members | Roles |
+| ---- | ------------ | ------- | ----- |
+| Backfill | Notes `tag.tsv`, column `tlabel` | Each member that a `dim.tsv` row of the filing names | `label` only |
+| New filing | None. The parse of an instance writes no row | None | None |
+
+- The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
+  `AmericasSegmentMember`. It takes the row of the filing (`custom` 1, `version` the accession
+  number). If the filing defines no such tag, it takes the standard tag (`custom` 0) of the
+  highest `version`. A tag of another filing never counts. The `tlabel` of a standard tag is the
+  label of the taxonomy, not of the filing.
+- A filing without a member writes no row and no error.
+- **Which source wins.** If a filing has rows from both paths, a read takes the rows of
+  `source_kind` `instance`, by the rule of [Current Facts](#current-facts). The Notes rows count
+  only for a filing that no instance unit holds.
 
 ### `taxonomy_elements`
 
@@ -711,8 +745,8 @@ as-is concept instead of the standard concept.
 ### Current Facts
 
 A filing can sit in more than one current unit: once per source, and in a monthly and a quarterly
-Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`, and
-`candidates` runs these steps, and keeps one unit per filing:
+Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`,
+`candidates`, and `member_labels` runs these steps, and keeps one unit per filing:
 
 1. Take only current units (see [Replays](#replays)). A read "as silver held it at time T" takes
    the units current at T.

@@ -1,7 +1,8 @@
 //! # Transform Unit Writer
 //!
 //! Provides the [`TransformUnitWriter`], which writes the units of one unit key of a transform task
-//! in its four datasets: `as_is_facts`, `filings`, `candidates`, and the filing rows of `findings`.
+//! in its five datasets: `as_is_facts`, `filings`, `candidates`, the filing rows of `findings`, and
+//! `member_labels`.
 //!
 //! The writer starts one [`UnitWriter`] per dataset with the same [`UnitSpec`]. It takes the
 //! [`FilingRows`] of one filing at a time, and pushes the rows of each dataset as one digest group.
@@ -27,8 +28,8 @@ use storage::{ListRepository, ReadRepository, WriteRepository};
 
 use crate::datasets::implementations::{DroppedRows, NotesSplit, TableRows};
 use crate::datasets::{
-    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FindingRow, PartOrder, TaskAttempt, UnitSpec,
-    UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
+    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FindingRow, MemberLabelRow, PartOrder,
+    TaskAttempt, UnitSpec, UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
 };
 use crate::shared::filing_rows::FilingRows;
 use crate::shared::row_digest::DigestRow;
@@ -41,7 +42,7 @@ pub mod constants;
 /// The result of [`TransformUnitWriter::start`]: a skip by rule 2, or a writer of the units.
 #[derive(Debug)]
 pub enum TransformUnitStart<'s, S> {
-    /// The current unit of the key in each of the four datasets has the same `input_digest` and
+    /// The current unit of the key in each of the five datasets has the same `input_digest` and
     /// `transform_version`.
     Skipped,
     /// The writer of the units.
@@ -58,8 +59,8 @@ pub struct SourceRows {
     pub filings: Vec<TableRows>,
 }
 
-/// The writer of the units of one unit key in `as_is_facts`, `filings`, `candidates`, and
-/// `findings`.
+/// The writer of the units of one unit key in `as_is_facts`, `filings`, `candidates`, `findings`,
+/// and `member_labels`.
 ///
 /// A dataset whose current unit has the same `input_digest` and `transform_version` gets no
 /// writer, so the writer writes no unit of it.
@@ -69,6 +70,7 @@ pub struct TransformUnitWriter<'s, S> {
     filings: Option<UnitWriter<'s, FilingRow, S>>,
     candidates: Option<UnitWriter<'s, CandidateRow, S>>,
     findings: Option<UnitWriter<'s, FindingRow, S>>,
+    member_labels: Option<UnitWriter<'s, MemberLabelRow, S>>,
     split: Option<NotesSplit>,
     attempt: TaskAttempt,
     as_is_facts_dropped: BTreeMap<DropReason, u64>,
@@ -83,7 +85,7 @@ where
         + ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
-    /// Applies rules 1 and 2 of a write to the unit of `spec` in each of the four datasets, through
+    /// Applies rules 1 and 2 of a write to the unit of `spec` in each of the five datasets, through
     /// [`UnitWriter::start`].
     ///
     /// If `spec` has the split [`NotesSplit::Stream`], and the current unit of the key in a dataset
@@ -107,7 +109,8 @@ where
             as_is_facts: writer(store, spec.clone()).await?,
             filings: writer(store, spec.clone()).await?,
             candidates: writer(store, spec.clone()).await?,
-            findings: writer(store, spec).await?,
+            findings: writer(store, spec.clone()).await?,
+            member_labels: writer(store, spec).await?,
             split,
             attempt,
             as_is_facts_dropped: BTreeMap::new(),
@@ -118,7 +121,8 @@ where
         let skipped = writer.as_is_facts.is_none()
             && writer.filings.is_none()
             && writer.candidates.is_none()
-            && writer.findings.is_none();
+            && writer.findings.is_none()
+            && writer.member_labels.is_none();
         if skipped {
             return Ok(TransformUnitStart::Skipped);
         }
@@ -164,6 +168,7 @@ where
         restart(&mut self.filings);
         restart(&mut self.candidates);
         restart(&mut self.findings);
+        restart(&mut self.member_labels);
         self.split = Some(NotesSplit::Buckets);
         self.attempt.is_bucket_split = true;
         self.as_is_facts_dropped.clear();
@@ -185,6 +190,7 @@ where
         push(&mut self.filings, vec![rows.filing]).await?;
         push(&mut self.candidates, rows.candidates).await?;
         push(&mut self.findings, rows.findings).await?;
+        push(&mut self.member_labels, rows.member_labels).await?;
         add_dropped(&mut self.as_is_facts_dropped, &rows.counts);
         self.written_filings += 1;
         Ok(())
@@ -210,10 +216,10 @@ where
     }
 
     /// Writes the last part of each unit, and returns the units, in the order `as_is_facts`,
-    /// `filings`, `candidates`, `findings`, without the datasets that skip.
+    /// `filings`, `candidates`, `findings`, `member_labels`, without the datasets that skip.
     ///
-    /// `source_rows` gives the `source_rows` of `as_is_facts` and `filings`. The other datasets map
-    /// many rows to one, so they get no `source_rows` and no `dropped_rows`.
+    /// `source_rows` gives the `source_rows` of `as_is_facts` and `filings`. The other datasets do
+    /// not map one source row to one row, so they get no `source_rows` and no `dropped_rows`.
     ///
     /// Before it writes, the writer checks the rejected filings. The selected filings of the unit
     /// are the filings of [`Self::push_filing`] and [`Self::reject_filing`].
@@ -249,6 +255,7 @@ where
             .await?,
             finish(self.candidates, Vec::new(), Vec::new()).await?,
             finish(self.findings, Vec::new(), Vec::new()).await?,
+            finish(self.member_labels, Vec::new(), Vec::new()).await?,
         ];
         Ok(units.into_iter().flatten().collect())
     }
@@ -261,6 +268,7 @@ where
             self.filings.as_ref().map(UnitWriter::current_split),
             self.candidates.as_ref().map(UnitWriter::current_split),
             self.findings.as_ref().map(UnitWriter::current_split),
+            self.member_labels.as_ref().map(UnitWriter::current_split),
         ]
         .into_iter()
         .flatten()
@@ -476,6 +484,7 @@ mod tests {
             ("filings".to_owned(), 1),
             ("candidates".to_owned(), 104),
             ("findings".to_owned(), 0),
+            ("member_labels".to_owned(), 0),
         ];
 
         let units = write_fixture_unit(&store).await;
@@ -488,7 +497,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_skip_the_unit_when_the_four_current_units_have_the_same_inputs() {
+    async fn should_skip_the_unit_when_the_five_current_units_have_the_same_inputs() {
         let (_root, store) = temp_store();
         let units = write_fixture_unit(&store).await;
         write_task_manifest(&store, &task(Uuid::nil()), units, Timestamp::UNIX_EPOCH)
@@ -627,7 +636,36 @@ mod tests {
             "filings".to_owned(),
             "candidates".to_owned(),
             "findings".to_owned(),
+            "member_labels".to_owned(),
         ];
+
+        let units = writer
+            .finish(SourceRows::default())
+            .await
+            .expect("Given a store in a temp directory, the finish should always succeed");
+        let result: Vec<String> = units.into_iter().map(|unit| unit.row.dataset).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_only_member_labels_when_the_other_four_datasets_are_current() {
+        let (_root, store) = temp_store();
+        let units: Vec<WrittenUnit> = write_fixture_unit(&store)
+            .await
+            .into_iter()
+            .filter(|unit| unit.row.dataset != MemberLabelRow::DATASET)
+            .collect();
+        write_task_manifest(&store, &task(Uuid::nil()), units, Timestamp::UNIX_EPOCH)
+            .await
+            .expect("Given units of the task, the write of the list file should always succeed");
+        let mut writer = started(start(&store).await);
+        writer
+            .push_filing(fixture_filing().await)
+            .await
+            .expect("Given one filing, the push should always succeed");
+
+        let expected_result = vec!["member_labels".to_owned()];
 
         let units = writer
             .finish(SourceRows::default())
@@ -686,6 +724,7 @@ mod tests {
             }],
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         ];
 
         let units = writer
@@ -711,6 +750,7 @@ mod tests {
             (Some(NotesSplit::Buckets), 613),
             (Some(NotesSplit::Buckets), 1),
             (Some(NotesSplit::Buckets), 104),
+            (Some(NotesSplit::Buckets), 0),
             (Some(NotesSplit::Buckets), 0),
         ];
 

@@ -20,7 +20,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use xbrl::adapter::edgar::notes::NotesFiling;
-use xbrl::adapter::edgar::notes::row::{DimRow, NumRow, SubRow, TagRow, TxtRow};
+use xbrl::adapter::edgar::notes::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
+use xbrl::core::member_label::MEMBER_SUFFIX;
 
 use crate::shared::form::{Form, SELECTED_FORMS};
 use crate::shared::notes_archive::{NotesArchive, NotesTable};
@@ -37,10 +38,13 @@ pub use bucket_split::{BucketEnd, bucket_filings, bucket_of};
 pub use notes_reader_error::NotesReaderError;
 pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 
-use columns::{Columns, DIM_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, dim_row, sub_row, tag_row};
+use columns::{
+    Columns, DIM_COLUMNS, MEMBER_TAG_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, dim_row, member_tag_row,
+    sub_row, tag_row,
+};
 
-/// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, and its `tag` rows by
-/// `tag` and `version`.
+/// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
+/// and `version`, and the `tag` rows of its members by member.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
@@ -50,6 +54,7 @@ pub struct NotesMaps {
     not_selected: HashSet<String>,
     dims: HashMap<String, DimRow>,
     tags: HashMap<(String, String), TagRow>,
+    members: HashMap<String, Vec<MemberTagRow>>,
 }
 
 impl NotesMaps {
@@ -78,8 +83,13 @@ impl NotesMaps {
         }
         let tags = archive.table(NotesTable::Tag)?;
         let columns = Columns::new(NotesTable::Tag, tags.columns(), TAG_COLUMNS)?;
+        let member_columns = Columns::new(NotesTable::Tag, tags.columns(), MEMBER_TAG_COLUMNS)?;
         for row in tags {
-            let tag = tag_row(&columns, &row?);
+            let row = row?;
+            let tag = tag_row(&columns, &row);
+            if tag.tag.ends_with(MEMBER_SUFFIX) {
+                maps.insert_member(member_tag_row(&member_columns, &row));
+            }
             maps.tags
                 .entry((tag.tag.clone(), tag.version.clone()))
                 .or_insert(tag);
@@ -113,10 +123,13 @@ impl NotesMaps {
     }
 
     /// Builds the rows of one filing: its `sub` row, its `num` and `txt` rows, the `dim` rows that
-    /// the `num` and `txt` rows name through `dimh`, and the `tag` rows that the `num` rows name.
+    /// the `num` and `txt` rows name through `dimh`, the `tag` rows that the `num` rows name, and
+    /// the `tag` row of each member that the `dim` rows name.
     ///
-    /// The `dim` rows follow the order of `dimh`, and the `tag` rows the order of `tag` and
-    /// `version`. A `dimh` or a `tag` with no row in the maps adds no row.
+    /// The `dim` rows follow the order of `dimh`, the `tag` rows the order of `tag` and `version`,
+    /// and the member rows the order of the member. A `dimh`, a `tag`, or a member with no row in
+    /// the maps adds no row. A member takes the `tag` row of the filing if one exists, else the
+    /// standard `tag` row of the highest `version`.
     #[must_use]
     pub fn filing(&self, sub: &SubRow, num: Vec<NumRow>, txt: Vec<TxtRow>) -> NotesFiling {
         let dimhs: BTreeSet<&str> = num
@@ -128,7 +141,7 @@ impl NotesMaps {
             .iter()
             .map(|row| (row.tag.clone(), row.version.clone()))
             .collect();
-        let dim = dimhs
+        let dim: Vec<DimRow> = dimhs
             .into_iter()
             .filter_map(|dimh| self.dims.get(dimh).cloned())
             .collect();
@@ -136,12 +149,54 @@ impl NotesMaps {
             .iter()
             .filter_map(|key| self.tags.get(key).cloned())
             .collect();
+        let members = self.member_rows(&dim, &sub.adsh);
         NotesFiling {
             sub: sub.clone(),
             num,
             txt,
             dim,
             tag,
+            members,
+        }
+    }
+
+    /// Returns the row of each member that the `dim` rows name, in the order of the member. A
+    /// `dim` row that the SEC cut names no member.
+    fn member_rows(&self, dim: &[DimRow], adsh: &str) -> Vec<MemberTagRow> {
+        let members: BTreeSet<&str> = dim
+            .iter()
+            .filter_map(|row| row.pairs().ok())
+            .flatten()
+            .map(|(_, member)| member)
+            .collect();
+        members
+            .into_iter()
+            .filter_map(|member| self.member_row(member, adsh).cloned())
+            .collect()
+    }
+
+    /// Returns the row of the member `member` for the filing `adsh`: the tag of the filing if one
+    /// exists, else the standard tag of the highest version. A tag of another filing never counts.
+    fn member_row(&self, member: &str, adsh: &str) -> Option<&MemberTagRow> {
+        let rows = self.members.get(member)?;
+        rows.iter().find(|row| row.version == adsh).or_else(|| {
+            rows.iter()
+                .filter(|row| !row.is_custom())
+                .max_by(|left, right| left.version.cmp(&right.version))
+        })
+    }
+
+    /// Adds one member row under the member name that the `dim` rows hold, the tag without
+    /// [`MEMBER_SUFFIX`]. If a row with the same `tag` and `version` exists, the first row counts.
+    fn insert_member(&mut self, row: MemberTagRow) {
+        let member = row
+            .tag
+            .strip_suffix(MEMBER_SUFFIX)
+            .unwrap_or(&row.tag)
+            .to_owned();
+        let rows = self.members.entry(member).or_default();
+        if !rows.iter().any(|known| known.version == row.version) {
+            rows.push(row);
         }
     }
 
@@ -172,12 +227,13 @@ mod tests {
 
     use super::*;
     use crate::tests::fixtures::sample_notes_archive::{
-        NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+        DIM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
     };
 
     const SELECTED_ADSH: &str = "0000320193-24-000006";
     const AMENDMENT_ADSH: &str = "0000320193-24-000007";
     const NOT_SELECTED_ADSH: &str = "0000320193-24-000008";
+    const OTHER_FILER_ADSH: &str = "0000789019-24-000010";
 
     /// Opens a sample archive whose `sub.tsv` holds one row per pair of `adsh` and form.
     fn archive_with_subs(subs: &[(&str, &str)]) -> NotesArchive {
@@ -348,9 +404,107 @@ mod tests {
                     datatype: "monetary".to_owned(),
                 },
             ],
+            members: vec![],
         };
 
         let result = maps.filing(&sub, num, txt);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Reads a sample archive whose `dim.tsv` names three members of the selected filing, and
+    /// whose `tag.tsv` holds rows of these members for this filing, for another filing, and for
+    /// two versions of a standard taxonomy.
+    fn maps_with_members() -> NotesMaps {
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut("sub.tsv").content =
+            sample_tsv(SUB_HEADER, &[&[("adsh", SELECTED_ADSH), ("form", "10-K")]]).into_bytes();
+        builder.member_mut("dim.tsv").content = sample_tsv(
+            DIM_HEADER,
+            &[
+                &[
+                    ("dimhash", "0xaa"),
+                    (
+                        "segments",
+                        "BusinessSegments=AmericasSegment;ConsolidationItems=OperatingSegments;",
+                    ),
+                    ("segt", "0"),
+                ],
+                &[
+                    ("dimhash", "0xbb"),
+                    ("segments", "BusinessSegments=EuropeSegment;"),
+                    ("segt", "0"),
+                ],
+            ],
+        )
+        .into_bytes();
+        let member = |tag, version, custom, tlabel| {
+            [
+                ("tag", tag),
+                ("version", version),
+                ("custom", custom),
+                ("tlabel", tlabel),
+            ]
+        };
+        builder.member_mut("tag.tsv").content = sample_tsv(
+            TAG_HEADER,
+            &[
+                &member(
+                    "AmericasSegmentMember",
+                    OTHER_FILER_ADSH,
+                    "1",
+                    "Americas, other",
+                ),
+                &member("AmericasSegmentMember", SELECTED_ADSH, "1", "Americas"),
+                &member(
+                    "OperatingSegmentsMember",
+                    "us-gaap/2024",
+                    "0",
+                    "Operating Segments",
+                ),
+                &member(
+                    "OperatingSegmentsMember",
+                    "us-gaap/2023",
+                    "0",
+                    "Operating, 2023",
+                ),
+                &member("EuropeSegmentMember", OTHER_FILER_ADSH, "1", "Europe"),
+            ],
+        )
+        .into_bytes();
+        let archive = NotesArchive::open(&Bytes::from(builder.build()))
+            .expect("Given the sample members, the container checks should always pass");
+        NotesMaps::read(&archive)
+            .expect("Given a sample with one sub row per adsh, the read should always succeed")
+    }
+
+    #[test]
+    fn should_add_the_tag_of_the_filing_or_the_latest_standard_tag_when_the_dim_rows_name_members()
+    {
+        let maps = maps_with_members();
+        let sub = SubRow {
+            adsh: SELECTED_ADSH.to_owned(),
+            form: "10-K".to_owned(),
+            ..SubRow::default()
+        };
+        let num = vec![num_row("Revenues", "0xaa"), num_row("Revenues", "0xbb")];
+
+        let expected_result = vec![
+            MemberTagRow {
+                tag: "AmericasSegmentMember".to_owned(),
+                version: SELECTED_ADSH.to_owned(),
+                custom: "1".to_owned(),
+                tlabel: "Americas".to_owned(),
+            },
+            MemberTagRow {
+                tag: "OperatingSegmentsMember".to_owned(),
+                version: "us-gaap/2024".to_owned(),
+                custom: "0".to_owned(),
+                tlabel: "Operating Segments".to_owned(),
+            },
+        ];
+
+        let result = maps.filing(&sub, num, Vec::new()).members;
 
         assert_eq!(result, expected_result);
     }

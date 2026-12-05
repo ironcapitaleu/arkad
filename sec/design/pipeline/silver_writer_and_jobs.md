@@ -188,11 +188,12 @@ pub trait PartOrder {
   starts a new row group where the row group key changes. `candidates` and `standardized_facts`
   have `entity_bucket` as their row group key, and sort by their row key
   ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
-  `filings`, and `taxonomy_elements` sort by the row key, and `findings` sorts by the digest
-  group, then the row key. The sort keys of `as_is_facts`,
-  `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
+  `filings`, `member_labels`, and `taxonomy_elements` sort by the row key, and `findings` sorts
+  by the digest group, then the row key. The sort keys of `as_is_facts`, `filings`,
+  `candidates`, and `member_labels` start with `filing_id`. The sort key of a finding starts with
   `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, `findings`, and `taxonomy_elements` have no row group key.
+  `as_is_facts`, `filings`, `findings`, `member_labels`, and `taxonomy_elements` have no row
+  group key.
 
 ### Schema Tests
 
@@ -236,8 +237,8 @@ rules of the contract in this form:
    each part as the writer computed them. It sets `written_at` to the later of the time now and the
    `written_at` of the current unit plus 1 ms ([ADR 0032](../../../docs/adr/0032-one-writer-per-silver-unit-key.md)).
 
-A transform task writes one unit key in each of four datasets: `as_is_facts`, `filings`,
-`candidates`, and the filing rows of `findings`. A series task writes one unit key in
+A transform task writes one unit key in each of five datasets: `as_is_facts`, `filings`,
+`candidates`, the filing rows of `findings`, and `member_labels`. A series task writes one unit key in
 `standardized_facts` and one in `findings`. Each task writes the `unit_manifests` rows of its units
 in its one list file, at its end. So the units of one task appear together, or not at all.
 
@@ -250,14 +251,15 @@ The size of the rows is the length of their `ByteForm`, so a part flushes at 256
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
 
-`TransformUnitWriter` writes the four units of one key of a transform task. It starts one
-`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all four skip. It takes the
+`TransformUnitWriter` writes the five units of one key of a transform task. It starts one
+`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all five skip. It takes the
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
 `SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
 fails the unit if too many filings are rejected. The caller gives the `source_rows` of
-`as_is_facts` and `filings` at the end. `candidates` and `findings` get neither count.
+`as_is_facts` and `filings` at the end. `candidates`, `findings`, and `member_labels` get neither
+count.
 
 ### The Silver Reader
 

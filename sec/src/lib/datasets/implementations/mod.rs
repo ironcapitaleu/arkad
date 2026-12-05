@@ -9,6 +9,7 @@
 //! - [`candidate_row`]: [`CandidateRow`], one row of `candidates`.
 //! - [`filing_row`]: [`FilingRow`], one row of `filings`.
 //! - [`finding_row`]: [`FindingRow`], one row of `findings`.
+//! - [`member_label_row`]: [`MemberLabelRow`], one row of `member_labels`.
 //! - [`provenance`]: [`Provenance`], the raw document of a row and the run that wrote it.
 //! - [`run_columns`]: [`RunColumns`], the version of the output and the run that wrote a row.
 //! - [`standardized_fact_row`]: [`StandardizedFactRow`], one row of `standardized_facts`.
@@ -19,6 +20,7 @@ pub mod as_is_fact_row;
 pub mod candidate_row;
 pub mod filing_row;
 pub mod finding_row;
+pub mod member_label_row;
 pub mod provenance;
 pub mod run_columns;
 pub mod standardized_fact_row;
@@ -29,6 +31,7 @@ pub use as_is_fact_row::AsIsFactRow;
 pub use candidate_row::CandidateRow;
 pub use filing_row::{FilingRow, SicSource};
 pub use finding_row::{FindingChange, FindingKind, FindingPeriod, FindingRow, FindingStep};
+pub use member_label_row::MemberLabelRow;
 pub use provenance::{Provenance, SourceKind};
 pub use run_columns::RunColumns;
 pub use standardized_fact_row::{FactChange, StandardizedFactRow};

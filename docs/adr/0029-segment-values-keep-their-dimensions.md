@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)). Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-692 comment `66a222a5`](https://linear.app/state-machine/issue/STA-692#comment-66a222a5), accessed 2026-12-04) |
+| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)). Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-692 comment `66a222a5`](https://linear.app/state-machine/issue/STA-692#comment-66a222a5), accessed 2026-12-04). Amendment 3: Proposed. The project lead confirms |
 | Date | 2026-11-15 |
 | Deciders | The project lead |
 | Ticket | [STA-502](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer) |
@@ -145,6 +145,61 @@ In dev on 2026-12-04, 11,330 filing periods reported segment contract revenue on
 - If a segment holds a share of an other part below the cut, its value is low by that share. For
   a small segment, that share of the segment value can be larger than 1%.
 - The rows of a fixed input change, so `transform_version` goes to 3, and silver runs again.
+
+## Amendment 3: Silver Stores the Label That a Filing Gives Each Member
+
+Date: 2026-12-05.
+
+**Reason.** The consequences of the decision keep the company labels of `lab.xml` out of silver.
+So the gold `segments` table names a member from the hand-made file `gold/segment_labels.csv`, or
+builds a name from the member name by a rule. At `e860c53`, that file holds 49 rows for six
+companies. Every other company gets a name such as "Amazon Web Services" from
+`AmazonWebServicesSegment`. In the S&P 500, 86% of the members on the business-segment axis are
+company-defined (see "Context"), so the rule names most segments of most companies. On
+2026-12-05, the lead asked that no label is hardcoded, and that each segment shows the name that
+the company filed ([STA-763](https://linear.app/state-machine/issue/STA-763), accessed
+2026-12-05).
+
+**Decision.** Silver stores the label that each filing gives each member of an axis, in a dataset
+`member_labels` with one row per filing, member, and label role. A member is an element whose name
+ends in `Member`. The row names the member as `dimensions` names it, without the suffix `Member`,
+so a reader joins a label to a fact by the member name. Both ingestion paths fill the dataset:
+
+- Backfill: the column `tlabel` of `tag.tsv` in the Notes file, for each member that the filing
+  names in `dim.tsv`. It gives the role `label` only. For a standard member, it gives the label of
+  the taxonomy.
+- New filing: `lab.xml` of the filing, stored as `raw_xbrl_labels`. It gives the roles `label` and
+  `terseLabel`.
+
+If a filing has rows from both paths, a read takes the rows of the instance, by the rule that
+picks one unit per filing for `as_is_facts`.
+
+**Options.**
+
+| Option | Companies with filed names | History before the new-filing path | Change to `as_is_facts` |
+| ------ | -------------------------- | ---------------------------------- | ----------------------- |
+| **A: a silver dataset from both paths (chosen)** | Every company that labels its members | Yes, from `tag.tsv` | None |
+| B: keep `gold/segment_labels.csv` and the rule | Six | Yes, for six companies | None |
+| C: a label on each pair of `dimensions` | Every company that labels its members | Yes | A new field in each pair, repeated on each fact |
+| D: gold reads `lab.xml` from the raw store | Every company with a stored `lab.xml` | No. The backfill stores no `lab.xml` | None |
+
+- B hardcodes labels, which the lead ruled out on 2026-12-05.
+- C changes the schema of the largest dataset, and repeats one label on every fact of a member.
+- D leaves the filings since 2009 without labels. Gold is SQL in BigQuery, and it reads no XML
+  file.
+
+**Consequences.**
+
+- Each transform unit writes a fifth dataset. A unit that the transform wrote before has no
+  `member_labels` unit, so the next run writes only that dataset for it. The rows of the other
+  datasets do not change, so `transform_version` stays.
+- The backfill gives the label of the taxonomy for a standard member, not the label of the
+  filing. Only `lab.xml` gives the label that a filing chooses for a standard member.
+- A member that no fact of a filing names gets a row from `lab.xml`, but no row from `tag.tsv`.
+- A member whose name ends in `Domain`, or a member of another namespace without the suffix, such
+  as `US` of the `country` namespace, gets no row.
+- The gold `segments` table reads the dataset in a later ticket (STA-764). Until then, it keeps
+  `gold/segment_labels.csv`.
 
 ## Options Considered
 
