@@ -1400,7 +1400,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The rule is `us-gaap/part/revenue@2`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
-  segment value. [ADR 0114](../docs/adr/0114-segment-revenue-from-a-part-needs-the-whole.md)
+  segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
 - A conflict on a segment fact blocks the candidate of its own dimensions. The candidate of the
   consolidated value stays.

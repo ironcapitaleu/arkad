@@ -183,8 +183,8 @@ impl PartDefinition {
     }
 
     /// Returns the definition with `parts_checked_for_segments`. Such a part gives a segment value
-    /// only if the filing reports the part without dimensions, at the value of the standard concept
-    /// without dimensions.
+    /// only if the filing reports the part without dimensions in the same span, within 0.5% of the
+    /// value of the standard concept without dimensions.
     #[must_use]
     pub const fn with_parts_checked_for_segments(
         self,

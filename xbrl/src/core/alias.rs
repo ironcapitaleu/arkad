@@ -9,6 +9,7 @@ use bigdecimal::{BigDecimal, Zero};
 use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue};
+use super::check_tolerance::exceeds_basis_points;
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::{Copies, conflicts_with};
@@ -348,8 +349,11 @@ impl OutsideParts<'_, '_> {
             other.dimensions.is_empty()
                 && other.has_span_of(self.period)
                 && value.is_some_and(|value| {
-                    (value.abs() - consolidated).abs() * BigDecimal::from(BASIS_POINTS_DIVISOR)
-                        <= consolidated * BigDecimal::from(WHOLE_PART_ALLOWANCE_BASIS_POINTS)
+                    !exceeds_basis_points(
+                        &(value.abs() - consolidated),
+                        consolidated,
+                        WHOLE_PART_ALLOWANCE_BASIS_POINTS,
+                    )
                 })
         })
     }
@@ -360,18 +364,12 @@ impl OutsideParts<'_, '_> {
 const MATERIAL_SHARE_PERCENT: u32 = 1;
 
 /// How far, in basis points of the consolidated value, the value without dimensions of a checked
-/// part can lie from the consolidated value and still show that the part is the whole: 50, or
-/// 0.5%.
+/// part can lie from the consolidated value and still show that the part is the whole.
 ///
 /// If the part is the whole, its two values in one filing differ only by rounding to other
 /// `decimals`. A value rounded to millions lies at most 0.5 million from the exact value, which is
-/// 0.5% of a revenue of 100 million. A part that leaves out another line of revenue differs by
-/// more: 7.9% for the oil and gas sales of a producer whose other revenue is gathering and
-/// processing.
+/// 0.5% of a revenue of 100 million.
 const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
-
-/// One basis point as a share: 1 in 10,000.
-const BASIS_POINTS_DIVISOR: u32 = 10_000;
 
 /// The checks of the part rule on the concepts of the periods that fall within one period.
 struct PartBlockers<'a> {
@@ -969,7 +967,6 @@ mod tests {
         ]
     }
 
-    /// Returns the dimensions and the rule of each candidate.
     /// Returns a plug-in whose revenue list holds `Revenues`, with the goods part. The goods part
     /// gives a segment value only if the filing shows that it is the whole.
     fn checked_goods_plugin() -> FakeTaxonomy {
@@ -1013,6 +1010,7 @@ mod tests {
         ]
     }
 
+    /// Returns the dimensions and the rule of each candidate.
     fn dimensions_and_rules(candidates: FilingCandidates) -> Vec<(Dimensions, RuleId)> {
         candidates
             .candidates
@@ -2627,6 +2625,26 @@ mod tests {
             (Dimensions::default(), rule_of("us-gaap/part/revenue@2")),
             (segment("US"), rule_of("us-gaap/part/revenue@2")),
         ];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_no_checked_part_when_the_consolidated_value_is_blocked() {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let mut facts = lincoln_electric_facts(&filing, "2535791000");
+        let mut disagreeing_revenues = fact(&filing, "Revenues", "2600000000");
+        disagreeing_revenues.copy_rank = 1;
+        facts.push(disagreeing_revenues);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(Dimensions::default(), rule_of("us-gaap/alias/revenue@1"))];
 
         let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
 

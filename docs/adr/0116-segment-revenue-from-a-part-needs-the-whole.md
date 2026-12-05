@@ -1,4 +1,4 @@
-# ADR 0114: A Segment Gets Its Revenue From a Part Only if the Filing Shows the Part Is the Whole
+# ADR 0116: A Segment Gets Its Revenue From a Part Only if the Filing Shows the Part Is the Whole
 
 | Field | Value |
 | ----- | ----- |
@@ -32,8 +32,8 @@ accessed 2026-12-05):
 
 The project lead accepted option 4 of the SPIKE on 2026-12-05
 ([STA-767 comment](https://linear.app/state-machine/issue/STA-767/spike-does-a-revenue-component-alone-give-the-revenue-of-a-segment),
-accessed 2026-12-05). The option needs a rounding allowance, and the SPIKE did not fix its size
-for a check inside one filing. This ADR records the rule and the size of the allowance. Silver
+accessed 2026-12-05). The option needs a rounding allowance. The SPIKE ran with an allowance of
+0.5% but did not choose it for a check inside one filing. This ADR records the rule and the size of the allowance. Silver
 stores the result in `standardized_facts`, so a change of either one needs a new silver run.
 
 ## Decision
@@ -41,7 +41,7 @@ stores the result in `standardized_facts`, so a change of either one needs a new
 1. **A checked part gives a segment `Revenue` only if the same filing reports the part without
    dimensions in the same span, and its absolute value lies within the allowance of the
    consolidated value.** Without a consolidated value, the checked part gives no segment value.
-   The part rule of `Revenue` becomes `us-gaap/part/revenue@2`.
+   The part rule of `Revenue` is `us-gaap/part/revenue@2`.
 2. **The allowance is 50 basis points (0.5%) of the consolidated value.** The constant
    `WHOLE_PART_ALLOWANCE_BASIS_POINTS` in `xbrl/src/core/alias.rs` holds it.
 3. **The other parts of `Revenue` and the parts of every other standard concept get no check.**
@@ -54,10 +54,10 @@ The allowance, measured on 2026-12-05 with the facts of the SPIKE.
 
 | Option | Largest rounding it covers | Partial cases of the SPIKE it drops |
 | ------ | -------------------------- | ----------------------------------- |
-| Exact equality | None | 3 of 3 |
-| **50 basis points (chosen)** | A value rounded to millions, on a revenue of 100 million | 3 of 3 (the closest, Anadarko, differs by 7.9%) |
-| 10 basis points, as the roll-up checks | A value rounded to millions, on a revenue of 500 million | 3 of 3 |
-| Half a unit of the coarser `decimals` of the two facts | Each rounding exactly | 3 of 3 |
+| Exact equality | None | 2 of 2 |
+| **50 basis points (chosen)** | A value rounded to millions, on a revenue of 100 million | 2 of 2 (the closer, Anadarko, differs by 7.9%) |
+| 10 basis points, as the roll-up checks | A value rounded to millions, on a revenue of 500 million | 2 of 2 |
+| Half a unit of the coarser `decimals` of the two facts | Each rounding exactly | 2 of 2 |
 
 - 50 basis points is the allowance of the SPIKE run that kept 92.9% of the values. So the measured
   share holds for the rule.

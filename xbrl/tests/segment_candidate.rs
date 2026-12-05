@@ -299,7 +299,7 @@ fn should_block_only_the_segment_candidate_when_the_segment_fact_has_a_conflict(
 }
 
 #[test]
-fn should_give_no_segment_candidate_from_the_goods_part_when_the_rest_of_the_segment_revenue_is_contract_revenue()
+fn should_give_no_segment_candidate_from_the_goods_part_when_the_goods_part_without_dimensions_is_not_the_consolidated_revenue()
  {
     let us_gaap = UsGaap::new();
     let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])

@@ -74,8 +74,8 @@ pub struct PartAliases {
     /// [`PartAliases::other_parts_of`] lists them, in the period, with any value, zero included.
     pub other_part_totals: Vec<ConceptName>,
     /// The parts that give a segment value only if the filing shows that the part is the whole:
-    /// the filing reports the part without dimensions, at the value of the standard concept
-    /// without dimensions.
+    /// the filing reports the part without dimensions in the same span, within 0.5% of the value
+    /// of the standard concept without dimensions.
     pub parts_checked_for_segments: Vec<ConceptName>,
 }
 
