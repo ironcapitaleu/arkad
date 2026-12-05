@@ -1,0 +1,11 @@
+[
+  {
+    "cik": "0001234567",
+    "name": "NEW NAME CORP",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "6022",
+    "latest_filed": "2025-05-02"
+  }
+]

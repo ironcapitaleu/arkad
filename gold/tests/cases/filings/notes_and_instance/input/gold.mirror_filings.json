@@ -1,0 +1,36 @@
+[
+  {
+    "filing_id": "sec:0000320193-25-000079",
+    "cik": "0000320193",
+    "accession_number": "0000320193-25-000079",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2025-10-31",
+    "accepted": "2025-10-31T10:01:00Z",
+    "period_of_report": "2025-09-30",
+    "fiscal_year": 2025,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [],
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000320193-25-000079",
+    "cik": "0000320193",
+    "accession_number": "0000320193-25-000079",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2025-10-31",
+    "accepted": "2025-10-31T10:01:00Z",
+    "period_of_report": "2025-09-27",
+    "fiscal_year": 2025,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [],
+    "source": "instance"
+  }
+]

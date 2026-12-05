@@ -1,0 +1,36 @@
+[
+  {
+    "filing_id": "sec:0000777777-25-000003",
+    "cik": "0000777777",
+    "accession_number": "0000777777-25-000003",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2025-03-10",
+    "accepted": "2025-03-10T12:00:00Z",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY",
+    "company_name": "SAMPLE CO",
+    "sic": "2834",
+    "fiscal_year_end_month": 12,
+    "tickers": [],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000777777-25-000020",
+    "cik": "0000777777",
+    "accession_number": "0000777777-25-000020",
+    "form": "10-K/A",
+    "is_amendment": true,
+    "filed": "2025-04-15",
+    "accepted": "2025-04-15T12:00:00Z",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY",
+    "company_name": "SAMPLE CO",
+    "sic": "2834",
+    "fiscal_year_end_month": 12,
+    "tickers": [],
+    "source": "instance"
+  }
+]

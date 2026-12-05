@@ -92,7 +92,7 @@ One row per filing:
 
 The SEC file `company_tickers.json` lists each CIK with its tickers and titles
 ([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). The
-latest filing is the filing with the latest filing date.
+latest filing is the filing with the latest filing date, and on a tie the latest acceptance time.
 
 ## `screener.json`
 
@@ -133,9 +133,9 @@ ratio that needs a price, such as the price-to-earnings ratio.
 | Field | Value |
 | ----- | ----- |
 | `cik`, `name`, `tickers` | As in `companies.json` |
-| `currency` | The currency of the amounts, as "Rules for Every File" says |
-| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing |
-| `sic` | The SIC code of the latest filing, four digits |
+| `currency` | The currency of the amounts, as "Rules for Every File" says. If two units have a `Revenue` value at the latest period end, the first unit in alphabetical order wins, as in the lines |
+| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
+| `sic` | The SIC code of the latest filing that holds one, four digits |
 
 ### `financials`
 
