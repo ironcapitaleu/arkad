@@ -241,7 +241,7 @@ pub fn taxonomy_element_rows<T: RemovedElements>(
 /// role.
 ///
 /// A member row takes the kind of its axis. [`SegmentAxes`] rules out a member whose axis is not a
-/// segment axis of `taxonomy`. Such a member gives no row.
+/// segment axis of `taxonomy`. In a release build, such a member gives no row.
 ///
 /// # Panics
 ///
@@ -583,7 +583,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_only_the_segment_axes_unit_when_only_the_segment_axes_change() {
+    async fn should_write_only_the_segment_axes_unit_when_only_the_member_roles_change() {
         let (_directory, store) = store();
         write(&store, 1).await;
         let taxonomy = EditedUsGaap::without_last_member_role();

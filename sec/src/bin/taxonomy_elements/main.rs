@@ -29,7 +29,7 @@ use json_log::init_logger;
 use storage_root::root_or_default;
 
 /// The events of a run. `Skipped` and `Written` name a release unit, because a run logs one of them
-/// for each dataset it writes.
+/// per unit.
 #[derive(Clone, Copy)]
 enum ReleaseEvent {
     Failed,
