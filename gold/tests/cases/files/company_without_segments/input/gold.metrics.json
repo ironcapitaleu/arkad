@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": 0.5
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "metric": "cash_and_investments",
+    "amount": "700"
+  }
+]
