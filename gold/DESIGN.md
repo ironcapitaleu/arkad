@@ -220,8 +220,16 @@ a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
 The values come from `CommonStockSharesOutstanding` of the as-is facts: copy rank 0, an instant,
 and no dimension or one dimension. A value of a filing can sit in an instance unit and in a Notes
 file. It counts once, with the value of the instance unit. The latest filing for a date has the
-latest filing date, then the latest acceptance time, then the largest filing ID. A filing gives one
-total per date:
+latest filing date, then the latest acceptance time, then the largest filing ID.
+
+An amendment counts neither for a split nor for a value. An amendment is a filing that
+`mirror_filings` marks with `is_amendment`: its form ends with `/A`, or its cover sets the
+amendment flag. An amendment filed after a split can refile a date before the split with the value
+before the split. That value would show a reverse split, and it would be the latest value of the
+date. So each date takes the latest filing that is no amendment. An amendment that corrects a value
+does not count either. A form outside `mirror_filings`, such as a 20-F, counts as no amendment.
+
+A filing gives one total per date:
 
 1. If the company reports a value without dimensions, that value counts.
 2. Otherwise the sum over the members of the axis `ClassOfStock` counts. If both `CommonClassC`
@@ -255,11 +263,8 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    nine or more months later counts as a new split, and the next nine months run from it. The
    table `split_events` holds one row per counted split. A split adjusts each filing with an
    earlier filing date. The rule fails in two cases:
-   - An amendment filed after a split refiles a date before the split with the value before the
-     split. The amendment shows a reverse split. Each filing before the amendment then gets a
-     wrong factor: a filing before the split loses the split, and a filing between the split and
-     the amendment gets the reverse split. The as-is facts hold no form, so the rule cannot skip
-     amendments.
+   - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
+     split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at

@@ -51,8 +51,8 @@ flowchart TD
         comp --> fil["Step 7<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
         fil --> sp["Step 8<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
         sp --> sl["Step 9<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
-        sl --> se["Step 10<br/>build_split_events<br/>in: mirror_as_is_facts<br/>out: split_events"]
-        se --> sh["Step 11<br/>build_shares<br/>in: mirror_as_is_facts, split_events<br/>out: shares"]
+        sl --> se["Step 10<br/>build_split_events<br/>in: mirror_as_is_facts, mirror_filings<br/>out: split_events"]
+        se --> sh["Step 11<br/>build_shares<br/>in: mirror_as_is_facts, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 12<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 13<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 14<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
@@ -89,8 +89,8 @@ The `build_id` is the ID of the workflow execution.
 | 7 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
 | 8 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
 | 9 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
-| 10 | `CALL gold.build_split_events()` | `mirror_as_is_facts` | `split_events` | 5 GB |
-| 11 | `CALL gold.build_shares()` | `mirror_as_is_facts`, `split_events` | `shares` | 5 GB |
+| 10 | `CALL gold.build_split_events()` | `mirror_as_is_facts`, `mirror_filings` | `split_events` | 5 GB |
+| 11 | `CALL gold.build_shares()` | `mirror_as_is_facts`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 12 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 13 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 14 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
@@ -543,8 +543,8 @@ in full, or the columns the step needs.
 | 7. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
 | 8. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
 | 9. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
-| 10. `build_split_events` | 1 GB | `mirror_as_is_facts` | 5 GB |
-| 11. `build_shares` | 1 GB | `mirror_as_is_facts`, `split_events` | 5 GB |
+| 10. `build_split_events` | 1 GB | `mirror_as_is_facts`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
+| 11. `build_shares` | 1 GB | `mirror_as_is_facts`, `split_events`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
 | 12. `build_per_share_lines` | 1.3 GB | `statement_lines`, `split_events` | 5 GB |
 | 13. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
 | 14. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |

@@ -1,10 +1,11 @@
--- Table: split_events. Inputs: gold.mirror_as_is_facts. Ticket: STA-709.
+-- Table: split_events. Inputs: gold.mirror_as_is_facts, gold.mirror_filings. Ticket: STA-709.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
 WITH RECURSIVE
   -- One value per filing, date, and member. A filing can sit in an instance unit and in a Notes
-  -- file. The row of the instance unit wins, then the row of the latest unit.
+  -- file. The row of the instance unit wins, then the row of the latest unit. An amendment counts
+  -- for nothing: it can refile a count from before a later split.
   facts AS (
     SELECT
       fact.cik,
@@ -22,6 +23,12 @@ WITH RECURSIVE
       AND IFNULL(fact.quarters, 0) = 0
       AND ARRAY_LENGTH(fact.dimensions) <= 1
       AND fact.value_numeric IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM `${gold}.mirror_filings` AS filing
+        WHERE filing.filing_id = fact.filing_id
+          AND filing.is_amendment
+      )
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY fact.cik, fact.filing_id, fact.period_end, dimension.item.axis, dimension.item.member
       ORDER BY IF(fact.source = 'instance', 0, 1), fact.unit_key DESC
