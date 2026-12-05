@@ -83,8 +83,8 @@ as an owner of the project.
    deploy/tofu/bootstrap.sh <project_id> <region>
    ```
 
-The script changes nothing that exists, so the owner runs it again after a change of its list of
-APIs. If the bucket exists, the script checks each setting of
+The script changes nothing that exists. If its list of APIs changes, the owner runs it again.
+If the bucket exists, the script checks each setting of
 the list below. If one is missing, the script fails and prints how to add it.
 
 The bucket has these settings:

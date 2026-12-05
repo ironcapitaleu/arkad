@@ -98,7 +98,7 @@ run "should_place_the_dataset_in_the_region_of_silver_for_gold" {
   command = apply
 
   assert {
-    condition     = "${google_bigquery_dataset.gold.dataset_id} ${google_bigquery_dataset.gold.location} ${google_bigquery_dataset.gold.delete_contents_on_destroy}" == "gold europe-west6 false"
+    condition     = "${google_bigquery_dataset.gold.dataset_id} ${google_bigquery_dataset.gold.location} ${google_bigquery_dataset.gold.delete_contents_on_destroy}" == "gold ${google_bigquery_dataset.silver.location} false"
     error_message = "Got '${google_bigquery_dataset.gold.dataset_id} ${google_bigquery_dataset.gold.location} ${google_bigquery_dataset.gold.delete_contents_on_destroy}'."
   }
 }
@@ -161,8 +161,47 @@ run "should_wrap_the_select_of_its_file_in_truncate_and_insert_for_build_stateme
   command = apply
 
   assert {
-    condition     = google_bigquery_routine.gold_build["statement_periods"].definition_body == "-- Rebuilds `statement_periods` from the SELECT of `gold/sql/statement_periods.sql`.\nTRUNCATE TABLE `arkad-dev-516509.gold.statement_periods`;\nINSERT INTO `arkad-dev-516509.gold.statement_periods` (cik, block, period_end)\n${trimsuffix(trimspace(templatefile("${path.module}/../../gold/sql/statement_periods.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })), ";")}\n;\n"
+    condition     = google_bigquery_routine.gold_build["statement_periods"].definition_body == "-- Rebuilds `statement_periods` from the SELECT of `gold/sql/statement_periods.sql`.\nTRUNCATE TABLE `arkad-dev-516509.gold.statement_periods`;\nINSERT INTO `arkad-dev-516509.gold.statement_periods` (cik, block, period_end)\n-- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Ticket: STA-710.\n-- One row per period of the statements of a company: per CIK, block, and period end.\n-- Stub: it reads no table and returns no rows, with the columns and types of the table.\nSELECT\n  CAST(NULL AS STRING) AS cik,\n  CAST(NULL AS STRING) AS block,\n  CAST(NULL AS DATE) AS period_end\nFROM UNNEST(ARRAY<INT64>[])\n;\n"
     error_message = "Got '${google_bigquery_routine.gold_build["statement_periods"].definition_body}'."
+  }
+}
+
+run "should_drop_the_final_semicolon_of_the_select_when_the_select_ends_with_a_semicolon" {
+  command = plan
+
+  variables {
+    build_select = "SELECT 1 AS a;\n"
+  }
+
+  assert {
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
+  }
+}
+
+run "should_end_the_insert_after_the_comment_when_the_select_ends_with_a_comment" {
+  command = plan
+
+  variables {
+    build_select = "SELECT 1 AS a\n-- note\n"
+  }
+
+  assert {
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n-- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
+  }
+}
+
+run "should_drop_the_semicolon_before_the_comment_when_the_select_ends_with_a_semicolon_and_a_comment" {
+  command = plan
+
+  variables {
+    build_select = "SELECT 1 AS a; -- note\n"
+  }
+
+  assert {
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a -- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
   }
 }
 

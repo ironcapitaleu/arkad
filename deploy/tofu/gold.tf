@@ -38,7 +38,9 @@ resource "google_bigquery_routine" "gold_build" {
     gold    = local.gold
     table   = each.key
     columns = join(", ", try([for field in local.gold_tables[each.key].schema : field.name], []))
-    select  = trimsuffix(trimspace(each.value), ";")
+    # The template drops one final `;` of the SELECT, also before a final comment, and ends the
+    # INSERT with its own `;`.
+    select = each.value
   })
 
   lifecycle {
