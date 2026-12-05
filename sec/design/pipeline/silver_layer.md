@@ -367,12 +367,13 @@ read of the report takes the rows with `step = series`, and the rows of `Undecla
 ### `member_labels`
 
 One row per filing, member, and label role, per raw document. A member is an element whose name
-ends in `Member`. The parse filing step writes the rows next to the `as_is_facts` of the filing.
+ends in `Member` or `Domain`, the suffixes that `dimensions` drops. The parse filing step writes
+the rows next to the `as_is_facts` of the filing.
 
 | Column | Arrow type | From |
 | ------ | ---------- | ---- |
 | `filing_id`, `entity_scheme`, `entity_id` | `utf8` | The filing, as in `as_is_facts`. `entity_id` is the CIK, and `filing_id` holds the accession number |
-| `member` | `utf8` | `MemberLabel::member`: the element name without `Member`, as `dimensions` of `as_is_facts` names the member, for example `AmericasSegment` |
+| `member` | `utf8` | `MemberLabel::member`: the element name without `Member` or `Domain`, as `dimensions` of `as_is_facts` names the member, for example `AmericasSegment` |
 | `role` | `utf8` | `label` or `terseLabel` |
 | `label` | `utf8` | The text of the label, without leading and trailing whitespace |
 | Ingestion provenance | as in `as_is_facts` | The raw document of the filing |
@@ -385,14 +386,15 @@ The two paths give these labels:
 | New filing | None. The parse of an instance writes no row | None | None |
 
 - The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
-  `AmericasSegmentMember`. It takes the row of the filing (`custom` 1, `version` the accession
-  number). If the filing defines no such tag, it takes the standard tag (`custom` 0) of the
-  highest `version`. A tag of another filing never counts. The `tlabel` of a standard tag is the
+  `AmericasSegmentMember` or `AmericasSegmentDomain`. It takes the row of the filing (`custom` 1,
+  `version` the accession number). If the filing defines no such tag, it takes the standard tag
+  (`custom` 0) of the latest taxonomy year, the part of `version` after `/`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
 - A filing without a member writes no row and no error.
-- **Which source wins.** If a filing has rows from both paths, a read takes the rows of
-  `source_kind` `instance`, by the rule of [Current Facts](#current-facts). The Notes rows count
-  only for a filing that no instance unit holds.
+- **Which source wins.** A read runs the steps of [Current Facts](#current-facts) per filing,
+  member, and role, over the units that hold a row for them. So the row of an instance unit wins.
+  A Notes row counts if no instance unit holds a row for that member and role, for example if the
+  store holds no `lab.xml` for the filing.
 
 ### `taxonomy_elements`
 
@@ -746,7 +748,8 @@ as-is concept instead of the standard concept.
 
 A filing can sit in more than one current unit: once per source, and in a monthly and a quarterly
 Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`,
-`candidates`, and `member_labels` runs these steps, and keeps one unit per filing:
+and `candidates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
+them per filing, member, and role (see [`member_labels`](#member_labels)):
 
 1. Take only current units (see [Replays](#replays)). A read "as silver held it at time T" takes
    the units current at T.
