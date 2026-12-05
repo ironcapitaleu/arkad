@@ -327,7 +327,7 @@ mod tests {
     async fn should_give_one_row_per_fact_and_candidate_when_building_the_fixture_filing() {
         let input = fixture_standardized_filing().await;
 
-        let expected_result = (613, 104, 0);
+        let expected_result = (613, 106, 0);
 
         let output = output_of(input).await;
         let result = (
@@ -525,7 +525,7 @@ mod tests {
         let expected_result = serde_json::json!({
             "accession_number": "0001628280-26-068246",
             "as_is_facts_count": 613,
-            "candidates_count": 104,
+            "candidates_count": 106,
             "findings_count": 0,
         });
 

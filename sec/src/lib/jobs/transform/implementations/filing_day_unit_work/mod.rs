@@ -321,7 +321,7 @@ mod tests {
         let expected_result = Ok(UnitOutcome::Written {
             rows_written: BTreeMap::from([
                 ("as_is_facts".to_owned(), 613),
-                ("candidates".to_owned(), 104),
+                ("candidates".to_owned(), 106),
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
@@ -367,7 +367,7 @@ mod tests {
         let expected_result = Ok(UnitOutcome::Written {
             rows_written: BTreeMap::from([
                 ("as_is_facts".to_owned(), 1226),
-                ("candidates".to_owned(), 208),
+                ("candidates".to_owned(), 212),
                 ("filings".to_owned(), 2),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
@@ -448,7 +448,7 @@ mod tests {
         let expected_result = Ok(UnitOutcome::Written {
             rows_written: BTreeMap::from([
                 ("as_is_facts".to_owned(), 613),
-                ("candidates".to_owned(), 104),
+                ("candidates".to_owned(), 106),
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),

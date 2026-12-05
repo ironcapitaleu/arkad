@@ -1,17 +1,18 @@
 ---
 source: xbrl/src/core/elements/
-last-verified: 2026-11-27
+last-verified: 2026-12-05
 update-frequency: on-code-change
 ---
 
 # Standard Concepts
 
-These are the 60 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 61 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
   `IncomeStatementConcept`, `CashFlowConcept`.
-- `CanonicalElementKind::Disclosure(DisclosureConcept)`: `PerShareConcept`, `DebtMaturityConcept`.
+- `CanonicalElementKind::Disclosure(DisclosureConcept)`: `PerShareConcept`, `DebtMaturityConcept`,
+  `ShareCountConcept`.
 
 A table names a concept as `BalanceSheetConcept::Assets.element()`. Silver stores the variant name,
 such as `Assets`, from `Concept::name()`.
@@ -120,6 +121,15 @@ the total within ±5% (`Summed`), and a bucket has values only at fiscal year en
 | DebtDueInYearFour | Part | FiscalYearEnd |
 | DebtDueInYearFive | Part | FiscalYearEnd |
 | DebtDueAfterYearFive | Part | FiscalYearEnd |
+
+## Share Count (`ShareCountConcept`)
+
+A disclosure. Its concepts have no placement. Each value is an instant in the unit `shares`
+(`Measured`). A fact in another unit gives no candidate.
+
+| Concept | Unit |
+| --- | --- |
+| SharesOutstanding | shares |
 
 ## Groups
 
