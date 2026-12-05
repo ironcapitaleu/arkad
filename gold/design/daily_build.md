@@ -536,7 +536,7 @@ in full, or the columns the step needs.
 | 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 1.1 GB. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB | 20 GB |
 | 5. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
-| 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and four columns of `mirror_standardized_facts` | 5 GB |
+| 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and five columns of `mirror_standardized_facts` | 5 GB |
 | 7. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
 | 8. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
 | 9. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |

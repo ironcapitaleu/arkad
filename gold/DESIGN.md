@@ -43,9 +43,10 @@ development holds 15,298 such companies.
 - **Dates** are ISO 8601 calendar dates, such as `2026-09-30`.
 - **Amounts** are in units of the currency of the company, not in thousands. The currency is the
   `currency` field, such as `USD`. It is the `unit` of the `Revenue` value of the company with the
-  latest period end. A company without a `Revenue` value has the currency `USD`. A line holds only
-  values in the currency, and a per-share line only values in the currency per share, such as
-  `USD/shares`.
+  latest period end. If two units have a `Revenue` value at that period end, the first unit in
+  alphabetical order wins. A company without a `Revenue` value has the currency `USD`. A line
+  holds only values in the currency, and a per-share line only values in the currency per share,
+  such as `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
   per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
   value over the product of the splits that the company reported after that filing. The filing of
@@ -87,12 +88,13 @@ One row per filing:
 | Column | Value |
 | ------ | ----- |
 | `cik` | The CIK, ten digits |
-| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing |
+| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing that holds one |
 | `tickers` | The tickers of the CIK in `company_tickers.json`, in the order of the file. The main ticker comes first. An empty array if the file has no entry |
 
 The SEC file `company_tickers.json` lists each CIK with its tickers and titles
 ([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). The
-latest filing is the filing with the latest filing date, and on a tie the latest acceptance time.
+latest filing is the filing with the latest filing date. On a tie, the latest acceptance time wins,
+then the highest accession number.
 
 ## `screener.json`
 
@@ -133,7 +135,7 @@ ratio that needs a price, such as the price-to-earnings ratio.
 | Field | Value |
 | ----- | ----- |
 | `cik`, `name`, `tickers` | As in `companies.json` |
-| `currency` | The currency of the amounts, as "Rules for Every File" says. If two units have a `Revenue` value at the latest period end, the first unit in alphabetical order wins, as in the lines |
+| `currency` | The currency of the amounts, as "Rules for Every File" says |
 | `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
 | `sic` | The SIC code of the latest filing that holds one, four digits |
 
