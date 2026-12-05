@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 1](#amendment-1-two-more-rejected-options): Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 1](#amendment-1-two-more-rejected-options): Accepted by the project lead on 2026-12-05 ([STA-707 comment `fd248f21`](https://linear.app/state-machine/issue/STA-707#comment-fd248f21), accessed 2026-12-05) |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-707](https://linear.app/state-machine/issue/STA-707), accessed 2026-12-04 |
@@ -51,7 +51,7 @@ Terms:
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-707 comment `fd248f21`](https://linear.app/state-machine/issue/STA-707#comment-fd248f21), accessed 2026-12-05) |
 | Date | 2026-12-05 |
 
 **Reason.** The section "Options Considered" does not name two options that keep the bucket
