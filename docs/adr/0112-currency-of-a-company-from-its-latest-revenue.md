@@ -1,0 +1,84 @@
+# ADR 0112: The Currency of a Company Comes From Its Latest Revenue Value
+
+| Field | Value |
+| ----- | ----- |
+| Status | Proposed. The project lead confirms |
+| Date | 2026-12-05 |
+| Deciders | The project lead |
+| Ticket | [STA-710](https://linear.app/state-machine/issue/STA-710), accessed 2026-12-05 |
+
+## Context
+
+Each company file of gold has one `currency` field, such as `USD`. The amounts of the statement
+lines are in that currency. Silver holds a `unit` per value, and a company can file values in
+more than one unit. So gold needs one rule that picks one unit per company.
+
+Two SQL files of the gold build compute the currency:
+
+- `gold/sql/statement_lines.sql`
+  ([STA-710](https://linear.app/state-machine/issue/STA-710), accessed 2026-12-05) keeps only the
+  values in the currency, and the per-share values in the currency per share.
+- `gold/sql/companies.sql`
+  ([STA-718](https://linear.app/state-machine/issue/STA-718), accessed 2026-12-05, PR
+  [ironcapitaleu/arkad#869](https://github.com/ironcapitaleu/arkad/pull/869), accessed 2026-12-05)
+  writes the `currency` field.
+
+The contract of `statement_lines.sql` names its inputs: `mirror_standardized_facts`,
+`mirror_filings`, and `statement_periods`. It does not name `companies`. So each file computes the
+currency on its own. If the two files used different rules, a company file would show amounts in
+one unit and name another unit in `currency`.
+
+**Tie**: two `Revenue` values of one company in different units share the latest period end.
+
+## Decision
+
+1. **The currency of a company is the `unit` of its `Revenue` value with the latest period end.**
+   Values with a `null` amount do not count.
+2. **On a tie, the first unit in alphabetical order counts.** For example, `EUR` wins over `USD`.
+3. **A company without a `Revenue` value has the currency `USD`.**
+4. **`statement_lines.sql` and `companies.sql` both follow this rule.** Each sorts the `Revenue`
+   values by period end, latest first, then by unit, and takes the first unit.
+
+## Options Considered
+
+Reviewed on 2026-12-05 on commit `6591bd37` of `feat/gold-statements` and commit `f12b2f1f` of
+`feat/gold-companies`. The count of ties in silver is not measured.
+
+| Option | Input it needs | Same result on every run | Same rule in both files |
+| ------ | -------------- | ------------------------ | ----------------------- |
+| **A (chosen): first unit in alphabetical order** | `mirror_standardized_facts` only | Yes | Yes, one `ORDER BY period_end DESC, unit` in each file |
+| B: the unit of the value with the later filing date | A join with `mirror_filings` in both files | No, if both values come from one filing | Yes, with a longer query |
+| C: `statement_lines.sql` reads `currency` from `companies` | `companies` as a new input of `statement_lines` | Yes | Yes, one rule in one file |
+| D: no tie rule | `mirror_standardized_facts` only | No, BigQuery returns either unit | No |
+
+- A needs no new input, and the result depends on the data only.
+- B still needs a second tie rule if both values come from one filing.
+- C changes the contract of `statement_lines` and makes the build order of the two tables matter.
+- D can give a company file amounts in one unit and a `currency` field in another.
+
+## Consequences
+
+- Both files return the same currency for each company, on every run.
+- On a tie, the currency follows the alphabet and not the economics of the company. A company that
+  reports in `USD` and files the same `Revenue` in `EUR` gets `EUR`.
+- The case `gold/tests/cases/statement_lines/currency_tie_first_unit/` checks the tie in
+  `statement_lines.sql`.
+- The rule does not cover a company that changes its currency between two periods. Gold shows
+  only the values in the currency of the latest `Revenue` value. The older values in the other
+  unit stay out of the lines.
+
+## Open Questions
+
+- How many companies of silver have a tie. A count would show whether rule 2 picks a unit for a
+  real company. The project lead decides whether a query for it is worth the bytes.
+- If gold adds a currency conversion, the rule for older values in another unit reopens.
+
+## Sources
+
+- `gold/sql/statement_lines.sql`, the block `currencies`, at commit `6591bd37`
+  ([statement_lines.sql](https://github.com/ironcapitaleu/arkad/blob/6591bd37/gold/sql/statement_lines.sql),
+  accessed 2026-12-05).
+- `gold/sql/companies.sql`, the block `currencies`, at commit `f12b2f1f`
+  ([companies.sql](https://github.com/ironcapitaleu/arkad/blob/f12b2f1f/gold/sql/companies.sql),
+  accessed 2026-12-05).
+- The project lead asked for this ADR on 2026-12-05, in the chat of the STA-710 session.

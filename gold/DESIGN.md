@@ -44,7 +44,8 @@ development holds 15,298 such companies.
 - **Amounts** are in units of the currency of the company, not in thousands. The currency is the
   `currency` field, such as `USD`. It is the `unit` of the `Revenue` value of the company with the
   latest period end. If two units share that end, the first unit in alphabetical order counts. A
-  company without a `Revenue` value has the currency `USD`. A line holds only
+  company without a `Revenue` value has the currency `USD`
+  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)). A line holds only
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
@@ -199,10 +200,10 @@ quarter of silver:
 3. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 
-A filed quarter and a fourth quarter of silver win over a derived quarter. A per-share value gets
-no derived quarter. A per-share value of a rule `core/period/` stays out of the lines too. A
-derived quarter takes the filing of its first value. It covers the days after the previous period
-end up to the period end, so a quarter of 14 weeks in a 53-week year needs no other rule.
+A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
+of the lines too. A derived quarter takes the filing of its first value. It covers the days after
+the previous period end up to the period end, so a quarter of 14 weeks in a 53-week year needs no
+other rule.
 
 With a first value of four quarters, gold derives a fourth quarter where silver holds none. Gold
 does not apply the checks of the rule `core/period/q4-from-fy`, such as the minimum length of the
