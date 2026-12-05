@@ -545,9 +545,8 @@ name of its latest filing as `name`
 
 ## Segment Labels
 
-Gold reads the segment values from `as_is_facts`, through `mirror_as_is_facts`. On 2026-12-04 the
-view `silver.segments` lacks the segment revenue of Alphabet. Silver names the geographic axis
-`Geographical`. A member of `BusinessSegments` gets the `axis` value `business`, and a member of
+Gold reads the segment values from `as_is_facts`, through `mirror_as_is_facts`. Silver names the
+geographic axis `Geographical`. A member of `BusinessSegments` gets the `axis` value `business`, and a member of
 `Geographical` gets `geographic`.
 
 [`../DESIGN.md`, "Segment Labels"](../DESIGN.md#segment-labels) defines the file
