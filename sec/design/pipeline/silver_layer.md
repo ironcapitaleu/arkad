@@ -390,7 +390,7 @@ The two paths give these labels:
   `version` the accession number). If the filing defines no such tag, it takes the standard tag
   (`custom` 0) of the latest taxonomy year, the part of `version` after `/`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
-- The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US`, the language that the
+- The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
   EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
   the first one counts.
 - A filing without `lab.xml`, or without a member, writes no row and no error. If the `lab.xml` is

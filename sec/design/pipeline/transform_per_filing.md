@@ -314,8 +314,8 @@ pub struct FilingRows {
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
   document.
-- The `Conflict` findings and the parser findings `UnmappedRow` and `UndeclaredFamily` go to
-  `findings` with `step = filing`
+- The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
+  `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`

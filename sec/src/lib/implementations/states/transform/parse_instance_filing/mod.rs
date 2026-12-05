@@ -401,7 +401,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_give_the_member_labels_of_the_label_file_when_the_store_holds_one() {
+    async fn should_give_the_member_labels_of_the_label_file_when_the_input_holds_one() {
         let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
         state.input.labels = Some(LABEL_FILE.as_bytes().to_vec());
 

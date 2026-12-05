@@ -145,9 +145,10 @@ Rules of the layout:
   so a taxonomy plug-in cannot give the data type.
 - A parser returns `Finding` values next to its facts. `Finding::UnmappedRow` names a row that the
   parser dropped, and `Finding::UndeclaredFamily` names a family that no plug-in declares. Only a
-  `sub` row that breaks a rule fails the filing.
+  `sub` row that breaks a rule fails the filing. `Finding::InvalidLabelFile` names a label file
+  that is not UTF-8 or not XML. The caller of the label parser gives it.
 
-**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
+**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
 
 ### Types That Change
 

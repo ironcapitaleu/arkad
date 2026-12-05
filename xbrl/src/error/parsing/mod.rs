@@ -81,14 +81,14 @@ pub enum ParseErrorKind {
         reason: String,
     },
 
-    /// The label file `lab.xml` of a filing is not UTF-8 or not well-formed XML.
+    /// The label file `lab.xml` of a filing is not well-formed XML.
     #[error(
         "[InvalidLabelXml] Failed to parse the label file of the filing '{filing}', Reason: '{reason}'"
     )]
     InvalidLabelXml {
         /// The filing.
         filing: FilingId,
-        /// The error of the UTF-8 decoder or of the XML parser.
+        /// The error of the XML parser.
         reason: String,
     },
 

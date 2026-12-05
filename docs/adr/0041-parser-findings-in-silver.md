@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-21 ([STA-497 comment `1f6e81fa`](https://linear.app/state-machine/issue/STA-497#comment-1f6e81fa)) |
+| Status | Accepted by the project lead on 2026-11-21 ([STA-497 comment `1f6e81fa`](https://linear.app/state-machine/issue/STA-497#comment-1f6e81fa)). Amendment 1: Proposed. The project lead confirms |
 | Date | 2026-11-21 |
 | Deciders | The project lead |
 | Ticket | [STA-497](https://linear.app/state-machine/issue/STA-497) |
@@ -44,6 +44,45 @@ on 2026-11-21, so a reversal today costs no migration.
    `NotANumber`.
 5. **`dropped_rows` of `unit_manifests` counts each unmapped row** under the reason `UnmappedRow`.
    Check 3 then holds.
+
+## Amendment 1: A Bad Label File Keeps the Facts and Gives a Finding
+
+Date: 2026-12-05.
+
+**Reason.** The parse filing step also reads the label file `lab.xml` of a filing, for the silver
+dataset `member_labels` ([ADR 0029](0029-segment-values-keep-their-dimensions.md), Amendment 3).
+A label file can be not UTF-8 or not XML. The labels are display names. The facts of the filing do
+not depend on them.
+
+**Decision.**
+
+1. If the label file of a filing is not UTF-8 or not XML, the filing keeps its facts and gets no
+   member label. The parse filing step does not fail.
+2. **`InvalidLabelFile` is a kind of `findings`.** The parse filing step writes it as a filing row
+   (`step = filing`), with `filing_id` set. Empty `concepts` and `periods`, and null `subject`.
+3. **`reason` of an `InvalidLabelFile` holds the error of the UTF-8 decoder or of the XML
+   parser.** One filing has one label file, so the kind needs no `subject` to keep its key apart.
+4. `dropped_rows` does not count it. A label file gives no row of `as_is_facts` or `filings`, so
+   check 3 holds.
+
+**Options.**
+
+| Option | Facts of the filing | Record of the bad file | Change to `findings` |
+| ------ | ------------------- | ---------------------- | -------------------- |
+| **A: keep the facts, add a finding (chosen)** | Written | A query on `findings` | One kind |
+| B: reject the filing | Not written | The parse error of the run | None |
+| C: keep the facts, log only | Written | The log only | None |
+
+- B blocks `as_is_facts`, `filings`, and `candidates` of a filing for a dataset of display names.
+- C keeps the record only in the log, which a replay does not rebuild, as for option B of the
+  decision.
+
+**Consequences.**
+
+- `findings` has one more kind. Its rows come only from instance filings. The Notes files hold no
+  label file.
+- A query that lists the filing kinds must name `InvalidLabelFile`.
+- A reversal to B rewrites each filing day with such a finding.
 
 ## Options Considered
 
@@ -87,4 +126,6 @@ Facts from `xbrl/src/core/finding.rs` and the silver contract on `main` at `7e2c
   element name and the context ID, for example `us-gaap:Revenues c-1`.
 - [ADR 0033](0033-byte-form-of-content-digest.md), decision 6: rows of one key sort by the bytes of
   the whole row.
+- [ADR 0029](0029-segment-values-keep-their-dimensions.md), Amendment 3: silver stores the label
+  that a filing gives each member.
 - Linear document "Silver Prototype Findings", 2026-11-09, gap 5.
