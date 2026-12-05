@@ -196,8 +196,8 @@ resource "google_project_iam_member" "agent_metric_reader" {
   member  = each.value
 }
 
-# `workflow-runtime` reads and runs the jobs with overrides, starts `leased-job` and `silver-daily`,
-# and writes the log of `sys.log`.
+# `workflow-runtime` reads and runs the jobs with overrides, starts `leased-job`, `silver-daily`,
+# and `gold-daily`, and writes the log of `sys.log`.
 resource "google_project_iam_member" "workflow_runtime" {
   for_each = toset([
     "roles/logging.logWriter",

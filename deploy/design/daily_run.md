@@ -32,9 +32,8 @@ flowchart LR
 | `read_deploy_hook` | Secret Manager | The latest version of the secret `pages-deploy-hook` | The URL of the deploy hook of the branch `dev` of the Pages project `arkad-frontend` |
 | `call_deploy_hook` | `POST` to the URL, 60 seconds timeout | No body | A build of `dev`, which downloads the release of `latest.json` |
 
-`gold-daily` lists the active executions of `gold-daily` and `daily-run` before it changes a table.
-It skips its own execution and the execution in `parent_execution`. So a `daily-run` does not
-stop its own gold build, and a second run fails before it touches a table.
+`daily-run` passes its execution ID as `parent_execution`, so step 0 of `gold-daily` skips this run
+([`daily_build.md`](../../gold/design/daily_build.md), "Daily Order").
 
 `build_id` is the execution ID of `gold-daily`, which returns it in its result. The export names
 the release after it. The override sets the variable for this execution of the job only.
@@ -47,19 +46,23 @@ Each step runs only after the step before it succeeded:
   `gold-daily` fails `daily-run`.
 - The connector of a job returns the execution also after a failed task. So a check step after
   each job raises the event `job_execution_failed` when the execution has no succeeded task.
-- A result of `gold-daily` without a string `build_id` raises `missing_build_id` before the export.
+- A result of `gold-daily` without a `build_id` that is a string and not empty raises
+  `missing_build_id` before the export.
 - A failed export raises before the run reads the secret. So no hook call follows a failed export,
   and the site keeps its last build.
 
-No step retries. A person reruns a failed step by hand, as [`../README.md`](../README.md) describes.
+No step retries. To repeat a failed step, a person starts `daily-run` again, which runs every step
+([`../README.md`](../README.md), "Run by Hand").
 
 ## Deploy Hook
 
 The URL of the hook holds its secret. A `POST` to it starts a build of one branch and grants nothing
 else ([ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md)). The run handles
-the URL in three ways:
+the URL in four ways:
 
 - It reads the URL from Secret Manager at run time. No file and no OpenTofu state holds it.
+- It removes whitespace at the end of the value, such as the newline that `echo` adds when a person
+  stores it.
 - It sends the request only if the URL matches
   `^https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9-]+$`. A value of
   another form raises `invalid_deploy_hook`, and the run sends no request.

@@ -48,7 +48,7 @@ run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_da
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "check_daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "check_deploy_hook", "call_deploy_hook", "done"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "check_daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "done"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]])}'."
   }
 }
@@ -59,8 +59,18 @@ run "should_catch_an_error_only_to_raise_it_again_in_the_call_of_the_deploy_hook
   command = plan
 
   assert {
-    condition     = jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] => [for handler in values(step)[0].except.steps : keys(values(handler)[0])] if can(values(step)[0].except) }) == jsonencode({ call_deploy_hook = [["raise"]] }) && length(regexall("(?m)^\\s*-?\\s*retry:", google_workflows_workflow.data_path["daily-run"].source_contents)) == 0
+    condition     = jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] => [for handler in values(step)[0].except.steps : keys(values(handler)[0])] if can(values(step)[0].except) }) == jsonencode({ call_deploy_hook = [["raise"]] })
     error_message = "Got '${jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] => values(step)[0].except if can(values(step)[0].except) })}'."
+  }
+}
+
+# A retry of the hook call would start a second build.
+run "should_retry_no_step_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = length(regexall("(?m)^\\s*-?\\s*retry:", google_workflows_workflow.data_path["daily-run"].source_contents)) == 0
+    error_message = "Got '${jsonencode(regexall("(?m)^\\s*-?\\s*retry:.*", google_workflows_workflow.data_path["daily-run"].source_contents))}'."
   }
 }
 
@@ -77,7 +87,7 @@ run "should_fail_when_gold_daily_returns_no_build_id_for_daily_run" {
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "read_build_id") || contains(keys(step), "check_build_id")]) == jsonencode([{ assign = [{ build_id = "$${map.get(gold, \"build_id\")}" }] }, { switch = [{ condition = "$${get_type(build_id) != \"string\"}", steps = [{ raise_missing_build_id = { raise = { event = "missing_build_id", message = "The result of the workflow gold-daily holds no build_id" } } }] }] }])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "read_build_id") || contains(keys(step), "check_build_id")]) == jsonencode([{ assign = [{ build_id = "$${map.get(gold, \"build_id\")}" }] }, { switch = [{ condition = "$${get_type(build_id) != \"string\" or build_id == \"\"}", steps = [{ raise_missing_build_id = { raise = { event = "missing_build_id", message = "The result of the workflow gold-daily holds no build_id" } } }] }] }])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step if contains(keys(step), "read_build_id") || contains(keys(step), "check_build_id")])}'."
   }
 }
@@ -105,8 +115,31 @@ run "should_read_the_latest_version_of_the_secret_pages_deploy_hook_for_daily_ru
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.read_deploy_hook if contains(keys(step), "read_deploy_hook")][0]) == jsonencode({ args = { project_id = "$${project}", secret_id = google_secret_manager_secret.pages_deploy_hook.secret_id, version = "latest" }, call = "googleapis.secretmanager.v1.projects.secrets.versions.accessString", result = "deploy_hook_url" })
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.read_deploy_hook if contains(keys(step), "read_deploy_hook")][0]) == jsonencode({ args = { project_id = "$${project}", secret_id = google_secret_manager_secret.pages_deploy_hook.secret_id, version = "latest" }, call = "googleapis.secretmanager.v1.projects.secrets.versions.accessString", result = "deploy_hook_secret" })
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.read_deploy_hook if contains(keys(step), "read_deploy_hook")])}'."
+  }
+}
+
+run "should_remove_whitespace_at_the_end_of_the_secret_before_the_check_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.trim_deploy_hook if contains(keys(step), "trim_deploy_hook")][0]) == jsonencode({ assign = [{ deploy_hook_url = "$${text.replace_all_regex(deploy_hook_secret, \"\\\\s+$\", \"\")}" }] })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.trim_deploy_hook if contains(keys(step), "trim_deploy_hook")])}'."
+  }
+}
+
+# `echo` adds a newline to a stored value. Workflows and `replace` both use RE2, so the run applies
+# the pattern of `trim_deploy_hook`, then the pattern of `check_deploy_hook`, to such a value.
+run "should_accept_a_secret_with_a_newline_at_the_end_for_daily_run" {
+  command = plan
+
+  assert {
+    condition = can(regex(
+      replace(regex("match_regex\\(deploy_hook_url, \"(.*)\"\\)", [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_deploy_hook.switch[0].condition if contains(keys(step), "check_deploy_hook")][0])[0], "\\\\", "\\"),
+      replace("https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/5d1afd45-8f14-4ebd-b9c2-557fb46f0a27\n", "/${replace(regex("replace_all_regex\\(deploy_hook_secret, \"(.*)\", \"\"\\)", [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.trim_deploy_hook.assign[0].deploy_hook_url if contains(keys(step), "trim_deploy_hook")][0])[0], "\\\\", "\\")}/", "")
+    ))
+    error_message = "The check of the workflow rejects the URL after the trim."
   }
 }
 

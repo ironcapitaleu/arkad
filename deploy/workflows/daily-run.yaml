@@ -67,7 +67,7 @@ main:
           - build_id: ${map.get(gold, "build_id")}
     - check_build_id:
         switch:
-          - condition: ${get_type(build_id) != "string"}
+          - condition: ${get_type(build_id) != "string" or build_id == ""}
             steps:
               - raise_missing_build_id:
                   raise:
@@ -104,7 +104,11 @@ main:
           secret_id: pages-deploy-hook
           version: latest
           project_id: ${project}
-        result: deploy_hook_url
+        result: deploy_hook_secret
+    # A value stored with `echo` ends with a newline, and the check below allows none.
+    - trim_deploy_hook:
+        assign:
+          - deploy_hook_url: ${text.replace_all_regex(deploy_hook_secret, "\\s+$", "")}
     # The check keeps the run from sending a request to a host other than the Cloudflare API.
     - check_deploy_hook:
         switch:
