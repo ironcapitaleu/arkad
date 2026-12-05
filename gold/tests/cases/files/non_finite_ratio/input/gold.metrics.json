@@ -1,0 +1,23 @@
+[
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": "NaN"
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "operating_margin",
+    "value": "inf"
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "net_margin",
+    "value": 0.25
+  }
+]

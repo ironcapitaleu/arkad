@@ -57,7 +57,7 @@ flowchart TD
         psl --> met["Step 13<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 14<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 15<br/>build_segments<br/>in: mirror_as_is_facts, statement_periods, view segment_labels<br/>out: segments"]
-        seg --> files["Step 16<br/>build_files<br/>in: every output table above, build_runs<br/>out: files"]
+        seg --> files["Step 16<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -95,7 +95,7 @@ The `build_id` is the ID of the workflow execution.
 | 13 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 14 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 15 | `CALL gold.build_segments()` | `mirror_as_is_facts`, `statement_periods`, view `segment_labels` | `segments` | 5 GB |
-| 16 | `CALL gold.build_files()` | Every output table above, `build_runs` | `files` | 5 GB |
+| 16 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -598,7 +598,7 @@ in full, or the columns the step needs.
 | 13. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
 | 14. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |
 | 15. `build_segments` | 1 GB | `mirror_as_is_facts`, `statement_periods`, `segment_labels` | 5 GB |
-| 16. `build_files` | 3 GB | Every output table: `statement_lines` 1.3 GB, `metrics` 0.8 GB, the others about 0.9 GB | 5 GB |
+| 16. `build_files` | 3 GB | `statement_lines` 1.3 GB, `metrics` 0.8 GB, and at most 0.9 GB for `build_runs`, `companies`, `filings`, `statement_periods`, `per_share_lines`, `screener`, `shares`, and `segments` | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 The measured reads ran on 2026-12-04 in `arkad-dev-516509`. Each cap is above the estimate of its

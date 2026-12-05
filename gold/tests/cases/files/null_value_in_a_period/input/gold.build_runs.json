@@ -1,0 +1,18 @@
+[
+  {
+    "build_id": "older",
+    "mode": "daily",
+    "started_at": "2026-12-03T07:13:00Z",
+    "inserted_units": 1,
+    "deleted_units": 0,
+    "as_of": "2026-12-02"
+  },
+  {
+    "build_id": "latest",
+    "mode": "daily",
+    "started_at": "2026-12-05T07:13:00Z",
+    "inserted_units": 2,
+    "deleted_units": 1,
+    "as_of": "2026-12-04"
+  }
+]

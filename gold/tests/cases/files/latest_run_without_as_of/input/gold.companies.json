@@ -1,0 +1,13 @@
+[
+  {
+    "cik": "0000000005",
+    "name": "Echo Systems",
+    "tickers": [
+      "ECH"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-01"
+  }
+]

@@ -87,6 +87,14 @@ class CaseError(Exception):
     """A case that cannot run, with the reason."""
 
 
+class ScriptError(CaseError):
+    """A script that BigQuery ran and stopped with an error. `output` holds the output of `bq`."""
+
+    def __init__(self, output, script):
+        super().__init__(f"bq failed:\n{output}\nScript:\n{script}")
+        self.output = output
+
+
 def main():
     arguments = parse_arguments()
     failures = lint_sql_files()
@@ -166,6 +174,8 @@ def run_case(case_dir, project, location):
         case = read_json(case_dir / "case.json")
         script, expected = build_script(case_dir, case)
         job_id = f"gold_test_{re.sub(r'[^A-Za-z0-9_]', '_', name)}_{uuid.uuid4().hex[:12]}"
+        if "error" in case:
+            return run_error_case(name, case["error"], script, project, location, job_id)
         results = run_script(script, project, location, job_id)
         bytes_billed = read_bytes_billed(job_id, project, location)
     except CaseError as error:
@@ -182,6 +192,22 @@ def run_case(case_dir, project, location):
         passed &= compare_columns(name, expected, results["_columns"])
     print(f"{'PASS' if passed else 'FAIL'} {name} (job {job_id}, {bytes_billed} bytes billed)")
     return passed
+
+
+def run_error_case(name, error_text, script, project, location, job_id):
+    """Passes if BigQuery stops the script with an error whose output holds `error_text`."""
+    try:
+        run_script(script, project, location, job_id)
+    except ScriptError as error:
+        bytes_billed = read_bytes_billed(job_id, project, location)
+        # `bq` wraps a long error over several lines, so the check ignores whitespace.
+        if "".join(error_text.split()) in "".join(error.output.split()):
+            print(f"PASS {name} (job {job_id}, {bytes_billed} bytes billed)")
+            return True
+        print(f"FAIL {name}: the error of the script does not hold `{error_text}`:\n{error.output}")
+        return False
+    print(f"FAIL {name}: the script ran without the error `{error_text}`")
+    return False
 
 
 def build_script(case_dir, case):
@@ -226,7 +252,7 @@ def build_script(case_dir, case):
                 "SELECT '_columns' AS table_name, TO_JSON_STRING(shape) AS table_rows "
                 "FROM (SELECT * FROM UNNEST([(SELECT AS STRUCT * FROM _result LIMIT 1)])) AS shape"
             )
-        expected[table] = (fields, read_expected(case_dir, table))
+        expected[table] = (fields, [] if "error" in case else read_expected(case_dir, table))
         outputs.append(select_rows(table, "_result"))
     else:
         statements.append(f"BEGIN\n{body};\nEND;")
@@ -236,9 +262,10 @@ def build_script(case_dir, case):
                 raise CaseError(f"the expected table `{table}` is no input and no reference of the script")
             expected[table] = (schemas[("gold", table)], read_json(path))
             outputs.append(select_rows(table, temp_name("gold", table)))
-    if not expected:
+    if not expected and "error" not in case:
         raise CaseError("the case has no expected table")
-    statements.append("\nUNION ALL\n".join(outputs) + ";")
+    if outputs:
+        statements.append("\nUNION ALL\n".join(outputs) + ";")
     return "\n".join(statements), expected
 
 
@@ -382,7 +409,7 @@ def run_script(script, project, location, job_id):
     ]
     process = subprocess.run(command, capture_output=True, text=True)
     if process.returncode != 0:
-        raise CaseError(f"bq failed:\n{process.stdout}{process.stderr}\nScript:\n{script}")
+        raise ScriptError(process.stdout + process.stderr, script)
     try:
         output = json.loads(process.stdout, parse_float=decimal.Decimal)
     except json.JSONDecodeError as error:

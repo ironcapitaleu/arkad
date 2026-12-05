@@ -41,7 +41,9 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
    - One final `SELECT` that returns each expected table as JSON.
 3. It runs the script with
    `bq query --use_legacy_sql=false --maximum_bytes_billed=1000000000 --format=json`.
-4. It compares the rows without regard to their order.
+4. It compares the rows without regard to their order. A case with `error` passes if `bq` fails
+   and its output holds the text of `error`. The check ignores whitespace, because `bq` wraps a long
+   error over several lines.
 
 The script reads no real table and writes no table. The temp tables live only in the session of
 the script.
@@ -53,7 +55,7 @@ for a case that tests the runner itself:
 
 | File | Content |
 | ---- | ------- |
-| `case.json` | `{"description": "…", "sql": "statement_lines.sql", "mode": "select", "args": {}}`. `description` says what the case checks. `sql` names a file of `gold/sql/`. A value that starts with `./` is a path relative to the case folder. `mode` is `select` or `script`. `args` holds the arguments of a script: string, integer, number, or boolean. |
+| `case.json` | `{"description": "…", "sql": "statement_lines.sql", "mode": "select", "args": {}}`. `description` says what the case checks. `sql` names a file of `gold/sql/`. A value that starts with `./` is a path relative to the case folder. `mode` is `select` or `script`. `args` holds the arguments of a script: string, integer, number, or boolean. If the case has `error`, BigQuery must stop the script with an error whose text holds that value, whitespace aside. Such a case needs no expected file. |
 | `input/<dataset>.<table>.json` | A JSON array of row objects, such as `input/gold.mirror_filings.json` or `input/silver.filings.json`. |
 | `expected/<table>.json` | A JSON array of the expected rows. In mode `select`, `<table>` is the name of the SQL file. In mode `script`, it is a gold table that the script writes. |
 
@@ -86,6 +88,21 @@ The cases:
 - `statement_periods/columns_match_schema/` runs the stub `statement_periods.sql`. It checks the
   column names, their order, and their types against the schema of `statement_periods`. The stub
   returns no rows for any input, so the case gives no input and expects no rows.
+- `files/<case_name>/` runs `files.sql`. The `description` of each `case.json` says what the case
+  checks. Five cases compare the bodies as text: they check the number format, the nulls, and the
+  order of the entries. Six cases expect an error: no run, a latest run without `as_of`, and two
+  rows for one entry of `statement_lines`, `metrics`, `shares`, or `segments`.
+
+`files/compare_fixtures.py` is no case. It runs `files.sql` on the values of `gold/fixtures/` and
+compares each body with its fixture:
+
+```sh
+python3 gold/tests/cases/files/compare_fixtures.py
+```
+
+It loads `run.py` and uses `GOLD_SQL`, `REFERENCE`, `MAXIMUM_BYTES_BILLED`, `strip_comments`,
+`gold_schema`, `literal`, `type_sql`, `temp_name`, and `read_bytes_billed`. If one of them changes
+its name or its result, change `compare_fixtures.py` too.
 
 ## Cost
 
