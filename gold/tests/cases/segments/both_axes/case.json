@@ -1,0 +1,6 @@
+{
+  "description": "Checks that a member of `BusinessSegments` gets the axis `business` and a member of `Geographical` the axis `geographic`, also when one member sits on both axes. A segment fact can hold the member `OperatingSegments` of `ConsolidationItems`. A fact with another dimension, a fact of another length, and a fact of another concept do not count.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

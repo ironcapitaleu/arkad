@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0000000001",
+    "axis": "business",
+    "member": "ComputeAndNetworking",
+    "name": "Compute and Networking",
+    "name_source": "rule",
+    "fiscal_year_end": "2020-01-26",
+    "revenue": 100,
+    "operating_income": 10
+  },
+  {
+    "cik": "0000000001",
+    "axis": "business",
+    "member": "ComputeAndNetworking",
+    "name": "Compute and Networking",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-01-26",
+    "revenue": 300,
+    "operating_income": 30
+  },
+  {
+    "cik": "0000000001",
+    "axis": "business",
+    "member": "NetworkingSegment",
+    "name": "Networking",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-01-26",
+    "revenue": 50,
+    "operating_income": null
+  }
+]

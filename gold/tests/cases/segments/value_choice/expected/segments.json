@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000006",
+    "axis": "business",
+    "member": "Ads",
+    "name": "Ads",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 120,
+    "operating_income": 40
+  },
+  {
+    "cik": "0000000006",
+    "axis": "business",
+    "member": "Devices",
+    "name": "Devices",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 80,
+    "operating_income": null
+  }
+]

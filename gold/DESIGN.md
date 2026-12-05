@@ -319,18 +319,45 @@ member of one of two axes, and the field `axis` names the axis:
   to show, and one `revenue` and one `operating_income` array. The entries of the axis `business`
   come first. One member can sit on both axes, so the axis and the member together name an entry.
 
-A segment value is the latest filed fact of `as_is_facts` for a one-year period with a member of
-the axis and no other dimension. The member `OperatingSegments` of the axis `ConsolidationItems`
-can sit next to it. The fiscal years start in 2015. The revenue comes from
-`RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, or `SalesRevenueNet`. The
-operating income comes from `OperatingIncomeLoss`.
+[`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
+
+1. **Segment facts.** A segment fact is a fact of `as_is_facts` for a one-year period with a member
+   of the axis and no other dimension. The member `OperatingSegments` of the axis
+   `ConsolidationItems` can sit next to it. The revenue comes from
+   `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, or `SalesRevenueNet`. The
+   operating income comes from `OperatingIncomeLoss`.
+2. **Fiscal year.** The `fiscal_year_end` of a fact is the nearest date of
+   `financials.annual.period_ends` within 7 days of the end of its period. A fact with no such
+   date does not count. So a segment date that differs by a few days from the annual period end
+   still finds its fiscal year. The fiscal years start in 2015.
+3. **Latest filing.** For each axis and fiscal year, all values come from one filing: the latest
+   filing that reports the axis for that year. A filing with a revenue fact on the axis wins over a
+   filing with only operating income facts, even if the second filing is later. So if a company
+   recasts its segments, the new members replace the old members in each year for which the new
+   filing reports revenue on the axis. The rule has two limits:
+   - If a filing tags its segment revenue with a second axis, step 1 drops that revenue. If an
+     older filing has revenue on the axis for the year, the older filing wins. The year then shows
+     the old members with their revenue and operating income, and the operating income of the new
+     members drops. If no older filing has revenue, the year shows the new members with no revenue.
+   - If a later filing reports the revenue of one member for an old year, such as a sold segment,
+     that filing wins. The year then shows only the members of that filing.
+4. **Renamed members.** Two members of one axis are one segment if their names are equal after
+   dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of letters.
+   So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
+   the member of its earliest fiscal year, so a rename keeps the member of an entry.
+5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
+   fact of the shown member wins, then the revenue concept in the order of step 1, then the fact
+   with fewer dimensions. So a fact without `ConsolidationItems` wins over its copy with
+   `OperatingSegments`. Then the copy of the lowest `copy_rank` wins, then a copy from the instance
+   document wins over a copy from a Notes file, and last the higher value wins.
 
 #### Segment Labels
 
 The `name` of a segment has at most 24 characters. [`segment_labels.csv`](segment_labels.csv) maps
 a member to its name. It has three columns: `cik`, `member`, and `label`. An empty `cik` matches
 every company. A row with a `cik` wins over a row without one. The file holds a row for each
-member of both axes that the fixtures show.
+member of both axes that the six fixture companies file. A segment takes the row of the member
+it shows. A renamed member has a row under each of its names.
 
 A member without a row gets its name by this rule:
 

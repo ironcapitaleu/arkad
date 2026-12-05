@@ -1,0 +1,188 @@
+[
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "OperatingSegments"
+        }
+      }
+    ],
+    "value_numeric": 500,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "OperatingIncomeLoss",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 50,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "US"
+        }
+      }
+    ],
+    "value_numeric": 450,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      }
+    ],
+    "value_numeric": 400,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 999,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      },
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      }
+    ],
+    "value_numeric": 998,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 120,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000004",
+    "cik": "0000000002",
+    "concept_name": "CostOfRevenue",
+    "period_start": "2024-12-31",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 300,
+    "copy_rank": 0,
+    "filed": "2026-02-06",
+    "source": "notes"
+  }
+]
