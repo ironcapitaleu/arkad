@@ -166,7 +166,8 @@ Each role on a bucket, the state bucket included, is a project role with a condi
 the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
 `planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
 The public read of the bucket of the gold files is the one bucket binding, because a project role
-cannot name `allUsers`. `planner` reads its policy with the custom role `bucketPolicyReader`.
+cannot name `allUsers`. `planner` reads its policy with the custom role `bucketPolicyReader`
+([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md), Amendment 1).
 The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
