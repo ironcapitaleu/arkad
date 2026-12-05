@@ -280,8 +280,7 @@ locals {
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
     }
-    # The job reads `GOLD_BUILD_ID` from a run override. `daily-run` does not start the job yet
-    # (STA-715).
+    # The job reads `GOLD_BUILD_ID` from a run override, which `daily-run` sets.
     gold-export = {
       image      = "gold-export", runtime = "gold-export", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "1800s", attempts = 1
       mounts_raw = false

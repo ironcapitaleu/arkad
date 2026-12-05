@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": 0.5
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": 0.6
+  }
+]

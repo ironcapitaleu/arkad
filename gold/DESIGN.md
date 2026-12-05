@@ -52,8 +52,10 @@ development holds 15,298 such companies.
   per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
   value over the product of the splits that the company reported after that filing. The filing of
   a value is the filing of the first input of its standardized fact. A split counts if its filing
-  date is later than the filing date of the value.
-- **Ratios** are fractions: `0.25` means 25%.
+  date is later than the filing date of the value. An adjusted value is rounded to six decimals.
+- **Ratios** are fractions: `0.25` means 25%. Each ratio is rounded to six decimals.
+- **Windows of days.** If more than one value lies in a window of days, such as 355 to 375 days
+  earlier, the value nearest to 365 days counts. On a tie, the later value counts.
 - **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
 - **Periods** run oldest first.
 
@@ -89,12 +91,13 @@ One row per filing:
 | Column | Value |
 | ------ | ----- |
 | `cik` | The CIK, ten digits |
-| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing |
+| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing that holds one |
 | `tickers` | The tickers of the CIK in `company_tickers.json`, in the order of the file. The main ticker comes first. An empty array if the file has no entry |
 
 The SEC file `company_tickers.json` lists each CIK with its tickers and titles
 ([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). The
-latest filing is the filing with the latest filing date.
+latest filing is the filing with the latest filing date. On a tie, the latest acceptance time wins,
+then the highest accession number.
 
 ## `screener.json`
 
@@ -103,6 +106,8 @@ One entry per company. The screener filters and sorts these columns in the brows
 The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+
+A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
 | Column | Value |
 | ------ | ----- |
@@ -136,8 +141,8 @@ ratio that needs a price, such as the price-to-earnings ratio.
 | ----- | ----- |
 | `cik`, `name`, `tickers` | As in `companies.json` |
 | `currency` | The currency of the amounts, as "Rules for Every File" says |
-| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing |
-| `sic` | The SIC code of the latest filing, four digits |
+| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
+| `sic` | The SIC code of the latest filing that holds one, four digits |
 
 ### `financials`
 
@@ -385,6 +390,17 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 | `filed` | The filing date |
 | `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
+
+## US GAAP Names
+
+Four files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
+`segments.sql`, `shares.sql`, and `split_events.sql`. "`shares`" and "`segments`" above list
+these names. They are the names of the facts as filed, which gold reads from `as_is_facts`.
+[ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md) records where gold
+reads these values instead, and what silver adds first.
+
+The other files of `sql/` name only standard concepts, such as `Revenue` and
+`EarningsPerShareBasic`. These names belong to the contract of the files.
 
 ## Fixtures
 

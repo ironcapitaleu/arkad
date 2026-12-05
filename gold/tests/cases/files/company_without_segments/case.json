@@ -1,0 +1,6 @@
+{
+  "description": "A company without segment rows gets empty segments. as_of comes from the latest run. A derived quarter is true in derived.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

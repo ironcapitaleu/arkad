@@ -1,0 +1,6 @@
+{
+  "description": "Two periods end 359 and 371 days earlier, 6 days from 365 each. The later period counts.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "An amendment is the latest filing when it is the latest filed. Its fiscal-year end month and SIC code count. A null value of the latest filing falls back to the latest filing that holds a value.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "revenue_growth",
+    "value": 0.125
+  }
+]

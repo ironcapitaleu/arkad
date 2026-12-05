@@ -1,0 +1,7 @@
+{
+  "description": "If gold.segments holds two rows of one segment in one fiscal year, the step fails.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.segments holds two rows of one fiscal year for 0000000005, business, Cloud"
+}

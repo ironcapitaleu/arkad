@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000003",
+    "name": "Gamma Inc.",
+    "tickers": [
+      "GAM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-01"
+  },
+  {
+    "cik": "0000000002",
+    "name": "Beta Holdings",
+    "tickers": [],
+    "currency": "EUR",
+    "fiscal_year_end_month": null,
+    "sic": null,
+    "latest_filed": "2026-02-01"
+  }
+]

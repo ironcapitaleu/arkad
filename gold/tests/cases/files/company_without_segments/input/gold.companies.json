@@ -1,0 +1,14 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "Alpha Corp",
+    "tickers": [
+      "ALP",
+      "ALPW"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-01"
+  }
+]

@@ -147,8 +147,9 @@ resource "google_storage_bucket_iam_member" "gold_files_public_reader" {
   member = "allUsers"
 }
 
-# A person stores the URL of the deploy hook of the Pages project as a version of this secret. No
-# OpenTofu state holds the URL. Deletion protection keeps the version a person added.
+# A person stores the URL of the deploy hook of the Pages project as a version of this secret, as
+# `deploy/README.md`, "Store the Deploy Hook", says. No OpenTofu state holds the URL. Deletion
+# protection keeps the version a person added.
 resource "google_secret_manager_secret" "pages_deploy_hook" {
   secret_id           = "pages-deploy-hook"
   deletion_protection = true

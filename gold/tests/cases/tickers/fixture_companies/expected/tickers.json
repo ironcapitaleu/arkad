@@ -1,0 +1,48 @@
+[
+  {
+    "cik": "0000320193",
+    "tickers": [
+      "AAPL"
+    ],
+    "name": "Apple Inc."
+  },
+  {
+    "cik": "0000789019",
+    "tickers": [
+      "MSFT"
+    ],
+    "name": "MICROSOFT CORP"
+  },
+  {
+    "cik": "0001018724",
+    "tickers": [
+      "AMZN"
+    ],
+    "name": "AMAZON COM INC"
+  },
+  {
+    "cik": "0001045810",
+    "tickers": [
+      "NVDA"
+    ],
+    "name": "NVIDIA CORP"
+  },
+  {
+    "cik": "0001326801",
+    "tickers": [
+      "META",
+      "METAM"
+    ],
+    "name": "Meta Platforms, Inc."
+  },
+  {
+    "cik": "0001652044",
+    "tickers": [
+      "GOOGL",
+      "GOOG",
+      "GOOGN",
+      "GOOGM"
+    ],
+    "name": "Alphabet Inc."
+  }
+]

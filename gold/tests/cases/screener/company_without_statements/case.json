@@ -1,0 +1,6 @@
+{
+  "description": "A company without periods and shares gets a row with its CIK and null columns. The lines of a CIK that is not in companies give no row.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

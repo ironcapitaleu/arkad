@@ -1,0 +1,8 @@
+[
+{"cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"], "currency": "USD", "fiscal_year_end_month": 9, "sic": "3571"},
+{"cik": "0000789019", "name": "MICROSOFT CORP", "tickers": ["MSFT"], "currency": "USD", "fiscal_year_end_month": 6, "sic": "7372"},
+{"cik": "0001018724", "name": "AMAZON COM INC", "tickers": ["AMZN"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "5961"},
+{"cik": "0001045810", "name": "NVIDIA CORP", "tickers": ["NVDA"], "currency": "USD", "fiscal_year_end_month": 1, "sic": "3674"},
+{"cik": "0001326801", "name": "Meta Platforms, Inc.", "tickers": ["META", "METAM"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7370"},
+{"cik": "0001652044", "name": "Alphabet Inc.", "tickers": ["GOOGL", "GOOG", "GOOGN", "GOOGM"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7370"}
+]

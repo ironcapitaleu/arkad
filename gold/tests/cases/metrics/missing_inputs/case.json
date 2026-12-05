@@ -1,0 +1,6 @@
+{
+  "description": "A missing CapitalExpenditures gives no free cash flow and no free cash flow margin. A missing ShareRepurchases or ShortTermInvestments counts as 0. A missing CashAndEquivalents gives no cash and investments.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

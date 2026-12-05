@@ -1,0 +1,6 @@
+{
+  "description": "A filing that silver holds from both a Notes file and the instance document gets one row, from the instance document. The Notes row holds the nearest month end as its period of report.",
+  "sql": "filings.sql",
+  "mode": "select",
+  "args": {}
+}

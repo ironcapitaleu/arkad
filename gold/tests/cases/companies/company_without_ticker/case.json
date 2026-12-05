@@ -1,0 +1,6 @@
+{
+  "description": "A company that the SEC file does not list gets no ticker and the company name of its latest filing. It has no Revenue value, so its currency is USD.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

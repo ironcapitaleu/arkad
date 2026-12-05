@@ -1,0 +1,21 @@
+[
+  {
+    "path": "companies.json",
+    "kind": "companies",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000005\"],\"name\":[\"Echo Systems\"],\"tickers\":[[\"ECH\"]]}}"
+  },
+  {
+    "path": "screener.json",
+    "kind": "screener",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000005\"],\"ticker\":[\"ECH\"],\"name\":[\"Echo Systems\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[\"2025-12-31\"],\"revenue_ttm\":[1000],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[null],\"shares_outstanding\":[null],\"shares_change_1y\":[null]}}"
+  },
+  {
+    "path": "companies/0000000005.json",
+    "cik": "0000000005",
+    "kind": "company",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"company\":{\"cik\":\"0000000005\",\"name\":\"Echo Systems\",\"tickers\":[\"ECH\"],\"currency\":\"USD\",\"fiscal_year_end_month\":12,\"sic\":\"7372\"},\"financials\":{\"annual\":{\"period_ends\":[\"2025-12-31\"],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[null],\"operating_margin\":[null],\"net_margin\":[0.25],\"research_development_share\":[null],\"free_cash_flow\":[null],\"free_cash_flow_margin\":[null],\"shareholder_returns\":[null],\"cash_and_investments\":[null],\"revenue_growth\":[null]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[\"2024-12-31\",\"2025-12-31\"],\"shares_outstanding\":[90,100],\"split_factor\":[null,null]},\"segments\":{\"fiscal_year_ends\":[],\"segments\":[]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]}}"
+  }
+]

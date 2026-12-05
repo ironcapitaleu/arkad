@@ -1,0 +1,6 @@
+{
+  "description": "A company with two share classes gets both tickers, the main ticker first. The name is the title of the main ticker. A ticker listed twice keeps its first position. The CIK gets ten digits.",
+  "sql": "tickers.sql",
+  "mode": "select",
+  "args": {}
+}

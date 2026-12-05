@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0001652044",
+    "name": "Alphabet Inc.",
+    "tickers": [
+      "GOOGL",
+      "GOOG",
+      "GOOGN",
+      "GOOGM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7370",
+    "latest_filed": "2025-10-30"
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "description": "If gold.metrics holds two values of one metric at one period end, the step fails.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.metrics holds two values of gross_margin at 2025-12-31 for 0000000005"
+}

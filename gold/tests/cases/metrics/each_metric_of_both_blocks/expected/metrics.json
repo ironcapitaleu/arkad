@@ -1,0 +1,79 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "gross_margin",
+    "value": 0.6
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "operating_margin",
+    "value": 0.25
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "net_margin",
+    "value": 0.2
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "research_development_share",
+    "value": 0.1
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "free_cash_flow",
+    "amount": 40
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "free_cash_flow_margin",
+    "value": 0.2
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "shareholder_returns",
+    "amount": 15
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "cash_and_investments",
+    "amount": 125
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "revenue_growth",
+    "value": 0.25
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "metric": "net_margin",
+    "value": 0.1
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "metric": "revenue_growth",
+    "value": 0.25
+  }
+]

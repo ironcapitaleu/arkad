@@ -1,0 +1,6 @@
+{
+  "description": "Two counts of shares lie 365 and 330 days before the latest count. The count nearest to 365 days counts, 1000, not the later one, 500.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
