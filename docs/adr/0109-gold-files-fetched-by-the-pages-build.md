@@ -55,7 +55,7 @@ Terms:
 | Date | 2026-12-05 |
 
 **Reason.** The section "Options Considered" does not name two options that keep the bucket
-private. The repository facts below hold at commit `7557ec79`, checked on 2026-12-05.
+private. The repository facts below hold at commit `7557ec79` on 2026-12-05.
 
 **Decision.** The decision stays as it is. Options E and F join the options that lost to A.
 
@@ -89,9 +89,10 @@ Facts behind the table:
 
 Why E and F lose to A:
 
-- E adds no secrecy, because the signed URL sits in the public pointer.
-- E: if no good release lands for 7 days, for example after failed checks, the signed URL of the
-  last good release expires. Each later Pages build then fails to fetch the files. Under A, the
+- E hides only the older releases. The pointer shows the URL of the latest release, and the site
+  shows its files.
+- E: if no export runs for 7 days, the signed URL in the pointer expires. Each later Pages build
+  then fails to fetch the files. Under A, the
   Pages build uses the last good release with no time limit.
 - F gains a private bucket, a token that reads one endpoint and that a person can revoke, and a
   log of each fetch. It costs a deploy of `/v1`, a token that a person sets, and a pass of the
@@ -100,7 +101,7 @@ Why E and F lose to A:
 
 **Consequences.**
 
-- No code and no infrastructure changes.
+- Nothing in the code or the infrastructure changes.
 
 **Open Questions.**
 
