@@ -464,6 +464,7 @@ The row key of `content_digest`, by dataset:
 - `as_is_facts`: the value key.
 - `filings`: `filing_id`.
 - `candidates`: `filing_id`, then `concept`, `period_end`, `quarters`, `unit`, and `dimensions`.
+- `member_labels`: `filing_id`, then `member` and `role`.
 - `standardized_facts` and `findings`: the key in the section of the dataset. A row without
   `filing_id` falls in the digest group of its entity.
 - `taxonomy_elements`: the digest group is the release. Rows sort by `concept_family`, then by
