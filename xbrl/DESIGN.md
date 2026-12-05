@@ -1318,26 +1318,15 @@ records why it is a disclosure with a fixed unit.
   implements neither `Summed` nor `Timed`.
 - `core/period/q4-from-fy@1` skips it, because each value is an instant.
 - A fact with dimensions gives it no candidate, as for every disclosure. A filing that reports the
-  count only per class of stock has no value. The total over the classes is a later rule.
-- `dei:EntityCommonStockSharesOutstanding` is not in the list. It holds the count at the date of
-  the cover page, not at the end of the period.
-
-```rust
-/// A concept whose values all have one unit, such as a count of shares.
-pub trait Measured: Concept {
-    /// Returns the unit of each value in its text form, such as `shares`.
-    fn unit(self) -> &'static str;
-}
-```
-
-- `ShareCountConcept` implements `Concept` and `Measured`, with the unit `shares`.
+  count only per class of stock has no value.
+- `ShareCountConcept` implements `Concept` and `Measured`, the trait of a concept whose values all
+  have one unit. Its unit is `shares`.
 - The middle macro entry `ShareCount(ShareCountConcept): Measured` generates
   `CanonicalElementKind::unit`, which gives `None` for an enum without `Measured`. The helper
   macro `unit_of!` reads the trait list of one entry, as `cadence_of!` does for `Timed`.
 - `resolve_aliases` gives a concept with a unit no candidate from a fact in another unit. A filing
   that tags `CommonStockSharesOutstanding` in `USD` gives no `SharesOutstanding`.
 - `Measured` is a subtrait of `Concept`, because every such concept also has a name and a label.
-  It is a new trait next to `Summed` and `Timed`, so no existing trait changes.
 
 ### Segment Values
 
