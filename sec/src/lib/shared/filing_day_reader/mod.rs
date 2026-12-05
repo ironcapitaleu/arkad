@@ -5,7 +5,8 @@
 //!
 //! The reader reads the stored daily index of the date, and keeps the filings of
 //! [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS) and their amendments. It reads the stored
-//! instance of each filing, one after the other, and the stored `submissions` file of each CIK once.
+//! instance and label file of each filing, one after the other, and the stored `submissions` file of
+//! each CIK once.
 //!
 //! ## Modules
 //!
@@ -22,11 +23,11 @@ use storage::implementations::repository::filesystem::{Document, DocumentKey, In
 use crate::datasets::SourceKind;
 use crate::implementations::states::extract::store_daily_index::daily_index_key;
 use crate::shared::cik::Cik;
-use crate::shared::filing_documents_ref::instance_key;
+use crate::shared::filing_documents_ref::{instance_key, labels_key};
 use crate::shared::filing_input::{InstanceFilingInput, StoredIndustry};
 use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
 use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance};
+use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 use crate::shared::source_document::SourceDocument;
 use crate::shared::stored_submissions::{StoredSubmissionsError, industry_code, submissions_key};
 
@@ -37,8 +38,8 @@ pub use filing_day_reader_error::FilingDayReaderError;
 /// What the writer of a filing day needs once the reader sent every filing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilingDayEnd {
-    /// The key and the SHA-256 of each instance and each `submissions` file that the reader read,
-    /// in the order of the key.
+    /// The key and the SHA-256 of each instance, each label file, and each `submissions` file that
+    /// the reader read, in the order of the key.
     pub inputs: Vec<InputDocument>,
 }
 
@@ -46,7 +47,7 @@ pub struct FilingDayEnd {
 /// selected filing to `sender`, in the order of the daily index.
 ///
 /// A filing whose instance the store does not hold is not part of the day. If the store holds no
-/// `submissions` file for the CIK, or its SIC is missing, empty, not a string, or breaks a rule of
+/// label file for a filing, `labels` is `None`. If the store holds no `submissions` file for the CIK, or its SIC is missing, empty, not a string, or breaks a rule of
 /// an industry code, `industry` is `None`.
 ///
 /// The function blocks its thread on each send while the channel is full. Run it with `block_on`
@@ -61,16 +62,18 @@ pub struct FilingDayEnd {
 /// [`FilingDayReaderError::InvalidSubmissions`] if a `submissions` file is not a JSON object with
 /// at most one `sic` field, or a JSON array with at most one element. Returns
 /// [`FilingDayReaderError::ClosedChannel`] if the receiver of `sender` is gone.
-pub async fn read_filing_day<D, I, S>(
+pub async fn read_filing_day<D, I, L, S>(
     date: Date,
     daily_indexes: &D,
     instances: &I,
+    labels: &L,
     submissions: &S,
     sender: &SyncSender<InstanceFilingInput>,
 ) -> Result<FilingDayEnd, FilingDayReaderError>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey>,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey>,
+    L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey>,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey>,
 {
     let mut inputs = BTreeSet::new();
@@ -80,6 +83,11 @@ where
             continue;
         };
         inputs.insert(input_document(&instance));
+        let label_file = read(labels, labels_key(&filing)).await?;
+        if let Some(label_file) = &label_file {
+            inputs.insert(input_document(label_file));
+        }
+        let labels = label_file.map(|label_file| Vec::from(label_file.into_bytes()));
         let industry = match industries.entry(filing.cik().clone()) {
             Entry::Occupied(entry) => entry.get().clone(),
             Entry::Vacant(entry) => entry
@@ -93,10 +101,11 @@ where
             ingestion_mode: instance.metadata().ingestion_mode(),
         };
         let input = InstanceFilingInput {
-            filing,
             document: Vec::from(instance.into_bytes()),
             source,
+            labels,
             industry,
+            filing,
         };
         sender
             .send(input)
@@ -222,7 +231,9 @@ mod tests {
     const DAILY_INDEX_KEY: &str = "sec/daily-index/form.20261027.idx";
     const APPLE_SUBMISSIONS_KEY: &str = "sec/submissions/CIK0000320193.json";
     const APPLE_10Q_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/instance.xml";
+    const APPLE_10Q_LABELS_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/lab.xml";
     const APPLE_10KA_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000107/instance.xml";
+    const APPLE_10Q_LABELS: &[u8] = b"<link:linkbase/>";
     const BERKSHIRE_KEY: &str = "sec/filings/CIK0001067983/0000950170-26-012345/instance.xml";
     const CARMAX_KEY: &str = "sec/filings/CIK0001170010/0001170010-26-000104/instance.xml";
     const APPLE_SUBMISSIONS: &[u8] = br#"{"cik":"320193","sic":"3571"}"#;
@@ -321,6 +332,7 @@ mod tests {
     struct Stores {
         daily_indexes: FakeStore<RawDailyIndex>,
         instances: FakeStore<RawXbrlInstance>,
+        labels: FakeStore<RawXbrlLabels>,
         submissions: FakeStore<RawSubmissions>,
     }
 
@@ -333,6 +345,7 @@ mod tests {
                 (BERKSHIRE_KEY, b"<xbrl>10-K</xbrl>"),
                 (CARMAX_KEY, b"<xbrl>8-K</xbrl>"),
             ]),
+            labels: FakeStore::new(&[(APPLE_10Q_LABELS_KEY, APPLE_10Q_LABELS)]),
             submissions: FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, APPLE_SUBMISSIONS)]),
         }
     }
@@ -351,6 +364,7 @@ mod tests {
             DAY,
             &stores.daily_indexes,
             &stores.instances,
+            &stores.labels,
             &stores.submissions,
             &sender,
         )
@@ -410,6 +424,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_send_the_label_file_only_with_the_filing_whose_label_file_the_store_holds() {
+        let stores = sample_stores();
+
+        let expected_result = vec![
+            (APPLE_10Q_KEY.to_owned(), Some(APPLE_10Q_LABELS.to_vec())),
+            (APPLE_10KA_KEY.to_owned(), None),
+            (BERKSHIRE_KEY.to_owned(), None),
+        ];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<(String, Option<Vec<u8>>)> = sent
+            .into_iter()
+            .map(|input| (display_key(&input.source.key), input.labels))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_name_the_instance_as_the_source_when_sending_a_filing() {
         let stores = sample_stores();
 
@@ -427,12 +460,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_list_each_instance_and_submissions_file_read_in_key_order_for_the_inputs() {
+    async fn should_list_each_instance_label_file_and_submissions_file_read_in_key_order_for_the_inputs()
+     {
         let stores = sample_stores();
 
         let expected_result = Ok(FilingDayEnd {
             inputs: vec![
                 InputDocument::new(key(APPLE_10Q_KEY), Sha256Digest::of(b"<xbrl>10-Q</xbrl>")),
+                InputDocument::new(
+                    key(APPLE_10Q_LABELS_KEY),
+                    Sha256Digest::of(APPLE_10Q_LABELS),
+                ),
                 InputDocument::new(
                     key(APPLE_10KA_KEY),
                     Sha256Digest::of(b"<xbrl>10-K/A</xbrl>"),
@@ -622,6 +660,7 @@ mod tests {
                 DAY,
                 &stores.daily_indexes,
                 &stores.instances,
+                &stores.labels,
                 &stores.submissions,
                 &sender,
             ));

@@ -361,6 +361,7 @@ async fn work(stores: &Stores, job: TransformJob, task: &WorkTask, execution_id:
                 stores: FilingDayStores {
                     daily_indexes: stores.raw.reader(),
                     instances: stores.raw.reader(),
+                    labels: stores.raw.reader(),
                     submissions: stores.raw.reader(),
                 },
                 datasets,

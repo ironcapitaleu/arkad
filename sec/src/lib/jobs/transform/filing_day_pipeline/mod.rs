@@ -32,7 +32,7 @@ use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_day_reader::{FilingDayEnd, FilingDayReaderError, read_filing_day};
 use crate::shared::filing_input::{FilingInput, InstanceFilingInput};
 use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance};
+use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 
 pub mod filing_day_pipeline_error;
 
@@ -45,14 +45,16 @@ const INSTANCE_FACTS_TABLE: &str = "instance_facts";
 /// The table of `source_rows` of `filings` for a filing day: one row per instance.
 const INSTANCES_TABLE: &str = "instances";
 
-/// The three raw stores that the filing day reader reads. The reader thread takes ownership of
+/// The four raw stores that the filing day reader reads. The reader thread takes ownership of
 /// the stores, so clone them to run both passes.
 #[derive(Debug, Clone)]
-pub struct FilingDayStores<D, I, S> {
+pub struct FilingDayStores<D, I, L, S> {
     /// The store of the daily indexes.
     pub daily_indexes: D,
     /// The store of the main instances.
     pub instances: I,
+    /// The store of the label files.
+    pub labels: L,
     /// The store of the `submissions` files.
     pub submissions: S,
 }
@@ -89,9 +91,9 @@ pub struct FilingDayStores<D, I, S> {
 ///
 /// Panics if the reader thread or a filing worker panics, or if a restart message reaches the
 /// writer. The filing day path has no sender of restart messages, so this does not occur.
-pub async fn write_filing_day<D, I, S, W>(
+pub async fn write_filing_day<D, I, L, S, W>(
     date: Date,
-    stores: FilingDayStores<D, I, S>,
+    stores: FilingDayStores<D, I, L, S>,
     context: FilingContext,
     workers: NonZeroUsize,
     writer: &mut TransformUnitWriter<'_, W>,
@@ -100,6 +102,7 @@ pub async fn write_filing_day<D, I, S, W>(
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
+    L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
     W: WriteRepository<Record = Blob>
         + ReadRepository<Key = DocumentKey, Record = Blob>
@@ -138,7 +141,7 @@ where
 }
 
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the
-/// unit: the key and the SHA-256 of each instance and each `submissions` file of the day.
+/// unit: the key and the SHA-256 of each instance, each label file, and each `submissions` file of the day.
 ///
 /// # Errors
 ///
@@ -147,13 +150,14 @@ where
 /// # Panics
 ///
 /// Panics if the reader thread panics.
-pub async fn read_filing_day_inputs<D, I, S>(
+pub async fn read_filing_day_inputs<D, I, L, S>(
     date: Date,
-    stores: FilingDayStores<D, I, S>,
+    stores: FilingDayStores<D, I, L, S>,
 ) -> Result<Vec<InputDocument>, FilingDayPipelineError>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
+    L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
 {
     let (sender, receiver) = sync_channel(1);
@@ -170,14 +174,15 @@ where
 
 /// Starts the reader thread: a current-thread runtime that runs [`read_filing_day`] with
 /// `block_on`.
-fn spawn_reader<D, I, S>(
+fn spawn_reader<D, I, L, S>(
     date: Date,
-    stores: FilingDayStores<D, I, S>,
+    stores: FilingDayStores<D, I, L, S>,
     sender: SyncSender<InstanceFilingInput>,
 ) -> JoinHandle<Result<FilingDayEnd, FilingDayReaderError>>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
+    L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
 {
     thread::spawn(move || {
@@ -188,6 +193,7 @@ where
             date,
             &stores.daily_indexes,
             &stores.instances,
+            &stores.labels,
             &stores.submissions,
             &sender,
         ))
@@ -222,7 +228,7 @@ mod tests {
     use crate::implementations::states::extract::store_daily_index::daily_index_key;
     use crate::shared::accession_number::AccessionNumber;
     use crate::shared::cik::Cik;
-    use crate::shared::filing_documents_ref::instance_key;
+    use crate::shared::filing_documents_ref::{instance_key, labels_key};
     use crate::shared::filing_ref::FilingRef;
     use crate::shared::form::{Form, ParsedForm};
     use crate::shared::stored_submissions::submissions_key;
@@ -324,6 +330,29 @@ mod tests {
 
         let (result, _) = run(root.path()).await;
         let result = result.map(|(source_rows, _)| source_rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_one_member_label_row_per_label_when_the_store_holds_the_label_file() {
+        let root = temp_root();
+        store_day(root.path(), 1, INSTANCE_DOCUMENT.as_bytes()).await;
+        let label_file = r#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:labelLink xlink:type="extended">
+<link:loc xlink:type="locator" xlink:href="fdx-20260831.xsd#fdx_FedExExpressSegmentMember" xlink:label="loc_express"/>
+<link:labelArc xlink:type="arc" xlink:from="loc_express" xlink:to="lab_express"/>
+<link:label xlink:type="resource" xlink:label="lab_express" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">FedEx Express Segment [Member]</link:label>
+<link:label xlink:type="resource" xlink:label="lab_express" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xml:lang="en-US">FedEx Express</link:label>
+</link:labelLink>
+</link:linkbase>"#;
+        store_raw_file::<RawXbrlLabels>(root.path(), labels_key(&filing(0)), label_file.as_bytes())
+            .await;
+
+        let expected_result = vec![613, 1, 106, 0, 2];
+
+        let (_, units) = run(root.path()).await;
+        let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
 
         assert_eq!(result, expected_result);
     }

@@ -16,6 +16,7 @@ impl FindingRow {
     /// - `UndeclaredFamily`: `subject` holds the family.
     /// - `UnmappedRow`: `subject` holds the row as the parser prints it, and `reason` the name of
     ///   the rule the row breaks, for example `NotANumber`.
+    /// - `InvalidLabelFile`: `reason` holds the error of the UTF-8 decoder or of the XML parser.
     /// - `Conflict`: `concepts` holds the as-is concept, then the standard concept if a plug-in
     ///   maps it. `periods` holds the period of the value key, with no `period_start`, because the
     ///   value key holds no start. `unit` and `dimensions` hold those of the value key.
@@ -59,6 +60,11 @@ impl FindingRow {
                 reason: Some(reason.reason.name().to_owned()),
                 filing: Some(filing.clone()),
                 ..row(FindingKind::UnmappedRow, entity)
+            }),
+            Finding::InvalidLabelFile { filing, reason } => Some(Self {
+                reason: Some(reason.clone()),
+                filing: Some(filing.clone()),
+                ..row(FindingKind::InvalidLabelFile, entity)
             }),
             Finding::Conflict {
                 entity: conflict_entity,
@@ -179,6 +185,23 @@ mod tests {
             subject: Some("num.tsv Revenues us-gaap/2026 2026-09-30 1 USD 0x00000000 0".to_owned()),
             reason: Some("NoMatchingRow".to_owned()),
             ..filing_row(FindingKind::UnmappedRow)
+        });
+
+        let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_error_as_reason_for_an_invalid_label_file() {
+        let finding = Finding::InvalidLabelFile {
+            filing: filing("0000320193-26-000001"),
+            reason: "the root node was opened but never closed".to_owned(),
+        };
+
+        let expected_result = Some(FindingRow {
+            reason: Some("the root node was opened but never closed".to_owned()),
+            ..filing_row(FindingKind::InvalidLabelFile)
         });
 
         let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());

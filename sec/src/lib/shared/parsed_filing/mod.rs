@@ -25,7 +25,7 @@ pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     /// The filing and its attributes as filed.
     pub filing: Filing,
-    /// The parser findings: `UnmappedRow` and `UndeclaredFamily`.
+    /// The parser findings: `UnmappedRow`, `UndeclaredFamily`, and `InvalidLabelFile`.
     pub findings: Vec<Finding>,
     /// The labels of the members of the filing. Empty if the raw document holds none.
     pub member_labels: Vec<MemberLabel>,

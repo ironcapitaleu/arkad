@@ -244,6 +244,7 @@ mod tests {
             .map(|finding| match finding {
                 Finding::UndeclaredFamily { .. } => "UndeclaredFamily",
                 Finding::UnmappedRow { .. } => "UnmappedRow",
+                Finding::InvalidLabelFile { .. } => "InvalidLabelFile",
                 Finding::Conflict { .. } => "Conflict",
                 Finding::Gap { .. } => "Gap",
                 Finding::MissingRequired { .. } => "MissingRequired",
