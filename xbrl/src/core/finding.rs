@@ -41,6 +41,14 @@ pub enum Finding {
         /// The rule the row breaks.
         reason: InvalidValue,
     },
+    /// The label file `lab.xml` of the filing is not UTF-8 or not XML, so the filing has no member
+    /// label. The facts of the filing stay.
+    InvalidLabelFile {
+        /// The filing.
+        filing: FilingId,
+        /// The error of the UTF-8 decoder or of the XML parser.
+        reason: String,
+    },
     /// At least one copy rank of a value key conflicts with rank 0: a copy disagrees with it, or a
     /// rank with another exact start lies nearer to a whole number of quarters than rank 0.
     /// `core/dedup/more-precise@1` keeps every rank and reports the conflict.

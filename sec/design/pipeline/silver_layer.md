@@ -128,8 +128,8 @@ store holds today.
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
-| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv` | Parse filing |
-| `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
+| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
+| `findings` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
 | `segment_axes` | Segment axis of one taxonomy release, or member of that axis with a role | `SegmentAxes::segment_axes()` and `SegmentAxes::member_roles()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
@@ -323,15 +323,15 @@ row groups of its buckets
 
 | Column | Arrow type | Meaning |
 | ------ | ---------- | ------- |
-| `kind` | `utf8` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` |
+| `kind` | `utf8` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` |
 | `entity_scheme`, `entity_id` | `utf8` | |
-| `concepts` | `list<utf8>` | The as-is concept, and the standard concept if a plug-in maps it. For `RollUpMismatch` and `NegativeOther`, the standard concepts of the group: the parent first, then the start of a step, then the other members in the order of the tables of `xbrl/DESIGN.md`, "Roll-Up Tree". For the balance sheet identity: `Assets`, then `LiabilitiesAndEquity`. For `MixedStarts` and `MixedScopes`, the members of the group with a value, each once, in the same order. For `MixedStarts`, the members that stand for a start with no value take the place of the start, in the order of their own table. For `MixedScopes`, only `NetChangeInCash` and `ExchangeRateEffect` carry a scope. For `RollForwardMismatch`, the balance, then the change, for example `CashAndRestrictedCash` and `NetChangeInCash`. For `SumMismatch`, the total of the sum, then its parts, for example `LongTermDebtIncludingCurrentMaturities` and the six buckets of the ladder in the order of `xbrl/DESIGN.md`, "Debt Maturities". For `MissingRequired`, the required standard concept. Empty for `UndeclaredFamily`, `UnmappedRow`, and `MissingReport` |
-| `periods` | `list<struct<period_end: date32, quarters: uint16, period_start: date32 nullable>>` | Sorted by `period_end`, then `quarters`, then `period_start`, with null first. `period_start` holds the exact start of a value of a short duration (45 days or less). It is null for every other period, for `Conflict` and `SuspiciousPeriod`, whose value key holds no start, for `Gap`, for `MissingRequired`, for `MissingReport`, and for `MixedStarts`, whose slot has two starts. Decided in [ADR 0064](../../../docs/adr/0064-durations-under-46-days.md), decision 6 and Amendments 1 and 2. For `RollForwardMismatch`, the period of the change. The opening balance sits at the day before the exact start of the change in `standardized_facts`. For `MissingRequired`, the period of report of the filing with `quarters` 0, because no length is expected (see `xbrl/DESIGN.md`, "Missing Required"). For `MissingReport`, the expected end with `quarters` 0, because the length does not tell an annual report from a quarterly report ([ADR 0067](../../../docs/adr/0067-missing-report-finding.md), decision 6). Empty for `UndeclaredFamily` and `UnmappedRow` |
+| `concepts` | `list<utf8>` | The as-is concept, and the standard concept if a plug-in maps it. For `RollUpMismatch` and `NegativeOther`, the standard concepts of the group: the parent first, then the start of a step, then the other members in the order of the tables of `xbrl/DESIGN.md`, "Roll-Up Tree". For the balance sheet identity: `Assets`, then `LiabilitiesAndEquity`. For `MixedStarts` and `MixedScopes`, the members of the group with a value, each once, in the same order. For `MixedStarts`, the members that stand for a start with no value take the place of the start, in the order of their own table. For `MixedScopes`, only `NetChangeInCash` and `ExchangeRateEffect` carry a scope. For `RollForwardMismatch`, the balance, then the change, for example `CashAndRestrictedCash` and `NetChangeInCash`. For `SumMismatch`, the total of the sum, then its parts, for example `LongTermDebtIncludingCurrentMaturities` and the six buckets of the ladder in the order of `xbrl/DESIGN.md`, "Debt Maturities". For `MissingRequired`, the required standard concept. Empty for `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, and `MissingReport` |
+| `periods` | `list<struct<period_end: date32, quarters: uint16, period_start: date32 nullable>>` | Sorted by `period_end`, then `quarters`, then `period_start`, with null first. `period_start` holds the exact start of a value of a short duration (45 days or less). It is null for every other period, for `Conflict` and `SuspiciousPeriod`, whose value key holds no start, for `Gap`, for `MissingRequired`, for `MissingReport`, and for `MixedStarts`, whose slot has two starts. Decided in [ADR 0064](../../../docs/adr/0064-durations-under-46-days.md), decision 6 and Amendments 1 and 2. For `RollForwardMismatch`, the period of the change. The opening balance sits at the day before the exact start of the change in `standardized_facts`. For `MissingRequired`, the period of report of the filing with `quarters` 0, because no length is expected (see `xbrl/DESIGN.md`, "Missing Required"). For `MissingReport`, the expected end with `quarters` 0, because the length does not tell an annual report from a quarterly report ([ADR 0067](../../../docs/adr/0067-missing-report-finding.md), decision 6). Empty for `UndeclaredFamily`, `UnmappedRow`, and `InvalidLabelFile` |
 | `unit` | `utf8`, nullable | The unit of the values of the finding, for `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and `SumMismatch`. Null for the other kinds and for a `Conflict` or a `SuspiciousPeriod` whose fact has no unit ([ADR 0101](../../../docs/adr/0101-unit-and-dimensions-in-the-key-of-a-finding.md)) |
 | `dimensions` | `list<struct<axis: utf8, member: utf8>>` | The axis and member pairs of the values of the finding, for the same kinds as `unit`. Empty for a consolidated value and for the other kinds |
 | `subject` | `utf8`, nullable | For `UndeclaredFamily`, the family, for example `xyz/2027`. For `UnmappedRow`, the row as the parser prints it: the table and the primary key of a Notes row, for example `num.tsv Revenues us-gaap/2026 2026-09-30 1 USD 0x00000000 0`, or the element and the context ID of an instance fact, for example `us-gaap:Revenues c-1`. For `MissingReport`, the fiscal period of the expected end: `FY`, `Q1`, `Q2`, or `Q3`. Null for the other kinds |
-| `reason` | `utf8`, nullable | For example `FiscalYearChange` or `Conflict`. For `SuspiciousPeriod`, the signals in the order of `PeriodSignal` (`StartBeforeEarliestYear`, `EndFarFromReport`, `OneYearShift`), separated by `,`, for example `StartBeforeEarliestYear,EndFarFromReport`. For `RollUpMismatch`, `NegativeOther`, `MixedStarts`, and `MixedScopes`, the name of the group of the roll-up tree, for example `liabilities`, or `balance-sheet` for the balance sheet identity. For `RollForwardMismatch`, the name of the roll forward, `cash`. For `SumMismatch`, the name of the sum, for example `debt-maturities`. For `UnmappedRow`, the name of the `InvalidValueReason` variant of the rule the row breaks, for example `NotANumber`. For `MissingRequired`, `Conflict` or `Untagged`, or null if no rule tells the cause. For `MissingReport`, `FiscalYearChange`, or null if the reason is not known |
-| `filing_id` | `utf8`, nullable | Set for `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `SuspiciousPeriod`, and `MissingRequired`. Null for the other kinds, such as `MissingReport`, whose expected end no filing covers |
+| `reason` | `utf8`, nullable | For example `FiscalYearChange` or `Conflict`. For `SuspiciousPeriod`, the signals in the order of `PeriodSignal` (`StartBeforeEarliestYear`, `EndFarFromReport`, `OneYearShift`), separated by `,`, for example `StartBeforeEarliestYear,EndFarFromReport`. For `RollUpMismatch`, `NegativeOther`, `MixedStarts`, and `MixedScopes`, the name of the group of the roll-up tree, for example `liabilities`, or `balance-sheet` for the balance sheet identity. For `RollForwardMismatch`, the name of the roll forward, `cash`. For `SumMismatch`, the name of the sum, for example `debt-maturities`. For `UnmappedRow`, the name of the `InvalidValueReason` variant of the rule the row breaks, for example `NotANumber`. For `InvalidLabelFile`, the error of the UTF-8 decoder or of the XML parser. For `MissingRequired`, `Conflict` or `Untagged`, or null if no rule tells the cause. For `MissingReport`, `FiscalYearChange`, or null if the reason is not known |
+| `filing_id` | `utf8`, nullable | Set for `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `Conflict`, `SuspiciousPeriod`, and `MissingRequired`. Null for the other kinds, such as `MissingReport`, whose expected end no filing covers |
 | `confirmed_by` | `utf8`, nullable | For `SuspiciousPeriod`: the newest other filing that reports the same value for a plausible period |
 | `confidence` | `utf8`, nullable | For `RollUpMismatch`, `NegativeOther`, `RollForwardMismatch`, and `SumMismatch`: the weakest confidence of the inputs of the check, for example `Synonym`. Null for the other kinds |
 | `step` | `utf8` | `filing` or `series` |
@@ -356,15 +356,15 @@ A dataset, not a report, for three reasons:
 - A report is a query over the dataset. A dataset is not a query over a report.
 - Silver keeps every finding of every run, with the time it opened and resolved.
 
-The parse filing step writes `UndeclaredFamily` and `UnmappedRow`, as `Finding` values of the parser
+The parse filing step writes `UndeclaredFamily`, `UnmappedRow`, and `InvalidLabelFile`, as `Finding` values of the parser
 ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). They have only filing rows. Their
 entity is the entity of the filing.
 The standardize filing step writes `Conflict`. The series step writes `RollUpMismatch`, `NegativeOther`,
 `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, `Gap`,
 `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, in the order of
 [`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity", and copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks. A
-read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily` and
-`UnmappedRow`, which have only `step = filing`.
+read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily`,
+`UnmappedRow`, and `InvalidLabelFile`, which have only `step = filing`.
 
 ### `member_labels`
 
@@ -385,14 +385,19 @@ The two paths give these labels:
 | Path | Raw document | Members | Roles |
 | ---- | ------------ | ------- | ----- |
 | Backfill | Notes `tag.tsv`, column `tlabel` | Each member that a `dim.tsv` row of the filing names | `label` only |
-| New filing | None. The parse of an instance writes no row | None | None |
+| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels` | Each member that the file labels | `label` and `terseLabel` |
 
 - The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
   `AmericasSegmentMember` or `AmericasSegmentDomain`. It takes the row of the filing (`custom` 1,
   `version` the accession number). If the filing defines no such tag, it takes the standard tag
   (`custom` 0) of the latest taxonomy year, the part of `version` after `/`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
-- A filing without a member writes no row and no error.
+- The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
+  EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
+  the label of the first arc counts.
+- A filing without `lab.xml`, or without a member, writes no row and no error. If the `lab.xml` is
+  not UTF-8 or not XML, the filing keeps its facts, writes no `member_labels` row, and writes an
+  `InvalidLabelFile` finding.
 - **Which source wins.** A read runs the steps of [Current Facts](#current-facts) per filing,
   member, and role, over the units that hold a row for them. So the row of an instance unit wins.
   A Notes row counts if no instance unit holds a row for that member and role, for example if the
@@ -528,7 +533,7 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | Unit kind | `unit_key` | Rows | Inputs |
 | --------- | ---------- | ---- | ------ |
 | `notes_file` | The Notes period, for example `2024q1` | All filings of one Notes file | The Notes ZIP |
-| `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, and the `submissions` files they used |
+| `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, their label files, and the `submissions` files they used |
 | `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
 | `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
 | `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release, or its segment axes and member roles | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The rows that the checksum does not cover: `<release ID>/removed` over the removed rows of `taxonomy_elements`, and `<release ID>/segment_axes` over every row of `segment_axes` |

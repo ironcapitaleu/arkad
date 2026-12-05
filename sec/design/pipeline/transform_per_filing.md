@@ -209,10 +209,14 @@ is the day of the daily index, as "Where Units Come From" of the job design give
 3. For each filing, it reads the stored instance by its key. If the store holds no instance for
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
-4. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
-5. It hands one `InstanceFilingInput` per filing to the channel.
-6. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
-   SHA-256 of each instance and of each `submissions` file it read, as `InputDocument` values in
+4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
+   none, `labels` is `None`, and the filing gives no `member_labels` row. If the file is not
+   UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
+   finding in place of the rows.
+5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
+6. It hands one `InstanceFilingInput` per filing to the channel.
+7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
+   SHA-256 of each instance, of each label file, and of each `submissions` file it read, as `InputDocument` values in
    the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
    row of "The Write Unit" of the contract lists them.
 
@@ -222,6 +226,7 @@ pub struct InstanceFilingInput {
     pub filing: FilingRef,
     pub document: Vec<u8>,
     pub source: SourceDocument,
+    pub labels: Option<Vec<u8>>,        // the stored lab.xml
     pub industry: Option<StoredIndustry>,
 }
 
@@ -247,7 +252,6 @@ pub struct StoredIndustry {
   the day again with the SIC. The write log and the queue hand out no reference for a
   `submissions` file, so with them the day keeps the null until a replay. A day outside the window
   keeps the null until a replay, with every backend.
-- The label file stays unread. The company labels stay out of the MVP.
 - The reader reads one instance at a time. The largest unit of the prototype held 394.7 MB of XML
   for 167 filings, with a peak of 78 MB (measured).
 
@@ -271,7 +275,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     pub filing: Filing,
-    pub findings: Vec<Finding>,         // UnmappedRow and UndeclaredFamily
+    pub findings: Vec<Finding>,         // UnmappedRow, UndeclaredFamily, InvalidLabelFile
     pub member_labels: Vec<MemberLabel>,
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
@@ -310,8 +314,8 @@ pub struct FilingRows {
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
   document.
-- The `Conflict` findings and the parser findings `UnmappedRow` and `UndeclaredFamily` go to
-  `findings` with `step = filing`
+- The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
+  `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`

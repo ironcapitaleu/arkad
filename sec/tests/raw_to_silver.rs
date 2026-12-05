@@ -186,6 +186,7 @@ impl Stores<'_> {
             stores: FilingDayStores {
                 daily_indexes: raw_reader(self.raw),
                 instances: raw_reader(self.raw),
+                labels: raw_reader(self.raw),
                 submissions: raw_reader(self.raw),
             },
             datasets: &self.datasets,

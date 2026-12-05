@@ -81,6 +81,8 @@ pub enum FindingKind {
     UndeclaredFamily,
     /// A source row that breaks a rule of a core type.
     UnmappedRow,
+    /// A label file that is not UTF-8 or not XML.
+    InvalidLabelFile,
     /// Copies of one value key with different values.
     Conflict,
     /// A period without a value in a series.
@@ -111,9 +113,10 @@ pub enum FindingKind {
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
+        Self::InvalidLabelFile,
         Self::Conflict,
         Self::Gap,
         Self::Overlap,
@@ -135,6 +138,7 @@ impl FindingKind {
         match self {
             Self::UndeclaredFamily => "UndeclaredFamily",
             Self::UnmappedRow => "UnmappedRow",
+            Self::InvalidLabelFile => "InvalidLabelFile",
             Self::Conflict => "Conflict",
             Self::Gap => "Gap",
             Self::Overlap => "Overlap",
@@ -164,6 +168,7 @@ impl FindingKind {
             | Self::SumMismatch => true,
             Self::UndeclaredFamily
             | Self::UnmappedRow
+            | Self::InvalidLabelFile
             | Self::Conflict
             | Self::Gap
             | Self::Overlap

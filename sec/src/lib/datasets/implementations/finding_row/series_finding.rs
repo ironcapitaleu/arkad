@@ -48,8 +48,8 @@ impl FindingRow {
     /// hold the weakest confidence of their values. A finding without a known reason has no `reason`.
     ///
     /// [`compare_series`](crate::datasets::compare_series) sets the change that the run writes.
-    /// Returns `None` for a kind of a filing step: `UndeclaredFamily`, `UnmappedRow`, and
-    /// `Conflict`.
+    /// Returns `None` for a kind of a filing step: `UndeclaredFamily`, `UnmappedRow`,
+    /// `InvalidLabelFile`, and `Conflict`.
     #[must_use]
     pub fn from_series_finding(
         finding: &Finding,
