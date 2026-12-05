@@ -1,0 +1,6 @@
+{
+  "description": "The screener rows of the six fixture companies, with their latest quarters and share counts as input. The fixture rounds each ratio to six decimals.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

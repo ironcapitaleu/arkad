@@ -1,0 +1,130 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "CashAndEquivalents",
+    "value": 70,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "LongTermDebt",
+    "value": 250,
+    "derived": false
+  }
+]

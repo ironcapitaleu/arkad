@@ -1,0 +1,6 @@
+{
+  "description": "Two TTM revenues end 365 and 357 days before the latest quarter. The TTM nearest to 365 days counts, 70, not the later one, 60.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

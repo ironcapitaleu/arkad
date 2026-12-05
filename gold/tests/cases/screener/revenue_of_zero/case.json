@@ -1,0 +1,6 @@
+{
+  "description": "A TTM revenue of 0 gives no margin and no revenue growth of the next year, while the TTM amounts keep their values.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

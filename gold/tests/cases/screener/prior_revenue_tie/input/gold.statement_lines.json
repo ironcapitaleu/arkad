@@ -1,0 +1,74 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-20",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-04-19",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-08-22",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-12-25",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-01-06",
+    "concept": "Revenue",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-04-05",
+    "concept": "Revenue",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-07-04",
+    "concept": "Revenue",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-10-02",
+    "concept": "Revenue",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 20,
+    "derived": false
+  }
+]
