@@ -79,6 +79,72 @@ mod run_loop {
     const SECOND_LABEL_FILE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000048/alco-20260908_lab.xml";
 
+    /// The index of 2026-10-26 with three filings of the same company.
+    const DAILY_INDEX_WITH_THREE_FILINGS: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
+---------------------------------------------------------------------
+10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
+10-Q/A           ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000048.txt
+10-K             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000049.txt
+";
+
+    /// The folder and the files of the 10-K of [`DAILY_INDEX_WITH_THREE_FILINGS`].
+    const THIRD_FOLDER_INDEX_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000049/index.json";
+    const THIRD_INSTANCE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000049/alco-20260908_htm.xml";
+    const THIRD_LABEL_FILE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000049/alco-20260908_lab.xml";
+
+    /// The wait before the second attempt of the slow first machine. It is long enough for the
+    /// other machines to finish in a filesystem store on a loaded runner.
+    const SLOW_RETRY_DELAY: Duration = Duration::from_secs(2);
+
+    /// Returns a client that serves [`DAILY_INDEX_WITH_THREE_FILINGS`], answers the folder of the
+    /// first filing with `first_folder_index`, and answers the folders of the second and the third
+    /// filing with `other_folder_index`.
+    fn sec_client_with_three_filings(
+        first_folder_index: &[(u16, &str, &[u8])],
+        other_folder_index: (u16, &str, &[u8]),
+    ) -> RoutingSecClient {
+        let (status, content_type, body) = other_folder_index;
+        RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                200,
+                "application/octet-stream",
+                DAILY_INDEX_WITH_THREE_FILINGS,
+            )
+            .route(QTR4_LISTING_URL, 200, "application/json", QTR4_LISTING)
+            .route_sequence(FOLDER_INDEX_URL, first_folder_index)
+            .route(INSTANCE_URL, 200, "text/xml", b"<xbrl/>")
+            .route(LABEL_FILE_URL, 200, "text/xml", b"<labels/>")
+            .route(SECOND_FOLDER_INDEX_URL, status, content_type, body)
+            .route(SECOND_INSTANCE_URL, 200, "text/xml", b"<xbrl/>")
+            .route(SECOND_LABEL_FILE_URL, 200, "text/xml", b"<labels/>")
+            .route(THIRD_FOLDER_INDEX_URL, status, content_type, body)
+            .route(THIRD_INSTANCE_URL, 200, "text/xml", b"<xbrl/>")
+            .route(THIRD_LABEL_FILE_URL, 200, "text/xml", b"<labels/>")
+            .route(SUBMISSIONS_URL, 200, "application/json", SUBMISSIONS)
+    }
+
+    /// Runs 2026-10-26 with `sec_client`, two machines in flight, and [`SLOW_RETRY_DELAY`]
+    /// before a second attempt, and passes each event to `observer`.
+    async fn run_two_in_flight_with_slow_retry(
+        sec_client: RoutingSecClient,
+        observer: impl Fn(&Unit, RunEvent<'_>) + Send + Sync + 'static,
+    ) -> DailyRunSummary {
+        Extraction::incremental()
+            .daily_filings()
+            .dates([date("2026-10-26")])
+            .as_of(date("2026-10-28"))
+            .sec_client(sec_client)
+            .repositories(repositories(&temporary_root()))
+            .retry_delays([SLOW_RETRY_DELAY])
+            .in_flight(2)
+            .run(observer)
+            .await
+    }
+
     /// The index of 2026-10-26 with a 10-Q of each of two companies.
     const DAILY_INDEX_WITH_TWO_COMPANIES: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
 ---------------------------------------------------------------------
@@ -987,6 +1053,100 @@ mod run_loop {
             .await;
         let mut result = filing_events.lock().expect(LOCK_EXPECT).clone();
         result.dedup();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_start_a_later_filing_while_an_earlier_filing_waits_for_its_retry() {
+        let sec_client = sec_client_with_three_filings(
+            &[
+                (503, "text/html", b""),
+                (200, "application/json", FOLDER_INDEX),
+            ],
+            (200, "application/json", FOLDER_INDEX),
+        );
+        let stored_filings = Arc::new(Mutex::new(Vec::new()));
+        let observed_filings = Arc::clone(&stored_filings);
+        let observer = move |unit: &Unit, event: RunEvent<'_>| {
+            if let (
+                Unit::Filing {
+                    accession_number, ..
+                },
+                RunEvent::Item(item),
+            ) = (unit, event)
+                && item.state_name == "Store Filing Documents"
+                && item.event.to_string() == "state_completed"
+            {
+                observed_filings
+                    .lock()
+                    .expect(LOCK_EXPECT)
+                    .push(accession_number.to_string());
+            }
+        };
+
+        let expected_result = vec![
+            "0000003545-26-000048",
+            "0000003545-26-000049",
+            "0000003545-26-000047",
+        ];
+
+        run_two_in_flight_with_slow_retry(sec_client, observer).await;
+        let result = stored_filings.lock().expect(LOCK_EXPECT).clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_failed_filings_in_index_order_when_the_first_filing_fails_last() {
+        let sec_client =
+            sec_client_with_three_filings(&[(503, "text/html", b"")], (404, "text/html", b""));
+
+        let expected_result = json!([
+            "0000003545-26-000047",
+            "0000003545-26-000048",
+            "0000003545-26-000049",
+        ]);
+
+        let summary = run_two_in_flight_with_slow_retry(sec_client, |_, _| {}).await;
+        let result: Value = summary.entries()[0]["filings"]["failed"]
+            .as_array()
+            .map(|failed| {
+                failed
+                    .iter()
+                    .map(|filing| filing["accession_number"].clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_failed_companies_in_index_order_when_the_first_company_fails_last() {
+        let sec_client = RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                200,
+                "application/octet-stream",
+                DAILY_INDEX_WITH_TWO_COMPANIES,
+            )
+            .route(QTR4_LISTING_URL, 200, "application/json", QTR4_LISTING)
+            .route(SUBMISSIONS_URL, 503, "text/html", b"")
+            .route(SECOND_SUBMISSIONS_URL, 404, "text/html", b"");
+
+        let expected_result = json!(["0000003545", "0000320193"]);
+
+        let summary = run_two_in_flight_with_slow_retry(sec_client, |_, _| {}).await;
+        let result: Value = summary.entries()[0]["submissions"]["failed"]
+            .as_array()
+            .map(|failed| {
+                failed
+                    .iter()
+                    .map(|company| company["cik"].clone())
+                    .collect()
+            })
+            .unwrap_or_default();
 
         assert_eq!(result, expected_result);
     }

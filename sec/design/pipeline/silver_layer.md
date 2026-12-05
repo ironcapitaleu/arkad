@@ -834,8 +834,9 @@ one hour, and each replay of the backfill runs every Notes file again.
   run puts one `adsh` in the same bucket. A hasher with a random seed per instance, such as the
   default of `HashMap`, drops or doubles filings. Each pass groups its rows by `adsh` and hands one
   filing at a time to the parse state.
-- **Parts.** The silver writer of the task runner writes a Parquet part per about 256 MB of rows,
-  in B and in C (`part-<n>.parquet`). It then drops the rows, so it never holds
+- **Parts.** The silver writer of the task runner writes a Parquet part per about 64 MB of rows,
+  in B and in C (`part-<n>.parquet`)
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1). It then drops the rows, so it never holds
   a whole Notes file.
   Inside a part, rows sort by `filing_id`.
 - `candidates` sorts each part by `entity_bucket`, then by `filing_id`, and starts a new row group
@@ -850,7 +851,7 @@ with rows, both tables are sorted. These are the three newest.
 
 A Cloud Run task has a limit of one hour. One task transforms one Notes file, so the limit binds the
 largest Notes file, not the length of the history. More history adds tasks, and the tasks run in
-parallel. With 80 files and 4 parallel tasks, a full backfill takes 20 rounds of the slowest task.
+parallel. With 80 files and 8 parallel tasks, a full backfill takes 10 rounds of the slowest task.
 
 - Measured on `2024q1`, the largest file, on one thread: split, parse, map, and write take 45.6 s
   with C and 97.3 s with B. C that stops on the last row, then B, takes about 2.4 minutes. The
@@ -937,9 +938,9 @@ Estimates. The prototype measures them.
 
 | Job | Tasks | Memory per task | Parallel tasks | Timeout |
 | --- | ----- | --------------- | -------------- | ------- |
-| Transform of the backfill | One per Notes file, 80 | 8 GiB ([ADR 0098, Amendment 1](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-1-four-notes-tasks-of-8-gib)) | 4 | 1 hour, see [Time per Task](#time-per-task) |
+| Transform of the backfill | One per Notes file, 80 | 4 GiB ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)) | 8 | 1 hour, see [Time per Task](#time-per-task) |
 | Transform of the days | One per day | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)) | 4 | 1 hour |
-| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)) | 16 | 30 minutes |
+| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 8 GiB ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)) | 4 | 30 minutes |
 | Checks and load | One per dataset unit | 1 GiB | 4 | 30 minutes |
 
 Two limits set the parallel tasks: the read speed of the raw bucket, and the connections that gold
