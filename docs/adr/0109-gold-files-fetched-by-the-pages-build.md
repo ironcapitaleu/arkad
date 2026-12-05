@@ -92,8 +92,8 @@ Why E and F lose to A:
 - E hides only the older releases. The pointer shows the URL of the latest release, and the site
   shows its files.
 - E: if no export runs for 7 days, the signed URL in the pointer expires. Each later Pages build
-  then fails to fetch the files. Under A, the
-  Pages build uses the last good release with no time limit.
+  then fails to fetch the files. Under A, the Pages build uses the last good release for 90 days,
+  until the lifecycle rule deletes it.
 - F gains a private bucket, a token that reads one endpoint and that a person can revoke, and a
   log of each fetch. It costs a deploy of `/v1`, a token that a person sets, and a pass of the
   archive through the API on each Pages build. It hides nothing new, because each deploy makes the
