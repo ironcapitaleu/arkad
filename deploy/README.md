@@ -152,6 +152,29 @@ Every workflow runs as `workflow-runtime`. It has these roles:
 
 Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/workflows.invoker` only.
 
+### Store the Deploy Hook
+
+OpenTofu creates the secret `pages-deploy-hook` without a value. A person creates the hook once and
+stores its URL as a version of the secret, in the project of development only
+([ADR 0109](../docs/adr/0109-gold-files-fetched-by-the-pages-build.md)):
+
+1. In the Cloudflare dashboard, open **Workers & Pages**, then the project `arkad-frontend`, then
+   **Settings** > **Build**, and select **Add deploy hook**
+   ([Deploy Hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/), accessed
+   2026-12-05).
+2. Name the hook `daily-run`, set the branch to `dev`, and copy the URL.
+3. Store the URL. `read -rs` keeps it out of the shell history and the screen, and `printf '%s'`
+   adds no newline:
+
+```bash
+read -rs HOOK_URL
+printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --project="$PROJECT_ID" --data-file=-
+unset HOOK_URL
+```
+
+The URL is the secret of the hook. Never put it in a file, a ticket, or a chat. If the URL leaks,
+delete the hook, create a new one, and store its URL as a new version.
+
 ### Run by Hand
 
 `silver-backfill` and `silver-daily` never run at the same time. `series-work` of one path workflow

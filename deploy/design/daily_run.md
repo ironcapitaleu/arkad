@@ -69,8 +69,9 @@ the URL in four ways:
 - An error of the request raises `deploy_hook_failed` with the status code only, so the error of
   the execution holds no URL. The result of the run holds the status code, not the URL.
 
-The secret has no version until the hook exists. Until then, `read_deploy_hook` fails each run
-after the export, and the release and `latest.json` stay in the bucket. Neither the OpenTofu
+The secret has no version until a person stores the URL of the hook
+([`../README.md`](../README.md), "Store the Deploy Hook"). Until then, `read_deploy_hook` fails each
+run after the export, and the release and `latest.json` stay in the bucket. Neither the OpenTofu
 provider of Cloudflare nor the Cloudflare API creates a deploy hook. The API only starts one
 ([Cloudflare API schema](https://github.com/cloudflare/api-schemas/blob/main/openapi.json),
 accessed 2026-12-05).
