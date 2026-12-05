@@ -71,9 +71,10 @@ WITH
     JOIN fiscal_years USING (cik, period_end)
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
-  -- Its members replace the members of older filings, so a recast year shows one set of segments.
+  -- All values of the year come from that filing, so a recast year shows one set of segments.
   -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
   -- so a later filing that repeats only the operating income of a year does not drop its revenue.
+  -- So a recast replaces the members only in the years for which the new filing reports revenue.
   latest_filings AS (
     SELECT cik, axis, fiscal_year_end, filing_id
     FROM dated_facts
