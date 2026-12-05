@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-445 comment `4c300c3b`](https://linear.app/state-machine/issue/STA-445#comment-4c300c3b), accessed 2026-12-03). Amendment 1: Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-03 ([STA-445 comment `4c300c3b`](https://linear.app/state-machine/issue/STA-445#comment-4c300c3b), accessed 2026-12-03). [Amendment 1](#amendment-1-a-public-bucket-gets-one-bucket-binding) accepted by the project lead on 2026-12-05 ([STA-708 comment `d1f0dc2f`](https://linear.app/state-machine/issue/STA-708#comment-d1f0dc2f), accessed 2026-12-05) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-445](https://linear.app/state-machine/issue/STA-445) (accessed 2026-12-03) |
@@ -38,7 +38,7 @@ bucket, which needs `storage.buckets.getIamPolicy`.
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-708 comment `d1f0dc2f`](https://linear.app/state-machine/issue/STA-708#comment-d1f0dc2f), accessed 2026-12-05) |
 | Date | 2026-12-05 |
 | Ticket | [STA-708](https://linear.app/state-machine/issue/STA-708) (accessed 2026-12-05) |
 
