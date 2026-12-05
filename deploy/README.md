@@ -168,7 +168,7 @@ stores its URL as a version of the secret, in the project of development only
 
 ```bash
 read -rs HOOK_URL
-printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --project="$PROJECT_ID" --data-file=-
+printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --project=arkad-dev-516509 --data-file=-
 unset HOOK_URL
 ```
 

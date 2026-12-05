@@ -71,7 +71,9 @@ the URL in four ways:
 
 The secret has no version until a person stores the URL of the hook
 ([`../README.md`](../README.md), "Store the Deploy Hook"). Until then, `read_deploy_hook` fails each
-run after the export, and the release and `latest.json` stay in the bucket. Neither the OpenTofu
+run after the export, and the release and `latest.json` stay in the bucket. In production, no
+person stores a URL, because ADR 0109 leaves the hook of `main` open. So each `daily-run` of
+production fails at `read_deploy_hook`, after the export writes the release. Neither the OpenTofu
 provider of Cloudflare nor the Cloudflare API creates a deploy hook. The API only starts one
 ([Cloudflare API schema](https://github.com/cloudflare/api-schemas/blob/main/openapi.json),
 accessed 2026-12-05).
