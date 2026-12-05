@@ -10,7 +10,9 @@ SELECT
   filed,
   period_of_report,
   fiscal_year,
-  fiscal_period
+  -- The contract `gold/contract/company.schema.json` allows these values only. A filer can file
+  -- another value, such as `CY`.
+  IF(fiscal_period IN ('FY', 'Q1', 'Q2', 'Q3', 'Q4'), fiscal_period, NULL) AS fiscal_period
 FROM `${gold}.mirror_filings`
 WHERE cik IS NOT NULL
 QUALIFY ROW_NUMBER() OVER (
