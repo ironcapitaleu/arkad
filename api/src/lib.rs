@@ -43,5 +43,5 @@ pub fn router(internal_docs: InternalDocs, state: AppState) -> Router {
 /// Returns the spec of every `/v1` route.
 #[must_use]
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    routes::v1::router().into_openapi()
+    routes::v1::spec()
 }
