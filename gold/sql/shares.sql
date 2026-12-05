@@ -112,7 +112,7 @@ WITH
       AND CAST(totals.total AS FLOAT64) / medians.median < 500
   ),
   -- The product of the splits filed after each filing date. EXP and LN run on BIGNUMERIC, so a
-  -- product such as 4 times 10 casts to the FLOAT64 40, not 39.999….
+  -- product such as 4 times 10 casts to the FLOAT64 40, not 40.000000000000014.
   factors AS (
     SELECT
       filings.cik,
