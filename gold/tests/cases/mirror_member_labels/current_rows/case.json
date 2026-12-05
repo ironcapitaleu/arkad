@@ -1,0 +1,6 @@
+{
+  "description": "Checks one row per filing, member, and role. The row of the instance document wins over a Notes row, and among Notes rows the latest `loaded_at` wins. A role other than `label` and `terseLabel`, and a member that no fact of `mirror_as_is_facts` names, do not count. A label of a filing whose facts do not name the member does not count, even if a fact of another filing names it. The CIK gets ten digits.",
+  "sql": "mirror_member_labels.sql",
+  "mode": "select",
+  "args": {}
+}

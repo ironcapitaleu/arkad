@@ -1,0 +1,6 @@
+{
+  "description": "Checks the filed labels, with `name_source` `filed`. A segment takes the label of the latest filing that step 3 picks for a fiscal year and that labels one of its members, in all its fiscal years. A final ` [Member]`, ` [Domain]`, or ` [Axis]` is dropped. A label of 30 characters is cut to the whole words that fit in 23 characters. A label that is empty without its suffix gives the name of the rule. A label of a filing that reports no segment fact of the member does not count. A label of a filing that step 3 does not pick for a fiscal year does not count: the later filing with only the operating income of `Retail` for 2024 loses to the filing with its revenue.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

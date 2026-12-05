@@ -1,0 +1,38 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per filing, member, and label role, for each member that a fact of `mirror_as_is_facts` names: the label that the filing gives the member",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing in silver"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member as `dimensions` of `mirror_as_is_facts` names it, without `Member` or `Domain`, such as `AmericasSegment`"
+    },
+    {
+      "name": "role",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The role of the label: `label` or `terseLabel`"
+    },
+    {
+      "name": "label",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The text of the label as filed, such as `Americas [Member]`"
+    }
+  ]
+}

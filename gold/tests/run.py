@@ -51,13 +51,6 @@ SILVER_PATH_COLUMNS = {
 # runner rewrites `_FILE_NAME` in the SQL to it.
 FILE_NAME_COLUMN = "file_name"
 
-# The view `gold.segment_labels`, built by OpenTofu from `gold/segment_labels.csv`.
-SEGMENT_LABELS_SCHEMA = [
-    {"name": "cik", "type": "STRING", "mode": "NULLABLE"},
-    {"name": "member", "type": "STRING", "mode": "NULLABLE"},
-    {"name": "label", "type": "STRING", "mode": "NULLABLE"},
-]
-
 SQL_TYPES = {
     "STRING": "STRING",
     "BYTES": "BYTES",
@@ -317,8 +310,6 @@ def declare(name, value):
 
 
 def gold_schema(table):
-    if table == "segment_labels":
-        return SEGMENT_LABELS_SCHEMA
     path = GOLD_SCHEMAS / f"{table}.json"
     return read_json(path)["schema"] if path.is_file() else None
 

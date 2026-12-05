@@ -261,7 +261,7 @@ always belongs to the commit of the git tag.
 | Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill`, `gold-daily` | From `deploy/workflows/` |
 | Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, `silver-daily`, `gold-daily`, and `gold-export`, then calls the deploy hook ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`daily_run.md`](daily_run.md)) |
 | BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The views `segments`, `income_statements`, `balance_sheets`, and `cash_flow_statements` read `standardized_facts`. The data stays in the dataset bucket |
-| BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, the procedure `refresh_mirror(mode, build_id)`, and the view `segment_labels` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
+| BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, and the procedure `refresh_mirror(mode, build_id)` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
 | Gold files bucket | `<project_id>-gold-files` | The releases of the gold files. Public read. A lifecycle rule deletes each object under `releases/` after 90 days |
 | Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value once ([`README.md`](../README.md), "Store the Deploy Hook") |
 
@@ -280,9 +280,9 @@ description, and its clustering from its file in `deploy/tofu/bigquery/gold/`. E
 `gold/sql/<table>.sql`, with the columns of the schema file in order. `templatefile` fills in
 `${gold}` and `${silver}`, the full names of the two datasets. The script `refresh_mirror.sql` is
 the body of the procedure `refresh_mirror(mode STRING, build_id STRING)`. So a new SQL file and its
-schema file add a procedure and a table, and no file of OpenTofu changes. The view
-`segment_labels` holds the rows of `gold/segment_labels.csv`, with a null `cik` for an empty
-`cik`.
+schema file add a procedure and a table, and no file of OpenTofu changes. If the silver table of
+`mirror_member_labels` matches no file, its procedure leaves the table empty
+([`daily_build.md`](../../gold/design/daily_build.md), "Labels of Members").
 
 `bigquery.tf` creates the BigQuery dataset `silver` in `region`. Each external table reads every
 unit of one silver dataset from the dataset bucket: the replaced units and the files of failed

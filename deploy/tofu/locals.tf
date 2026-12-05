@@ -140,10 +140,12 @@ locals {
     if file != "refresh_mirror.sql"
   }
 
-  # The query of the view `gold.segment_labels`, from the rows of `gold/segment_labels.csv`.
-  gold_segment_labels_query = templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", {
-    rows = csvdecode(file("${path.module}/../../gold/segment_labels.csv"))
-  })
+  # The staging tables whose silver dataset can hold no file, by table ID, with the external table
+  # of that dataset. If the external table matches no file, the build procedure leaves the table
+  # empty instead of failing.
+  gold_optional_silver_tables = {
+    mirror_member_labels = "member_labels_all_units"
+  }
 
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the
   # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit

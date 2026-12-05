@@ -1,0 +1,44 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 10,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 10,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  }
+]

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04) |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-695 comment `de7c7524`](https://linear.app/state-machine/issue/STA-695/design-data-contract-of-the-files-that-the-screener-and-the-company#comment-de7c7524)). [Amendment 1](#amendment-1-read-rule-tests-delivery-and-coverage) accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 2](#amendment-2-segment-names-from-the-filed-labels) accepted by the project lead on 2026-12-05 ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). Its decision 2 accepted by the project lead on 2026-12-05 ([STA-764 comment `94fc8b2f`](https://linear.app/state-machine/issue/STA-764#comment-94fc8b2f), accessed 2026-12-05). |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-695](https://linear.app/state-machine/issue/STA-695) |
@@ -149,6 +149,79 @@ Facts measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-wes
   the file of tickers and names.
 - ([Pages deploy hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/),
   accessed 2026-12-04): a URL that starts a build of one branch.
+
+## Amendment 2: Segment Names From the Filed Labels
+
+> **Accepted by the project lead on 2026-12-05** ([STA-764 comment `16e2e56a`](https://linear.app/state-machine/issue/STA-764#comment-16e2e56a), accessed 2026-12-05). Decision 2 accepted by the project lead on 2026-12-05 ([STA-764 comment `94fc8b2f`](https://linear.app/state-machine/issue/STA-764#comment-94fc8b2f), accessed 2026-12-05). It changes the answer of Amendment 1 to the Open
+> Question "Tickers and names" for the labels of segment members. The rest of Amendment 1 stays.
+
+### Why
+
+Amendment 1 takes the name of a segment from the hand-made file `gold/segment_labels.csv`, else
+from a rule over the member name. On 2026-12-05, in the review of
+[ironcapitaleu/arkad#868](https://github.com/ironcapitaleu/arkad/pull/868) (accessed 2026-12-05),
+the project lead made three decisions for the ticket
+[STA-764](https://linear.app/state-machine/issue/STA-764) (accessed 2026-12-05):
+
+- No file of the repository holds a label.
+- The US GAAP names that gold uses come from silver.
+- The rule splits the words of a member name so that a person can read them.
+
+Facts on 2026-12-05:
+
+- At `e860c53`, `gold/segment_labels.csv` holds 49 rows for six companies. Every other company
+  gets each name from the rule.
+- Silver stores the label that a filing gives each member in the dataset `member_labels`, with the
+  roles `label` and `terseLabel` ([ADR 0029](0029-segment-values-keep-their-dimensions.md),
+  Amendment 3). The dataset names a member as `dimensions` of `as_is_facts` names it.
+- Development holds no file of `member_labels` yet. A read of `silver.unit_manifests` for the
+  datasets `member_labels`, `as_is_facts`, and `filings` found no unit of `member_labels`.
+- The rule of Amendment 1 splits only before a capital that follows a lowercase letter. So
+  `USAndCanada` becomes `USAnd Canada`.
+
+### Decision
+
+1. **The name of a segment is the label that the company filed for the member, else a name that
+   the rule builds from the member name.** No file of the repository holds a label. The daily
+   build copies the labels of `silver.member_labels` into a staging table of gold, as it copies
+   `silver.filings`.
+2. **The label of a segment is the label of the latest filing that reports a member of the segment
+   and gives that member a label.** Only the filing that gold picks for a fiscal year counts. In
+   that filing, `terseLabel` wins over `label`. A final ` [Member]`, ` [Domain]`, or ` [Axis]` is
+   dropped. A label of more than 24 characters is cut as the rule cuts a name.
+3. **The rule also splits after a run of two or more capitals that a capital and a lowercase
+   letter follow.** So `USAndCanada` becomes `US and Canada`, and `IPhone` stays `IPhone`.
+
+### Options of the Amendment
+
+| Option | Companies with filed names | Labels in the repository | Name of a member without a filed label |
+| ------ | -------------------------- | ------------------------ | -------------------------------------- |
+| **A: the filed label, else the rule (chosen)** | Every company with a row in `member_labels` | None | The rule |
+| B: `gold/segment_labels.csv`, else the filed label, else the rule | Every company with a row in `member_labels` | 49 rows | The rule |
+| C: the filed label only | Every company with a row in `member_labels` | None | The member name as filed |
+
+- B keeps a hand-made file of labels, which the lead ruled out.
+- C shows a name such as `AmazonWebServicesSegment` for each member without a filed label. A
+  member without a suffix, such as `US`, gets no row in `member_labels` (ADR 0029, Amendment 3).
+
+### Consequences of the Amendment
+
+- A change of a segment name needs a new filing or a change of silver, not a change of the
+  repository.
+- Until development holds the files of `member_labels`, every segment name comes from the rule.
+- The backfill gives the label of the taxonomy for a standard member, not the label of the filing
+  (ADR 0029, Amendment 3). So the name of such a member is the label of the taxonomy.
+- The daily build reads the view `silver.member_labels` in full each day. The bytes of the read
+  are an estimate until development holds its files.
+- The fixtures of the frontend keep names that a person chose until a later build replaces them.
+
+### Sources of the Amendment
+
+- `gold/segment_labels.csv` at the commit `e860c53`: the count of rows.
+- The read of `silver.unit_manifests`: `bq show -j sta764_manifest_sizes_1796484081` in
+  `arkad-dev-516509`, on 2026-12-05.
+- [ADR 0029](0029-segment-values-keep-their-dimensions.md), Amendment 3: the dataset
+  `member_labels`, the label of a standard member, and the member without a suffix.
 
 ## Options Considered
 

@@ -1,0 +1,72 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "AmazonWebServicesSegment",
+    "name": "Amazon Web Services",
+    "name_source": "filed",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 100,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Retail",
+    "name": "Retail Stores",
+    "name_source": "filed",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 101,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "AmazonWebServicesSegment",
+    "name": "Amazon Web Services",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 200,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "IntelligentCloud",
+    "name": "Intelligent Cloud and…",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 201,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Retail",
+    "name": "Retail Stores",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 202,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Devices",
+    "name": "Devices",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 203,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Other",
+    "name": "Other",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 204,
+    "operating_income": null
+  }
+]

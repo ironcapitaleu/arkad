@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_as_is_facts, gold.statement_periods, gold.segment_labels. Ticket: STA-712.
+-- Table: segments. Inputs: gold.mirror_as_is_facts, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-712.
 -- One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -140,13 +140,43 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, member, fiscal_year_end
   ),
-  -- One label per company and member. An empty `cik` matches every company.
-  labels AS (
-    SELECT NULLIF(cik, '') AS cik, member, MIN(label) AS label
-    FROM `${gold}.segment_labels`
-    GROUP BY 1, 2
+  -- The filed label of each segment: the label of the latest filing that reports a member of the
+  -- segment and gives that member a label. So a renamed segment takes the label of its newest
+  -- member. In that filing, `terseLabel` wins over `label`. A final ` [Member]`, ` [Domain]`, or
+  -- ` [Axis]` is dropped.
+  filed_labels AS (
+    SELECT cik, member, label
+    FROM (
+      SELECT
+        reports.cik,
+        reports.shown_member AS member,
+        reports.filed,
+        reports.accepted,
+        reports.filing_id,
+        labels.role,
+        NULLIF(TRIM(REGEXP_REPLACE(labels.label, r'\s*\[(Member|Domain|Axis)\]$', '')), '') AS label
+      FROM (
+        SELECT DISTINCT
+          latest_facts.cik,
+          shown_members.shown_member,
+          latest_facts.member AS filed_member,
+          latest_facts.filing_id,
+          latest_facts.filed,
+          latest_facts.accepted
+        FROM latest_facts
+        JOIN shown_members USING (cik, axis, segment_key)
+      ) AS reports
+      JOIN `${gold}.mirror_member_labels` AS labels
+        ON labels.filing_id = reports.filing_id
+        AND labels.member = reports.filed_member
+    )
+    WHERE label IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, member
+      ORDER BY filed DESC, accepted DESC, filing_id DESC, role = 'terseLabel' DESC
+    ) = 1
   ),
-  -- The fallback rule for a member without a label, steps 1 to 3: drop a final period and a final
+  -- The rule for a member without a filed label, steps 1 to 3: drop a final period and a final
   -- `Segment`, `Segments`, or `Member`, split the words, and write the small words in lowercase.
   rule_names AS (
     SELECT
@@ -163,11 +193,15 @@ WITH
             SPLIT(
               REGEXP_REPLACE(
                 REGEXP_REPLACE(
-                  COALESCE(
-                    NULLIF(REGEXP_REPLACE(REGEXP_REPLACE(member, r'\.$', ''), r'(Segments|Segment|Member)$', ''), ''),
-                    member
+                  REGEXP_REPLACE(
+                    COALESCE(
+                      NULLIF(REGEXP_REPLACE(REGEXP_REPLACE(member, r'\.$', ''), r'(Segments|Segment|Member)$', ''), ''),
+                      member
+                    ),
+                    r'([a-z])([A-Z])',
+                    r'\1 \2'
                   ),
-                  r'([a-z])([A-Z])',
+                  r'([A-Z]{2,})([A-Z][a-z])',
                   r'\1 \2'
                 ),
                 r'([A-Za-z])([0-9])',
@@ -182,11 +216,24 @@ WITH
       ) AS full_name
     FROM (SELECT DISTINCT member FROM segments)
   ),
+  -- The full name of each member of a company: its filed label, else the name of the rule.
+  full_names AS (
+    SELECT
+      members.cik,
+      members.member,
+      COALESCE(filed_labels.label, rule_names.full_name) AS full_name,
+      IF(filed_labels.label IS NULL, 'rule', 'filed') AS name_source
+    FROM (SELECT DISTINCT cik, member FROM segments) AS members
+    LEFT JOIN filed_labels USING (cik, member)
+    JOIN rule_names USING (member)
+  ),
   -- Step 4: a name over 24 characters keeps its leading whole words that fit in 23 characters,
   -- or the first 23 characters of its first word, and ends with `…`.
-  short_rule_names AS (
+  short_names AS (
     SELECT
+      cik,
       member,
+      name_source,
       IF(
         CHAR_LENGTH(full_name) <= 24,
         full_name,
@@ -195,23 +242,16 @@ WITH
           '…'
         )
       ) AS name
-    FROM rule_names
+    FROM full_names
   )
 SELECT
   segments.cik,
   segments.axis,
   segments.member,
-  COALESCE(company_labels.label, common_labels.label, short_rule_names.name) AS name,
-  IF(COALESCE(company_labels.label, common_labels.label) IS NULL, 'rule', 'mapping') AS name_source,
+  short_names.name,
+  short_names.name_source,
   segments.fiscal_year_end,
   segments.revenue,
   segments.operating_income
 FROM segments
-LEFT JOIN labels AS company_labels
-  ON company_labels.cik = segments.cik
-  AND company_labels.member = segments.member
-LEFT JOIN labels AS common_labels
-  ON common_labels.cik IS NULL
-  AND common_labels.member = segments.member
-JOIN short_rule_names
-  ON short_rule_names.member = segments.member
+JOIN short_names USING (cik, member)

@@ -1,0 +1,58 @@
+[
+  {
+    "filing_id": "sec:0000000004-25-000010",
+    "cik": "0000000004",
+    "member": "AmazonWebServicesSegment",
+    "role": "label",
+    "label": "AWS"
+  },
+  {
+    "filing_id": "sec:0000000004-25-000010",
+    "cik": "0000000004",
+    "member": "Retail",
+    "role": "label",
+    "label": "Retail Stores [Domain]"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "AmazonWebServicesSegment",
+    "role": "label",
+    "label": "Amazon Web Services [Member]"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "IntelligentCloud",
+    "role": "label",
+    "label": "Intelligent Cloud and Services"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "Devices",
+    "role": "label",
+    "label": "Devices [Axis]"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "Other",
+    "role": "label",
+    "label": "[Member]"
+  },
+  {
+    "filing_id": "sec:0000000099-26-000001",
+    "cik": "0000000099",
+    "member": "Retail",
+    "role": "label",
+    "label": "Retail of Another Company"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "cik": "0000000004",
+    "member": "Retail",
+    "role": "label",
+    "label": "Retail of a Filing Not Picked"
+  }
+]

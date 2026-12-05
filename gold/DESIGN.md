@@ -66,7 +66,7 @@ current units. So it holds the older rows of a key, and rows with `change` = `re
 `silver.filings` holds a filing twice if both a filing day of the instance documents and a Notes
 file hold it. No silver view picks one row per key or one row per filing. The prototype dashboard
 read the views without such a rule and got 150 duplicate keys and duplicate accession numbers.
-Gold applies two rules when it copies silver into its staging tables.
+Gold applies three rules when it copies silver into its staging tables.
 
 The current row of a standardized fact:
 
@@ -85,6 +85,10 @@ One row per filing:
    instance document holds the exact period of report, and a Notes file holds the nearest month
    end.
 4. Among rows of one source, the row with the latest `loaded_at` wins.
+
+One label per filing, member, and label role (`label` or `terseLabel`): steps 3 and 4 of one row
+per filing pick the row. Gold keeps the labels of the members that a fact of
+`mirror_as_is_facts` names.
 
 ## `companies.json`
 
@@ -358,25 +362,37 @@ member of one of two axes, and the field `axis` names the axis:
 
 #### Segment Labels
 
-The `name` of a segment has at most 24 characters. [`segment_labels.csv`](segment_labels.csv) maps
-a member to its name. It has three columns: `cik`, `member`, and `label`. An empty `cik` matches
-every company. A row with a `cik` wins over a row without one. The file holds a row for each
-member of both axes that the six fixture companies file. A segment takes the row of the member
-it shows. A renamed member has a row under each of its names.
+The `name` of a segment has at most 24 characters. It is the label that the company filed for the
+member, else a name that a rule builds from the member. No file of this repository holds a label
+([ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), Amendment 2).
 
-A member without a row gets its name by this rule:
+A segment takes the filed label of one of its members:
+
+1. Take the filings that report a segment fact of a member of the segment and give that member a
+   label in `member_labels`. Only the filing that step 3 of "`segments`" picks for a fiscal year
+   counts. The latest of these filings counts, by filing date, then by acceptance time. So a
+   renamed segment takes the label of its newest member, and it still shows the member of its
+   earliest fiscal year.
+2. In that filing, the `terseLabel` wins over the `label`.
+3. Drop a final ` [Member]`, ` [Domain]`, or ` [Axis]`, so `Amazon Web Services [Member]` becomes
+   `Amazon Web Services`. A label that is empty after this step does not count.
+4. Cut the label by step 4 of the rule below.
+
+A member without a filed label gets its name by this rule:
 
 1. Drop a final `Segment`, `Segments`, or `Member`, and a final period.
-2. Split the name into words before each capital letter that follows a lowercase letter, and
+2. Split the name into words in three places: before each capital letter that follows a lowercase
+   letter, after a run of two or more capitals that a capital and a lowercase letter follow, and
    before each digit that follows a letter.
 3. Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
 4. If the name is longer than 24 characters, keep the leading whole words that fit in 23
    characters, and add `…`. If the first word alone is longer than 23 characters, keep its first
    23 characters, and add `…`.
 
-So `AmazonWebServicesSegment` becomes `Amazon Web Services` without its row in the file. The
-query
-`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists them.
+So `AmazonWebServicesSegment` becomes `Amazon Web Services`, `USAndCanada` becomes
+`US and Canada`, and `IPhone` stays `IPhone`. The query
+`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists the members
+without a filed label.
 
 ### `filings`
 
@@ -412,8 +428,8 @@ prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693)
 The fixtures follow the rules of this document. Five facts describe their data:
 
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
-- The segment names come from `segment_labels.csv`. A member that a company renamed counts as one
-  segment.
+- The segment names are names that a person chose, not the filed labels of "Segment Labels". A
+  member that a company renamed counts as one segment.
 - The geographic segments hold the values of the latest 10-K of each company only, so they cover
   the last three fiscal years. The read of an older Notes file of `as_is_facts`, such as `2025q1`,
   bills 2.4 GB, over the limit of 2 GB of the fixture queries.

@@ -3,8 +3,8 @@
     "cik": "0000000001",
     "axis": "business",
     "member": "ComputeAndNetworking",
-    "name": "Compute and Networking",
-    "name_source": "rule",
+    "name": "Compute & Networking",
+    "name_source": "filed",
     "fiscal_year_end": "2020-01-26",
     "revenue": 100,
     "operating_income": 10
@@ -13,8 +13,8 @@
     "cik": "0000000001",
     "axis": "business",
     "member": "ComputeAndNetworking",
-    "name": "Compute and Networking",
-    "name_source": "rule",
+    "name": "Compute & Networking",
+    "name_source": "filed",
     "fiscal_year_end": "2025-01-26",
     "revenue": 300,
     "operating_income": 30
