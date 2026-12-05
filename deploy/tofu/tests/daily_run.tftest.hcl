@@ -1,0 +1,140 @@
+# Checks the steps of the workflow `daily-run`: their order, the stop on a failed step, the arguments
+# of `gold-daily` and `gold-export`, and the call of the deploy hook. A workflow cannot run outside
+# GCP, so each run reads the decoded YAML of the workflow. The mock provider needs no credentials:
+# run `tofu init -backend=false` and `tofu test` in `deploy/tofu/`.
+
+mock_provider "google" {
+  mock_resource "google_iam_workload_identity_pool" {
+    defaults = {
+      name = "projects/123/locations/global/workloadIdentityPools/github"
+    }
+  }
+
+  mock_resource "google_service_account" {
+    defaults = {
+      name   = "projects/arkad-dev-516509/serviceAccounts/sa@arkad-dev-516509.iam.gserviceaccount.com"
+      member = "serviceAccount:sa@arkad-dev-516509.iam.gserviceaccount.com"
+      email  = "sa@arkad-dev-516509.iam.gserviceaccount.com"
+    }
+  }
+
+  mock_resource "google_project_iam_custom_role" {
+    defaults = {
+      name = "projects/arkad-dev-516509/roles/leaseDeleter"
+    }
+  }
+}
+
+variables {
+  environment            = "development"
+  project_id             = "arkad-dev-516509"
+  region                 = "europe-west6"
+  github_repository      = "ironcapitaleu/arkad"
+  github_repository_id   = "851844471"
+  planner_principal_set  = "attribute.repository/ironcapitaleu/arkad"
+  deployer_principal_set = "attribute.ref/refs/heads/main"
+  agent_members          = []
+  sec_user_agent         = "Example Org ops@example.com"
+  images = {
+    backfill      = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/backfill@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+    series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
+  }
+}
+
+run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_daily_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "check_daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "check_deploy_hook", "call_deploy_hook", "done"])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]])}'."
+  }
+}
+
+# A step that catches an error and goes on would let a later step run after a failed step. The one
+# `try` of the workflow raises its own error in place of the error of the hook call.
+run "should_catch_an_error_only_to_raise_it_again_in_the_call_of_the_deploy_hook_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] => [for handler in values(step)[0].except.steps : keys(values(handler)[0])] if can(values(step)[0].except) }) == jsonencode({ call_deploy_hook = [["raise"]] }) && length(regexall("(?m)^\\s*-?\\s*retry:", google_workflows_workflow.data_path["daily-run"].source_contents)) == 0
+    error_message = "Got '${jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] => values(step)[0].except if can(values(step)[0].except) })}'."
+  }
+}
+
+run "should_pass_its_own_execution_id_as_parent_execution_to_gold_daily_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([merge(yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps[0].init.assign...).execution_id, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_daily.args if contains(keys(step), "gold_daily")][0]]) == jsonencode(["$${sys.get_env(\"GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID\")}", { argument = { parent_execution = "$${execution_id}" }, connector_params = { timeout = 31536000 }, location = "$${location}", project_id = "$${project}", workflow_id = "gold-daily" }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_daily.args if contains(keys(step), "gold_daily")])}'."
+  }
+}
+
+run "should_fail_when_gold_daily_returns_no_build_id_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "read_build_id") || contains(keys(step), "check_build_id")]) == jsonencode([{ assign = [{ build_id = "$${map.get(gold, \"build_id\")}" }] }, { switch = [{ condition = "$${get_type(build_id) != \"string\"}", steps = [{ raise_missing_build_id = { raise = { event = "missing_build_id", message = "The result of the workflow gold-daily holds no build_id" } } }] }] }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step if contains(keys(step), "read_build_id") || contains(keys(step), "check_build_id")])}'."
+  }
+}
+
+run "should_run_gold_export_with_the_build_id_as_the_override_gold_build_id_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.args if contains(keys(step), "gold_export")][0]) == jsonencode({ body = { overrides = { containerOverrides = [{ env = [{ name = "GOLD_BUILD_ID", value = "$${build_id}" }] }] } }, connector_params = { timeout = 31536000 }, location = "$${location}", name = "$${\"namespaces/\" + project + \"/jobs/gold-export\"}" })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.args if contains(keys(step), "gold_export")])}'."
+  }
+}
+
+# The connector returns the execution also when a task failed, so the step after it raises.
+run "should_fail_before_the_deploy_hook_when_gold_export_does_not_succeed_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_gold_export.switch if contains(keys(step), "check_gold_export")][0]) == jsonencode([{ condition = "$${default(map.get(export, [\"status\", \"succeededCount\"]), 0) != 1}", steps = [{ raise_failed_gold_export = { raise = { context = { failed_tasks = "$${default(map.get(export, [\"status\", \"failedCount\"]), 0)}", job = "gold-export" }, event = "job_execution_failed", message = "The execution of the Cloud Run job gold-export did not succeed" } } }] }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_gold_export if contains(keys(step), "check_gold_export")])}'."
+  }
+}
+
+run "should_read_the_latest_version_of_the_secret_pages_deploy_hook_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.read_deploy_hook if contains(keys(step), "read_deploy_hook")][0]) == jsonencode({ args = { project_id = "$${project}", secret_id = google_secret_manager_secret.pages_deploy_hook.secret_id, version = "latest" }, call = "googleapis.secretmanager.v1.projects.secrets.versions.accessString", result = "deploy_hook_url" })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.read_deploy_hook if contains(keys(step), "read_deploy_hook")])}'."
+  }
+}
+
+# The workflow evaluates the regular expression with RE2. The run checks it with the same anchors.
+run "should_accept_only_a_url_of_a_pages_deploy_hook_of_the_cloudflare_api_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_deploy_hook.switch[0].condition if contains(keys(step), "check_deploy_hook")][0] == "$${not(text.match_regex(deploy_hook_url, \"^https://api\\\\.cloudflare\\\\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9-]+$\"))}"
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_deploy_hook if contains(keys(step), "check_deploy_hook")])}'."
+  }
+}
+
+run "should_post_once_to_the_deploy_hook_and_raise_only_the_status_code_on_an_error_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.call_deploy_hook if contains(keys(step), "call_deploy_hook")][0]) == jsonencode({ except = { as = "error", steps = [{ raise_failed_deploy_hook = { raise = { context = { code = "$${default(map.get(error, \"code\"), 0)}" }, event = "deploy_hook_failed", message = "The call of the Pages deploy hook did not succeed" } } }] }, try = { args = { timeout = 60, url = "$${deploy_hook_url}" }, call = "http.post", result = "deploy_hook" } })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.call_deploy_hook if contains(keys(step), "call_deploy_hook")])}'."
+  }
+}
+
+# The result of an execution is visible to each reader of the workflow, so it holds no URL of the hook.
+run "should_return_the_results_of_the_steps_without_the_url_of_the_hook_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.done["return"] if contains(keys(step), "done")][0]) == jsonencode({ daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", gold = "$${gold}", gold_export = "$${export.metadata.name}", silver = "$${silver}" })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.done["return"] if contains(keys(step), "done")])}'."
+  }
+}

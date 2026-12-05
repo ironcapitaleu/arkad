@@ -1,15 +1,19 @@
-# Runs the daily path, started by Cloud Scheduler once a day: the Cloud Run job `daily-filings`,
-# then the workflow `silver-daily`. A failed `daily-filings` fails the workflow before
-# `silver-daily` starts, so the silver steps never read a day that the extract did not finish.
+# Runs the daily path, started by Cloud Scheduler once a day, in this order: the Cloud Run job
+# `daily-filings`, the workflow `silver-daily`, the workflow `gold-daily`, the Cloud Run job
+# `gold-export`, and the call of the deploy hook of the Pages project. A failed step fails the
+# workflow, and no later step runs. So the silver steps never read a day that the extract did not
+# finish, and no hook call follows a failed export. `deploy/design/daily_run.md` describes the steps.
 #
 # Argument: none. `daily-filings` reads the last 4 days, `ARKAD_FROM=yesterday-3`. `silver-daily`
-# takes its default window.
+# takes its default window. `gold-daily` gets the argument `parent_execution`, the execution ID of
+# this run, so its check of concurrent runs skips this run.
 main:
   steps:
     - init:
         assign:
           - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
           - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - execution_id: ${sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID")}
     - daily_filings:
         call: googleapis.run.v1.namespaces.jobs.run
         args:
@@ -46,7 +50,92 @@ main:
             timeout: 31536000
           argument: {}
         result: silver
+    - gold_daily:
+        call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
+        args:
+          workflow_id: gold-daily
+          location: ${location}
+          project_id: ${project}
+          connector_params:
+            timeout: 31536000
+          argument:
+            parent_execution: ${execution_id}
+        result: gold
+    # `gold-daily` returns its execution ID as `build_id`. The export names the release after it.
+    - read_build_id:
+        assign:
+          - build_id: ${map.get(gold, "build_id")}
+    - check_build_id:
+        switch:
+          - condition: ${get_type(build_id) != "string"}
+            steps:
+              - raise_missing_build_id:
+                  raise:
+                    event: missing_build_id
+                    message: The result of the workflow gold-daily holds no build_id
+    - gold_export:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: ${"namespaces/" + project + "/jobs/gold-export"}
+          location: ${location}
+          body:
+            overrides:
+              containerOverrides:
+                - env:
+                    - name: GOLD_BUILD_ID
+                      value: ${build_id}
+          connector_params:
+            timeout: 31536000
+        result: export
+    - check_gold_export:
+        switch:
+          - condition: ${default(map.get(export, ["status", "succeededCount"]), 0) != 1}
+            steps:
+              - raise_failed_gold_export:
+                  raise:
+                    event: job_execution_failed
+                    message: The execution of the Cloud Run job gold-export did not succeed
+                    context:
+                      job: gold-export
+                      failed_tasks: ${default(map.get(export, ["status", "failedCount"]), 0)}
+    - read_deploy_hook:
+        call: googleapis.secretmanager.v1.projects.secrets.versions.accessString
+        args:
+          secret_id: pages-deploy-hook
+          version: latest
+          project_id: ${project}
+        result: deploy_hook_url
+    # The check keeps the run from sending a request to a host other than the Cloudflare API.
+    - check_deploy_hook:
+        switch:
+          - condition: ${not(text.match_regex(deploy_hook_url, "^https://api\\.cloudflare\\.com/client/v4/pages/webhooks/deploy_hooks/[A-Za-z0-9-]+$"))}
+            steps:
+              - raise_invalid_deploy_hook:
+                  raise:
+                    event: invalid_deploy_hook
+                    message: The secret pages-deploy-hook holds no URL of a Pages deploy hook
+    # The URL is the secret of the hook. An error of `http.post` can hold it, so the step raises its
+    # own error with the status code only. A second call would start a second build, so no retry.
+    - call_deploy_hook:
+        try:
+          call: http.post
+          args:
+            url: ${deploy_hook_url}
+            timeout: 60
+          result: deploy_hook
+        except:
+          as: error
+          steps:
+            - raise_failed_deploy_hook:
+                raise:
+                  event: deploy_hook_failed
+                  message: The call of the Pages deploy hook did not succeed
+                  context:
+                    code: ${default(map.get(error, "code"), 0)}
     - done:
         return:
           daily_filings: ${execution.metadata.name}
           silver: ${silver}
+          gold: ${gold}
+          gold_export: ${export.metadata.name}
+          deploy_hook_code: ${deploy_hook.code}
