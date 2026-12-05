@@ -1,14 +1,15 @@
 //! # Standard Concepts
 //!
 //! Provides [`CanonicalElementKind`], the standard concept set, and the traits that describe one
-//! concept: [`Concept`], [`Placed`], [`Summed`], and [`Timed`].
+//! concept: [`Concept`], [`Measured`], [`Placed`], [`Summed`], and [`Timed`].
 //!
 //! The concepts nest by statement and disclosure, as the errors of `sec` nest by level:
 //!
 //! - [`CanonicalElementKind`] holds a [`StatementConcept`] or a [`DisclosureConcept`].
 //! - [`StatementConcept`] holds a [`BalanceSheetConcept`], an [`IncomeStatementConcept`], or a
 //!   [`CashFlowConcept`].
-//! - [`DisclosureConcept`] holds a [`PerShareConcept`] or a [`DebtMaturityConcept`].
+//! - [`DisclosureConcept`] holds a [`PerShareConcept`], a [`DebtMaturityConcept`], or a
+//!   [`ShareCountConcept`].
 //!
 //! Each level converts up with `From` and down with `TryFrom`.
 //!
@@ -46,7 +47,7 @@ pub mod disclosure;
 pub mod roll_up;
 pub mod statement;
 
-pub use disclosure::{DebtMaturityConcept, PerShareConcept};
+pub use disclosure::{DebtMaturityConcept, PerShareConcept, ShareCountConcept};
 pub use roll_up::{Group, GroupKind, GroupName, Placement, Weight};
 pub use statement::{BalanceSheetConcept, CashFlowConcept, IncomeStatementConcept};
 
@@ -141,6 +142,15 @@ pub trait Timed: Concept {
     fn cadence(self) -> Cadence;
 }
 
+/// A concept whose values all have one unit, such as a count of shares.
+///
+/// [`CanonicalElementKind::unit`] gives `None` for a concept whose enum does not implement this
+/// trait. Tiers 1 and 2 give a concept with a unit no candidate from a fact in another unit.
+pub trait Measured: Concept {
+    /// Returns the unit of each value in its text form, such as `shares`.
+    fn unit(self) -> &'static str;
+}
+
 middle_concepts! {
     /// A concept of a statement.
     pub enum StatementConcept in Statement {
@@ -158,6 +168,8 @@ middle_concepts! {
         PerShare(PerShareConcept),
         /// The maturity ladder of long-term debt and its total.
         DebtMaturities(DebtMaturityConcept): Summed + Timed,
+        /// A count of shares, such as the shares outstanding.
+        ShareCount(ShareCountConcept): Measured,
     }
 }
 
@@ -239,7 +251,7 @@ mod tests {
     fn should_match_innermost_when_parsing_the_name_of_every_concept_back() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        // The expected result is INNERMOST itself, the reference path: 60 written-out entries
+        // The expected result is INNERMOST itself, the reference path: 61 written-out entries
         // would repeat the enums.
         let expected_result: Vec<Result<CanonicalElementKind, InvalidValue>> =
             elements.iter().copied().map(Ok).collect();
@@ -253,10 +265,10 @@ mod tests {
     }
 
     #[test]
-    fn should_give_one_distinct_name_per_concept_for_the_60_concepts_in_innermost() {
+    fn should_give_one_distinct_name_per_concept_for_the_61_concepts_in_innermost() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        let expected_result = (60, 60);
+        let expected_result = (61, 61);
 
         let result = (
             elements.len(),
@@ -277,6 +289,28 @@ mod tests {
         let expected_result = Cadence::EveryPeriod;
 
         let result = element.cadence();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_unit_when_the_enum_of_the_concept_does_not_implement_measured() {
+        let element = IncomeStatementConcept::NetIncome.element();
+
+        let expected_result = None;
+
+        let result = element.unit();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_unit_when_measured_follows_another_trait_in_the_list() {
+        let concept = ShareCountConcept::SharesOutstanding;
+
+        let expected_result = Some("shares");
+
+        let result = unit_of!(concept; Summed, Timed, Measured);
 
         assert_eq!(result, expected_result);
     }

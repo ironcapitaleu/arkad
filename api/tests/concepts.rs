@@ -109,6 +109,7 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ),
             ("earnings_per_share_basic", "EPS (Basic)"),
             ("earnings_per_share_diluted", "EPS (Diluted)"),
+            ("shares_outstanding", "Shares Outstanding"),
             (
                 "long_term_debt_including_current_maturities",
                 "Long-Term Debt Including Current Maturities",
