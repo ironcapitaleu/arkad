@@ -51,9 +51,9 @@
     "source": "instance"
   },
   {
-    "filing_id": "sec:0000888888-25-00006",
+    "filing_id": "sec:0000888888-25-000006",
     "cik": "0000888888",
-    "accession_number": "0000888888-25-00006",
+    "accession_number": "0000888888-25-000006",
     "form": "10-Q",
     "is_amendment": false,
     "filed": "2025-05-12",
@@ -68,9 +68,9 @@
     "source": "instance"
   },
   {
-    "filing_id": "sec:0000888888-25-00007",
+    "filing_id": "sec:0000888888-25-000007",
     "cik": "0000888888",
-    "accession_number": "0000888888-25-00007",
+    "accession_number": "0000888888-25-000007",
     "form": "10-Q",
     "is_amendment": false,
     "filed": "2025-08-11",
@@ -85,9 +85,9 @@
     "source": "instance"
   },
   {
-    "filing_id": "sec:0000888888-25-00008",
+    "filing_id": "sec:0000888888-25-000008",
     "cik": "0000888888",
-    "accession_number": "0000888888-25-00008",
+    "accession_number": "0000888888-25-000008",
     "form": "10-Q",
     "is_amendment": false,
     "filed": "2025-11-10",
@@ -102,10 +102,10 @@
     "source": "instance"
   },
   {
-    "filing_id": "sec:0000888888-26-00009",
+    "filing_id": "sec:0000888888-26-000009",
     "cik": "0000888888",
-    "accession_number": "0000888888-26-00009",
-    "form": "10-Q",
+    "accession_number": "0000888888-26-000009",
+    "form": "10-K",
     "is_amendment": false,
     "filed": "2026-02-09",
     "accepted": "2026-02-09T12:00:00Z",
