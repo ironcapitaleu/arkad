@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-774 comment `e6915da8`](https://linear.app/state-machine/issue/STA-774#comment-e6915da8), accessed 2026-12-05) |
 | Date | 2026-12-05 |
 | Deciders | The project lead |
 | Ticket | [STA-774](https://linear.app/state-machine/issue/STA-774/feature-part-rule-gives-segment-revenue-from-a-component-only-when-the) (accessed 2026-12-05) |
