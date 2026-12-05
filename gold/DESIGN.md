@@ -391,6 +391,17 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 | `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
 
+## US GAAP Names
+
+Four files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
+`segments.sql`, `shares.sql`, and `split_events.sql`. "`shares`" and "`segments`" above list
+these names. They are the names of the facts as filed, which gold reads from `as_is_facts`.
+[ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md) records where gold
+reads these values instead, and what silver adds first.
+
+The other files of `sql/` name only standard concepts, such as `Revenue` and
+`EarningsPerShareBasic`. These names belong to the contract of the files.
+
 ## Fixtures
 
 [`fixtures/`](fixtures/) holds the files for Apple, Microsoft, Alphabet, Amazon, Meta, and NVIDIA,
