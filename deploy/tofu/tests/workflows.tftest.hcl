@@ -32,6 +32,15 @@ override_resource {
 }
 
 override_resource {
+  target = google_service_account.gold_build
+  values = {
+    email  = "gold-build@arkad-dev-516509.iam.gserviceaccount.com"
+    name   = "projects/arkad-dev-516509/serviceAccounts/gold-build@arkad-dev-516509.iam.gserviceaccount.com"
+    member = "serviceAccount:gold-build@arkad-dev-516509.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
   target = google_service_account.scheduler_runtime
   values = {
     email  = "scheduler-runtime@arkad-dev-516509.iam.gserviceaccount.com"
@@ -64,6 +73,7 @@ variables {
     daily-filings = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/daily-filings@sha256:2222222222222222222222222222222222222222222222222222222222222222"
     transform     = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/transform@sha256:3333333333333333333333333333333333333333333333333333333333333333"
     series        = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/series@sha256:4444444444444444444444444444444444444444444444444444444444444444"
+    gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
   }
 }
 
@@ -94,12 +104,12 @@ run "should_place_every_workflow_in_the_region" {
   }
 }
 
-run "should_run_as_workflow_runtime_for_every_workflow" {
+run "should_run_as_gold_build_for_gold_daily_and_as_workflow_runtime_for_every_other_workflow" {
   command = apply
 
   assert {
-    condition     = alltrue([for workflow in google_workflows_workflow.data_path : workflow.service_account == "workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com"])
-    error_message = "Got '${jsonencode([for workflow in google_workflows_workflow.data_path : workflow.service_account])}'."
+    condition     = jsonencode({ for name, workflow in google_workflows_workflow.data_path : name => workflow.service_account }) == jsonencode({ daily-run = "workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com", gold-daily = "gold-build@arkad-dev-516509.iam.gserviceaccount.com", leased-job = "workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com", silver-backfill = "workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com", silver-daily = "workflow-runtime@arkad-dev-516509.iam.gserviceaccount.com" })
+    error_message = "Got '${jsonencode({ for name, workflow in google_workflows_workflow.data_path : name => workflow.service_account })}'."
   }
 }
 
