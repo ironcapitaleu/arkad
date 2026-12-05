@@ -56,9 +56,10 @@ const ID_SEPARATOR: char = '_';
 /// member, then by role.
 ///
 /// The parser keeps a label if its arc starts at a locator of a member, its role is one of
-/// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`]. A member is an element that
-/// [`member_name`](crate::core::member_label::member_name) gives a name. If two labels share a
-/// member and a role, the first in document order counts.
+/// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`] in any letter case, as BCP 47 tags
+/// are. A member is an element that [`member_name`](crate::core::member_label::member_name) gives
+/// a name. If two labels share a member and a role, the label of the first arc counts, with the
+/// links in document order and the arcs of a link in document order.
 ///
 /// # Errors
 ///
@@ -127,7 +128,8 @@ fn link_labels(link: Node<'_, '_>) -> Vec<MemberLabel> {
 fn resource<'a>(node: Node<'a, '_>) -> Option<(LabelRole, &'a str)> {
     let role_uri = xlink(node, name::ROLE)?;
     let (_, role) = ROLES.iter().find(|(uri, _)| *uri == role_uri)?;
-    (node.attribute((XML_NAMESPACE, name::LANG)) == Some(LABEL_LANGUAGE))
+    node.attribute((XML_NAMESPACE, name::LANG))
+        .is_some_and(|lang| lang.eq_ignore_ascii_case(LABEL_LANGUAGE))
         .then(|| (*role, node.text().unwrap_or_default()))
 }
 
@@ -250,6 +252,38 @@ mod tests {
             "GreaterChinaSegment",
             LabelRole::TerseLabel,
             "Greater China",
+        )];
+
+        let result = parsed(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_label_when_its_language_is_en_us_in_lower_case() {
+        let text = label_file(&member(
+            "JapanSegmentMember",
+            &[("label", "en-us", "Japan [Member]")],
+        ));
+
+        let expected_result = vec![label("JapanSegment", LabelRole::Label, "Japan [Member]")];
+
+        let result = parsed(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_label_when_the_element_ends_in_domain() {
+        let text = label_file(&member(
+            "ProductOrServiceDomain",
+            &[("label", "en-US", "Product and Service [Domain]")],
+        ));
+
+        let expected_result = vec![label(
+            "ProductOrService",
+            LabelRole::Label,
+            "Product and Service [Domain]",
         )];
 
         let result = parsed(&text);
