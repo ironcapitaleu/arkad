@@ -143,6 +143,36 @@ mod tests {
     }
 
     #[test]
+    fn should_fail_when_a_part_of_the_table_is_empty() {
+        let table = Some("arkad-dev-516509..files".to_owned());
+        let bucket = Some("arkad-dev-516509-files".to_owned());
+        let build_id = Some("run_1".to_owned());
+
+        let expected_result = Err(SettingError::InvalidTable {
+            value: "arkad-dev-516509..files".to_owned(),
+        });
+
+        let result = Settings::new(table, bucket, build_id);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_variable_when_the_bucket_is_empty() {
+        let table = Some("arkad-dev-516509.exports.files".to_owned());
+        let bucket = Some(String::new());
+        let build_id = Some("run_1".to_owned());
+
+        let expected_result = Err(SettingError::MissingSetting {
+            name: FILES_BUCKET_ENV_VAR,
+        });
+
+        let result = Settings::new(table, bucket, build_id);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_when_the_table_has_two_parts() {
         let table = Some("exports.files".to_owned());
         let bucket = Some("arkad-dev-516509-files".to_owned());

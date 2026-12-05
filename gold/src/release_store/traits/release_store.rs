@@ -12,8 +12,7 @@ use crate::release_store::{ReleaseObject, ReleaseStoreError};
 /// other and stops at the first error, so a reader of the last object, the pointer, finds every
 /// object before it.
 ///
-/// [`GcsReleaseStore`](crate::release_store::GcsReleaseStore) writes to a GCS bucket. The tests
-/// use a fake store that records each write in memory.
+/// [`GcsReleaseStore`](crate::release_store::GcsReleaseStore) writes to a GCS bucket.
 #[async_trait]
 pub trait ReleaseStore: Send + Sync {
     /// Writes the object, and replaces an object of the same name.

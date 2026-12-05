@@ -13,7 +13,7 @@ use crate::file_source::{FilePage, FileSourceError};
 /// over all pages, in any order.
 ///
 /// [`TableDataSource`](crate::file_source::TableDataSource) reads the table through the `BigQuery`
-/// API. The tests use a fake source that holds the rows in memory.
+/// API.
 #[async_trait]
 pub trait FileSource: Send + Sync {
     /// Returns the page that the token names, or the first page if the token is `None`.

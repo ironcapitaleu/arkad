@@ -123,14 +123,18 @@ mod tests {
     fn should_fail_when_the_path_is_absolute() {
         let mut archive = ReleaseArchive::new();
         let path = "/etc/passwd";
+        // The end of the reason is the text of the tar library, so the test compares only the
+        // start of the message.
+        let start = "[FailedArchiveWrite] Failed to write the archive, Reason: 'Failed to add file '/etc/passwd': ";
 
-        let expected_result = Some(true);
+        let expected_result = Some(start.to_owned());
 
-        // The end of the reason is the text of the tar library, so the test leaves it out.
         let result = archive.append(path, b"{}").err().map(|error| {
-            error.to_string().starts_with(
-                "[FailedArchiveWrite] Failed to write the archive, Reason: 'Failed to add file '/etc/passwd': ",
-            )
+            error
+                .to_string()
+                .chars()
+                .take(start.len())
+                .collect::<String>()
         });
 
         assert_eq!(result, expected_result);

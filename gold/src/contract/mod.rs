@@ -119,7 +119,7 @@ fn validator(schema: &str) -> Validator {
 /// # Errors
 ///
 /// Returns a [`CheckFailure`] of [`FileCheck::SegmentYears`] that names the first fiscal year end
-/// that is no annual period end.
+/// that is not an annual period end.
 pub fn check_segment_years(body: &Value) -> Result<(), CheckFailure> {
     let dates = |value: &Value| -> Vec<String> {
         value
@@ -139,7 +139,7 @@ pub fn check_segment_years(body: &Value) -> Result<(), CheckFailure> {
         .map_or(Ok(()), |date| {
             Err(CheckFailure::new(
                 FileCheck::SegmentYears,
-                format!("The fiscal year end '{date}' of the segments is no annual period end"),
+                format!("The fiscal year end '{date}' of the segments is not an annual period end"),
             ))
         })
 }
@@ -180,7 +180,7 @@ mod tests {
 
         let expected_result = Err(CheckFailure::new(
             FileCheck::SegmentYears,
-            "The fiscal year end '2025-06-30' of the segments is no annual period end",
+            "The fiscal year end '2025-06-30' of the segments is not an annual period end",
         ));
 
         let result = check_segment_years(&body);

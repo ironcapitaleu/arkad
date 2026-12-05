@@ -13,7 +13,7 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
 use storage::implementations::repository::gcs::AccessTokenSource;
 use storage::implementations::repository::gcs::constants::{
@@ -105,11 +105,25 @@ impl TableDataSource {
     pub const fn url(&self) -> &Url {
         &self.url
     }
+
+    /// Builds the `GET` of one page: the token, the page size, the columns, and the page token if
+    /// there is one.
+    fn page_request(&self, page_token: Option<&str>, token: &str) -> RequestBuilder {
+        let request = self.http.get(self.url.clone()).bearer_auth(token).query(&[
+            ("maxResults", ROWS_PER_PAGE.to_string()),
+            ("selectedFields", SELECTED_FIELDS.to_owned()),
+        ]);
+        match page_token {
+            Some(page_token) => request.query(&[("pageToken", page_token)]),
+            None => request,
+        }
+    }
 }
 
 #[async_trait]
 impl FileSource for TableDataSource {
-    /// Asks the `BigQuery` API for one page of at most 50 rows, with the columns of the files table.
+    /// Asks the `BigQuery` API for one page of at most [`ROWS_PER_PAGE`] rows, with the columns of
+    /// the files table.
     async fn page(&self, page_token: Option<&str>) -> Result<FilePage, FileSourceError> {
         let table = self.table.to_string();
         let token = self.token_source.access_token().await.map_err(|source| {
@@ -118,13 +132,7 @@ impl FileSource for TableDataSource {
                 source,
             }
         })?;
-        let mut request = self.http.get(self.url.clone()).bearer_auth(token).query(&[
-            ("maxResults", ROWS_PER_PAGE.to_string()),
-            ("selectedFields", SELECTED_FIELDS.to_owned()),
-        ]);
-        if let Some(page_token) = page_token {
-            request = request.query(&[("pageToken", page_token)]);
-        }
+        let request = self.page_request(page_token, &token);
         let failed = |reason: String| FileSourceError::FailedTableRead {
             table: table.clone(),
             reason,
@@ -201,10 +209,9 @@ fn parse_page(body: &[u8]) -> Result<FilePage, String> {
 
 /// Turns the cells of one row into a [`FileRow`].
 fn parse_row(row: TableDataRow) -> Result<FileRow, String> {
-    let cells: [TableDataCell; CELLS_PER_ROW] = row
-        .f
-        .try_into()
-        .map_err(|cells: Vec<_>| format!("The row has {} cells, not 5", cells.len()))?;
+    let cells: [TableDataCell; CELLS_PER_ROW] = row.f.try_into().map_err(|cells: Vec<_>| {
+        format!("The row has {} cells, not {CELLS_PER_ROW}", cells.len())
+    })?;
     let [path, cik, kind, schema_version, body] = cells.map(|cell| cell.v);
     let required = |value: Option<String>, name: &str| {
         value.ok_or_else(|| format!("The column '{name}' is null"))
@@ -331,6 +338,55 @@ mod tests {
         let expected_result = "https://bigquery.googleapis.com/bigquery/v2/projects/arkad-dev-516509/datasets/exports/tables/files/data";
 
         let result = source.url().as_str();
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn source() -> TableDataSource {
+        let api_url = Url::parse(constants::BIGQUERY_API_URL)
+            .expect("Given the hardcoded BigQuery API URL, the parse should always succeed");
+        let table = TableId {
+            project: "arkad-dev-516509".to_owned(),
+            dataset: "gold".to_owned(),
+            table: "files".to_owned(),
+        };
+        TableDataSource::new(&api_url, table, Arc::new(GcloudToken::new()))
+            .expect("Given a valid API URL, the creation of the source should always succeed")
+    }
+
+    #[test]
+    fn should_ask_for_the_page_size_and_the_columns_when_the_read_starts_at_the_first_page() {
+        let source = source();
+        let page_token = None;
+
+        let expected_result = Some(
+            "maxResults=50&selectedFields=path%2Ccik%2Ckind%2Cschema_version%2Cbody".to_owned(),
+        );
+
+        let request = source
+            .page_request(page_token, "token")
+            .build()
+            .expect("Given a valid URL and valid query pairs, the build of the request should always succeed");
+        let result = request.url().query().map(str::to_owned);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_send_the_page_token_when_the_read_asks_for_a_later_page() {
+        let source = source();
+        let page_token = Some("BEHG2ZQ");
+
+        let expected_result = Some(
+            "maxResults=50&selectedFields=path%2Ccik%2Ckind%2Cschema_version%2Cbody&pageToken=BEHG2ZQ"
+                .to_owned(),
+        );
+
+        let request = source
+            .page_request(page_token, "token")
+            .build()
+            .expect("Given a valid URL and valid query pairs, the build of the request should always succeed");
+        let result = request.url().query().map(str::to_owned);
 
         assert_eq!(result, expected_result);
     }

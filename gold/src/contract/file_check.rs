@@ -13,6 +13,8 @@ pub enum FileCheck {
     Kind,
     /// The path fits the kind and the CIK of the row, such as `companies/<cik>.json`.
     Path,
+    /// The body of a company file names the CIK of its row.
+    BodyCik,
     /// No other row has the same path.
     UniquePath,
     /// The body is JSON text.
@@ -35,6 +37,7 @@ impl Display for FileCheck {
         f.write_str(match self {
             Self::Kind => "kind",
             Self::Path => "path",
+            Self::BodyCik => "body_cik",
             Self::UniquePath => "unique_path",
             Self::Json => "json",
             Self::Schema => "schema",

@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn should_display_the_text_of_the_id() {
+    fn should_display_the_text_for_a_build_id() {
         let build_id = BuildId("run_1".to_owned());
 
         let expected_result = "run_1";

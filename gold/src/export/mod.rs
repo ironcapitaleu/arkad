@@ -9,7 +9,7 @@
 //! 2. `releases/<as_of>-<build_id>/manifest.json`: the [`Manifest`].
 //! 3. `latest.json`: the pointer, with the fields of the manifest, read with no cache.
 //!
-//! The export writes nothing until every file passed every check. If a check or a write fails,
+//! The export writes nothing until every file has passed every check. If a check or a write fails,
 //! the export writes no pointer, so `latest.json` keeps naming the last good release.
 //!
 //! ## Modules
@@ -108,7 +108,6 @@ where
     let manifest_bytes = Bytes::from(serde_json::to_vec_pretty(&manifest).expect(
         "Given a manifest of strings, numbers, and a map with string keys, the serialization should always succeed",
     ));
-    let folder = format!("{RELEASES_FOLDER}/{}-{build_id}", manifest.as_of);
     store
         .put(ReleaseObject {
             name: manifest.archive.clone(),
@@ -119,7 +118,7 @@ where
         .await?;
     store
         .put(ReleaseObject {
-            name: format!("{folder}/{MANIFEST_NAME}"),
+            name: release_object_name(&manifest.as_of, build_id, MANIFEST_NAME),
             bytes: manifest_bytes.clone(),
             content_type: JSON_CONTENT_TYPE,
             cache_control: None,
@@ -242,7 +241,7 @@ impl ReleaseFiles {
         let body_cik = body["company"]["cik"].as_str();
         if body_cik != row.cik.as_deref() {
             return Err(CheckFailure::new(
-                FileCheck::Path,
+                FileCheck::BodyCik,
                 format!(
                     "The body names the CIK '{}', not the CIK of the path",
                     body_cik.unwrap_or_default()
@@ -284,7 +283,7 @@ impl ReleaseFiles {
         let archive = self.archive.finish()?;
         let manifest = Manifest {
             schema_versions: self.schema_versions,
-            archive: format!("{RELEASES_FOLDER}/{as_of}-{build_id}/{ARCHIVE_NAME}"),
+            archive: release_object_name(&as_of, build_id, ARCHIVE_NAME),
             as_of,
             build_id: build_id.to_string(),
             sha256: Sha256Digest::of(&archive),
@@ -292,6 +291,11 @@ impl ReleaseFiles {
         };
         Ok((manifest, archive))
     }
+}
+
+/// Returns the name of an object in the folder of the release, `releases/<as_of>-<build_id>/`.
+fn release_object_name(as_of: &str, build_id: &BuildId, object: &str) -> String {
+    format!("{RELEASES_FOLDER}/{as_of}-{build_id}/{object}")
 }
 
 /// Checks that the path of the row is the path of its kind, and that a company file has a CIK of
@@ -336,6 +340,12 @@ mod tests {
     };
 
     const APPLE_PATH: &str = "companies/0000320193.json";
+
+    fn row_with_path<'rows>(rows: &'rows mut [FileRow], path: &str) -> &'rows mut FileRow {
+        rows.iter_mut()
+            .find(|row| row.path == path)
+            .expect("Given a path of a fixture file, a row should have it")
+    }
 
     fn build_id() -> BuildId {
         BuildId::new("run_1")
@@ -554,7 +564,7 @@ mod tests {
         let expected_result = Err(ExportError::FailedFileCheck {
             path: APPLE_PATH.to_owned(),
             check: FileCheck::SegmentYears,
-            reason: "The fiscal year end '2015-06-30' of the segments is no annual period end"
+            reason: "The fiscal year end '2015-06-30' of the segments is not an annual period end"
                 .to_owned(),
         });
 
@@ -654,8 +664,9 @@ mod tests {
     #[tokio::test]
     async fn should_fail_the_path_check_when_the_cik_of_a_company_row_leaves_the_folder() {
         let mut rows = fixture_rows();
-        rows[2].cik = Some("../../etc".to_owned());
-        rows[2].path = "companies/../../etc.json".to_owned();
+        let row = row_with_path(&mut rows, APPLE_PATH);
+        row.cik = Some("../../etc".to_owned());
+        row.path = "companies/../../etc.json".to_owned();
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
@@ -671,7 +682,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_fail_the_path_check_when_the_body_names_another_cik() {
+    async fn should_fail_the_body_cik_check_when_the_body_names_another_cik() {
         let rows = replace_body(fixture_rows(), APPLE_PATH, |body| {
             body["company"]["cik"] = Value::from("0000789019");
         });
@@ -680,7 +691,7 @@ mod tests {
 
         let expected_result = Err(ExportError::FailedFileCheck {
             path: APPLE_PATH.to_owned(),
-            check: FileCheck::Path,
+            check: FileCheck::BodyCik,
             reason: "The body names the CIK '0000789019', not the CIK of the path".to_owned(),
         });
 
@@ -692,7 +703,8 @@ mod tests {
     #[tokio::test]
     async fn should_fail_when_two_rows_have_the_same_path() {
         let mut rows = fixture_rows();
-        rows.push(rows[2].clone());
+        let apple = row_with_path(&mut rows, APPLE_PATH).clone();
+        rows.push(apple);
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
@@ -710,7 +722,7 @@ mod tests {
     #[tokio::test]
     async fn should_fail_when_the_kind_is_unknown() {
         let mut rows = fixture_rows();
-        rows[1].kind = "segments".to_owned();
+        row_with_path(&mut rows, "screener.json").kind = "segments".to_owned();
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
@@ -728,7 +740,7 @@ mod tests {
     #[tokio::test]
     async fn should_fail_when_the_body_is_not_json() {
         let mut rows = fixture_rows();
-        rows[1].body = "{".to_owned();
+        row_with_path(&mut rows, "screener.json").body = "{".to_owned();
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
@@ -746,7 +758,7 @@ mod tests {
     #[tokio::test]
     async fn should_fail_when_the_schema_version_of_the_row_differs_from_the_body() {
         let mut rows = fixture_rows();
-        rows[1].schema_version = Some(3);
+        row_with_path(&mut rows, "screener.json").schema_version = Some(3);
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
