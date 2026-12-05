@@ -79,7 +79,7 @@ static EMULATOR_RUNS: LazyLock<(Vec<String>, Vec<String>)> = LazyLock::new(|| {
 fn first_run_events() -> Vec<String> {
     vec![
         "transform_plan_written units=1".to_owned(),
-        r#"unit_written unit_key=2026q4 rows_written={"as_is_facts":613,"candidates":104,"filings":1,"findings":0}"#.to_owned(),
+        r#"unit_written unit_key=2026q4 rows_written={"as_is_facts":613,"candidates":104,"filings":1,"findings":0,"member_labels":0}"#.to_owned(),
         "series_plan_written mode=base run_tasks=64 entities=1".to_owned(),
         "series_task_finished tasks=64 entities=1 fact_rows=108 finding_rows=2 skipped_units=0"
             .to_owned(),
