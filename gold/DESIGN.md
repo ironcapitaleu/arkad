@@ -256,9 +256,10 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    table `split_events` holds one row per counted split. A split adjusts each filing with an
    earlier filing date. The rule fails in two cases:
    - An amendment filed after a split refiles a date before the split with the value before the
-     split. The amendment shows a reverse split, and the values of that date and of the filings
-     between the split and the amendment stay on the wrong basis. The as-is facts hold no form,
-     so the rule cannot skip amendments.
+     split. The amendment shows a reverse split. Each filing before the amendment then gets a
+     wrong factor: a filing before the split loses the split, and a filing between the split and
+     the amendment gets the reverse split. The as-is facts hold no form, so the rule cannot skip
+     amendments.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
