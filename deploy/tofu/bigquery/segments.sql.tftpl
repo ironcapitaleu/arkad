@@ -1,0 +1,18 @@
+-- One row per segment value of `standardized_facts` and per pair of its dimensions. The current
+-- row of a key follows `silver_layer.md`, "`standardized_facts`".
+WITH current_values AS (
+  SELECT *
+  FROM `${silver}.standardized_facts`
+  WHERE ARRAY_LENGTH(dimensions) > 0
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY entity_scheme, entity_id, concept, period_end, quarters, unit,
+      TO_JSON_STRING(dimensions), IF(quarters = 0, period_start, NULL)
+    ORDER BY computed_at DESC, loaded_at DESC
+  ) = 1
+)
+SELECT
+  entity_scheme, entity_id, concept, period_start, period_end, quarters,
+  pair.item.axis AS axis, pair.item.member AS member, dimensions,
+  unit, value, confidence, rule, restated, scope
+FROM current_values, UNNEST(dimensions) AS pair
+WHERE change != 'removed'

@@ -2,8 +2,8 @@
 
 This document describes the two cloud environments of Arkad, `development` and `production`, and
 the path from a merge to a running job. It covers the data path from the raw store (bronze) to the
-datasets (silver). The `api` service, Supabase, and Cloudflare follow in their own tickets and
-extend this document.
+datasets (silver), and the domains of the frontend on Cloudflare. The `api` service and Supabase
+follow in their own tickets and extend this document.
 
 ## Overview
 
@@ -58,7 +58,8 @@ twelve-factor app takes its config from its environment. A new environment needs
 with its values, and no change to the code
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
 
-- **One root configuration** in `deploy/tofu/`. No folder or file exists per environment.
+- **One root configuration per provider**: GCP in `deploy/tofu/`, Cloudflare in
+  `deploy/tofu/cloudflare/` (Amendment 2 of ADR 0090). No folder or file exists per environment.
 - **The git ref picks the GitHub environment.** CD uses the GitHub environment `development` on
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
@@ -80,8 +81,6 @@ with its values, and no change to the code
   input that does not come from the GitHub environment, because it is the output of the build, not
   a setting. See "Images".
 
-`ironcapitaleu/infra` deploys the frontend the same way.
-
 ## Layout of the Code
 
 ```text
@@ -96,6 +95,7 @@ deploy/
 │   ├── variables.tf              the inputs below, with their validations
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
+│   ├── cloudflare/               the root configuration of Cloudflare, see "Domains of the Frontend"
 │   └── modules/                  a module only where a kind of resource repeats
 └── workflows/                    the Cloud Workflows files (ADR 0084)
 ```
@@ -111,10 +111,10 @@ The root configuration takes these variables:
 | `github_repository_id` | `851844471` | The numeric ID of that repository |
 | `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
-| `job_sizes` | `{ transform-daily-work = { memory = "1Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
+| `job_sizes` | `{ transform-daily-work = { memory = "4Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the dataset `silver`, and the project roles of `arkad-dev-agent` in "Identities" |
+| `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in "Identities" |
 | `image_source_repositories` | `["europe-west6-docker.pkg.dev/<project>/arkad"]`, or `[]` | The repositories of other projects that `deployer` reads to copy the digests |
 
 None of these variables has a default, and each `string` variable has a validation that rejects
@@ -152,17 +152,22 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
-| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, and the scheduler account, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, and `gold-export`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
-| `workflow-runtime` | The four workflows | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job` and `silver-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, and the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store |
+| `workflow-runtime` | Every workflow but `gold-daily` | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `gold-export` included, the custom role `jobReader`, with `run.jobs.get` and `run.executions.get` only, to read the jobs and wait for each execution, `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store, and `roles/secretmanager.secretAccessor` on the secret `pages-deploy-hook`, so `daily-run` calls the deploy hook |
+| `gold-build` | The workflow `gold-daily` and its BigQuery procedures | `roles/bigquery.dataEditor` on the dataset `gold`, `roles/bigquery.dataViewer` on the dataset `silver`, `roles/storage.objectViewer` on the datasets and on `sec/company_tickers/` of the raw store, and on the project `roles/bigquery.jobUser` to run the procedures and `roles/workflows.viewer` to list the executions of `gold-daily` and `daily-run` |
+| `gold-export` | The job `gold-export` | `roles/bigquery.dataViewer` on the dataset `gold`, `roles/storage.objectAdmin` on the bucket of the gold files |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
-| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery dataset `silver`: `roles/bigquery.dataViewer` to read its tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery datasets `silver` and `gold`: `roles/bigquery.dataViewer` to read their tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
 Each role on a bucket, the state bucket included, is a project role with a condition that names
 the bucket. A bucket binding needs `storage.buckets.getIamPolicy` to plan, and `roles/viewer` of
 `planner` lacks it ([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md)).
+The public read of the bucket of the gold files is the one bucket binding, because a project role
+cannot name `allUsers`. `planner` reads its policy with the custom role `bucketPolicyReader`
+([ADR 0094](../../docs/adr/0094-bucket-roles-as-conditional-project-roles.md), Amendment 1).
 The admin role of buckets that `deployer` has is `roles/storage.admin`.
 
 The provider of Workload Identity Federation maps the claims `repository`, `ref`, and
@@ -193,8 +198,9 @@ variable names. The configuration adds the prefix of the pool to the claim
 
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
   of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
-- **Secret Manager** holds each secret that a job or a service reads at runtime. The data path
-  needs none today.
+- **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
+  `pages-deploy-hook` holds the URL of the deploy hook of the Pages project. OpenTofu creates it
+  without a value, in `region`, with deletion protection.
 - The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
   source, and the configuration grants the access only.
 
@@ -223,7 +229,7 @@ release combines it with the config
 
 `registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
 names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
-its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, and `series`.
+its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`.
 
 On a push to `main` or a manual run, `cd.yaml` runs with the GitHub environment `development` and
 reads three of its variables:
@@ -251,25 +257,46 @@ always belongs to the commit of the git tag.
 | Raw store bucket | `<project_id>-raw` | Bronze. Versioning off |
 | Dataset bucket | `<project_id>-datasets` | Silver |
 | Control bucket | `<project_id>-control` | Plans, done objects, and `leases/<kind>` |
-| Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
-| Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
-| Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
-| BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The data stays in the dataset bucket |
+| Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work`, `gold-export` | Sizes from `deploy/README.md`, "Job Kinds". `gold-export`: 1 CPU, 2 GiB, 30 minutes, 1 attempt |
+| Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill`, `gold-daily` | From `deploy/workflows/` |
+| Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, `silver-daily`, `gold-daily`, and `gold-export`, then calls the deploy hook ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`daily_run.md`](daily_run.md)) |
+| BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The views `segments`, `income_statements`, `balance_sheets`, and `cash_flow_statements` read `standardized_facts`. The data stays in the dataset bucket |
+| BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, the procedure `refresh_mirror(mode, build_id)`, and the view `segment_labels` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
+| Gold files bucket | `<project_id>-gold-files` | The releases of the gold files. Public read. A lifecycle rule deletes each object under `releases/` after 90 days |
+| Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value once ([`README.md`](../README.md), "Store the Deploy Hook") |
 
-Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
-data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
+Every bucket has uniform bucket-level access. Every bucket but the bucket of the gold files has no
+public access. `storage.tf` creates the three data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
 `extract_runtime_email`, and `transform_runtime_email` name them and the runtime accounts.
 `jobs.tf` creates the Cloud Run jobs in `region`, each from the image that the variable `images`
 pins by digest ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)).
 `workflows.tf` creates one workflow per file of `deploy/workflows/` in `region`, and the Cloud
-Scheduler job.
+Scheduler job. `gold-daily` runs as `gold-build`, and every other workflow runs as
+`workflow-runtime`.
+
+`gold.tf` creates the dataset `gold` in the location of `silver`. Each table takes its columns, its
+description, and its clustering from its file in `deploy/tofu/bigquery/gold/`. Each procedure
+`build_<table>` empties its table with `TRUNCATE TABLE` and inserts the rows of the `SELECT` of
+`gold/sql/<table>.sql`, with the columns of the schema file in order. `templatefile` fills in
+`${gold}` and `${silver}`, the full names of the two datasets. The script `refresh_mirror.sql` is
+the body of the procedure `refresh_mirror(mode STRING, build_id STRING)`. So a new SQL file and its
+schema file add a procedure and a table, and no file of OpenTofu changes. The view
+`segment_labels` holds the rows of `gold/segment_labels.csv`, with a null `cik` for an empty
+`cik`.
 
 `bigquery.tf` creates the BigQuery dataset `silver` in `region`. Each external table reads every
 unit of one silver dataset from the dataset bucket: the replaced units and the files of failed
 attempts too. Its folder keys, such as `source` and `unit_key`, are columns. Its schema comes from
 `deploy/tofu/bigquery/<dataset>.json`, which copies the schema snapshot of the dataset, because an
 empty bucket holds no file to detect a schema from. A test checks that each file names the
-top-level columns of the newest snapshot. It does not check the types.
+top-level columns of the newest snapshot. It does not check the types. Another test checks that
+each list column holds one field `item`.
+
+The writer names the element of each list `item`, and BigQuery keeps that name as a field. So a
+query reads a list column through `item`, as in
+`SELECT file.item.path FROM silver.unit_manifests, UNNEST(files) AS file`.
+[ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md) records why the
+writer keeps the name.
 
 Each view reads only the current units, as
 [`silver_layer.md`](../../sec/design/pipeline/silver_layer.md), "Replays" and "Series Deltas",
@@ -282,10 +309,58 @@ define them:
   `unit_manifests`.
 - A query of a table fails while the prefix of its files holds no file. So in a new environment
   each view fails until the first write of its dataset. The view `findings` fails until both
-  `findings/source=…` and `findings/unit_key=…` hold a file. No query in BigQuery has checked
-  this yet.
+  `findings/source=…` and `findings/unit_key=…` hold a file.
 - A view does not pick one unit per filing ("Current Facts" of `silver_layer.md`). A series view
   does not keep the latest row per key, and does not drop the rows with `change` = `removed`.
+
+The view `segments` reads the view `standardized_facts`. It holds one row per segment value and
+per pair of its dimensions, with the columns `axis` and `member`, and the full `dimensions`. A
+segment value is the current row of a key with dimensions: its latest `computed_at`, unless that
+row has `change` = `removed` (`silver_layer.md`, "`standardized_facts`"). A value on two axes, such
+as Alphabet's operating income on `BusinessSegments` and `ConsolidationItems`, gives two rows. To
+find the operating income of Google Cloud, filter on `axis` = `BusinessSegments` and `member` =
+`GoogleCloud`. A member can also hold values in two forms, such as `BusinessSegments` alone and
+with `ConsolidationItems` = `OperatingSegments` added. The two forms often differ
+([ADR 0029](../../docs/adr/0029-segment-values-keep-their-dimensions.md)). So a sum over one axis
+can count a member twice. To sum one axis, pick one form per company by its `dimensions`. A
+filter on `ARRAY_LENGTH(dimensions) = 1` drops each value that a company files only with two
+axes, such as the operating income of Google Cloud. Members stay as the company files them, so
+they do not compare across companies.
+
+The statement views `income_statements`, `balance_sheets`, and `cash_flow_statements` read the
+view `standardized_facts`. Each holds one row per entity, fiscal year, and currency, with one
+column per line of the statement. They follow these rules:
+
+- **Shape.** One view per statement, so each view has 12 to 25 columns. The years of Apple come
+  from `SELECT * FROM silver.income_statements WHERE entity_id = '0000320193'`. A query of two
+  statements joins them on `entity_scheme`, `entity_id`, `fiscal_year_end`, and `currency`.
+- **Values.** A line holds the current value of its key without dimensions, as for `segments`. A
+  line with no value reads NULL. A value keeps the sign of the filing, so an expense or a payment
+  is positive (`xbrl/DESIGN.md`, "Groups"). The views hold no "other" lines: the statement output
+  type of `xbrl` computes them (`xbrl/DESIGN.md`, "\"Other\" Lines").
+- **Fiscal year.** A fiscal year ends on each `period_end` where `Revenue` or `NetIncome` has a
+  value with `quarters` 4. The column `fiscal_year_end` holds that date. A date where a 10-Q of
+  the entity ends and no annual report ends is no fiscal year end: some filers, such as utilities,
+  report twelve months in a 10-Q. In dev, 776 of 128,193 rows had such a date (2026-12-04).
+  `fiscal_year_end` labels a 52-53 week year by its exact end, such as 2025-09-27 for Apple. No
+  column holds `fiscal_year` of `filings`: a year that appears only as a comparative column of a
+  later report has no filing of its own.
+- **Currency.** `currency` holds the unit of the `Revenue` or `NetIncome` value. Some filers report
+  each value in two currencies, such as CNY and USD, so they get one row per currency. A per-share
+  line reads the unit `<currency>/shares`.
+- **Lines.** The local `statement_views` of `deploy/tofu/locals.tf` lists the lines of each view
+  in the order of the statement. The placement of each concept in `xbrl/DESIGN.md`, "Placement of
+  the Concepts", picks its view. A flow line reads `quarters` 4. A balance reads `quarters` 0 at
+  the fiscal year end. `income_statements` also holds `EarningsPerShareBasic` and
+  `EarningsPerShareDiluted`, of the disclosure `PerShare`. `cash_flow_statements` also holds
+  `NetIncome`, the start of the step to `OperatingCashFlow`, and the balance
+  `CashAndRestrictedCash`. The debt maturity ladder is in no view.
+- **Cash scope.** `scope` is not part of the key, so a period has one value of `NetChangeInCash`
+  and one of `ExchangeRateEffect`. Each of these two lines shows that value with its scope in the
+  column `<line>_scope`: NULL for the full scope, or `ExcludesRestrictedCash` (`xbrl/DESIGN.md`,
+  "Cash Flow Statement").
+- **Annual only.** The views hold fiscal years only. A quarterly view needs its own label for a
+  fiscal quarter, and a rule for the fourth quarter.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
@@ -295,6 +370,9 @@ The stores of a job come from its variables. Their values follow what the binari
 | `ARKAD_DATASET_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-datasets` | Same |
 | `ARKAD_CONTROL_ROOT` | `transform-*`, `series-*` | `gs://<project_id>-control` | Same |
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
+| `ARKAD_FILES_TABLE` | `gold-export` | `<project_id>.gold.files` | Same |
+| `ARKAD_FILES_BUCKET` | `gold-export` | `<project_id>-gold-files` | Same |
+| `GOLD_BUILD_ID` | `gold-export` | The execution ID of `gold-daily`, which `daily-run` sets as a run override | Same |
 
 A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
 path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
@@ -367,8 +445,46 @@ sets `concurrency` to one group per environment, `deploy-development` or `deploy
 environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
 cancels the waiting one, and applies every change. Every merge still leaves `<binary>:<sha>` in development.
 
+## Domains of the Frontend
+
+Cloudflare Pages serves the frontend. Both environments share the Pages project `arkad-frontend`,
+and each environment adds its own canonical domain to it
+([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
+configuration `deploy/tofu/cloudflare/` holds the resources of an environment: the records,
+the custom domain, the redirect rules, the list item, and the Turnstile widget. Its [`README.md`](../tofu/cloudflare/README.md) lists
+the values.
+
+| Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
+| ----------- | ---------------- | --------- | ------ | -------------------- |
+| `development` | `arkadic.dev` | `dev.frontend-3l9.pages.dev` | The branch `dev` | `www.arkadic.dev` |
+| `production` | `arkadic.com` | `frontend-3l9.pages.dev` | The branch `main` | `www.arkadic.com`, `arkadic.eu`, `www.arkadic.eu` |
+
+```mermaid
+flowchart LR
+    eu["arkadic.eu, www.arkadic.eu, www.arkadic.com"] -- "301" --> com["arkadic.com"]
+    wwwdev["www.arkadic.dev"] -- "301" --> dev["arkadic.dev"]
+    pmain["frontend-3l9.pages.dev (main)"] -- "301 (Bulk Redirect)" --> com
+    pdev["dev.frontend-3l9.pages.dev (dev)"] -- "301 (Bulk Redirect)" --> dev
+    com -- "CNAME" --> pmain
+    dev -- "CNAME" --> pdev
+```
+
+- A redirect keeps the path and the query string. A redirect host has a proxied `AAAA` record to
+  `100::`, so that its requests reach the redirect rule.
+- The `pages.dev` host of an environment redirects to its canonical domain with a 301, through an
+  item of the Bulk Redirect list `arkad_frontend` of the account. The item leaves the subdomains alone, so the
+  preview of each branch stays reachable.
+- Each zone has SSL mode `strict`, and HTTPS always on.
+- The Turnstile widget of an environment allows only its canonical domain. Its site key is the
+  variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
+  under "Preview" for development.
+- The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
+  exist outside OpenTofu. The configuration reads the zones by name.
+
 ## Open Points
 
+- **The deploy of Cloudflare.** CD does not plan or apply `deploy/tofu/cloudflare/`. The owner
+  applies it by hand, as its `README.md` says, until a workflow does.
 - **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
   list above. A missing role fails the apply and names the
   permission.

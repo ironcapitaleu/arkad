@@ -54,9 +54,6 @@ use serde_json::{Value, json};
 use storage::JobKind;
 use storage::implementations::repository::filesystem::IngestionMode;
 use uuid::Uuid;
-use xbrl::core::taxonomy::Taxonomy;
-use xbrl::core::taxonomy::registry::Registry;
-use xbrl::us_gaap::UsGaap;
 
 use constants::{
     JOB_KIND_ENV_VAR, JOB_STEP_ENV_VAR, PLAN_ENV_VAR, TASK_ATTEMPT_ENV_VAR, TASK_COUNT_ENV_VAR,
@@ -89,6 +86,13 @@ enum Step {
     /// One task of the worker step.
     Work(WorkTask),
 }
+
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// Runs the plan step or one task of the worker step of `transform-notes` or `transform-daily`, as
 /// `ARKAD_JOB_KIND` and `ARKAD_JOB_STEP` name them, and logs the result.
@@ -296,11 +300,8 @@ async fn plan(stores: &Stores, job: TransformJob, units: PlanUnits, now: Timesta
 /// and counts them.
 async fn work(stores: &Stores, job: TransformJob, task: &WorkTask, execution_id: Uuid) -> ExitCode {
     let datasets = &stores.run.datasets;
-    let plugin: &'static dyn Taxonomy = Box::leak(Box::new(UsGaap::new()));
-    let registry = Registry::new(vec![plugin])
-        .expect("Given one plug-in, the families of the registry are always distinct");
     let context = FilingContext {
-        registry: RegistryHandle::new(Box::leak(Box::new(registry))),
+        registry: RegistryHandle::us_gaap(),
         transform_version: TRANSFORM_VERSION,
         execution_id,
         loaded_at: Timestamp::now(),

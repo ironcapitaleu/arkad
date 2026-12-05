@@ -708,10 +708,10 @@ mod tests {
     }
 
     #[test]
-    fn should_run_ten_tasks_at_once_for_the_notes_job() {
+    fn should_run_eight_tasks_at_once_for_the_notes_job() {
         let job = TransformJob::Notes;
 
-        let expected_result = 10;
+        let expected_result = 8;
 
         let result = job.lease_terms().parallel_tasks.get();
 

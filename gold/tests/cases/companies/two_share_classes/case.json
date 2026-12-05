@@ -1,0 +1,6 @@
+{
+  "description": "A company with two share classes gets the tickers and the name of the SEC file, not of its filings. The fiscal-year end month and the SIC code come from the latest filing.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

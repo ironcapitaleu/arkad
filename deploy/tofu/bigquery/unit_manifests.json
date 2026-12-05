@@ -35,24 +35,31 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "key",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "sha256",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "requested_url",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "produced_at",
-        "type": "TIMESTAMP",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "key",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "sha256",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "requested_url",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "produced_at",
+            "type": "TIMESTAMP",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },
@@ -67,24 +74,31 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "path",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "bytes",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "crc32c",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "row_count",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "path",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "bytes",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "crc32c",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "row_count",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },
@@ -99,14 +113,21 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "table",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "rows",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "table",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "rows",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },
@@ -121,14 +142,21 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "reason",
-        "type": "STRING",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "rows",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "reason",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "rows",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },

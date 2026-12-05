@@ -1,0 +1,58 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "Revenue",
+    "value": 0,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "GrossProfit",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "NetIncome",
+    "value": -5,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "OperatingCashFlow",
+    "value": 5,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 2,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 40,
+    "derived": false
+  }
+]

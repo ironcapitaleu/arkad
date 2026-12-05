@@ -121,6 +121,8 @@ pub struct PartDefinition {
     other_part_totals: &'static [&'static str],
     /// Each part with the other parts of that part only.
     own_other_parts: &'static [(&'static str, &'static [&'static str])],
+    /// The parts that give a segment value only if the filing shows that the part is the whole.
+    parts_checked_for_segments: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
     part_rule: &'static str,
     /// The scope of each part that covers less than the standard concept.
@@ -144,6 +146,7 @@ impl PartDefinition {
             other_part_trees,
             other_part_totals: &[],
             own_other_parts: &[],
+            parts_checked_for_segments: &[],
             part_rule,
             scopes: &[],
         }
@@ -175,6 +178,20 @@ impl PartDefinition {
     ) -> Self {
         Self {
             own_other_parts,
+            ..self
+        }
+    }
+
+    /// Returns the definition with `parts_checked_for_segments`. Such a part gives a segment value
+    /// only if the filing reports the part without dimensions in the same span, within 0.5% of the
+    /// value of the standard concept without dimensions.
+    #[must_use]
+    pub const fn with_parts_checked_for_segments(
+        self,
+        parts_checked_for_segments: &'static [&'static str],
+    ) -> Self {
+        Self {
+            parts_checked_for_segments,
             ..self
         }
     }
@@ -215,6 +232,13 @@ impl PartDefinition {
     #[must_use]
     pub const fn own_other_parts(&self) -> &'static [(&'static str, &'static [&'static str])] {
         self.own_other_parts
+    }
+
+    /// Returns the parts that give a segment value only if the filing shows that the part is the
+    /// whole.
+    #[must_use]
+    pub const fn parts_checked_for_segments(&self) -> &'static [&'static str] {
+        self.parts_checked_for_segments
     }
 
     /// Returns the ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -869,7 +893,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
-pub const REVENUE_PART_RULE: &str = "us-gaap/part/revenue@1";
+pub const REVENUE_PART_RULE: &str = "us-gaap/part/revenue@2";
 /// The ID of the part rule of [`IncomeStatementConcept::NetIncome`].
 pub const NET_INCOME_PART_RULE: &str = "us-gaap/part/net-income@1";
 /// The ID of the part rule of [`BalanceSheetConcept::Equity`].
@@ -1101,6 +1125,17 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "OilAndGasRevenue",
             revenue_line_siblings![below_utility_revenue, "UtilityRevenue"],
         ),
+    ])
+    // The check covers the parts below `SalesRevenueNet`. A filing can tag one of these lines for a
+    // segment and the rest of its revenue under a concept that no list holds, such as
+    // `ContractsRevenue`. Such a line is the whole of each segment only if it is the whole of the
+    // company.
+    .with_parts_checked_for_segments(&[
+        "SalesRevenueGoodsNet",
+        "SalesRevenueServicesNet",
+        "UtilityRevenue",
+        "ElectricUtilityRevenue",
+        "OilAndGasRevenue",
     ]),
     PartDefinition::new(
         IncomeStatementConcept::NetIncome.element(),

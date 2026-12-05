@@ -1,0 +1,6 @@
+{
+  "description": "The share change takes the count 320 to 410 days before the latest count. Of two counts 359 and 371 days earlier, the later one counts. A count 319 or 411 days earlier does not count.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Without companies, companies.json and screener.json hold empty arrays, and no company file exists.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

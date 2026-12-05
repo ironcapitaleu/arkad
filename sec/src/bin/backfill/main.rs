@@ -43,7 +43,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use sec::implementations::extraction::{
     BackfillRepositories, DailyFilingsRepositories, Extraction, FailedNotesProbe, NotesRunSummary,
-    RunEvent,
+    RunEvent, SubmissionsMode,
 };
 use sec::shared::http_client::implementations::sec_client::SecClient;
 use sec::shared::http_client::implementations::sec_client::error::FailedSecRequest;
@@ -58,6 +58,13 @@ use files_in_flight::{FILES_IN_FLIGHT_ENV_VAR, InvalidFilesInFlight, files_in_fl
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use notes_periods::notes_periods;
+
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -105,6 +112,9 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         .sec_client(sec_client)
         .repositories(repositories)
         .in_flight(files_in_flight)
+        // Silver reads only the industry code from a `submissions` file, and a null industry code
+        // is valid. Each company would cost one request at the rate limit of the SEC.
+        .submissions(SubmissionsMode::Skip)
         .run(move |unit, event| match event {
             RunEvent::Item(item) => log_item(execution_id, unit, item),
             RunEvent::Error(error, kind) => log_error(execution_id, unit, error, kind),

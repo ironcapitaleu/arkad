@@ -1,0 +1,7 @@
+{
+  "description": "If gold.statement_lines holds two values of one line at one period end, the step fails.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.statement_lines or gold.per_share_lines holds two values of Revenue at 2025-12-31 for 0000000005"
+}

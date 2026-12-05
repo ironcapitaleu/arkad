@@ -1,0 +1,5 @@
+{
+  "description": "Rows with a dimension, with a scope, or with a period end before 2014-01-01 stay out. The CIK gets ten digits.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select"
+}

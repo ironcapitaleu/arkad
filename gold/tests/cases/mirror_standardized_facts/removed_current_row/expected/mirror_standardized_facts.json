@@ -1,0 +1,14 @@
+[
+  {
+    "cik": "0000320193",
+    "concept": "Equity",
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "unit": "USD",
+    "value": 74,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-04T10:00:00Z"
+  }
+]

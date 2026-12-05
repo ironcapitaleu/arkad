@@ -1,0 +1,6 @@
+{
+  "description": "An amendment is its own filing: the original and the amendment each get a row.",
+  "sql": "filings.sql",
+  "mode": "select",
+  "args": {}
+}

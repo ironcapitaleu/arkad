@@ -1,0 +1,6 @@
+{
+  "description": "Two filings share the filing date and the acceptance time. The filing with the higher accession number is the latest filing, so its company name, fiscal-year end month, and SIC code count. Without the accession number as the last key, the result depends on the order BigQuery reads the rows in.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

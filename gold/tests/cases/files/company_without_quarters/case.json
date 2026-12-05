@@ -1,0 +1,6 @@
+{
+  "description": "A company with annual periods only gets a quarterly block with empty arrays and nine empty metrics. A company without periods, shares, filings, tickers, or a screener row gets empty blocks and nulls in screener.json.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

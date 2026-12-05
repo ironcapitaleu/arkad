@@ -1,0 +1,15 @@
+[
+  {
+    "cik": "0001652044",
+    "concept": "Revenue",
+    "period_start": "2025-07-01",
+    "period_end": "2025-09-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 102346000000,
+    "rule": "core/revenue",
+    "restated": false,
+    "filing_id": "sec:0001652044-25-000062",
+    "computed_at": "2025-11-01T00:00:00Z"
+  }
+]

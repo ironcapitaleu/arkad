@@ -1,0 +1,6 @@
+{
+  "description": "A 10-Q restates a date by 4, so it shows a split of 4 for 1. A later 10-K/A refiles that date with the count before the split. The amendment counts for no split, so it shows no reverse split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -10,6 +10,7 @@
 //!
 //! ## Modules
 //!
+//! - [`company_tickers_copy`]: [`copy_company_tickers`](company_tickers_copy::copy_company_tickers), which copies the SEC file `company_tickers.json` to the raw store.
 //! - [`extraction`]: The [`Extraction`](extraction::Extraction) entry point, which builds the extract super-states by ingestion mode and source.
 //! - [`filing_machine`]: [`run_filing`](filing_machine::run_filing), which runs the states of the filing machine on one filing.
 //! - [`series_machine`]: [`run_series_task`](series_machine::run_series_task), which runs the states of the series step on one task.
@@ -21,6 +22,7 @@
 //! - [`crate::traits`]: The state-machine traits these types implement.
 //! - [`crate::shared`]: The shared domain types (e.g. [`Cik`](crate::shared::cik::Cik)) the states operate on.
 
+pub mod company_tickers_copy;
 pub mod extraction;
 pub mod filing_machine;
 pub mod series_machine;

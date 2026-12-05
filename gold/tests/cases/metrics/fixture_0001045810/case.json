@@ -1,0 +1,6 @@
+{
+  "description": "The metrics of the fixture company 0001045810, with the lines of its fixture as input. The fixture rounds each ratio to six decimals.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

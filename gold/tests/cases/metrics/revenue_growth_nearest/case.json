@@ -1,0 +1,6 @@
+{
+  "description": "Two periods end 365 and 355 days earlier. The period nearest to 365 days counts, 80, not the later one, 50.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

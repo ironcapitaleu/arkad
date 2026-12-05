@@ -1,0 +1,6 @@
+{
+  "description": "A per-share value does not add over periods. Gold derives no per-share quarter from year-to-date values, and it drops a per-share value of a rule core/period/. NetIncome of the same filings gets its derived quarter.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

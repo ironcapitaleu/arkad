@@ -1,0 +1,5 @@
+# Providers and modules that `tofu init` downloads
+.terraform/
+# Plans hold the values of the state
+tfplan
+*.tfplan

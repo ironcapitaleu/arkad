@@ -1,0 +1,110 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per company of the file `screener.json`",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "latest_quarter_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the latest quarter of the company"
+    },
+    {
+      "name": "revenue_ttm",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The revenue of the last four quarters"
+    },
+    {
+      "name": "revenue_growth_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The growth of the revenue of the last four quarters against the four quarters before"
+    },
+    {
+      "name": "gross_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The gross profit of the last four quarters divided by their revenue"
+    },
+    {
+      "name": "operating_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The operating income of the last four quarters divided by their revenue"
+    },
+    {
+      "name": "net_income_ttm",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The net income of the last four quarters"
+    },
+    {
+      "name": "net_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The net income of the last four quarters divided by their revenue"
+    },
+    {
+      "name": "research_development_share_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The research and development expense of the last four quarters divided by their revenue"
+    },
+    {
+      "name": "free_cash_flow_ttm",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The free cash flow of the last four quarters"
+    },
+    {
+      "name": "free_cash_flow_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The free cash flow of the last four quarters divided by their revenue"
+    },
+    {
+      "name": "cash_and_investments",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The cash and investments at the end of the latest quarter"
+    },
+    {
+      "name": "long_term_debt",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The long-term debt at the end of the latest quarter"
+    },
+    {
+      "name": "net_debt",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The long-term debt less the cash and investments at the end of the latest quarter"
+    },
+    {
+      "name": "equity",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The equity at the end of the latest quarter"
+    },
+    {
+      "name": "shares_outstanding",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The latest count of shares outstanding"
+    },
+    {
+      "name": "shares_change_1y",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The change of the count of shares outstanding over one year"
+    }
+  ]
+}

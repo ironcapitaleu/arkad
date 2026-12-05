@@ -1,0 +1,42 @@
+{
+  "clustering": [],
+  "description": "One row per build",
+  "schema": [
+    {
+      "name": "build_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The execution ID of the workflow `gold-daily`"
+    },
+    {
+      "name": "mode",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The mode of the build: `daily` or `full`"
+    },
+    {
+      "name": "started_at",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the build started"
+    },
+    {
+      "name": "inserted_units",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The count of units the build copied into the mirror"
+    },
+    {
+      "name": "deleted_units",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The count of units the build removed from the mirror"
+    },
+    {
+      "name": "as_of",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date of the latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and `filings` in `unit_manifests`"
+    }
+  ]
+}

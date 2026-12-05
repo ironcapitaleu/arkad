@@ -1,0 +1,34 @@
+[
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "clustering": [],
+  "description": "One row per build that holds the lock",
+  "schema": [
+    {
+      "name": "build_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The build that holds the lock: the execution ID of the workflow `gold-daily`"
+    },
+    {
+      "name": "locked_at",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the build took the lock"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily` if the job succeeded ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
+| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily`, `gold-daily`, the job `gold-export`, and the deploy hook. Each step runs only if the step before it succeeded ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`design/daily_run.md`](design/daily_run.md)) |
 | `silver-daily` | `daily-run`, or a person | `leased-job` for `transform-daily`, then for `series` |
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
@@ -71,9 +71,9 @@ The lease object is the object that `GcsLeaseRepository` of `storage` writes: th
 
 | Job kind | Variables of both steps | Variables of the plan step | Parallel tasks | Task timeout | Attempts | Memory of a worker task |
 | -------- | ----------------------- | -------------------------- | -------------- | ------------ | -------- | ----------------------- |
-| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 1 GiB |
-| `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 10 | 1 hour | 2 | 2 GiB |
-| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 8 ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)) | 30 minutes | 2 | 4 GiB ([ADR 0081](../docs/adr/0081-memory-of-a-series-task.md)) |
+| `transform-daily` | `ARKAD_JOB_KIND=transform-daily` | `ARKAD_UNITS=<units>` if the argument `units` is set. The binary accepts only `all`. `ARKAD_FROM=<from>` if the argument `from` is set, and `ARKAD_TO=<to>` if `to` is set, for a lookback run | 4 | 1 hour | 2 | 4 GiB ([ADR 0105](../docs/adr/0105-memory-of-a-transform-daily-task.md)) |
+| `transform-notes` | `ARKAD_JOB_KIND=transform-notes` | None | 8 ([ADR 0098, Amendment 3](../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)) | 1 hour | 2 | 4 GiB and 2 CPU ([ADR 0098, Amendment 3](../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)) |
+| `series` | None | `ARKAD_SERIES_MODE=base` if the argument `series_mode` is `base` | 4 ([ADR 0098, Amendment 2](../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) | 30 minutes | 2 | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)) |
 
 Both path workflows take the argument `series_mode`. Any value other than `base` fails the
 workflow before the transform starts.
@@ -92,7 +92,7 @@ job each. The variable `images` of the module pins the image of each binary by d
 | Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
 | --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
 | `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
-| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
+| `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1, or 2 if the memory is more than 4 GiB. `transform-notes-work` has 2 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
 | `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
 | `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
 
@@ -142,18 +142,43 @@ Every workflow runs as `workflow-runtime`. It has these roles:
 - `roles/run.jobsExecutorWithOverrides` to run the jobs and to set their overrides
 - the custom role `jobReader`, which holds only `run.jobs.get` and `run.executions.get`, to read the
   jobs and to wait for the end of each execution
-- `roles/workflows.invoker` to start `leased-job` and `silver-daily`
+- `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`
 - `roles/logging.logWriter` for `sys.log`
 - `roles/storage.objectViewer` on the control bucket, to read the leases and the plans
 - the custom role `leaseDeleter`, which holds only `storage.objects.delete`, on `leases/` of the
   control bucket
+- `roles/secretmanager.secretAccessor` on the secret `pages-deploy-hook`, to read the URL of the
+  deploy hook
 
 Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/workflows.invoker` only.
+
+### Store the Deploy Hook
+
+OpenTofu creates the secret `pages-deploy-hook` without a value. A person creates the hook once and
+stores its URL as a version of the secret, in the project of development only
+([ADR 0109](../docs/adr/0109-gold-files-fetched-by-the-pages-build.md)):
+
+1. In the Cloudflare dashboard, open **Workers & Pages**, then the project `arkad-frontend`, then
+   **Settings** > **Build**, and select **Add deploy hook**
+   ([Deploy Hooks](https://developers.cloudflare.com/pages/configuration/deploy-hooks/), accessed
+   2026-12-05).
+2. Name the hook `daily-run`, set the branch to `dev`, and copy the URL.
+3. Store the URL. `read -rs` keeps it out of the shell history and the screen, and `printf '%s'`
+   adds no newline:
+
+```bash
+read -rs HOOK_URL
+printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --project=arkad-dev-516509 --data-file=-
+unset HOOK_URL
+```
+
+The URL is the secret of the hook. Never put it in a file, a ticket, or a chat. If the URL leaks,
+delete the hook, create a new one, and store its URL as a new version.
 
 ### Run by Hand
 
 `silver-backfill` and `silver-daily` never run at the same time. `series-work` of one path workflow
-(32 GiB) and `transform-notes-work` of the other (20 GiB) take more than the Cloud Run quota of
+(32 GiB) and `transform-notes-work` of the other (32 GiB) take more than the Cloud Run quota of
 40 GiB in the region of development ([ADR 0098](../docs/adr/0098-eight-parallel-series-tasks.md)).
 Start `silver-backfill` only while no `silver-daily` runs. Before you start it, pause the schedule:
 
@@ -325,13 +350,13 @@ Pause the schedule as in "Run by Hand". Start `leased-job` for `transform-notes`
 `silver-backfill` passes:
 
 ```bash
-gcloud workflows run leased-job --location="$REGION" --data='{"kind":"transform-notes","env":[{"name":"ARKAD_JOB_KIND","value":"transform-notes"}],"tasks_from":"units","terms":{"parallel_tasks":10,"task_timeout_seconds":3600,"attempts":2,"memory":"2Gi"}}'
+gcloud workflows run leased-job --location="$REGION" --data='{"kind":"transform-notes","env":[{"name":"ARKAD_JOB_KIND","value":"transform-notes"}],"tasks_from":"units","terms":{"parallel_tasks":8,"task_timeout_seconds":3600,"attempts":2,"memory":"4Gi"}}'
 ```
 
 Then start it for `series`:
 
 ```bash
-gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":8,"task_timeout_seconds":1800,"attempts":2,"memory":"4Gi"}}'
+gcloud workflows run leased-job --location="$REGION" --data='{"kind":"series","env":[],"tasks_from":"run_tasks","terms":{"parallel_tasks":4,"task_timeout_seconds":1800,"attempts":2,"memory":"8Gi"}}'
 ```
 
 If the run has a worker step, its result names `plan_id` and `tasks`. The lease exists from the

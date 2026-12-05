@@ -16,8 +16,15 @@
   },
   {
     "name": "concepts",
-    "type": "STRING",
-    "mode": "REPEATED"
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "item",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      }
+    ]
   },
   {
     "name": "periods",
@@ -25,19 +32,55 @@
     "mode": "REPEATED",
     "fields": [
       {
-        "name": "period_end",
-        "type": "DATE",
-        "mode": "NULLABLE"
-      },
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "period_end",
+            "type": "DATE",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "quarters",
+            "type": "INTEGER",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "period_start",
+            "type": "DATE",
+            "mode": "NULLABLE"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "unit",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dimensions",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
       {
-        "name": "quarters",
-        "type": "INTEGER",
-        "mode": "NULLABLE"
-      },
-      {
-        "name": "period_start",
-        "type": "DATE",
-        "mode": "NULLABLE"
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "axis",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "member",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
       }
     ]
   },

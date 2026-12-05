@@ -14,8 +14,9 @@ Extraction has two parts. Each part has its own SEC sources:
 
 - **History.** One Notes file per quarter or month holds the values of every filing in that period.
 - **New filings.** One daily index per day lists the filings of that day. For each selected filing,
-  the run fetches the folder `index.json`, the XBRL instance, and the label file. For each company
-  of those filings, it fetches `submissions`.
+  the run fetches the folder `index.json`, the XBRL instance, and the label file. The facade can
+  also fetch `submissions` for each company of those filings. The `backfill` and `daily_filings`
+  binaries do not ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)).
 
 The cut-over date joins the two parts. It is the last day of the newest Notes period that the SEC
 publishes.
@@ -78,11 +79,11 @@ The dashed box marks an endpoint with working code that no production run calls.
 | Capability | Today | How | Notes |
 | ---------- | ----- | --- | ----- |
 | Backfill of history (Notes files from 2009 to last month) | Yes | `backfill` binary, Notes step, on demand | The `backfill` image exists. No Cloud Run job runs it yet |
-| Catch-up from 7 days before the cut-over date to yesterday | Yes | `backfill` binary, catch-up, at the same time as the Notes step | One full index per quarter. The store check skips the filings that are stored |
+| Catch-up from 7 days before the cut-over date to yesterday | Yes | `backfill` binary, catch-up, at the same time as the Notes step | One full index per quarter selects the filings. The catch-up stores one daily index per date for silver. The store check skips the filings that are stored |
 | New filings each day | Yes | `daily_filings` binary with `ARKAD_FROM=yesterday-3` | The `daily-filings` image exists. No schedule yet |
-| Company data (`submissions`) | Partly | The catch-up of `backfill` and `daily_filings`: one file per company of the day | No run stores `submissions` for a company that appears only in the Notes files. The screener reads the ticker, name, and SIC as filed from the Notes files. `backfill().submissions()` reconciles one company |
+| Company data (`submissions`) | Partly | The facade, with `SubmissionsMode::Fetch`: one file per company of the day. The `backfill` and `daily_filings` binaries set `Skip` ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)) | No scheduled run stores `submissions`. No run stores `submissions` for a company that appears only in the Notes files. The screener reads the ticker, name, and SIC as filed from the Notes files. `backfill().submissions()` reconciles one company |
 | Company Facts | No, but the code exists | Only `stream_etl` (469 S&P 500 companies) and the `extraction` demo call it | Company Facts drops every value with a dimension |
-| Rerun without duplicate work | Yes | A run skips each stored file that passes its size and SHA-256 check | The daily index and `submissions` are fetched again on each run |
+| Rerun without duplicate work | Yes | A run skips each stored file that passes its size and SHA-256 check | The daily index is fetched again on each run, and so is `submissions` with `SubmissionsMode::Fetch` |
 | Continue after a long pause | Partly | A hand-set `ARKAD_FROM` | The scheduled window covers 4 days |
 | Integrity check of the whole store | No | A run checks one key at a time | Proposed as the check mode of a separate binary |
 | Reconciliation against the SEC | No | None | Proposed. See [Integrity and Reconciliation](#integrity-and-reconciliation) |
@@ -114,8 +115,8 @@ facade writes the ingestion mode, `backfill` or `incremental`, into the metadata
 
 | Binary | Facade calls | Started by | Stores |
 | ------ | ------------ | ---------- | ------ |
-| `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores |
-| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO` | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, `submissions` |
+| `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores except the copy of `company_tickers.json` |
+| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO`, and `copy_company_tickers` once per run | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, and the copy of `company_tickers.json` |
 | `stream_etl` | `backfill().company_facts()` per CIK, for a fixed list of 469 CIKs | An operator, for tests | Company Facts |
 | `extraction` | None. It runs the Company Facts states one by one for CIK 1067983 | An operator, as a demo | Company Facts |
 
@@ -242,6 +243,10 @@ starts 7 days early: a filing that the SEC sends after the cut-over date with an
 filed is still in range. The store check skips each filing that is stored.
 [ADR 0003](../../../docs/adr/0003-full-index-source.md) records the rule.
 
+The catch-up also stores the daily index of each date, one request per date. Silver lists the
+filings of a day from its stored daily index. If a day has no stored daily index, `silver-daily`
+writes no unit for the day ([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2).
+
 ### The Daily Run and Its Window
 
 All dates are days in New York (`America/New_York`). The SEC publishes the daily index of a day
@@ -278,8 +283,9 @@ endpoint. Sizes are bodies without gzip, measured on 2026-11-02 unless the table
 | Folder index | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/index.json` | Accession number | The files of one filing: name, size, last-modified | `FilingIndex` | `backfill`, catch-up, and `daily_filings` | Yes | 8 KB for a 10-Q with 86 files |
 | XBRL instance | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_htm.xml` | Accession number and file name | All values of one filing, with dimensions | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 3.9 MB for one 10-Q. 2.8 KB for one small filer |
 | Label file | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_lab.xml` | Accession number and file name | The labels the company gave to its concepts | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 0.88 MB for the same 10-Q |
-| `submissions` | `data.sec.gov/submissions/CIK##########.json` | CIK | Name, SIC and its description, tickers, exchanges, former names, EIN, fiscal year end, addresses. It has an `lei` field, but the field was `null` for all 5 companies checked on 2026-11-02, among them JPMorgan Chase and Goldman Sachs. The last 1,000 filings with form, dates, and XBRL flags | `Submissions` | `backfill`, catch-up, and `daily_filings`: one per company of the day | Yes | 164 KB for CIK 320193 |
+| `submissions` | `data.sec.gov/submissions/CIK##########.json` | CIK | Name, SIC and its description, tickers, exchanges, former names, EIN, fiscal year end, addresses. It has an `lei` field, but the field was `null` for all 5 companies checked on 2026-11-02, among them JPMorgan Chase and Goldman Sachs. The last 1,000 filings with form, dates, and XBRL flags | `Submissions` | The facade with `SubmissionsMode::Fetch`, and `backfill().submissions()`. The binaries fetch none | Yes | 164 KB for CIK 320193 |
 | Company Facts | `data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | CIK | All values of all filings of one company, without dimensions. The entity name | `CompanyFacts` | Only `stream_etl` and the `extraction` demo | Yes, when called | 3.8 MB for CIK 320193 |
+| Company tickers | `www.sec.gov/files/company_tickers.json` | None | One entry per ticker: CIK, ticker, and company title. A company with two share classes has two entries | `CompanyTickers` | `daily_filings`, once per run | Yes, at `sec/company_tickers/latest.json` and `sec/company_tickers/<YYYY-MM-DD>.json` | 791 KB, 10,341 entries of 7,952 CIKs on 2026-12-05 |
 | Full index | `www.sec.gov/Archives/edgar/full-index/YYYY/QTRn/form.idx` and `xbrl.idx` | Quarter | One row per filing of the quarter: form, company name, CIK, date filed, path. `xbrl.idx` lists only filings with XBRL. [ADR 0003](../../../docs/adr/0003-full-index-source.md) picks `form.idx` | `FullIndex`, for `form.idx` | `backfill`, catch-up | Yes, `form.idx` | `form.idx` for 2026 Q3: 47.2 MB, or 4.8 MB as `form.gz`. `xbrl.idx`: 5.1 MB |
 
 `FilingDocument` fetches one file of a folder. The filing machine uses `FilingDocumentSet`, which
@@ -297,7 +303,7 @@ Several endpoints offer the same kind of data. The pipeline picks one source for
 | List of filings | Daily index, full index, `sub.tsv` in the Notes ZIP, `submissions` | Full index in the catch-up, daily index in `daily_filings`, `sub.tsv` before the cut-over | One request lists every filing of a day or a quarter |
 | Filed date and form | Daily index, full index, `sub.tsv`, `submissions` | The daily index or the full index, written into the metadata of each filing | The run reads it from the row that selected the filing |
 | Company name | Daily index, `sub.tsv`, XBRL instance (`dei:EntityRegistrantName`), `submissions`, Company Facts | `sub.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the name as filed |
-| SIC code | `sub.tsv` (at filing time), `submissions` (current) | `sub.tsv` before the cut-over, `submissions` after it | The XBRL instance has no SIC. The SIC from `submissions` is the SIC on the day of the fetch. `daily_filings` fetches one day after the filing, and the catch-up of `backfill` fetches later |
+| SIC code | `sub.tsv` (at filing time), `submissions` (current) | `sub.tsv` before the cut-over, a stored `submissions` file after it | The XBRL instance has no SIC. The SIC from `submissions` is the SIC on the day of the fetch. The binaries fetch no `submissions`, so a new filing has a SIC only if an earlier run stored the file |
 | Tickers and exchanges | `txt.tsv` in the Notes ZIP and the XBRL instance (`dei:TradingSymbol`, `dei:SecurityExchangeName`), `submissions` | `txt.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the ticker and exchange as filed |
 | Former names | `sub.tsv` (one former name), `submissions` (all) | The names as filed, in the order of the filings | A change of name shows as a new name in a later filing |
 | Fiscal year end | `sub.tsv` (`fye`), XBRL instance (`dei:CurrentFiscalYearEndDate`), `submissions` | `sub.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the fiscal year end as filed. `sub.tsv` rounds it to the nearest month end, and the XBRL instance gives the real day. So the value of a 52/53-week year can change at the cut-over, and its day moves each year in the instance. Apple has `0930` in `sub.tsv` for fiscal 2025. The instance of the same 10-K has `--09-27`, and a 10-Q of fiscal 2026 has `--09-26`. A year that ends in the first days of a month rounds to the month before. Costco has `0831` in `sub.tsv` and `--09-01` in the instance of its 10-K of fiscal 2024. `submissions` has only the current value |

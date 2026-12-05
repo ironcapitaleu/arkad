@@ -1,0 +1,6 @@
+{
+  "description": "The entries of the six fixture companies in the SEC file `company_tickers.json` of 2026-12-05, with their positions in the file, give the names and the tickers of `gold/fixtures/companies.json`.",
+  "sql": "tickers.sql",
+  "mode": "select",
+  "args": {}
+}

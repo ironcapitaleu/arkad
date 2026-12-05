@@ -182,8 +182,8 @@ deprecated example, next to `stream_extract`. See [Deprecated Binaries](#depreca
 | | `backfill` | `notes_backfill` (example) | `stream_extract` | `daily_filings` |
 | - | ---------- | -------------------------- | ---------------- | --------------- |
 | Unit | Notes period and, at the same time, as `daily_filings` from the cut-over date | Notes period | CIK of a fixed list | date, then filing, then CIK |
-| Loop | as `notes_backfill` and as `daily_filings`, at the same time | `buffer_unordered`, sorted by index after | `buffer_unordered`, sorted by index after (facade, STA-358) | dates in order, `buffered` per date |
-| Cap | `ARKAD_FILES_IN_FLIGHT`, default 2, for the Notes step, and `DEFAULT_MACHINES_IN_FLIGHT` = 8 for the catch-up | `ARKAD_FILES_IN_FLIGHT`, default 2 | all CIKs (`in_flight(CIKS.len())`), facade default 4 | `DEFAULT_MACHINES_IN_FLIGHT` = 8 (facade) |
+| Loop | as `notes_backfill` and as `daily_filings`, at the same time | `buffer_unordered`, sorted by index after | `buffer_unordered`, sorted by index after (facade, STA-358) | dates in order, `buffer_unordered` per date, sorted by index after |
+| Cap | `ARKAD_FILES_IN_FLIGHT`, default 2, for the Notes step, and `DEFAULT_MACHINES_IN_FLIGHT` = 16 for the catch-up | `ARKAD_FILES_IN_FLIGHT`, default 2 | all CIKs (`in_flight(CIKS.len())`), facade default 4 | `DEFAULT_MACHINES_IN_FLIGHT` = 16 (facade) |
 | Task per unit | as `notes_backfill` for the Notes step, none for the catch-up | `tokio::spawn` (STA-344, open in STA-360) | no | no |
 | Rules | the rules of both, and the cut-over date from one `HEAD` request before any download | skip of an intact stored file, transient retry, unpublished at the end | none | transient retry, pending, unextractable |
 | Summary | `AllRunSummary`, `FailedAllBackfill` (facade) | `NotesRunSummary`, `FailedBackfill` (facade, STA-414) | `CompanyFactsRunSummary`, `FailedCompanyFactsBackfill` (facade, STA-358) | `DailyRunSummary`, `FailedDailyRun` (facade, STA-415) |
@@ -243,7 +243,10 @@ Extraction::incremental()
 - The units of `daily_filings()` are the dates. Per date, the facade runs
   `DetectFilingsSuperState` once, one `ExtractFilingSuperState` per selected filing, and one
   `ExtractSubmissionsSuperState` per distinct CIK. The chain is code in the facade, not a fork of
-  one machine.
+  one machine. With `submissions(SubmissionsMode::Skip)`, the facade runs no
+  `ExtractSubmissionsSuperState`, and `all()` passes the mode to its catch-up. The `backfill` and
+  `daily_filings` binaries set `Skip`
+  ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)).
 - `incremental()` also offers `daily_index()`, `filing()`, and `submissions()` for one unit.
   `backfill()` offers `notes()`, `company_facts()`, and `submissions()`.
 - `companyfacts` goes through the facade: `backfill().company_facts()` takes `cik(c)` for one
@@ -337,8 +340,12 @@ can later replace the dates with the full index minus the stored filings (see
 [`repository_listing.md`](../../../storage/design/data_model/repository_listing.md), "Bookmark or
 Full Index"). This changes only the input of the source, not the shape of the facade.
 
-`run_from_full_index` runs one `DetectQuarterFilingsSuperState` per quarter, with retry, and then
-the filings of each date as `run` does. Its rules for a quarter:
+`run_from_full_index` runs one `DetectQuarterFilingsSuperState` per quarter, with retry. Then,
+for each date, it detects and stores the daily index of the date, and runs the filings of the date
+as `run` does. Silver lists a day from its stored daily index
+([ADR 0003](../../../docs/adr/0003-full-index-source.md), Amendment 2). A date whose daily index
+fails still runs its filings, then fails or is pending under the pending rule of the daily index.
+The rules of `run_from_full_index` for a quarter:
 
 - If the SEC answers 403 or 404 for the full index, each date of the quarter is pending, if the
   first date of the quarter in the run is recent and is not the first date of the run. This is
@@ -896,11 +903,18 @@ column `dimhash`, and the metadata member names it `dimh`. Measured on 2026-11-2
 `2026_10`. The header check of layer 3 holds this one alias
 ([ADR 0057](../../../docs/adr/0057-dim-hash-header-alias.md)).
 
-**Quoting.** A field can be in double quotes and hold a tab. Two rows of `dim.tsv` in 2024q1 do
-this. A split on every tab reads them with 4 fields instead of 3. A reader that follows the CSVW
-default dialect (tab delimiter, `"` as quote) reads all rows of all eight tables in 2024q1 with the
-expected field count. No field holds a newline. No line ends with CRLF. All tables decode as
-UTF-8.
+**Quoting.** The files use two forms. Measured on 2026-12-04 in 2015q1, 2020q1, and 2024q1.
+
+- In 2024q1, each field that holds a `"` or a tab is in double quotes, and each `"` inside is
+  doubled. Two rows of `dim.tsv` quote a field that holds a tab, so a split on every tab reads them
+  with 4 fields instead of 3. 23,218 fields of `txt.tsv` and 3,079 of `tag.tsv` are quoted.
+- In 2015q1 and 2020q1, a `"` is text as the filer wrote it. A field can start with a `"` that no
+  `"` closes, for example `tlabel` on line 464,198 of `tag.tsv` in 2015q1, or hold single quotes
+  such as `"Net sales" and "Sundry income (expense) - net."` in `num.tsv` of 2020q1. A split on
+  every tab reads every row of all eight tables with the expected field count. A reader that takes
+  `"` as a quote reads past the end of such a row.
+
+No field holds a newline. No line ends with CRLF. All tables decode as UTF-8.
 
 **Content of `sub.tsv`.** 2024q1 holds 24,364 filings of 6,587 companies, filed from 2024-01-02 to
 2024-03-29. The most common forms are 8-K (16,272), 10-K (3,987), and 10-Q (1,044). The column
@@ -964,9 +978,20 @@ quarantines the row or the filing, and the file goes on.
    deflate, every member name has no path separator, and the unzipped size stays under a limit.
    Proposed limit: 16 GB unzipped per file, and 50 times the zipped size per member. Measured
    maximum ratio in 2024q1: 12.8 (`cal.tsv`).
-3. **Table format**, in each read state: UTF-8, a quote-aware tab-separated reader, a header equal
-   to the columns in the metadata member, the same field count in every row, and the CRC-32 of
-   the member.
+3. **Table format**, in each read state: UTF-8, one row per line with a tab between fields, a
+   header equal to the columns in the metadata member, the same field count in every row, and the
+   CRC-32 of the member. A field is quoted if it starts with `"`, doubles each `"` inside, and ends
+   with a `"` before the next tab or the end of the line. The reader takes its text without the
+   quotes. Any other field is text as written. If the quoted fields give another count than the
+   header, the row fails
+   ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md), Amendments 1 and 2).
+   One exception: a `txt.tsv` row with more fields than the header. Its last column
+   `value` holds free text, and some SEC rows hold a tab in it without quotes. The reader joins the
+   extra fields into `value` with a tab. It tries the quoted fields first, then the split at each
+   tab. If `footlen` then holds no count after both, or `context` starts
+   with a digit, a tab split the free text of `footnote`, and the row fails. The check misses two
+   tabs in `footnote` with an empty or all-digit piece between them. In 2015q3, each of the 8 rows
+   with extra fields has an empty `footnote`.
 4. **Row content**, in the parse states and the Notes reader: types and references between tables.
    [`transform_per_filing.md`](transform_per_filing.md), "Validation Layers", places this layer.
 
@@ -1610,9 +1635,11 @@ All super-states of one run share one `execution_id`. For each date, in this ord
    One `ExtractFilingSuperState` runs for each other `FilingRef`, with the daily index as its
    input.
    `run_to_documents` returns the `FilingDocumentsRef`. At most `in_flight(n)` machines run at
-   once, by default `DEFAULT_MACHINES_IN_FLIGHT` (8). The global rate limiter of `SecClient`
-   caps the requests, so a value above 8 does not make the run faster. See the measurement
-   below.
+   once, by default `DEFAULT_MACHINES_IN_FLIGHT` (16). A slot frees as soon as its machine ends,
+   so a slow machine does not stop the machines after it. The outcomes return in the order of
+   the filings. The global rate limiter of `SecClient` caps the requests at the SEC for any value
+   of `in_flight`. [ADR 0111](../../../docs/adr/0111-catch-up-machines-finish-in-any-order.md) holds the
+   choice of the cap and of the order.
 3. One `ExtractSubmissionsSuperState` for each distinct CIK of the selected filings, with the
    ingestion mode `incremental`, and the same cap. It runs for the CIK of a failed
    filing too, because the company data does not depend on the filing.
@@ -1621,7 +1648,7 @@ The dates run one after another, so each entry of the summary belongs to one dat
 
 Measured on 2026-11-13 in the cloud container, with the `daily_filings` binary alone: the run of
 2026-11-02 (388 requests) in a fresh store, twice for each value, in the order 4, 8, 12, 16, 16,
-12, 8, 4. The catch-up of `backfill().all()` was not measured with 8. With 4 machines, it ran
+12, 8, 4. With 4 machines, the catch-up of `backfill().all()` ran
 below the rate limit in 2 of 3 runs while Notes files downloaded (see
 [The Steps at the Same Time](#the-steps-at-the-same-time)).
 
@@ -1634,8 +1661,12 @@ below the rate limit in 2 of 3 runs while Notes files downloaded (see
 
 Each machine sends its requests one after another and mostly waits for the SEC. With 4 machines,
 the run time follows the answer time of the SEC. With 8, both runs reached about 9 requests per
-second, the cap of the rate limiter (1 request each 110 ms). Above 8, the requests only wait
-longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
+second, the cap of the rate limiter (1 request each 110 ms). On this local store, above 8
+machines the requests only wait longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
+
+This measurement wrote to a local filesystem, so a machine spent almost all its time on requests.
+On Cloud Run with the store on a mounted bucket, a machine also holds its slot during its writes,
+about 44 % of its time. There, 8 machines reached 5.4 requests per second (STA-689).
 
 #### Failures
 

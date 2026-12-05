@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Company file",
+  "description": "One company: its financial statements, metrics, shares outstanding, segments, and filings. Served at companies/{cik}.json. gold/DESIGN.md explains the fields.",
+  "type": "object",
+  "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 2 },
+    "as_of": { "$ref": "#/$defs/date" },
+    "company": {
+      "type": "object",
+      "required": ["cik", "name", "tickers", "currency", "fiscal_year_end_month", "sic"],
+      "additionalProperties": false,
+      "properties": {
+        "cik": { "$ref": "#/$defs/cik" },
+        "name": { "type": "string", "minLength": 1 },
+        "tickers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "fiscal_year_end_month": { "type": ["integer", "null"], "minimum": 1, "maximum": 12 },
+        "sic": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" }
+      }
+    },
+    "financials": {
+      "type": "object",
+      "required": ["annual", "quarterly"],
+      "additionalProperties": false,
+      "properties": {
+        "annual": { "$ref": "#/$defs/periods" },
+        "quarterly": { "$ref": "#/$defs/periods" }
+      }
+    },
+    "shares": {
+      "type": "object",
+      "required": ["period_ends", "shares_outstanding", "split_factor"],
+      "additionalProperties": false,
+      "properties": {
+        "period_ends": { "$ref": "#/$defs/dates" },
+        "shares_outstanding": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "split_factor": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 } }
+      }
+    },
+    "segments": {
+      "type": "object",
+      "required": ["fiscal_year_ends", "segments"],
+      "additionalProperties": false,
+      "properties": {
+        "fiscal_year_ends": { "$ref": "#/$defs/dates" },
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["axis", "member", "name", "revenue", "operating_income"],
+            "additionalProperties": false,
+            "properties": {
+              "axis": { "enum": ["business", "geographic"] },
+              "member": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+              "revenue": { "$ref": "#/$defs/values" },
+              "operating_income": { "$ref": "#/$defs/values" }
+            }
+          }
+        }
+      }
+    },
+    "filings": {
+      "type": "object",
+      "required": ["accession_number", "form", "filed", "period_of_report", "fiscal_year", "fiscal_period"],
+      "additionalProperties": false,
+      "properties": {
+        "accession_number": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
+        },
+        "form": { "type": "array", "items": { "enum": ["10-K", "10-Q", "10-KT", "10-QT", "10-K/A", "10-Q/A", "10-KT/A", "10-QT/A"] } },
+        "filed": { "$ref": "#/$defs/dates" },
+        "period_of_report": { "type": "array", "items": { "$ref": "#/$defs/nullable_date" } },
+        "fiscal_year": { "type": "array", "items": { "type": ["integer", "null"] } },
+        "fiscal_period": { "type": "array", "items": { "enum": ["FY", "Q1", "Q2", "Q3", "Q4", null] } }
+      }
+    }
+  },
+  "$defs": {
+    "date": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "nullable_date": {
+      "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }]
+    },
+    "dates": { "type": "array", "items": { "$ref": "#/$defs/date" } },
+    "cik": { "type": "string", "pattern": "^[0-9]{10}$" },
+    "values": { "type": "array", "items": { "type": ["number", "null"] } },
+    "concept": { "type": "string", "pattern": "^[A-Z][A-Za-z]*$" },
+    "periods": {
+      "type": "object",
+      "required": ["period_ends", "lines", "derived", "metrics"],
+      "additionalProperties": false,
+      "properties": {
+        "period_ends": { "$ref": "#/$defs/dates" },
+        "lines": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/concept" },
+          "additionalProperties": { "$ref": "#/$defs/values" }
+        },
+        "derived": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/concept" },
+          "additionalProperties": { "type": "array", "items": { "type": "boolean" } }
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "gross_margin",
+            "operating_margin",
+            "net_margin",
+            "research_development_share",
+            "free_cash_flow",
+            "free_cash_flow_margin",
+            "shareholder_returns",
+            "cash_and_investments",
+            "revenue_growth"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gross_margin": { "$ref": "#/$defs/values" },
+            "operating_margin": { "$ref": "#/$defs/values" },
+            "net_margin": { "$ref": "#/$defs/values" },
+            "research_development_share": { "$ref": "#/$defs/values" },
+            "free_cash_flow": { "$ref": "#/$defs/values" },
+            "free_cash_flow_margin": { "$ref": "#/$defs/values" },
+            "shareholder_returns": { "$ref": "#/$defs/values" },
+            "cash_and_investments": { "$ref": "#/$defs/values" },
+            "revenue_growth": { "$ref": "#/$defs/values" }
+          }
+        }
+      }
+    }
+  }
+}

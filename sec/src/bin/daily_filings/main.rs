@@ -30,21 +30,33 @@ mod storage_root;
 #[path = "../shared/store_location.rs"]
 mod store_location;
 
+mod company_tickers;
+
 use std::env;
 use std::error::Error;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use jiff::Timestamp;
-use sec::implementations::extraction::{DailyFilingsRepositories, Extraction, RunEvent};
+use sec::implementations::extraction::{
+    DailyFilingsRepositories, Extraction, RunEvent, SubmissionsMode,
+};
 
 use batch_log::{
     BatchEvent, daily_summary, log_error, log_item, log_summary, startup_raw_store,
     startup_sec_client,
 };
+use company_tickers::copy_company_tickers_and_log;
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
+
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a run with many threads grow, and slows the run. On another architecture,
+/// the binary keeps the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -87,12 +99,17 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     let execution_id = incremental.id();
     let start = Instant::now();
 
+    copy_company_tickers_and_log(&sec_client, &raw_store, execution_id, now).await;
+
     let summary = incremental
         .daily_filings()
         .dates(dates.iter().copied())
         .as_of(previous_day_in_new_york(now))
         .sec_client(sec_client)
         .repositories(repositories)
+        // Silver reads only the industry code from a `submissions` file, and a null industry code
+        // is valid. Each company would cost one request at the rate limit of the SEC.
+        .submissions(SubmissionsMode::Skip)
         .run(move |unit, event| match event {
             RunEvent::Item(item) => log_item(execution_id, unit, item),
             RunEvent::Error(error, kind) => log_error(execution_id, unit, error, kind),

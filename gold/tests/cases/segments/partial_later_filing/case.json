@@ -1,0 +1,6 @@
+{
+  "description": "Checks that a later filing that reports only the operating income of an axis for a fiscal year does not replace an older filing with revenue facts for that year. The older filing gives all segment values of the year.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

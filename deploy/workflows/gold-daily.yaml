@@ -1,0 +1,306 @@
+# Builds the tables of the dataset `gold` from silver, after `silver-daily` in `daily-run`.
+# `gold/design/daily_build.md`, "Daily Order", describes the steps.
+#
+# Argument, optional, as a map:
+#   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
+#         Unset or `false` means mode `daily`: `refresh_mirror` reads the changed units only. Any
+#         other value fails the run before step 0.
+#   parent_execution: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+#                     sets it. Step 0 skips that execution.
+#
+# Steps, in this order:
+#   0. List the executions of `gold-daily` and `daily-run` with the state `ACTIVE`. If it finds an
+#      execution other than its own and its argument `parent_execution`, the run fails and changes
+#      nothing.
+#   1. Load `gs://<project>-raw/sec/company_tickers/latest.json` into `gold.mirror_company_tickers`
+#      with a load job (WRITE_TRUNCATE).
+#   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`, and
+#      `gold.refresh_mirror(mode, build_id)`.
+#   3. CALL `gold.build_<table>()` for each table of `output_tables`, in the order of the list.
+#
+# Each CALL is one BigQuery job with `maximumBytesBilled`: 20 GB for each staging step, 120 GB for
+# `refresh_mirror` in mode `full`, and 5 GB for each `build_<table>`. A GB is 10^9 bytes. A failed
+# job fails the workflow, and no later step runs. No step catches an error.
+#
+# Result: a map with `build_id` (the execution ID of this run), `mode`, and `steps`: one entry per
+# BigQuery job, in the order of the run, with `step`, `job_id`, and `bytes_billed`.
+main:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - build_id: ${sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID")}
+          - gold: ${project + ".gold"}
+          - tickers_uri: ${"gs://" + project + "-raw/sec/company_tickers/latest.json"}
+          - staging_max_bytes_billed: "20000000000"
+          - full_max_bytes_billed: "120000000000"
+          - table_max_bytes_billed: "5000000000"
+          - output_tables:
+              - tickers
+              - companies
+              - filings
+              - statement_periods
+              - statement_lines
+              - split_events
+              - shares
+              - per_share_lines
+              - metrics
+              - screener
+              - segments
+              - files
+          - results: []
+    - default_input:
+        switch:
+          - condition: ${input == null}
+            steps:
+              - empty_input:
+                  assign:
+                    - input: {}
+    - read_full:
+        assign:
+          - full: ${default(map.get(input, "full"), false)}
+          - parent_execution: ${map.get(input, "parent_execution")}
+    - check_full:
+        switch:
+          - condition: ${get_type(full) != "boolean"}
+            steps:
+              - raise_invalid_full:
+                  raise:
+                    event: invalid_full_argument
+                    message: ${"The argument full is " + json.encode_to_string(full) + ", not true or false"}
+    - choose_mode:
+        switch:
+          - condition: ${full}
+            steps:
+              - full_mode:
+                  assign:
+                    - mode: full
+                    - refresh_max_bytes_billed: ${full_max_bytes_billed}
+          - condition: true
+            steps:
+              - daily_mode:
+                  assign:
+                    - mode: daily
+                    - refresh_max_bytes_billed: ${staging_max_bytes_billed}
+    - check_concurrent_runs:
+        call: check_concurrent_runs
+        args:
+          project: ${project}
+          location: ${location}
+          skipped:
+            - ${build_id}
+            - ${parent_execution}
+    - load_company_tickers:
+        call: googleapis.bigquery.v2.jobs.insert
+        args:
+          projectId: ${project}
+          connector_params:
+            timeout: 21600
+          body:
+            jobReference:
+              location: ${location}
+            configuration:
+              labels:
+                gold_build_id: ${build_id}
+                gold_step: load_company_tickers
+              load:
+                sourceUris:
+                  - ${tickers_uri}
+                destinationTable:
+                  projectId: ${project}
+                  datasetId: gold
+                  tableId: mirror_company_tickers
+                # The whole file is one row of the column `body`: a tab ends a field, and no
+                # character quotes one. `tickers.sql` fails if the table holds another number of rows.
+                sourceFormat: CSV
+                fieldDelimiter: "\t"
+                quote: ""
+                encoding: UTF-8
+                schema:
+                  fields:
+                    - name: body
+                      type: STRING
+                      mode: NULLABLE
+                createDisposition: CREATE_NEVER
+                writeDisposition: WRITE_TRUNCATE
+        result: job
+    - keep_load_result:
+        call: job_result
+        args:
+          step: load_company_tickers
+          job: ${job}
+        result: step_result
+    - keep_load:
+        assign:
+          - results: ${list.concat(results, [step_result])}
+    - build_mirror_standardized_facts:
+        call: call_procedure
+        args:
+          project: ${project}
+          location: ${location}
+          build_id: ${build_id}
+          step: build_mirror_standardized_facts
+          statement: ${"CALL `" + gold + ".build_mirror_standardized_facts`()"}
+          max_bytes_billed: ${staging_max_bytes_billed}
+        result: step_result
+    - keep_mirror_standardized_facts:
+        assign:
+          - results: ${list.concat(results, [step_result])}
+    - build_mirror_filings:
+        call: call_procedure
+        args:
+          project: ${project}
+          location: ${location}
+          build_id: ${build_id}
+          step: build_mirror_filings
+          statement: ${"CALL `" + gold + ".build_mirror_filings`()"}
+          max_bytes_billed: ${staging_max_bytes_billed}
+        result: step_result
+    - keep_mirror_filings:
+        assign:
+          - results: ${list.concat(results, [step_result])}
+    # `gold/design/daily_build.md`, "Daily Order", says why `mode` and `build_id` are SQL literals.
+    - refresh_mirror:
+        call: call_procedure
+        args:
+          project: ${project}
+          location: ${location}
+          build_id: ${build_id}
+          step: refresh_mirror
+          statement: ${"CALL `" + gold + ".refresh_mirror`('" + mode + "', '" + build_id + "')"}
+          max_bytes_billed: ${refresh_max_bytes_billed}
+        result: step_result
+    - keep_refresh_mirror:
+        assign:
+          - results: ${list.concat(results, [step_result])}
+    - build_output_tables:
+        for:
+          value: table
+          in: ${output_tables}
+          steps:
+            - build_table:
+                call: call_procedure
+                args:
+                  project: ${project}
+                  location: ${location}
+                  build_id: ${build_id}
+                  step: ${"build_" + table}
+                  statement: ${"CALL `" + gold + ".build_" + table + "`()"}
+                  max_bytes_billed: ${table_max_bytes_billed}
+                result: step_result
+            - keep_table:
+                assign:
+                  - results: ${list.concat(results, [step_result])}
+    - done:
+        return:
+          build_id: ${build_id}
+          mode: ${mode}
+          steps: ${results}
+
+# Fails if an execution of `gold-daily` or `daily-run` with the state `ACTIVE` has an ID outside
+# `skipped`. A list holds at most 100 executions, and a next page means more active executions,
+# so that also fails.
+check_concurrent_runs:
+  params: [project, location, skipped]
+  steps:
+    - init:
+        assign:
+          - others: []
+    - list_workflows:
+        for:
+          value: workflow
+          in: ["gold-daily", "daily-run"]
+          steps:
+            - list_active:
+                call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.list
+                args:
+                  parent: ${"projects/" + project + "/locations/" + location + "/workflows/" + workflow}
+                  filter: state="ACTIVE"
+                  pageSize: 100
+                result: page
+            - check_next_page:
+                switch:
+                  - condition: ${map.get(page, "nextPageToken") != null}
+                    steps:
+                      - raise_too_many:
+                          raise:
+                            event: concurrent_gold_run
+                            message: ${"More than 100 executions of " + workflow + " are active"}
+            - keep_others:
+                for:
+                  value: execution
+                  in: ${default(map.get(page, "executions"), [])}
+                  steps:
+                    - read_id:
+                        assign:
+                          - name_parts: ${text.split(execution.name, "/")}
+                          - execution_id: ${name_parts[len(name_parts) - 1]}
+                    - keep_other:
+                        switch:
+                          - condition: ${not(execution_id in skipped)}
+                            steps:
+                              - add_other:
+                                  assign:
+                                    - others: ${list.concat(others, [execution.name])}
+    - check_others:
+        switch:
+          - condition: ${len(others) > 0}
+            steps:
+              - raise_concurrent_run:
+                  raise:
+                    event: concurrent_gold_run
+                    message: ${"Another run of gold-daily or daily-run is active. " + json.encode_to_string(others)}
+    - done:
+        return: ${others}
+
+# Runs `statement` as one query job with `maximumBytesBilled` and returns its `job_result`.
+call_procedure:
+  params: [project, location, build_id, step, statement, max_bytes_billed]
+  steps:
+    - insert:
+        call: googleapis.bigquery.v2.jobs.insert
+        args:
+          projectId: ${project}
+          connector_params:
+            timeout: 21600
+          body:
+            jobReference:
+              location: ${location}
+            configuration:
+              labels:
+                gold_build_id: ${build_id}
+                gold_step: ${step}
+              query:
+                query: ${statement}
+                useLegacySql: false
+                maximumBytesBilled: ${max_bytes_billed}
+        result: job
+    - result:
+        call: job_result
+        args:
+          step: ${step}
+          job: ${job}
+        result: step_result
+    - done:
+        return: ${step_result}
+
+# Fails if the finished job holds an error. Otherwise returns `step`, `job_id`, and
+# `bytes_billed`, the `totalBytesBilled` of the job, or 0 for a job that is no query.
+job_result:
+  params: [step, job]
+  steps:
+    - check_error:
+        switch:
+          - condition: ${map.get(job, ["status", "errorResult"]) != null}
+            steps:
+              - raise_failed_job:
+                  raise:
+                    event: bigquery_job_failed
+                    message: ${"The BigQuery job of the step " + step + " failed. " + json.encode_to_string(job.status.errorResult)}
+    - done:
+        return:
+          step: ${step}
+          job_id: ${job.jobReference.jobId}
+          bytes_billed: ${int(default(map.get(job, ["statistics", "query", "totalBytesBilled"]), "0"))}

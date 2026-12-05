@@ -1,0 +1,30 @@
+[
+  {
+    "filing_id": "sec:0000320193-26-000001",
+    "cik": "0000320193",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2026-09-27",
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 14900000000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-02"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000002",
+    "cik": "0000789019",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2026-09-27",
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 7410000000,
+    "copy_rank": 1,
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

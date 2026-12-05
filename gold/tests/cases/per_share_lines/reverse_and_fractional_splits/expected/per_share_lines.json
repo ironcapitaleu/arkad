@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "EarningsPerShareBasic",
+    "value": -2
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "EarningsPerShareDiluted",
+    "value": 2
+  }
+]

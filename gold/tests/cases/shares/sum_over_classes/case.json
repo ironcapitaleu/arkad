@@ -1,0 +1,6 @@
+{
+  "description": "Without a value without dimensions, the sum over the classes of stock counts, and CapitalClassC drops out beside CommonClassC. A value without dimensions wins over the sum. Without both, the member CommonStock of EquityComponents counts, then CommonStockIncludingAdditionalPaidInCapital. A fact with two dimensions does not count.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

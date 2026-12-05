@@ -142,3 +142,6 @@ nursery = { level = "deny", priority = -1 }
 # Individual lints that are treated differently, e.g., override to 'allow' because lint too strict / doesn't apply 
 module_name_repetitions = { level = "allow", priority = 1 }
 multiple_crate_versions = { level = "allow", priority = 1 }
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+mimalloc = "0.1.52"

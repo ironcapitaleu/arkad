@@ -168,7 +168,7 @@ pub trait PartOrder {
 ```
 
 - One row type per dataset: `AsIsFactRow`, `FilingRow`, `CandidateRow`, `StandardizedFactRow`,
-  `FindingRow`, `TaxonomyElementRow`, and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
+  `FindingRow`, `TaxonomyElementRow`, `SegmentAxisRow`, and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
   adds the provenance and run columns of the contract. `FindingRow` holds the columns instead,
   because a `Finding` holds more fields than `findings` stores. The steps that write findings,
   `BuildFilingRows` and the series step, map a `Finding` to a `FindingRow`. `UnitManifestRow` has no
@@ -188,11 +188,12 @@ pub trait PartOrder {
   starts a new row group where the row group key changes. `candidates` and `standardized_facts`
   have `entity_bucket` as their row group key, and sort by their row key
   ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
-  `filings`, and `taxonomy_elements` sort by the row key, and `findings` sorts by the digest
+  `filings`, `taxonomy_elements`, and `segment_axes` sort by the row key, and `findings` sorts by the digest
   group, then the row key. The sort keys of `as_is_facts`,
   `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
   `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, `findings`, and `taxonomy_elements` have no row group key.
+  `as_is_facts`, `filings`, `findings`, `taxonomy_elements`, and `segment_axes` have no row group
+  key.
 
 ### Schema Tests
 
@@ -281,9 +282,14 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - `read_files::<R>(dataset, schema_version, files, filter)` reads as `read_rows` does, for a unit
   that a plan names by its files. `read_files_with_inputs` also returns the path and the SHA-256 of
   each part, which a series unit lists in its `inputs`.
-- The filter is `RowFilter::All` or `RowFilter::EntityBuckets(set)`. The bucket filter skips each
-  row group whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the
-  other rows of the kept row groups. `ReadSeriesInputs` uses it on the `candidates` parts.
+- The filter is `RowFilter::All`, `RowFilter::EntityBuckets(set)`, `RowFilter::Entities(set)`,
+  or `RowFilter::EntitiesInBuckets { buckets, entities }`. The bucket filter skips each row group
+  whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the other rows of
+  the kept row groups. The entity filter decodes the entity columns first, and the other columns
+  only for the rows of the set. `EntitiesInBuckets` skips the row groups as the bucket filter does,
+  and keeps the rows as the entity filter does. `ReadSeriesInputs` uses it on the `candidates` and
+  `standardized_facts` parts, so a delta task with entities in many buckets holds only the rows of
+  its entities.
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
   `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
   step. It ranks each unit with `UnitPreference`: instance, then quarterly Notes, then monthly
@@ -367,9 +373,9 @@ next by the `TryFrom` transitions:
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
 | `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
-- `ReadSeriesInputs` reads every `candidates` part of the plan, and decodes only the row groups
-  of the buckets of the task, and the current `standardized_facts` rows the same way. It reads
-  the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+- `ReadSeriesInputs` reads every `candidates` part of the plan. In the row groups of the buckets
+  of the task, it decodes only the rows of the entities of the task. It reads the current
+  `standardized_facts` rows the same way. It reads the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
   filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
@@ -395,8 +401,9 @@ next by the `TryFrom` transitions:
 - A bucket holds about 0.9 million candidate rows (estimate: about 450,000 filings of about 130
   candidate rows each, over 64 buckets). On synthetic data of 58.6 million candidate rows, one base
   task with 783,552 candidate rows peaks at 2,304 MiB. The read alone, in its own process, peaks at
-  1,874 MiB. A series task gets 4 GiB
-  ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). The example `series_measure` of `sec`
+  1,874 MiB. On real data, a base task peaks at about 2.7 GiB, and delta tasks run out of
+  memory at 4 GiB. A series task gets 8 GiB and 2 CPU
+  ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). The example `series_measure` of `sec`
   gives these numbers. The worker threads of `StandardizeSeries` borrow the candidates, so a task
   holds them once. The `Conflict` rows and the current rows sit in the input and in the output of
   the state, so a task holds them twice.
@@ -499,8 +506,8 @@ of that run read the list. A rule by time alone misses such a unit.
 
 - Two rows have the same byte form if their bytes of [ADR 0033](../../../docs/adr/0033-byte-form-of-content-digest.md)
   are equal without the run columns, `computed_at`, and `change`.
-- For `findings`, a finding is current while it is open. A new finding gives `new`. A new `reason`,
-  `confirmed_by`, or `confidence` gives `changed`. An open finding that the run does not give again
+- For `findings`, a finding is current while it is open. A new finding gives `new`. A new `reason` of
+  a finding that is not from a check, a new `confirmed_by`, or a new `confidence` gives `changed`. An open finding that the run does not give again
   gives a copy with `change = resolved`.
 - A row of `findings` with `step = filing` is not a current row. So the first series run writes a
   copied `Conflict` as `new`, and no series run resolves a finding of the parser.
@@ -533,7 +540,7 @@ the code:
   20 minutes cover the rest of the plan step, at most 10 minutes, and the start of the worker step.
   The series plan step reads the clock before it reads the entities of the `candidates` units, so
   for a series run the 10 minutes also cover those reads. For 80 Notes files,
-  10 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 16 hours and 20 minutes.
+  8 parallel tasks, a timeout of 1 hour, and 2 attempts, that is 20 hours and 20 minutes.
 - Each worker task calls `LeaseRepository::current(kind)` before its first write. It fails with
   `LostLease` if no lease is stored, the lease names another plan, or less than one task timeout
   plus 1 minute remains before the expiry. Cloud Run stops an attempt at its timeout, so the task ends before
@@ -572,7 +579,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   machine per filing and runs them on its threads. No machine forks or joins.
 - The binary `transform` runs the job that `ARKAD_JOB_KIND` names: `transform-notes` or
   `transform-daily`. A run without the variable fails at startup. The lease terms of
-  `transform-notes` set 10 parallel tasks, and those of `transform-daily` set 4. Both set a task
+  `transform-notes` set 8 parallel tasks of 4 GiB
+  ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)).
+  Those of `transform-daily` set 4 parallel tasks. Both set a task
   timeout of 1 hour and 2 attempts per task. `ARKAD_STORAGE_ROOT` names the raw store, a path
   or `gs://bucket/prefix`, `data` if it is unset or empty. `RawStore` reads it through the
   filesystem or the GCS backend.
@@ -637,8 +646,8 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
   ([ADR 0085](../../../docs/adr/0085-one-workflow-runs-each-leased-job.md)). Its steps are in
   [`deploy/README.md`](../../../deploy/README.md), "A Run of `leased-job`".
 - The binary `series` runs the job kind `series`, with the roots of `transform`. Its lease terms
-  set 8 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task
-  ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)).
+  set 4 parallel tasks, a task timeout of 30 minutes, and 2 attempts per task
+  ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)).
   `ARKAD_SERIES_MODE=base` asks the plan step for a base run. Unset asks for none, and another
   value fails the plan step at startup.
 - If `plan_series` fails while it holds the lease, the plan step deletes the lease with the
@@ -653,17 +662,19 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 
 ### The Release Job
 
-The binary `taxonomy_elements` writes the `taxonomy_elements` unit of the vendored release, with its
-own image. It runs once per release, after a PR vendors a new release. It is not a step of the
-chain of ADR 0034, and it takes no lease, because one person starts it by hand.
+The binary `taxonomy_elements` writes the `taxonomy_elements` unit and the `segment_axes` unit of
+the vendored release, with its own image. It runs once per release, after a PR vendors a new
+release. It is not a step of the chain of ADR 0034, and it takes no lease, because one person
+starts it by hand.
 
 - It runs one task with a new `execution_id` and attempt 0. So a retry writes into a new folder.
-- `sec::datasets::write_taxonomy_elements` builds the rows, writes the unit with `UnitWriter`, and
-  then writes the list file. The unit has one digest group, the release.
-- The unit has two inputs. The first is the release ID with the release checksum. The second is
-  `<release ID>/removed` with the SHA-256 over the byte form of the removed rows, because the
-  release checksum does not cover the table of the removed elements. A rerun with the same inputs
-  and `transform_version` skips the unit by rule 2.
+- `sec::datasets::write_release_units` builds the rows, writes each unit with `UnitWriter`, and
+  then writes one list file for the units it wrote. Each unit has one digest group, the release.
+- Each unit has two inputs. The first is the release ID with the release checksum. The second
+  holds the SHA-256 over the byte form of the rows that the release checksum does not cover:
+  `<release ID>/removed` over the removed rows of `taxonomy_elements`, and
+  `<release ID>/segment_axes` over every row of `segment_axes`. A rerun with the same inputs and
+  `transform_version` skips a unit by rule 2. Each unit skips on its own.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
 - `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. The
@@ -885,9 +896,9 @@ holds the measurement.
 
 | Job | Task timeout | Memory | Parallel tasks |
 | --- | ------------ | ------ | -------------- |
-| `transform`, Notes | 1 hour | 2 GiB. Measured peak 714 MB with the bucket split | 10 |
-| `transform`, days | 1 hour | 1 GiB | 4 |
-| `series`, work | 30 minutes | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)). Measured peak 2,304 MiB on synthetic data, see "Memory of a series task" | 8 ([ADR 0098](../../../docs/adr/0098-eight-parallel-series-tasks.md)) |
+| `transform`, Notes | 1 hour | 4 GiB and 2 CPU ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)). Measured peak 3.1 GiB on Cloud Run, and 2.65 GiB locally on `2021q1` with parts of 64 MB. Tasks of 2 GiB ran out of memory on the full history | 8 |
+| `transform`, days | 1 hour | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)). Tasks of 1 GiB ran out of memory on the peak days of 10-Q filings | 4 |
+| `series`, work | 30 minutes | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). Measured peak about 2.7 GiB for a base task on real data. Delta tasks of 4 GiB ran out of memory | 4 ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) |
 | Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
 
 ## Failure Handling
@@ -988,9 +999,9 @@ The workflows `silver-daily` and `silver-backfill` are not in this list. They li
   `Conflict` rows in one 10-Q. The cost is not measured. The owner decides whether `findings` gets
   `entity_bucket` as `candidates` has it.
 - **Cost of the byte form.** Not measured. The feature of the digest measures it on `2024q1`.
-- **Memory of a series task.** The 4 GiB of a series task rest on synthetic data with the
-  glibc allocator and 4 workers (see [The Super-State](#the-super-state)). The static musl binary
-  is not measured, and the peak grows with the worker count. STA-664 holds a read that holds fewer
+- **Memory of a series task.** The peak of a delta task is not measured. Delta tasks ran out of
+  memory at 4 GiB, and a base task peaks at about 2.7 GiB. A task of 8 GiB runs 2 workers, and the
+  peak grows with the worker count. STA-664 holds a read that holds fewer
   candidates at once.
 - **Time of a series task.** On local disk with a warm cache, 4 cores, and 4 workers, one base
   task takes 14 seconds with the write, and its read 6.2 seconds. The read takes all 168 parts of the plan whole,

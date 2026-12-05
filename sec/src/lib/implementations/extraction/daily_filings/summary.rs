@@ -34,8 +34,21 @@ pub(super) enum DateOutcome {
     /// The daily index, or the full index of the quarter of the date, does not exist yet, and a
     /// later run reads the date again.
     Pending(StreamError),
-    /// Detection failed.
+    /// Detection failed, and the run ran no filing of the date.
     Failed(StreamError),
+    /// The full index selected the filings, and the run tried to extract each one and its
+    /// company, but the daily index of the date failed. The date is pending or failed under the
+    /// pending rule.
+    Unlisted {
+        /// The outcome of each selected filing.
+        filings: Vec<FilingOutcome>,
+        /// The outcome of the `submissions` file of each company.
+        companies: Vec<CompanyOutcome>,
+        /// The error of the daily index.
+        daily_index: StreamError,
+        /// `true` if the date is pending, `false` if it failed.
+        pending: bool,
+    },
 }
 
 /// How the run got the stored documents of a filing.
@@ -176,23 +189,16 @@ impl DailyRunSummary {
             .iter()
             .map(|(_, outcome)| match outcome {
                 DateOutcome::Processed { filings, companies } => {
-                    let failed_filings = filings
-                        .iter()
-                        .filter(|filing| {
-                            filing
-                                .result
-                                .as_ref()
-                                .is_err_and(|error| !is_unextractable(error))
-                        })
-                        .count();
-                    let failed_companies = companies
-                        .iter()
-                        .filter(|company| company.result.is_err())
-                        .count();
-                    failed_filings + failed_companies
+                    failed_extractions(filings, companies)
                 }
                 DateOutcome::Pending(_) => 0,
                 DateOutcome::Failed(_) => 1,
+                DateOutcome::Unlisted {
+                    filings,
+                    companies,
+                    pending,
+                    ..
+                } => failed_extractions(filings, companies) + usize::from(!pending),
             })
             .sum()
     }
@@ -200,7 +206,8 @@ impl DailyRunSummary {
     /// Returns one JSON entry per date.
     ///
     /// Each entry names the date and the outcome of detection: `processed`, `empty` (no filing
-    /// selected), `pending`, or `failed`. A processed date lists the counts of selected, stored,
+    /// selected), `pending`, or `failed`. A pending or failed date whose filings ran also lists
+    /// them, as a processed date does. A processed date lists the counts of selected, stored,
     /// and already stored filings, the counts of `submissions` files, and each unextractable or
     /// failed one with its error. A stored filing is one the run downloaded. An already stored
     /// filing is one the store held before the run, so the run sent no request for it. A skipped
@@ -227,9 +234,41 @@ impl DailyRunSummary {
                     "failed_state": error.state_name,
                     "error": error.to_string(),
                 }),
+                DateOutcome::Unlisted {
+                    filings,
+                    companies,
+                    daily_index,
+                    pending,
+                } => json!({
+                    "date": date.to_string(),
+                    "detection": if *pending { "pending" } else { "failed" },
+                    "failed_state": daily_index.state_name,
+                    "error": daily_index.to_string(),
+                    "filings": filing_entries(filings),
+                    "submissions": company_entries(companies),
+                }),
             })
             .collect()
     }
+}
+
+/// Returns the number of failed filings, without the unextractable ones, and of failed
+/// `submissions` files.
+fn failed_extractions(filings: &[FilingOutcome], companies: &[CompanyOutcome]) -> usize {
+    let failed_filings = filings
+        .iter()
+        .filter(|filing| {
+            filing
+                .result
+                .as_ref()
+                .is_err_and(|error| !is_unextractable(error))
+        })
+        .count();
+    let failed_companies = companies
+        .iter()
+        .filter(|company| company.result.is_err())
+        .count();
+    failed_filings + failed_companies
 }
 
 /// Returns the counts of the filings of one date, and each unextractable or failed filing.
@@ -402,6 +441,86 @@ mod tests {
                 .map(|result| CompanyOutcome { cik: cik(), result })
                 .collect(),
         }
+    }
+
+    /// Returns the outcome of a date whose filings ran, as [`processed`] builds it, after its daily
+    /// index failed with `daily_index`.
+    fn unlisted(
+        filing_results: Vec<Result<Fetch, StreamError>>,
+        company_results: Vec<Result<(), StreamError>>,
+        daily_index: StreamError,
+        pending: bool,
+    ) -> DateOutcome {
+        let DateOutcome::Processed { filings, companies } =
+            processed(filing_results, company_results)
+        else {
+            unreachable!("`processed` always returns `DateOutcome::Processed`")
+        };
+        DateOutcome::Unlisted {
+            filings,
+            companies,
+            daily_index,
+            pending,
+        }
+    }
+
+    #[test]
+    fn should_count_an_unlisted_date_as_one_failure_when_its_daily_index_failed_on_an_old_date() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-09-30"),
+            unlisted(
+                vec![Ok(Fetch::Downloaded)],
+                vec![Ok(())],
+                missing_daily_index("2026-09-30"),
+                false,
+            ),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_the_filings_and_the_daily_index_error_when_an_unlisted_date_is_pending() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-10-30"),
+            unlisted(
+                vec![Ok(Fetch::Downloaded)],
+                vec![Ok(())],
+                configuration_error(),
+                true,
+            ),
+        )]);
+
+        let expected_result = vec![json!({
+            "date": "2026-10-30",
+            "detection": "pending",
+            "failed_state": "Validate CIK Format",
+            "error": "[StreamError][00000000-0000-0000-0000-000000000000] 'state_failed' in 'Validate CIK Format', Caused by: [InvalidConfiguration] Invalid configuration of the state machine",
+            "filings": {
+                "selected": 1,
+                "stored": 1,
+                "already_stored": 0,
+                "skipped_unextractable": 0,
+                "unextractable": [],
+                "failed": [],
+            },
+            "submissions": {
+                "companies": 1,
+                "stored": 1,
+                "failed": [],
+            },
+        })];
+
+        let result = summary.entries();
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

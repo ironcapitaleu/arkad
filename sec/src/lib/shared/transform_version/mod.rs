@@ -8,4 +8,4 @@
 /// Before the first release, a change of the schema of a dataset adds nothing.
 /// The path of a dataset and the column `transform_version` hold its base-10 text. The golden test of
 /// `content_digest` holds the expected digest of its fixture unit for each version.
-pub const TRANSFORM_VERSION: u32 = 1;
+pub const TRANSFORM_VERSION: u32 = 3;

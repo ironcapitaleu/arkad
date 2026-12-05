@@ -6,6 +6,8 @@
 //! ## Modules
 //!
 //! - [`raw_company_facts`]: The [`RawCompanyFacts`] marker for the Company Facts JSON.
+//! - [`raw_company_tickers`]: The [`RawCompanyTickers`] marker for the SEC file
+//!   `company_tickers.json`.
 //! - [`raw_daily_index`]: The [`RawDailyIndex`] marker for the EDGAR daily index of one day.
 //! - [`raw_filing_index`]: The [`RawFilingIndex`] marker for the folder `index.json` of one filing.
 //! - [`raw_full_index`]: The [`RawFullIndex`] marker for the EDGAR full index of one quarter.
@@ -15,6 +17,7 @@
 //! - [`raw_xbrl_labels`]: The [`RawXbrlLabels`] marker for the label file of one filing.
 
 pub mod raw_company_facts;
+pub mod raw_company_tickers;
 pub mod raw_daily_index;
 pub mod raw_filing_index;
 pub mod raw_full_index;
@@ -24,6 +27,7 @@ pub mod raw_xbrl_instance;
 pub mod raw_xbrl_labels;
 
 pub use raw_company_facts::RawCompanyFacts;
+pub use raw_company_tickers::RawCompanyTickers;
 pub use raw_daily_index::RawDailyIndex;
 pub use raw_filing_index::RawFilingIndex;
 pub use raw_full_index::RawFullIndex;
@@ -43,6 +47,7 @@ mod tests {
     fn should_hold_a_different_document_type_for_each_raw_source() {
         let mut document_types = [
             RawCompanyFacts::DOCUMENT_TYPE,
+            RawCompanyTickers::DOCUMENT_TYPE,
             RawDailyIndex::DOCUMENT_TYPE,
             RawFilingIndex::DOCUMENT_TYPE,
             RawFullIndex::DOCUMENT_TYPE,

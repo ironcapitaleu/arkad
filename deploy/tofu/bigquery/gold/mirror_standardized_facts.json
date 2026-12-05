@@ -1,0 +1,75 @@
+{
+  "clustering": [
+    "cik",
+    "concept"
+  ],
+  "description": "One row per current standardized fact without dimensions: per CIK, concept, period, and unit",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "concept",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The standard concept, such as `Revenue`"
+    },
+    {
+      "name": "period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the period, null for an instant"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period, or the date of the instant"
+    },
+    {
+      "name": "quarters",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The length of the period in quarters, null for an instant"
+    },
+    {
+      "name": "unit",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The unit of the value, such as `USD`"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The value of the fact"
+    },
+    {
+      "name": "rule",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The rule of silver that resolved or derived the value"
+    },
+    {
+      "name": "restated",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if a later filing changed the value"
+    },
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The filing of the first input of the fact"
+    },
+    {
+      "name": "computed_at",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time silver computed the fact"
+    }
+  ]
+}

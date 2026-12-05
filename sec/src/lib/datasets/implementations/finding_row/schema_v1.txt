@@ -3,6 +3,8 @@ entity_scheme: utf8
 entity_id: utf8
 concepts: list<item: utf8>
 periods: list<item: struct<period_end: date32, quarters: uint16, period_start: date32 nullable>>
+unit: utf8 nullable
+dimensions: list<item: struct<axis: utf8, member: utf8>>
 subject: utf8 nullable
 reason: utf8 nullable
 filing_id: utf8 nullable

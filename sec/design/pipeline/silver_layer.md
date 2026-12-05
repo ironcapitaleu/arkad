@@ -10,7 +10,7 @@
 > **Marks:** "Measured" means checked on 2026-11-07 or 2026-11-08 against a downloaded SEC file. "Estimate" means
 > not measured. "Decided" names a decision of the owner. Every other statement is a proposal.
 
-Silver is the processed layer between the raw store (bronze) and Postgres (gold). This document
+Silver is the processed layer between the raw store (bronze) and gold. This document
 fixes what silver holds, in which format and layout, how provenance and time reach each row, and how
 the transform fills it.
 
@@ -34,7 +34,7 @@ the transform fills it.
 | ----- | ------- | ----- | ---------- |
 | Bronze | The SEC files, unchanged, each with a JSON metadata file | The raw store, a GCS bucket | Extract |
 | Silver | As-is facts, filings, standardized facts, findings, and reference data, in Parquet | Its own GCS bucket | Transform, a Cloud Run job |
-| Gold | The company brain ([ADR 0007](../../../docs/adr/0007-gold-company-brain.md)). The screener and the `/v1` API read it | Supabase Postgres ([ADR 0001](../../../docs/adr/0001-mvp-database.md)) | Load, from silver |
+| Gold | The company brain ([ADR 0007](../../../docs/adr/0007-gold-company-brain.md)). The screener and the `/v1` API read it | The facts in native BigQuery tables ([ADR 0106](../../../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), [`gold/DESIGN.md`](../../../gold/DESIGN.md)). The graph in Supabase Postgres ([ADR 0001](../../../docs/adr/0001-mvp-database.md)) | The facts: SQL in BigQuery, from silver. The graph: Load, from silver |
 
 ```mermaid
 flowchart LR
@@ -55,6 +55,7 @@ flowchart LR
     SE["Standardize series<br/>per entity bucket"]:::step
     CK["Checks"]:::step
     LD["Load"]:::step
+    GB["Build gold<br/>(SQL in BigQuery)"]:::step
 
     subgraph S["Silver: Parquet"]
         AS[("as_is_facts")]:::silver
@@ -63,11 +64,13 @@ flowchart LR
         ST[("standardized_facts")]:::silver
         FN[("findings")]:::silver
         TE[("taxonomy_elements")]:::silver
+        SA[("segment_axes")]:::silver
         SF2[("unit_manifests")]:::silver
     end
 
-    subgraph G["Gold: Postgres"]
-        PG[("fact tier,<br/>graph tier,<br/>screener")]:::gold
+    subgraph G["Gold"]
+        BQ[("fact tables,<br/>BigQuery")]:::gold
+        PG[("graph tier,<br/>Postgres")]:::gold
     end
 
     NZ --> SP --> PA
@@ -86,6 +89,10 @@ flowchart LR
     ST --> CK
     AS --> CK
     CK --> LD --> PG
+    ST --> GB
+    AS --> GB
+    FI --> GB
+    GB --> BQ
     TE --> LD
 ```
 
@@ -121,6 +128,7 @@ store holds today.
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
+| `segment_axes` | Segment axis of one taxonomy release, or member of that axis with a role | `SegmentAxes::segment_axes()` and `SegmentAxes::member_roles()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
@@ -217,7 +225,7 @@ instead of every fact. The provenance of an attribute sits in one row per filing
 | `tickers` | `list<struct<symbol: utf8, exchange: utf8 nullable>>` | `dei:TradingSymbol` and `dei:SecurityExchangeName`, one entry per share class |
 | `fiscal_year_end_raw` | `utf8`, nullable | `0930` from `sub.tsv`, or `--09-27` from the instance |
 | `fiscal_year_end_month` | `uint8`, nullable | The month of the nearest month end, see below |
-| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The `submissions` file of a new filing. Null for a Notes filing |
+| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The `submissions` file of a new filing. Null for a Notes filing, and for a new filing whose company has no stored `submissions` file |
 | Ingestion provenance | as in `as_is_facts` | The raw document of the filing |
 
 - Every attribute names its raw document. The name, the ticker, and the fiscal year end come from
@@ -315,6 +323,8 @@ row groups of its buckets
 | `entity_scheme`, `entity_id` | `utf8` | |
 | `concepts` | `list<utf8>` | The as-is concept, and the standard concept if a plug-in maps it. For `RollUpMismatch` and `NegativeOther`, the standard concepts of the group: the parent first, then the start of a step, then the other members in the order of the tables of `xbrl/DESIGN.md`, "Roll-Up Tree". For the balance sheet identity: `Assets`, then `LiabilitiesAndEquity`. For `MixedStarts` and `MixedScopes`, the members of the group with a value, each once, in the same order. For `MixedStarts`, the members that stand for a start with no value take the place of the start, in the order of their own table. For `MixedScopes`, only `NetChangeInCash` and `ExchangeRateEffect` carry a scope. For `RollForwardMismatch`, the balance, then the change, for example `CashAndRestrictedCash` and `NetChangeInCash`. For `SumMismatch`, the total of the sum, then its parts, for example `LongTermDebtIncludingCurrentMaturities` and the six buckets of the ladder in the order of `xbrl/DESIGN.md`, "Debt Maturities". For `MissingRequired`, the required standard concept. Empty for `UndeclaredFamily`, `UnmappedRow`, and `MissingReport` |
 | `periods` | `list<struct<period_end: date32, quarters: uint16, period_start: date32 nullable>>` | Sorted by `period_end`, then `quarters`, then `period_start`, with null first. `period_start` holds the exact start of a value of a short duration (45 days or less). It is null for every other period, for `Conflict` and `SuspiciousPeriod`, whose value key holds no start, for `Gap`, for `MissingRequired`, for `MissingReport`, and for `MixedStarts`, whose slot has two starts. Decided in [ADR 0064](../../../docs/adr/0064-durations-under-46-days.md), decision 6 and Amendments 1 and 2. For `RollForwardMismatch`, the period of the change. The opening balance sits at the day before the exact start of the change in `standardized_facts`. For `MissingRequired`, the period of report of the filing with `quarters` 0, because no length is expected (see `xbrl/DESIGN.md`, "Missing Required"). For `MissingReport`, the expected end with `quarters` 0, because the length does not tell an annual report from a quarterly report ([ADR 0067](../../../docs/adr/0067-missing-report-finding.md), decision 6). Empty for `UndeclaredFamily` and `UnmappedRow` |
+| `unit` | `utf8`, nullable | The unit of the values of the finding, for `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and `SumMismatch`. Null for the other kinds and for a `Conflict` or a `SuspiciousPeriod` whose fact has no unit ([ADR 0101](../../../docs/adr/0101-unit-and-dimensions-in-the-key-of-a-finding.md)) |
+| `dimensions` | `list<struct<axis: utf8, member: utf8>>` | The axis and member pairs of the values of the finding, for the same kinds as `unit`. Empty for a consolidated value and for the other kinds |
 | `subject` | `utf8`, nullable | For `UndeclaredFamily`, the family, for example `xyz/2027`. For `UnmappedRow`, the row as the parser prints it: the table and the primary key of a Notes row, for example `num.tsv Revenues us-gaap/2026 2026-09-30 1 USD 0x00000000 0`, or the element and the context ID of an instance fact, for example `us-gaap:Revenues c-1`. For `MissingReport`, the fiscal period of the expected end: `FY`, `Q1`, `Q2`, or `Q3`. Null for the other kinds |
 | `reason` | `utf8`, nullable | For example `FiscalYearChange` or `Conflict`. For `SuspiciousPeriod`, the signals in the order of `PeriodSignal` (`StartBeforeEarliestYear`, `EndFarFromReport`, `OneYearShift`), separated by `,`, for example `StartBeforeEarliestYear,EndFarFromReport`. For `RollUpMismatch`, `NegativeOther`, `MixedStarts`, and `MixedScopes`, the name of the group of the roll-up tree, for example `liabilities`, or `balance-sheet` for the balance sheet identity. For `RollForwardMismatch`, the name of the roll forward, `cash`. For `SumMismatch`, the name of the sum, for example `debt-maturities`. For `UnmappedRow`, the name of the `InvalidValueReason` variant of the rule the row breaks, for example `NotANumber`. For `MissingRequired`, `Conflict` or `Untagged`, or null if no rule tells the cause. For `MissingReport`, `FiscalYearChange`, or null if the reason is not known |
 | `filing_id` | `utf8`, nullable | Set for `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `SuspiciousPeriod`, and `MissingRequired`. Null for the other kinds, such as `MissingReport`, whose expected end no filing covers |
@@ -325,13 +335,15 @@ row groups of its buckets
 | `computed_at` | `timestamp[ms, +00:00]`, nullable | The start time of the series run. Null for a filing row |
 | Run columns | `transform_version`, `execution_id`, `loaded_at` | |
 
-The key of a finding is `kind`, the entity, `concepts`, `periods`, `filing_id`, and `subject`, for a
-filing row and for a series row. The key holds no unit and no dimensions. Two findings of one
-kind, concept, and period can differ only in unit, such as a `Gap` of `Revenue` in USD and in CNY.
-They share a key, and `compare_series` fails the task with `DuplicateRowKey`. This is a known limit
-([STA-660](https://linear.app/state-machine/issue/STA-660), accessed 2026-12-01). The series rows of `findings` are append-only like `standardized_facts`. A null `filing_id` matches a
+The key of a finding is `kind`, the entity, `concepts`, `periods`, `unit`, `dimensions`,
+`filing_id`, and `subject`, for a filing row and for a series row. So a `Gap` of `Revenue` in USD
+and one in CNY have two keys, as do a `Gap` of `Assets` for the whole entity and one for a segment.
+For `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, and
+`SumMismatch`, the key also holds `reason`, the name of the check
+([ADR 0101](../../../docs/adr/0101-unit-and-dimensions-in-the-key-of-a-finding.md), Amendment 1).
+A null `unit` matches a null `unit`. The series rows of `findings` are append-only like `standardized_facts`. A null `filing_id` matches a
 null `filing_id` (`IS NOT DISTINCT FROM`), and a null `subject` matches a null `subject`. A finding is open from its
-`new` row until a later `resolved` row of the same key. A `changed` row records a new `reason`, a new
+`new` row until a later `resolved` row of the same key. A `changed` row records a new `reason` of a finding that is not from a check, a new
 `confirmed_by`, or a new `confidence` of an open finding.
 
 A dataset, not a report, for three reasons:
@@ -370,6 +382,26 @@ elements of `RemovedElements::removed_elements()`, the retired elements of optio
 A removed element always has `defined_in`. A read tells a removed element from an element of the
 release by `defined_in`, not by `retired_in`, because 480 removed labels name no date.
 
+### `segment_axes`
+
+One row per release and segment axis, and one row per release and member of a segment axis that
+has a role in the reconciliation of the segments to the consolidated value. One file per release.
+The rows come from the `SegmentAxes` of the plug-in. A read joins `axis` and `member` to the
+pairs of `dimensions`, so gold names no axis and no member
+([ADR 0114](../../../docs/adr/0114-segment-axis-kinds-in-a-reference-dataset.md)).
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `release_id`, `release_checksum` | `utf8`, `utf8` | The release that the job writes, for example `us-gaap/2026` |
+| `axis` | `utf8` | `SegmentAxis::name`, as `dimensions` holds it, for example `BusinessSegments` |
+| `axis_kind` | `utf8` | `SegmentAxisKind::as_str`: `business_segment`, `geography`, `product`, `consolidation_items`, `subsegment`, or `subsegment_consolidation_items` |
+| `member` | `utf8`, nullable | `MemberRole::member`, as `dimensions` holds it, for example `OperatingSegments`. Null for the row of the axis |
+| `member_role` | `utf8`, nullable | `ReconciliationRole::as_str`: `segment`, `elimination`, or `corporate`. Null exactly when `member` is null |
+| Run columns | `transform_version`, `execution_id`, `loaded_at` | |
+
+The row of a member repeats the kind of its axis. For `us-gaap/2026` the dataset holds 12 rows:
+7 axes and 5 members of `ConsolidationItems`.
+
 ### `unit_manifests`
 
 The manifest of each unit: its files, inputs, digests, and run. Readers find the current files through it, and it holds the lineage.
@@ -378,7 +410,7 @@ The manifest of each unit: its files, inputs, digests, and run. Readers find the
 | ------ | ---------- | ------- |
 | `dataset` | `utf8` | For example `as_is_facts` |
 | `schema_version` | `uint16` | Version of the dataset schema |
-| `source` | `utf8`, nullable | `notes` or `instance`. Null for the series datasets and `taxonomy_elements` |
+| `source` | `utf8`, nullable | `notes` or `instance`. Null for the series datasets, `taxonomy_elements`, and `segment_axes` |
 | `unit_kind`, `unit_key` | `utf8`, `utf8` | See [Units, Paths, and Replays](#units-paths-and-replays) |
 | `input_digest` | `utf8` | SHA-256 over the sorted list of input keys and digests |
 | `inputs` | `list<struct<key: utf8, sha256: utf8, requested_url: utf8 nullable, produced_at: timestamp[ms, +00:00] nullable>>` | Each raw document or dataset file read. `requested_url` and `produced_at` come from the raw metadata, so they are null for a dataset file and the vendored release |
@@ -402,6 +434,8 @@ The row key of `content_digest`, by dataset:
   `filing_id` falls in the digest group of its entity.
 - `taxonomy_elements`: the digest group is the release. Rows sort by `concept_family`, then by
   `concept_name`.
+- `segment_axes`: the digest group is the release. Rows sort by `axis`, then by `member`, the row
+  of the axis first.
 
 ## Format and Table Layout
 
@@ -460,7 +494,7 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, and the `submissions` files they used |
 | `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
 | `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
-| `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The removed elements, with `<release ID>/removed` as the key and the SHA-256 over the byte form of their rows |
+| `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release, or its segment axes and member roles | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The rows that the checksum does not cover: `<release ID>/removed` over the removed rows of `taxonomy_elements`, and `<release ID>/segment_axes` over every row of `segment_axes` |
 
 A unit of the daily path holds one day, not one filing. One filing per unit gives about 90 files a
 day per dataset ([Volume](extraction_overview.md#volume)). The text facts of one filing write to a
@@ -532,8 +566,8 @@ can remove such files once no attempt of their execution runs.
 - The old unit stays. A read "as silver held it at T" takes, per unit key, the latest unit written at
   or before T.
 - So a replay replaces exactly the rows of its unit for a default read, and deletes nothing.
-- `transform_version` changes only when the parser output changes. A golden test pins the output of
-  the fixtures to the version. If the output changes and the version does not, the test fails.
+- `transform_version` changes when the byte form or the rows of a fixed input change. The golden
+  test pins the byte form to the version. A change of the rows needs a bump by hand.
 - The raw store keeps one version of `submissions`. So a replay of a `filing_day` after a new fetch
   takes the SIC of the new fetch, and `sic_retrieved_at` shows it.
 
@@ -824,8 +858,9 @@ one hour, and each replay of the backfill runs every Notes file again.
   run puts one `adsh` in the same bucket. A hasher with a random seed per instance, such as the
   default of `HashMap`, drops or doubles filings. Each pass groups its rows by `adsh` and hands one
   filing at a time to the parse state.
-- **Parts.** The silver writer of the task runner writes a Parquet part per about 256 MB of rows,
-  in B and in C (`part-<n>.parquet`). It then drops the rows, so it never holds
+- **Parts.** The silver writer of the task runner writes a Parquet part per about 64 MB of rows,
+  in B and in C (`part-<n>.parquet`)
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1). It then drops the rows, so it never holds
   a whole Notes file.
   Inside a part, rows sort by `filing_id`.
 - `candidates` sorts each part by `entity_bucket`, then by `filing_id`, and starts a new row group
@@ -840,7 +875,7 @@ with rows, both tables are sorted. These are the three newest.
 
 A Cloud Run task has a limit of one hour. One task transforms one Notes file, so the limit binds the
 largest Notes file, not the length of the history. More history adds tasks, and the tasks run in
-parallel. With 80 files and 10 parallel tasks, a full backfill takes 8 rounds of the slowest task.
+parallel. With 80 files and 8 parallel tasks, a full backfill takes 10 rounds of the slowest task.
 
 - Measured on `2024q1`, the largest file, on one thread: split, parse, map, and write take 45.6 s
   with C and 97.3 s with B. C that stops on the last row, then B, takes about 2.4 minutes. The
@@ -927,9 +962,9 @@ Estimates. The prototype measures them.
 
 | Job | Tasks | Memory per task | Parallel tasks | Timeout |
 | --- | ----- | --------------- | -------------- | ------- |
-| Transform of the backfill | One per Notes file, 80 | 2 GiB, set by option B: one bucket of about 256 MB of text, plus `sub.tsv` and `dim.tsv` | 10 | 1 hour, see [Time per Task](#time-per-task) |
-| Transform of one day | 1 | 1 GiB | 1 | 30 minutes |
-| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 4 GiB ([ADR 0081](../../../docs/adr/0081-memory-of-a-series-task.md)) | 16 | 30 minutes |
+| Transform of the backfill | One per Notes file, 80 | 4 GiB ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)) | 8 | 1 hour, see [Time per Task](#time-per-task) |
+| Transform of the days | One per day | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)) | 4 | 1 hour |
+| Standardize series | A first run or a new base: one per entity bucket, 64. A daily run: 1 | 8 GiB ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)) | 4 | 30 minutes |
 | Checks and load | One per dataset unit | 1 GiB | 4 | 30 minutes |
 
 Two limits set the parallel tasks: the read speed of the raw bucket, and the connections that gold

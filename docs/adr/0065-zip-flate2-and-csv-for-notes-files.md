@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28) |
+| Status | Accepted by the project owner on 2026-11-28 ([STA-566 comment `dfd39b27`](https://linear.app/state-machine/issue/STA-566#comment-dfd39b27), accessed 2026-11-28). Amendment 1 accepted by the project owner on 2026-12-04 in the session chat, recorded in the PR ([#840](https://github.com/ironcapitaleu/arkad/pull/840), accessed 2026-12-04). Amendment 2 accepted by the project owner on 2026-12-04 ([STA-686 comment `0e21e8eb`](https://linear.app/state-machine/issue/STA-686#comment-0e21e8eb), accessed 2026-12-04) |
 | Date | 2026-11-28 |
 | Deciders | The project owner |
 | Ticket | [STA-566](https://linear.app/state-machine/issue/STA-566), accessed 2026-11-28 |
@@ -44,6 +44,82 @@ Terms:
    row, and a fixed field count. `csv` checks UTF-8 and the field count of each row.
 4. **No type of `zip` or `csv` crosses the public interface of the reader.** The errors hold the
    text of a crate error, and a row is a type of `sec`.
+
+## Amendment 1: A Quote Is Text Unless It Quotes the Whole Field
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+Execution `transform-notes-work-z829d` of `silver-backfill` ran on the full history of 80 Notes
+files on 2026-12-03. By 00:32 UTC, nine units had failed with `UnexpectedFieldCount` in `tag.tsv`:
+2014q1, 2015q1, 2016q1, 2017q1, 2018q1, 2018q2, 2019q2, 2020q1, and 2020q2. The files use two forms
+of quotes. Measured on 2026-12-04:
+
+| File | Form | Example |
+| ---- | ---- | ------- |
+| 2024q1 | Each field with a `"` or a tab is in quotes, and each `"` inside is doubled | `"Information pertaining to the revolving line of credit loan agreement (the ""A-1 Line of Credit"") …"` in `tag.tsv` |
+| 2015q1, 2020q1 | A `"` is text as the filer wrote it | `" Funds Receivable Held For The Benefit Of Members [Table Text Block]` in `tag.tsv` of 2015q1, line 464,198, with no closing `"` |
+
+With `"` as the quote, `csv` reads this field of 2015q1 to the next `"`, past the tabs and the end
+of the row. In 2015q1 and 2020q1, a split on every tab reads every row of all eight tables with the
+expected field count.
+
+### Decision
+
+1. **`csv` splits each line at each tab.** The reader sets a tab as the delimiter, no quote, no
+   header row, and no fixed field count. `csv` checks UTF-8.
+2. **`sec` reads a quoted field.** A field is quoted if it starts with `"`, doubles each `"` inside,
+   and ends with a `"` before the next tab or the end of the line. The reader takes the text
+   between the quotes, with each `""` as one `"`. Any other field is text as written.
+3. **The reader checks the field count.** If the quoted fields give another count than the header,
+   the reader takes the split at each tab if that count matches. If a row of `txt.tsv` has more
+   fields, the reader joins the extra fields into `value`. It tries the quoted fields first. If
+   `footlen` or `context` then moves, it tries the split at each tab.
+
+### Consequences
+
+- `sec` keeps a parser of quoted fields of about 40 lines, with its own tests.
+- 2024q1 reads to the same rows as with `"` as the quote of `csv`: 0 differences in all eight
+  tables, measured on 2026-12-04.
+- All 80 Notes files of the raw store of development read every row of all eight tables without
+  an error, measured on 2026-12-04.
+- In the same 80 files, no row takes the split at each tab after its quoted fields give another
+  count. The rule keeps this split for old files with a stray `"`. In a file with quoted fields,
+  the split can read a row that is missing a field as a row with stray `"`, with no error.
+- In the same 80 files, 162 rows of `txt.tsv` join extra fields into `value`: 45 rows after the
+  quoted fields are read, and 117 rows after the split at each tab. All 162 rows are in files from
+  2009q2 to 2016q1.
+- A field of an old file that is wrapped in `"` with no `"` inside, such as `"CNA"`, loses its
+  quotes, as with `"` as the quote of `csv`.
+- The rule needs no field to hold a newline. In 2015q1, 2020q1, and 2024q1, no field does.
+
+## Amendment 2: A Row Whose Quoted Fields Give Another Count Fails
+
+Date: 2026-12-04. Ticket: [STA-686](https://linear.app/state-machine/issue/STA-686), accessed
+2026-12-04.
+
+### Reason
+
+Rule 3 of Amendment 1 lets the reader take the split at each tab if the quoted fields give another
+count than the header. In the 80 Notes files of the raw store of development, no row takes this
+split, measured on 2026-12-04. The split can read a row that is missing a field as a row with a
+stray `"`, with no error.
+
+### Decision
+
+1. **A row whose quoted fields give another count than the header fails** with
+   `UnexpectedFieldCount`. The reader no longer takes the split at each tab for such a row.
+2. **`txt.tsv` keeps both sources of its join.** It joins the extra fields of the quoted fields
+   into `value` first, then those of the split at each tab. 117 rows of the 80 files need the
+   split at each tab.
+
+### Consequences
+
+- The 80 Notes files read the same rows as with Amendment 1.
+- A future file with a stray `"` pair that encloses a tab fails the unit instead of reading the
+  row. The error names the table, the line, and both counts.
 
 ## Options Considered
 

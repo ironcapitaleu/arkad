@@ -1,0 +1,56 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "axis",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The axis of the segment: `business` or `geographic`"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the segment in the filing"
+    },
+    {
+      "name": "name",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The display name of the segment, at most 24 characters"
+    },
+    {
+      "name": "name_source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the name: `mapping` for an entry of `segment_labels`, `rule` for the fallback rule"
+    },
+    {
+      "name": "fiscal_year_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the fiscal year"
+    },
+    {
+      "name": "revenue",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The revenue of the segment in the fiscal year"
+    },
+    {
+      "name": "operating_income",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The operating income of the segment in the fiscal year"
+    }
+  ]
+}

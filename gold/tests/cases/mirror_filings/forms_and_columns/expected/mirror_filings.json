@@ -1,0 +1,178 @@
+[
+  {
+    "filing_id": "sec:0000789019-26-000100",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000100",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000101",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000101",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000102",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000102",
+    "form": "10-KT",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000103",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000103",
+    "form": "10-QT",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000104",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000104",
+    "form": "10-K/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000105",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000105",
+    "form": "10-Q/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000106",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000106",
+    "form": "10-KT/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000107",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000107",
+    "form": "10-QT/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000200",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000200",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "fiscal_year_end_month": 9,
+    "tickers": [],
+    "source": "instance"
+  }
+]

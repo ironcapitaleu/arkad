@@ -73,6 +73,44 @@ resource "google_bigquery_table" "silver_current_units" {
   depends_on = [google_bigquery_table.silver_all_units, google_bigquery_table.silver_current_unit_manifests]
 }
 
+# The segment values of `standardized_facts`, one row per pair of dimensions, so a query filters on
+# an axis and a member.
+resource "google_bigquery_table" "silver_segments" {
+  dataset_id  = google_bigquery_dataset.silver.dataset_id
+  table_id    = "segments"
+  description = "One row per current segment value of `standardized_facts` and per pair of its dimensions: the entity, period, axis, member, and standard concept, with all dimensions of the value"
+
+  # A view holds no data, so a rename or a delete loses nothing.
+  deletion_protection = false
+
+  view {
+    query          = templatefile("${path.module}/bigquery/segments.sql.tftpl", { silver = local.silver })
+    use_legacy_sql = false
+  }
+
+  depends_on = [google_bigquery_table.silver_current_units]
+}
+
+# The views `income_statements`, `balance_sheets`, and `cash_flow_statements`: one row per entity,
+# fiscal year, and currency, with one column per line of the statement.
+resource "google_bigquery_table" "silver_statements" {
+  for_each = local.statement_views
+
+  dataset_id  = google_bigquery_dataset.silver.dataset_id
+  table_id    = each.key
+  description = "One row per entity, fiscal year end, and currency: the current consolidated values of `standardized_facts` for the lines of the ${each.value.statement}"
+
+  # A view holds no data, so a rename or a delete loses nothing.
+  deletion_protection = false
+
+  view {
+    query          = templatefile("${path.module}/bigquery/statement.sql.tftpl", { silver = local.silver, statement = each.value.statement, lines = each.value.lines })
+    use_legacy_sql = false
+  }
+
+  depends_on = [google_bigquery_table.silver_current_units]
+}
+
 resource "google_bigquery_dataset_iam_member" "agent_silver_reader" {
   for_each = toset(var.agent_members)
 

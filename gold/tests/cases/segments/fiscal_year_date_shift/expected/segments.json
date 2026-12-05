@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Retail",
+    "name": "Retail",
+    "name_source": "rule",
+    "fiscal_year_end": "2016-01-03",
+    "revenue": 100,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Retail",
+    "name": "Retail",
+    "name_source": "rule",
+    "fiscal_year_end": "2016-12-31",
+    "revenue": 110,
+    "operating_income": null
+  }
+]

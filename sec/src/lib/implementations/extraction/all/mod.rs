@@ -26,7 +26,9 @@ use storage::implementations::repository::filesystem::Write;
 use thiserror::Error;
 
 use super::Backfill;
-use super::daily_filings::{DailyClient, DailyFilingsRepositories, NoRepositories};
+use super::daily_filings::{
+    DailyClient, DailyFilingsRepositories, NoRepositories, SubmissionsMode,
+};
 use super::notes::published_periods::{FailedNotesProbe, is_published};
 use super::retry::DEFAULT_RETRY_DELAYS;
 use super::run_event::{RunEvent, Unit};
@@ -151,6 +153,7 @@ impl BackfillAll {
             repositories: NoRepositories,
             in_flight: super::DEFAULT_FILES_IN_FLIGHT,
             retry_delays: DEFAULT_RETRY_DELAYS.to_vec(),
+            submissions: SubmissionsMode::Fetch,
         }
     }
 }
@@ -159,8 +162,8 @@ impl BackfillAll {
 ///
 /// Set the last date of the catch-up with [`until`](Self::until), the client with
 /// [`sec_client`](Self::sec_client), and the stores with [`repositories`](Self::repositories), in
-/// any order. [`in_flight`](Self::in_flight) and [`retry_delays`](Self::retry_delays) are
-/// optional. Then call [`run`](Self::run).
+/// any order. [`in_flight`](Self::in_flight), [`retry_delays`](Self::retry_delays), and
+/// [`submissions`](Self::submissions) are optional. Then call [`run`](Self::run).
 ///
 /// `run` needs the last date of the catch-up:
 ///
@@ -186,6 +189,7 @@ pub struct AllBatchBuilder<U, C, R> {
     repositories: R,
     in_flight: usize,
     retry_delays: Vec<Duration>,
+    submissions: SubmissionsMode,
 }
 
 impl<C, R> AllBatchBuilder<NoUntil, C, R> {
@@ -201,6 +205,7 @@ impl<C, R> AllBatchBuilder<NoUntil, C, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -217,6 +222,7 @@ impl<U, R> AllBatchBuilder<U, NoSecClient, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -236,6 +242,7 @@ impl<U, C> AllBatchBuilder<U, C, NoRepositories> {
             repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -261,6 +268,17 @@ impl<U, C, R> AllBatchBuilder<U, C, R> {
     pub fn retry_delays(self, retry_delays: impl IntoIterator<Item = Duration>) -> Self {
         Self {
             retry_delays: retry_delays.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// Sets whether the catch-up fetches the `submissions` files, as
+    /// [`DailyFilingsBuilder::submissions`](super::DailyFilingsBuilder::submissions) does. The
+    /// default is [`SubmissionsMode::Fetch`].
+    #[must_use]
+    pub fn submissions(self, submissions: SubmissionsMode) -> Self {
+        Self {
+            submissions,
             ..self
         }
     }
@@ -344,6 +362,7 @@ where
             .sec_client(self.sec_client)
             .repositories(self.repositories.daily_filings)
             .retry_delays(self.retry_delays)
+            .submissions(self.submissions)
             .run_from_full_index(self.repositories.full_index, move |unit, event| {
                 observer(unit, event);
             });

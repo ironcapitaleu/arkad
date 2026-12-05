@@ -1,0 +1,20 @@
+[
+  {
+    "cik": "0000777777",
+    "accession_number": "0000777777-25-000003",
+    "form": "10-K",
+    "filed": "2025-03-10",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY"
+  },
+  {
+    "cik": "0000777777",
+    "accession_number": "0000777777-25-000020",
+    "form": "10-K/A",
+    "filed": "2025-04-15",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY"
+  }
+]

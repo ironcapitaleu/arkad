@@ -1,0 +1,20 @@
+[
+  {
+    "cik": "0000888001",
+    "name": "EURO AG",
+    "tickers": [],
+    "currency": "EUR",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000888002",
+    "name": "TIE CORP",
+    "tickers": [],
+    "currency": "EUR",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  }
+]

@@ -117,7 +117,7 @@ jobs:
             failed=1
           fi
           taxonomy_elements_log="$(docker run --rm --network none arkad-taxonomy-elements 2>&1 || true)"
-          if ! echo "$taxonomy_elements_log" | grep -q '"event":"taxonomy_elements_written"'; then
+          if ! echo "$taxonomy_elements_log" | grep -q '"event":"release_unit_written"'; then
             echo "::error::arkad-taxonomy-elements wrote no unit: $taxonomy_elements_log"
             failed=1
           fi

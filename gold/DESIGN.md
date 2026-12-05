@@ -1,0 +1,424 @@
+# Gold Files
+
+Gold holds the companies and their facts, ready to serve. The screener and the company page of the
+frontend read gold as static JSON files. This document defines those files: their paths, their
+fields, and how each value comes from silver.
+[ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md) records why gold lives in
+BigQuery and reaches the frontend as files. [`design/daily_build.md`](design/daily_build.md)
+describes the tables, the daily build, and the export.
+
+## The Files
+
+| Path | Holds | Read by | Schema |
+| ---- | ----- | ------- | ------ |
+| `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
+| `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
+| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+
+`{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
+same when its ticker changes, so the path stays the same too.
+
+The schemas use JSON Schema, draft 2020-12. [`fixtures/`](fixtures/) holds the three kinds of file
+for six companies.
+
+## Coverage
+
+The files cover every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`,
+`10-QT`) and an amendment of one of these forms count too
+([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)). `companies.json`,
+`screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
+development holds 15,298 such companies.
+
+## Rules for Every File
+
+- **`schema_version`** names the version of the schema. Each change to a schema raises the
+  version. A reader that finds an unknown version shows an error and no data. The current version
+  is 2.
+- **`as_of`** is the date of the silver data that the file comes from. It is the date of the
+  latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and
+  `filings` in the view `silver.unit_manifests`.
+- **Columns, not rows.** A table is an object of arrays. Entry `i` of each array belongs to the
+  same row. All arrays of one table have the same length. JSON Schema cannot check the lengths, so
+  a reader checks them before it uses a table.
+- **Dates** are ISO 8601 calendar dates, such as `2026-09-30`.
+- **Amounts** are in units of the currency of the company, not in thousands. The currency is the
+  `currency` field, such as `USD`. It is the `unit` of the `Revenue` value of the company with the
+  latest period end. If two units share that end, the first unit in alphabetical order counts. A
+  company without a `Revenue` value has the currency `USD`
+  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)). A line holds only
+  values in the currency, and a per-share line only values in the currency per share, such as
+  `USD/shares`.
+- **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
+  per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
+  value over the product of the splits that the company reported after that filing. The filing of
+  a value is the filing of the first input of its standardized fact. A split counts if its filing
+  date is later than the filing date of the value. An adjusted value is rounded to six decimals.
+- **Ratios** are fractions: `0.25` means 25%. Each ratio is rounded to six decimals.
+- **Windows of days.** If more than one value lies in a window of days, such as 355 to 375 days
+  earlier, the value nearest to 365 days counts. On a tie, the later value counts.
+- **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
+- **Periods** run oldest first.
+
+## Current Rows
+
+Silver keeps every row it writes. The view `silver.standardized_facts` returns all rows of the
+current units. So it holds the older rows of a key, and rows with `change` = `removed`. The view
+`silver.filings` holds a filing twice if both a filing day of the instance documents and a Notes
+file hold it. No silver view picks one row per key or one row per filing. The prototype dashboard
+read the views without such a rule and got 150 duplicate keys and duplicate accession numbers.
+Gold applies two rules when it copies silver into its staging tables.
+
+The current row of a standardized fact:
+
+1. Take the rows with no dimension and no `scope`, with `period_end` on or after 2014-01-01.
+2. Group the rows by the key: `cik`, `concept`, `period_start`, `period_end`, and `unit`.
+3. In each group, the row with the latest `computed_at` is current. On a tie, the row with the
+   latest `loaded_at` is current.
+4. If the current row has `change` = `removed`, the key has no value. An older row of the key does
+   not count.
+
+One row per filing:
+
+1. Take the forms `10-K`, `10-Q`, `10-KT`, `10-QT`, and each of them with `/A`.
+2. Group the rows by the accession number: the `filing_id` without its prefix `sec:`.
+3. A row from the instance document (`source` = `instance`) wins over a row from a Notes file. The
+   instance document holds the exact period of report, and a Notes file holds the nearest month
+   end.
+4. Among rows of one source, the row with the latest `loaded_at` wins.
+
+## `companies.json`
+
+| Column | Value |
+| ------ | ----- |
+| `cik` | The CIK, ten digits |
+| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing that holds one |
+| `tickers` | The tickers of the CIK in `company_tickers.json`, in the order of the file. The main ticker comes first. An empty array if the file has no entry |
+
+The SEC file `company_tickers.json` lists each CIK with its tickers and titles
+([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). The
+latest filing is the filing with the latest filing date. On a tie, the latest acceptance time wins,
+then the highest accession number.
+
+## `screener.json`
+
+One entry per company. The screener filters and sorts these columns in the browser.
+
+The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
+of the four quarterly values. It is `null` if one of the four values is missing, or if the first
+and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+
+A company without quarters still has an entry. Its TTM and balance columns are `null`.
+
+| Column | Value |
+| ------ | ----- |
+| `cik`, `name`, `currency` | As in the company file |
+| `ticker` | The first ticker, or `null` |
+| `latest_quarter_end` | The end of the latest quarter of the company file |
+| `revenue_ttm` | TTM `Revenue` |
+| `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
+| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says |
+| `operating_margin_ttm` | TTM `OperatingIncome` over `revenue_ttm` |
+| `net_income_ttm` | TTM `NetIncome` |
+| `net_margin_ttm` | `net_income_ttm` over `revenue_ttm` |
+| `research_development_share_ttm` | TTM `ResearchDevelopment` over `revenue_ttm` |
+| `free_cash_flow_ttm` | TTM `OperatingCashFlow` minus TTM `CapitalExpenditures` |
+| `free_cash_flow_margin_ttm` | `free_cash_flow_ttm` over `revenue_ttm` |
+| `cash_and_investments` | The metric `cash_and_investments` at the latest quarter end |
+| `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
+| `net_debt` | `long_term_debt` minus `cash_and_investments` |
+| `equity` | `Equity` at the latest quarter end |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file |
+| `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
+
+The screener holds fundamentals only. Silver has no prices, so the file has no market value and no
+ratio that needs a price, such as the price-to-earnings ratio.
+
+## `companies/{cik}.json`
+
+### `company`
+
+| Field | Value |
+| ----- | ----- |
+| `cik`, `name`, `tickers` | As in `companies.json` |
+| `currency` | The currency of the amounts, as "Rules for Every File" says |
+| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
+| `sic` | The SIC code of the latest filing that holds one, four digits |
+
+### `financials`
+
+`financials` has two blocks with the same fields: `annual` and `quarterly`.
+
+- **`period_ends`**: the ends of the periods of the block.
+  - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
+    within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
+  - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
+- **`lines`**: one array per standard concept, keyed by its name, such as `Revenue`.
+  [`xbrl/DESIGN.md`, "Standard Concept Set"](../xbrl/DESIGN.md#standard-concept-set) lists the
+  standard concepts and the statement of each. A line holds the current standardized facts of the
+  company, as "Current Rows" says. The periods start in 2014.
+  - A flow, such as `Revenue`, covers the period: one fiscal year in `annual`, one quarter in
+    `quarterly`.
+  - A balance, such as `Assets`, holds the value at the period end.
+  - A line holds one value per period. If two values of a line differ only in their period
+    start, such as a quarter of 13 and one of 14 weeks, the value that silver computed last wins.
+    If silver computed both at the same time, the shorter period wins.
+- **`derived`**: for each line with at least one derived value, one boolean per period. `true`
+  marks a value that no filing reports:
+  - A derived quarter: a quarterly value computed from two cumulative values. For example, a
+    fourth quarter is the fiscal year minus the first nine months. Silver derives the fourth
+    quarters, with the rule `core/period/q4-from-fy`. Gold derives the other quarters of a flow
+    that a company reports only as year-to-date values, as "Quarters From Year-to-Date Values"
+    says. Per-share values are never derived, because they do not add up over periods.
+  - A derived subtotal, as "Derived Subtotals" says.
+- **`metrics`**: values computed from the lines of the same period.
+
+| Metric | Value |
+| ------ | ----- |
+| `gross_margin` | `GrossProfit` over `Revenue` |
+| `operating_margin` | `OperatingIncome` over `Revenue` |
+| `net_margin` | `NetIncome` over `Revenue` |
+| `research_development_share` | `ResearchDevelopment` over `Revenue` |
+| `free_cash_flow` | `OperatingCashFlow` minus `CapitalExpenditures` |
+| `free_cash_flow_margin` | `free_cash_flow` over `Revenue` |
+| `shareholder_returns` | `ShareRepurchases` plus `DividendsPaid`. A missing value counts as 0. `null` if both are missing |
+| `cash_and_investments` | `CashAndEquivalents` plus `ShortTermInvestments`. A missing `ShortTermInvestments` counts as 0. `null` if `CashAndEquivalents` is missing |
+| `revenue_growth` | `Revenue` against the `Revenue` of the period that ends 355 to 375 days earlier, minus 1 |
+
+A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
+names the two exceptions: `shareholder_returns` and `cash_and_investments`.
+
+Every balance sheet reports cash, so `cash_and_investments` needs `CashAndEquivalents`. A company
+without short-term investments reports no such line, so a missing `ShortTermInvestments` counts as
+none. A company that tags its investments with a concept that silver does not map to
+`ShortTermInvestments` gets a value that is too low. Alphabet shows this in many periods of the
+fixtures.
+
+#### Quarters From Year-to-Date Values
+
+A 10-Q often reports a flow, such as `OperatingCashFlow`, only from the start of the fiscal year.
+Gold derives the quarter in each quarterly period where the line has no filed value and no fourth
+quarter of silver:
+
+1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
+2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
+   period end of the company.
+3. The quarter is the first value minus the second. If several pairs exist, the shortest first
+   value wins.
+
+A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
+of the lines too. A derived quarter takes the filing of its first value. It covers the days after
+the previous period end up to the period end, so a quarter of 14 weeks in a 53-week year needs no
+other rule.
+
+With a first value of four quarters, gold derives a fourth quarter where silver holds none. Gold
+does not apply the checks of the rule `core/period/q4-from-fy`, such as the minimum length of the
+fiscal year. So the line can hold a fourth quarter that silver did not derive.
+
+#### Derived Subtotals
+
+A company with a single-step income statement reports no gross profit. Silver then holds no
+`GrossProfit` and often no `OperatingExpenses` for it
+([`xbrl/DESIGN.md`, "Income Statement"](../xbrl/DESIGN.md#income-statement)). Gold derives both
+lines in each block and period where the line has no value:
+
+1. `GrossProfit` is `Revenue` minus `CostOfRevenue`.
+2. `OperatingExpenses` is `GrossProfit` minus `OperatingIncome`. `GrossProfit` can be a derived
+   value of step 1.
+
+A filed value always wins over a derived value. If an input is `null`, the derived value is `null`
+too. A derived subtotal takes the filing of the input with the later filing date.
+`OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
+holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
+
+### `shares`
+
+The common shares outstanding at each balance sheet date, adjusted for stock splits.
+
+- **`period_ends`**: the balance sheet dates.
+- **`shares_outstanding`**: the latest filed value for the date, times the product of the stock
+  splits that the company reported after that filing, rounded to a whole share. So every value
+  counts shares on the basis of the latest split.
+- **`split_factor`**: the product of the stock splits that the company reported after the first
+  filing for the date. `1` if none. The value of that first filing is `shares_outstanding` over
+  `split_factor`. So `split_factor` changes only where a split lies between two dates: it falls
+  at a split and rises at a reverse split.
+
+The ratio of a split is the number of new shares per old share. A split of 4 for 1 has the ratio
+4. A reverse split of 1 for 10 has the ratio 0.1. So before a reverse split, `split_factor` is
+below 1. For example, a filed value of 50,000,000 shares before a reverse split of 1 for 10 becomes
+a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
+
+The values come from `CommonStockSharesOutstanding` of the as-is facts: copy rank 0, an instant,
+and no dimension or one dimension. A value of a filing can sit in an instance unit and in a Notes
+file. It counts once, with the value of the instance unit. The latest filing for a date has the
+latest filing date, then the latest acceptance time, then the largest filing ID.
+
+An amendment counts neither for a split nor for a value. An amendment is a filing that
+`mirror_filings` marks with `is_amendment`: its form ends with `/A`, or its cover sets the
+amendment flag. An amendment filed after a split can refile a date before the split with the value
+before the split. That value would show a reverse split, and it would be the latest value of the
+date. So each date takes the latest filing that is no amendment. An amendment that corrects a value
+does not count either. A form outside `mirror_filings`, such as a 20-F, counts as no amendment.
+
+A filing gives one total per date:
+
+1. If the company reports a value without dimensions, that value counts.
+2. Otherwise the sum over the members of the axis `ClassOfStock` counts. If both `CommonClassC`
+   and `CapitalClassC` are members, only `CommonClassC` counts.
+3. Otherwise the value of the member `CommonStock` of the axis `EquityComponents` counts. If the
+   company reports no such value for the date, the value of the member
+   `CommonStockIncludingAdditionalPaidInCapital` counts. This member is common stock whose par
+   value and paid-in capital the company shows as one amount. Its share count is the count of the
+   common shares.
+
+A total of 0 or less does not count. Three steps run on the totals, in this order:
+
+1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
+   nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
+   runs over the latest filing for each date within 365 days before and after the date, the date
+   itself included. With an even count, the median is the mean of the two middle values. One
+   split of the next step gives a gap of at most 100.5. The check fails in four cases:
+   - Two splits within 365 days multiply to 500 or more. The check drops correct values.
+   - Most nearby values are in the wrong scale. The check drops correct values.
+   - No other date lies within 365 days. The check misses a wrong value.
+   - Exactly two dates lie within 365 days, and one is in the wrong scale. The check can drop the
+     correct value.
+2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
+   filing restates the value of the earlier one. Both values must come from the same rule of the
+   list above: a sum from the same members, and a value of rule 3 from the same member. Divide the
+   later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`, `1/n`,
+   `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of these
+   values, so a ratio of 19.99 gives 20. The company reports the split in the first filing that
+   shows it. A later filing shows the same split if it shows the same ratio and its filing month
+   lies fewer than nine months after the month of the counted filing. It counts once. A filing
+   nine or more months later counts as a new split, and the next nine months run from it. The
+   table `split_events` holds one row per counted split. A split adjusts each filing with an
+   earlier filing date. The rule fails in two cases:
+   - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
+     split with the value before the split. The amendment counts, so it shows a reverse split.
+   - A company files twice on one day, and the later filing shows a split. The split does not
+     adjust the earlier filing of that day.
+3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
+   the dates before and after it is an incomplete total, such as a sum that misses a class of
+   stock. It does not count. At the first and the last date, the check compares with the one
+   neighboring value.
+
+Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
+2014-01-01.
+
+[`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
+[`sql/shares.sql`](sql/shares.sql) computes the values.
+
+### `segments`
+
+The revenue and the operating income of each segment, one value per fiscal year. A segment is a
+member of one of two axes, and the field `axis` names the axis:
+
+| `axis` | Axis in silver | XBRL axis |
+| ------ | -------------- | --------- |
+| `business` | `BusinessSegments` | `StatementBusinessSegmentsAxis` |
+| `geographic` | `Geographical` | `StatementGeographicalAxis` |
+
+- **`fiscal_year_ends`**: the ends of the fiscal years.
+- **`segments`**: one entry per axis and member, with the `axis`, the `member` as filed, a `name`
+  to show, and one `revenue` and one `operating_income` array. The entries of the axis `business`
+  come first. One member can sit on both axes, so the axis and the member together name an entry.
+
+[`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
+
+1. **Segment facts.** A segment fact is a fact of `as_is_facts` for a one-year period with a member
+   of the axis and no other dimension. The member `OperatingSegments` of the axis
+   `ConsolidationItems` can sit next to it. The revenue comes from
+   `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, or `SalesRevenueNet`. The
+   operating income comes from `OperatingIncomeLoss`.
+2. **Fiscal year.** The `fiscal_year_end` of a fact is the nearest date of
+   `financials.annual.period_ends` within 7 days of the end of its period. A fact with no such
+   date does not count. So a segment date that differs by a few days from the annual period end
+   still finds its fiscal year. The fiscal years start in 2015.
+3. **Latest filing.** For each axis and fiscal year, all values come from one filing: the latest
+   filing that reports the axis for that year. A filing with a revenue fact on the axis wins over a
+   filing with only operating income facts, even if the second filing is later. So if a company
+   recasts its segments, the new members replace the old members in each year for which the new
+   filing reports revenue on the axis. The rule has two limits:
+   - If a filing tags its segment revenue with a second axis, step 1 drops that revenue. If an
+     older filing has revenue on the axis for the year, the older filing wins. The year then shows
+     the old members with their revenue and operating income, and the operating income of the new
+     members drops. If no older filing has revenue, the year shows the new members with no revenue.
+   - If a later filing reports the revenue of one member for an old year, such as a sold segment,
+     that filing wins. The year then shows only the members of that filing.
+4. **Renamed members.** Two members of one axis are one segment if their names are equal after
+   dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of letters.
+   So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
+   the member of its earliest fiscal year, so a rename keeps the member of an entry.
+5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
+   fact of the shown member wins, then the revenue concept in the order of step 1, then the fact
+   with fewer dimensions. So a fact without `ConsolidationItems` wins over its copy with
+   `OperatingSegments`. Then the copy of the lowest `copy_rank` wins, then a copy from the instance
+   document wins over a copy from a Notes file, and last the higher value wins.
+
+#### Segment Labels
+
+The `name` of a segment has at most 24 characters. [`segment_labels.csv`](segment_labels.csv) maps
+a member to its name. It has three columns: `cik`, `member`, and `label`. An empty `cik` matches
+every company. A row with a `cik` wins over a row without one. The file holds a row for each
+member of both axes that the six fixture companies file. A segment takes the row of the member
+it shows. A renamed member has a row under each of its names.
+
+A member without a row gets its name by this rule:
+
+1. Drop a final `Segment`, `Segments`, or `Member`, and a final period.
+2. Split the name into words before each capital letter that follows a lowercase letter, and
+   before each digit that follows a letter.
+3. Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
+4. If the name is longer than 24 characters, keep the leading whole words that fit in 23
+   characters, and add `…`. If the first word alone is longer than 23 characters, keep its first
+   23 characters, and add `…`.
+
+So `AmazonWebServicesSegment` becomes `Amazon Web Services` without its row in the file. The
+query
+`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists them.
+
+### `filings`
+
+The 10-K and 10-Q filings of the company, their transition reports (`10-KT`, `10-QT`), and the
+amendments of both, oldest first. Each filing has one entry, as "Current Rows" says.
+
+| Column | Value |
+| ------ | ----- |
+| `accession_number` | The accession number, such as `0000320193-26-000026` |
+| `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
+| `filed` | The filing date |
+| `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
+| `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
+
+## US GAAP Names
+
+Four files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
+`segments.sql`, `shares.sql`, and `split_events.sql`. "`shares`" and "`segments`" above list
+these names. They are the names of the facts as filed, which gold reads from `as_is_facts`.
+[ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md) records where gold
+reads these values instead, and what silver adds first.
+
+The other files of `sql/` name only standard concepts, such as `Revenue` and
+`EarningsPerShareBasic`. These names belong to the contract of the files.
+
+## Fixtures
+
+[`fixtures/`](fixtures/) holds the files for Apple, Microsoft, Alphabet, Amazon, Meta, and NVIDIA,
+with `schema_version` 2. They come from silver in dev on 2026-12-04, from the queries of the
+prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed
+2026-12-04). The frontend builds and tests against them.
+
+The fixtures follow the rules of this document. Five facts describe their data:
+
+- The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
+- The segment names come from `segment_labels.csv`. A member that a company renamed counts as one
+  segment.
+- The geographic segments hold the values of the latest 10-K of each company only, so they cover
+  the last three fiscal years. The read of an older Notes file of `as_is_facts`, such as `2025q1`,
+  bills 2.4 GB, over the limit of 2 GB of the fixture queries.
+  No geographic segment has an operating income, because none of the six companies reports one.
+- The derived subtotals of "Derived Subtotals" fill `GrossProfit` and `OperatingExpenses` of
+  Amazon, Meta, and Alphabet in every period, and `OperatingExpenses` of Microsoft in the periods
+  where Microsoft reports none.
+- Amazon reports no `ResearchDevelopment` line, so its `research_development_share` is `null`.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)) |
+| Status | Accepted by the project lead on 2026-11-16 ([STA-502 comment `0ac1cf99`](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer#comment-0ac1cf99)). Amendment 1: Accepted by the project lead on 2026-11-16 ([STA-530 comment `04b019ba`](https://linear.app/state-machine/issue/STA-530/feature-give-segment-facts-candidates-outside-the-roll-up-tree#comment-04b019ba)). Amendment 2: Accepted by the project lead on 2026-12-04 ([STA-692 comment `66a222a5`](https://linear.app/state-machine/issue/STA-692#comment-66a222a5), accessed 2026-12-04) |
 | Date | 2026-11-15 |
 | Deciders | The project lead |
 | Ticket | [STA-502](https://linear.app/state-machine/issue/STA-502/design-segments-in-the-standardized-layer) |
@@ -81,6 +81,70 @@ the part rule. Every other alias list of decision 1 applies to it as before.
 
 - A new disclosure kind that holds values per segment needs a further amendment.
 - The rule covers tiers 1 and 2 only. The as-is layer keeps the per-share fact with its dimensions.
+
+## Amendment 2: A Small Other Part Outside the Segment Does Not Block a Segment Part
+
+Date: 2026-12-04.
+
+**Reason.** Decision 1 runs tiers 1 and 2 on a segment fact with no exception, so the part rule
+ran as on a value without dimensions: an other part in any dimension of the period blocked the
+part. A company often reports an other part for the whole company only. Alphabet's 10-K for 2025
+(`0001652044-26-000018`) reports `RevenueNotFromContractWithCustomer` of -127,000,000 USD, its
+hedging gains, without dimensions. It reports the revenue of each segment as
+`RevenueFromContractWithCustomerExcludingAssessedTax`, a part of `Revenue`. The hedging gains
+blocked that part on every segment, so Google Cloud got no revenue (58,705,000,000 USD). Amazon
+reports no such other part, so its segments got revenue.
+
+In dev on 2026-12-04, of 2,800,390 segment periods with
+`RevenueFromContractWithCustomerExcludingAssessedTax`, 415,219 (14.8%) in 15,545 filings had no
+`Revenue` candidate. The query joined `silver.as_is_facts` with `silver.candidates` on filing,
+period, and dimensions. Not every one of them comes from this cause.
+
+If no other part outside the segment blocks, banks get wrong values. Regions Financial's 10-K for
+2021 (`0001281761-22-000016`) reports `NoninterestIncome` of 2,524,000,000 USD and net interest
+income without dimensions. Its segments report only contract revenue, such as 983,000,000 USD
+for the Consumer Bank. That is the fee income of the segment, not its revenue.
+
+**Decision.** In the part rule, an other part in the same dimensions as a segment fact, or in
+dimensions that add axes to them, blocks the part, as before. An other part anywhere else lies outside
+the segment, such as one without dimensions, on a sibling segment, or on an axis the segment
+lacks. It blocks only if its absolute value is at least 1% of the consolidated value of the
+standard concept. If the standard concept has no consolidated value, it always blocks. A value
+without dimensions keeps the check over every dimension. The rule for a total of other parts in
+the amendment to ADR 0049 does not change.
+
+**Options.**
+
+| Option | Google Cloud revenue | Regions Consumer Bank revenue |
+| ------ | -------------------- | ----------------------------- |
+| **A: an other part outside blocks from 1% of the consolidated value (chosen)** | 58,705,000,000 | None |
+| B: an other part outside never blocks | 58,705,000,000 | 983,000,000, the fee income only |
+| C: no change, an other part in any dimension blocks | None | None |
+
+In dev on 2026-12-04, 11,330 filing periods reported segment contract revenue on
+`BusinessSegments` next to an other part of revenue without dimensions, with a consolidated
+`Revenue` candidate. The largest such other part, as a share of the consolidated revenue:
+
+| Share | Filing periods |
+| ----- | -------------- |
+| Below 0.1% | 435 |
+| 0.1% to 1% | 1,066 |
+| 1% to 5% | 1,474 |
+| 5% to 20% | 1,563 |
+| 20% and more | 6,792 |
+
+- The shares show no gap, so any cut is a choice. At 1%, a segment value misses at most 1% of
+  the consolidated value of the standard concept.
+- B gives wrong revenue for banks and insurers, whose interest income or premiums sit outside the
+  segments in the filing.
+- C drops the segment part whenever the company reports any other part anywhere.
+
+**Consequences.**
+
+- 1,501 of the 11,330 filing periods can now get segment revenue from the part.
+- If a segment holds a share of an other part below the cut, its value is low by that share. For
+  a small segment, that share of the segment value can be larger than 1%.
+- The rows of a fixed input change, so `transform_version` goes to 3, and silver runs again.
 
 ## Options Considered
 

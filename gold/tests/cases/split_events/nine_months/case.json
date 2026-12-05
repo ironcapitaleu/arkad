@@ -1,0 +1,6 @@
+{
+  "description": "Company 11 shows a split of 2 for 1 in January, again in September, and again in October. September lies 8 calendar months after January, so it shows the same split. October lies 9 calendar months after the counted January filing, so it counts as a new split. Company 12 shows a split of 2 for 1 and, 3 months later, a reverse split of 1 for 2. The nine-month rule holds per ratio, so both count.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": "2000.00",
+    "derived": false
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "NetIncome",
+    "value": "-150.250",
+    "derived": false
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": "310",
+    "derived": false
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "EarningsPerShareBasic",
+    "value": "10.00",
+    "derived": false
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "EarningsPerShareBasic",
+    "value": "20.50",
+    "derived": false
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "EarningsPerShareDiluted",
+    "value": "20.00",
+    "derived": false
+  }
+]

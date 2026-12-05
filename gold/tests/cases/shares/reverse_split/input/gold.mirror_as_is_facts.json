@@ -1,0 +1,62 @@
+[
+  {
+    "filing_id": "sec:0000000002-21-000001",
+    "cik": "0000000002",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2020-12-31",
+    "quarters": 0,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 50000000,
+    "copy_rank": 0,
+    "filed": "2021-02-01",
+    "accepted": "2021-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-02-01"
+  },
+  {
+    "filing_id": "sec:0000000002-21-000002",
+    "cik": "0000000002",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2021-03-31",
+    "quarters": 0,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 50500000,
+    "copy_rank": 0,
+    "filed": "2021-05-01",
+    "accepted": "2021-05-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-05-01"
+  },
+  {
+    "filing_id": "sec:0000000002-21-000003",
+    "cik": "0000000002",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2021-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 5100000,
+    "copy_rank": 0,
+    "filed": "2021-11-01",
+    "accepted": "2021-11-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-11-01"
+  },
+  {
+    "filing_id": "sec:0000000002-21-000003",
+    "cik": "0000000002",
+    "concept_name": "CommonStockSharesOutstanding",
+    "period_end": "2020-12-31",
+    "quarters": 0,
+    "unit": "shares",
+    "dimensions": [],
+    "value_numeric": 5000000,
+    "copy_rank": 0,
+    "filed": "2021-11-01",
+    "accepted": "2021-11-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-11-01"
+  }
+]

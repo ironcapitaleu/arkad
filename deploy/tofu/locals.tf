@@ -13,9 +13,12 @@ locals {
   # adds the attribute, such as `attribute.repository/ironcapitaleu/arkad`.
   principal_set_prefix = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}"
 
+  # The bucket of the releases of the gold files. `gold.tf` creates it, with public read.
+  gold_files_bucket = "${var.project_id}-gold-files"
+
   # For each bucket, an IAM condition that limits a project role to the bucket and its objects.
   bucket_conditions = {
-    for key, name in merge(local.data_buckets, { state = local.state_bucket }) :
+    for key, name in merge(local.data_buckets, { state = local.state_bucket, gold-files = local.gold_files_bucket }) :
     key => "resource.name == \"projects/_/buckets/${name}\" || resource.name.startsWith(\"projects/_/buckets/${name}/\")"
   }
 
@@ -26,14 +29,22 @@ locals {
     "transform-runtime datasets" = { member = google_service_account.transform_runtime.member, bucket = "datasets", role = "roles/storage.objectUser" }
     "transform-runtime control"  = { member = google_service_account.transform_runtime.member, bucket = "control", role = "roles/storage.objectUser" }
     "workflow-runtime control"   = { member = google_service_account.workflow_runtime.member, bucket = "control", role = "roles/storage.objectViewer" }
+    "gold-build datasets"        = { member = google_service_account.gold_build.member, bucket = "datasets", role = "roles/storage.objectViewer" }
+    "gold-export gold-files"     = { member = google_service_account.gold_export.member, bucket = "gold-files", role = "roles/storage.objectAdmin" }
   }
 
   # The workflows of `../workflows/`, by name, each with its environment variables.
   workflows = {
     daily-run       = {}
+    gold-daily      = {}
     leased-job      = { ARKAD_CONTROL_BUCKET = local.data_buckets["control"] }
     silver-daily    = {}
     silver-backfill = {}
+  }
+
+  # The account of each workflow that does not run as `workflow-runtime`.
+  workflow_accounts = {
+    gold-daily = google_service_account.gold_build.email
   }
 
   # 07:13 UTC, the time of the daily run in `sec/design/pipeline/ingestion_paths.md`, "Deployment".
@@ -74,6 +85,7 @@ locals {
     findings_all_units_by_source = { dataset = "findings", files = "findings/source=*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
     findings_all_units_of_series = { dataset = "findings", files = "findings/unit_key=*", folder_keys = "{unit_key:STRING}" }
     taxonomy_elements_all_units  = { dataset = "taxonomy_elements", files = "taxonomy_elements/*", folder_keys = "{unit_key:STRING}" }
+    segment_axes_all_units       = { dataset = "segment_axes", files = "segment_axes/*", folder_keys = "{unit_key:STRING}" }
     unit_manifests_all_units     = { dataset = "unit_manifests", files = "unit_manifests/*", folder_keys = "{execution:STRING}" }
   }
 
@@ -92,6 +104,7 @@ locals {
       { id = "findings_all_units_of_series", columns = "* EXCEPT (unit_key), CAST(NULL AS STRING) AS source, unit_key" },
     ]
     taxonomy_elements = [{ id = "taxonomy_elements_all_units", columns = "*" }]
+    segment_axes      = [{ id = "segment_axes_all_units", columns = "*" }]
   }
 
   # The views other than `unit_manifests`, by view ID: the rows of the files of the current units.
@@ -107,6 +120,105 @@ locals {
     }
   }
 
+  # The BigQuery dataset `gold`, as a procedure names it.
+  gold = "${var.project_id}.${google_bigquery_dataset.gold.dataset_id}"
+
+  # The tables of the dataset `gold`, by table ID, from the files of `bigquery/gold/`. Each file
+  # holds `clustering`, `description`, and `schema`.
+  gold_tables = {
+    for file in fileset("${path.module}/bigquery/gold", "*.json") :
+    trimsuffix(file, ".json") => jsondecode(file("${path.module}/bigquery/gold/${file}"))
+  }
+
+  # The SELECT of each file of `gold/sql/` but `refresh_mirror.sql`, by table ID, with the dataset
+  # names filled in.
+  gold_build_selects = {
+    for file in fileset("${path.module}/../../gold/sql", "*.sql") :
+    trimsuffix(file, ".sql") => templatefile("${path.module}/../../gold/sql/${file}", { gold = local.gold, silver = local.silver })
+    if file != "refresh_mirror.sql"
+  }
+
+  # The query of the view `gold.segment_labels`, from the rows of `gold/segment_labels.csv`.
+  gold_segment_labels_query = templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", {
+    rows = csvdecode(file("${path.module}/../../gold/segment_labels.csv"))
+  })
+
+  # The statement views, by view ID, and their lines in the order of the statement. A line reads the
+  # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit
+  # `<currency>/shares`. `scope` adds the column `<column>_scope`. The placement of each concept
+  # follows `xbrl/DESIGN.md`, "Placement of the Concepts".
+  statement_views = {
+    income_statements = {
+      statement = "income statement"
+      lines = [
+        { column = "revenue", concept = "Revenue", quarters = 4, per_share = false, scope = false },
+        { column = "cost_of_revenue", concept = "CostOfRevenue", quarters = 4, per_share = false, scope = false },
+        { column = "gross_profit", concept = "GrossProfit", quarters = 4, per_share = false, scope = false },
+        { column = "operating_expenses", concept = "OperatingExpenses", quarters = 4, per_share = false, scope = false },
+        { column = "selling_general_admin", concept = "SellingGeneralAdmin", quarters = 4, per_share = false, scope = false },
+        { column = "research_development", concept = "ResearchDevelopment", quarters = 4, per_share = false, scope = false },
+        { column = "operating_income", concept = "OperatingIncome", quarters = 4, per_share = false, scope = false },
+        { column = "interest_expense", concept = "InterestExpense", quarters = 4, per_share = false, scope = false },
+        { column = "pretax_income", concept = "PretaxIncome", quarters = 4, per_share = false, scope = false },
+        { column = "income_tax_expense", concept = "IncomeTaxExpense", quarters = 4, per_share = false, scope = false },
+        { column = "net_income", concept = "NetIncome", quarters = 4, per_share = false, scope = false },
+        { column = "net_income_attributable_to_parent", concept = "NetIncomeAttributableToParent", quarters = 4, per_share = false, scope = false },
+        { column = "net_income_attributable_to_noncontrolling_interest", concept = "NetIncomeAttributableToNoncontrollingInterest", quarters = 4, per_share = false, scope = false },
+        { column = "other_comprehensive_income", concept = "OtherComprehensiveIncome", quarters = 4, per_share = false, scope = false },
+        { column = "comprehensive_income", concept = "ComprehensiveIncome", quarters = 4, per_share = false, scope = false },
+        { column = "earnings_per_share_basic", concept = "EarningsPerShareBasic", quarters = 4, per_share = true, scope = false },
+        { column = "earnings_per_share_diluted", concept = "EarningsPerShareDiluted", quarters = 4, per_share = true, scope = false },
+      ]
+    }
+    balance_sheets = {
+      statement = "balance sheet"
+      lines = [
+        { column = "assets", concept = "Assets", quarters = 0, per_share = false, scope = false },
+        { column = "current_assets", concept = "CurrentAssets", quarters = 0, per_share = false, scope = false },
+        { column = "cash_and_equivalents", concept = "CashAndEquivalents", quarters = 0, per_share = false, scope = false },
+        { column = "short_term_investments", concept = "ShortTermInvestments", quarters = 0, per_share = false, scope = false },
+        { column = "accounts_receivable", concept = "AccountsReceivable", quarters = 0, per_share = false, scope = false },
+        { column = "inventory", concept = "Inventory", quarters = 0, per_share = false, scope = false },
+        { column = "non_current_assets", concept = "NonCurrentAssets", quarters = 0, per_share = false, scope = false },
+        { column = "property_plant_equipment", concept = "PropertyPlantEquipment", quarters = 0, per_share = false, scope = false },
+        { column = "goodwill", concept = "Goodwill", quarters = 0, per_share = false, scope = false },
+        { column = "intangible_assets", concept = "IntangibleAssets", quarters = 0, per_share = false, scope = false },
+        { column = "liabilities_and_equity", concept = "LiabilitiesAndEquity", quarters = 0, per_share = false, scope = false },
+        { column = "liabilities", concept = "Liabilities", quarters = 0, per_share = false, scope = false },
+        { column = "current_liabilities", concept = "CurrentLiabilities", quarters = 0, per_share = false, scope = false },
+        { column = "accounts_payable", concept = "AccountsPayable", quarters = 0, per_share = false, scope = false },
+        { column = "short_term_debt", concept = "ShortTermDebt", quarters = 0, per_share = false, scope = false },
+        { column = "non_current_liabilities", concept = "NonCurrentLiabilities", quarters = 0, per_share = false, scope = false },
+        { column = "long_term_debt", concept = "LongTermDebt", quarters = 0, per_share = false, scope = false },
+        { column = "temporary_equity", concept = "TemporaryEquity", quarters = 0, per_share = false, scope = false },
+        { column = "equity", concept = "Equity", quarters = 0, per_share = false, scope = false },
+        { column = "equity_attributable_to_parent", concept = "EquityAttributableToParent", quarters = 0, per_share = false, scope = false },
+        { column = "additional_paid_in_capital", concept = "AdditionalPaidInCapital", quarters = 0, per_share = false, scope = false },
+        { column = "retained_earnings", concept = "RetainedEarnings", quarters = 0, per_share = false, scope = false },
+        { column = "treasury_stock", concept = "TreasuryStock", quarters = 0, per_share = false, scope = false },
+        { column = "accumulated_other_comprehensive_income", concept = "AccumulatedOtherComprehensiveIncome", quarters = 0, per_share = false, scope = false },
+        { column = "noncontrolling_interest", concept = "NoncontrollingInterest", quarters = 0, per_share = false, scope = false },
+      ]
+    }
+    cash_flow_statements = {
+      statement = "cash flow statement"
+      lines = [
+        { column = "net_income", concept = "NetIncome", quarters = 4, per_share = false, scope = false },
+        { column = "depreciation_amortization", concept = "DepreciationAmortization", quarters = 4, per_share = false, scope = false },
+        { column = "share_based_compensation", concept = "ShareBasedCompensation", quarters = 4, per_share = false, scope = false },
+        { column = "operating_cash_flow", concept = "OperatingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "capital_expenditures", concept = "CapitalExpenditures", quarters = 4, per_share = false, scope = false },
+        { column = "investing_cash_flow", concept = "InvestingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "dividends_paid", concept = "DividendsPaid", quarters = 4, per_share = false, scope = false },
+        { column = "share_repurchases", concept = "ShareRepurchases", quarters = 4, per_share = false, scope = false },
+        { column = "financing_cash_flow", concept = "FinancingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "exchange_rate_effect", concept = "ExchangeRateEffect", quarters = 4, per_share = false, scope = true },
+        { column = "net_change_in_cash", concept = "NetChangeInCash", quarters = 4, per_share = false, scope = true },
+        { column = "cash_and_restricted_cash", concept = "CashAndRestrictedCash", quarters = 0, per_share = false, scope = false },
+      ]
+    }
+  }
+
   # The path where a job that reads or writes the raw store mounts its bucket. The jobs set
   # `ARKAD_STORAGE_ROOT` to this path. The binaries also take `gs://bucket/prefix`.
   raw_mount_path = "/mnt/raw"
@@ -115,6 +227,13 @@ locals {
   silver_store_env = {
     ARKAD_DATASET_ROOT = "gs://${local.data_buckets["datasets"]}"
     ARKAD_CONTROL_ROOT = "gs://${local.data_buckets["control"]}"
+  }
+
+  # The account of each kind of job, by the `runtime` of the job.
+  job_accounts = {
+    extract     = google_service_account.extract_runtime.email
+    transform   = google_service_account.transform_runtime.email
+    gold-export = google_service_account.gold_export.email
   }
 
   # The Cloud Run jobs of the data path, by job name. `deploy/README.md`, "Cloud Run Jobs", lists
@@ -137,7 +256,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "plan" })
     }
     transform-notes-work = {
-      image      = "transform", runtime = "transform", cpu = "1", memory = "2Gi", parallelism = 10, timeout = "3600s", attempts = 2
+      image      = "transform", runtime = "transform", cpu = "2", memory = "4Gi", parallelism = 8, timeout = "3600s", attempts = 2
       mounts_raw = true
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "work" })
     }
@@ -147,7 +266,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-daily", ARKAD_JOB_STEP = "plan" })
     }
     transform-daily-work = {
-      image      = "transform", runtime = "transform", cpu = "1", memory = "1Gi", parallelism = 4, timeout = "3600s", attempts = 2
+      image      = "transform", runtime = "transform", cpu = "1", memory = "4Gi", parallelism = 4, timeout = "3600s", attempts = 2
       mounts_raw = true
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-daily", ARKAD_JOB_STEP = "work" })
     }
@@ -157,9 +276,15 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "plan" })
     }
     series-work = {
-      image      = "series", runtime = "transform", cpu = "1", memory = "4Gi", parallelism = 8, timeout = "1800s", attempts = 2
+      image      = "series", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "1800s", attempts = 2
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
+    }
+    # The job reads `GOLD_BUILD_ID` from a run override, which `daily-run` sets.
+    gold-export = {
+      image      = "gold-export", runtime = "gold-export", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "1800s", attempts = 1
+      mounts_raw = false
+      env        = { ARKAD_FILES_TABLE = "${local.gold}.files", ARKAD_FILES_BUCKET = local.gold_files_bucket }
     }
   }
 }

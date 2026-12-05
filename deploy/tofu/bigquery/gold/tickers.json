@@ -1,0 +1,26 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per company in the SEC file `company_tickers.json`",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "tickers",
+      "type": "STRING",
+      "mode": "REPEATED",
+      "description": "The ticker symbols of the company, the main ticker first"
+    },
+    {
+      "name": "name",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The title of the company in the SEC file"
+    }
+  ]
+}

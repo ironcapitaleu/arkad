@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "metric": "free_cash_flow",
+    "amount": 3
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "gross_margin",
+    "value": 0.4
+  }
+]

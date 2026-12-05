@@ -1,0 +1,6 @@
+{
+  "description": "A ratio or split factor that is NaN or infinite prints null in the metrics, the shares, and screener.json.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

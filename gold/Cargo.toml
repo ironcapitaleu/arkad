@@ -1,0 +1,66 @@
+[package]
+name = "gold"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Exports the gold files of arkad, the static JSON files that the frontend serves."
+repository = "https://github.com/ironcapitaleu/arkad"
+categories = ["finance"]
+keywords = ["sec", "financial-data", "bigquery"]
+readme = "../README.md"
+
+[dependencies]
+async-trait = "0.1.88"
+bytes = "1.11.1"
+# Writes the gzip stream of the release archive.
+flate2 = "1"
+# No default features: `jiff` reads no zone file of the system (ADR 0047). The JSON logger writes
+# only UTC times.
+jiff = { version = "1", default-features = false, features = ["serde", "std"] }
+# No default features: the schemas of `gold/contract/` reference no remote or local file, so the
+# validator needs no HTTP client and no TLS backend.
+jsonschema = { version = "0.64", default-features = false }
+# No default features: TLS goes through `rustls`, and `query` builds the query strings of the
+# BigQuery and GCS requests.
+reqwest = { version = "0.13", default-features = false, features = ["http2", "query", "rustls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# `gcs` compiles the access token sources of Cloud Run and of `gcloud`. `Sha256Digest` gives the
+# digest of the archive.
+storage = { path = "../storage", features = ["gcs"] }
+# No default features: the archive holds no extended attributes.
+tar = { version = "0.4.46", default-features = false }
+thiserror = "2"
+tokio = { version = "1.52.3", features = ["macros", "rt-multi-thread"] }
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = "0.3"
+
+[dev-dependencies]
+pretty_assertions = "1"
+
+[lib]
+name = "gold"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gold-export"
+path = "src/bin/gold_export/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+cargo = "deny"
+all = "deny"
+
+# Include stricter lints, although with a lower priority for ease of overriding
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+
+# Individual lints that are treated differently, e.g., override to 'allow' because lint too strict / doesn't apply
+module_name_repetitions = { level = "allow", priority = 1 }
+multiple_crate_versions = { level = "allow", priority = 1 }
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+mimalloc = "0.1.52"

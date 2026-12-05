@@ -356,7 +356,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 
     // The four months have another exact start, so the candidate holds the value of the quarter.
     let expected_result = vec![(
-        rule("us-gaap/part/revenue@1"),
+        rule("us-gaap/part/revenue@2"),
         "2026-07-01 to 2026-09-30".to_string(),
         Some(number("2442000000")),
     )];
@@ -424,7 +424,7 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         ),
         (
             IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@1"),
+            rule("us-gaap/part/revenue@2"),
         ),
         (
             IncomeStatementConcept::NetIncome.element(),

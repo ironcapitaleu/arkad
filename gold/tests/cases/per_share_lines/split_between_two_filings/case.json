@@ -1,0 +1,6 @@
+{
+  "description": "A split of 4 for 1 filed between two filings divides the value of the earlier filing by 4 and leaves the value of the later filing. A split filed on the same day as a value does not count. The split of another company does not count.",
+  "sql": "per_share_lines.sql",
+  "mode": "select",
+  "args": {}
+}

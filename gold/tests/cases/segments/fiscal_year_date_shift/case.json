@@ -1,0 +1,6 @@
+{
+  "description": "Checks that a segment date takes the nearest annual period end within 7 days as its `fiscal_year_end`. A date with no annual period end within 7 days, a date near a quarterly period end only, and a fiscal year that ends before 2015 do not count.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

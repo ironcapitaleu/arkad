@@ -1,0 +1,6 @@
+{
+  "description": "A 52-53 week year: the fiscal year 2022 ends on 2022-09-24, six days before the period of report 2022-09-30 of a Notes file. The 53-week fiscal year 2023 and its first quarter of 14 weeks end on 2023-09-30 and 2022-12-31. Each end is a period end.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

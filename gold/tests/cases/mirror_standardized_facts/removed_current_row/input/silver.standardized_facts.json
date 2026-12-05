@@ -1,0 +1,118 @@
+[
+  {
+    "entity_id": "320193",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 900,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 900,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "removed",
+    "computed_at": "2026-12-04T10:00:00Z",
+    "loaded_at": "2026-12-04T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Equity",
+    "period_start": null,
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 70,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "removed",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Equity",
+    "period_start": null,
+    "period_end": "2026-09-26",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 74,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-04T10:00:00Z",
+    "loaded_at": "2026-12-04T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  }
+]

@@ -288,6 +288,7 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+    use xbrl::core::fact::Dimensions;
     use xbrl::core::filing::EntityId;
     use xbrl::core::standardized::StandardizedFact;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
@@ -348,6 +349,8 @@ mod tests {
                 quarters: 0,
                 period_start: None,
             }],
+            unit: None,
+            dimensions: Dimensions::default(),
             subject: Some("Q2".to_owned()),
             reason: None,
             filing: None,

@@ -1,0 +1,25 @@
+[
+  {
+    "cik": "0000000001",
+    "shares_outstanding": 1100,
+    "shares_change_1y": 0.1
+  },
+  {
+    "cik": "0000000002",
+    "shares_outstanding": 1100,
+    "shares_change_1y": 0.1
+  },
+  {
+    "cik": "0000000003",
+    "shares_outstanding": 1100,
+    "shares_change_1y": 0.1
+  },
+  {
+    "cik": "0000000004",
+    "shares_outstanding": 1100
+  },
+  {
+    "cik": "0000000005",
+    "shares_outstanding": 1100
+  }
+]

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02). Amendment 2: Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -63,6 +63,38 @@ environment does not hold it. Every other value follows Decision 3.
 
 **Consequences.** A person who runs OpenTofu by hand passes `images` too. CD tags each image with
 the commit and with the git tag, so a tag always finds the images of its own commit.
+
+## Amendment 2: One Root per Provider
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
+| Date | 2026-12-04 |
+
+**Reason.** [STA-696](https://linear.app/state-machine/issue/STA-696) (accessed 2026-12-04) puts
+the Cloudflare side of the frontend into `arkad`: the DNS records, the custom domains of the Pages
+project, the redirect rules, and the Turnstile widget. The `cloudflare` provider needs an API
+token of the Cloudflare account. The root configuration of `deploy/tofu/` needs only the identity
+`deployer` of GCP. `ironcapitaleu/infra` keeps one root configuration per provider, `aws/` and
+`cloudflare/`.
+
+**Decision.** `deploy/tofu/` holds one root configuration per provider. The root of GCP stays in
+`deploy/tofu/`. The root of Cloudflare is `deploy/tofu/cloudflare/`. Each root follows Decisions
+1 to 4: it serves every environment, and its values come from the GitHub environment. Both roots
+keep their state in the state bucket of the project of the environment, under their own prefix:
+`state` for GCP, `cloudflare` for Cloudflare.
+
+**Options.** On 2026-12-04 the owner chose the second root over the `cloudflare` provider in the
+root of GCP. With one root, each plan of the GCP resources needs the Cloudflare token, and an
+error of the Cloudflare API fails the deploy of the jobs.
+
+**Consequences.**
+
+- Only a deploy of `deploy/tofu/cloudflare/` reads the Cloudflare token.
+- A change to Cloudflare plans and applies apart from the jobs, with its own lock on its own
+  state.
+- CD does not plan or apply `deploy/tofu/cloudflare/` yet. Until a workflow does, the owner
+  applies it by hand, as its `README.md` says.
 
 ## Options Considered
 

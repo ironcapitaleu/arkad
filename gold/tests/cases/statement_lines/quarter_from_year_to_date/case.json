@@ -1,0 +1,6 @@
+{
+  "description": "Apple reports its operating cash flow as year-to-date values in the 53-week fiscal year 2023, with a first quarter of 14 weeks. Gold derives the second and the third quarter from two year-to-date values of the same start. A filed quarter wins over a derived one. A year-to-date value without the value of the previous quarter end gives no quarter.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -5,7 +5,8 @@
 //!
 //! [`IncrementalDailyFilings::dates`] returns a [`DailyFilingsBuilder`], whose [`run`] runs the
 //! dates in order, one date at a time. For each date, the run detects the filings, then extracts
-//! each filing, then the `submissions` file of each company. Before it sends a request for a
+//! each filing, then the `submissions` file of each company, unless [`SubmissionsMode::Skip`] is
+//! set. Before it sends a request for a
 //! filing, the run reads the store. It skips a filing whose stored XBRL instance passes the size
 //! and SHA-256 check, and a filing whose stored folder index lists no XBRL instance.
 //!
@@ -71,14 +72,25 @@ pub use summary::{DailyRunSummary, FailedDailyRun};
 /// The number of filing machines, and of `submissions` machines, that one date runs at once
 /// without a call to [`DailyFilingsBuilder::in_flight`].
 ///
-/// With 8 machines, the `daily_filings` binary reached the cap of the rate limiter of the SEC
-/// client. The catch-up of `backfill().all()` was not measured with 8.
-pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 8;
+/// A machine also holds its slot while it writes to the store, so the cap is above the number of
+/// machines that the rate limiter alone keeps busy. The rate limiter of the SEC client caps the
+/// requests for any value.
+pub const DEFAULT_MACHINES_IN_FLIGHT: usize = 16;
 
 /// The number of days that the pending rule counts back from
 /// [`as_of`](DailyFilingsBuilder::as_of), `as_of` included. A pending date does not fail the run,
 /// because a later run reads it again.
 pub const PENDING_DAYS: i64 = 3;
+
+/// Whether a run fetches the `submissions` file of each company of a date.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum SubmissionsMode {
+    /// Fetches the `submissions` file of each distinct CIK of the selected filings of a date.
+    #[default]
+    Fetch,
+    /// Sends no `submissions` request. The summary of each date holds no company.
+    Skip,
+}
 
 /// The SEC client that every machine of a run accepts.
 pub trait DailyClient:
@@ -171,6 +183,7 @@ impl IncrementalDailyFilings {
             repositories: NoRepositories,
             in_flight: DEFAULT_MACHINES_IN_FLIGHT,
             retry_delays: DEFAULT_RETRY_DELAYS.to_vec(),
+            submissions: SubmissionsMode::Fetch,
         }
     }
 }
@@ -178,8 +191,8 @@ impl IncrementalDailyFilings {
 /// Builds and runs the new-filing path over many dates.
 ///
 /// Set [`as_of`](Self::as_of), [`sec_client`](Self::sec_client), and
-/// [`repositories`](Self::repositories), in any order. [`in_flight`](Self::in_flight) and
-/// [`retry_delays`](Self::retry_delays) are optional. Then call [`run`](Self::run).
+/// [`repositories`](Self::repositories), in any order. [`in_flight`](Self::in_flight),
+/// [`retry_delays`](Self::retry_delays), and [`submissions`](Self::submissions) are optional. Then call [`run`](Self::run).
 ///
 /// `run` needs the stores:
 ///
@@ -238,6 +251,7 @@ pub struct DailyFilingsBuilder<A, C, R> {
     repositories: R,
     in_flight: usize,
     retry_delays: Vec<Duration>,
+    submissions: SubmissionsMode,
 }
 
 impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
@@ -257,6 +271,7 @@ impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -273,6 +288,7 @@ impl<A, R> DailyFilingsBuilder<A, NoSecClient, R> {
             repositories: self.repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -293,6 +309,7 @@ impl<A, C> DailyFilingsBuilder<A, C, NoRepositories> {
             repositories,
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
+            submissions: self.submissions,
         }
     }
 }
@@ -314,6 +331,16 @@ impl<A, C, R> DailyFilingsBuilder<A, C, R> {
     pub fn retry_delays(self, retry_delays: impl IntoIterator<Item = Duration>) -> Self {
         Self {
             retry_delays: retry_delays.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// Sets whether the run fetches the `submissions` files. The default is
+    /// [`SubmissionsMode::Fetch`].
+    #[must_use]
+    pub fn submissions(self, submissions: SubmissionsMode) -> Self {
+        Self {
+            submissions,
             ..self
         }
     }
@@ -339,7 +366,8 @@ where
     ///
     /// The dates run one after another, never at once. For each date, the run runs detection,
     /// then one filing machine per selected filing that the store cannot skip, then one
-    /// `submissions` machine per distinct CIK of the selected filings. At most
+    /// `submissions` machine per distinct CIK of the selected filings, unless
+    /// [`SubmissionsMode::Skip`] is set. At most
     /// [`in_flight`](Self::in_flight) filing machines run at once, and the same for `submissions`
     /// machines. The detection of a date, a filing machine, and a `submissions` machine that fail
     /// with a transient SEC failure run again after each retry delay. A failure does not stop the
@@ -357,36 +385,14 @@ where
         };
         let mut outcomes = Vec::with_capacity(self.dates.len());
         for &date in &self.dates {
-            let unit = Unit::Date(date);
-            let detection = with_retry(
-                &self.retry_delays,
-                || {
-                    self.incremental
-                        .daily_index()
-                        .date(date.to_string())
-                        .sec_client(self.sec_client.clone())
-                        .repository(self.repositories.daily_index.clone())
-                        .build()
-                        .run_to_detected_filings(|item| observer(&unit, RunEvent::Item(item)))
-                },
-                |error| observer(&unit, RunEvent::Error(error, ErrorKind::Retried)),
-            )
-            .await;
-            let outcome = match detection {
+            let outcome = match self.detect_daily_filings(date, &observer).await {
                 Ok(detected) => DateOutcome::Processed {
                     filings: self.extract_filings(date, &detected, &observer).await,
                     companies: self
                         .extract_companies(date, &detected.filings, &observer)
                         .await,
                 },
-                Err(error) if is_pending(&error, date, first_date, self.as_of) => {
-                    observer(&unit, RunEvent::Error(&error, ErrorKind::Pending));
-                    DateOutcome::Pending(error)
-                }
-                Err(error) => {
-                    observer(&unit, RunEvent::Error(&error, ErrorKind::Failed));
-                    DateOutcome::Failed(error)
-                }
+                Err(error) => self.unprocessed(error, date, first_date, &observer),
             };
             outcomes.push((date, outcome));
         }
@@ -399,10 +405,16 @@ where
     ///
     /// For each quarter, oldest first, the run runs one [`DetectQuarterFilingsSuperState`] for the
     /// dates of the run in that quarter, and stores the full index in `full_index`. Then, for each
-    /// of those dates, it runs the filings with that date filed and their companies, as
-    /// [`run`](Self::run) does. Each filing records the stored full index as the input of its
+    /// of those dates, it detects and stores the daily index of the date, and runs the filings
+    /// with that date filed in the full index and their companies, as [`run`](Self::run) does.
+    /// Each filing records the stored full index as the input of its
     /// files. A date up to the header line `Last Data Received` without a filing in the full index
     /// counts as a day without filings.
+    ///
+    /// The run stores the daily index of a date, but does not run the filings that the daily index
+    /// lists. The full index selects the filings. A date whose daily index fails still runs the
+    /// filings of the full index, then fails or is pending as in [`run`](Self::run). Its failed
+    /// filings count in the summary.
     ///
     /// A date after that header line without a filing has no rows yet, so it fails with a
     /// [`MissingFullIndexDate`]. It is pending instead under the rule of a missing
@@ -486,6 +498,7 @@ where
                         .collect(),
                     index: detected.index.clone(),
                 };
+                let daily_index = self.detect_daily_filings(date, &observer).await;
                 if day.filings.is_empty()
                     && let Some(error) = missing_full_index_date(
                         date,
@@ -493,18 +506,19 @@ where
                         self.incremental.id(),
                     )
                 {
-                    let (kind, outcome) = if is_pending(&error, date, first_date, self.as_of) {
-                        (ErrorKind::Pending, DateOutcome::Pending(error.clone()))
-                    } else {
-                        (ErrorKind::Failed, DateOutcome::Failed(error.clone()))
-                    };
-                    observer(&Unit::Date(date), RunEvent::Error(&error, kind));
-                    outcomes.push((date, outcome));
+                    outcomes.push((date, self.unprocessed(error, date, first_date, &observer)));
                     continue;
                 }
-                let outcome = DateOutcome::Processed {
-                    filings: self.extract_filings(date, &day, &observer).await,
-                    companies: self.extract_companies(date, &day.filings, &observer).await,
+                let filings = self.extract_filings(date, &day, &observer).await;
+                let companies = self.extract_companies(date, &day.filings, &observer).await;
+                let outcome = match daily_index {
+                    Ok(_) => DateOutcome::Processed { filings, companies },
+                    Err(error) => DateOutcome::Unlisted {
+                        filings,
+                        companies,
+                        pending: self.observe_date_error(&error, date, first_date, &observer),
+                        daily_index: error,
+                    },
                 };
                 outcomes.push((date, outcome));
             }
@@ -512,8 +526,73 @@ where
         DailyRunSummary(outcomes)
     }
 
+    /// Returns the outcome of `date` when `error` stops it before its filings run: pending under
+    /// the pending rule, failed otherwise. Calls `observer` with [`Unit::Date`] and the error.
+    fn unprocessed(
+        &self,
+        error: StreamError,
+        date: Date,
+        first_date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> DateOutcome {
+        if self.observe_date_error(&error, date, first_date, observer) {
+            DateOutcome::Pending(error)
+        } else {
+            DateOutcome::Failed(error)
+        }
+    }
+
+    /// Calls `observer` with [`Unit::Date`], `error`, and its [`ErrorKind`], and returns `true` if
+    /// `date` is pending under the pending rule.
+    fn observe_date_error(
+        &self,
+        error: &StreamError,
+        date: Date,
+        first_date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> bool {
+        let pending = is_pending(error, date, first_date, self.as_of);
+        let kind = if pending {
+            ErrorKind::Pending
+        } else {
+            ErrorKind::Failed
+        };
+        observer(&Unit::Date(date), RunEvent::Error(error, kind));
+        pending
+    }
+
+    /// Detects the filings of `date` in its daily index, and stores the daily index. A
+    /// detection that fails with a transient SEC failure runs again after each retry delay.
+    ///
+    /// Calls `observer` with [`Unit::Date`], each stream item, and each retried error.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`StreamError`] of the last attempt.
+    async fn detect_daily_filings(
+        &self,
+        date: Date,
+        observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
+    ) -> Result<DetectedFilings, StreamError> {
+        let unit = Unit::Date(date);
+        with_retry(
+            &self.retry_delays,
+            || {
+                self.incremental
+                    .daily_index()
+                    .date(date.to_string())
+                    .sec_client(self.sec_client.clone())
+                    .repository(self.repositories.daily_index.clone())
+                    .build()
+                    .run_to_detected_filings(|item| observer(&unit, RunEvent::Item(item)))
+            },
+            |error| observer(&unit, RunEvent::Error(error, ErrorKind::Retried)),
+        )
+        .await
+    }
+
     /// Runs one filing machine per detected filing, at most [`in_flight`](Self::in_flight) at
-    /// once, in the order of the filings. Each machine records the index of `detected`, daily or full, as
+    /// once, and returns the outcomes in the order of the filings. Each machine records the index of `detected`, daily or full, as
     /// the input of its files.
     ///
     /// A filing runs no machine if its stored instance passes the size and SHA-256 check and its
@@ -574,20 +653,22 @@ where
                 result,
             }
         });
-        futures_util::stream::iter(extractions)
-            .buffered(self.in_flight)
-            .collect()
-            .await
+        in_input_order(extractions, self.in_flight).await
     }
 
     /// Runs one `submissions` machine per distinct CIK of `filings`, at most
-    /// [`in_flight`](Self::in_flight) at once, in the order in which each CIK first appears.
+    /// [`in_flight`](Self::in_flight) at once, and returns the outcomes in the order in which each
+    /// CIK first appears.
+    /// Returns no outcome with [`SubmissionsMode::Skip`].
     async fn extract_companies(
         &self,
         date: Date,
         filings: &[FilingRef],
         observer: &(impl Fn(&Unit, RunEvent<'_>) + Sync),
     ) -> Vec<CompanyOutcome> {
+        if self.submissions == SubmissionsMode::Skip {
+            return Vec::new();
+        }
         let mut ciks: Vec<&Cik> = Vec::new();
         for filing in filings {
             if !ciks.contains(&filing.cik()) {
@@ -621,11 +702,29 @@ where
                 result,
             }
         });
-        futures_util::stream::iter(extractions)
-            .buffered(self.in_flight)
-            .collect()
-            .await
+        in_input_order(extractions, self.in_flight).await
     }
+}
+
+/// Runs `machines`, at most `in_flight` at once, and returns their outputs in the order of
+/// `machines`.
+///
+/// A machine starts as soon as any running machine ends. A slow machine holds only its own slot,
+/// so it does not stop the machines after it.
+async fn in_input_order<T>(
+    machines: impl Iterator<Item = impl Future<Output = T>>,
+    in_flight: usize,
+) -> Vec<T> {
+    let mut outputs: Vec<(usize, T)> = futures_util::stream::iter(
+        machines
+            .enumerate()
+            .map(|(index, machine)| async move { (index, machine.await) }),
+    )
+    .buffer_unordered(in_flight)
+    .collect()
+    .await;
+    outputs.sort_unstable_by_key(|(index, _)| *index);
+    outputs.into_iter().map(|(_, output)| output).collect()
 }
 
 /// Returns the error of `date` if the full index of its quarter does not cover it yet: if `date`

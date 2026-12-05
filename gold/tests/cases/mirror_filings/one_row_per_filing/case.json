@@ -1,0 +1,5 @@
+{
+  "description": "A filing in both an instance document and a Notes file keeps the instance row, even if the Notes row loaded later. Among rows of one source, the latest loaded_at wins.",
+  "sql": "mirror_filings.sql",
+  "mode": "select"
+}

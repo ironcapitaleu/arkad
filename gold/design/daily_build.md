@@ -1,0 +1,662 @@
+# Daily Build and Export of Gold
+
+This document describes how gold is built in BigQuery and how its files reach the frontend each
+day. [`../DESIGN.md`](../DESIGN.md) defines the files and every value in them. This document
+defines the tables, the SQL, the steps of the daily run, the tests, and the checks before a deploy.
+
+Four ADRs hold the decisions behind this design:
+
+- [ADR 0106](../../docs/adr/0106-gold-in-bigquery-served-as-static-files.md) and its Amendment 1:
+  gold lives in native BigQuery tables and reaches the frontend as static files. Amendment 1 sets
+  which silver reads use changed units.
+- [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md): the build runs
+  one SQL procedure per table.
+- [ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md): the export job
+  publishes one archive, and the Pages build of the frontend fetches it.
+- [ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md): the files cover
+  every company with a 10-K or 10-Q in silver.
+
+## Terms
+
+- **Unit**: one row of the view `silver.unit_manifests`. It names a dataset, a `source`, a
+  `unit_key`, and its Parquet files. `sec/design/pipeline/silver_writer_and_jobs.md` defines it.
+- **Staging table**: a native table of the dataset `gold` that holds a copy of the silver rows
+  that gold reads. Its name starts with `mirror_`.
+- **As-is unit**: a unit of the dataset `as_is_facts`.
+- **Ledger**: the table `gold.built_units`. It lists each as-is unit whose rows
+  `mirror_as_is_facts` holds.
+- **Output table**: a table that holds values of the files. The SQL of one output table reads only
+  tables of `gold`.
+- **Release**: one archive of all gold files of one build, with a manifest.
+
+## The Daily Path
+
+Cloud Scheduler starts the workflow `daily-run` at 07:13 UTC. The workflow runs the steps below in
+this order. A failed step fails the run, and no later step starts.
+
+```mermaid
+flowchart TD
+    sched["Cloud Scheduler 07:13 UTC<br/>starts the workflow daily-run"] --> filings_job["job daily-filings<br/>out: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json"]
+    filings_job --> silver["workflow silver-daily<br/>out: silver units"]
+    silver --> guard
+
+    subgraph golddaily ["workflow gold-daily"]
+        guard["Step 0<br/>list the executions of gold-daily and daily-run<br/>fails if another one is ACTIVE"] --> load
+        load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
+        load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: view silver.standardized_facts<br/>out: mirror_standardized_facts"]
+        msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
+        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_as_is_facts, built_units, build_lock, build_runs"]
+        rm --> tick["Step 5<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
+        tick --> comp["Step 6<br/>build_companies<br/>in: mirror_filings, tickers, mirror_standardized_facts<br/>out: companies"]
+        comp --> fil["Step 7<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
+        fil --> sp["Step 8<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
+        sp --> sl["Step 9<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
+        sl --> se["Step 10<br/>build_split_events<br/>in: mirror_as_is_facts, mirror_filings<br/>out: split_events"]
+        se --> sh["Step 11<br/>build_shares<br/>in: mirror_as_is_facts, mirror_filings, split_events<br/>out: shares"]
+        sh --> psl["Step 12<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
+        psl --> met["Step 13<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
+        met --> scr["Step 14<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
+        scr --> seg["Step 15<br/>build_segments<br/>in: mirror_as_is_facts, statement_periods, view segment_labels<br/>out: segments"]
+        seg --> files["Step 16<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
+    end
+
+    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
+    export --> hook["deploy hook of branch dev<br/>secret pages-deploy-hook"]
+    hook --> pages["Cloudflare Pages build<br/>in: latest.json and the archive<br/>out: public/data/"]
+    pages --> site["arkadic.dev"]
+```
+
+### Daily Order
+
+STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
+optional map with two keys:
+
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it. If it is
+  unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
+- `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
+  sets it. Step 0 skips that execution.
+
+The `build_id` is the ID of the workflow execution.
+
+Steps 1 to 16 each run one BigQuery job in the region of the workflow, through the BigQuery
+connector of Workflows. Each job has the labels `gold_build_id` and `gold_step`, so a person finds
+the jobs of a run in the job history. A GB is 10^9 bytes. Step 1 loads the file as CSV with a tab
+as the field delimiter and no quote character, so the whole file is one row of the column `body`.
+Step 4 passes `mode` and `build_id` as SQL literals. `mode` is `daily` or `full`, and `build_id`
+is a UUID, so neither can hold a quote.
+
+| Step | Call | Reads | Writes | `maximum_bytes_billed` |
+| ---- | ---- | ----- | ------ | ---------------------- |
+| 0 | List the executions of `gold-daily` and `daily-run` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
+| 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
+| 2 | `CALL gold.build_mirror_standardized_facts()` | View `silver.standardized_facts` | `mirror_standardized_facts` | 20 GB |
+| 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_as_is_facts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
+| 5 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 5 GB |
+| 6 | `CALL gold.build_companies()` | `mirror_filings`, `tickers`, `mirror_standardized_facts` | `companies` | 5 GB |
+| 7 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
+| 8 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
+| 9 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
+| 10 | `CALL gold.build_split_events()` | `mirror_as_is_facts`, `mirror_filings` | `split_events` | 5 GB |
+| 11 | `CALL gold.build_shares()` | `mirror_as_is_facts`, `mirror_filings`, `split_events` | `shares` | 5 GB |
+| 12 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
+| 13 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
+| 14 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
+| 15 | `CALL gold.build_segments()` | `mirror_as_is_facts`, `statement_periods`, view `segment_labels` | `segments` | 5 GB |
+| 16 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
+
+Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
+argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
+state `ACTIVE`. If it finds one other than its own execution and its `parent_execution`, the run
+fails and changes nothing. So no run calls the procedures while another run builds or while
+`gold-export` of a `daily-run` reads `gold.files`. The body of a `build_<table>` procedure has no
+transaction. If two runs overlap, both can run `TRUNCATE TABLE` before either runs `INSERT`, and
+the table then holds its rows twice.
+
+A list of the executions holds at most 100 of them. If a list has a next page, more than 100
+executions are active, and step 0 fails too.
+
+The workflow checks the `errorResult` of each job and raises an error if the job holds one. No
+step catches an error, so a failed step fails the workflow, and no later step runs. A step reads
+only the view `segment_labels` and tables that an earlier step wrote.
+
+The workflow returns a map with `build_id`, `mode`, and `steps`. `steps` holds one entry per job,
+in the order of the run, with `step`, `job_id`, and `bytes_billed`. `bytes_billed` is the
+`totalBytesBilled` of the job statistics, and 0 for the load job of step 1.
+`deploy/tofu/tests/gold_daily.tftest.hcl` checks the order of the steps, the stop on a failed job,
+the mode, and each `maximum_bytes_billed`.
+"Cost" checks each `maximum_bytes_billed` against the estimate of its step.
+
+After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
+`gold-daily` to the job as the container environment variable `GOLD_BUILD_ID`, an override of this
+run of the job. Then `daily-run` calls the deploy hook of the Pages project. If the export fails,
+`daily-run` calls no hook.
+
+## Dataset `gold`
+
+The dataset `gold` lives in the region of silver, `europe-west6` in development. OpenTofu creates
+the dataset, the tables, the procedures, and the view `segment_labels`. The schema of each table
+is one file `deploy/tofu/bigquery/gold/<table>.json`. Each file is a JSON object with the keys
+`clustering`, `description`, and `schema`. The `description` says what one row is. Each field
+object has `name`, `type`, `mode`, and `description`.
+
+No step creates or replaces a table at run time. The procedures write rows with DML only. No table
+has a partition, because the largest table holds about 15 million rows.
+
+`cik` is the CIK with ten digits as `STRING`, such as `0000320193`. Every gold table names the
+company `cik`, the staging tables too. The SQL of a staging table renames the silver column
+`entity_id` to `cik` and left-pads it to ten digits.
+
+### Staging and Control Tables
+
+| Table | Written by | Rows | Clustered by |
+| ----- | ---------- | ---- | ------------ |
+| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads | `cik`, `concept` |
+| `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
+| `mirror_as_is_facts` | `refresh_mirror.sql` | Rows of the as-is units in the ledger that gold reads | `cik`, `concept_name` |
+| `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
+| `built_units` | `refresh_mirror.sql` | One row per as-is unit whose rows `mirror_as_is_facts` holds | None |
+| `build_lock` | `refresh_mirror.sql` | One lock row, or more after first builds that overlap | None |
+| `build_runs` | `refresh_mirror.sql` | One row per run of `gold-daily` | None |
+
+"Staging" gives the columns and the rules of each staging and control table.
+
+### Output Tables
+
+Each output table has one SQL file of the same name, and each is clustered by `cik`. An amount is
+`BIGNUMERIC`, a ratio is `FLOAT64`. A row with a `null` value stays out of `statement_lines` and
+`metrics`.
+
+| Table | One row per | Columns | Feeds |
+| ----- | ----------- | ------- | ----- |
+| `tickers` | Company in the SEC file | `cik`, `tickers` (`ARRAY<STRING>`, the main ticker first), `name` (the SEC title) | `companies` |
+| `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed` | `companies.json`, `company` |
+| `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
+| `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
+| `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed` | `financials.*.lines`, `financials.*.derived` |
+| `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines` |
+| `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
+| `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
+| `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
+| `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, and `currency` | `screener.json` |
+| `segments` | Segment and fiscal year | `cik`, `axis` (`business` or `geographic`), `member`, `name`, `name_source` (`mapping` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `segments` |
+| `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
+
+`statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
+`true`. The rule of [`../DESIGN.md`, "Derived Subtotals"](../DESIGN.md#derived-subtotals) applies
+to every company, in each block and period where `GrossProfit` or `OperatingExpenses` has no
+value. It fills both lines of Amazon, Meta, and Alphabet, and `OperatingExpenses` of Microsoft.
+`statement_lines.filed` is the filing date of the value. `per_share_lines` uses it to apply each
+split filed after the value. A row of `metrics` sets exactly one of `value` and `amount`. An amount
+metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share lines from
+`per_share_lines`, not from `statement_lines`.
+
+The view `segment_labels` has the columns `cik`, `member`, and `label`. OpenTofu writes its query
+from `gold/segment_labels.csv`, so a change to the mapping deploys through CD.
+
+## Staging
+
+Three SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirror_filings.sql`,
+and `refresh_mirror.sql`. The first two read a full silver view each day. The third reads only the
+changed as-is units, through the ledger.
+
+### Full Reads of the Views
+
+`build_mirror_standardized_facts` and `build_mirror_filings` read the views
+`silver.standardized_facts` and `silver.filings` in full each day. A view reads the files of the
+current units only. Each procedure replaces all rows of its table with `TRUNCATE TABLE` and
+`INSERT`, as "The SQL" says.
+
+`mirror_standardized_facts` has the columns `cik`, `concept`, `period_start`, `period_end`,
+`quarters`, `unit`, `value`, `rule`, `restated`, `filing_id`, and `computed_at`. `filing_id` is
+the filing of the first input of the fact. A row of the view enters the table if all of these hold:
+
+- It has no dimension and no `scope`.
+- Its `change` is not `removed`.
+- Its `period_end` is on or after 2014-01-01.
+- It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, and `unit`. The
+  current row has the latest `computed_at`, then the latest `loaded_at`.
+  [`../DESIGN.md`, "Current Rows"](../DESIGN.md#current-rows) holds the exact rule.
+
+`mirror_filings` has the columns `filing_id`, `cik`, `accession_number`, `form`, `is_amendment`,
+`filed`, `accepted`, `period_of_report`, `fiscal_year`, `fiscal_period`, `company_name`, `sic`,
+`fiscal_year_end_month`, `tickers`, and `source`. It holds one row per accession number: the
+`filing_id` without its prefix `sec:`. If a filing has a row from the instance and a row from a
+Notes file, the instance row wins. Among rows of one source, the latest `loaded_at` wins. The forms
+are 10-K, 10-Q, 10-KT, 10-QT, and the amendment `/A` of each. `sic` is the industry code of silver
+if its scheme is `sic`. The column `tickers` keeps the symbols of silver in their order, but no
+output table reads it. The tickers of the files come from the SEC file,
+as "Tickers" says.
+
+### The Ledger of As-Is Units
+
+`as_is_facts` is about 98 GB, so a daily read of the full view costs too much. `refresh_mirror`
+reads only the as-is units that changed since the last run. The ledger `built_units` holds the
+units that `mirror_as_is_facts` holds.
+
+`mirror_as_is_facts` has the columns `filing_id`, `cik`, `concept_name`, `period_start`,
+`period_end`, `quarters`, `unit`, `dimensions`, `value_numeric`, `copy_rank`, `filed`, `accepted`,
+`source`, and `unit_key`. `dimensions` keeps the shape of silver: a repeated record `item` with
+`axis` and `member` ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
+A row of silver enters the table in one of two cases:
+
+- Its concept is `CommonStockSharesOutstanding`, with any dimensions.
+- It is a segment fact: `quarters` 4, one of the four segment concepts, and a dimension on the axis
+  `BusinessSegments` or `Geographical`. The four concepts are
+  `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `SalesRevenueNet`, and
+  `OperatingIncomeLoss`.
+
+`built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
+`written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
+
+`refresh_mirror` first copies the ledger into a temporary table, the snapshot. Then it compares the
+as-is units of `silver.unit_manifests` with the snapshot:
+
+1. **Insert set.** A current as-is unit with no ledger row of the same `dataset`, `source`,
+   `unit_kind`, `unit_key`, `execution_id`, and `written_at`. A new filing day, a new Notes file,
+   and a retry that replaces a unit land here.
+2. **Delete set.** A ledger row with no current unit. A replaced unit lands here.
+3. **Guard.** In the mode `daily`, if the Parquet files of the insert set hold more than 2 GB,
+   `refresh_mirror` raises an error before it reads an as-is fact. It changes nothing. The files
+   of a unit list their bytes in `unit_manifests`. A person starts the mode `full` for a larger
+   read.
+4. **Read.** Read the rows of the insert set into a temporary table, before the transaction.
+5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
+   `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
+   its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
+   whole table, an estimated 1 GB, as "Cost" says. If both sets are empty, the mode `daily` skips
+   the `DELETE` and the `INSERT` of step 6.
+6. **Insert.** Insert the rows of the temporary table.
+7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
+   `build_id`.
+8. **Run.** Insert the row of `build_runs`.
+
+In the mode `full`, `refresh_mirror` empties `mirror_as_is_facts` and the ledger, and every current
+as-is unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
+with the argument `full: true` of `gold-daily`. The first run needs it, because the empty ledger
+puts every as-is unit, about 12 GB of files, in the insert set.
+
+`refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
+Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
+`description`.
+
+### The Lock and the Ledger Check
+
+Three more steps of `refresh_mirror` stop two overlapping runs from inserting a unit twice:
+
+- Before the transaction, `refresh_mirror` inserts a row into `build_lock` if the table holds none.
+  A test runs the same file, so each test gets the row too.
+- In the transaction, `refresh_mirror` first updates every row of `build_lock` with its
+  `build_id`. If the update changes no row (`@@row_count = 0`), it raises an error. If first runs
+  overlap, each can insert a row, so the table can hold more than one. Each run updates every row,
+  so two transactions still conflict.
+- Then `refresh_mirror` compares the ledger with the snapshot, on all columns. If a row is in one
+  of them and not in the other, another run committed after the snapshot. Then `refresh_mirror`
+  rolls back the transaction and raises an error, and the run changes no table. A first run keeps
+  the row it inserted into `build_lock`.
+
+The snapshot comes before the read of the manifests. A run that committed before the snapshot
+wrote its ledger rows before this run read the manifests. So this run sees the same versions or
+later ones. The ledger check covers a run that committed after the snapshot and before the
+transaction started, because a transaction reads the tables as they were when it started. The lock
+covers a run that commits while the transaction runs.
+BigQuery cancels one of two transactions that update the same rows
+([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
+2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
+last good run wrote them. No test covers the lock. A case needs a pause between the read and the
+transaction, and a test with two overlapping runs needs the procedure in development.
+
+### The Read of the Insert Set
+
+The read of step 4 filters on the Hive columns `source` and `unit_key` of
+`silver.as_is_facts_all_units`, so BigQuery reads only the folders of those units. The filter
+takes its keys from a script variable:
+
+```sql
+SET (..., instance_keys, notes_keys, insert_paths) = (SELECT AS STRUCT ... FROM refresh_insert_set);
+SELECT * FROM `${silver}.as_is_facts_all_units`
+WHERE source = 'instance'
+  AND unit_key IN UNNEST(instance_keys)
+  AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
+UNION ALL
+SELECT * FROM `${silver}.as_is_facts_all_units`
+WHERE source = 'notes' AND ...
+```
+
+Each `source` has its own variable of keys. The read also filters on `_FILE_NAME`, with the files
+that `unit_manifests` lists for the units of the insert set. A folder also holds the files of a
+replaced version and of a failed attempt of its unit, and this filter skips them. A manifest lists
+the path of a file below the bucket, and `_FILE_NAME` starts with `gs://<bucket>/`. The SQL knows
+only `${gold}` and `${silver}`, not the bucket, so the filter drops the bucket from `_FILE_NAME`.
+
+One `SET` statement fills all variables of the script, because each statement bills at least 10 MB
+for each table it reads.
+
+Measured on 2026-12-04, for the filing day 2026-12-03: the read processed 6.5 MB and billed 10 MB,
+the minimum of a query. The statement that set the keys billed 10 MB too. A filter on `STRUCT(source, unit_key)`
+skips no folder: the same read of all current units billed 136 GB. A filter outside a silver view
+also scans the whole view. So `refresh_mirror` reads the external table, never the view
+`as_is_facts`.
+
+Measured on 2026-12-04, for the monthly Notes unit `2026_10`: the read of
+`refresh_mirror.sql`, with the filters above, read 3 files and returned 5,886 rows. It processed
+265 MB and billed 265 MB. The `SET` of its variables billed 10 MB.
+
+The filter on `_FILE_NAME` skips files. Measured on 2026-12-04, for the filing day 2026-12-03,
+whose folder held the file of its current version and the file of an older one:
+
+| Read | Files | Rows | Processed | Billed |
+| ---- | ----- | ---- | --------- | ------ |
+| With the filter on `_FILE_NAME` | 1 | 45,226 | 9.5 MB | 10 MB |
+| Without it | 2 | 90,452 | 19.0 MB | 19.9 MB |
+
+Without the filter, the read returns each row of the unit twice.
+
+### Runs and `as_of`
+
+`build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
+`inserted_units`, `deleted_units`, and `as_of`. `as_of` is the date of the latest `written_at`
+among the current units of `standardized_facts`, `as_is_facts`, and `filings` in
+`silver.unit_manifests`. `files.sql` writes it into each file.
+
+Only `daily-run` starts the job `gold-export`. A run of `gold-daily` that a person starts, such as
+one with `full: true`, writes no release. The site shows its tables after the export of the next
+`daily-run`.
+
+## The SQL
+
+The SQL lives in `gold/sql/`, one file per table. OpenTofu (STA-708) creates one procedure
+`gold.build_<table>()` per file, as a `google_bigquery_routine`, and renders the file with
+`templatefile`.
+
+- A file uses only the plain variables `${gold}` and `${silver}`, the full names of the two
+  datasets, such as `arkad-dev-516509.gold`.
+- Each file but `refresh_mirror.sql` holds one `SELECT` that yields all rows of its table. The
+  columns follow the order of the schema.
+- Each file but `refresh_mirror.sql` ends with its `SELECT`, with or without a final `;`. A
+  comment after the `SELECT` uses `--`, because the template removes the final `;` only before
+  such comments.
+- The body of each procedure wraps that `SELECT` in two statements, with no transaction:
+
+  ```sql
+  TRUNCATE TABLE ${gold}.<table>;
+  INSERT INTO ${gold}.<table> (<columns>) <select>;
+  ```
+
+- `refresh_mirror.sql` is a script. It is the body of the procedure
+  `gold.refresh_mirror(mode STRING, build_id STRING)`.
+- Only `mirror_standardized_facts.sql`, `mirror_filings.sql`, and `refresh_mirror.sql` read
+  `${silver}`. Every other file reads only tables of `${gold}`.
+- Each file starts with a header comment: `-- Table: <table>. Inputs: <tables>. Ticket: STA-7xx.`
+  The next line says what one row is.
+
+Each `build_<table>` procedure rebuilds its whole table, so a restated value reaches every output
+table on the next run. `TRUNCATE TABLE` bills 0 bytes. A `DELETE` of all rows bills the size of the
+whole table, so the body uses no `DELETE` and no transaction. If the `INSERT` fails, the table stays
+empty, and the step fails the run. The export reads the tables only after every step of
+`gold-daily` passed, so no export reads an empty or a half-built table. The next good run fills the
+table again.
+
+## Tests
+
+The SQL tests run in BigQuery in development, through the local runner `gold/tests/run.py`. An
+agent or a person runs it while working on a SQL file. CI runs no BigQuery query, so CI does not
+run these tests.
+
+```sh
+python3 gold/tests/run.py [--project arkad-dev-516509] [case_dir ...]
+```
+
+Without a case, the runner runs every case under `gold/tests/cases/`. A case is a folder
+`gold/tests/cases/<table>/<case_name>/` with three parts:
+
+- `case.json`: `{"sql": "statement_lines.sql", "mode": "select" | "script", "args": {...}}`.
+- `input/<dataset>.<table>.json`: a JSON array of the literal input rows of each input table, such
+  as `input/gold.mirror_filings.json`.
+- `expected/<table>.json`: a JSON array of the expected rows. The order does not matter.
+
+The runner builds one BigQuery script and runs it with `bq query`:
+
+1. For each input table, it creates a temporary table from the literal rows, typed by the schema
+   of the table. A silver view uses the subset of columns that the case gives. A silver external
+   table gets a column `file_name` for its pseudo column `_FILE_NAME`.
+2. It rewrites each reference to `${gold}.<table>` and `${silver}.<table>` to the temporary table,
+   and each `_FILE_NAME` to `file_name`.
+3. In the mode `select`, it runs the file as `CREATE TEMP TABLE _result AS <sql>`. In the mode
+   `script`, it runs the file, with a `DECLARE` for each value of `args`.
+4. It ends with one `SELECT` that returns each expected table as JSON rows.
+5. It compares the rows after a canonical JSON form: sorted keys, and numbers as normalized
+   decimal strings.
+
+The runner reads no real table and writes no table. A temporary table lives only in the session of
+the script. Each run sets `--maximum_bytes_billed=1000000000`.
+
+A case checks the rows that the SQL returns or writes for its input rows. A temporary table has no
+Hive folders and no Parquet files. So the runner does not test whether the read of step 4 skips
+folders by `source` and `unit_key`, or files by `_FILE_NAME`. STA-713 measures the bytes of that
+read in development.
+
+Before the cases, the runner checks the filter on the as-is units. A file of `gold/sql/` fails the
+run if one of its statements reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`. It
+also fails if it holds `(source, unit_key)`, `(unit_key, source)`, or a `STRUCT(` with `unit_key`. Only `unit_key IN UNNEST(...)` skips
+the folders of the other units, as "The Read of the Insert Set" says.
+
+## The Export Job
+
+The export job is the binary `gold-export` of the workspace crate `gold`, in the directory `gold/`.
+It follows `AGENTS.md`, "Deployment": a static build, a distroless image, and the stage
+`gold-export` of the root `Dockerfile`. It runs as the Cloud Run job `gold-export`, with the
+service account `gold-export`.
+
+The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
+through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
+computes no value. Each row holds the path and the JSON text of one file.
+
+The job reads three environment variables:
+
+- `ARKAD_FILES_TABLE`: the table `gold.files`, as `project.dataset.table`.
+- `ARKAD_FILES_BUCKET`: the bucket of the releases.
+- `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
+
+The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
+
+The job runs these checks on each file, in this order. One failed check fails the job, and the
+error names the file and the check:
+
+1. `kind`: the kind of the row is `companies`, `screener`, or `company`.
+2. `path`: the path fits the kind, with a CIK of 10 digits for a company file.
+3. `unique_path`: no other row has the same path.
+4. `json`: the body is JSON text.
+5. `schema`: the body passes its JSON Schema of `gold/contract/`. The binary compiles the schemas
+   in.
+6. `table_lengths`: all arrays of each table of the body have the same length.
+7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
+   `financials.annual.period_ends`.
+8. `schema_version`: the schema version of the row is the `schema_version` of the body.
+9. `body_cik`: the body of a company file names the CIK of its path.
+
+After the last page, the check `company_listing` runs: each company of `companies.json` has a
+company file, and `companies.json` lists each company file once.
+
+## Bucket and Paths
+
+The job writes the release to the bucket `<project>-gold-files`, `arkad-dev-516509-gold-files` in
+development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so anyone can read it.
+
+| Path | Content |
+| ---- | ------- |
+| `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
+| `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, and its count of `files` |
+| `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
+
+The job writes `latest.json` last. If a check fails, the job writes no pointer, so `latest.json`
+keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after
+90 days.
+
+## Delivery to Cloudflare Pages
+
+The Pages project `arkad-frontend` builds the frontend from GitHub with `npm run build`
+([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The data
+reaches it at build time:
+
+1. After the export, `daily-run` sends a `POST` to the deploy hook of the branch `dev` of
+   `arkad-frontend`. The hook URL lives in the Secret Manager secret `pages-deploy-hook`.
+2. Before `npm run build`, a script of the frontend reads
+   `https://storage.googleapis.com/<bucket>/latest.json`.
+3. The script downloads the archive and checks its SHA-256 and each `schema_version`.
+4. The script unpacks the files into `public/data/`. The site serves `/data/companies.json`,
+   `/data/screener.json`, and `/data/companies/<cik>.json`.
+
+The script picks its source by the branch that Pages builds, from `CF_PAGES_BRANCH`:
+
+| Branch | Source | On a failed download or check |
+| ------ | ------ | ----------------------------- |
+| `dev` | The bucket of development | The build fails, and Pages keeps the last good deployment |
+| A preview branch | The bucket of development | The script copies the fixtures of the frontend |
+| `main` | The fixtures, until production has a release | The build fails |
+
+The bucket names are not secret, so they are constants of the script. A push to the frontend also
+builds with the current release, so the data and the code deploy on their own schedules.
+
+## Tickers
+
+The SEC file `company_tickers.json` lists each company with its tickers and its title
+([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). It is one
+JSON object, and it holds only current values. Each entry has a position, `cik_str`, `ticker`, and
+`title`.
+
+1. **Copy.** The job `daily-filings` copies the file byte for byte, with the SEC client of the
+   crate `sec`, to `gs://<project>-raw/sec/company_tickers/latest.json`. It also writes a dated
+   copy `gs://<project>-raw/sec/company_tickers/<YYYY-MM-DD>.json`. If the copy fails,
+   `latest.json` stays in place, and the job logs a warning.
+2. **Load.** Step 1 of `gold-daily` loads `latest.json` into `mirror_company_tickers` with a load
+   job. The load reads the file as CSV with one column `body`, the tab as the field delimiter, and
+   no quote character. So the table holds one row with the whole file as text.
+3. **Parse.** `tickers.sql` parses `body` with the JSON functions of BigQuery. It writes one row
+   per CIK. If `mirror_company_tickers` holds a number of rows other than 1, `tickers.sql` raises an
+   error, and the step fails the run. A file with more than one line loads as more than one row.
+4. **Main ticker.** The main ticker of a company is its entry with the lowest position in the file.
+   It comes first in `tickers`. `name` is the title of that entry.
+
+`companies.sql` takes `name` and `tickers` from `tickers`, never from `mirror_filings.tickers`. A
+company without an entry in the file has an empty `tickers` array in `companies`, and the company
+name of its latest filing as `name`
+([`../DESIGN.md`, "`companies.json`"](../DESIGN.md#companiesjson)).
+
+## Segment Labels
+
+Gold reads the segment values from `as_is_facts`, through `mirror_as_is_facts`. Silver names the
+geographic axis `Geographical`. A member of `BusinessSegments` gets the `axis` value `business`, and a member of
+`Geographical` gets `geographic`.
+
+[`../DESIGN.md`, "Segment Labels"](../DESIGN.md#segment-labels) defines the file
+`gold/segment_labels.csv` and the rule for a member without a row. A name has at most 24
+characters, and the contract checks this length. The view `segment_labels` reads the file, and
+`segments.sql` joins it on `cik` and `member`.
+
+A member that gets its name from a row of the file has `name_source` `mapping`. A member that
+gets its name by the rule has `name_source` `rule`. The query
+`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists these
+members.
+
+## Coverage
+
+The files cover every company with a 10-K or 10-Q in silver, as
+[`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
+([ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)).
+
+- On 2026-12-04, silver in development holds 15,298 such companies. Their first filing is from
+  2009-04-15.
+- A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
+  files and the two list files.
+
+## Cost
+
+BigQuery bills nothing for the first 1 TiB (1,100 GB) of queries each month
+([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-04). Above it, a
+query in `europe-west6` costs US$8.75 per TiB
+([ADR 0106](../../docs/adr/0106-gold-in-bigquery-served-as-static-files.md)). Each statement that
+reads a table bills at least 10 MB. `TRUNCATE TABLE` is a metadata operation and bills 0 bytes
+([TRUNCATE TABLE statement](https://cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax#truncate_table_statement),
+accessed 2026-12-04). A `DELETE` bills the size of the whole table.
+
+The sizes of the gold tables are estimates: a count of rows times the bytes of a row. BigQuery
+stores a `BIGNUMERIC` in 32 bytes, an `INT64`, a `DATE`, or a `TIMESTAMP` in 8, and a `STRING` in 2
+plus its length.
+
+| Table | Estimated size | Basis |
+| ----- | -------------- | ----- |
+| `mirror_standardized_facts` | 1.7 GB | 11 million rows of about 155 bytes. The statements query of ADR 0106 returned 11.0 million rows for all companies |
+| `mirror_filings` | 0.1 GB | 417,275 rows of the forms of gold, of 429,292 rows in the view. The read of the columns that gold needs billed 110 MB |
+| `mirror_as_is_facts` | 1 GB | About 4 million share and segment facts of about 250 bytes. Not measured |
+| `statement_lines` | 1.3 GB | At most the 11 million rows of `mirror_standardized_facts`, of about 120 bytes |
+| `metrics` | 0.8 GB | 9 metrics in each period of each company, about 9 million rows of about 86 bytes |
+| `files` | 1 GB | 15,298 company files. The file of Apple, one of the largest, is 63 KB |
+| Each other output table | Less than 0.2 GB | |
+
+Each `build_<table>` step bills the read of its input tables. The estimate takes each input table
+in full, or the columns the step needs.
+
+| Step | Bytes billed per day | Basis | `maximum_bytes_billed` |
+| ---- | -------------------- | ----- | ---------------------- |
+| 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
+| 1. Load of the tickers | 0 | A load job bills nothing | None |
+| 2. `build_mirror_standardized_facts` | 8.1 GB | Full read of the view `silver.standardized_facts`, measured | 20 GB |
+| 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 1.1 GB on a day with a changed unit, 0.1 GB without. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set and the insert set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB. A day without a changed unit skips the `DELETE` | 20 GB |
+| 5. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
+| 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and five columns of `mirror_standardized_facts` | 5 GB |
+| 7. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
+| 8. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
+| 9. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
+| 10. `build_split_events` | 1 GB | `mirror_as_is_facts`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
+| 11. `build_shares` | 1 GB | `mirror_as_is_facts`, `split_events`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
+| 12. `build_per_share_lines` | 1.3 GB | `statement_lines`, `split_events` | 5 GB |
+| 13. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
+| 14. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |
+| 15. `build_segments` | 1 GB | `mirror_as_is_facts`, `statement_periods`, `segment_labels` | 5 GB |
+| 16. `build_files` | 3 GB | `statement_lines` 1.3 GB, `metrics` 0.8 GB, and at most 0.9 GB for `build_runs`, `companies`, `filings`, `statement_periods`, `per_share_lines`, `screener`, `shares`, and `segments` | 5 GB |
+| `gold-export` | 0 | `tabledata.list` runs no query | None |
+
+The measured reads ran on 2026-12-04 in `arkad-dev-516509`. Each cap is above the estimate of its
+step. Step 16 has the least room: 3 GB under a cap of 5 GB. In the mode `full`, `refresh_mirror`
+reads every current as-is unit, about 98 GB, and deletes about 1 GB, under its cap of 120 GB. If a
+step passes its cap, BigQuery cancels the step, and the run fails.
+
+A daily run bills about 23 GB on a day with a changed unit, and about 22 GB without. The estimate
+takes 9 of 30 days without a changed unit, such as weekends and holidays. Then 30 daily runs bill
+about 670 GB, 61% of the free tier. The other work in development keeps about 430 GB of each month.
+
+The first month leaves little headroom. On 2026-12-04, other work in development used about 600 GB
+of December. If the daily runs start on 2026-12-05, the 27 runs of December bill about 600 GB. 9 of
+these runs fall on a weekend or on 2026-12-25. December then reaches about 1,200 GB, about 100 GB
+over the free tier. That costs about US$1, plus the cost of each other query of December.
+
+The staging and output tables take an estimated 7 GB of the 10 GiB of free storage.
+
+## Access
+
+STA-708 creates the service accounts and their roles.
+
+| Principal | Roles | Why |
+| --------- | ----- | --- |
+| `gold-build` | `roles/bigquery.dataEditor` on `gold`, `roles/bigquery.dataViewer` on `silver`, `roles/bigquery.jobUser` on the project | Runs the workflow `gold-daily` and its procedures |
+| `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` and `daily-run` in step 0 |
+| `gold-build` | `roles/storage.objectViewer` on the datasets bucket, and on the raw bucket under `sec/company_tickers/` | Reads the external tables of silver and the tickers file |
+| `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files` | Reads `gold.files` and writes the release |
+| The runtime of `daily-run` | Runs `gold-daily` and the job `gold-export`, reads the secret `pages-deploy-hook` | Starts the steps and calls the deploy hook |
+| Each entry of `agent_members` | `roles/bigquery.dataViewer` on `gold` | Reads gold, as it reads silver |
+
+## Open Points
+
+- **SQL tests in CI.** CI runs no BigQuery query, so no CI job runs the SQL tests. How CI tests the
+  SQL is a fog item of the project.
+- **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
+  sees it only in the list of executions.
+- **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
+- **Cost.** A daily run bills an estimated 23 GB, and December passes the free tier by about
+  100 GB. STA-713 measures the table sizes and the bytes of each step after the first run.
+- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
+  applies it to the whole script or to each statement.
+- **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
+  hook.

@@ -16,9 +16,19 @@ use super::table_read_error::TableReadError;
 
 /// Reads the rows of one table of a Notes file, in the order of the member.
 ///
-/// The reader follows the dialect of the Notes files: a tab between fields, `"` around a field
-/// that holds a tab or a quote, and `""` for a quote inside such a field. Each item is one row, or
-/// the first error. After an error, the reader returns `None`.
+/// The reader follows the dialect of the Notes files: one row per line and a tab between fields.
+/// A field is quoted if it starts with `"`, doubles each `"` inside, and ends with a `"` before the
+/// next tab or the end of the line. The reader takes the text between the quotes, with each `""`
+/// as one `"`. Any other field is text as written. Some SEC files hold a `"` that breaks these
+/// rules, such as a `"` at the start of a field that no `"` closes. Each item is one row, or the
+/// first error. After an error, the reader returns `None`.
+///
+/// A row needs one field per column. If the quoted fields give another count, the row fails with
+/// [`TableReadError::UnexpectedFieldCount`]. One exception: a `txt.tsv` row with more fields. Its
+/// last column `value` holds free text, and some rows of the SEC hold a tab in it without quotes.
+/// The reader joins the extra fields back into `value` with a tab, so the row keeps its text. It
+/// tries the quoted fields first. If `footlen` or `context` then moves, it tries the split at each
+/// tab.
 ///
 /// The reader holds its own reference to the zipped bytes, so readers of two tables can run on two
 /// threads. It checks the CRC-32 and a member shorter than its unzipped size after the last row,
@@ -43,9 +53,9 @@ impl TableReader {
     ) -> Result<Self, TableReadError> {
         let mut rows = ReaderBuilder::new()
             .delimiter(b'\t')
-            .quote(b'"')
+            .quoting(false)
             .has_headers(false)
-            .flexible(false)
+            .flexible(true)
             .from_reader(member.stream());
         let mut header = StringRecord::new();
         rows.read_record(&mut header)
@@ -96,7 +106,7 @@ impl Iterator for TableReader {
                     self.done = true;
                     Some(Err(mismatch.for_table(self.table)))
                 }
-                None => Some(Ok(TableRow(record))),
+                None => Some(self.row(record)),
             },
             Ok(false) => {
                 self.done = true;
@@ -112,6 +122,111 @@ impl Iterator for TableReader {
             }
         }
     }
+}
+
+impl TableReader {
+    /// Returns the fields of the record, with its quoted fields read, if their count matches the
+    /// header. Joins the extra fields of a `txt.tsv` row into its last column, as the type docs
+    /// say. Any other count is an error that ends the read.
+    fn row(&mut self, record: StringRecord) -> Result<TableRow, TableReadError> {
+        let expected = self.columns.len();
+        let quoted = unquoted(&record);
+        let actual = quoted.as_ref().map_or(record.len(), StringRecord::len);
+        if actual == expected {
+            return Ok(TableRow(quoted.unwrap_or(record)));
+        }
+        if self.table == NotesTable::Txt {
+            let sources = quoted.iter().chain(std::iter::once(&record));
+            for source in sources.filter(|source| source.len() > expected) {
+                let row = joined_into_last_column(source, expected);
+                if self.holds_fixed_fields_in_place(&row) {
+                    return Ok(TableRow(row));
+                }
+            }
+        }
+        self.done = true;
+        Err(TableReadError::UnexpectedFieldCount {
+            table: self.table,
+            line: record.position().map_or(0, csv::Position::line),
+            expected: field_count(expected),
+            actual: field_count(actual),
+        })
+    }
+
+    /// Returns `true` if `footlen` is empty or all digits, and `context` starts with a character
+    /// other than a digit. A tab in the free text of `footnote` shifts each later field: `footlen`
+    /// gets text, or `context` gets the count of `footlen`. A context ID is an XML name, which
+    /// never starts with a digit.
+    fn holds_fixed_fields_in_place(&self, row: &StringRecord) -> bool {
+        let field = |name: &str| {
+            self.columns
+                .iter()
+                .position(|column| column == name)
+                .and_then(|index| row.get(index))
+        };
+        field("footlen").is_some_and(|footlen| footlen.bytes().all(|byte| byte.is_ascii_digit()))
+            && field("context")
+                .and_then(|context| context.bytes().next())
+                .is_some_and(|byte| !byte.is_ascii_digit())
+    }
+}
+
+/// Returns a field count as `u64`, the type of the counts in [`TableReadError`].
+fn field_count(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+/// Returns the fields of the line of the record with each quoted field read, or `None` if the
+/// line holds no `"`. The record holds the line split at each tab.
+fn unquoted(record: &StringRecord) -> Option<StringRecord> {
+    if !record.iter().any(|field| field.contains('"')) {
+        return None;
+    }
+    let line = record.iter().collect::<Vec<&str>>().join("\t");
+    let mut fields = StringRecord::new();
+    let mut rest = line.as_str();
+    loop {
+        let (field, after) = quoted_field(rest).unwrap_or_else(|| {
+            rest.find('\t').map_or_else(
+                || (rest.to_owned(), ""),
+                |tab| (rest[..tab].to_owned(), &rest[tab..]),
+            )
+        });
+        fields.push_field(&field);
+        match after.strip_prefix('\t') {
+            Some(next) => rest = next,
+            None => return Some(fields),
+        }
+    }
+}
+
+/// Returns the text of the quoted field at the start of `rest`, and the rest after its closing
+/// quote, or `None` if `rest` does not start with a quoted field.
+fn quoted_field(rest: &str) -> Option<(String, &str)> {
+    let mut inner = rest.strip_prefix('"')?;
+    let mut text = String::new();
+    loop {
+        let quote = inner.find('"')?;
+        text.push_str(&inner[..quote]);
+        let after = &inner[quote + 1..];
+        if let Some(escaped) = after.strip_prefix('"') {
+            text.push('"');
+            inner = escaped;
+        } else if after.is_empty() || after.starts_with('\t') {
+            return Some((text, after));
+        } else {
+            return None;
+        }
+    }
+}
+
+/// Returns the first `columns - 1` fields of the record, and the rest joined with a tab as the last
+/// field.
+fn joined_into_last_column(record: &StringRecord, columns: usize) -> StringRecord {
+    let last = columns.saturating_sub(1);
+    let mut row: StringRecord = record.iter().take(last).collect();
+    row.push_field(&record.iter().skip(last).collect::<Vec<&str>>().join("\t"));
+    row
 }
 
 /// One row of a table: the text of each field, in the order of the header.
@@ -277,16 +392,6 @@ fn table_error(table: NotesTable, error: &csv::Error) -> TableReadError {
             table,
             line: pos.as_ref().map_or(0, csv::Position::line),
         },
-        ErrorKind::UnequalLengths {
-            pos,
-            expected_len,
-            len,
-        } => TableReadError::UnexpectedFieldCount {
-            table,
-            line: pos.as_ref().map_or(0, csv::Position::line),
-            expected: *expected_len,
-            actual: *len,
-        },
         _ => TableReadError::FailedTableRead {
             table,
             reason: error.to_string(),
@@ -302,7 +407,9 @@ mod tests {
 
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
-    use crate::tests::fixtures::sample_notes_archive::{NotesZipBuilder, fixture_filing_members};
+    use crate::tests::fixtures::sample_notes_archive::{
+        NotesZipBuilder, TXT_HEADER, fixture_filing_members,
+    };
 
     fn open(builder: &NotesZipBuilder) -> NotesArchive {
         NotesArchive::open(&Bytes::from(builder.build()))
@@ -456,6 +563,227 @@ mod tests {
             line: 2,
             expected: 3,
             actual: 4,
+        }));
+
+        let result = reader.next();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_a_quote_as_text_when_a_field_starts_with_a_quote_that_no_quote_closes() {
+        // Models the row of `tag.tsv` in `2015q1`, line 464,198: `tlabel` starts with `"`.
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\" Axis=A;\t0\n0x02\tAxis=B;\t1\n";
+        let archive = open(&sample_with_dim(content));
+        let reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result: Result<Vec<Vec<String>>, TableReadError> = Ok(vec![
+            vec!["0x01".to_owned(), "\" Axis=A;".to_owned(), "0".to_owned()],
+            vec!["0x02".to_owned(), "Axis=B;".to_owned(), "1".to_owned()],
+        ]);
+
+        let result: Result<Vec<Vec<String>>, TableReadError> = reader
+            .map(|row| row.map(|row| row.fields().map(str::to_owned).collect()))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_quotes_as_text_when_a_field_without_a_tab_is_in_quotes() {
+        // Models `num.tsv` in `2020q1`: `"Net sales" and "Sundry income (expense) - net."`.
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"Net sales\" and \"Other.\"\t0\n";
+        let archive = open(&sample_with_dim(content));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("\"Net sales\" and \"Other.\"".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(1).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_each_doubled_quote_as_one_quote_when_a_field_is_quoted() {
+        // Models `dim.tsv` in `2024q1`: `"InvestmentIdentifier=Corbett (""CTSI"");"`.
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"Id=Corbett (\"\"CTSI\"\");\"\t0\n";
+        let archive = open(&sample_with_dim(content));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("Id=Corbett (\"CTSI\");".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(1).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_the_quoted_fields_give_another_count() {
+        // `"A\tB"` reads as one quoted field, so the row has 2 fields. The split at each tab would
+        // give 3.
+        let content = b"dimhash\tsegments\tsegt\n0x01\t\"A\tB\"\n";
+        let archive = open(&sample_with_dim(content));
+        let mut reader = archive
+            .table(NotesTable::Dim)
+            .expect("Given a valid header, the start of the read should always succeed");
+
+        let expected_result = Some(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Dim,
+            line: 2,
+            expected: 3,
+            actual: 2,
+        });
+
+        let result = reader.find_map(Result::err);
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn sample_with_txt(rows: &str) -> NotesZipBuilder {
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut("txt.tsv").content = format!("{TXT_HEADER}\n{rows}").into_bytes();
+        builder
+    }
+
+    #[test]
+    fn should_join_the_extra_fields_into_value_when_a_txt_value_holds_unquoted_tabs() {
+        // Models the row of `2015q3`, line 51,013: a `value` with raw tabs and no quotes.
+        let archive = open(&sample_with_txt(
+            "0001104659-15-053836\tAmendmentDescription\tdei/2014\t20141231\t4\t0\ten-US\t32767\t0.01\t0.0\t0x00000000\t0\t\t0\t30\t30\t\t0\tDuration_1\tFirst part.\tSecond part.\tThird\n",
+        ));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Some("First part.\tSecond part.\tThird".to_owned()));
+
+        let result = reader
+            .next()
+            .map(|row| row.ok().and_then(|row| row.get(19).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_join_the_extra_fields_into_value_when_a_txt_row_also_holds_a_quoted_footnote_with_a_tab()
+     {
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\t\"Note\ta\"\t6\tc\tFirst\tSecond\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(Some("First\tSecond".to_owned())));
+
+        let result = reader
+            .next()
+            .map(|row| row.map(|row| row.get(19).map(str::to_owned)));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_the_quoted_fields_of_a_txt_row_give_fewer_fields()
+     {
+        // The quoted pair `"a\tb"` gives 19 fields. The split at each tab gives 20, with `footlen`
+        // and `context` in place.
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\"a\tb\"\t3\t3\tNote\t6\tc\tx\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 19,
+        });
+
+        let result = reader.find_map(Result::err);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_field_count_of_the_header_when_a_txt_value_holds_unquoted_tabs() {
+        let archive = open(&sample_with_txt(
+            "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\t\t0\tc\ta\tb\n",
+        ));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Ok(20));
+
+        let result = reader.next().map(|row| row.map(|row| row.len()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_a_txt_footnote_holds_an_unquoted_tab() {
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\tNote a\tnote b\t12\tc\tvalue\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Err(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 21,
+        }));
+
+        let result = reader.next();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_a_txt_footnote_holds_an_unquoted_tab_before_digits()
+     {
+        let rows = "0x\tTag\tv\t20141231\t4\t0\ten-US\t32767\t0\t0\t0x0\t0\t\t0\t3\t3\tNote a\t12\t11\tc\tvalue\n";
+        let archive = open(&sample_with_txt(rows));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Err(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 21,
+        }));
+
+        let result = reader.next();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_unexpected_field_count_when_a_txt_row_has_fewer_fields_than_the_header() {
+        let archive = open(&sample_with_txt("0x\tTag\tv\n"));
+        let mut reader = archive
+            .table(NotesTable::Txt)
+            .expect("Given the sample txt.tsv header, the start of the read should always succeed");
+
+        let expected_result = Some(Err(TableReadError::UnexpectedFieldCount {
+            table: NotesTable::Txt,
+            line: 2,
+            expected: 20,
+            actual: 3,
         }));
 
         let result = reader.next();

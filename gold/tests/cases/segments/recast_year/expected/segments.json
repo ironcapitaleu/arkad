@@ -1,0 +1,52 @@
+[
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Services",
+    "name": "Services",
+    "name_source": "rule",
+    "fiscal_year_end": "2017-12-31",
+    "revenue": 90,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2017-12-31",
+    "revenue": 10,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Services",
+    "name": "Services",
+    "name_source": "rule",
+    "fiscal_year_end": "2018-12-31",
+    "revenue": 120,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2018-12-31",
+    "revenue": 15,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "geographic",
+    "member": "US",
+    "name": "US",
+    "name_source": "rule",
+    "fiscal_year_end": "2017-12-31",
+    "revenue": 70,
+    "operating_income": null
+  }
+]

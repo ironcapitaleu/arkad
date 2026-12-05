@@ -1,0 +1,6 @@
+{
+  "description": "A value more than 25% below the values at the dates before and after it is an incomplete total and has no row. At the first and the last date, the one neighboring value decides. A value 21% below its neighbors stays. A company with one date keeps it.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

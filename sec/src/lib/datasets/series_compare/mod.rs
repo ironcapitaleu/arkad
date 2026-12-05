@@ -137,12 +137,16 @@ fn compared<R: SeriesRow>(row: &R) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
     use xbrl::core::confidence::Confidence;
+    use xbrl::core::fact::Dimensions;
     use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::unit::Unit;
 
     use super::*;
     use crate::datasets::fixtures::{PARSE, entity, fact_row, filing, finding_row, revenue_fact};
@@ -393,6 +397,98 @@ mod tests {
         let new = vec![new_finding("Conflict")];
 
         let expected_result = vec![written_finding("Conflict", FindingChange::Changed)];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a new `Gap` of revenue, as the series step gives it, in the unit with the
+    /// dimensions.
+    fn new_gap_in(unit: &str, dimensions: Dimensions) -> FindingRow {
+        FindingRow {
+            unit: Some(Unit::from_str(unit).expect(PARSE)),
+            dimensions,
+            ..new_finding("Untagged")
+        }
+    }
+
+    /// Returns the `Gap` of [`new_gap_in`] as the run writes it, with the change `new`.
+    fn written_gap_in(unit: &str, dimensions: Dimensions) -> FindingRow {
+        FindingRow {
+            unit: Some(Unit::from_str(unit).expect(PARSE)),
+            dimensions,
+            ..written_finding("Untagged", FindingChange::New)
+        }
+    }
+
+    #[test]
+    fn should_write_two_findings_when_two_new_gaps_differ_only_in_unit() {
+        let current = Vec::new();
+        let new = vec![
+            new_gap_in("USD", Dimensions::default()),
+            new_gap_in("CNY", Dimensions::default()),
+        ];
+
+        let expected_result = vec![
+            written_gap_in("CNY", Dimensions::default()),
+            written_gap_in("USD", Dimensions::default()),
+        ];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_two_findings_when_two_new_gaps_differ_only_in_dimensions() {
+        let segment =
+            Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")]).expect(PARSE);
+        let current = Vec::new();
+        let new = vec![
+            new_gap_in("USD", segment.clone()),
+            new_gap_in("USD", Dimensions::default()),
+        ];
+
+        let expected_result = vec![
+            written_gap_in("USD", Dimensions::default()),
+            written_gap_in("USD", segment),
+        ];
+
+        let result = compare(current, new);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a `MixedStarts` of `group`, as the series step gives it.
+    fn new_mixed_starts(group: &str) -> FindingRow {
+        FindingRow {
+            kind: FindingKind::MixedStarts,
+            ..new_finding(group)
+        }
+    }
+
+    /// Returns the `MixedStarts` of [`new_mixed_starts`] as the run writes it, with the change
+    /// `new`.
+    fn written_mixed_starts(group: &str) -> FindingRow {
+        FindingRow {
+            kind: FindingKind::MixedStarts,
+            ..written_finding(group, FindingChange::New)
+        }
+    }
+
+    #[test]
+    fn should_write_two_findings_when_two_new_mixed_starts_differ_only_in_the_reason() {
+        let current = Vec::new();
+        let new = vec![
+            new_mixed_starts("operating-cash-flow"),
+            new_mixed_starts("net-change-in-cash"),
+        ];
+
+        let expected_result = vec![
+            written_mixed_starts("net-change-in-cash"),
+            written_mixed_starts("operating-cash-flow"),
+        ];
 
         let result = compare(current, new);
 

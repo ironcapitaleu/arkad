@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "EarningsPerShareBasic",
+    "value": -0.3,
+    "derived": false,
+    "filed": "2024-05-01",
+    "filing_id": "sec:0000000001-2024-05-01"
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "EarningsPerShareDiluted",
+    "value": 3,
+    "derived": false,
+    "filed": "2024-11-01",
+    "filing_id": "sec:0000000001-2024-11-01"
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "filed": "2024-11-01",
+    "filing_id": "sec:0000000001-2024-11-01"
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "description": "A period without a value prints null in lines, metrics, segments, and screener.json. Per-share lines come from per_share_lines, not statement_lines. Amounts print without trailing zeros, share counts as integers, and a split factor of 4 as 4.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

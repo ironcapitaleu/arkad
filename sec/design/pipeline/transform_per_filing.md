@@ -161,9 +161,9 @@ bucket split as the fallback.
 - **The count of filings.** After the last outcome, the task runner compares the filings that the
   writer took, written and rejected, with the filings that the reader sent: each selected filing in
   the stream, or the sum of `pass_filings`. If the two differ, the unit fails with
-  `UnexpectedFilingCount`. The writer writes a part per about 256 MB of rows, in both splits, so
+  `UnexpectedFilingCount`. The writer writes a part per about 64 MB of rows, in both splits, so
   a part can hold the filings of two passes
-  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md)).
+  ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1).
 - **The filings of a pass.** A pass walks the selected `sub` rows of its bucket, so a filing with
   no `num` or `txt` row appears in exactly one pass. The count of a pass includes the filings that
   the machines reject, because each one still sends an outcome to the writer.
@@ -236,8 +236,9 @@ pub struct StoredIndustry {
 - Extract picks the main instance and skips the filing-fee exhibit, in `SelectFilingDocuments`.
   The store holds only the main instance under `instance_key`. So the transform picks nothing.
 - If the store holds no `submissions` file for the CIK, `industry` is `None`, and the `sic_*`
-  columns of `filings` stay null. Extract stores the `submissions` file in the same run as the
-  instance, so this case needs a failed fetch. A `submissions` file whose `sic` is empty, is not a
+  columns of `filings` stay null. The `backfill` and `daily_filings` binaries fetch no
+  `submissions` file ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)),
+  so this case holds for each company whose `submissions` file no earlier run stored. A `submissions` file whose `sic` is empty, is not a
   string, or breaks a rule of an industry code also gives `None`. It still enters the inputs of
   the unit. A `submissions` file that is not a JSON object with at most one `sic` field, or a
   JSON array with at most one element, fails the unit.
@@ -373,9 +374,12 @@ job design says.
 `FilingContext` holds the registry, the `transform_version`, the `execution_id`, and `loaded_at`.
 Every state of the machine takes it.
 
-- The task builds one `Registry` at its start and keeps it for its whole run, as
-  `&'static Registry<'static>`. The `UsGaap` plug-in is a static value, so the registry borrows
-  nothing short-lived.
+- The task builds one `Registry` at its start with `RegistryHandle::us_gaap`, and keeps it for its
+  whole run, as `&'static Registry<'static>`. The `UsGaap` plug-in is a static value, so the
+  registry borrows nothing short-lived.
+- The registry holds `UsGaap` as `Plugin::WithSegmentAxes`. The alias rule gives a candidate for a
+  fact with dimensions only if the registry names each of its axes as a segment axis. A registry
+  from `Registry::new` names none, so it gives no segment candidate.
 - `RegistryHandle` wraps the reference. Its `Eq`, `Ord`, and `Hash` compare the release IDs of the
   plug-ins, so the context has the value traits that every state context needs.
 - A test passes a registry of fake plug-ins through the same handle.
@@ -409,7 +413,7 @@ The extraction design sets four layers of validation, each in the state that fir
 | Layer | Where | On failure |
 | ----- | ----- | ---------- |
 | 2. Container | The Notes reader, step 1: the ZIP signature, the ZIP index, the eight tables and one metadata member, deflate only, no path separator in a member name, the size limits | Bad unit |
-| 3. Table format | The table readers of the Notes reader: UTF-8, quote-aware tab-separated fields, the header equal to the columns of the metadata member, one field count per table, the CRC-32 of each member | Bad unit |
+| 3. Table format | The table readers of the Notes reader: UTF-8, tab-separated fields with the quote rule of [`ingestion_paths.md`](ingestion_paths.md) "Validation", the header equal to the columns of the metadata member, one field count per table, the CRC-32 of each member | Bad unit |
 | 4. Row content, one row | The parsers. A row that breaks a rule of a core type gives an `UnmappedRow` finding | The row: an `UnmappedRow` finding, and `dropped_rows`, reason `UnmappedRow` |
 | 4. Row content, one filing | The parse states. A `sub` row or a cover fact that breaks a rule, an instance that is not XML | The filing: a rejected filing |
 | 4. Row content, the unit | The Notes reader. Two `sub` rows with one `adsh` | Bad unit |
@@ -501,7 +505,7 @@ silver.
 Each ticket fits one PR under 400 reviewable lines (estimate). The list gives the order.
 
 1. FEATURE: the Notes table reader: open the archive with the checks of layer 2, and a
-   quote-aware TSV reader with the checks of layer 3.
+   TSV reader with the quote rule and the checks of layer 3.
 2. FEATURE: the stream split of the Notes reader: the maps of `sub`, `dim`, and `tag`, the form
    selection, the merge of `num` and `txt` by `adsh`, `NotesFilingInput`, and the stop on the first
    row out of order.
