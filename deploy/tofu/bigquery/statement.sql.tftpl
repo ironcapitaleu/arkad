@@ -1,0 +1,51 @@
+-- The ${statement}: one row per entity, fiscal year, and currency, with one column per
+-- consolidated line. A fiscal year ends on each `period_end` where `Revenue` or `NetIncome` has
+-- a value with `quarters` 4, unless a quarterly report of the entity and no annual report ends on
+-- that date. The current row of a key follows `silver_layer.md`, "`standardized_facts`".
+WITH current_values AS (
+  SELECT *
+  FROM `${silver}.standardized_facts`
+  WHERE ARRAY_LENGTH(dimensions) = 0 AND quarters IN (0, 4)
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY entity_scheme, entity_id, concept, period_end, quarters, unit,
+      IF(quarters = 0, period_start, NULL)
+    ORDER BY computed_at DESC, loaded_at DESC
+  ) = 1
+),
+consolidated_values AS (
+  SELECT entity_scheme, entity_id, concept, period_start, period_end, quarters, unit, value, scope
+  FROM current_values
+  WHERE change != 'removed'
+),
+report_ends AS (
+  SELECT entity_scheme, entity_id, period_of_report,
+    LOGICAL_OR(form IN ('10-Q', '10-Q/A')) AS has_quarterly_report,
+    LOGICAL_OR(form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A'))
+      AS has_annual_report
+  FROM `${silver}.filings`
+  GROUP BY entity_scheme, entity_id, period_of_report
+),
+fiscal_years AS (
+  SELECT DISTINCT flow.entity_scheme, flow.entity_id, flow.period_end AS fiscal_year_end,
+    flow.unit AS currency
+  FROM consolidated_values AS flow
+  LEFT JOIN report_ends
+    ON report_ends.entity_scheme = flow.entity_scheme
+    AND report_ends.entity_id = flow.entity_id
+    AND report_ends.period_of_report = flow.period_end
+  WHERE flow.concept IN ('Revenue', 'NetIncome') AND flow.quarters = 4
+    AND NOT (IFNULL(report_ends.has_quarterly_report, FALSE)
+      AND NOT IFNULL(report_ends.has_annual_report, FALSE))
+)
+SELECT
+  fiscal_years.entity_scheme, fiscal_years.entity_id, fiscal_year_end, currency,
+%{ for index, line in lines ~}
+  MAX(IF(concept = '${line.concept}' AND ${line.quarters == 0 ? "quarters = 0 AND period_start IS NULL" : "quarters = 4"} AND unit = ${line.per_share ? "CONCAT(currency, '/shares')" : "currency"}, value, NULL)) AS ${line.column}%{ if line.scope },
+  MAX(IF(concept = '${line.concept}' AND ${line.quarters == 0 ? "quarters = 0 AND period_start IS NULL" : "quarters = 4"} AND unit = currency, scope, NULL)) AS ${line.column}_scope%{ endif }%{ if index < length(lines) - 1 },%{ endif }
+%{ endfor ~}
+FROM fiscal_years
+LEFT JOIN consolidated_values
+  ON consolidated_values.entity_scheme = fiscal_years.entity_scheme
+  AND consolidated_values.entity_id = fiscal_years.entity_id
+  AND consolidated_values.period_end = fiscal_years.fiscal_year_end
+GROUP BY fiscal_years.entity_scheme, fiscal_years.entity_id, fiscal_year_end, currency

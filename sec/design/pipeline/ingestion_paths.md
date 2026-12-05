@@ -182,8 +182,8 @@ deprecated example, next to `stream_extract`. See [Deprecated Binaries](#depreca
 | | `backfill` | `notes_backfill` (example) | `stream_extract` | `daily_filings` |
 | - | ---------- | -------------------------- | ---------------- | --------------- |
 | Unit | Notes period and, at the same time, as `daily_filings` from the cut-over date | Notes period | CIK of a fixed list | date, then filing, then CIK |
-| Loop | as `notes_backfill` and as `daily_filings`, at the same time | `buffer_unordered`, sorted by index after | `buffer_unordered`, sorted by index after (facade, STA-358) | dates in order, `buffered` per date |
-| Cap | `ARKAD_FILES_IN_FLIGHT`, default 2, for the Notes step, and `DEFAULT_MACHINES_IN_FLIGHT` = 8 for the catch-up | `ARKAD_FILES_IN_FLIGHT`, default 2 | all CIKs (`in_flight(CIKS.len())`), facade default 4 | `DEFAULT_MACHINES_IN_FLIGHT` = 8 (facade) |
+| Loop | as `notes_backfill` and as `daily_filings`, at the same time | `buffer_unordered`, sorted by index after | `buffer_unordered`, sorted by index after (facade, STA-358) | dates in order, `buffer_unordered` per date, sorted by index after |
+| Cap | `ARKAD_FILES_IN_FLIGHT`, default 2, for the Notes step, and `DEFAULT_MACHINES_IN_FLIGHT` = 16 for the catch-up | `ARKAD_FILES_IN_FLIGHT`, default 2 | all CIKs (`in_flight(CIKS.len())`), facade default 4 | `DEFAULT_MACHINES_IN_FLIGHT` = 16 (facade) |
 | Task per unit | as `notes_backfill` for the Notes step, none for the catch-up | `tokio::spawn` (STA-344, open in STA-360) | no | no |
 | Rules | the rules of both, and the cut-over date from one `HEAD` request before any download | skip of an intact stored file, transient retry, unpublished at the end | none | transient retry, pending, unextractable |
 | Summary | `AllRunSummary`, `FailedAllBackfill` (facade) | `NotesRunSummary`, `FailedBackfill` (facade, STA-414) | `CompanyFactsRunSummary`, `FailedCompanyFactsBackfill` (facade, STA-358) | `DailyRunSummary`, `FailedDailyRun` (facade, STA-415) |
@@ -1635,9 +1635,11 @@ All super-states of one run share one `execution_id`. For each date, in this ord
    One `ExtractFilingSuperState` runs for each other `FilingRef`, with the daily index as its
    input.
    `run_to_documents` returns the `FilingDocumentsRef`. At most `in_flight(n)` machines run at
-   once, by default `DEFAULT_MACHINES_IN_FLIGHT` (8). The global rate limiter of `SecClient`
-   caps the requests, so a value above 8 does not make the run faster. See the measurement
-   below.
+   once, by default `DEFAULT_MACHINES_IN_FLIGHT` (16). A slot frees as soon as its machine ends,
+   so a slow machine does not stop the machines after it. The outcomes return in the order of
+   the filings. The global rate limiter of `SecClient` caps the requests at the SEC for any value
+   of `in_flight`. [ADR 0111](../../../docs/adr/0111-catch-up-machines-finish-in-any-order.md) holds the
+   choice of the cap and of the order.
 3. One `ExtractSubmissionsSuperState` for each distinct CIK of the selected filings, with the
    ingestion mode `incremental`, and the same cap. It runs for the CIK of a failed
    filing too, because the company data does not depend on the filing.
@@ -1646,7 +1648,7 @@ The dates run one after another, so each entry of the summary belongs to one dat
 
 Measured on 2026-11-13 in the cloud container, with the `daily_filings` binary alone: the run of
 2026-11-02 (388 requests) in a fresh store, twice for each value, in the order 4, 8, 12, 16, 16,
-12, 8, 4. The catch-up of `backfill().all()` was not measured with 8. With 4 machines, it ran
+12, 8, 4. With 4 machines, the catch-up of `backfill().all()` ran
 below the rate limit in 2 of 3 runs while Notes files downloaded (see
 [The Steps at the Same Time](#the-steps-at-the-same-time)).
 
@@ -1659,8 +1661,12 @@ below the rate limit in 2 of 3 runs while Notes files downloaded (see
 
 Each machine sends its requests one after another and mostly waits for the SEC. With 4 machines,
 the run time follows the answer time of the SEC. With 8, both runs reached about 9 requests per
-second, the cap of the rate limiter (1 request each 110 ms). Above 8, the requests only wait
-longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
+second, the cap of the rate limiter (1 request each 110 ms). On this local store, above 8
+machines the requests only wait longer for the rate limiter. The request time includes that wait. No run got a 429 or a 503.
+
+This measurement wrote to a local filesystem, so a machine spent almost all its time on requests.
+On Cloud Run with the store on a mounted bucket, a machine also holds its slot during its writes,
+about 44 % of its time. There, 8 machines reached 5.4 requests per second (STA-689).
 
 #### Failures
 

@@ -108,6 +108,82 @@ locals {
     }
   }
 
+  # The statement views, by view ID, and their lines in the order of the statement. A line reads the
+  # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit
+  # `<currency>/shares`. `scope` adds the column `<column>_scope`. The placement of each concept
+  # follows `xbrl/DESIGN.md`, "Placement of the Concepts".
+  statement_views = {
+    income_statements = {
+      statement = "income statement"
+      lines = [
+        { column = "revenue", concept = "Revenue", quarters = 4, per_share = false, scope = false },
+        { column = "cost_of_revenue", concept = "CostOfRevenue", quarters = 4, per_share = false, scope = false },
+        { column = "gross_profit", concept = "GrossProfit", quarters = 4, per_share = false, scope = false },
+        { column = "operating_expenses", concept = "OperatingExpenses", quarters = 4, per_share = false, scope = false },
+        { column = "selling_general_admin", concept = "SellingGeneralAdmin", quarters = 4, per_share = false, scope = false },
+        { column = "research_development", concept = "ResearchDevelopment", quarters = 4, per_share = false, scope = false },
+        { column = "operating_income", concept = "OperatingIncome", quarters = 4, per_share = false, scope = false },
+        { column = "interest_expense", concept = "InterestExpense", quarters = 4, per_share = false, scope = false },
+        { column = "pretax_income", concept = "PretaxIncome", quarters = 4, per_share = false, scope = false },
+        { column = "income_tax_expense", concept = "IncomeTaxExpense", quarters = 4, per_share = false, scope = false },
+        { column = "net_income", concept = "NetIncome", quarters = 4, per_share = false, scope = false },
+        { column = "net_income_attributable_to_parent", concept = "NetIncomeAttributableToParent", quarters = 4, per_share = false, scope = false },
+        { column = "net_income_attributable_to_noncontrolling_interest", concept = "NetIncomeAttributableToNoncontrollingInterest", quarters = 4, per_share = false, scope = false },
+        { column = "other_comprehensive_income", concept = "OtherComprehensiveIncome", quarters = 4, per_share = false, scope = false },
+        { column = "comprehensive_income", concept = "ComprehensiveIncome", quarters = 4, per_share = false, scope = false },
+        { column = "earnings_per_share_basic", concept = "EarningsPerShareBasic", quarters = 4, per_share = true, scope = false },
+        { column = "earnings_per_share_diluted", concept = "EarningsPerShareDiluted", quarters = 4, per_share = true, scope = false },
+      ]
+    }
+    balance_sheets = {
+      statement = "balance sheet"
+      lines = [
+        { column = "assets", concept = "Assets", quarters = 0, per_share = false, scope = false },
+        { column = "current_assets", concept = "CurrentAssets", quarters = 0, per_share = false, scope = false },
+        { column = "cash_and_equivalents", concept = "CashAndEquivalents", quarters = 0, per_share = false, scope = false },
+        { column = "short_term_investments", concept = "ShortTermInvestments", quarters = 0, per_share = false, scope = false },
+        { column = "accounts_receivable", concept = "AccountsReceivable", quarters = 0, per_share = false, scope = false },
+        { column = "inventory", concept = "Inventory", quarters = 0, per_share = false, scope = false },
+        { column = "non_current_assets", concept = "NonCurrentAssets", quarters = 0, per_share = false, scope = false },
+        { column = "property_plant_equipment", concept = "PropertyPlantEquipment", quarters = 0, per_share = false, scope = false },
+        { column = "goodwill", concept = "Goodwill", quarters = 0, per_share = false, scope = false },
+        { column = "intangible_assets", concept = "IntangibleAssets", quarters = 0, per_share = false, scope = false },
+        { column = "liabilities_and_equity", concept = "LiabilitiesAndEquity", quarters = 0, per_share = false, scope = false },
+        { column = "liabilities", concept = "Liabilities", quarters = 0, per_share = false, scope = false },
+        { column = "current_liabilities", concept = "CurrentLiabilities", quarters = 0, per_share = false, scope = false },
+        { column = "accounts_payable", concept = "AccountsPayable", quarters = 0, per_share = false, scope = false },
+        { column = "short_term_debt", concept = "ShortTermDebt", quarters = 0, per_share = false, scope = false },
+        { column = "non_current_liabilities", concept = "NonCurrentLiabilities", quarters = 0, per_share = false, scope = false },
+        { column = "long_term_debt", concept = "LongTermDebt", quarters = 0, per_share = false, scope = false },
+        { column = "temporary_equity", concept = "TemporaryEquity", quarters = 0, per_share = false, scope = false },
+        { column = "equity", concept = "Equity", quarters = 0, per_share = false, scope = false },
+        { column = "equity_attributable_to_parent", concept = "EquityAttributableToParent", quarters = 0, per_share = false, scope = false },
+        { column = "additional_paid_in_capital", concept = "AdditionalPaidInCapital", quarters = 0, per_share = false, scope = false },
+        { column = "retained_earnings", concept = "RetainedEarnings", quarters = 0, per_share = false, scope = false },
+        { column = "treasury_stock", concept = "TreasuryStock", quarters = 0, per_share = false, scope = false },
+        { column = "accumulated_other_comprehensive_income", concept = "AccumulatedOtherComprehensiveIncome", quarters = 0, per_share = false, scope = false },
+        { column = "noncontrolling_interest", concept = "NoncontrollingInterest", quarters = 0, per_share = false, scope = false },
+      ]
+    }
+    cash_flow_statements = {
+      statement = "cash flow statement"
+      lines = [
+        { column = "net_income", concept = "NetIncome", quarters = 4, per_share = false, scope = false },
+        { column = "depreciation_amortization", concept = "DepreciationAmortization", quarters = 4, per_share = false, scope = false },
+        { column = "share_based_compensation", concept = "ShareBasedCompensation", quarters = 4, per_share = false, scope = false },
+        { column = "operating_cash_flow", concept = "OperatingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "capital_expenditures", concept = "CapitalExpenditures", quarters = 4, per_share = false, scope = false },
+        { column = "investing_cash_flow", concept = "InvestingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "dividends_paid", concept = "DividendsPaid", quarters = 4, per_share = false, scope = false },
+        { column = "share_repurchases", concept = "ShareRepurchases", quarters = 4, per_share = false, scope = false },
+        { column = "financing_cash_flow", concept = "FinancingCashFlow", quarters = 4, per_share = false, scope = false },
+        { column = "exchange_rate_effect", concept = "ExchangeRateEffect", quarters = 4, per_share = false, scope = true },
+        { column = "net_change_in_cash", concept = "NetChangeInCash", quarters = 4, per_share = false, scope = true },
+        { column = "cash_and_restricted_cash", concept = "CashAndRestrictedCash", quarters = 0, per_share = false, scope = false },
+      ]
+    }
+  }
+
   # The path where a job that reads or writes the raw store mounts its bucket. The jobs set
   # `ARKAD_STORAGE_ROOT` to this path. The binaries also take `gs://bucket/prefix`.
   raw_mount_path = "/mnt/raw"
@@ -138,7 +214,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "plan" })
     }
     transform-notes-work = {
-      image      = "transform", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "3600s", attempts = 2
+      image      = "transform", runtime = "transform", cpu = "2", memory = "4Gi", parallelism = 8, timeout = "3600s", attempts = 2
       mounts_raw = true
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "work" })
     }
@@ -158,7 +234,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "plan" })
     }
     series-work = {
-      image      = "series", runtime = "transform", cpu = "1", memory = "4Gi", parallelism = 8, timeout = "1800s", attempts = 2
+      image      = "series", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "1800s", attempts = 2
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
     }

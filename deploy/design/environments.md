@@ -254,7 +254,7 @@ always belongs to the commit of the git tag.
 | Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work` | Sizes from `deploy/README.md`, "Job Kinds" |
 | Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill` | From `deploy/workflows/` |
 | Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
-| BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The data stays in the dataset bucket |
+| BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The views `segments`, `income_statements`, `balance_sheets`, and `cash_flow_statements` read `standardized_facts`. The data stays in the dataset bucket |
 
 Every bucket has uniform bucket-level access and no public access. `storage.tf` creates the three
 data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
@@ -306,6 +306,41 @@ can count a member twice. To sum one axis, pick one form per company by its `dim
 filter on `ARRAY_LENGTH(dimensions) = 1` drops each value that a company files only with two
 axes, such as the operating income of Google Cloud. Members stay as the company files them, so
 they do not compare across companies.
+
+The statement views `income_statements`, `balance_sheets`, and `cash_flow_statements` read the
+view `standardized_facts`. Each holds one row per entity, fiscal year, and currency, with one
+column per line of the statement. They follow these rules:
+
+- **Shape.** One view per statement, so each view has 12 to 25 columns. The years of Apple come
+  from `SELECT * FROM silver.income_statements WHERE entity_id = '0000320193'`. A query of two
+  statements joins them on `entity_scheme`, `entity_id`, `fiscal_year_end`, and `currency`.
+- **Values.** A line holds the current value of its key without dimensions, as for `segments`. A
+  line with no value reads NULL. A value keeps the sign of the filing, so an expense or a payment
+  is positive (`xbrl/DESIGN.md`, "Groups"). The views hold no "other" lines: the statement output
+  type of `xbrl` computes them (`xbrl/DESIGN.md`, "\"Other\" Lines").
+- **Fiscal year.** A fiscal year ends on each `period_end` where `Revenue` or `NetIncome` has a
+  value with `quarters` 4. The column `fiscal_year_end` holds that date. A date where a 10-Q of
+  the entity ends and no annual report ends is no fiscal year end: some filers, such as utilities,
+  report twelve months in a 10-Q. In dev, 776 of 128,193 rows had such a date (2026-12-04).
+  `fiscal_year_end` labels a 52-53 week year by its exact end, such as 2025-09-27 for Apple. No
+  column holds `fiscal_year` of `filings`: a year that appears only as a comparative column of a
+  later report has no filing of its own.
+- **Currency.** `currency` holds the unit of the `Revenue` or `NetIncome` value. Some filers report
+  each value in two currencies, such as CNY and USD, so they get one row per currency. A per-share
+  line reads the unit `<currency>/shares`.
+- **Lines.** The local `statement_views` of `deploy/tofu/locals.tf` lists the lines of each view
+  in the order of the statement. The placement of each concept in `xbrl/DESIGN.md`, "Placement of
+  the Concepts", picks its view. A flow line reads `quarters` 4. A balance reads `quarters` 0 at
+  the fiscal year end. `income_statements` also holds `EarningsPerShareBasic` and
+  `EarningsPerShareDiluted`, of the disclosure `PerShare`. `cash_flow_statements` also holds
+  `NetIncome`, the start of the step to `OperatingCashFlow`, and the balance
+  `CashAndRestrictedCash`. The debt maturity ladder is in no view.
+- **Cash scope.** `scope` is not part of the key, so a period has one value of `NetChangeInCash`
+  and one of `ExchangeRateEffect`. Each of these two lines shows that value with its scope in the
+  column `<line>_scope`: NULL for the full scope, or `ExcludesRestrictedCash` (`xbrl/DESIGN.md`,
+  "Cash Flow Statement").
+- **Annual only.** The views hold fiscal years only. A quarterly view needs its own label for a
+  fiscal quarter, and a rule for the fourth quarter.
 
 The stores of a job come from its variables. Their values follow what the binaries accept:
 
