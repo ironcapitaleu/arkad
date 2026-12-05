@@ -19,7 +19,8 @@
 //!   counts in memory, and the clock that sets its time.
 //! - [`fake_token_verifier`]: A fake [`TokenVerifier`](crate::traits::token_verifier::TokenVerifier)
 //!   that accepts the tokens a test sets up.
-//! - [`sample_plan_limits`]: A valid value of `PLAN_LIMITS` with made-up numbers.
+//! - [`sample_plan_limits`]: A valid value of `PLAN_LIMITS` with made-up numbers, and its
+//!   [`PlanLimits`](crate::config::PlanLimits).
 //! - `test_signing_key`: A key pair that a test generates to sign login tokens. Only the unit tests
 //!   compile it, because it needs the dev-dependencies `aws-lc-rs` and `base64`.
 

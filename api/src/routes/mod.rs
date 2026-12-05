@@ -15,9 +15,12 @@ use axum::routing::get;
 use axum::{Extension, Router};
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::config::InternalDocs;
+use crate::config::{InternalDocs, PlanLimits};
+use crate::implementations::CachedRepository;
+use crate::middleware::authentication::ApiKeyLookup;
 use crate::routes::v1::account::ApiKeys;
 use crate::routes::v1::openapi::{OPENAPI_JSON_PATH, SpecJson};
+use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::token_verifier::TokenVerifier;
 use crate::{error, middleware};
 
@@ -27,34 +30,64 @@ pub mod v1;
 /// The path of the Swagger UI page.
 pub const INTERNAL_DOCS_PATH: &str = "/internal/docs";
 
-/// The state that the router gives its handlers and extractors.
+/// The state that the router gives its handlers, its extractors, and its middleware.
 ///
-/// Each port in the state has its own [`FromRef`] impl, so an extractor asks for the port and not
-/// for [`AppState`]. A test can then pass a state that holds only the ports it needs.
+/// Each port in the state has its own [`FromRef`] impl, so an extractor or a middleware asks for
+/// the port and not for [`AppState`]. A test can then pass a state that holds only the ports it
+/// needs.
+///
+/// The state puts a [`CachedRepository`] in front of the key lookup and of the plan store, so the
+/// access check reads each key and each plan from the store once per time to live at most.
 #[derive(Clone)]
 pub struct AppState {
     token_verifier: Arc<dyn TokenVerifier>,
+    plan_limits: Arc<PlanLimits>,
     api_keys: Option<ApiKeys>,
+    api_key_lookup: Option<ApiKeyLookup>,
+    account_plans: Option<Arc<dyn AccountPlanRepository>>,
 }
 
 impl AppState {
-    /// Creates a new [`AppState`] that checks login tokens with `token_verifier`, and holds no
-    /// [`ApiKeys`].
+    /// Creates a new [`AppState`] that checks login tokens with `token_verifier` and reads what
+    /// each plan allows from `plan_limits`. It holds no store.
     #[must_use]
-    pub fn new(token_verifier: Arc<dyn TokenVerifier>) -> Self {
+    pub fn new(token_verifier: Arc<dyn TokenVerifier>, plan_limits: PlanLimits) -> Self {
         Self {
             token_verifier,
+            plan_limits: Arc::new(plan_limits),
             api_keys: None,
+            api_key_lookup: None,
+            account_plans: None,
         }
     }
 
-    /// Returns the state with `api_keys`, the store that the key routes use.
+    /// Returns the state with `api_keys`, the store that the key routes use and that the access
+    /// check finds API keys in.
     ///
-    /// Without it, the key routes answer `501 not_implemented`.
+    /// Without it, the key routes answer `501 not_implemented`, and so does the access check for a
+    /// well-formed API key.
     #[must_use]
     pub fn with_api_keys(self, api_keys: ApiKeys) -> Self {
+        let api_key_lookup = ApiKeyLookup::new(
+            Arc::new(CachedRepository::new(api_keys.repository())),
+            api_keys.environment(),
+        );
         Self {
             api_keys: Some(api_keys),
+            api_key_lookup: Some(api_key_lookup),
+            ..self
+        }
+    }
+
+    /// Returns the state with `account_plans`, the store that the access check reads the plan of
+    /// an account from.
+    ///
+    /// Without it, the access check answers `501 not_implemented` for every credential that passes
+    /// its check.
+    #[must_use]
+    pub fn with_account_plans(self, account_plans: Arc<dyn AccountPlanRepository>) -> Self {
+        Self {
+            account_plans: Some(Arc::new(CachedRepository::new(account_plans))),
             ..self
         }
     }
@@ -67,10 +100,33 @@ impl FromRef<AppState> for Arc<dyn TokenVerifier> {
     }
 }
 
+impl FromRef<AppState> for Arc<PlanLimits> {
+    /// Returns the [`PlanLimits`] of the [`AppState`].
+    fn from_ref(state: &AppState) -> Self {
+        Self::clone(&state.plan_limits)
+    }
+}
+
 impl FromRef<AppState> for Option<ApiKeys> {
     /// Returns the [`ApiKeys`] of the [`AppState`], or `None` if it holds none.
     fn from_ref(state: &AppState) -> Self {
         state.api_keys.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<ApiKeyLookup> {
+    /// Returns the cached [`ApiKeyLookup`] of the [`AppState`], or `None` if it holds no
+    /// [`ApiKeys`].
+    fn from_ref(state: &AppState) -> Self {
+        state.api_key_lookup.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<Arc<dyn AccountPlanRepository>> {
+    /// Returns the cached [`AccountPlanRepository`] of the [`AppState`], or `None` if it holds
+    /// none.
+    fn from_ref(state: &AppState) -> Self {
+        state.account_plans.clone()
     }
 }
 
@@ -80,7 +136,7 @@ impl FromRef<AppState> for Option<ApiKeys> {
 /// `internal_docs` is [`InternalDocs::Enabled`], it serves the Swagger UI at
 /// [`INTERNAL_DOCS_PATH`].
 pub fn router(internal_docs: InternalDocs, state: AppState) -> Router {
-    let (v1, spec) = v1::router().split_for_parts();
+    let (v1, spec) = v1::router(&state).split_for_parts();
     let v1 = v1.layer(Extension(SpecJson::new(&spec)));
     let router = Router::new()
         .route("/health", get(health::health))

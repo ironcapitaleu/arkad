@@ -46,6 +46,12 @@ pub enum ApiError {
     /// The credential of the request fails its check.
     #[error("[InvalidCredentials] The credential of the request fails its check")]
     InvalidCredentials,
+    /// The API key of the request is revoked.
+    #[error("[RevokedApiKey] The API key of the request is revoked")]
+    RevokedApiKey,
+    /// The plan of the account does not include the request.
+    #[error("[PlanRequired] The plan of the account does not include the request")]
+    PlanRequired,
     /// The route accepts a login token only, and the request sent an API key.
     #[error("[LoginRequired] The route accepts a login token only")]
     LoginRequired,
@@ -74,8 +80,10 @@ impl ApiError {
             Self::NotFound | Self::ApiKeyNotFound => StatusCode::NOT_FOUND,
             Self::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotImplemented => StatusCode::NOT_IMPLEMENTED,
-            Self::MissingCredentials | Self::InvalidCredentials => StatusCode::UNAUTHORIZED,
-            Self::LoginRequired => StatusCode::FORBIDDEN,
+            Self::MissingCredentials | Self::InvalidCredentials | Self::RevokedApiKey => {
+                StatusCode::UNAUTHORIZED
+            }
+            Self::LoginRequired | Self::PlanRequired => StatusCode::FORBIDDEN,
             Self::InvalidParameter { .. } => StatusCode::BAD_REQUEST,
             Self::ApiKeyLimitReached => StatusCode::CONFLICT,
         }
@@ -90,6 +98,8 @@ impl ApiError {
             Self::NotImplemented => "not_implemented",
             Self::MissingCredentials => "missing_credentials",
             Self::InvalidCredentials => "invalid_credentials",
+            Self::RevokedApiKey => "revoked_api_key",
+            Self::PlanRequired => "plan_required",
             Self::LoginRequired => "login_required",
             Self::InvalidParameter { .. } => "invalid_parameter",
             Self::ApiKeyLimitReached => "api_key_limit_reached",
@@ -106,6 +116,8 @@ impl ApiError {
             Self::NotImplemented => "Not implemented",
             Self::MissingCredentials => "Missing credentials",
             Self::InvalidCredentials => "Invalid credentials",
+            Self::RevokedApiKey => "Revoked API key",
+            Self::PlanRequired => "Plan required",
             Self::LoginRequired => "Login required",
             Self::InvalidParameter { .. } => "Invalid parameter",
             Self::ApiKeyLimitReached => "API key limit reached",
@@ -119,11 +131,14 @@ impl ApiError {
     pub const fn challenge(self) -> Option<&'static str> {
         match self {
             Self::MissingCredentials => Some("Bearer"),
-            Self::InvalidCredentials => Some(r#"Bearer error="invalid_token""#),
+            Self::InvalidCredentials | Self::RevokedApiKey => {
+                Some(r#"Bearer error="invalid_token""#)
+            }
             Self::NotFound
             | Self::InternalError
             | Self::NotImplemented
             | Self::LoginRequired
+            | Self::PlanRequired
             | Self::InvalidParameter { .. }
             | Self::ApiKeyLimitReached
             | Self::ApiKeyNotFound => None,
@@ -141,6 +156,8 @@ impl ApiError {
             Self::InvalidCredentials => {
                 "The API key is unknown, or the login token is malformed, expired, or not signed by Supabase."
             }
+            Self::RevokedApiKey => "The API key is revoked. Create a new key to call the API.",
+            Self::PlanRequired => "The plan of the account does not include this request.",
             Self::LoginRequired => "This route accepts a login token only, not an API key.",
             Self::InvalidParameter { .. } => "1 parameter is invalid.",
             Self::ApiKeyLimitReached => {
@@ -469,6 +486,72 @@ mod tests {
         let expected_result = ApiError::InternalError;
 
         let result = ApiError::from(error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_answer_401_when_revoked_api_key_becomes_a_response() {
+        let error = ApiError::RevokedApiKey;
+
+        let expected_result = StatusCode::UNAUTHORIZED;
+
+        let result = error.into_response().status();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_contract_code_for_revoked_api_key() {
+        let error = ApiError::RevokedApiKey;
+
+        let expected_result = "revoked_api_key";
+
+        let result = error.code();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_invalid_token_challenge_for_revoked_api_key() {
+        let error = ApiError::RevokedApiKey;
+
+        let expected_result = Some(r#"Bearer error="invalid_token""#);
+
+        let result = error.challenge();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_answer_403_when_plan_required_becomes_a_response() {
+        let error = ApiError::PlanRequired;
+
+        let expected_result = StatusCode::FORBIDDEN;
+
+        let result = error.into_response().status();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_contract_code_for_plan_required() {
+        let error = ApiError::PlanRequired;
+
+        let expected_result = "plan_required";
+
+        let result = error.code();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_challenge_for_plan_required() {
+        let error = ApiError::PlanRequired;
+
+        let expected_result = None;
+
+        let result = error.challenge();
 
         assert_eq!(result, expected_result);
     }

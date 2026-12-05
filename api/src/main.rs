@@ -37,7 +37,7 @@ async fn main() -> ExitCode {
     };
     let verifier = Arc::new(verifier);
     let _refresh_task = SupabaseTokenVerifier::spawn_refresh(&verifier);
-    let state = AppState::new(verifier);
+    let state = AppState::new(verifier, config.plan_limits().clone());
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {

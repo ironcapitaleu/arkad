@@ -5,6 +5,9 @@
 //! Every route registers through [`OpenApiRouter`] and the `routes!` macro. The macro adds the
 //! route to the router and to the spec in one step, so the two list the same routes.
 //!
+//! The routes under `/v1/account` run two middleware before their handlers:
+//! [`require_login_token`] first, then [`check_access`].
+//!
 //! ## Modules
 //!
 //! - [`account`]: The routes under `/v1/account`, which manage the account of the caller.
@@ -13,11 +16,13 @@
 //! - [`concepts`]: `GET /v1/concepts`, the list of canonical concepts.
 //! - [`openapi`]: `GET /v1/openapi.json`, the spec.
 
+use axum::middleware::{from_fn, from_fn_with_state};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::error::Problem;
+use crate::middleware::authentication::{check_access, require_login_token};
 use crate::routes::AppState;
 
 pub mod account;
@@ -34,14 +39,36 @@ pub const V1_PREFIX: &str = "/v1";
 #[openapi(components(schemas(Problem)))]
 pub struct V1Spec;
 
-/// Builds the router of every `/v1` route together with its spec.
-pub fn router() -> OpenApiRouter<AppState> {
-    let routes = OpenApiRouter::new()
+/// Builds the router of every `/v1` route together with its spec. The account routes check the
+/// credential with the ports of `state`.
+#[must_use]
+pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
+    build(|account| {
+        account
+            .route_layer(from_fn_with_state(state.clone(), check_access))
+            .route_layer(from_fn(require_login_token))
+    })
+}
+
+/// Returns the spec of every `/v1` route.
+#[must_use]
+pub fn spec() -> utoipa::openapi::OpenApi {
+    build(|account| account).into_openapi()
+}
+
+/// Builds every `/v1` route. `guard_account` adds the middleware of the routes under
+/// `/v1/account`, which the spec does not need.
+fn build(
+    guard_account: impl FnOnce(OpenApiRouter<AppState>) -> OpenApiRouter<AppState>,
+) -> OpenApiRouter<AppState> {
+    let account = OpenApiRouter::new()
         .routes(routes!(
             account::api_keys::create_api_key,
             account::api_keys::list_api_keys
         ))
-        .routes(routes!(account::api_keys::revoke_api_key))
+        .routes(routes!(account::api_keys::revoke_api_key));
+    let routes = OpenApiRouter::new()
+        .merge(guard_account(account))
         .routes(routes!(companies::company::list_companies))
         .routes(routes!(companies::company::get_company))
         .routes(routes!(companies::facts::list_facts))
