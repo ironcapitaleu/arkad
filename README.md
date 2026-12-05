@@ -30,7 +30,14 @@ At start, the binary fetches the public keys for login tokens from the Supabase 
 
 At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits, so a deployment sets the value from a secret.
 
-With the local Supabase stack running (see "Local Supabase Stack"), start the binary with `cargo run -p api`. The `[env]` table of `.cargo/config.toml` sets `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` for a local run, with made-up plan limits. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`.
+To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
+
+```bash
+cp .env.example .env
+cargo run -p api
+```
+
+A debug build loads `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
 
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
@@ -630,7 +637,8 @@ off until their OAuth apps exist. The Supabase CLI runs the whole stack in Docke
 viewer that catches every mail. It needs no Supabase account.
 
 Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
-and Docker, and start the Docker daemon. Then create the environment file and the signing key once:
+and Docker, and start the Docker daemon. Then create `supabase/.env` and the signing key once. The
+Supabase CLI reads its variables from `supabase/.env`:
 
 ```bash
 cp supabase/.env.example supabase/.env

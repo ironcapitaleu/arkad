@@ -25,6 +25,7 @@ axum = { version = "0.8.9", default-features = false, features = [
 ] }
 bigdecimal = "0.4"
 crc32fast = "1.5"
+dotenvy = "0.15.7"
 getrandom = "0.4"
 # No default features: `jiff` reads no zone file of the system (ADR 0047). `api` needs no zone.
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }

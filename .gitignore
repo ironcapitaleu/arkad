@@ -18,6 +18,9 @@ rust_out
 # MSVC Windows builds of rustc generate these, which store debugging information
 *.pdb
 
+# Local variables of `api`, which can hold secrets. `.env.example` is the template
+.env
+
 # Ignore macOS system files
 .DS_Store
 
