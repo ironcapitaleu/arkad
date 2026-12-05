@@ -1,0 +1,37 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "EarningsPerShareBasic",
+    "value": 0.65
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "EarningsPerShareDiluted",
+    "value": 0.625
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "concept": "EarningsPerShareBasic",
+    "value": 2.55
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "concept": "EarningsPerShareBasic",
+    "value": 0.7
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "concept": "EarningsPerShareBasic",
+    "value": 0.8
+  }
+]

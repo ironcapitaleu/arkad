@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "shareholder_returns",
+    "amount": 7
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "metric": "cash_and_investments",
+    "amount": 30
+  }
+]

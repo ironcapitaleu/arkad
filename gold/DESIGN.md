@@ -102,6 +102,10 @@ The trailing twelve months (TTM) are the latest four quarters of a company. A TT
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
+Each ratio is rounded to six decimals. If more than one value lies in a window of days, such as 355
+to 375 days earlier, the value nearest to 365 days counts. On a tie, the later value counts. A
+company without quarters still has an entry. Its TTM and balance columns are `null`.
+
 | Column | Value |
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |

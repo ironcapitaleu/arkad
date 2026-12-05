@@ -1,0 +1,6 @@
+{
+  "description": "The latest four quarters miss the quarter of 2025-06-30, so their ends lie 365 days apart and every TTM column is null. The balances at the latest quarter end keep their values.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "The revenue growth takes the period that ends 355 to 375 days earlier and nearest to 365 days. A period 354 days earlier does not count.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

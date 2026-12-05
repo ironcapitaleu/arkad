@@ -1,0 +1,146 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "Revenue",
+    "value": 160,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 200,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 120,
+    "derived": true
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "OperatingIncome",
+    "value": 50,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 40,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "ResearchDevelopment",
+    "value": 20,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "OperatingCashFlow",
+    "value": 70,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "ShareRepurchases",
+    "value": 10,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "DividendsPaid",
+    "value": 5,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "CashAndEquivalents",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "ShortTermInvestments",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "EarningsPerShareBasic",
+    "value": 1.5,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 300,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "concept": "Revenue",
+    "value": 640,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 800,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "NetIncome",
+    "value": 80,
+    "derived": false
+  }
+]

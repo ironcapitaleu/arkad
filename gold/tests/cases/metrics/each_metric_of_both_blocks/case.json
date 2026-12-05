@@ -1,0 +1,6 @@
+{
+  "description": "Each of the nine metrics in a quarterly period, the net margin and the revenue growth in an annual period, a derived GrossProfit that counts like a filed one, and a line outside the periods that gets no metric.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

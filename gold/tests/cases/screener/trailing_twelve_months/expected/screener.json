@@ -1,0 +1,21 @@
+[
+  {
+    "cik": "0000000001",
+    "latest_quarter_end": "2025-12-31",
+    "revenue_ttm": 400,
+    "revenue_growth_ttm": 0.25,
+    "gross_margin_ttm": 0.6,
+    "operating_margin_ttm": 0.3,
+    "net_income_ttm": 80,
+    "net_margin_ttm": 0.2,
+    "research_development_share_ttm": 0.1,
+    "free_cash_flow_ttm": 100,
+    "free_cash_flow_margin_ttm": 0.25,
+    "cash_and_investments": 100,
+    "long_term_debt": 250,
+    "net_debt": 150,
+    "equity": 500,
+    "shares_outstanding": 950,
+    "shares_change_1y": -0.05
+  }
+]
