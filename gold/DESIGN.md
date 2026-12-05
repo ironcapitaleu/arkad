@@ -89,12 +89,13 @@ One row per filing:
 | Column | Value |
 | ------ | ----- |
 | `cik` | The CIK, ten digits |
-| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing |
+| `name` | The title of the company in the SEC file `company_tickers.json`. If the file has no entry for the CIK, the company name of the latest filing that holds one |
 | `tickers` | The tickers of the CIK in `company_tickers.json`, in the order of the file. The main ticker comes first. An empty array if the file has no entry |
 
 The SEC file `company_tickers.json` lists each CIK with its tickers and titles
 ([Company tickers](https://www.sec.gov/files/company_tickers.json), accessed 2026-12-04). The
-latest filing is the filing with the latest filing date.
+latest filing is the filing with the latest filing date. On a tie, the latest acceptance time wins,
+then the highest accession number.
 
 ## `screener.json`
 
@@ -136,8 +137,8 @@ ratio that needs a price, such as the price-to-earnings ratio.
 | ----- | ----- |
 | `cik`, `name`, `tickers` | As in `companies.json` |
 | `currency` | The currency of the amounts, as "Rules for Every File" says |
-| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing |
-| `sic` | The SIC code of the latest filing, four digits |
+| `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
+| `sic` | The SIC code of the latest filing that holds one, four digits |
 
 ### `financials`
 

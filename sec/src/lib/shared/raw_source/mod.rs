@@ -14,7 +14,7 @@ pub mod implementations;
 pub mod traits;
 
 pub use implementations::{
-    RawCompanyFacts, RawDailyIndex, RawFilingIndex, RawFullIndex, RawNotesArchive, RawSubmissions,
-    RawXbrlInstance, RawXbrlLabels,
+    RawCompanyFacts, RawCompanyTickers, RawDailyIndex, RawFilingIndex, RawFullIndex,
+    RawNotesArchive, RawSubmissions, RawXbrlInstance, RawXbrlLabels,
 };
 pub use traits::{RawFileSource, RawSource};

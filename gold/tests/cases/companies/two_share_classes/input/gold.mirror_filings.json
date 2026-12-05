@@ -1,0 +1,41 @@
+[
+  {
+    "filing_id": "sec:0001652044-25-000014",
+    "cik": "0001652044",
+    "accession_number": "0001652044-25-000014",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2025-02-05",
+    "accepted": "2025-02-04T21:31:00Z",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY",
+    "company_name": "Alphabet Inc.",
+    "sic": "7370",
+    "fiscal_year_end_month": 12,
+    "tickers": [
+      "GOOGL"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0001652044-25-000062",
+    "cik": "0001652044",
+    "accession_number": "0001652044-25-000062",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2025-10-30",
+    "accepted": "2025-10-29T20:20:00Z",
+    "period_of_report": "2025-09-30",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q3",
+    "company_name": "Alphabet Inc.",
+    "sic": "7370",
+    "fiscal_year_end_month": 12,
+    "tickers": [
+      "GOOGL",
+      "GOOG"
+    ],
+    "source": "instance"
+  }
+]

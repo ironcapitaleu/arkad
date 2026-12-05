@@ -1,0 +1,6 @@
+{
+  "description": "Two filings share the filing date. The filing with the later acceptance time is the latest filing, so its company name, fiscal-year end month, and SIC code count. The case fails if the acceptance time does not break the tie.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

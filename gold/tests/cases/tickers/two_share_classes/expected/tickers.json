@@ -1,0 +1,17 @@
+[
+  {
+    "cik": "0001652044",
+    "tickers": [
+      "GOOGL",
+      "GOOG"
+    ],
+    "name": "Alphabet Inc."
+  },
+  {
+    "cik": "0000320193",
+    "tickers": [
+      "AAPL"
+    ],
+    "name": "Apple Inc."
+  }
+]

@@ -4,7 +4,7 @@
 //! prefix and suffix.
 //! The Notes URL puts a Notes file name after its prefix. The daily-index URLs put the year and the
 //! quarter folder after their prefix. The full-index URL does the same. The filing-folder URL puts the CIK and the accession number
-//! after its prefix.
+//! after its prefix. The URL of `company_tickers.json` takes no input.
 
 /// The company-facts URL prefix, placed before the CIK.
 pub const SEC_COMPANY_FACTS_URL_PREFIX: &str = "https://data.sec.gov/api/xbrl/companyfacts/CIK";
@@ -17,6 +17,9 @@ pub const SEC_SUBMISSIONS_URL_PREFIX: &str = "https://data.sec.gov/submissions/C
 
 /// The submissions URL suffix, placed after the CIK (the data is served as JSON).
 pub const SEC_SUBMISSIONS_URL_SUFFIX: &str = ".json";
+
+/// The URL of the SEC file `company_tickers.json`.
+pub const SEC_COMPANY_TICKERS_URL: &str = "https://www.sec.gov/files/company_tickers.json";
 
 /// The Notes URL prefix, placed before the file name of a Notes file.
 pub const SEC_NOTES_URL_PREFIX: &str =
