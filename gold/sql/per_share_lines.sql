@@ -1,7 +1,8 @@
 -- Table: per_share_lines. Inputs: gold.statement_lines, gold.split_events. Ticket: STA-711.
 -- One row per split-adjusted value per share: per CIK, block, period end, and concept.
 -- The value is the filed value over the product of the ratios of the splits that the company
--- filed after the filing of the value (`gold/DESIGN.md`, "Rules for Every File").
+-- filed after the filing of the value, rounded to six decimals (`gold/DESIGN.md`, "Rules for
+-- Every File").
 WITH
   -- Each ratio as a fraction of whole numbers, so the product stays exact: 4 is 4/1, 0.1 is 1/10,
   -- and 1.5 is 3/2. The denominator is the smallest whole number from 1 to 100 that makes the
@@ -34,7 +35,7 @@ WITH
     WHERE concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted')
   ),
   -- The product of the numerators and of the denominators of the later splits. The logarithm sum
-  -- of whole numbers rounds back to the exact whole product.
+  -- rounds back to the exact product while the product stays below 2^53.
   later_splits AS (
     SELECT
       line.cik,
@@ -57,7 +58,7 @@ SELECT
   IF(
     later_splits.numerator IS NULL,
     line.value,
-    line.value * later_splits.denominator / later_splits.numerator
+    ROUND(line.value * later_splits.denominator / later_splits.numerator, 6)
   ) AS value
 FROM per_share_values AS line
 LEFT JOIN later_splits USING (cik, block, period_end, concept)

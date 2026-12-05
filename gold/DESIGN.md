@@ -50,8 +50,10 @@ development holds 15,298 such companies.
   per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
   value over the product of the splits that the company reported after that filing. The filing of
   a value is the filing of the first input of its standardized fact. A split counts if its filing
-  date is later than the filing date of the value.
-- **Ratios** are fractions: `0.25` means 25%.
+  date is later than the filing date of the value. An adjusted value is rounded to six decimals.
+- **Ratios** are fractions: `0.25` means 25%. Each ratio is rounded to six decimals.
+- **Windows of days.** If more than one value lies in a window of days, such as 355 to 375 days
+  earlier, the value nearest to 365 days counts. On a tie, the later value counts.
 - **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
 - **Periods** run oldest first.
 
@@ -102,9 +104,7 @@ The trailing twelve months (TTM) are the latest four quarters of a company. A TT
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
-Each ratio is rounded to six decimals. If more than one value lies in a window of days, such as 355
-to 375 days earlier, the value nearest to 365 days counts. On a tie, the later value counts. A
-company without quarters still has an entry. Its TTM and balance columns are `null`.
+A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
 | Column | Value |
 | ------ | ----- |
