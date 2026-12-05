@@ -103,11 +103,12 @@ jobs:
         echo '[]' > supabase/signing_keys.json
         supabase gen signing-key --algorithm ES256 --append
     # `supabase start` applies every migration to a fresh database. The Data API check needs the
-    # database, Auth for the `anon` key, PostgREST, and Kong, so every other service stays off.
+    # database, Auth for the `anon` key, PostgREST, and Kong. The Postgres tests need the pooler
+    # Supavisor. Every other service stays off.
     - name: Start the Local Stack
       run: >
         supabase start
-        -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector
     - name: Migration Rerun Check
       run: |
         output=$(supabase migration up --output-format json)
@@ -126,3 +127,16 @@ jobs:
         docker exec supabase_db_arkad psql -U postgres -At -c \
           "SELECT bool_or(has_schema_privilege(role, 'access', 'USAGE'))
            FROM unnest(ARRAY['anon', 'authenticated']) AS role" | grep -qx f
+    - name: Read the Rust Version
+      id: toolchain
+      run: echo "version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: ${{ steps.toolchain.outputs.version }}
+    - uses: Swatinem/rust-cache@v2
+    # The Postgres tests of the `api` adapters are the only ignored unit tests of `api`. They run
+    # through the transaction pooler, so a named statement fails here as it fails in production.
+    - name: Postgres Tests
+      run: cargo test -p api --lib -- --ignored
+      env:
+        DATABASE_URL: postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres
