@@ -5,7 +5,8 @@
 
 use std::fmt::{self, Display, Formatter};
 
-/// A check that the export runs on each file before it writes a release.
+/// A check that the export runs on each file before it writes a release. The variants follow the
+/// order in which the export runs the checks.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FileCheck {
@@ -13,20 +14,20 @@ pub enum FileCheck {
     Kind,
     /// The path fits the kind and the CIK of the row, such as `companies/<cik>.json`.
     Path,
-    /// The body of a company file names the CIK of its row.
-    BodyCik,
     /// No other row has the same path.
     UniquePath,
     /// The body is JSON text.
     Json,
     /// The body passes the JSON Schema of its kind.
     Schema,
-    /// The schema version of the row is the `schema_version` of the body.
-    SchemaVersion,
     /// All arrays of each table of the body have the same length.
     TableLengths,
     /// Each fiscal year end of the segments is an annual period end of the financials.
     SegmentYears,
+    /// The schema version of the row is the `schema_version` of the body.
+    SchemaVersion,
+    /// The body of a company file names the CIK of its row.
+    BodyCik,
     /// The company list names each company file, and each company of the list has a file.
     CompanyListing,
 }
@@ -37,13 +38,13 @@ impl Display for FileCheck {
         f.write_str(match self {
             Self::Kind => "kind",
             Self::Path => "path",
-            Self::BodyCik => "body_cik",
             Self::UniquePath => "unique_path",
             Self::Json => "json",
             Self::Schema => "schema",
-            Self::SchemaVersion => "schema_version",
             Self::TableLengths => "table_lengths",
             Self::SegmentYears => "segment_years",
+            Self::SchemaVersion => "schema_version",
+            Self::BodyCik => "body_cik",
             Self::CompanyListing => "company_listing",
         })
     }
@@ -80,6 +81,17 @@ mod tests {
         let check = FileCheck::TableLengths;
 
         let expected_result = "table_lengths";
+
+        let result = check.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_body_cik_when_displaying_the_body_cik_check() {
+        let check = FileCheck::BodyCik;
+
+        let expected_result = "body_cik";
 
         let result = check.to_string();
 
