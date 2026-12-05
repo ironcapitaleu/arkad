@@ -271,7 +271,7 @@ BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
 2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
 last good run wrote them. No test case covers the lock, because a case needs a pause between
-the read and the transaction. STA-713 checks the lock with two overlapping runs in development.
+the read and the transaction. STA-721 checks the lock with two overlapping runs in development.
 
 ### The Read of the Insert Set
 
@@ -585,8 +585,8 @@ STA-708 creates the service accounts and their roles.
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
 - **Cost.** A daily run bills an estimated 23 GB, and December passes the free tier by about
-  110 GB. STA-713 measures the table sizes and the bytes of each step after the first run.
-- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
+  110 GB. STA-721 measures the table sizes and the bytes of each step after the first run.
+- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-721 checks whether BigQuery
   applies it to the whole script or to each statement.
 - **Account of `gold-daily`.** Until STA-708 gives the workflow `gold-daily` the account
   `gold-build`, it runs as the account `workflow-runtime`, as the other workflows do. The stub runs

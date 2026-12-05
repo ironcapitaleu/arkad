@@ -57,6 +57,8 @@ Compared on 2026-12-04, against the Pages project as the Cloudflare API showed i
 | B: as A, but the daily run starts the build through the Pages API | An API token with "Pages Write", in Secret Manager | A public bucket, an API token | No |
 | C: the export commits the files to the frontend repository | A write token for `ironcapitaleu/frontend` | None | No |
 | D: the files in R2 (ADR 0106, option D) | A Cloudflare token for R2 | An R2 bucket, a domain, a copy step | Yes |
+| E: as A, but a private bucket, and the Pages build downloads through a V4 signed URL | A key of a service account: in Secret Manager if the daily run signs, in the settings of the Pages project if the build signs | A step that signs the URL | No |
+| F: as A, but a private bucket, and a build-only endpoint of `/v1`, such as `GET /v1/internal/gold/latest`, serves the release | A token for the endpoint, in the settings of the Pages project | The API in each environment, the endpoint, the token | No |
 
 | Option for the writer | Checks before publishing | Bytes billed |
 | --------------------- | ------------------------ | ------------ |
@@ -79,6 +81,12 @@ Facts behind the tables:
 - Each fetch of the archive is internet egress of GCS. The SKU `22EB-AAE8-FBCD`, "Download
   Worldwide Destinations (excluding Asia & Australia)", bills the first 100 GiB of a month at 0,
   then US$0.12 per GiB.
+- A V4 signed URL expires after 604,800 seconds (7 days) at most
+  ([Signed URLs](https://docs.cloud.google.com/storage/docs/access-control/signed-urls), accessed
+  2026-12-04). The Pages build has no identity in Google Cloud, so it cannot sign a URL without a
+  key.
+- `deploy/tofu/` holds no service of the API, and the company routes of `/v1` answer
+  `not_implemented` (ADR 0106). The settings of the Pages project live outside OpenTofu (ADR 0107).
 - Pages on the free plan builds up to 500 times a month. A daily build of `dev` uses about 30
   ([Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits), accessed
   2026-12-04).
@@ -89,6 +97,12 @@ Why A won:
   token can change every Pages project of the account.
 - C puts about 15,300 changed files into the history of the frontend each day.
 - D adds the infrastructure that ADR 0106 rejected below 20,000 files.
+- E: if the daily run signs the URL, a build of `dev` or of a preview fails 7 days after the last
+  release. If the Pages build signs it, a key of a service account sits outside Google Cloud and
+  never expires.
+- F needs `/v1` in both environments, which does not run today. A person sets its token by hand,
+  and each build sends the archive through the API. The files are public on the site after the
+  deploy, so a private bucket keeps nothing secret.
 - `EXPORT DATA` writes shards and runs no check before the files are public.
 
 ## Consequences
@@ -108,6 +122,7 @@ Why A won:
 
 - How production gets its releases and a hook of `main`. A production gold build answers it.
 - If the files pass 20,000, or the data must change without a frontend build, option D returns.
+- If `/v1` runs in both environments, or a policy forbids a public bucket, option F returns.
 
 ## Sources
 
