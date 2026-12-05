@@ -55,14 +55,13 @@ Terms:
 | Date | 2026-12-05 |
 
 **Reason.** The section "Options Considered" does not name two options that keep the bucket
-private. The facts below were checked on 2026-12-04 and 2026-12-05, against the repository at
-commit `7557ec79`.
+private. The repository facts below hold at commit `7557ec79`, checked on 2026-12-05.
 
 **Decision.** The decision stays as it is. Options E and F join the options that lost to A.
 
 | Option | Secret | New infrastructure | Data change without a frontend build |
 | ------ | ------ | ------------------ | ------------------------------------ |
-| E: a private bucket, and the export writes a signed URL of each release | The signed URL, valid for 7 days at most | A signing step | No |
+| E: a private bucket, and the public pointer holds a signed URL of each release | None: the public pointer shows the signed URL | A signing step, an IAM grant to sign | No |
 | F: a private bucket, read by a build-only endpoint of `/v1` | A token of the endpoint, as a secret of the Pages project | A deployed `/v1` service, the endpoint, the token | No |
 
 Facts behind the table:
@@ -70,7 +69,11 @@ Facts behind the table:
 - The Pages build runs on Cloudflare and has no identity in Google Cloud. The only workload
   identity provider of the project trusts GitHub Actions of `ironcapitaleu/arkad`
   (`deploy/tofu/workload_identity.tf`). So the build cannot sign a URL, and the export must sign
-  it when it writes the release.
+  it when it writes the release. The export has no key, so it signs through IAM and needs the
+  permission `iam.serviceAccounts.signBlob` on its own service account.
+- A deploy hook takes no parameters. So the build reads the signed URL from a fixed place: the
+  pointer. If the pointer is public, anyone who reads it can fetch the archive. If the pointer is
+  private, the build cannot read it.
 - A V4 signed URL expires after 604,800 seconds, 7 days, at most
   ([Signed URLs](https://docs.cloud.google.com/storage/docs/access-control/signed-urls), accessed
   2026-12-05).
@@ -86,15 +89,21 @@ Facts behind the table:
 
 Why E and F lose to A:
 
-- E: a push to the frontend more than 7 days after the last release fails to fetch the files.
-- F gains a private bucket, a narrow token that a person can revoke, and a log of each fetch. It
-  costs a deploy of `/v1`, a token that a person sets, and a pass of the archive through the API
-  on each frontend build. It adds little secrecy, because the same files are public on the site
-  after each deploy.
+- E adds no secrecy, because the signed URL sits in the public pointer.
+- E: if no good release lands for 7 days, for example after failed checks, the signed URL of the
+  last good release expires. Each later Pages build then fails to fetch the files. Under A, the
+  Pages build uses the last good release with no time limit.
+- F gains a private bucket, a token that reads one endpoint and that a person can revoke, and a
+  log of each fetch. It costs a deploy of `/v1`, a token that a person sets, and a pass of the
+  archive through the API on each Pages build. It hides nothing new, because each deploy makes the
+  same files public on the site.
 
 **Consequences.**
 
-- The bucket `<project>-gold-files` keeps public read.
+- No code and no infrastructure changes.
+
+**Open Questions.**
+
 - F returns when `/v1` runs in both environments, or when a policy forbids a public bucket.
 
 **Sources.**
