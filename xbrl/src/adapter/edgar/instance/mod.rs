@@ -36,6 +36,8 @@ use crate::error::parsing::ParseErrorKind;
 mod document;
 mod filing;
 
+pub(crate) use self::document::{LINK_NAMESPACE, XLINK_NAMESPACE};
+
 /// The namespace of the `xsi:nil` attribute.
 pub const XSI_NAMESPACE: &str = "http://www.w3.org/2001/XMLSchema-instance";
 

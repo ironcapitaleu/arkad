@@ -17,7 +17,9 @@ use crate::shared::filing_documents_ref::instance_key;
 use crate::shared::filing_ref::FilingRef;
 use crate::shared::form::{Form, ParsedForm};
 use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::{RawDailyIndex, RawSource, RawSubmissions, RawXbrlInstance};
+use crate::shared::raw_source::{
+    RawDailyIndex, RawSource, RawSubmissions, RawXbrlInstance, RawXbrlLabels,
+};
 use crate::shared::stored_submissions::submissions_key;
 use crate::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
 
@@ -27,10 +29,11 @@ pub const DAY: Date = date(2026, 10, 29);
 /// The `submissions` file of the CIK 1048911 that [`store_day`] stores.
 pub const SUBMISSIONS: &[u8] = br#"{"cik":"1048911","sic":"4213"}"#;
 
-/// The filesystem readers of the three raw stores of a day.
+/// The filesystem readers of the four raw stores of a day.
 pub type DayStores = FilingDayStores<
     FilesystemRepository<Read, RawDocument<RawDailyIndex>>,
     FilesystemRepository<Read, RawDocument<RawXbrlInstance>>,
+    FilesystemRepository<Read, RawDocument<RawXbrlLabels>>,
     FilesystemRepository<Read, RawDocument<RawSubmissions>>,
 >;
 
@@ -40,6 +43,7 @@ pub fn day_stores(root: &Path) -> DayStores {
     FilingDayStores {
         daily_indexes: reader(root),
         instances: reader(root),
+        labels: reader(root),
         submissions: reader(root),
     }
 }

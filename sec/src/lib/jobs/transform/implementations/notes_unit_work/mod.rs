@@ -68,7 +68,7 @@ where
 {
     type Error = NotesUnitError;
 
-    /// Writes the four units of the Notes file of `unit`, and then the list file of the task.
+    /// Writes the five units of the Notes file of `unit`, and then the list file of the task.
     ///
     /// The unit has one input, the Notes file, with its key, SHA-256, requested URL, and time of
     /// storage. Its ingestion mode is the one of the Notes file. The list file names the attempt of

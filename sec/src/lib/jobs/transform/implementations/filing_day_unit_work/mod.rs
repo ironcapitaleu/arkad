@@ -34,7 +34,7 @@ use crate::jobs::transform::{
 };
 use crate::shared::filing_context::FilingContext;
 use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance};
+use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 
 pub mod error;
 
@@ -43,10 +43,11 @@ pub use error::FilingDayUnitError;
 /// The [`UnitWork`] of a filing day unit: it reads the stored documents of the day of the
 /// daily index that the unit key names, and writes the units of the key to the dataset store.
 #[derive(Debug, Clone)]
-pub struct FilingDayUnitWork<'s, D, I, S, W> {
-    /// The raw stores of the daily indexes, the instances, and the `submissions` files. Each pass
+pub struct FilingDayUnitWork<'s, D, I, L, S, W> {
+    /// The raw stores of the daily indexes, the instances, the label files, and the `submissions`
+    /// files. Each pass
     /// gives its reader thread a copy.
-    pub stores: FilingDayStores<D, I, S>,
+    pub stores: FilingDayStores<D, I, L, S>,
     /// The store of the datasets.
     pub datasets: &'s W,
     /// The context of the filing machine. Its `transform_version` and `execution_id` also name the
@@ -65,10 +66,11 @@ pub struct FilingDayUnitWork<'s, D, I, S, W> {
 }
 
 #[async_trait]
-impl<D, I, S, W> UnitWork for FilingDayUnitWork<'_, D, I, S, W>
+impl<D, I, L, S, W> UnitWork for FilingDayUnitWork<'_, D, I, L, S, W>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + Clone + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + Clone + 'static,
+    L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + Clone + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + Clone + 'static,
     W: WriteRepository<Record = Blob>
         + ReadRepository<Key = DocumentKey, Record = Blob>
@@ -76,10 +78,10 @@ where
 {
     type Error = FilingDayUnitError;
 
-    /// Writes the four units of the day of `unit`, and then the list file of the task.
+    /// Writes the five units of the day of `unit`, and then the list file of the task.
     ///
-    /// The inputs of each unit are the key and the SHA-256 of each instance and each `submissions`
-    /// file of the day, as the first read gives them.
+    /// The inputs of each unit are the key and the SHA-256 of each instance, each label file, and
+    /// each `submissions` file of the day, as the first read gives them.
     ///
     /// # Errors
     ///
@@ -501,11 +503,13 @@ mod tests {
         let DayStores {
             daily_indexes,
             instances,
+            labels,
             submissions,
         } = day_stores(roots.raw.path());
         let work = FilingDayUnitWork {
             stores: FilingDayStores {
                 daily_indexes,
+                labels,
                 instances: ChangingInstances {
                     first: instances,
                     second: day_stores(changed_root.path()).instances,
