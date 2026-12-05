@@ -1,0 +1,6 @@
+{
+  "description": "Two Revenue values in EUR and USD share the latest period end. The first unit in alphabetical order, EUR, is the currency, so the lines hold only EUR values.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

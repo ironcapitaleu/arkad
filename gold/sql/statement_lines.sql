@@ -3,8 +3,9 @@
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
 WITH
   currencies AS (
-    -- The unit of the Revenue value with the latest period end. A company without a Revenue
-    -- value has the currency USD.
+    -- The unit of the Revenue value with the latest period end. If two units share that end, the
+    -- first unit in alphabetical order counts. A company without a Revenue value has the currency
+    -- USD.
     SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM `${gold}.mirror_standardized_facts`
     WHERE concept = 'Revenue' AND value IS NOT NULL
@@ -12,26 +13,28 @@ WITH
   ),
   facts AS (
     -- The values in the currency, and the per-share values in the currency per share.
-    SELECT
-      facts.cik,
-      facts.concept,
-      facts.period_start,
-      facts.period_end,
-      facts.quarters,
-      facts.value,
-      facts.computed_at,
-      facts.filing_id,
-      filings.filed,
-      IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
-      facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share
-    FROM `${gold}.mirror_standardized_facts` AS facts
-    LEFT JOIN currencies ON currencies.cik = facts.cik
-    LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
-    WHERE facts.value IS NOT NULL
-      AND facts.unit = IF(
-        facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted'),
-        CONCAT(IFNULL(currencies.currency, 'USD'), '/shares'),
-        IFNULL(currencies.currency, 'USD'))
+    SELECT tagged.* EXCEPT (unit, currency)
+    FROM (
+      SELECT
+        facts.cik,
+        facts.concept,
+        facts.period_start,
+        facts.period_end,
+        facts.quarters,
+        facts.value,
+        facts.computed_at,
+        facts.filing_id,
+        filings.filed,
+        IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
+        facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
+        facts.unit,
+        IFNULL(currencies.currency, 'USD') AS currency
+      FROM `${gold}.mirror_standardized_facts` AS facts
+      LEFT JOIN currencies ON currencies.cik = facts.cik
+      LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
+      WHERE facts.value IS NOT NULL
+    ) AS tagged
+    WHERE tagged.unit = IF(tagged.per_share, CONCAT(tagged.currency, '/shares'), tagged.currency)
   ),
   periods AS (
     SELECT cik, block, period_end, IF(block = 'annual', 4, 1) AS quarters
@@ -56,8 +59,8 @@ WITH
       AND facts.period_end = periods.period_end
       AND (facts.period_start IS NULL OR facts.quarters = periods.quarters)
     WHERE NOT (facts.per_share AND facts.by_period_rule)
-    -- Two values of one line differ only in their period start, such as a quarter of 13 and one
-    -- of 14 weeks. The latest computed value wins, then the shorter period.
+    -- If two values of one line differ only in their period start, such as a quarter of 13 and
+    -- one of 14 weeks, the latest computed value wins, then the shorter period.
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY periods.cik, periods.block, periods.period_end, facts.concept
       ORDER BY facts.computed_at DESC, facts.period_start DESC, facts.filing_id DESC

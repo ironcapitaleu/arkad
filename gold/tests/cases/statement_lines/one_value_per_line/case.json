@@ -1,5 +1,5 @@
 {
-  "description": "Two values of one line differ only in their period start. The value that silver computed last wins.",
+  "description": "Two values of one line differ only in their period start. The value that silver computed last wins. If silver computed both at the same time, the shorter period wins.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2023-06-30",
+    "concept": "OperatingCashFlow",
+    "value": 14000000,
+    "derived": false,
+    "filing_id": "sec:0000000002-23-000001",
+    "filed": "2023-08-10"
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2023-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 11000000,
+    "derived": true,
+    "filing_id": "sec:0000000002-23-000002",
+    "filed": "2023-11-10"
+  }
+]

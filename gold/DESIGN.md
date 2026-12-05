@@ -43,7 +43,8 @@ development holds 15,298 such companies.
 - **Dates** are ISO 8601 calendar dates, such as `2026-09-30`.
 - **Amounts** are in units of the currency of the company, not in thousands. The currency is the
   `currency` field, such as `USD`. It is the `unit` of the `Revenue` value of the company with the
-  latest period end. A company without a `Revenue` value has the currency `USD`. A line holds only
+  latest period end. If two units share that end, the first unit in alphabetical order counts. A
+  company without a `Revenue` value has the currency `USD`. A line holds only
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
@@ -154,6 +155,7 @@ ratio that needs a price, such as the price-to-earnings ratio.
   - A balance, such as `Assets`, holds the value at the period end.
   - A line holds one value per period. If two values of a line differ only in their period
     start, such as a quarter of 13 and one of 14 weeks, the value that silver computed last wins.
+    If silver computed both at the same time, the shorter period wins.
 - **`derived`**: for each line with at least one derived value, one boolean per period. `true`
   marks a value that no filing reports:
   - A derived quarter: a quarterly value computed from two cumulative values. For example, a
@@ -188,7 +190,8 @@ fixtures.
 #### Quarters From Year-to-Date Values
 
 A 10-Q often reports a flow, such as `OperatingCashFlow`, only from the start of the fiscal year.
-Gold derives the quarter in each quarterly period where the line has no value:
+Gold derives the quarter in each quarterly period where the line has no filed value and no fourth
+quarter of silver:
 
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
 2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
@@ -200,6 +203,10 @@ A filed quarter and a fourth quarter of silver win over a derived quarter. A per
 no derived quarter. A per-share value of a rule `core/period/` stays out of the lines too. A
 derived quarter takes the filing of its first value. It covers the days after the previous period
 end up to the period end, so a quarter of 14 weeks in a 53-week year needs no other rule.
+
+With a first value of four quarters, gold derives a fourth quarter where silver holds none. Gold
+does not apply the checks of the rule `core/period/q4-from-fy`, such as the minimum length of the
+fiscal year. So the line can hold a fourth quarter that silver did not derive.
 
 #### Derived Subtotals
 
@@ -213,9 +220,9 @@ lines in each block and period where the line has no value:
    value of step 1.
 
 A filed value always wins over a derived value. If an input is `null`, the derived value is `null`
-too. A derived subtotal takes the filing of the input with the later filing date. `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue.
-This also holds for a company whose own total of costs includes the cost of revenue, such as
-Amazon.
+too. A derived subtotal takes the filing of the input with the later filing date.
+`OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
+holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
 
 ### `shares`
 
