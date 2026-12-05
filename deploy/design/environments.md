@@ -259,11 +259,11 @@ always belongs to the commit of the git tag.
 | Control bucket | `<project_id>-control` | Plans, done objects, and `leases/<kind>` |
 | Cloud Run jobs | `backfill`, `daily-filings`, `transform-notes-plan`, `transform-notes-work`, `transform-daily-plan`, `transform-daily-work`, `series-plan`, `series-work`, `gold-export` | Sizes from `deploy/README.md`, "Job Kinds". `gold-export`: 1 CPU, 2 GiB, 30 minutes, 1 attempt |
 | Workflows | `daily-run`, `leased-job`, `silver-daily`, `silver-backfill`, `gold-daily` | From `deploy/workflows/` |
-| Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, then `silver-daily` ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md)) |
+| Cloud Scheduler | `daily-run`, at 07:13 UTC | Starts the workflow `daily-run`, which runs `daily-filings`, `silver-daily`, `gold-daily`, and `gold-export`, then calls the deploy hook ([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`daily_run.md`](daily_run.md)) |
 | BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The views `segments`, `income_statements`, `balance_sheets`, and `cash_flow_statements` read `standardized_facts`. The data stays in the dataset bucket |
 | BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, the procedure `refresh_mirror(mode, build_id)`, and the view `segment_labels` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
 | Gold files bucket | `<project_id>-gold-files` | The releases of the gold files. Public read. A lifecycle rule deletes each object under `releases/` after 90 days |
-| Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value |
+| Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value once ([`README.md`](../README.md), "Store the Deploy Hook") |
 
 Every bucket has uniform bucket-level access. Every bucket but the bucket of the gold files has no
 public access. `storage.tf` creates the three data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,
@@ -372,7 +372,7 @@ The stores of a job come from its variables. Their values follow what the binari
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
 | `ARKAD_FILES_TABLE` | `gold-export` | `<project_id>.gold.files` | Same |
 | `ARKAD_FILES_BUCKET` | `gold-export` | `<project_id>-gold-files` | Same |
-| `GOLD_BUILD_ID` | `gold-export` | Not set. `daily-run` does not start `gold-export` yet (STA-715) | The execution ID of `gold-daily`, which `daily-run` sets as a run override |
+| `GOLD_BUILD_ID` | `gold-export` | The execution ID of `gold-daily`, which `daily-run` sets as a run override | Same |
 
 A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
 path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
