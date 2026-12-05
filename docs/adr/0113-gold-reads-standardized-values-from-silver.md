@@ -142,17 +142,17 @@ STA-765 creates them.
 | --- | ---------- | ---------------- | ----- | ---- |
 | 1. The kind of a segment axis | `BusinessSegments` and `Geographical` in `refresh_mirror.sql` and `segments.sql`, and the mapping to `business` and `geographic` | The kind of each segment axis: business segment, geography, product, consolidation items. `SegmentAxes` of the `us_gaap` plug-in holds it | `xbrl` (source), `sec` (writer) | 7 axes per release |
 | 2. The role of a member of the consolidation axis | `OperatingSegments` of `ConsolidationItems` in `segments.sql` | The role of each member: segment, elimination, corporate. `MEMBER_ROLES` of the `us_gaap` plug-in holds it | `xbrl`, `sec` | 5 members per release |
-| 3. A segment revenue from a component | None: gold reads 3 revenue concepts | A decision: whether a component alone gives the segment `Revenue`, or a mark on such a value | `xbrl` | 506 of 6,645 values in one bucket |
+| 3. A segment revenue from a component | None: gold reads 3 revenue concepts | A decision: whether a component alone gives the segment `Revenue`, or a mark on such a value. Also whether `RevenueFromContractWithCustomerIncludingAssessedTax`, `RevenuesNetOfInterestExpense`, and `us-gaap/total/revenue@1` give segment `Revenue` | `xbrl` | 506 of 6,645 values in one bucket |
 | 4. A standard concept for the shares outstanding | `CommonStockSharesOutstanding` in 3 files | A standard concept, an instant in shares, with `CommonStockSharesOutstanding` as its alias | `xbrl` | 1,406 filing dates on one filing day |
-| 5. The total over the classes of stock | `ClassOfStock`, `EquityComponents`, `CommonStock`, `CommonStockIncludingAdditionalPaidInCapital` in `shares.sql` and `split_events.sql` | The axes of a share class and their kinds, in a new trait next to `SegmentAxes`. A rule of the crate that gives one total per filing and date: the value without dimensions, else the sum over the classes, else the common stock component. Silver keeps the rule of each total, so gold can compare two totals of one rule | `xbrl`, `sec` | 479 of 1,406 filing dates (34%) of one filing day need the sum or the component |
-| 6. A class that a company reports twice | `CommonClassC` and `CapitalClassC` in `shares.sql` and `split_events.sql` | The namespace of each member in the dimensions of silver, and a rule of the crate that drops an extension class only if its name and value both match a class of the release in the same filing and date, as `CapitalClassC` matches `CommonClassC`. A match on the value alone drops a real class, for example `ClassBCommonStock` with the count of `CommonClassA` | `xbrl` (parsers, rule), `sec` (writer) | One company known: Alphabet |
+| 5. The total over the classes of stock | `ClassOfStock`, `EquityComponents`, `CommonStock`, `CommonStockIncludingAdditionalPaidInCapital` in `shares.sql` and `split_events.sql` | The axes of a share class and their kinds, in a new trait next to `SegmentAxes`. A rule of the crate that gives one total per filing and date: the value without dimensions, else the sum over the classes, else the common stock component. Each total carries the rule that gave it. Gold compares only totals of the same rule | `xbrl`, `sec` | 479 of 1,406 filing dates (34%) of one filing day need the sum or the component |
+| 6. A class that a company reports twice | `CommonClassC` and `CapitalClassC` in `shares.sql` and `split_events.sql` | The namespace of each member in the dimensions of silver, and a rule of the crate that drops an extension class only if it names the same class letter as a class of the release and has the same value in the same filing and date, as `CapitalClassC` matches `CommonClassC` (letter C). A match on the value alone drops a real class, for example `ClassBCommonStock` with the count of `CommonClassA` | `xbrl` (parsers, rule), `sec` (writer) | One company known: Alphabet |
 
-- The segment values reach gold through `mirror_standardized_facts`, which then also holds the rows
-  with dimensions. In bucket `t7`, the one-year `Revenue` and `OperatingIncome` values hold
-  14,991 pairs of dimensions, so all 64 buckets hold about 1 million (estimate). The mirror then
-  needs three changes. It keeps the column `dimensions`. Its filter `ARRAY_LENGTH(dimensions) = 0`
-  goes. Its current row partitions by `dimensions` too, else a segment row replaces the value
-  without dimensions of the same key.
+- The segment values reach gold through `mirror_standardized_facts`. The mirror gains the column
+  `dimensions`. It keeps a row with dimensions only for `Revenue` and `OperatingIncome` over
+  4 quarters. Its current row partitions by `dimensions` too, else a segment row replaces the
+  value without dimensions of the same key. In bucket `t7`, these rows number 14,991, so all
+  64 buckets hold about 1 million (estimate). The case `excluded_rows` of
+  `gold/tests/cases/mirror_standardized_facts/` changes with it.
 - `companies.sql`, `statement_lines.sql`, and `statement_periods.sql` read the mirror and expect
   values without dimensions. Each of them then filters on `ARRAY_LENGTH(dimensions) = 0`.
 - The step that fills `mirror_standardized_facts` already reads the full view
@@ -161,10 +161,11 @@ STA-765 creates them.
   columns to `as_is_facts` or `standardized_facts`, so silver runs again for them.
 - Gold changes its segment rule where silver differs: silver ranks `Revenues` before the parts,
   and silver also reads `SegmentReportingInformationBySegment` and the concepts of gap 3. The cases
-  of `gold/tests/cases/segments/` show each change. The ticket of gap 3 also decides on the
-concepts of "Segments" that are not components.
+  of `gold/tests/cases/segments/` show each change.
 - `segments.sql` keeps its rules across filings: the fiscal year, the latest filing, the renamed
   members, and the one value per segment.
+- Gap 6 adds a namespace to the dimensions of silver, which ADR 0029 sets. The ticket of gap 6
+  checks whether ADR 0029 needs an amendment.
 - The decision does not cover the labels of gold. STA-764 removes them.
 
 ## Open Questions
