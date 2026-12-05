@@ -1,0 +1,65 @@
+[
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-25-000004",
+    "form": "10-K",
+    "filed": "2025-03-04",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": null
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-26-000005",
+    "form": "10-K",
+    "filed": "2026-03-05",
+    "period_of_report": "2025-12-31",
+    "fiscal_year": 2025,
+    "fiscal_period": "FY"
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-26-000011",
+    "form": "10-Q",
+    "filed": "2026-05-11",
+    "period_of_report": "2026-03-31",
+    "fiscal_year": 2026,
+    "fiscal_period": null
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-25-000006",
+    "form": "10-Q",
+    "filed": "2025-05-12",
+    "period_of_report": "2025-03-31",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q1"
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-25-000007",
+    "form": "10-Q",
+    "filed": "2025-08-11",
+    "period_of_report": "2025-06-30",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q2"
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-25-000008",
+    "form": "10-Q",
+    "filed": "2025-11-10",
+    "period_of_report": "2025-09-30",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q3"
+  },
+  {
+    "cik": "0000888888",
+    "accession_number": "0000888888-26-000009",
+    "form": "10-K",
+    "filed": "2026-02-09",
+    "period_of_report": "2025-12-31",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q4"
+  }
+]

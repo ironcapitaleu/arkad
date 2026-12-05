@@ -405,7 +405,7 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 | `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
 | `filed` | The filing date |
 | `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
-| `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY` for a 10-K |
+| `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY`, `Q1`, `Q2`, `Q3`, `Q4`, or `null`. A filed value outside this list, such as `CY`, gives `null`. This holds for every form, a 10-K too |
 
 ## US GAAP Names
 
