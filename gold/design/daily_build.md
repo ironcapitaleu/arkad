@@ -394,8 +394,13 @@ The job reads the rows of `gold.files` through the port trait `FileSource`. Its 
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 computes no value. Each row holds the path and the JSON text of one file.
 
-The job names the release `<as_of>-<build_id>`. It reads `build_id` from the environment variable
-`GOLD_BUILD_ID`, which `daily-run` sets. It reads `as_of` from the body of `companies.json`.
+The job reads three environment variables:
+
+- `ARKAD_FILES_TABLE`: the table `gold.files`, as `project.dataset.table`.
+- `ARKAD_FILES_BUCKET`: the bucket of the releases.
+- `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
+
+The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
 
 The job runs these checks. One failed check fails the job:
 
@@ -403,9 +408,6 @@ The job runs these checks. One failed check fails the job:
 2. All arrays of each table of a file have the same length.
 3. Each date of `segments.fiscal_year_ends` is a date of `financials.annual.period_ends`.
 4. Each company of `companies.json` has a company file, and `companies.json` lists each company file.
-
-The job also logs one `warn` event `segment_label_missing` with the count of segment members that
-got their label by the rule of "Segment Labels".
 
 ## Bucket and Paths
 
@@ -485,10 +487,9 @@ characters, and the contract checks this length. The view `segment_labels` reads
 `segments.sql` joins it on `cik` and `member`.
 
 A member that gets its name from a row of the file has `name_source` `mapping`. A member that
-gets its name by the rule has `name_source` `rule`. Two places report these members:
-
-- `gold-export` logs one `warn` event `segment_label_missing` with their count.
-- `SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists them.
+gets its name by the rule has `name_source` `rule`. The query
+`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists these
+members.
 
 ## Coverage
 
