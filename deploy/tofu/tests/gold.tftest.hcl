@@ -399,7 +399,7 @@ run "should_grant_only_object_admin_on_the_bucket_of_the_gold_files_for_gold_exp
   }
 }
 
-run "should_run_the_job_gold_export_as_gold_export_with_the_dataset_and_the_bucket" {
+run "should_run_the_job_gold_export_as_gold_export_with_the_files_table_and_the_bucket" {
   command = apply
 
   assert {

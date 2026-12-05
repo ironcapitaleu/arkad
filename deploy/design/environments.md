@@ -372,7 +372,7 @@ The stores of a job come from its variables. Their values follow what the binari
 | `ARKAD_CONTROL_BUCKET` | The workflow `leased-job` | `<project_id>-control` | Same |
 | `ARKAD_FILES_TABLE` | `gold-export` | `<project_id>.gold.files` | Same |
 | `ARKAD_FILES_BUCKET` | `gold-export` | `<project_id>-gold-files` | Same |
-| `GOLD_BUILD_ID` | `gold-export` | The execution ID of `gold-daily`, which `daily-run` sets as a run override | Same |
+| `GOLD_BUILD_ID` | `gold-export` | Not set. `daily-run` does not start `gold-export` yet (STA-715) | The execution ID of `gold-daily`, which `daily-run` sets as a run override |
 
 A job mounts the raw store bucket as a Cloud Storage volume while `ARKAD_STORAGE_ROOT` holds a
 path. A mount has no hard links, so the write-once stores cannot use one. On Cloud Run, `transform`
