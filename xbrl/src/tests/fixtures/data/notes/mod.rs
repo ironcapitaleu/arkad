@@ -171,6 +171,7 @@ fn notes_filing(tables: &NotesTables) -> NotesFiling {
                 datatype: field(row, "datatype"),
             })
             .collect(),
+        members: Vec::new(),
     }
 }
 

@@ -188,12 +188,12 @@ pub trait PartOrder {
   starts a new row group where the row group key changes. `candidates` and `standardized_facts`
   have `entity_bucket` as their row group key, and sort by their row key
   ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
-  `filings`, `taxonomy_elements`, and `segment_axes` sort by the row key, and `findings` sorts by the digest
-  group, then the row key. The sort keys of `as_is_facts`,
-  `filings`, and `candidates` start with `filing_id`. The sort key of a finding starts with
-  `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, `findings`, `taxonomy_elements`, and `segment_axes` have no row group
-  key.
+  `filings`, `member_labels`, `taxonomy_elements`, and `segment_axes` sort by the row key, and
+  `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
+  `filings`, `candidates`, and `member_labels` start with `filing_id`. The sort key of a finding
+  starts with `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
+  `as_is_facts`, `filings`, `findings`, `member_labels`, `taxonomy_elements`, and `segment_axes`
+  have no row group key.
 
 ### Schema Tests
 
@@ -237,8 +237,8 @@ rules of the contract in this form:
    each part as the writer computed them. It sets `written_at` to the later of the time now and the
    `written_at` of the current unit plus 1 ms ([ADR 0032](../../../docs/adr/0032-one-writer-per-silver-unit-key.md)).
 
-A transform task writes one unit key in each of four datasets: `as_is_facts`, `filings`,
-`candidates`, and the filing rows of `findings`. A series task writes one unit key in
+A transform task writes one unit key in each of five datasets: `as_is_facts`, `filings`,
+`candidates`, the filing rows of `findings`, and `member_labels`. A series task writes one unit key in
 `standardized_facts` and one in `findings`. Each task writes the `unit_manifests` rows of its units
 in its one list file, at its end. So the units of one task appear together, or not at all.
 
@@ -251,14 +251,15 @@ The size of the rows is the length of their `ByteForm`, so a part flushes at 256
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
 
-`TransformUnitWriter` writes the four units of one key of a transform task. It starts one
-`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all four skip. It takes the
+`TransformUnitWriter` writes the five units of one key of a transform task. It starts one
+`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all five skip. It takes the
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
 `SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
 fails the unit if too many filings are rejected. The caller gives the `source_rows` of
-`as_is_facts` and `filings` at the end. `candidates` and `findings` get neither count.
+`as_is_facts` and `filings` at the end. `candidates`, `findings`, and `member_labels` get neither
+count.
 
 ### The Silver Reader
 
@@ -753,7 +754,7 @@ A unit that fails writes no done object, so the next plan carries it over.
 
 `NotesUnitWork` is the `UnitWork` of a Notes unit. It reads the Notes file of the period of the
 unit key from the raw store, runs the threads of
-[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the four units, and
+[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the five units, and
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
@@ -763,7 +764,7 @@ daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
    and each `submissions` file of the day. The writer starts with them. If the day skips by
    rule 2, the work ends without a parse.
-2. `write_filing_day` writes the four units. If its reader finds other inputs than the first read,
+2. `write_filing_day` writes the five units. If its reader finds other inputs than the first read,
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
