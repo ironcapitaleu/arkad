@@ -1,0 +1,50 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "Revenue",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 110000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "Revenue",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "EUR",
+    "value": 100000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 11000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "EUR",
+    "value": 10000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

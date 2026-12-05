@@ -1,0 +1,6 @@
+{
+  "description": "The currency is the unit of the Revenue value with the latest period end, here EUR. A line holds only EUR values, and a per-share line only EUR/shares values. A value whose filing is not in mirror_filings has no filing date.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

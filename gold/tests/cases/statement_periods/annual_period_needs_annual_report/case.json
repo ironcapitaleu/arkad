@@ -1,0 +1,6 @@
+{
+  "description": "A one-year Revenue value is an annual period end only within 7 days of the period of report of a 10-K, 10-K/A, 10-KT, or 10-KT/A. A 10-Q and a period of report 8 days away give no annual period end.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

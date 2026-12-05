@@ -1,0 +1,6 @@
+{
+  "description": "Amazon reports no GrossProfit and no OperatingExpenses: both are derived, with the filing of the input with the later filing date. A period without CostOfRevenue gets neither line. Microsoft reports GrossProfit in 2025 and OperatingExpenses in 2024: the filed value wins, and the other line is derived from it.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

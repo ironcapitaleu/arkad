@@ -1,0 +1,74 @@
+[
+  {
+    "cik": "0001234567",
+    "concept": "Revenue",
+    "period_start": "2023-01-01",
+    "period_end": "2023-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 900,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-24-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001234567",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2023-12-31",
+    "quarters": 0,
+    "unit": "EUR",
+    "value": 5000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-24-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001234567",
+    "concept": "Revenue",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "EUR",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001234567",
+    "concept": "Revenue",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 1100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001234567",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "EUR/shares",
+    "value": 1.5,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001234567",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD/shares",
+    "value": 1.6,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001234567-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

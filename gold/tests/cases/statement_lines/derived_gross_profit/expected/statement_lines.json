@@ -1,0 +1,172 @@
+[
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "concept": "OperatingIncome",
+    "value": 36852000000,
+    "derived": false,
+    "filing_id": "sec:0001018724-24-000008",
+    "filed": "2024-02-02"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "concept": "Revenue",
+    "value": 574785000000,
+    "derived": false,
+    "filing_id": "sec:0001018724-24-000008",
+    "filed": "2024-02-02"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "CostOfRevenue",
+    "value": 326288000000,
+    "derived": false,
+    "filing_id": "sec:0001018724-26-000004",
+    "filed": "2026-02-06"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "GrossProfit",
+    "value": 311671000000,
+    "derived": true,
+    "filing_id": "sec:0001018724-26-000004",
+    "filed": "2026-02-06"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "OperatingExpenses",
+    "value": 243078000000,
+    "derived": true,
+    "filing_id": "sec:0001018724-26-000004",
+    "filed": "2026-02-06"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "OperatingIncome",
+    "value": 68593000000,
+    "derived": false,
+    "filing_id": "sec:0001018724-25-000004",
+    "filed": "2025-02-07"
+  },
+  {
+    "cik": "0001018724",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 637959000000,
+    "derived": false,
+    "filing_id": "sec:0001018724-25-000004",
+    "filed": "2025-02-07"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2024-06-30",
+    "concept": "CostOfRevenue",
+    "value": 74114000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-24-087843",
+    "filed": "2024-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2024-06-30",
+    "concept": "GrossProfit",
+    "value": 171008000000,
+    "derived": true,
+    "filing_id": "sec:0000950170-24-087843",
+    "filed": "2024-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2024-06-30",
+    "concept": "OperatingExpenses",
+    "value": 61575000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-24-087843",
+    "filed": "2024-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2024-06-30",
+    "concept": "OperatingIncome",
+    "value": 109433000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-24-087843",
+    "filed": "2024-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2024-06-30",
+    "concept": "Revenue",
+    "value": 245122000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-24-087843",
+    "filed": "2024-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2025-06-30",
+    "concept": "CostOfRevenue",
+    "value": 87831000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-25-100235",
+    "filed": "2025-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2025-06-30",
+    "concept": "GrossProfit",
+    "value": 193893000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-25-100235",
+    "filed": "2025-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2025-06-30",
+    "concept": "OperatingExpenses",
+    "value": 65365000000,
+    "derived": true,
+    "filing_id": "sec:0000950170-25-100235",
+    "filed": "2025-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2025-06-30",
+    "concept": "OperatingIncome",
+    "value": 128528000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-25-100235",
+    "filed": "2025-07-30"
+  },
+  {
+    "cik": "0000789019",
+    "block": "annual",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 281724000000,
+    "derived": false,
+    "filing_id": "sec:0000950170-25-100235",
+    "filed": "2025-07-30"
+  }
+]
