@@ -398,7 +398,7 @@ run "should_run_the_job_gold_export_as_gold_export_with_the_dataset_and_the_buck
   command = apply
 
   assert {
-    condition     = jsonencode({ service_account = google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].service_account, env = { for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value } }) == jsonencode({ service_account = "gold-export@arkad-dev-516509.iam.gserviceaccount.com", env = { ARKAD_GOLD_DATASET = "arkad-dev-516509.gold", ARKAD_GOLD_FILES_BUCKET = "arkad-dev-516509-gold-files" } })
+    condition     = jsonencode({ service_account = google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].service_account, env = { for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value } }) == jsonencode({ service_account = "gold-export@arkad-dev-516509.iam.gserviceaccount.com", env = { ARKAD_FILES_TABLE = "arkad-dev-516509.gold.files", ARKAD_FILES_BUCKET = "arkad-dev-516509-gold-files" } })
     error_message = "Got '${jsonencode(google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env)}'."
   }
 }

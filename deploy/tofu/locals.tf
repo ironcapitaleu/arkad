@@ -282,7 +282,7 @@ locals {
     gold-export = {
       image      = "gold-export", runtime = "gold-export", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "1800s", attempts = 1
       mounts_raw = false
-      env        = { ARKAD_GOLD_DATASET = local.gold, ARKAD_GOLD_FILES_BUCKET = local.gold_files_bucket }
+      env        = { ARKAD_FILES_TABLE = "${local.gold}.files", ARKAD_FILES_BUCKET = local.gold_files_bucket }
     }
   }
 }
