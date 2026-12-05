@@ -6,7 +6,7 @@
 //! The work reads the stored documents of the day twice. The first pass learns the inputs of the
 //! unit, because rule 1 of a write needs them before the writer starts. If the day skips by rule 2,
 //! the work parses nothing. Otherwise the second pass runs the threads of the day and writes the
-//! four units of the key, and then the list file of the task.
+//! five units of the key, and then the list file of the task.
 //!
 //! ## Modules
 //!
