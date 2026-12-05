@@ -1,0 +1,47 @@
+[
+  {
+    "name": "release_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "release_checksum",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "axis",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "axis_kind",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "member",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "member_role",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "transform_version",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "execution_id",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

@@ -86,6 +86,7 @@ locals {
     findings_all_units_of_series = { dataset = "findings", files = "findings/unit_key=*", folder_keys = "{unit_key:STRING}" }
     member_labels_all_units      = { dataset = "member_labels", files = "member_labels/*", folder_keys = "{source:STRING}/{unit_key:STRING}" }
     taxonomy_elements_all_units  = { dataset = "taxonomy_elements", files = "taxonomy_elements/*", folder_keys = "{unit_key:STRING}" }
+    segment_axes_all_units       = { dataset = "segment_axes", files = "segment_axes/*", folder_keys = "{unit_key:STRING}" }
     unit_manifests_all_units     = { dataset = "unit_manifests", files = "unit_manifests/*", folder_keys = "{execution:STRING}" }
   }
 
@@ -105,6 +106,7 @@ locals {
     ]
     member_labels     = [{ id = "member_labels_all_units", columns = "*" }]
     taxonomy_elements = [{ id = "taxonomy_elements_all_units", columns = "*" }]
+    segment_axes      = [{ id = "segment_axes_all_units", columns = "*" }]
   }
 
   # The views other than `unit_manifests`, by view ID: the rows of the files of the current units.
