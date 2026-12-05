@@ -1,0 +1,6 @@
+{
+  "description": "A jump between a value without dimensions and a sum over classes of stock is no split. A jump between two sums over the same classes is a split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

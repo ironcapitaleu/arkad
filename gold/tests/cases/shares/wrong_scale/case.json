@@ -1,0 +1,6 @@
+{
+  "description": "A value 500 or more times smaller than the median of the nearby dates is in thousands and does not count. A date with only such a value has no row. A date whose latest value is in thousands takes the value of the filing before.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

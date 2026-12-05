@@ -1,0 +1,6 @@
+{
+  "description": "A later filing restates two dates by 4, so it shows a split of 4 for 1. Two more filings within nine months show the same split again. The split counts once, in the first filing that shows it.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

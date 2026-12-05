@@ -1,0 +1,6 @@
+{
+  "description": "A later filing restates a date by 1/10, so it shows a reverse split of 1 for 10 with the ratio 0.1.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

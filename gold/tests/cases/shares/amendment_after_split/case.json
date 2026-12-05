@@ -1,0 +1,6 @@
+{
+  "description": "A 10-K/A filed after a split of 4 for 1 refiles a date with the count before the split. The amendment counts for no value, so the date keeps the value of the latest filing that is no amendment.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

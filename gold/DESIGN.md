@@ -243,7 +243,19 @@ The ratio of a split is the number of new shares per old share. A split of 4 for
 below 1. For example, a filed value of 50,000,000 shares before a reverse split of 1 for 10 becomes
 a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
 
-The values come from `CommonStockSharesOutstanding`, the latest filed value for each date:
+The values come from `CommonStockSharesOutstanding` of the as-is facts: copy rank 0, an instant,
+and no dimension or one dimension. A value of a filing can sit in an instance unit and in a Notes
+file. It counts once, with the value of the instance unit. The latest filing for a date has the
+latest filing date, then the latest acceptance time, then the largest filing ID.
+
+An amendment counts neither for a split nor for a value. An amendment is a filing that
+`mirror_filings` marks with `is_amendment`: its form ends with `/A`, or its cover sets the
+amendment flag. An amendment filed after a split can refile a date before the split with the value
+before the split. That value would show a reverse split, and it would be the latest value of the
+date. So each date takes the latest filing that is no amendment. An amendment that corrects a value
+does not count either. A form outside `mirror_filings`, such as a 20-F, counts as no amendment.
+
+A filing gives one total per date:
 
 1. If the company reports a value without dimensions, that value counts.
 2. Otherwise the sum over the members of the axis `ClassOfStock` counts. If both `CommonClassC`
@@ -254,17 +266,17 @@ The values come from `CommonStockSharesOutstanding`, the latest filed value for 
    value and paid-in capital the company shows as one amount. Its share count is the count of the
    common shares.
 
-Three steps run on these values, in this order:
+A total of 0 or less does not count. Three steps run on the totals, in this order:
 
 1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
    nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
-   runs over the latest filing for each date within one year before and after the date, the date
+   runs over the latest filing for each date within 365 days before and after the date, the date
    itself included. With an even count, the median is the mean of the two middle values. One
    split of the next step gives a gap of at most 100.5. The check fails in four cases:
-   - Two splits within one year multiply to 500 or more. The check drops correct values.
+   - Two splits within 365 days multiply to 500 or more. The check drops correct values.
    - Most nearby values are in the wrong scale. The check drops correct values.
-   - No other date lies within one year. The check misses a wrong value.
-   - Exactly two dates lie within one year, and one is in the wrong scale. The check can drop the
+   - No other date lies within 365 days. The check misses a wrong value.
+   - Exactly two dates lie within 365 days, and one is in the wrong scale. The check can drop the
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both values must come from the same rule of the
@@ -272,12 +284,25 @@ Three steps run on these values, in this order:
    later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`, `1/n`,
    `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of these
    values, so a ratio of 19.99 gives 20. The company reports the split in the first filing that
-   shows it. A later filing that shows a split of the same ratio within nine months of the first
-   one shows the same split. It counts once.
+   shows it. A later filing shows the same split if it shows the same ratio and its filing month
+   lies fewer than nine months after the month of the counted filing. It counts once. A filing
+   nine or more months later counts as a new split, and the next nine months run from it. The
+   table `split_events` holds one row per counted split. A split adjusts each filing with an
+   earlier filing date. The rule fails in two cases:
+   - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
+     split with the value before the split. The amendment counts, so it shows a reverse split.
+   - A company files twice on one day, and the later filing shows a split. The split does not
+     adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total, such as a sum that misses a class of
    stock. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
+
+Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
+2014-01-01.
+
+[`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
+[`sql/shares.sql`](sql/shares.sql) computes the values.
 
 ### `segments`
 
