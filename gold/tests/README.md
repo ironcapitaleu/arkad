@@ -100,9 +100,9 @@ compares each body with its fixture:
 python3 gold/tests/cases/files/compare_fixtures.py
 ```
 
-It loads `run.py` and calls `REFERENCE`, `strip_comments`, `gold_schema`, `literal`, `temp_name`,
-and `MAXIMUM_BYTES_BILLED`. If one of them changes its name or its result, change
-`compare_fixtures.py` too.
+It loads `run.py` and uses `GOLD_SQL`, `REFERENCE`, `MAXIMUM_BYTES_BILLED`, `strip_comments`,
+`gold_schema`, `literal`, `type_sql`, `temp_name`, and `read_bytes_billed`. If one of them changes
+its name or its result, change `compare_fixtures.py` too.
 
 ## Cost
 
