@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000007",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 300,
+    "operating_income": 90
+  },
+  {
+    "cik": "0000000007",
+    "axis": "business",
+    "member": "Services",
+    "name": "Services",
+    "name_source": "rule",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 200,
+    "operating_income": 50
+  }
+]

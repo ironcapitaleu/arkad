@@ -280,15 +280,18 @@ member of one of two axes, and the field `axis` names the axis:
    date does not count. So a segment date that differs by a few days from the annual period end
    still finds its fiscal year. The fiscal years start in 2015.
 3. **Latest filing.** For each axis and fiscal year, the values come from the latest filing that
-   reports the axis for that year. If a company recasts its segments, the new members replace the
-   old members in each year that the new filing reports.
+   reports the axis for that year. A filing with a revenue fact on the axis wins over a filing
+   with only operating income facts. If a company recasts its segments, the new members replace
+   the old members in each year that the new filing reports.
 4. **Renamed members.** Two members of one axis are one segment if their names are equal after
    dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of letters.
    So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
    the member of its earliest fiscal year, so a rename keeps the member of an entry.
-5. **One value.** For each segment, fiscal year, and measure, one value counts. The revenue
-   concepts rank in the order of step 1. A copy from the instance document wins over a copy from a
-   Notes file.
+5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
+   fact of the shown member wins, then the revenue concept in the order of step 1, then the fact
+   with fewer dimensions. A fact without `ConsolidationItems` thus wins over its copy with
+   `OperatingSegments`. Then the copy of the lowest `copy_rank` wins, then a copy from the instance
+   document wins over a copy from a Notes file, and last the higher value wins.
 
 #### Segment Labels
 

@@ -21,7 +21,8 @@ WITH
         WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 1
         WHEN 'Revenues' THEN 2
         WHEN 'SalesRevenueNet' THEN 3
-        ELSE 1
+        -- `OperatingIncomeLoss` is the only operating income concept, so its rank decides nothing.
+        WHEN 'OperatingIncomeLoss' THEN 0
       END AS concept_rank,
       dimension.item.axis AS filed_axis,
       dimension.item.member
@@ -71,12 +72,15 @@ WITH
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
   -- Its members replace the members of older filings, so a recast year shows one set of segments.
+  -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
+  -- so a later filing that repeats only the operating income of a year does not drop its revenue.
   latest_filings AS (
     SELECT cik, axis, fiscal_year_end, filing_id
     FROM dated_facts
+    GROUP BY cik, axis, fiscal_year_end, filing_id
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, axis, fiscal_year_end
-      ORDER BY filed DESC, accepted DESC, filing_id DESC
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC
     ) = 1
   ),
   latest_facts AS (
@@ -89,8 +93,8 @@ WITH
     FROM dated_facts
     JOIN latest_filings USING (cik, axis, fiscal_year_end, filing_id)
   ),
-  -- A renamed segment shows the member of its earliest fiscal year, so a rename keeps the member
-  -- of the segment.
+  -- A renamed segment shows the member of its earliest fiscal year, so the member of a segment
+  -- stays the same when the company renames it.
   shown_members AS (
     SELECT cik, axis, segment_key, member AS shown_member
     FROM latest_facts
@@ -99,8 +103,9 @@ WITH
       ORDER BY fiscal_year_end, filed, member
     ) = 1
   ),
-  -- One value per segment, fiscal year, and measure. The revenue concepts rank in the order of
-  -- `concept_rank`. A copy of the instance document wins over a copy of a Notes file.
+  -- One value per segment, fiscal year, and measure. In order: the fact of the shown member, the
+  -- revenue concept of the lowest `concept_rank`, the fact with fewer dimensions, the lowest
+  -- `copy_rank`, the copy of the instance document, and the higher value win.
   segment_values AS (
     SELECT
       latest_facts.cik,
