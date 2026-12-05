@@ -1,22 +1,5 @@
 [
   {
-    "filing_id": "sec:0000888888-25-000010",
-    "cik": "0000888888",
-    "accession_number": "0000888888-25-000010",
-    "form": "10-Q",
-    "is_amendment": false,
-    "filed": "2025-05-02",
-    "accepted": "2025-05-02T08:00:00Z",
-    "period_of_report": "2025-03-31",
-    "fiscal_year": 2025,
-    "fiscal_period": "Q1",
-    "company_name": "HIGHER NUMBER CORP",
-    "sic": "3571",
-    "fiscal_year_end_month": 9,
-    "tickers": [],
-    "source": "instance"
-  },
-  {
     "filing_id": "sec:0000888888-25-000009",
     "cik": "0000888888",
     "accession_number": "0000888888-25-000009",
@@ -30,6 +13,23 @@
     "company_name": "LOWER NUMBER CORP",
     "sic": "2834",
     "fiscal_year_end_month": 12,
+    "tickers": [],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000888888-25-000010",
+    "cik": "0000888888",
+    "accession_number": "0000888888-25-000010",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2025-05-02",
+    "accepted": "2025-05-02T08:00:00Z",
+    "period_of_report": "2025-03-31",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q1",
+    "company_name": "HIGHER NUMBER CORP",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
     "tickers": [],
     "source": "instance"
   }

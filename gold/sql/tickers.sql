@@ -1,6 +1,6 @@
 -- Table: tickers. Inputs: gold.mirror_company_tickers. Ticket: STA-718.
 -- One row per company in the SEC file `company_tickers.json`.
--- Rule for STA-718: raise an error if `mirror_company_tickers` holds a number of rows other than 1.
+-- Raises `[UnexpectedRowCount]` if `mirror_company_tickers` holds other than 1 row.
 -- The file is one JSON object. Each key is the position of an entry, from "0". Each entry holds
 -- `cik_str`, `ticker`, and `title`. The main ticker of a company is its ticker with the lowest
 -- position, and `name` is the title of that entry.
