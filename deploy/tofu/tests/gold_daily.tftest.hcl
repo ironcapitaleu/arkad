@@ -75,8 +75,8 @@ run "should_call_only_a_procedure_that_opentofu_creates_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode(sort(concat(["mirror_standardized_facts", "mirror_filings"], merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables))) == jsonencode(sort(keys(google_bigquery_routine.gold_build)))
-    error_message = "Got '${jsonencode(sort(keys(google_bigquery_routine.gold_build)))}'."
+    condition     = jsonencode(sort(concat([for match in regexall("CALL `\" \\+ gold \\+ \"\\.(\\w+)`", google_workflows_workflow.data_path["gold-daily"].source_contents) : match[0]], [for table in merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables : "build_${table}"]))) == jsonencode(sort(concat([for routine in google_bigquery_routine.gold_build : routine.routine_id], [google_bigquery_routine.gold_refresh_mirror.routine_id])))
+    error_message = "The workflow calls '${jsonencode(sort(concat([for match in regexall("CALL `\" \\+ gold \\+ \"\\.(\\w+)`", google_workflows_workflow.data_path["gold-daily"].source_contents) : match[0]], [for table in merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables : "build_${table}"])))}'. OpenTofu creates '${jsonencode(sort(concat([for routine in google_bigquery_routine.gold_build : routine.routine_id], [google_bigquery_routine.gold_refresh_mirror.routine_id])))}'."
   }
 }
 
@@ -90,12 +90,13 @@ run "should_catch_no_error_for_gold_daily" {
   }
 }
 
+# The workflow holds two BigQuery calls: the load job and the query job of `call_procedure`.
 run "should_check_the_error_of_every_bigquery_job_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = length(regexall("call: googleapis\\.bigquery\\.v2\\.jobs\\.insert\\n(?:.*\\n)*?\\s*result: job\\n\\s*- \\w+:\\n\\s*call: job_result\\n", google_workflows_workflow.data_path["gold-daily"].source_contents)) == length(regexall("call: googleapis\\.bigquery\\.v2\\.jobs\\.insert", google_workflows_workflow.data_path["gold-daily"].source_contents))
-    error_message = "Got '${length(regexall("call: googleapis\\.bigquery\\.v2\\.jobs\\.insert", google_workflows_workflow.data_path["gold-daily"].source_contents))}' jobs."
+    condition     = jsonencode([length(regexall("call: googleapis\\.bigquery\\.v2\\.jobs\\.insert\\n(?:.*\\n)*?\\s*result: job\\n\\s*- \\w+:\\n\\s*call: job_result\\n", google_workflows_workflow.data_path["gold-daily"].source_contents)), length(regexall("call: googleapis\\.bigquery\\.v2\\.", google_workflows_workflow.data_path["gold-daily"].source_contents))]) == jsonencode([2, 2])
+    error_message = "Got '${jsonencode([length(regexall("call: googleapis\\.bigquery\\.v2\\.jobs\\.insert\\n(?:.*\\n)*?\\s*result: job\\n\\s*- \\w+:\\n\\s*call: job_result\\n", google_workflows_workflow.data_path["gold-daily"].source_contents)), length(regexall("call: googleapis\\.bigquery\\.v2\\.", google_workflows_workflow.data_path["gold-daily"].source_contents))])}' as the jobs with a check and all BigQuery calls."
   }
 }
 
@@ -185,6 +186,25 @@ run "should_return_the_build_id_the_mode_and_the_bytes_billed_of_each_step_for_g
 
   assert {
     condition     = jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[16].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]]) == jsonencode([{ build_id = "$${build_id}", mode = "$${mode}", steps = "$${results}" }, { bytes_billed = "$${int(default(map.get(job, [\"statistics\", \"query\", \"totalBytesBilled\"]), \"0\"))}", job_id = "$${job.jobReference.jobId}", step = "$${step}" }])
-    error_message = "Got '${jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[16].done["return"])}'."
+    error_message = "Got '${jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[16].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]])}'."
+  }
+}
+
+run "should_use_the_execution_id_as_the_build_id_for_gold_daily" {
+  command = plan
+
+  assert {
+    condition     = merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).build_id == "$${sys.get_env(\"GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID\")}"
+    error_message = "Got '${merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).build_id}'."
+  }
+}
+
+# A run with no argument gets `input == null`. `map.get` fails on null, so the run must replace it.
+run "should_replace_a_null_input_with_an_empty_map_for_gold_daily" {
+  command = plan
+
+  assert {
+    condition     = jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[1].default_input.switch) == jsonencode([{ condition = "$${input == null}", steps = [{ empty_input = { assign = [{ input = {} }] } }] }])
+    error_message = "Got '${jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[1].default_input.switch)}'."
   }
 }

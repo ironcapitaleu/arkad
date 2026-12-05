@@ -161,8 +161,7 @@ main:
     - keep_mirror_filings:
         assign:
           - results: ${list.concat(results, [step_result])}
-    # `mode` is `daily` or `full`, and `build_id` is the execution ID, a UUID, so both are safe as
-    # SQL literals.
+    # `gold/design/daily_build.md`, "Daily Order", says why `mode` and `build_id` are SQL literals.
     - refresh_mirror:
         call: call_procedure
         args:
