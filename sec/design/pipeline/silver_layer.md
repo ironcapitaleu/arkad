@@ -64,6 +64,7 @@ flowchart LR
         ST[("standardized_facts")]:::silver
         FN[("findings")]:::silver
         TE[("taxonomy_elements")]:::silver
+        SA[("segment_axes")]:::silver
         SF2[("unit_manifests")]:::silver
     end
 
@@ -493,7 +494,7 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, and the `submissions` files they used |
 | `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
 | `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
-| `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The removed elements, with `<release ID>/removed` as the key and the SHA-256 over the byte form of their rows |
+| `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release, or its segment axes and member roles | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The rows that the checksum does not cover: `<release ID>/removed` over the removed rows of `taxonomy_elements`, and `<release ID>/segment_axes` over every row of `segment_axes` |
 
 A unit of the daily path holds one day, not one filing. One filing per unit gives about 90 files a
 day per dataset ([Volume](extraction_overview.md#volume)). The text facts of one filing write to a

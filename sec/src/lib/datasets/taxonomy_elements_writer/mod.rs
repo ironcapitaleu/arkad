@@ -64,8 +64,8 @@ pub enum ReleaseUnitWrite {
 /// and then one list file for the units it wrote.
 ///
 /// Each unit holds its rows in one digest group, the release. `now` is the `loaded_at` of each
-/// row, and the earliest `written_at` of each unit. A unit whose current unit has the same inputs
-/// is skipped on its own.
+/// row, and the earliest `written_at` of each unit. If the current unit of a dataset has the same
+/// inputs, the function skips that unit only.
 ///
 /// # Errors
 ///
@@ -240,8 +240,12 @@ pub fn taxonomy_element_rows<T: RemovedElements>(
 /// Returns the rows of the segment axes of `taxonomy`: one per axis, then one per member with a
 /// role.
 ///
-/// A member row takes the kind of its axis. A member whose axis is not a segment axis of
-/// `taxonomy` gives no row, as [`SegmentAxes`] rules out.
+/// A member row takes the kind of its axis. [`SegmentAxes`] rules out a member whose axis is not a
+/// segment axis of `taxonomy`. Such a member gives no row.
+///
+/// # Panics
+///
+/// Panics in a debug build if a member names an axis that is not a segment axis of `taxonomy`.
 #[must_use]
 pub fn segment_axis_rows<T: SegmentAxes>(taxonomy: &T, run: RunColumns) -> Vec<SegmentAxisRow> {
     let release = taxonomy.release();
@@ -254,7 +258,12 @@ pub fn segment_axis_rows<T: SegmentAxes>(taxonomy: &T, run: RunColumns) -> Vec<S
         run,
     });
     let member_rows = taxonomy.member_roles().iter().filter_map(|member| {
-        let member_axis = axes.iter().find(|axis| axis.name() == member.axis())?;
+        let member_axis = axes.iter().find(|axis| axis.name() == member.axis());
+        debug_assert!(
+            member_axis.is_some(),
+            "Given the contract of `SegmentAxes`, each member should always name a segment axis"
+        );
+        let member_axis = member_axis?;
         Some(SegmentAxisRow {
             release: release.clone(),
             axis: member_axis.name().to_owned(),
@@ -329,23 +338,53 @@ mod tests {
         )
     }
 
-    /// `UsGaap` without its last removed element: the same release with another table of removed
-    /// elements.
-    struct WithoutLastRemoved {
+    /// `UsGaap` with another table of removed elements or of member roles: the same release, and
+    /// the same elements and segment axes.
+    struct EditedUsGaap {
         taxonomy: UsGaap,
         removed: Vec<RemovedElement>,
+        member_roles: Vec<MemberRole>,
     }
 
-    impl WithoutLastRemoved {
+    impl EditedUsGaap {
         fn new() -> Self {
             let taxonomy = UsGaap::new();
-            let mut removed = taxonomy.removed_elements().to_vec();
-            removed.pop();
-            Self { taxonomy, removed }
+            let removed = taxonomy.removed_elements().to_vec();
+            let member_roles = taxonomy.member_roles().to_vec();
+            Self {
+                taxonomy,
+                removed,
+                member_roles,
+            }
+        }
+
+        /// `UsGaap` without its last removed element.
+        fn without_last_removed() -> Self {
+            let mut edited = Self::new();
+            edited.removed.pop();
+            edited
+        }
+
+        /// `UsGaap` without its last member role.
+        fn without_last_member_role() -> Self {
+            let mut edited = Self::new();
+            edited.member_roles.pop();
+            edited
+        }
+
+        /// `UsGaap` with one more member role, on an axis that is not a segment axis.
+        fn with_member_of_an_unknown_axis() -> Self {
+            let mut edited = Self::new();
+            edited.member_roles.push(MemberRole::new(
+                "ConsolidationItem",
+                "Elimination",
+                ReconciliationRole::Elimination,
+            ));
+            edited
         }
     }
 
-    impl Taxonomy for WithoutLastRemoved {
+    impl Taxonomy for EditedUsGaap {
         fn release(&self) -> &TaxonomyRelease {
             self.taxonomy.release()
         }
@@ -371,17 +410,17 @@ mod tests {
         }
     }
 
-    impl SegmentAxes for WithoutLastRemoved {
+    impl SegmentAxes for EditedUsGaap {
         fn segment_axes(&self) -> &[SegmentAxis] {
             self.taxonomy.segment_axes()
         }
 
         fn member_roles(&self) -> &[MemberRole] {
-            self.taxonomy.member_roles()
+            &self.member_roles
         }
     }
 
-    impl RemovedElements for WithoutLastRemoved {
+    impl RemovedElements for EditedUsGaap {
         fn removed_element(&self, concept: &ConceptName) -> Option<&RemovedElement> {
             self.removed
                 .iter()
@@ -519,15 +558,43 @@ mod tests {
     async fn should_write_the_unit_again_when_only_the_removed_elements_change() {
         let (_directory, store) = store();
         write(&store, 1).await;
-        let taxonomy = WithoutLastRemoved::new();
+        let taxonomy = EditedUsGaap::without_last_removed();
 
         // The rows of the release, less the one removed element that the fake leaves out. The
-        // segment axes are the same, so their unit is skipped.
+        // segment axes are the same, so the writer skips their unit.
         let expected_result = ReleaseWrite {
             taxonomy_elements: ReleaseUnitWrite::Written { row_count: 24_633 },
             segment_axes: ReleaseUnitWrite::Skipped {
                 current_execution_id: Uuid::from_u128(1),
             },
+        };
+
+        let result = write_release_units(
+            &store,
+            &taxonomy,
+            &task(2),
+            IngestionMode::Backfill,
+            time("2026-11-29T13:00:00Z"),
+        )
+        .await
+        .expect("Given a store this writer filled, the write should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_only_the_segment_axes_unit_when_only_the_segment_axes_change() {
+        let (_directory, store) = store();
+        write(&store, 1).await;
+        let taxonomy = EditedUsGaap::without_last_member_role();
+
+        // 7 segment axes and 4 members with a role. The elements are the same, so the writer
+        // skips their unit.
+        let expected_result = ReleaseWrite {
+            taxonomy_elements: ReleaseUnitWrite::Skipped {
+                current_execution_id: Uuid::from_u128(1),
+            },
+            segment_axes: ReleaseUnitWrite::Written { row_count: 11 },
         };
 
         let result = write_release_units(
@@ -662,6 +729,15 @@ mod tests {
             .collect();
 
         assert_eq!(result, expected_result);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "each member should always name a segment axis")]
+    fn should_panic_in_a_debug_build_when_a_member_names_an_unknown_axis() {
+        let taxonomy = EditedUsGaap::with_member_of_an_unknown_axis();
+
+        let _rows = segment_axis_rows(&taxonomy, sample_run());
     }
 
     #[tokio::test]

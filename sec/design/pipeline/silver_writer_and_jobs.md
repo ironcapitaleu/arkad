@@ -663,8 +663,9 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 ### The Release Job
 
 The binary `taxonomy_elements` writes the `taxonomy_elements` unit and the `segment_axes` unit of
-the vendored release, with its own image. It runs once per release, after a PR vendors a new release. It is not a step of the
-chain of ADR 0034, and it takes no lease, because one person starts it by hand.
+the vendored release, with its own image. It runs once per release, after a PR vendors a new
+release. It is not a step of the chain of ADR 0034, and it takes no lease, because one person
+starts it by hand.
 
 - It runs one task with a new `execution_id` and attempt 0. So a retry writes into a new folder.
 - `sec::datasets::write_release_units` builds the rows, writes each unit with `UnitWriter`, and

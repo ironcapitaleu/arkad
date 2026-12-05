@@ -28,7 +28,8 @@ use constants::{DEFAULT_ROOT, ROOT_ENV_VAR};
 use json_log::init_logger;
 use storage_root::root_or_default;
 
-/// The events of a run.
+/// The events of a run. `Skipped` and `Written` name a release unit, because a run logs one of them
+/// for each dataset it writes.
 #[derive(Clone, Copy)]
 enum ReleaseEvent {
     Failed,
@@ -41,9 +42,9 @@ impl Display for ReleaseEvent {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Failed => write!(f, "taxonomy_elements_failed"),
-            Self::Skipped => write!(f, "taxonomy_elements_skipped"),
+            Self::Skipped => write!(f, "release_unit_skipped"),
             Self::StartupFailed => write!(f, "taxonomy_elements_startup_failed"),
-            Self::Written => write!(f, "taxonomy_elements_written"),
+            Self::Written => write!(f, "release_unit_written"),
         }
     }
 }
@@ -160,6 +161,28 @@ mod tests {
         let expected_result = PathBuf::from("datasets");
 
         let result = root_or_default(value, DEFAULT_ROOT);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_release_unit_in_the_event_when_a_unit_is_written() {
+        let event = ReleaseEvent::Written;
+
+        let expected_result = "release_unit_written";
+
+        let result = event.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_release_unit_in_the_event_when_a_unit_is_skipped() {
+        let event = ReleaseEvent::Skipped;
+
+        let expected_result = "release_unit_skipped";
+
+        let result = event.to_string();
 
         assert_eq!(result, expected_result);
     }
