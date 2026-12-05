@@ -60,7 +60,7 @@ flowchart TD
         seg --> files["Step 16<br/>build_files<br/>in: every output table above, build_runs<br/>out: files"]
     end
 
-    files --> export["job gold-export<br/>in: gold.files, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
+    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
     export --> hook["deploy hook of branch dev<br/>secret pages-deploy-hook"]
     hook --> pages["Cloudflare Pages build<br/>in: latest.json and the archive<br/>out: public/data/"]
     pages --> site["arkadic.dev"]
@@ -397,18 +397,31 @@ The job reads the rows of `gold.files` through the port trait `FileSource`. Its 
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 computes no value. Each row holds the path and the JSON text of one file.
 
-The job names the release `<as_of>-<build_id>`. It reads `build_id` from the environment variable
-`GOLD_BUILD_ID`, which `daily-run` sets. It reads `as_of` from the body of `companies.json`.
+The job reads three environment variables:
 
-The job runs these checks. One failed check fails the job:
+- `ARKAD_FILES_TABLE`: the table `gold.files`, as `project.dataset.table`.
+- `ARKAD_FILES_BUCKET`: the bucket of the releases.
+- `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
 
-1. Each file passes its JSON Schema of `gold/contract/`. The binary compiles the schemas in.
-2. All arrays of each table of a file have the same length.
-3. Each date of `segments.fiscal_year_ends` is a date of `financials.annual.period_ends`.
-4. Each company of `companies.json` has a company file, and `companies.json` lists each company file.
+The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
 
-The job also logs one `warn` event `segment_label_missing` with the count of segment members that
-got their label by the rule of "Segment Labels".
+The job runs these checks on each file, in this order. One failed check fails the job, and the
+error names the file and the check:
+
+1. `kind`: the kind of the row is `companies`, `screener`, or `company`.
+2. `path`: the path fits the kind, with a CIK of 10 digits for a company file.
+3. `unique_path`: no other row has the same path.
+4. `json`: the body is JSON text.
+5. `schema`: the body passes its JSON Schema of `gold/contract/`. The binary compiles the schemas
+   in.
+6. `table_lengths`: all arrays of each table of the body have the same length.
+7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
+   `financials.annual.period_ends`.
+8. `schema_version`: the schema version of the row is the `schema_version` of the body.
+9. `body_cik`: the body of a company file names the CIK of its path.
+
+After the last page, the check `company_listing` runs: each company of `companies.json` has a
+company file, and `companies.json` lists each company file once.
 
 ## Bucket and Paths
 
@@ -488,10 +501,9 @@ characters, and the contract checks this length. The view `segment_labels` reads
 `segments.sql` joins it on `cik` and `member`.
 
 A member that gets its name from a row of the file has `name_source` `mapping`. A member that
-gets its name by the rule has `name_source` `rule`. Two places report these members:
-
-- `gold-export` logs one `warn` event `segment_label_missing` with their count.
-- `SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists them.
+gets its name by the rule has `name_source` `rule`. The query
+`SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists these
+members.
 
 ## Coverage
 

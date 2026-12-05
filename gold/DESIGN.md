@@ -292,8 +292,7 @@ A member without a row gets its name by this rule:
    23 characters, and add `…`.
 
 So `AmazonWebServicesSegment` becomes `Amazon Web Services` without its row in the file. The
-export job logs one `warn` event, `segment_label_missing`, with the count of the members that got
-their name by the rule. The query
+query
 `SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists them.
 
 ### `filings`
