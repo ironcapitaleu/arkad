@@ -388,27 +388,14 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ## US GAAP Names
 
-> **Status:** proposed in [STA-765](https://linear.app/state-machine/issue/STA-765) (accessed
-> 2026-12-05). The SQL of `main` still holds the names of the table below.
+Four files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
+`segments.sql`, `shares.sql`, and `split_events.sql`. "`shares`" and "`segments`" above list
+these names. They are the names of the facts as filed, which gold reads from `as_is_facts`.
+[ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md) records where gold
+reads these values instead, and what silver adds first.
 
-A US GAAP name is the name of an element, an axis, or a member, as silver writes it: without the
-prefix `us-gaap:` and without the suffix `Axis` or `Member`. The gold SQL reads each US GAAP name
-from one view, `gold.xbrl_names`. A binary of the `xbrl` crate writes the file of the view from the
-constants of the crate, and a test of the crate fails if the file is out of date. OpenTofu turns
-the file into a view of literal rows, as it does for `segment_labels.csv`. A read of the view
-bills 0 bytes. [ADR 0113](../docs/adr/0113-gold-reads-us-gaap-names-from-a-file-the-xbrl-crate-generates.md)
-records why.
-
-The SQL keeps the names of the standard concepts, such as `Revenue` and `EarningsPerShareBasic`.
-These names belong to the contract of the files.
-
-| List | Read by | Source in the `xbrl` crate |
-| ---- | ------- | -------------------------- |
-| Revenue concepts of a segment fact, in order | `refresh_mirror.sql`, `segments.sql` | The alias list of `Revenue` in `REQUIRED_CONCEPTS`, then its parts in `PART_CONCEPTS` |
-| Operating income concepts of a segment fact | `refresh_mirror.sql`, `segments.sql` | The alias list of `OperatingIncome` in `REQUIRED_CONCEPTS` |
-| Business-segment axes and geographic axes | `refresh_mirror.sql`, `segments.sql` | `SEGMENT_AXES`, kinds `BusinessSegment` and `Geography` |
-| The member of a segment value on the consolidation axis | `segments.sql` | `MEMBER_ROLES`, role `Segment` |
-| Share count concept, class axis, replaced class, and members of `EquityComponents` | `refresh_mirror.sql`, `shares.sql`, `split_events.sql` | None yet. The crate gains these lists first |
+The other files of `sql/` name only standard concepts, such as `Revenue` and
+`EarningsPerShareBasic`. These names belong to the contract of the files.
 
 ## Fixtures
 
