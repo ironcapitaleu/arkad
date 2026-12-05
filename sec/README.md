@@ -67,8 +67,8 @@ cargo run --features tracing-logging --example notes_backfill
 # yesterday. Each value is YYYY-MM-DD, yesterday, or yesterday-N.
 ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
 
-# The `taxonomy_elements` unit of the vendored US GAAP release, written to the datasets under
-# ARKAD_DATASET_ROOT. A rerun with the same release and removed elements skips the unit.
+# The `taxonomy_elements` unit and the `segment_axes` unit of the vendored US GAAP release,
+# written to the datasets under ARKAD_DATASET_ROOT. A rerun with the same inputs skips a unit.
 cargo run --features tracing-logging --bin taxonomy_elements
 ```
 

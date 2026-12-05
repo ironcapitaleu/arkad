@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-766 comment `ab5b311f`](https://linear.app/state-machine/issue/STA-766#comment-ab5b311f), accessed 2026-12-05) |
 | Date | 2026-12-05 |
 | Deciders | The project lead |
 | Ticket | [STA-766](https://linear.app/state-machine/issue/STA-766), accessed 2026-12-05 |
@@ -78,16 +78,16 @@ The 189 pairs without a role are members of one company: `CorporateAndReconcilin
 - A member of a company has no row. The join gives it no role, as the 189 pairs above show.
 - The table exists in dev only after the release job runs once after the merge. One person starts
   the job by hand.
-- The decision does not cover the share classes of gap 5 of ADR 0113
-  ([ironcapitaleu/arkad#874](https://github.com/ironcapitaleu/arkad/pull/874), accessed
-  2026-12-05). That gap needs its own axes and kinds.
+- The decision does not cover the share classes of gap 5 of
+  [ADR 0113](0113-gold-reads-standardized-values-from-silver.md). That gap needs its own axes
+  and kinds.
 
 ## Open Questions
 
 - Whether `segment_axes` also holds the axes of the share classes, or a second dataset does. The
-  share classes are gap 5 of ADR 0113
-  ([ironcapitaleu/arkad#874](https://github.com/ironcapitaleu/arkad/pull/874), accessed
-  2026-12-05). The ticket of gap 5 decides.
+  share classes are gap 5 of
+  [ADR 0113](0113-gold-reads-standardized-values-from-silver.md). The ticket of gap 5
+  decides.
 
 ## Sources
 

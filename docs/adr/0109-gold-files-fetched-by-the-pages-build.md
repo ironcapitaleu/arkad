@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04) |
+| Status | Accepted by the project lead on 2026-12-04 ([STA-707 comment `39026701`](https://linear.app/state-machine/issue/STA-707#comment-39026701), accessed 2026-12-04). [Amendment 1](#amendment-1-two-more-rejected-options): Accepted by the project lead on 2026-12-05 ([STA-707 comment `fd248f21`](https://linear.app/state-machine/issue/STA-707#comment-fd248f21), accessed 2026-12-05) |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-707](https://linear.app/state-machine/issue/STA-707), accessed 2026-12-04 |
@@ -46,6 +46,75 @@ Terms:
    reads the pointer, downloads the archive, checks the SHA-256 and each `schema_version`, and
    unpacks the files. `dev` and each preview read the bucket of dev. `main` uses the fixtures
    until production has a release.
+
+## Amendment 1: Two More Rejected Options
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-707 comment `fd248f21`](https://linear.app/state-machine/issue/STA-707#comment-fd248f21), accessed 2026-12-05) |
+| Date | 2026-12-05 |
+
+**Reason.** The section "Options Considered" does not name two options that keep the bucket
+private. The repository facts below hold at commit `7557ec79` on 2026-12-05.
+
+**Decision.** The decision stays as it is. Options E and F join the options that lost to A.
+
+| Option | Secret | New infrastructure | Data change without a frontend build |
+| ------ | ------ | ------------------ | ------------------------------------ |
+| E: a private bucket, and the public pointer holds a signed URL of each release | None: the public pointer shows the signed URL | A signing step, an IAM grant to sign | No |
+| F: a private bucket, read by a build-only endpoint of `/v1` | A token of the endpoint, as a secret of the Pages project | A deployed `/v1` service, the endpoint, the token | No |
+
+Facts behind the table:
+
+- The Pages build runs on Cloudflare and has no identity in Google Cloud. The only workload
+  identity provider of the project trusts GitHub Actions of `ironcapitaleu/arkad`
+  (`deploy/tofu/workload_identity.tf`). So the build cannot sign a URL, and the export must sign
+  it when it writes the release. The export has no key, so it signs through IAM and needs the
+  permission `iam.serviceAccounts.signBlob` on its own service account.
+- A deploy hook takes no parameters. So the build reads the signed URL from a fixed place: the
+  pointer. If the pointer is public, anyone who reads it can fetch the archive. If the pointer is
+  private, the build cannot read it.
+- A V4 signed URL expires after 604,800 seconds, 7 days, at most
+  ([Signed URLs](https://docs.cloud.google.com/storage/docs/access-control/signed-urls), accessed
+  2026-12-05).
+- In F, an endpoint such as `GET /v1/internal/gold/latest` returns the manifest and the archive.
+  The service account of the API reads the bucket. The Pages build calls the endpoint with the
+  token.
+- `/v1` is not deployed. `deploy/tofu/` holds a Cloud Run job, `etl`, and no Cloud Run service.
+  The company routes of `/v1` answer `not_implemented`
+  ([ADR 0106](0106-gold-in-bigquery-served-as-static-files.md)).
+- No OpenTofu state manages the Pages project
+  ([ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md)). So a person sets the
+  token of F in the settings of the project.
+
+Why E and F lose to A:
+
+- E hides only the older releases. The pointer shows the URL of the latest release, and the site
+  shows its files.
+- E: if no export runs for 7 days, the signed URL in the pointer expires. Each later Pages build
+  then fails to fetch the files. Under A, the Pages build uses the last good release for 90 days,
+  until the lifecycle rule deletes it.
+- F gains a private bucket, a token that reads one endpoint and that a person can revoke, and a
+  log of each fetch. It costs a deploy of `/v1`, a token that a person sets, and a pass of the
+  archive through the API on each Pages build. It hides nothing new, because each deploy makes the
+  same files public on the site.
+
+**Consequences.**
+
+- Nothing in the code or the infrastructure changes.
+
+**Open Questions.**
+
+- F returns when `/v1` runs in both environments, or when a policy forbids a public bucket.
+
+**Sources.**
+
+- `deploy/tofu/workload_identity.tf` and `deploy/tofu/jobs.tf` at commit `7557ec79`.
+- ([Signed URLs](https://docs.cloud.google.com/storage/docs/access-control/signed-urls), accessed
+  2026-12-05): the longest expiration of a V4 signed URL.
+- [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the company routes of `/v1`.
+- [ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md): the Pages project
+  outside OpenTofu.
 
 ## Options Considered
 

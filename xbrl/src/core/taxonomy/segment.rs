@@ -8,6 +8,46 @@
 
 use super::Taxonomy;
 
+/// Defines an enum whose variants each have a snake case name.
+///
+/// The input is the enum with its attributes, and each variant with its attributes and its name.
+/// The macro writes the enum, `ALL`, and `as_str()` from this one list, so `ALL` holds every
+/// variant.
+macro_rules! named_variants {
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $(
+                $(#[$variant_meta:meta])*
+                $variant:ident => $text:literal
+            ),+ $(,)?
+        }
+        all: $all_doc:literal,
+        as_str: $as_str_doc:literal,
+    ) => {
+        $(#[$meta])*
+        pub enum $name {
+            $(
+                $(#[$variant_meta])*
+                $variant,
+            )+
+        }
+
+        impl $name {
+            #[doc = $all_doc]
+            pub const ALL: [Self; [$($text),+].len()] = [$(Self::$variant),+];
+
+            #[doc = $as_str_doc]
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $text,)+
+                }
+            }
+        }
+    };
+}
+
 /// The axes whose members split a company, and the role of each member in the reconciliation.
 ///
 /// A plug-in without segment data implements only [`Taxonomy`]. Each [`MemberRole`] names an axis
@@ -25,74 +65,43 @@ pub trait SegmentAxes: Taxonomy {
     fn member_roles(&self) -> &[MemberRole];
 }
 
-/// What the members of a segment axis are.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SegmentAxisKind {
-    /// Business segments.
-    BusinessSegment,
-    /// Countries and regions.
-    Geography,
-    /// Products and services.
-    Product,
-    /// The role of a value in the reconciliation.
-    ConsolidationItems,
-    /// Parts of one segment.
-    Subsegment,
-    /// Eliminations below one segment.
-    SubsegmentConsolidationItems,
-}
-
-impl SegmentAxisKind {
-    /// Every kind, in the order of the variants.
-    pub const ALL: [Self; 6] = [
-        Self::BusinessSegment,
-        Self::Geography,
-        Self::Product,
-        Self::ConsolidationItems,
-        Self::Subsegment,
-        Self::SubsegmentConsolidationItems,
-    ];
-
-    /// Returns the name of the kind in snake case, such as `business_segment`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::BusinessSegment => "business_segment",
-            Self::Geography => "geography",
-            Self::Product => "product",
-            Self::ConsolidationItems => "consolidation_items",
-            Self::Subsegment => "subsegment",
-            Self::SubsegmentConsolidationItems => "subsegment_consolidation_items",
-        }
+named_variants! {
+    /// What the members of a segment axis are.
+    #[non_exhaustive]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum SegmentAxisKind {
+        /// Business segments.
+        BusinessSegment => "business_segment",
+        /// Countries and regions.
+        Geography => "geography",
+        /// Products and services.
+        Product => "product",
+        /// The role of a value in the reconciliation.
+        ConsolidationItems => "consolidation_items",
+        /// Parts of one segment.
+        Subsegment => "subsegment",
+        /// Eliminations below one segment.
+        SubsegmentConsolidationItems => "subsegment_consolidation_items",
     }
+    all: "Every kind, in the order of the variants.",
+    as_str: "Returns the name of the kind in snake case, such as `business_segment`.",
 }
 
-/// The role of a member in the reconciliation of the business segments to the consolidated value.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ReconciliationRole {
-    /// The value of a business segment.
-    Segment,
-    /// An amount that removes transactions between segments.
-    Elimination,
-    /// An amount outside the segments, such as corporate costs.
-    Corporate,
-}
-
-impl ReconciliationRole {
-    /// Every role, in the order of the variants.
-    pub const ALL: [Self; 3] = [Self::Segment, Self::Elimination, Self::Corporate];
-
-    /// Returns the name of the role in snake case: `segment`, `elimination`, or `corporate`.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Segment => "segment",
-            Self::Elimination => "elimination",
-            Self::Corporate => "corporate",
-        }
+named_variants! {
+    /// The role of a member in the reconciliation of the business segments to the consolidated
+    /// value.
+    #[non_exhaustive]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    pub enum ReconciliationRole {
+        /// The value of a business segment.
+        Segment => "segment",
+        /// An amount that removes transactions between segments.
+        Elimination => "elimination",
+        /// An amount outside the segments, such as corporate costs.
+        Corporate => "corporate",
     }
+    all: "Every role, in the order of the variants.",
+    as_str: "Returns the name of the role in snake case: `segment`, `elimination`, or `corporate`.",
 }
 
 /// One segment axis of a taxonomy, as written in `dimensions`, without prefix.
@@ -245,40 +254,48 @@ mod tests {
     }
 
     #[test]
-    fn should_list_every_segment_axis_kind_at_its_index_in_all() {
-        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
-        // and add it to `ALL` at that index.
-        let index_in_all = |kind: SegmentAxisKind| match kind {
-            SegmentAxisKind::BusinessSegment => 0,
-            SegmentAxisKind::Geography => 1,
-            SegmentAxisKind::Product => 2,
-            SegmentAxisKind::ConsolidationItems => 3,
-            SegmentAxisKind::Subsegment => 4,
-            SegmentAxisKind::SubsegmentConsolidationItems => 5,
-        };
-        let kinds = SegmentAxisKind::ALL;
+    fn should_find_each_kind_by_its_name_in_all_for_segment_axis_kind() {
+        let names = SegmentAxisKind::ALL.map(SegmentAxisKind::as_str);
 
-        let expected_result: Vec<usize> = vec![0, 1, 2, 3, 4, 5];
+        let expected_result = vec![
+            Some(SegmentAxisKind::BusinessSegment),
+            Some(SegmentAxisKind::Geography),
+            Some(SegmentAxisKind::Product),
+            Some(SegmentAxisKind::ConsolidationItems),
+            Some(SegmentAxisKind::Subsegment),
+            Some(SegmentAxisKind::SubsegmentConsolidationItems),
+        ];
 
-        let result: Vec<usize> = kinds.into_iter().map(index_in_all).collect();
+        let result: Vec<Option<SegmentAxisKind>> = names
+            .into_iter()
+            .map(|name| {
+                SegmentAxisKind::ALL
+                    .into_iter()
+                    .find(|kind| kind.as_str() == name)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_list_every_reconciliation_role_at_its_index_in_all() {
-        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
-        // and add it to `ALL` at that index.
-        let index_in_all = |role: ReconciliationRole| match role {
-            ReconciliationRole::Segment => 0,
-            ReconciliationRole::Elimination => 1,
-            ReconciliationRole::Corporate => 2,
-        };
-        let roles = ReconciliationRole::ALL;
+    fn should_find_each_role_by_its_name_in_all_for_reconciliation_role() {
+        let names = ReconciliationRole::ALL.map(ReconciliationRole::as_str);
 
-        let expected_result: Vec<usize> = vec![0, 1, 2];
+        let expected_result = vec![
+            Some(ReconciliationRole::Segment),
+            Some(ReconciliationRole::Elimination),
+            Some(ReconciliationRole::Corporate),
+        ];
 
-        let result: Vec<usize> = roles.into_iter().map(index_in_all).collect();
+        let result: Vec<Option<ReconciliationRole>> = names
+            .into_iter()
+            .map(|name| {
+                ReconciliationRole::ALL
+                    .into_iter()
+                    .find(|role| role.as_str() == name)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
