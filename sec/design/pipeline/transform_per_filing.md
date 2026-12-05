@@ -209,10 +209,12 @@ is the day of the daily index, as "Where Units Come From" of the job design give
 3. For each filing, it reads the stored instance by its key. If the store holds no instance for
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
-4. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
-5. It hands one `InstanceFilingInput` per filing to the channel.
-6. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
-   SHA-256 of each instance and of each `submissions` file it read, as `InputDocument` values in
+4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
+   none, `labels` is `None`, and the filing gives no `member_labels` row.
+5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
+6. It hands one `InstanceFilingInput` per filing to the channel.
+7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
+   SHA-256 of each instance, of each label file, and of each `submissions` file it read, as `InputDocument` values in
    the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
    row of "The Write Unit" of the contract lists them.
 
@@ -222,6 +224,7 @@ pub struct InstanceFilingInput {
     pub filing: FilingRef,
     pub document: Vec<u8>,
     pub source: SourceDocument,
+    pub labels: Option<Vec<u8>>,        // the stored lab.xml
     pub industry: Option<StoredIndustry>,
 }
 

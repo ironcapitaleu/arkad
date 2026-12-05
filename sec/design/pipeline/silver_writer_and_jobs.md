@@ -759,8 +759,8 @@ SHA-256, requested URL, and time of storage.
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
 daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
 
-1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance
-   and each `submissions` file of the day. The writer starts with them. If the day skips by
+1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance,
+   each label file, and each `submissions` file of the day. The writer starts with them. If the day skips by
    rule 2, the work ends without a parse.
 2. `write_filing_day` writes the five units. If its reader finds other inputs than the first read,
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.

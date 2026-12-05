@@ -141,7 +141,7 @@ where
 }
 
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the
-/// unit: the key and the SHA-256 of each instance and each `submissions` file of the day.
+/// unit: the key and the SHA-256 of each instance, each label file, and each `submissions` file of the day.
 ///
 /// # Errors
 ///
