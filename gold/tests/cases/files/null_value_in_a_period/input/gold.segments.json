@@ -1,0 +1,39 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "geographic",
+    "member": "US",
+    "name": "United States",
+    "name_source": "mapping",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": "700"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "geographic",
+    "member": "US",
+    "name": "United States",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "1100"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Hardware",
+    "name": "Hardware",
+    "name_source": "mapping",
+    "fiscal_year_end": "2024-12-31",
+    "operating_income": "-10"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "500.0",
+    "operating_income": "90"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": "100",
+    "derived": false
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": "200",
+    "derived": false
+  }
+]

@@ -43,6 +43,31 @@ pub enum SegmentAxisKind {
     SubsegmentConsolidationItems,
 }
 
+impl SegmentAxisKind {
+    /// Every kind, in the order of the variants.
+    pub const ALL: [Self; 6] = [
+        Self::BusinessSegment,
+        Self::Geography,
+        Self::Product,
+        Self::ConsolidationItems,
+        Self::Subsegment,
+        Self::SubsegmentConsolidationItems,
+    ];
+
+    /// Returns the name of the kind in snake case, such as `business_segment`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BusinessSegment => "business_segment",
+            Self::Geography => "geography",
+            Self::Product => "product",
+            Self::ConsolidationItems => "consolidation_items",
+            Self::Subsegment => "subsegment",
+            Self::SubsegmentConsolidationItems => "subsegment_consolidation_items",
+        }
+    }
+}
+
 /// The role of a member in the reconciliation of the business segments to the consolidated value.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -53,6 +78,21 @@ pub enum ReconciliationRole {
     Elimination,
     /// An amount outside the segments, such as corporate costs.
     Corporate,
+}
+
+impl ReconciliationRole {
+    /// Every role, in the order of the variants.
+    pub const ALL: [Self; 3] = [Self::Segment, Self::Elimination, Self::Corporate];
+
+    /// Returns the name of the role in snake case: `segment`, `elimination`, or `corporate`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Segment => "segment",
+            Self::Elimination => "elimination",
+            Self::Corporate => "corporate",
+        }
+    }
 }
 
 /// One segment axis of a taxonomy, as written in `dimensions`, without prefix.
@@ -171,6 +211,74 @@ mod tests {
         );
 
         let result = (member_role.axis(), member_role.member(), member_role.role());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_snake_case_name_for_every_segment_axis_kind() {
+        let kinds = SegmentAxisKind::ALL;
+
+        let expected_result = vec![
+            "business_segment",
+            "geography",
+            "product",
+            "consolidation_items",
+            "subsegment",
+            "subsegment_consolidation_items",
+        ];
+
+        let result: Vec<&str> = kinds.into_iter().map(SegmentAxisKind::as_str).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_snake_case_name_for_every_reconciliation_role() {
+        let roles = ReconciliationRole::ALL;
+
+        let expected_result = vec!["segment", "elimination", "corporate"];
+
+        let result: Vec<&str> = roles.into_iter().map(ReconciliationRole::as_str).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_every_segment_axis_kind_at_its_index_in_all() {
+        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
+        // and add it to `ALL` at that index.
+        let index_in_all = |kind: SegmentAxisKind| match kind {
+            SegmentAxisKind::BusinessSegment => 0,
+            SegmentAxisKind::Geography => 1,
+            SegmentAxisKind::Product => 2,
+            SegmentAxisKind::ConsolidationItems => 3,
+            SegmentAxisKind::Subsegment => 4,
+            SegmentAxisKind::SubsegmentConsolidationItems => 5,
+        };
+        let kinds = SegmentAxisKind::ALL;
+
+        let expected_result: Vec<usize> = vec![0, 1, 2, 3, 4, 5];
+
+        let result: Vec<usize> = kinds.into_iter().map(index_in_all).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_every_reconciliation_role_at_its_index_in_all() {
+        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
+        // and add it to `ALL` at that index.
+        let index_in_all = |role: ReconciliationRole| match role {
+            ReconciliationRole::Segment => 0,
+            ReconciliationRole::Elimination => 1,
+            ReconciliationRole::Corporate => 2,
+        };
+        let roles = ReconciliationRole::ALL;
+
+        let expected_result: Vec<usize> = vec![0, 1, 2];
+
+        let result: Vec<usize> = roles.into_iter().map(index_in_all).collect();
 
         assert_eq!(result, expected_result);
     }

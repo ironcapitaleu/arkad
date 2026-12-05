@@ -1,0 +1,20 @@
+[
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "500"
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "mapping",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "600"
+  }
+]

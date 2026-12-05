@@ -30,6 +30,8 @@ mod storage_root;
 #[path = "../shared/store_location.rs"]
 mod store_location;
 
+mod company_tickers;
+
 use std::env;
 use std::error::Error;
 use std::process::ExitCode;
@@ -44,6 +46,7 @@ use batch_log::{
     BatchEvent, daily_summary, log_error, log_item, log_summary, startup_raw_store,
     startup_sec_client,
 };
+use company_tickers::copy_company_tickers_and_log;
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
@@ -95,6 +98,8 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     let incremental = Extraction::incremental();
     let execution_id = incremental.id();
     let start = Instant::now();
+
+    copy_company_tickers_and_log(&sec_client, &raw_store, execution_id, now).await;
 
     let summary = incremental
         .daily_filings()

@@ -1,0 +1,6 @@
+{
+  "description": "One quarter of the latest four has no CapitalExpenditures, so the free cash flow and its margin are null. A missing ShortTermInvestments counts as 0, and a missing Equity stays null.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

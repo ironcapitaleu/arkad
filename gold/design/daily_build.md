@@ -57,7 +57,7 @@ flowchart TD
         psl --> met["Step 13<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 14<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 15<br/>build_segments<br/>in: mirror_as_is_facts, statement_periods, view segment_labels<br/>out: segments"]
-        seg --> files["Step 16<br/>build_files<br/>in: every output table above, build_runs<br/>out: files"]
+        seg --> files["Step 16<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -71,11 +71,19 @@ flowchart TD
 STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
 optional map with two keys:
 
-- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it.
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it. If it is
+  unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
 - `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
   sets it. Step 0 skips that execution.
 
 The `build_id` is the ID of the workflow execution.
+
+Steps 1 to 16 each run one BigQuery job in the region of the workflow, through the BigQuery
+connector of Workflows. Each job has the labels `gold_build_id` and `gold_step`, so a person finds
+the jobs of a run in the job history. A GB is 10^9 bytes. Step 1 loads the file as CSV with a tab
+as the field delimiter and no quote character, so the whole file is one row of the column `body`.
+Step 4 passes `mode` and `build_id` as SQL literals. `mode` is `daily` or `full`, and `build_id`
+is a UUID, so neither can hold a quote.
 
 | Step | Call | Reads | Writes | `maximum_bytes_billed` |
 | ---- | ---- | ----- | ------ | ---------------------- |
@@ -95,7 +103,7 @@ The `build_id` is the ID of the workflow execution.
 | 13 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 14 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 15 | `CALL gold.build_segments()` | `mirror_as_is_facts`, `statement_periods`, view `segment_labels` | `segments` | 5 GB |
-| 16 | `CALL gold.build_files()` | Every output table above, `build_runs` | `files` | 5 GB |
+| 16 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -105,8 +113,18 @@ fails and changes nothing. So no run calls the procedures while another run buil
 transaction. If two runs overlap, both can run `TRUNCATE TABLE` before either runs `INSERT`, and
 the table then holds its rows twice.
 
-The workflow returns the bytes billed of each step. A failed step fails the workflow, and no later
-step runs. A step reads only the view `segment_labels` and tables that an earlier step wrote.
+A list of the executions holds at most 100 of them. If a list has a next page, more than 100
+executions are active, and step 0 fails too.
+
+The workflow checks the `errorResult` of each job and raises an error if the job holds one. No
+step catches an error, so a failed step fails the workflow, and no later step runs. A step reads
+only the view `segment_labels` and tables that an earlier step wrote.
+
+The workflow returns a map with `build_id`, `mode`, and `steps`. `steps` holds one entry per job,
+in the order of the run, with `step`, `job_id`, and `bytes_billed`. `bytes_billed` is the
+`totalBytesBilled` of the job statistics, and 0 for the load job of step 1.
+`deploy/tofu/tests/gold_daily.tftest.hcl` checks the order of the steps, the stop on a failed job,
+the mode, and each `maximum_bytes_billed`.
 "Cost" checks each `maximum_bytes_billed` against the estimate of its step.
 
 After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
@@ -527,9 +545,8 @@ name of its latest filing as `name`
 
 ## Segment Labels
 
-Gold reads the segment values from `as_is_facts`, through `mirror_as_is_facts`. On 2026-12-04 the
-view `silver.segments` lacks the segment revenue of Alphabet. Silver names the geographic axis
-`Geographical`. A member of `BusinessSegments` gets the `axis` value `business`, and a member of
+Gold reads the segment values from `as_is_facts`, through `mirror_as_is_facts`. Silver names the
+geographic axis `Geographical`. A member of `BusinessSegments` gets the `axis` value `business`, and a member of
 `Geographical` gets `geographic`.
 
 [`../DESIGN.md`, "Segment Labels"](../DESIGN.md#segment-labels) defines the file
@@ -588,7 +605,7 @@ in full, or the columns the step needs.
 | 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 1.1 GB on a day with a changed unit, 0.1 GB without. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set and the insert set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB. A day without a changed unit skips the `DELETE` | 20 GB |
 | 5. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
-| 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and four columns of `mirror_standardized_facts` | 5 GB |
+| 6. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and five columns of `mirror_standardized_facts` | 5 GB |
 | 7. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
 | 8. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
 | 9. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
@@ -598,7 +615,7 @@ in full, or the columns the step needs.
 | 13. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
 | 14. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |
 | 15. `build_segments` | 1 GB | `mirror_as_is_facts`, `statement_periods`, `segment_labels` | 5 GB |
-| 16. `build_files` | 3 GB | Every output table: `statement_lines` 1.3 GB, `metrics` 0.8 GB, the others about 0.9 GB | 5 GB |
+| 16. `build_files` | 3 GB | `statement_lines` 1.3 GB, `metrics` 0.8 GB, and at most 0.9 GB for `build_runs`, `companies`, `filings`, `statement_periods`, `per_share_lines`, `screener`, `shares`, and `segments` | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 The measured reads ran on 2026-12-04 in `arkad-dev-516509`. Each cap is above the estimate of its

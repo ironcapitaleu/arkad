@@ -1,0 +1,6 @@
+{
+  "description": "A later split of 3 for 1 divides 1 and 2 to six decimals: 0.333333 and 0.666667.",
+  "sql": "per_share_lines.sql",
+  "mode": "select",
+  "args": {}
+}

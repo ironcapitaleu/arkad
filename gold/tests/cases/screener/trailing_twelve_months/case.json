@@ -1,0 +1,6 @@
+{
+  "description": "Every column from the latest four quarters, the balances at the latest quarter end, and the share count against the count 365 days earlier. An annual line does not count.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

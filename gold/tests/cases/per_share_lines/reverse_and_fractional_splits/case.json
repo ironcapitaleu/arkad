@@ -1,0 +1,6 @@
+{
+  "description": "Two later splits multiply: a reverse split of 1 for 10 and a split of 3 for 2 give the factor 0.15. A split of 3 for 2 alone gives 1.5. Lines of other concepts stay out.",
+  "sql": "per_share_lines.sql",
+  "mode": "select",
+  "args": {}
+}

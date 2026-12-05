@@ -421,6 +421,26 @@ elements of `RemovedElements::removed_elements()`, the retired elements of optio
 A removed element always has `defined_in`. A read tells a removed element from an element of the
 release by `defined_in`, not by `retired_in`, because 480 removed labels name no date.
 
+### `segment_axes`
+
+One row per release and segment axis, and one row per release and member of a segment axis that
+has a role in the reconciliation of the segments to the consolidated value. One file per release.
+The rows come from the `SegmentAxes` of the plug-in. A read joins `axis` and `member` to the
+pairs of `dimensions`, so gold names no axis and no member
+([ADR 0114](../../../docs/adr/0114-segment-axis-kinds-in-a-reference-dataset.md)).
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `release_id`, `release_checksum` | `utf8`, `utf8` | The release that the job writes, for example `us-gaap/2026` |
+| `axis` | `utf8` | `SegmentAxis::name`, as `dimensions` holds it, for example `BusinessSegments` |
+| `axis_kind` | `utf8` | `SegmentAxisKind::as_str`: `business_segment`, `geography`, `product`, `consolidation_items`, `subsegment`, or `subsegment_consolidation_items` |
+| `member` | `utf8`, nullable | `MemberRole::member`, as `dimensions` holds it, for example `OperatingSegments`. Null for the row of the axis |
+| `member_role` | `utf8`, nullable | `ReconciliationRole::as_str`: `segment`, `elimination`, or `corporate`. Null exactly when `member` is null |
+| Run columns | `transform_version`, `execution_id`, `loaded_at` | |
+
+The row of a member repeats the kind of its axis. For `us-gaap/2026` the dataset holds 12 rows:
+7 axes and 5 members of `ConsolidationItems`.
+
 ### `unit_manifests`
 
 The manifest of each unit: its files, inputs, digests, and run. Readers find the current files through it, and it holds the lineage.
@@ -453,6 +473,8 @@ The row key of `content_digest`, by dataset:
   `filing_id` falls in the digest group of its entity.
 - `taxonomy_elements`: the digest group is the release. Rows sort by `concept_family`, then by
   `concept_name`.
+- `segment_axes`: the digest group is the release. Rows sort by `axis`, then by `member`, the row
+  of the axis first.
 
 ## Format and Table Layout
 

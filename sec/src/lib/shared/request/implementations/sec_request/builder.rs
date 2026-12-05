@@ -57,6 +57,8 @@
 
 use std::marker::PhantomData;
 
+use jiff::civil::Date;
+
 use crate::shared::cik::Cik;
 use crate::shared::filing_documents::{FilingDocumentRef, FilingDocumentSetRef, FilingDocuments};
 use crate::shared::filing_ref::FilingRef;
@@ -65,8 +67,8 @@ use crate::shared::notes_period::NotesPeriod;
 use crate::shared::quarter::Quarter;
 use crate::shared::request::SecRequest as SecRequestTrait;
 use crate::shared::request::implementations::sec_request::{
-    CompanyFacts, DailyIndex, DailyIndexListing, FilingDocument, FilingDocumentSet, FilingIndex,
-    FullIndex, NotesFile, NotesFileProbe, RequestKind, SecRequest, Submissions,
+    CompanyFacts, CompanyTickers, DailyIndex, DailyIndexListing, FilingDocument, FilingDocumentSet,
+    FilingIndex, FullIndex, NotesFile, NotesFileProbe, RequestKind, SecRequest, Submissions,
 };
 
 /// Typestate marker: no CIK has been set yet.
@@ -82,9 +84,10 @@ pub struct NoCik;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoPeriod;
 
-/// Typestate marker: no index date has been set yet.
+/// Typestate marker: no date has been set yet.
 ///
-/// While the builder is in this state, [`build`](DailyIndexBuilder::build) is unavailable.
+/// While the builder is in this state, [`DailyIndexBuilder::build`] and
+/// [`CompanyTickersBuilder::build`] are unavailable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoDate;
 
@@ -167,6 +170,12 @@ impl SecRequestBuilder {
     #[must_use]
     pub const fn full_index(self) -> FullIndexBuilder<NoQuarter> {
         FullIndexBuilder { quarter: NoQuarter }
+    }
+
+    /// Selects the [`CompanyTickers`] request kind.
+    #[must_use]
+    pub const fn company_tickers(self) -> CompanyTickersBuilder<NoDate> {
+        CompanyTickersBuilder { date: NoDate }
     }
 
     /// Selects the [`Submissions`] request kind.
@@ -641,6 +650,49 @@ impl FullIndexBuilder<Quarter> {
     #[must_use]
     pub fn build(self) -> SecRequest<FullIndex> {
         SecRequest::new(self.quarter)
+    }
+}
+
+/// Typestate builder for the [`CompanyTickers`] request.
+///
+/// The `D` type parameter tracks the date of the copy. It starts as [`NoDate`].
+/// [`date`](Self::date) changes it to [`Date`]. Only that type has [`build`](Self::build).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompanyTickersBuilder<D> {
+    date: D,
+}
+
+impl CompanyTickersBuilder<NoDate> {
+    /// Sets the date of the copy, unlocking [`build`](CompanyTickersBuilder::build).
+    #[must_use]
+    pub const fn date(self, date: Date) -> CompanyTickersBuilder<Date> {
+        CompanyTickersBuilder { date }
+    }
+}
+
+impl CompanyTickersBuilder<Date> {
+    /// Builds the [`SecRequest`]; available only once the date is set.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use jiff::civil::date;
+    /// use sec::shared::request::implementations::sec_request::SecRequest;
+    ///
+    /// let request = SecRequest::builder()
+    ///     .company_tickers()
+    ///     .date(date(2026, 12, 4))
+    ///     .build();
+    ///
+    /// let expected_result = "https://www.sec.gov/files/company_tickers.json";
+    ///
+    /// let result = request.inner.url().as_str();
+    ///
+    /// assert_eq!(result, expected_result);
+    /// ```
+    #[must_use]
+    pub fn build(self) -> SecRequest<CompanyTickers> {
+        SecRequest::new(self.date)
     }
 }
 

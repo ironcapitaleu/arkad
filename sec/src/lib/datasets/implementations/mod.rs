@@ -12,6 +12,7 @@
 //! - [`member_label_row`]: [`MemberLabelRow`], one row of `member_labels`.
 //! - [`provenance`]: [`Provenance`], the raw document of a row and the run that wrote it.
 //! - [`run_columns`]: [`RunColumns`], the version of the output and the run that wrote a row.
+//! - [`segment_axis_row`]: [`SegmentAxisRow`], one row of `segment_axes`.
 //! - [`standardized_fact_row`]: [`StandardizedFactRow`], one row of `standardized_facts`.
 //! - [`taxonomy_element_row`]: [`TaxonomyElementRow`], one row of `taxonomy_elements`.
 //! - [`unit_manifest_row`]: [`UnitManifestRow`], one row of `unit_manifests`.
@@ -23,6 +24,7 @@ pub mod finding_row;
 pub mod member_label_row;
 pub mod provenance;
 pub mod run_columns;
+pub mod segment_axis_row;
 pub mod standardized_fact_row;
 pub mod taxonomy_element_row;
 pub mod unit_manifest_row;
@@ -34,6 +36,7 @@ pub use finding_row::{FindingChange, FindingKind, FindingPeriod, FindingRow, Fin
 pub use member_label_row::MemberLabelRow;
 pub use provenance::{Provenance, SourceKind};
 pub use run_columns::RunColumns;
+pub use segment_axis_row::{ReconciliationMember, SegmentAxisRow};
 pub use standardized_fact_row::{FactChange, StandardizedFactRow};
 pub use taxonomy_element_row::TaxonomyElementRow;
 pub use unit_manifest_row::{

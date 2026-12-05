@@ -1,0 +1,6 @@
+{
+  "description": "The per-share lines of the six fixture companies. The input holds each fixture value times the splits filed after its filing, and the SQL divides it back.",
+  "sql": "per_share_lines.sql",
+  "mode": "select",
+  "args": {}
+}

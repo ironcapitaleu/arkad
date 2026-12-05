@@ -14,7 +14,7 @@
 //! - [`traits`]: The [`ArrowRow`] contract of a row type, the [`PartOrder`] of its rows in a
 //!   part, and the [`SeriesRow`] of a series dataset.
 //! - [`implementations`]: The row types, such as [`AsIsFactRow`], [`CandidateRow`],
-//!   [`FilingRow`], [`FindingRow`], [`MemberLabelRow`], [`StandardizedFactRow`],
+//!   [`FilingRow`], [`FindingRow`], [`MemberLabelRow`], [`SegmentAxisRow`], [`StandardizedFactRow`],
 //!   [`TaxonomyElementRow`], and [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
@@ -65,8 +65,9 @@ pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
 pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FindingChange, FindingKind, FindingPeriod,
-    FindingRow, FindingStep, MemberLabelRow, Provenance, RunColumns, SicSource, SourceKind,
-    StandardizedFactRow, TaxonomyElementRow, UnitManifestRow,
+    FindingRow, FindingStep, MemberLabelRow, Provenance, ReconciliationMember, RunColumns,
+    SegmentAxisRow, SicSource, SourceKind, StandardizedFactRow, TaxonomyElementRow,
+    UnitManifestRow,
 };
 pub use part_write_error::PartWriteError;
 pub use part_writer::{PartLocation, TaskAttempt, write_part};

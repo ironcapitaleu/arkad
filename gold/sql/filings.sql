@@ -1,12 +1,19 @@
 -- Table: filings. Inputs: gold.mirror_filings. Ticket: STA-718.
--- One row per filing of a company.
--- Stub: it reads no table and returns no rows, with the columns and types of the table.
+-- One row per filing of a company: per accession number.
+-- `mirror_filings` holds one row per accession number. The rule of `gold/DESIGN.md`, "Current
+-- Rows", runs here again, so a second row of one filing cannot reach the company file: the row of
+-- the instance document wins over a Notes row.
 SELECT
-  CAST(NULL AS STRING) AS cik,
-  CAST(NULL AS STRING) AS accession_number,
-  CAST(NULL AS STRING) AS form,
-  CAST(NULL AS DATE) AS filed,
-  CAST(NULL AS DATE) AS period_of_report,
-  CAST(NULL AS INT64) AS fiscal_year,
-  CAST(NULL AS STRING) AS fiscal_period
-FROM UNNEST(ARRAY<INT64>[])
+  cik,
+  accession_number,
+  form,
+  filed,
+  period_of_report,
+  fiscal_year,
+  fiscal_period
+FROM `${gold}.mirror_filings`
+WHERE cik IS NOT NULL
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY accession_number
+  ORDER BY IF(source = 'instance', 0, 1), accepted DESC, filing_id
+) = 1

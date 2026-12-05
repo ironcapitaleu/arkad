@@ -1,0 +1,28 @@
+[
+  {
+    "path": "companies.json",
+    "kind": "companies",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000002\",\"0000000003\"],\"name\":[\"Beta Holdings\",\"Gamma Inc.\"],\"tickers\":[[],[\"GAM\"]]}}"
+  },
+  {
+    "path": "screener.json",
+    "kind": "screener",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000002\",\"0000000003\"],\"ticker\":[null,\"GAM\"],\"name\":[\"Beta Holdings\",\"Gamma Inc.\"],\"currency\":[\"EUR\",\"USD\"],\"latest_quarter_end\":[null,null],\"revenue_ttm\":[null,null],\"revenue_growth_ttm\":[null,null],\"gross_margin_ttm\":[null,null],\"operating_margin_ttm\":[null,null],\"net_income_ttm\":[null,null],\"net_margin_ttm\":[null,null],\"research_development_share_ttm\":[null,null],\"free_cash_flow_ttm\":[null,null],\"free_cash_flow_margin_ttm\":[null,null],\"cash_and_investments\":[null,null],\"long_term_debt\":[null,null],\"net_debt\":[null,null],\"equity\":[null,null],\"shares_outstanding\":[null,null],\"shares_change_1y\":[null,null]}}"
+  },
+  {
+    "path": "companies/0000000002.json",
+    "cik": "0000000002",
+    "kind": "company",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"company\":{\"cik\":\"0000000002\",\"name\":\"Beta Holdings\",\"tickers\":[],\"currency\":\"EUR\",\"fiscal_year_end_month\":null,\"sic\":null},\"financials\":{\"annual\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[],\"shares_outstanding\":[],\"split_factor\":[]},\"segments\":{\"fiscal_year_ends\":[],\"segments\":[]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]}}"
+  },
+  {
+    "path": "companies/0000000003.json",
+    "cik": "0000000003",
+    "kind": "company",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"company\":{\"cik\":\"0000000003\",\"name\":\"Gamma Inc.\",\"tickers\":[\"GAM\"],\"currency\":\"USD\",\"fiscal_year_end_month\":12,\"sic\":\"7372\"},\"financials\":{\"annual\":{\"period_ends\":[\"2024-12-31\",\"2025-12-31\"],\"lines\":{\"Revenue\":[800,900]},\"derived\":{},\"metrics\":{\"gross_margin\":[null,null],\"operating_margin\":[null,null],\"net_margin\":[null,null],\"research_development_share\":[null,null],\"free_cash_flow\":[null,null],\"free_cash_flow_margin\":[null,null],\"shareholder_returns\":[null,null],\"cash_and_investments\":[null,null],\"revenue_growth\":[null,0.125]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[],\"shares_outstanding\":[],\"split_factor\":[]},\"segments\":{\"fiscal_year_ends\":[\"2025-12-31\"],\"segments\":[{\"axis\":\"business\",\"member\":\"AllSegments\",\"name\":\"All Segments\",\"revenue\":[900],\"operating_income\":[null]}]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]}}"
+  }
+]

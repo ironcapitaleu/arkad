@@ -1,0 +1,6 @@
+{
+  "description": "A Revenue of 0 gives no ratio and no revenue growth of the next year, while the amount metrics of the period keep their values.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

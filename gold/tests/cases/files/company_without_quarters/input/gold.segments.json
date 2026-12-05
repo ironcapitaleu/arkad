@@ -1,0 +1,11 @@
+[
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "AllSegments",
+    "name": "All Segments",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "900"
+  }
+]

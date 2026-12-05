@@ -168,7 +168,7 @@ pub trait PartOrder {
 ```
 
 - One row type per dataset: `AsIsFactRow`, `FilingRow`, `CandidateRow`, `StandardizedFactRow`,
-  `FindingRow`, `TaxonomyElementRow`, and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
+  `FindingRow`, `TaxonomyElementRow`, `SegmentAxisRow`, and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
   adds the provenance and run columns of the contract. `FindingRow` holds the columns instead,
   because a `Finding` holds more fields than `findings` stores. The steps that write findings,
   `BuildFilingRows` and the series step, map a `Finding` to a `FindingRow`. `UnitManifestRow` has no
@@ -188,12 +188,12 @@ pub trait PartOrder {
   starts a new row group where the row group key changes. `candidates` and `standardized_facts`
   have `entity_bucket` as their row group key, and sort by their row key
   ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
-  `filings`, `member_labels`, and `taxonomy_elements` sort by the row key, and `findings` sorts
-  by the digest group, then the row key. The sort keys of `as_is_facts`, `filings`,
-  `candidates`, and `member_labels` start with `filing_id`. The sort key of a finding starts with
-  `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
-  `as_is_facts`, `filings`, `findings`, `member_labels`, and `taxonomy_elements` have no row
-  group key.
+  `filings`, `member_labels`, `taxonomy_elements`, and `segment_axes` sort by the row key, and
+  `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
+  `filings`, `candidates`, and `member_labels` start with `filing_id`. The sort key of a finding
+  starts with `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
+  `as_is_facts`, `filings`, `findings`, `member_labels`, `taxonomy_elements`, and `segment_axes`
+  have no row group key.
 
 ### Schema Tests
 
