@@ -1,0 +1,16 @@
+[
+  {
+    "filing_id": "sec:0000000001-20-000010",
+    "cik": "0000000001",
+    "member": "ComputeAndNetworking",
+    "role": "label",
+    "label": "Compute and Networking Old [Member]"
+  },
+  {
+    "filing_id": "sec:0000000001-25-000023",
+    "cik": "0000000001",
+    "member": "ComputeAndNetworkingSegment",
+    "role": "label",
+    "label": "Compute & Networking [Member]"
+  }
+]

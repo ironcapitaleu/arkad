@@ -366,10 +366,13 @@ The `name` of a segment has at most 24 characters. It is the label that the comp
 member, else a name that a rule builds from the member. No file of this repository holds a label
 ([ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), Amendment 2).
 
-A segment takes the filed label of the member it shows:
+A segment takes the filed label of one of its members:
 
-1. Take the filings that report a segment fact of the member and give the member a label in
-   `member_labels`. The latest of them counts, by filing date, then by acceptance time.
+1. Take the filings that report a segment fact of a member of the segment and give that member a
+   label in `member_labels`. Only the filing that step 3 of "`segments`" picks for a fiscal year
+   counts. The latest of these filings counts, by filing date, then by acceptance time. So a
+   renamed segment takes the label of its newest member, and it still shows the member of its
+   earliest fiscal year.
 2. In that filing, the `terseLabel` wins over the `label`.
 3. Drop a final ` [Member]`, ` [Domain]`, or ` [Axis]`, so `Amazon Web Services [Member]` becomes
    `Amazon Web Services`. A label that is empty after this step does not count.
@@ -386,8 +389,8 @@ A member without a filed label gets its name by this rule:
    characters, and add `…`. If the first word alone is longer than 23 characters, keep its first
    23 characters, and add `…`.
 
-So `AmazonWebServicesSegment` becomes `Amazon Web Services`, `USAndCanadaMember` becomes
-`US and Canada`, and `IPhoneMember` stays `IPhone`. The query
+So `AmazonWebServicesSegment` becomes `Amazon Web Services`, `USAndCanada` becomes
+`US and Canada`, and `IPhone` stays `IPhone`. The query
 `SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists the members
 without a filed label.
 

@@ -64,5 +64,16 @@
     "source": "notes",
     "unit_key": "2026q1",
     "loaded_at": "2026-04-20T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-25-000001",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Cloud",
+    "role": "label",
+    "label": "Cloud of a Filing Without Facts",
+    "source": "instance",
+    "unit_key": "2025-02-10",
+    "loaded_at": "2025-02-11T07:00:00Z"
   }
 ]

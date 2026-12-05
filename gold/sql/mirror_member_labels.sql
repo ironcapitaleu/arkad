@@ -8,6 +8,7 @@ SELECT
   labels.role,
   labels.label
 FROM `${silver}.member_labels` AS labels
+-- Silver writes only these two roles. The filter keeps any other role out of `segments.sql`.
 WHERE labels.role IN ('label', 'terseLabel')
   AND EXISTS (
     SELECT 1

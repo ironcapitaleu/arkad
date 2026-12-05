@@ -1,5 +1,5 @@
 {
-  "description": "Checks that two members that differ only by a final `Segment` count as one segment. The segment shows the member of its earliest fiscal year, and a member of another name stays a segment of its own.",
+  "description": "Checks that two members that differ only by a final `Segment` count as one segment. The segment shows the member of its earliest fiscal year, and a member of another name stays a segment of its own. The segment takes the filed label of the latest filing that labels one of its members, so the label of the new member wins over the label of the old member.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

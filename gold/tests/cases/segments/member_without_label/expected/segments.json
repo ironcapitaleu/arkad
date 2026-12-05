@@ -62,7 +62,7 @@
   {
     "cik": "0000000003",
     "axis": "business",
-    "member": "USAndCanadaMember",
+    "member": "USAndCanada",
     "name": "US and Canada",
     "name_source": "rule",
     "fiscal_year_end": "2025-06-30",
@@ -92,7 +92,7 @@
   {
     "cik": "0000000003",
     "axis": "business",
-    "member": "IPhoneMember",
+    "member": "IPhone",
     "name": "IPhone",
     "name_source": "rule",
     "fiscal_year_end": "2025-06-30",

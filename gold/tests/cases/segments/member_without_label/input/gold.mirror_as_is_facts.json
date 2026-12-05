@@ -137,7 +137,7 @@
       {
         "item": {
           "axis": "BusinessSegments",
-          "member": "USAndCanadaMember"
+          "member": "USAndCanada"
         }
       }
     ],
@@ -200,7 +200,7 @@
       {
         "item": {
           "axis": "BusinessSegments",
-          "member": "IPhoneMember"
+          "member": "IPhone"
         }
       }
     ],

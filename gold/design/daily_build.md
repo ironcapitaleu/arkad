@@ -238,7 +238,15 @@ the members of the share facts. It picks one row per filing, member, and role, a
 
 `mirror_member_labels` has the columns `filing_id`, `cik`, `member`, `role`, and `label`. `label`
 keeps the text of silver, with a final ` [Member]` if the filing gives one. `segments.sql` drops
-it.
+that suffix.
+
+Silver can hold no file of `member_labels`, as in development on 2026-12-05. Then BigQuery fails
+the read with the error "Failed to expand table …member_labels_all_units with file pattern …:
+matched no files". The procedure catches this one error and leaves `mirror_member_labels` empty,
+so every segment name comes from the rule. It raises every other error, and the step fails. The
+local `gold_optional_silver_tables` of `deploy/tofu/locals.tf` names the tables with this guard.
+The runner `gold/tests/run.py` cannot test the guard, because a temp table has no file pattern.
+`deploy/tofu/tests/gold.tftest.hcl` checks the body of the procedure.
 
 ### The Ledger of As-Is Units
 
@@ -394,6 +402,9 @@ The SQL lives in `gold/sql/`, one file per table. OpenTofu (STA-708) creates one
   TRUNCATE TABLE ${gold}.<table>;
   INSERT INTO ${gold}.<table> (<columns>) <select>;
   ```
+
+  The procedure of `mirror_member_labels` wraps the `INSERT` in a block that catches one error, as
+  "Labels of Members" says.
 
 - `refresh_mirror.sql` is a script. It is the body of the procedure
   `gold.refresh_mirror(mode STRING, build_id STRING)`.

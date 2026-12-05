@@ -177,7 +177,7 @@ Facts on 2026-12-05:
 - Development holds no file of `member_labels` yet. A read of `silver.unit_manifests` for the
   datasets `member_labels`, `as_is_facts`, and `filings` found no unit of `member_labels`.
 - The rule of Amendment 1 splits only before a capital that follows a lowercase letter. So
-  `USAndCanadaMember` becomes `USAnd Canada`.
+  `USAndCanada` becomes `USAnd Canada`.
 
 ### Decision
 

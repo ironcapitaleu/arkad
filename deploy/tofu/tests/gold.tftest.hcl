@@ -166,6 +166,8 @@ run "should_wrap_the_select_of_its_file_in_truncate_and_insert_for_build_stateme
       table   = "statement_periods"
       columns = "cik, block, period_end"
       select  = templatefile("${path.module}/../../gold/sql/statement_periods.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })
+      # `statement_periods` reads no silver table that can hold no file.
+      optional_silver_table = ""
     })
     error_message = "Got '${google_bigquery_routine.gold_build["statement_periods"].definition_body}'."
   }
@@ -179,8 +181,8 @@ run "should_drop_the_final_semicolon_of_the_select_when_the_select_ends_with_a_s
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" })}'."
   }
 }
 
@@ -192,8 +194,8 @@ run "should_end_the_insert_after_the_comment_when_the_select_ends_with_a_comment
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n-- note\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n-- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" })}'."
   }
 }
 
@@ -205,8 +207,30 @@ run "should_drop_the_semicolon_before_the_comment_when_the_select_ends_with_a_se
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a -- note\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a -- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "" })}'."
+  }
+}
+
+run "should_raise_every_error_but_a_missing_file_of_the_optional_silver_table_when_the_table_has_one" {
+  command = plan
+
+  variables {
+    build_select = "SELECT 1 AS a\n"
+  }
+
+  assert {
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\n-- If the silver external table `x_all_units` matches no file, the table stays empty.\n-- Every other error fails the step.\nBEGIN\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\nEXCEPTION WHEN ERROR THEN\n  IF STRPOS(@@error.message, '.x_all_units with file pattern') = 0\n    OR STRPOS(@@error.message, 'matched no files') = 0 THEN\n    RAISE USING MESSAGE = @@error.message;\n  END IF;\nEND;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units" })}'."
+  }
+}
+
+run "should_catch_a_missing_file_only_in_build_mirror_member_labels_for_every_build_procedure" {
+  command = apply
+
+  assert {
+    condition     = jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "'.member_labels_all_units with file pattern'")]) == jsonencode(["mirror_member_labels"]) && length([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "EXCEPTION WHEN ERROR")]) == 1
+    error_message = "Got '${jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "EXCEPTION WHEN ERROR")])}'."
   }
 }
 

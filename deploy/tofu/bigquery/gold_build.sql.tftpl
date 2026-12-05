@@ -1,5 +1,20 @@
 -- Rebuilds `${table}` from the SELECT of `gold/sql/${table}.sql`.
 TRUNCATE TABLE `${gold}.${table}`;
+%{ if optional_silver_table == "" ~}
 INSERT INTO `${gold}.${table}` (${columns})
 ${replace(trimspace(select), "/;((?:\\s*--[^\\n]*)*)$/", "$1")}
 ;
+%{ else ~}
+-- If the silver external table `${optional_silver_table}` matches no file, the table stays empty.
+-- Every other error fails the step.
+BEGIN
+INSERT INTO `${gold}.${table}` (${columns})
+${replace(trimspace(select), "/;((?:\\s*--[^\\n]*)*)$/", "$1")}
+;
+EXCEPTION WHEN ERROR THEN
+  IF STRPOS(@@error.message, '.${optional_silver_table} with file pattern') = 0
+    OR STRPOS(@@error.message, 'matched no files') = 0 THEN
+    RAISE USING MESSAGE = @@error.message;
+  END IF;
+END;
+%{ endif ~}

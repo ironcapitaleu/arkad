@@ -140,24 +140,35 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, member, fiscal_year_end
   ),
-  -- The filed label of each member: the label of the latest filing that reports the member and
-  -- gives it a label. In that filing, `terseLabel` wins over `label`. A final ` [Member]`,
-  -- ` [Domain]`, or ` [Axis]` is dropped.
+  -- The filed label of each segment: the label of the latest filing that reports a member of the
+  -- segment and gives that member a label. So a renamed segment takes the label of its newest
+  -- member. In that filing, `terseLabel` wins over `label`. A final ` [Member]`, ` [Domain]`, or
+  -- ` [Axis]` is dropped.
   filed_labels AS (
     SELECT cik, member, label
     FROM (
       SELECT
         reports.cik,
-        reports.member,
+        reports.shown_member AS member,
         reports.filed,
         reports.accepted,
         reports.filing_id,
         labels.role,
         NULLIF(TRIM(REGEXP_REPLACE(labels.label, r'\s*\[(Member|Domain|Axis)\]$', '')), '') AS label
-      FROM (SELECT DISTINCT cik, member, filing_id, filed, accepted FROM segment_facts) AS reports
+      FROM (
+        SELECT DISTINCT
+          latest_facts.cik,
+          shown_members.shown_member,
+          latest_facts.member AS filed_member,
+          latest_facts.filing_id,
+          latest_facts.filed,
+          latest_facts.accepted
+        FROM latest_facts
+        JOIN shown_members USING (cik, axis, segment_key)
+      ) AS reports
       JOIN `${gold}.mirror_member_labels` AS labels
         ON labels.filing_id = reports.filing_id
-        AND labels.member = reports.member
+        AND labels.member = reports.filed_member
     )
     WHERE label IS NOT NULL
     QUALIFY ROW_NUMBER() OVER (
