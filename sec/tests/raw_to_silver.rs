@@ -649,7 +649,7 @@ fn should_write_the_candidates_and_none_blocked_per_source_for_the_fixture_filin
         rows.iter().filter(is_blocked).count()
     };
 
-    let expected_result = ((104, 0), (104, 0));
+    let expected_result = ((106, 0), (106, 0));
 
     let result = (
         (candidates.notes.len(), blocked(&candidates.notes)),
@@ -686,7 +686,7 @@ fn should_write_no_conflict_and_one_mixed_starts_finding_per_year_for_the_fixtur
 fn should_write_the_standardized_facts_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
 
-    let expected_result = 108;
+    let expected_result = 110;
 
     let result = first.standardized_facts.len();
 
@@ -763,9 +763,9 @@ fn should_list_each_unit_with_rows_in_the_unit_manifests_for_the_fixture_filing(
         "filings instance filing_day 2026-10-29 rows=1 files=1",
         "as_is_facts notes notes_file 2026q4 rows=613 files=1",
         "as_is_facts instance filing_day 2026-10-29 rows=613 files=1",
-        "candidates notes notes_file 2026q4 rows=104 files=1",
-        "candidates instance filing_day 2026-10-29 rows=104 files=1",
-        "standardized_facts - series_base base-t23 rows=108 files=1",
+        "candidates notes notes_file 2026q4 rows=106 files=1",
+        "candidates instance filing_day 2026-10-29 rows=106 files=1",
+        "standardized_facts - series_base base-t23 rows=110 files=1",
         "findings - series_base base-t23 rows=2 files=1",
     ];
 

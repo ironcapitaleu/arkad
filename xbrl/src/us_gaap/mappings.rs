@@ -21,7 +21,7 @@
 
 use crate::core::elements::{
     BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
-    IncomeStatementConcept, PerShareConcept,
+    IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use crate::core::scope::Scope;
 
@@ -423,6 +423,8 @@ pub const NET_INCOME_ATTRIBUTABLE_TO_NONCONTROLLING_INTEREST_RULE: &str =
 pub const EARNINGS_PER_SHARE_BASIC_RULE: &str = "us-gaap/alias/earnings-per-share-basic@1";
 /// The ID of the alias rule of [`PerShareConcept::EarningsPerShareDiluted`].
 pub const EARNINGS_PER_SHARE_DILUTED_RULE: &str = "us-gaap/alias/earnings-per-share-diluted@1";
+/// The ID of the alias rule of [`ShareCountConcept::SharesOutstanding`].
+pub const SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/shares-outstanding@1";
 /// The ID of the alias rule of [`DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities`].
 pub const LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_RULE: &str =
     "us-gaap/alias/long-term-debt-including-current-maturities@1";
@@ -712,6 +714,14 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         // The 2026 schema no longer holds it, but older filings report it.
         &["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
         EARNINGS_PER_SHARE_DILUTED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::SharesOutstanding.element(),
+        // `dei:EntityCommonStockSharesOutstanding` is not in the list. It holds the count at the
+        // date of the cover page, not at the end of the period.
+        &["CommonStockSharesOutstanding"],
+        SHARES_OUTSTANDING_RULE,
         false,
     ),
     // Debt maturities. The ladder of `LongTermDebtAndCapitalLeaseObligations` holds finance

@@ -349,7 +349,7 @@ mod tests {
         store_raw_file::<RawXbrlLabels>(root.path(), labels_key(&filing(0)), label_file.as_bytes())
             .await;
 
-        let expected_result = vec![613, 1, 104, 0, 2];
+        let expected_result = vec![613, 1, 106, 0, 2];
 
         let (_, units) = run(root.path()).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -362,7 +362,7 @@ mod tests {
         let root = temp_root();
         store_day(root.path(), 10, INSTANCE_DOCUMENT.as_bytes()).await;
 
-        let expected_result = vec![6130, 10, 1040, 0, 0];
+        let expected_result = vec![6130, 10, 1060, 0, 0];
 
         let (_, units) = run(root.path()).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
