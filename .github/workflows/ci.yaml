@@ -83,3 +83,46 @@ jobs:
       run: cargo test -p sec --test silver_run -- --ignored
       env:
         ARKAD_GCS_STORAGE_URL: http://localhost:4443
+
+  migrations:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-22.04]
+
+    steps:
+    - uses: actions/checkout@v7
+    - uses: supabase/setup-cli@v3
+      with:
+        version: 3.2.0
+    # `supabase/config.toml` reads its `env()` values from `supabase/.env` and needs the file of
+    # signing keys. Auth signs the `anon` key with the generated key.
+    - name: Create the Files of the Local Stack
+      run: |
+        cp supabase/.env.example supabase/.env
+        echo '[]' > supabase/signing_keys.json
+        supabase gen signing-key --algorithm ES256 --append
+    # `supabase start` applies every migration to a fresh database. The Data API check needs the
+    # database, Auth for the `anon` key, PostgREST, and Kong, so every other service stays off.
+    - name: Start the Local Stack
+      run: >
+        supabase start
+        -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+    - name: Migration Rerun Check
+      run: |
+        output=$(supabase migration up --output-format json)
+        echo "$output"
+        echo "$output" | jq -e '.applied == []'
+    - name: Data API Check
+      run: |
+        anon_key=$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"$/\1/p')
+        test -n "$anon_key" || { echo "supabase status printed no ANON_KEY"; exit 1; }
+        body=$(curl -s -H "apikey: $anon_key" -H "Authorization: Bearer $anon_key" \
+          -H 'Accept-Profile: access' http://127.0.0.1:54321/rest/v1/api_keys)
+        echo "$body"
+        echo "$body" | jq -e '.code == "PGRST106"'
+    - name: Schema Privilege Check
+      run: |
+        docker exec supabase_db_arkad psql -U postgres -At -c \
+          "SELECT bool_or(has_schema_privilege(role, 'access', 'USAGE'))
+           FROM unnest(ARRAY['anon', 'authenticated']) AS role" | grep -qx f

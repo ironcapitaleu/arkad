@@ -6,8 +6,8 @@ This note describes how the Postgres backend works: what the Postgres client in 
 adapter, how an adapter in another crate uses it, how a database error becomes a storage error, and
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
-Status: no Postgres code exists yet. The first Postgres adapter ticket, STA-579 or STA-580,
-adds the client to `storage` by this note.
+Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds no
+Postgres client. This note describes the client that the first Postgres adapter adds.
 
 | Decision | Record |
 | -------- | ------ |
@@ -16,6 +16,7 @@ adds the client to `storage` by this note.
 | A port with one user lives in that crate, with its Postgres adapter and its SQL | [ADR 0075](../../../docs/adr/0075-ports-with-one-user-live-in-that-crate.md) |
 | The client is `tokio-postgres` with unnamed statements, through the transaction pooler | [ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) |
 | Migrations live in `supabase/migrations/`, and the Supabase CLI applies them | [ADR 0077](../../../docs/adr/0077-migrations-through-the-supabase-cli.md) |
+| The access tables live in the schema `access`, which the Data API does not serve | [ADR 0100](../../../docs/adr/0100-access-tables-in-schema-access.md) |
 
 ## Reading Guide
 
@@ -26,7 +27,7 @@ adds the client to `storage` by this note.
 | [Error Mapping](#error-mapping) | From a SQLSTATE to a storage error |
 | [An Adapter in `api`](#an-adapter-in-api) | How the access adapters use the client |
 | [Migrations and Tests](#migrations-and-tests) | How a laptop and CI reach a migrated database |
-| [Schema of the Access Tables](#schema-of-the-access-tables) | The proposed name, and the check of the Data API |
+| [Schema of the Access Tables](#schema-of-the-access-tables) | The schema `access`, its two tables, and the check of the Data API |
 
 ## Crates
 
@@ -146,14 +147,14 @@ Each table comes from a migration in `supabase/migrations/`
 
 | Where | How the database gets its tables |
 | ----- | -------------------------------- |
-| Laptop | `supabase start` applies every migration. `supabase migration up --local` applies a new one |
-| CI | A job installs the Supabase CLI, starts the database and the pooler, and runs the Postgres tests |
+| Laptop | `supabase start` applies every migration. `supabase migration up` applies a new one |
+| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, and Kong. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access` |
 | Hosted project | A CD step runs `supabase db push`. No ticket owns it yet |
 
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
 run through it in transaction mode, so a named statement fails in a test as it fails in production.
 The local stack needs `[db.pooler] enabled = true` and `pool_mode = "transaction"` in
-`supabase/config.toml`. The ticket that adds the client to `storage` turns them on.
+`supabase/config.toml`. Both are off while no test needs the pooler.
 
 | Path | Local URL |
 | ---- | --------- |
@@ -165,19 +166,73 @@ uses `postgres.<project-ref>` and port 6543.
 
 ## Schema of the Access Tables
 
-Proposed name: `access`. It names the domain of the tables: API keys, plans, and quotas. The
-data tiers of [ADR 0001](../../../docs/adr/0001-mvp-database.md) get a schema of their own.
+The access tables live in the schema `access`
+([ADR 0100](../../../docs/adr/0100-access-tables-in-schema-access.md)). Each object has its own
+migration in `supabase/migrations/`:
 
-The name is open. The other developer shares the database, so both developers decide it.
+| Migration | Creates |
+| --------- | ------- |
+| `20261203224524_create_access_schema.sql` | The schema `access`. It revokes every right on the schema from `anon` and `authenticated` |
+| `20261203224526_create_api_keys.sql` | `access.api_keys` and its index. It revokes every right on the table from `anon` and `authenticated` |
+| `20261203224529_create_api_usage.sql` | `access.api_usage`. It revokes every right on the table from `anon` and `authenticated` |
+
+```mermaid
+erDiagram
+    "auth.users" ||--o{ "access.api_keys" : "owns"
+    "access.api_keys" {
+        uuid key_id PK
+        uuid account_id FK "ON DELETE CASCADE"
+        text name "1 to 100 characters"
+        char64 digest UK "64 lowercase hex characters"
+        text display_prefix
+        text environment "live or test"
+        timestamptz created_at "DEFAULT now()"
+        timestamptz last_used_at "nullable"
+        timestamptz revoked_at "nullable"
+    }
+    "access.api_usage" {
+        uuid account_id PK
+        text channel PK "api_key or login"
+        date day PK "UTC day"
+        integer calls ">= 0"
+        timestamptz minute_start
+        integer minute_calls ">= 0"
+    }
+```
+
+### `access.api_keys`
+
+One row per API key. The table holds the digest of a key, never the key.
+
+| Column | Rule |
+| ------ | ---- |
+| `account_id` | The Supabase user that owns the key. Deleting the user deletes its keys |
+| `name` | 1 to 100 characters |
+| `digest` | The hex SHA-256 of the full key, as `Sha256Digest` writes it. Unique. A check rejects any text other than 64 lowercase hex characters |
+| `display_prefix` | The prefix and the first 4 characters of the secret, such as `ak_live_3f9c` |
+| `environment` | `live` or `test` |
+| `revoked_at` | The adapter sets it once and never clears it, so a revoked key never becomes valid again. The table does not enforce this. The row stays |
+
+The partial index `api_keys_active_by_account` on `account_id` holds the rows where `revoked_at` is
+null. It finds the active keys of one account.
+
+### `access.api_usage`
+
+One row per account, channel, and UTC day. `calls` counts the calls of the day. `minute_start` and
+`minute_calls` count the calls of the current minute. Neither count can be negative. A new day is
+a new row, so no job resets a count. The primary key is `(account_id, channel, day)`. The table has
+no foreign key.
+
+### The Data API
 
 The Supabase Data API serves only the schemas in `[api] schemas` of `supabase/config.toml`:
-`public` and `graphql_public`. A check on the local stack on 2026-12-01 granted `SELECT` on a table
-in `access` to `anon`, `authenticated`, and `service_role`. A request with
-`Accept-Profile: access` still failed, with the key of `anon` and with the key of `service_role`:
+`public` and `graphql_public`. A request for the schema `access` fails with every key:
 
 ```json
 {"code":"PGRST106","details":null,"hint":"Only the following schemas are exposed: public, graphql_public","message":"Invalid schema: access"}
 ```
 
-A table in `public` answered `200` in the same check. So a schema stays hidden while
-`[api] schemas` does not list it.
+The job `migrations` sends this request with the key of `anon` on every pull request. It also
+checks that `anon` and `authenticated` have no `USAGE` on the schema. The
+revokes of the migrations keep the tables closed to both roles even if `[api] schemas` lists
+`access`.
