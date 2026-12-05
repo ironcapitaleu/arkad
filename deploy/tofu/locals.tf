@@ -13,9 +13,12 @@ locals {
   # adds the attribute, such as `attribute.repository/ironcapitaleu/arkad`.
   principal_set_prefix = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}"
 
+  # The bucket of the releases of the gold files. `gold.tf` creates it, with public read.
+  gold_files_bucket = "${var.project_id}-gold-files"
+
   # For each bucket, an IAM condition that limits a project role to the bucket and its objects.
   bucket_conditions = {
-    for key, name in merge(local.data_buckets, { state = local.state_bucket }) :
+    for key, name in merge(local.data_buckets, { state = local.state_bucket, gold-files = local.gold_files_bucket }) :
     key => "resource.name == \"projects/_/buckets/${name}\" || resource.name.startsWith(\"projects/_/buckets/${name}/\")"
   }
 
@@ -26,6 +29,8 @@ locals {
     "transform-runtime datasets" = { member = google_service_account.transform_runtime.member, bucket = "datasets", role = "roles/storage.objectUser" }
     "transform-runtime control"  = { member = google_service_account.transform_runtime.member, bucket = "control", role = "roles/storage.objectUser" }
     "workflow-runtime control"   = { member = google_service_account.workflow_runtime.member, bucket = "control", role = "roles/storage.objectViewer" }
+    "gold-build datasets"        = { member = google_service_account.gold_build.member, bucket = "datasets", role = "roles/storage.objectViewer" }
+    "gold-export gold-files"     = { member = google_service_account.gold_export.member, bucket = "gold-files", role = "roles/storage.objectAdmin" }
   }
 
   # The workflows of `../workflows/`, by name, each with its environment variables.
@@ -35,6 +40,11 @@ locals {
     leased-job      = { ARKAD_CONTROL_BUCKET = local.data_buckets["control"] }
     silver-daily    = {}
     silver-backfill = {}
+  }
+
+  # The account of each workflow that does not run as `workflow-runtime`.
+  workflow_accounts = {
+    gold-daily = google_service_account.gold_build.email
   }
 
   # 07:13 UTC, the time of the daily run in `sec/design/pipeline/ingestion_paths.md`, "Deployment".
@@ -107,6 +117,29 @@ locals {
       })
     }
   }
+
+  # The BigQuery dataset `gold`, as a procedure names it.
+  gold = "${var.project_id}.${google_bigquery_dataset.gold.dataset_id}"
+
+  # The tables of the dataset `gold`, by table ID, from the files of `bigquery/gold/`. Each file
+  # holds `clustering`, `description`, and `schema`.
+  gold_tables = {
+    for file in fileset("${path.module}/bigquery/gold", "*.json") :
+    trimsuffix(file, ".json") => jsondecode(file("${path.module}/bigquery/gold/${file}"))
+  }
+
+  # The SELECT of each file of `gold/sql/` but `refresh_mirror.sql`, by table ID, with the dataset
+  # names filled in.
+  gold_build_selects = {
+    for file in fileset("${path.module}/../../gold/sql", "*.sql") :
+    trimsuffix(file, ".sql") => templatefile("${path.module}/../../gold/sql/${file}", { gold = local.gold, silver = local.silver })
+    if file != "refresh_mirror.sql"
+  }
+
+  # The query of the view `gold.segment_labels`, from the rows of `gold/segment_labels.csv`.
+  gold_segment_labels_query = templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", {
+    rows = csvdecode(file("${path.module}/../../gold/segment_labels.csv"))
+  })
 
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the
   # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit
@@ -194,6 +227,13 @@ locals {
     ARKAD_CONTROL_ROOT = "gs://${local.data_buckets["control"]}"
   }
 
+  # The account of each kind of job, by the `runtime` of the job.
+  job_accounts = {
+    extract     = google_service_account.extract_runtime.email
+    transform   = google_service_account.transform_runtime.email
+    gold-export = google_service_account.gold_export.email
+  }
+
   # The Cloud Run jobs of the data path, by job name. `deploy/README.md`, "Cloud Run Jobs", lists
   # their terms. A job defines one task. The workflow `leased-job` sets the task count of each
   # worker step from the plan. `mounts_raw` says whether the binary reads or writes the raw store.
@@ -237,6 +277,13 @@ locals {
       image      = "series", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "1800s", attempts = 2
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
+    }
+    # The job reads `GOLD_BUILD_ID` from a run override. `daily-run` does not start the job yet
+    # (STA-715).
+    gold-export = {
+      image      = "gold-export", runtime = "gold-export", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "1800s", attempts = 1
+      mounts_raw = false
+      env        = { ARKAD_FILES_TABLE = "${local.gold}.files", ARKAD_FILES_BUCKET = local.gold_files_bucket }
     }
   }
 }

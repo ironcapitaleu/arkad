@@ -16,13 +16,14 @@ and the state.
 | `variables.tf` | The inputs, with their validations |
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
-| `storage.tf` | The raw store, dataset, and control buckets |
+| `storage.tf` | The raw store, dataset, and control buckets. `gold.tf` creates the bucket of the gold files |
 | `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
 | `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
 | `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
 | `bigquery.tf` | The BigQuery dataset `silver`, one external table `<dataset>_all_units` over every unit of each silver dataset, one view `<dataset>` over its current units, the view `segments` over the segment values of `standardized_facts`, and the views `income_statements`, `balance_sheets`, and `cash_flow_statements` over its consolidated values ([`environments.md`](../design/environments.md), "Data Path from Bronze to Silver"). The tables and the views hold no data and have no deletion protection |
-| `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, and the queries of the views |
-| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, and `scheduler-runtime`, their roles, the roles of `agent_members`, the custom roles `jobReader` and `leaseDeleter`, and the claims they trust |
+| `gold.tf` | The BigQuery dataset `gold` with one table per file of `bigquery/gold/`, one procedure `build_<table>` per file of [`../../gold/sql/`](../../gold/sql) but `refresh_mirror.sql`, the procedure `refresh_mirror(mode, build_id)`, and the view `segment_labels` from [`../../gold/segment_labels.csv`](../../gold/segment_labels.csv). Also the bucket `<project_id>-gold-files` with public read, the secret `pages-deploy-hook` without a value, and the dataset, bucket, and secret roles of the gold build ([`daily_build.md`](../../gold/design/daily_build.md)). The tables and the view have no deletion protection, so a change of a schema file that replaces a table applies. A run of `gold-daily` with `full: true` writes the rows of a replaced table again. The secret has deletion protection, because a person sets its value |
+| `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, the queries of the views, the schema of each gold table in `bigquery/gold/`, the body of a gold build procedure, and the query of the view `segment_labels` |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, and `gold-export`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
@@ -38,7 +39,7 @@ and the state.
 | `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the dataset `silver`, and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 | `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
@@ -82,7 +83,8 @@ as an owner of the project.
    deploy/tofu/bootstrap.sh <project_id> <region>
    ```
 
-The script changes nothing that exists. If the bucket exists, the script checks each setting of
+The script changes nothing that exists. If its list of APIs changes, the owner runs it again.
+If the bucket exists, the script checks each setting of
 the list below. If one is missing, the script fails and prints how to add it.
 
 The bucket has these settings:
@@ -125,7 +127,7 @@ Run the commands in `deploy/tofu/`.
    `cd.yaml` pushes the images and lists their references in its job summary.
 
    ```bash
-   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>"}'
+   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>","gold-export":"<reference>"}'
    ```
 
 3. Write the plan, and read it:
