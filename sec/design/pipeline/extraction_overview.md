@@ -115,8 +115,8 @@ facade writes the ingestion mode, `backfill` or `incremental`, into the metadata
 
 | Binary | Facade calls | Started by | Stores |
 | ------ | ------------ | ---------- | ------ |
-| `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores |
-| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO` | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, and the copy of `company_tickers.json` |
+| `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores except the copy of `company_tickers.json` |
+| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO`, and `copy_company_tickers` once per run | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, and the copy of `company_tickers.json` |
 | `stream_etl` | `backfill().company_facts()` per CIK, for a fixed list of 469 CIKs | An operator, for tests | Company Facts |
 | `extraction` | None. It runs the Company Facts states one by one for CIK 1067983 | An operator, as a demo | Company Facts |
 
