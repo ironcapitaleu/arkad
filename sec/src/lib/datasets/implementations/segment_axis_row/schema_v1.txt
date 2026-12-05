@@ -1,0 +1,9 @@
+release_id: utf8
+release_checksum: utf8
+axis: utf8
+axis_kind: utf8
+member: utf8 nullable
+member_role: utf8 nullable
+transform_version: utf8
+execution_id: utf8
+loaded_at: timestamp[ms, +00:00]
