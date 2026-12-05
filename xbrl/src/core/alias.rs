@@ -9,6 +9,7 @@ use bigdecimal::{BigDecimal, Zero};
 use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue};
+use super::check_tolerance::exceeds_basis_points;
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::{Copies, conflicts_with};
@@ -65,6 +66,12 @@ pub struct FilingCandidates {
 /// A total of [`PartAliases::other_part_totals`] blocks the part in the same way, but only if the
 /// filing reports none of the other parts in the period, in any dimension, with any value, zero
 /// included.
+///
+/// A part of [`PartAliases::parts_checked_for_segments`] gives a segment value only if the filing
+/// shows that the part is the whole. The filing must report the part without dimensions in the
+/// span of the segment, and its absolute value must lie within 0.5% of the consolidated value.
+/// Without a consolidated value, such a part gives no segment value. The check reads the facts of
+/// this filing only.
 ///
 /// If no concept of the list and no part resolves, the line total rule runs on
 /// [`ConceptAliases::line_total`]. Each line must have a value in the period, unit, and set of
@@ -125,6 +132,7 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                         reported_within(&reported, other, period, true) || outside.material(other)
                     },
                     reported: &|other| reported_in_span(&reported, other, period),
+                    shows_whole: &|part| outside.shows_whole(part),
                 };
                 let resolves = |concept: &ConceptName| {
                     routes_to(concept, plugin, registry)
@@ -324,11 +332,44 @@ impl OutsideParts<'_, '_> {
             })
         })
     }
+
+    /// Returns `true` if the filing shows that `part` is the whole of the standard concept: it
+    /// reports `part` without dimensions in the span of the period, and the absolute value lies
+    /// within [`WHOLE_PART_ALLOWANCE_BASIS_POINTS`] of the consolidated value. A period without
+    /// dimensions needs no such proof.
+    fn shows_whole(&self, part: &ConceptName) -> bool {
+        if self.period.dimensions.is_empty() {
+            return true;
+        }
+        let (Some(consolidated), Some(periods)) = (self.consolidated, self.reported.get(part))
+        else {
+            return false;
+        };
+        periods.iter().any(|(other, value)| {
+            other.dimensions.is_empty()
+                && other.has_span_of(self.period)
+                && value.is_some_and(|value| {
+                    !exceeds_basis_points(
+                        &(value.abs() - consolidated),
+                        consolidated,
+                        WHOLE_PART_ALLOWANCE_BASIS_POINTS,
+                    )
+                })
+        })
+    }
 }
 
 /// The share of the consolidated value, in percent, from which an other part outside the
 /// dimensions of a segment blocks the part of the segment.
 const MATERIAL_SHARE_PERCENT: u32 = 1;
+
+/// How far, in basis points of the consolidated value, the value without dimensions of a checked
+/// part can lie from the consolidated value and still show that the part is the whole.
+///
+/// If the part is the whole, its two values in one filing differ only by rounding to other
+/// `decimals`. A value rounded to millions lies at most 0.5 million from the exact value, which is
+/// 0.5% of a revenue of 100 million.
+const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
 
 /// The checks of the part rule on the concepts of the periods that fall within one period.
 struct PartBlockers<'a> {
@@ -336,10 +377,14 @@ struct PartBlockers<'a> {
     present: &'a dyn Fn(&ConceptName) -> bool,
     /// Accepts a concept with any value, zero included, or with a conflict.
     reported: &'a dyn Fn(&ConceptName) -> bool,
+    /// Accepts a part that the filing shows to be the whole of the standard concept.
+    shows_whole: &'a dyn Fn(&ConceptName) -> bool,
 }
 
 impl PartBlockers<'_> {
-    /// Returns `true` if an other part, or a total of other parts, stops `part`.
+    /// Returns `true` if an other part or a total of other parts stops `part`. A part of
+    /// [`PartAliases::parts_checked_for_segments`] also stops if the filing does not show that it
+    /// is the whole.
     fn block(&self, part: &ConceptName, parts: &PartAliases) -> bool {
         let others = || parts.other_parts_of(part);
         let blocked_by_total = || {
@@ -350,7 +395,9 @@ impl PartBlockers<'_> {
                     .filter(|total| *total != part)
                     .any(|total| (self.present)(total))
         };
-        others().any(|other| (self.present)(other)) || blocked_by_total()
+        let unproven =
+            || parts.parts_checked_for_segments.contains(part) && !(self.shows_whole)(part);
+        others().any(|other| (self.present)(other)) || blocked_by_total() || unproven()
     }
 }
 
@@ -637,6 +684,7 @@ mod tests {
                 ],
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![concept_of("us-gaap", "MinorityInterest")],
             }),
             line_total: None,
@@ -679,6 +727,7 @@ mod tests {
                     "us-gaap",
                     "NetCashProvidedByUsedInDiscontinuedOperations",
                 )],
+                parts_checked_for_segments: vec![],
             }),
             line_total: None,
             scopes: Vec::new(),
@@ -716,6 +765,7 @@ mod tests {
                     vec![concept_of("us-gaap", "SalesRevenueServicesNet")],
                 )],
                 other_part_totals: vec![concept_of("us-gaap", "OtherSalesRevenueNet")],
+                parts_checked_for_segments: vec![],
                 other_parts: vec![],
             }),
             line_total: None,
@@ -748,6 +798,7 @@ mod tests {
                 parts: parts.clone(),
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
                 other_parts: parts,
             }),
             line_total: None,
@@ -792,6 +843,7 @@ mod tests {
                 )],
                 own_other_parts: vec![],
                 other_part_totals: Vec::new(),
+                parts_checked_for_segments: vec![],
             }),
             line_total: None,
             scopes: vec![
@@ -832,6 +884,7 @@ mod tests {
                 other_parts,
                 own_other_parts: vec![],
                 other_part_totals: vec![],
+                parts_checked_for_segments: vec![],
             }),
             line_total: Some(LineTotal {
                 rule: rule_of("us-gaap/total/revenue@1"),
@@ -911,6 +964,49 @@ mod tests {
                 other_part_value,
             ),
             cloud_revenue,
+        ]
+    }
+
+    /// Returns a plug-in whose revenue list holds `Revenues`, with the goods part. The goods part
+    /// gives a segment value only if the filing shows that it is the whole.
+    fn checked_goods_plugin() -> FakeTaxonomy {
+        let goods = concept_of("us-gaap", "SalesRevenueGoodsNet");
+        let revenue = ConceptAliases {
+            element: IncomeStatementConcept::Revenue.element(),
+            rule: rule_of("us-gaap/alias/revenue@1"),
+            concepts: vec![concept_of("us-gaap", "Revenues")],
+            parts: Some(PartAliases {
+                rule: rule_of("us-gaap/part/revenue@2"),
+                parts: vec![goods.clone()],
+                other_parts: vec![],
+                own_other_parts: vec![],
+                other_part_totals: vec![],
+                parts_checked_for_segments: vec![goods],
+            }),
+            line_total: None,
+            scopes: Vec::new(),
+        };
+        plugin_with_aliases(
+            "us-gaap/2026",
+            vec![declaration(
+                "us-gaap",
+                "http://fasb.org/us-gaap/{release}",
+                true,
+            )],
+            vec![revenue],
+        )
+    }
+
+    /// Returns the facts of a filing with the `Revenues` of Lincoln Electric for 2015,
+    /// 2,535,791,000, the goods revenue without dimensions of `goods_value`, and a goods revenue of
+    /// the segment `US`.
+    fn lincoln_electric_facts(filing: &FilingSource, goods_value: &str) -> Vec<AsIsFact> {
+        let mut us_goods = fact(filing, "SalesRevenueGoodsNet", "1712000000");
+        us_goods.context.dimensions = segment("US");
+        vec![
+            fact(filing, "Revenues", "2535791000"),
+            fact(filing, "SalesRevenueGoodsNet", goods_value),
+            us_goods,
         ]
     }
 
@@ -2421,6 +2517,134 @@ mod tests {
             (Dimensions::default(), rule_of("us-gaap/alias/revenue@1")),
             (segment("GoogleCloud"), rule_of("us-gaap/part/revenue@1")),
         ];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_the_checked_part_when_the_part_without_dimensions_equals_the_consolidated_value()
+     {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let facts = lincoln_electric_facts(&filing, "2535791000");
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![
+            (Dimensions::default(), rule_of("us-gaap/alias/revenue@1")),
+            (segment("US"), rule_of("us-gaap/part/revenue@2")),
+        ];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_the_checked_part_when_the_part_without_dimensions_lies_at_the_allowance()
+     {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let goods_at_the_allowance = "2523112045";
+        let facts = lincoln_electric_facts(&filing, goods_at_the_allowance);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![
+            (Dimensions::default(), rule_of("us-gaap/alias/revenue@1")),
+            (segment("US"), rule_of("us-gaap/part/revenue@2")),
+        ];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_no_checked_part_when_the_part_without_dimensions_lies_beyond_the_allowance()
+     {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let goods_beyond_the_allowance = "2523112044";
+        let facts = lincoln_electric_facts(&filing, goods_beyond_the_allowance);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(Dimensions::default(), rule_of("us-gaap/alias/revenue@1"))];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_no_checked_part_when_the_filing_reports_the_part_only_on_segments() {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let facts: Vec<AsIsFact> = lincoln_electric_facts(&filing, "2535791000")
+            .into_iter()
+            .filter(|fact| {
+                fact.concept.local_name() != "SalesRevenueGoodsNet"
+                    || !fact.context.dimensions.is_empty()
+            })
+            .collect();
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(Dimensions::default(), rule_of("us-gaap/alias/revenue@1"))];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_the_checked_part_when_the_part_is_also_the_consolidated_value() {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let facts: Vec<AsIsFact> = lincoln_electric_facts(&filing, "2535791000")
+            .into_iter()
+            .filter(|fact| fact.concept.local_name() != "Revenues")
+            .collect();
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![
+            (Dimensions::default(), rule_of("us-gaap/part/revenue@2")),
+            (segment("US"), rule_of("us-gaap/part/revenue@2")),
+        ];
+
+        let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_no_checked_part_when_the_consolidated_value_is_blocked() {
+        let plugin = checked_goods_plugin();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000059527-16-000036", date(2016, 2, 19));
+        let mut facts = lincoln_electric_facts(&filing, "2535791000");
+        let mut disagreeing_revenues = fact(&filing, "Revenues", "2600000000");
+        disagreeing_revenues.copy_rank = 1;
+        facts.push(disagreeing_revenues);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(Dimensions::default(), rule_of("us-gaap/alias/revenue@1"))];
 
         let result = dimensions_and_rules(resolve_aliases(&copies, &registry));
 
