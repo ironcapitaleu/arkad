@@ -15,7 +15,8 @@ definitely be from the silver layer, not hardcoded inside gold. If the silver la
 cannot support it then we need to see".
 
 **US GAAP name**: the name of an element, an axis, or a member, as silver writes it: without the
-prefix `us-gaap:` and without the suffix `Axis` or `Member`. For example, `BusinessSegments`
+prefix `us-gaap:`, without the suffix `Axis` or `Member`, and, for an axis, without the prefix
+`Statement`. For example, `BusinessSegments`
 stands for `us-gaap:StatementBusinessSegmentsAxis`.
 
 **Standard concept**: a concept of the `xbrl` crate, such as `Revenue` or `EarningsPerShareBasic`.
@@ -77,9 +78,9 @@ For the 6 fixture companies (Apple, Microsoft, Alphabet, Amazon, Meta, NVIDIA), 
 of `standardized_facts` with dimensions, for `Revenue` and `OperatingIncome` over 4 quarters, hold
 each of the 467 segment values of the gold fixtures. Each value is equal. 8 values of NVIDIA sit
 under `GraphicsSegment` and `ComputeAndNetworkingSegment`. Gold shows them under `Graphics` and
-`ComputeAndNetworking`, by its rule for renamed members. Silver resolves these values from
-`RevenueFromContractWithCustomerExcludingAssessedTax` (403 rows, rule `us-gaap/part/revenue@1`),
-`Revenues` (107 rows), and `SalesRevenueNet` (45 rows), the three revenue concepts of gold.
+`ComputeAndNetworking`, by its rule for renamed members. Silver resolves the revenue values from
+`RevenueFromContractWithCustomerExcludingAssessedTax` (rule `us-gaap/part/revenue@1`), `Revenues`,
+and `SalesRevenueNet`, the three revenue concepts of gold.
 
 Across all companies, silver also resolves segment revenue from other concepts. In one of the 64
 entity buckets (base unit `t7`), the segment `Revenue` values on `BusinessSegments` or
@@ -98,10 +99,17 @@ entity buckets (base unit `t7`), the segment `Revenue` values on `BusinessSegmen
 | `us-gaap/part/revenue@1` | `UtilityRevenue` | 1 | 1 |
 
 506 of the 6,645 values (7.6%) come from a component of revenue: goods, services, oil and gas, or
-utility. The part rule takes a part only if the filing reports no other part in the same
-dimensions. So the value is the whole revenue of the segment if the filing tags it with the
-component only. It is too low if the filing tags the rest of the revenue in a way that the part
-rule does not see. Gold today shows no value for these segments.
+utility. The part rule of the crate takes a part only if no other part blocks it
+(`xbrl/src/core/alias.rs`, `resolve`). For a segment fact, an other part outside its dimensions
+blocks only at 1% or more of the consolidated value. So the value is the whole revenue of the
+segment if the filing tags it with the component only. It is too low if the filing tags the rest
+of the revenue in a way that the part rule does not see. Gold today shows no value for these
+segments.
+
+The other concepts of the table that are not components also give segment `Revenue` that gold
+does not read today: `RevenueFromContractWithCustomerIncludingAssessedTax` (441 values) and the
+total rule `us-gaap/total/revenue@1` (60 values). `RevenuesNetOfInterestExpense` is an alias of
+`Revenue` too (`xbrl/src/us_gaap/mappings.rs`).
 
 ### Shares: What Silver Holds Today
 
@@ -133,22 +141,28 @@ STA-765 creates them.
 | Gap | Gold today | What silver adds | Crate | Size |
 | --- | ---------- | ---------------- | ----- | ---- |
 | 1. The kind of a segment axis | `BusinessSegments` and `Geographical` in `refresh_mirror.sql` and `segments.sql`, and the mapping to `business` and `geographic` | The kind of each segment axis: business segment, geography, product, consolidation items. `SegmentAxes` of the `us_gaap` plug-in holds it | `xbrl` (source), `sec` (writer) | 7 axes per release |
-| 2. The role of a member of the consolidation axis | `OperatingSegments` of `ConsolidationItems` in `segments.sql` | The role of each member: segment, elimination, corporate. `MEMBER_ROLES` of the `us_gaap` plug-in holds it | `xbrl`, `sec` | About 6 members per release |
+| 2. The role of a member of the consolidation axis | `OperatingSegments` of `ConsolidationItems` in `segments.sql` | The role of each member: segment, elimination, corporate. `MEMBER_ROLES` of the `us_gaap` plug-in holds it | `xbrl`, `sec` | 5 members per release |
 | 3. A segment revenue from a component | None: gold reads 3 revenue concepts | A decision: whether a component alone gives the segment `Revenue`, or a mark on such a value | `xbrl` | 506 of 6,645 values in one bucket |
 | 4. A standard concept for the shares outstanding | `CommonStockSharesOutstanding` in 3 files | A standard concept, an instant in shares, with `CommonStockSharesOutstanding` as its alias | `xbrl` | 1,406 filing dates on one filing day |
 | 5. The total over the classes of stock | `ClassOfStock`, `EquityComponents`, `CommonStock`, `CommonStockIncludingAdditionalPaidInCapital` in `shares.sql` and `split_events.sql` | The axes of a share class and their kinds, in a new trait next to `SegmentAxes`. A rule of the crate that gives one total per filing and date: the value without dimensions, else the sum over the classes, else the common stock component. Silver keeps the rule of each total, so gold can compare two totals of one rule | `xbrl`, `sec` | 479 of 1,406 filing dates (34%) of one filing day need the sum or the component |
-| 6. A class that a company reports twice | `CommonClassC` and `CapitalClassC` in `shares.sql` and `split_events.sql` | The namespace of each member in the dimensions of silver, and a rule of the crate that drops an extension class with the value of a class of the release in the same filing and date | `xbrl` (parsers, rule), `sec` (writer) | One company known: Alphabet |
+| 6. A class that a company reports twice | `CommonClassC` and `CapitalClassC` in `shares.sql` and `split_events.sql` | The namespace of each member in the dimensions of silver, and a rule of the crate that drops an extension class only if its name and value both match a class of the release in the same filing and date, as `CapitalClassC` matches `CommonClassC`. A match on the value alone drops a real class, for example `ClassBCommonStock` with the count of `CommonClassA` | `xbrl` (parsers, rule), `sec` (writer) | One company known: Alphabet |
 
 - The segment values reach gold through `mirror_standardized_facts`, which then also holds the rows
   with dimensions. In bucket `t7`, the one-year `Revenue` and `OperatingIncome` values hold
-  14,991 pairs of dimensions, so all 64 buckets hold about 1 million (estimate).
+  14,991 pairs of dimensions, so all 64 buckets hold about 1 million (estimate). The mirror then
+  needs three changes. It keeps the column `dimensions`. Its filter `ARRAY_LENGTH(dimensions) = 0`
+  goes. Its current row partitions by `dimensions` too, else a segment row replaces the value
+  without dimensions of the same key.
+- `companies.sql`, `statement_lines.sql`, and `statement_periods.sql` read the mirror and expect
+  values without dimensions. Each of them then filters on `ARRAY_LENGTH(dimensions) = 0`.
 - The step that fills `mirror_standardized_facts` already reads the full view
   `silver.standardized_facts`. The read bills the same.
 - Gap 1 and gap 2 change no row of `standardized_facts`. Gap 4, gap 5, and gap 6 add rows or
   columns to `as_is_facts` or `standardized_facts`, so silver runs again for them.
 - Gold changes its segment rule where silver differs: silver ranks `Revenues` before the parts,
   and silver also reads `SegmentReportingInformationBySegment` and the concepts of gap 3. The cases
-  of `gold/tests/cases/segments/` show each change.
+  of `gold/tests/cases/segments/` show each change. The ticket of gap 3 also decides on the
+concepts of "Segments" that are not components.
 - `segments.sql` keeps its rules across filings: the fiscal year, the latest filing, the renamed
   members, and the one value per segment.
 - The decision does not cover the labels of gold. STA-764 removes them.
