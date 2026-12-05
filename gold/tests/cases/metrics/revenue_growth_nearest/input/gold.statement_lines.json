@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "concept": "Revenue",
+    "value": 80,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-04-10",
+    "concept": "Revenue",
+    "value": 50,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  }
+]
