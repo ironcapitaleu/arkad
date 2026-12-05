@@ -161,7 +161,12 @@ run "should_wrap_the_select_of_its_file_in_truncate_and_insert_for_build_stateme
   command = apply
 
   assert {
-    condition     = google_bigquery_routine.gold_build["statement_periods"].definition_body == "-- Rebuilds `statement_periods` from the SELECT of `gold/sql/statement_periods.sql`.\nTRUNCATE TABLE `arkad-dev-516509.gold.statement_periods`;\nINSERT INTO `arkad-dev-516509.gold.statement_periods` (cik, block, period_end)\n-- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Ticket: STA-710.\n-- One row per period of the statements of a company: per CIK, block, and period end.\n-- Stub: it reads no table and returns no rows, with the columns and types of the table.\nSELECT\n  CAST(NULL AS STRING) AS cik,\n  CAST(NULL AS STRING) AS block,\n  CAST(NULL AS DATE) AS period_end\nFROM UNNEST(ARRAY<INT64>[])\n;\n"
+    condition = google_bigquery_routine.gold_build["statement_periods"].definition_body == templatefile("${path.module}/bigquery/gold_build.sql.tftpl", {
+      gold    = "arkad-dev-516509.gold"
+      table   = "statement_periods"
+      columns = "cik, block, period_end"
+      select  = templatefile("${path.module}/../../gold/sql/statement_periods.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })
+    })
     error_message = "Got '${google_bigquery_routine.gold_build["statement_periods"].definition_body}'."
   }
 }

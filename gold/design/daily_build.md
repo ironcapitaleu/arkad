@@ -318,6 +318,9 @@ The SQL lives in `gold/sql/`, one file per table. OpenTofu (STA-708) creates one
   datasets, such as `arkad-dev-516509.gold`.
 - Each file but `refresh_mirror.sql` holds one `SELECT` that yields all rows of its table. The
   columns follow the order of the schema.
+- Each file but `refresh_mirror.sql` ends with its `SELECT`, with or without a final `;`. A
+  comment after the `SELECT` uses `--`, because the template removes the final `;` only before
+  such comments.
 - The body of each procedure wraps that `SELECT` in two statements, with no transaction:
 
   ```sql
@@ -588,8 +591,5 @@ STA-708 creates the service accounts and their roles.
   110 GB. STA-721 measures the table sizes and the bytes of each step after the first run.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-721 checks whether BigQuery
   applies it to the whole script or to each statement.
-- **Account of `gold-daily`.** Until STA-708 gives the workflow `gold-daily` the account
-  `gold-build`, it runs as the account `workflow-runtime`, as the other workflows do. The stub runs
-  no step, so it needs no role.
 - **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
   hook.
