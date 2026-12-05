@@ -16,7 +16,7 @@ use std::process::ExitCode;
 
 use jiff::Timestamp;
 use sec::datasets::{
-    TaskAttempt, TaskLocation, TaxonomyElementsWrite, release_unit_key, write_taxonomy_elements,
+    ReleaseUnitWrite, TaskAttempt, TaskLocation, release_unit_key, write_release_units,
 };
 use storage::implementations::repository::filesystem::IngestionMode;
 use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
@@ -55,8 +55,8 @@ impl Display for ReleaseEvent {
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// Writes the `taxonomy_elements` unit of the vendored US GAAP release under the root that
-/// `ARKAD_DATASET_ROOT` names, and logs the result.
+/// Writes the `taxonomy_elements` unit and the `segment_axes` unit of the vendored US GAAP release
+/// under the root that `ARKAD_DATASET_ROOT` names, and logs the result of each unit.
 ///
 /// Each run is one task with a new execution ID, so a run never writes into the folder of an
 /// earlier run. A run with the same inputs and `transform_version` as the current unit skips it.
@@ -92,7 +92,7 @@ async fn main() -> ExitCode {
         "root": root_text,
     });
     // The vendored release is a full load of reference data, as a backfill is.
-    let result = write_taxonomy_elements(
+    let result = write_release_units(
         &store,
         &taxonomy,
         &task,
@@ -101,25 +101,9 @@ async fn main() -> ExitCode {
     )
     .await;
     match result {
-        Ok(TaxonomyElementsWrite::Written { row_count }) => {
-            tracing::info!(
-                event = %ReleaseEvent::Written,
-                message = %format!("Wrote {row_count} rows of the release"),
-                context = %context,
-            );
-            ExitCode::SUCCESS
-        }
-        Ok(TaxonomyElementsWrite::Skipped {
-            current_execution_id,
-        }) => {
-            tracing::info!(
-                event = %ReleaseEvent::Skipped,
-                message = "The current unit has the same inputs and transform version",
-                context = %serde_json::json!({
-                    "run": context,
-                    "current_execution_id": current_execution_id.to_string(),
-                }),
-            );
+        Ok(write) => {
+            log_unit("taxonomy_elements", &write.taxonomy_elements, &context);
+            log_unit("segment_axes", &write.segment_axes, &context);
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -129,6 +113,34 @@ async fn main() -> ExitCode {
                 context = %context,
             );
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// Logs the result `write` of the unit of `dataset`, with the context of the run.
+fn log_unit(dataset: &str, write: &ReleaseUnitWrite, context: &serde_json::Value) {
+    match write {
+        ReleaseUnitWrite::Written { row_count } => {
+            tracing::info!(
+                event = %ReleaseEvent::Written,
+                message = %format!("Wrote {row_count} rows of `{dataset}`"),
+                context = %serde_json::json!({ "run": context, "dataset": dataset }),
+            );
+        }
+        ReleaseUnitWrite::Skipped {
+            current_execution_id,
+        } => {
+            tracing::info!(
+                event = %ReleaseEvent::Skipped,
+                message = %format!(
+                    "The current unit of `{dataset}` has the same inputs and transform version"
+                ),
+                context = %serde_json::json!({
+                    "run": context,
+                    "dataset": dataset,
+                    "current_execution_id": current_execution_id.to_string(),
+                }),
+            );
         }
     }
 }

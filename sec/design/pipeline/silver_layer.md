@@ -127,6 +127,7 @@ store holds today.
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
+| `segment_axes` | Segment axis of one taxonomy release, or member of that axis with a role | `SegmentAxes::segment_axes()` and `SegmentAxes::member_roles()` | The binary `taxonomy_elements`, once per release |
 | `unit_manifests` | Unit: its files, inputs, and run | Every write | Every writer, last |
 
 No separate dataset holds companies, tickers, or names over time. These are columns of `filings`,
@@ -408,7 +409,7 @@ The manifest of each unit: its files, inputs, digests, and run. Readers find the
 | ------ | ---------- | ------- |
 | `dataset` | `utf8` | For example `as_is_facts` |
 | `schema_version` | `uint16` | Version of the dataset schema |
-| `source` | `utf8`, nullable | `notes` or `instance`. Null for the series datasets and `taxonomy_elements` |
+| `source` | `utf8`, nullable | `notes` or `instance`. Null for the series datasets, `taxonomy_elements`, and `segment_axes` |
 | `unit_kind`, `unit_key` | `utf8`, `utf8` | See [Units, Paths, and Replays](#units-paths-and-replays) |
 | `input_digest` | `utf8` | SHA-256 over the sorted list of input keys and digests |
 | `inputs` | `list<struct<key: utf8, sha256: utf8, requested_url: utf8 nullable, produced_at: timestamp[ms, +00:00] nullable>>` | Each raw document or dataset file read. `requested_url` and `produced_at` come from the raw metadata, so they are null for a dataset file and the vendored release |

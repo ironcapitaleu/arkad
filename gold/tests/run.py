@@ -41,6 +41,7 @@ SILVER_PATH_COLUMNS = {
     "findings": ["source", "unit_key"],
     "standardized_facts": ["unit_key"],
     "taxonomy_elements": ["unit_key"],
+    "segment_axes": ["unit_key"],
     "unit_manifests_all_units": ["execution"],
 }
 
