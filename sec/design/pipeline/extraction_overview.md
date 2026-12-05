@@ -116,7 +116,7 @@ facade writes the ingestion mode, `backfill` or `incremental`, into the metadata
 | Binary | Facade calls | Started by | Stores |
 | ------ | ------------ | ---------- | ------ |
 | `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores |
-| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO` | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files |
+| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO` | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, and the copy of `company_tickers.json` |
 | `stream_etl` | `backfill().company_facts()` per CIK, for a fixed list of 469 CIKs | An operator, for tests | Company Facts |
 | `extraction` | None. It runs the Company Facts states one by one for CIK 1067983 | An operator, as a demo | Company Facts |
 
@@ -285,6 +285,7 @@ endpoint. Sizes are bodies without gzip, measured on 2026-11-02 unless the table
 | Label file | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_lab.xml` | Accession number and file name | The labels the company gave to its concepts | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 0.88 MB for the same 10-Q |
 | `submissions` | `data.sec.gov/submissions/CIK##########.json` | CIK | Name, SIC and its description, tickers, exchanges, former names, EIN, fiscal year end, addresses. It has an `lei` field, but the field was `null` for all 5 companies checked on 2026-11-02, among them JPMorgan Chase and Goldman Sachs. The last 1,000 filings with form, dates, and XBRL flags | `Submissions` | The facade with `SubmissionsMode::Fetch`, and `backfill().submissions()`. The binaries fetch none | Yes | 164 KB for CIK 320193 |
 | Company Facts | `data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | CIK | All values of all filings of one company, without dimensions. The entity name | `CompanyFacts` | Only `stream_etl` and the `extraction` demo | Yes, when called | 3.8 MB for CIK 320193 |
+| Company tickers | `www.sec.gov/files/company_tickers.json` | None | One entry per ticker: CIK, ticker, and company title. A company with two share classes has two entries | `CompanyTickers` | `daily_filings`, once per run | Yes, at `sec/company_tickers/latest.json` and `sec/company_tickers/<YYYY-MM-DD>.json` | 791 KB, 10,341 entries of 7,952 CIKs on 2026-12-05 |
 | Full index | `www.sec.gov/Archives/edgar/full-index/YYYY/QTRn/form.idx` and `xbrl.idx` | Quarter | One row per filing of the quarter: form, company name, CIK, date filed, path. `xbrl.idx` lists only filings with XBRL. [ADR 0003](../../../docs/adr/0003-full-index-source.md) picks `form.idx` | `FullIndex`, for `form.idx` | `backfill`, catch-up | Yes, `form.idx` | `form.idx` for 2026 Q3: 47.2 MB, or 4.8 MB as `form.gz`. `xbrl.idx`: 5.1 MB |
 
 `FilingDocument` fetches one file of a folder. The filing machine uses `FilingDocumentSet`, which

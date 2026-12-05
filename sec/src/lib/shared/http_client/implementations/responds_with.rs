@@ -5,14 +5,18 @@
 
 use crate::shared::http_client::RespondsWith;
 use crate::shared::request::implementations::sec_request::{
-    CompanyFacts, DailyIndex, DailyIndexListing, FilingDocument, FilingIndex, FullIndex, NotesFile,
-    NotesFileProbe, Submissions,
+    CompanyFacts, CompanyTickers, DailyIndex, DailyIndexListing, FilingDocument, FilingIndex,
+    FullIndex, NotesFile, NotesFileProbe, Submissions,
 };
 use crate::shared::response::implementations::sec_response::{
     JsonBody, XmlBody, ZipBody, ZipHeadBody,
 };
 
 impl RespondsWith for CompanyFacts {
+    type Body = JsonBody;
+}
+
+impl RespondsWith for CompanyTickers {
     type Body = JsonBody;
 }
 

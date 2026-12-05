@@ -10,6 +10,7 @@
 use std::fmt::{Debug, Display};
 use std::hash::Hash;
 
+use jiff::civil::Date;
 use reqwest::Method;
 use serde::Serialize;
 
@@ -163,6 +164,23 @@ impl RequestKind for Submissions {
     }
 }
 
+/// The kind of a request that fetches the SEC file `company_tickers.json`.
+///
+/// The input is the date of the copy. The URL does not depend on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CompanyTickers;
+
+impl RequestKind for CompanyTickers {
+    type Input = Date;
+
+    const INPUT_NAME: &'static str = "copy_date";
+    const INPUT_LABEL: &'static str = "date";
+
+    fn request_type(date: Date) -> SecRequestType {
+        SecRequestType::FetchCompanyTickers { date }
+    }
+}
+
 /// The kind of a request that fetches the folder index of one filing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FilingIndex;
@@ -255,9 +273,9 @@ mod tests {
     use crate::shared::quarter::Quarter;
 
     use super::{
-        CompanyFacts, DailyIndex, DailyIndexListing, FilingDocument, FilingDocumentSet,
-        FilingIndex, FullIndex, NotesFile, NotesFileProbe, RequestKind, SecRequestType,
-        Submissions,
+        CompanyFacts, CompanyTickers, DailyIndex, DailyIndexListing, FilingDocument,
+        FilingDocumentSet, FilingIndex, FullIndex, NotesFile, NotesFileProbe, RequestKind,
+        SecRequestType, Submissions,
     };
 
     fn filing_ref() -> FilingRef {
@@ -315,6 +333,19 @@ mod tests {
         let expected_result = SecRequestType::FetchFullIndex { quarter };
 
         let result = FullIndex::request_type(quarter);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_fetch_company_tickers_for_company_tickers_kind() {
+        let copy_date = date(2026, 12, 4);
+
+        let expected_result = SecRequestType::FetchCompanyTickers {
+            date: date(2026, 12, 4),
+        };
+
+        let result = CompanyTickers::request_type(copy_date);
 
         assert_eq!(result, expected_result);
     }
@@ -418,6 +449,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_notes_file_probe() {
         implements_auto_traits::<NotesFileProbe>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_company_tickers() {
+        implements_auto_traits::<CompanyTickers>();
     }
 
     #[test]

@@ -11,10 +11,12 @@
 //! - [`constants`]: The endpoint URL fragments.
 //! - [`kind`]: The [`RequestKind`] trait and the [`CompanyFacts`], [`NotesFile`],
 //!   [`NotesFileProbe`], [`DailyIndex`], [`DailyIndexListing`], [`FullIndex`], [`Submissions`],
+//!   [`CompanyTickers`],
 //!   [`FilingIndex`], [`FilingDocument`], and [`FilingDocumentSet`] kinds.
 
 use std::marker::PhantomData;
 
+use jiff::civil::Date;
 use reqwest::{Request, Url};
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
@@ -31,15 +33,15 @@ pub mod kind;
 
 pub use builder::SecRequestBuilder;
 pub use kind::{
-    CompanyFacts, DailyIndex, DailyIndexListing, FilingDocument, FilingDocumentSet, FilingIndex,
-    FullIndex, NotesFile, NotesFileProbe, RequestKind, StoredAs, Submissions,
+    CompanyFacts, CompanyTickers, DailyIndex, DailyIndexListing, FilingDocument, FilingDocumentSet,
+    FilingIndex, FullIndex, NotesFile, NotesFileProbe, RequestKind, StoredAs, Submissions,
 };
 
 use constants::{
-    SEC_COMPANY_FACTS_URL_PREFIX, SEC_COMPANY_FACTS_URL_SUFFIX, SEC_DAILY_INDEX_LISTING_FILE_NAME,
-    SEC_DAILY_INDEX_URL_PREFIX, SEC_FILING_FOLDER_URL_PREFIX, SEC_FILING_INDEX_FILE_NAME,
-    SEC_FULL_INDEX_FILE_NAME, SEC_FULL_INDEX_URL_PREFIX, SEC_NOTES_URL_PREFIX,
-    SEC_SUBMISSIONS_URL_PREFIX, SEC_SUBMISSIONS_URL_SUFFIX,
+    SEC_COMPANY_FACTS_URL_PREFIX, SEC_COMPANY_FACTS_URL_SUFFIX, SEC_COMPANY_TICKERS_URL,
+    SEC_DAILY_INDEX_LISTING_FILE_NAME, SEC_DAILY_INDEX_URL_PREFIX, SEC_FILING_FOLDER_URL_PREFIX,
+    SEC_FILING_INDEX_FILE_NAME, SEC_FULL_INDEX_FILE_NAME, SEC_FULL_INDEX_URL_PREFIX,
+    SEC_NOTES_URL_PREFIX, SEC_SUBMISSIONS_URL_PREFIX, SEC_SUBMISSIONS_URL_SUFFIX,
 };
 
 /// A ready-to-send SEC API request of kind `K`.
@@ -55,6 +57,7 @@ use constants::{
 /// - [`DailyIndex`] and [`DailyIndexListing`]: built from an [`IndexDate`].
 /// - [`FullIndex`]: built from a [`Quarter`].
 /// - [`Submissions`]: built from a [`Cik`].
+/// - [`CompanyTickers`]: built from the date of the copy. The URL does not depend on it.
 /// - [`FilingIndex`]: built from a [`FilingRef`].
 /// - [`FilingDocument`]: built from a [`FilingDocumentRef`].
 /// - [`FilingDocumentSet`]: built from a [`FilingDocumentSetRef`].
@@ -170,6 +173,7 @@ impl<K: RequestKind> SecRequestTrait for SecRequest<K> {
             SecRequestType::FetchSubmissions { cik } => {
                 format!("{SEC_SUBMISSIONS_URL_PREFIX}{cik}{SEC_SUBMISSIONS_URL_SUFFIX}")
             }
+            SecRequestType::FetchCompanyTickers { .. } => SEC_COMPANY_TICKERS_URL.to_owned(),
             SecRequestType::FetchFilingIndex { filing } => {
                 format!("{}{SEC_FILING_INDEX_FILE_NAME}", filing_folder_url(&filing))
             }
@@ -303,6 +307,12 @@ pub enum SecRequestType {
     FetchSubmissions {
         /// The CIK of the company to fetch.
         cik: Cik,
+    },
+    /// Fetch the SEC file `company_tickers.json`, the CIK, ticker, and title of each company with
+    /// a ticker.
+    FetchCompanyTickers {
+        /// The date of the copy.
+        date: Date,
     },
     /// Fetch the folder index of one filing. The URL holds the CIK without its leading zeros, as
     /// the archive serves the padded form only through a redirect.
