@@ -1,5 +1,5 @@
 {
-  "description": "A filed fiscal period that the contract does not allow, such as CY, gives null. FY passes unchanged.",
+  "description": "A filed fiscal period that the contract does not allow, such as CY, gives null. FY, Q1 to Q4, and null pass unchanged.",
   "sql": "filings.sql",
   "mode": "select",
   "args": {}
