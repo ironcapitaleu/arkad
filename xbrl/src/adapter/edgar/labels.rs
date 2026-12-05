@@ -56,9 +56,9 @@ const ID_SEPARATOR: char = '_';
 /// member, then by role.
 ///
 /// The parser keeps a label if its arc starts at a locator of a member, its role is one of
-/// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`]. A member is an element whose local
-/// name ends in `Member`. If two labels share a member and a role, the first in document order
-/// counts.
+/// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`]. A member is an element that
+/// [`member_name`](crate::core::member_label::member_name) gives a name. If two labels share a
+/// member and a role, the first in document order counts.
 ///
 /// # Errors
 ///
