@@ -14,8 +14,8 @@
 #      nothing.
 #   1. Load `gs://<project>-raw/sec/company_tickers/latest.json` into `gold.mirror_company_tickers`
 #      with a load job (WRITE_TRUNCATE).
-#   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`, and
-#      `gold.refresh_mirror(mode, build_id)`.
+#   2. CALL `gold.build_mirror_standardized_facts()`, `gold.build_mirror_filings()`,
+#      `gold.refresh_mirror(mode, build_id)`, and `gold.build_mirror_member_labels()`.
 #   3. CALL `gold.build_<table>()` for each table of `output_tables`, in the order of the list.
 #
 # Each CALL is one BigQuery job with `maximumBytesBilled`: 20 GB for each staging step, 120 GB for
@@ -173,6 +173,19 @@ main:
           max_bytes_billed: ${refresh_max_bytes_billed}
         result: step_result
     - keep_refresh_mirror:
+        assign:
+          - results: ${list.concat(results, [step_result])}
+    - build_mirror_member_labels:
+        call: call_procedure
+        args:
+          project: ${project}
+          location: ${location}
+          build_id: ${build_id}
+          step: build_mirror_member_labels
+          statement: ${"CALL `" + gold + ".build_mirror_member_labels`()"}
+          max_bytes_billed: ${staging_max_bytes_billed}
+        result: step_result
+    - keep_mirror_member_labels:
         assign:
           - results: ${list.concat(results, [step_result])}
     - build_output_tables:

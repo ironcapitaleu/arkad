@@ -1,0 +1,6 @@
+{
+  "description": "Checks the filed labels, with `name_source` `filed`. A member takes the label of the latest filing that reports the member and gives it a label, in all its fiscal years. A final ` [Member]`, ` [Domain]`, or ` [Axis]` is dropped. A label of 30 characters is cut to the whole words that fit in 23 characters. A label that is empty without its suffix gives the name of the rule. A label of a filing that reports no segment fact of the member does not count.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,5 +1,5 @@
-# The resources of the gold build: the dataset `gold` with its tables, procedures, and view, the
-# bucket of the gold files, and the secret of the Pages deploy hook. `gold/design/daily_build.md`
+# The resources of the gold build: the dataset `gold` with its tables and procedures, the bucket
+# of the gold files, and the secret of the Pages deploy hook. `gold/design/daily_build.md`
 # describes them. The tables come from `bigquery/gold/` and the procedures from `gold/sql/`, so a
 # new file there adds a resource without an edit of this file.
 
@@ -72,20 +72,6 @@ resource "google_bigquery_routine" "gold_refresh_mirror" {
   }
 
   depends_on = [google_bigquery_table.gold]
-}
-
-resource "google_bigquery_table" "gold_segment_labels" {
-  dataset_id  = google_bigquery_dataset.gold.dataset_id
-  table_id    = "segment_labels"
-  description = "One row per row of `gold/segment_labels.csv`: the label of a segment member. A null `cik` matches every company"
-
-  # A view holds no data, so a rename or a delete loses nothing.
-  deletion_protection = false
-
-  view {
-    query          = local.gold_segment_labels_query
-    use_legacy_sql = false
-  }
 }
 
 resource "google_bigquery_dataset_iam_member" "gold_build_gold_editor" {

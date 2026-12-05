@@ -1,0 +1,16 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "Cloud",
+    "role": "label",
+    "label": "Cloud from the Instance"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "member": "Ads",
+    "role": "terseLabel",
+    "label": "Ads of the Quarterly File"
+  }
+]

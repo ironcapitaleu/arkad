@@ -26,13 +26,13 @@
       "name": "name",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The display name of the segment, at most 24 characters"
+      "description": "The display name of the segment, at most 24 characters: the label that the company filed for the member, else the name of the rule"
     },
     {
       "name": "name_source",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The source of the name: `mapping` for an entry of `segment_labels`, `rule` for the fallback rule"
+      "description": "The source of the name: `filed` for a label of `mirror_member_labels`, `rule` for the rule over the member name"
     },
     {
       "name": "fiscal_year_end",

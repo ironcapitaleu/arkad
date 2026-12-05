@@ -1,0 +1,6 @@
+{
+  "description": "Checks that the `terseLabel` of a filing wins over its `label`. A `label` of the latest filing wins over a `terseLabel` of an older filing.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

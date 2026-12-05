@@ -1,4 +1,4 @@
-# Checks the resources of the gold build: the dataset `gold`, its tables, procedures, and view, the
+# Checks the resources of the gold build: the dataset `gold`, its tables and procedures, the
 # bucket of the gold files, the secret of the deploy hook, and the accounts `gold-build` and
 # `gold-export`. The mock provider needs no credentials: run `tofu init -backend=false` and
 # `tofu test` in `deploy/tofu/`.
@@ -107,7 +107,7 @@ run "should_create_one_table_for_every_schema_file_of_bigquery_gold" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "files", "filings", "metrics", "mirror_as_is_facts", "mirror_company_tickers", "mirror_filings", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
+    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "files", "filings", "metrics", "mirror_as_is_facts", "mirror_company_tickers", "mirror_filings", "mirror_member_labels", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
     error_message = "Got '${jsonencode(sort(keys(google_bigquery_table.gold)))}'."
   }
 }
@@ -125,7 +125,7 @@ run "should_cluster_by_the_columns_of_its_schema_file_for_every_table" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], files = ["cik"], filings = ["cik"], metrics = ["cik"], mirror_as_is_facts = ["cik", "concept_name"], mirror_company_tickers = [], mirror_filings = ["cik"], mirror_standardized_facts = ["cik", "concept"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
+    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], files = ["cik"], filings = ["cik"], metrics = ["cik"], mirror_as_is_facts = ["cik", "concept_name"], mirror_company_tickers = [], mirror_filings = ["cik"], mirror_member_labels = ["cik"], mirror_standardized_facts = ["cik", "concept"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
     error_message = "Got '${jsonencode({ for name, table in google_bigquery_table.gold : name => table.clustering })}'."
   }
 }
@@ -143,7 +143,7 @@ run "should_create_one_build_procedure_for_every_sql_file_but_refresh_mirror" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id])) == jsonencode(["build_companies", "build_files", "build_filings", "build_metrics", "build_mirror_filings", "build_mirror_standardized_facts", "build_per_share_lines", "build_screener", "build_segments", "build_shares", "build_split_events", "build_statement_lines", "build_statement_periods", "build_tickers"])
+    condition     = jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id])) == jsonencode(["build_companies", "build_files", "build_filings", "build_metrics", "build_mirror_filings", "build_mirror_member_labels", "build_mirror_standardized_facts", "build_per_share_lines", "build_screener", "build_segments", "build_shares", "build_split_events", "build_statement_lines", "build_statement_periods", "build_tickers"])
     error_message = "Got '${jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id]))}'."
   }
 }
@@ -252,40 +252,6 @@ run "should_take_the_body_from_the_script_refresh_mirror_sql_for_refresh_mirror"
   assert {
     condition     = "${google_bigquery_routine.gold_refresh_mirror.dataset_id}.${google_bigquery_routine.gold_refresh_mirror.routine_id} ${google_bigquery_routine.gold_refresh_mirror.routine_type}\n${google_bigquery_routine.gold_refresh_mirror.definition_body}" == "gold.refresh_mirror PROCEDURE\n${templatefile("${path.module}/../../gold/sql/refresh_mirror.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })}"
     error_message = "Got '${google_bigquery_routine.gold_refresh_mirror.definition_body}'."
-  }
-}
-
-run "should_build_the_query_from_the_rows_of_segment_labels_csv_for_the_view_segment_labels" {
-  command = apply
-
-  assert {
-    condition     = "${google_bigquery_table.gold_segment_labels.dataset_id}.${google_bigquery_table.gold_segment_labels.table_id} ${google_bigquery_table.gold_segment_labels.view[0].use_legacy_sql}\n${google_bigquery_table.gold_segment_labels.view[0].query}" == "gold.segment_labels false\n${templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", { rows = csvdecode(file("${path.module}/../../gold/segment_labels.csv")) })}"
-    error_message = "Got '${google_bigquery_table.gold_segment_labels.view[0].query}'."
-  }
-}
-
-run "should_hold_one_struct_per_row_of_segment_labels_csv_for_the_view_segment_labels" {
-  command = apply
-
-  assert {
-    condition     = length(regexall("\n  STRUCT\\(", google_bigquery_table.gold_segment_labels.view[0].query)) == length(csvdecode(file("${path.module}/../../gold/segment_labels.csv")))
-    error_message = "Got '${google_bigquery_table.gold_segment_labels.view[0].query}'."
-  }
-}
-
-run "should_write_null_for_an_empty_cik_and_escape_quotes_and_backslashes_for_the_query_of_segment_labels" {
-  command = plan
-
-  variables {
-    segment_label_rows = [
-      { cik = "", member = "O'Brien\\Segment", label = "O'Brien" },
-      { cik = "0000320193", member = "CN", label = "China" },
-    ]
-  }
-
-  assert {
-    condition     = templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", { rows = var.segment_label_rows }) == "-- The rows of `gold/segment_labels.csv`. A null `cik` stands for an empty `cik`, which matches\n-- every company. Each value is a string literal, with each backslash and quote escaped.\nSELECT cik, member, label\nFROM UNNEST(ARRAY<STRUCT<cik STRING, member STRING, label STRING>>[\n  STRUCT(NULL, 'O\\'Brien\\\\Segment', 'O\\'Brien'),\n  STRUCT('0000320193', 'CN', 'China')\n])\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_segment_labels.sql.tftpl", { rows = var.segment_label_rows })}'."
   }
 }
 

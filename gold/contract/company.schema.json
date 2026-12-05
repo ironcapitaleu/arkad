@@ -55,7 +55,7 @@
             "properties": {
               "axis": { "enum": ["business", "geographic"] },
               "member": { "type": "string", "minLength": 1 },
-              "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+              "name": { "description": "The label that the company filed for the member, else a name built from the member. gold/DESIGN.md, Segment Labels, gives both rules.", "type": "string", "minLength": 1, "maxLength": 24 },
               "revenue": { "$ref": "#/$defs/values" },
               "operating_income": { "$ref": "#/$defs/values" }
             }

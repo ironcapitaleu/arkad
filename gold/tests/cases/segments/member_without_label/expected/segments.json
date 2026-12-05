@@ -52,9 +52,9 @@
   {
     "cik": "0000000003",
     "axis": "business",
-    "member": "Europe",
-    "name": "EMEA",
-    "name_source": "mapping",
+    "member": "AmazonWebServicesSegment",
+    "name": "Amazon Web Services",
+    "name_source": "rule",
     "fiscal_year_end": "2025-06-30",
     "revenue": 15,
     "operating_income": null
@@ -62,11 +62,41 @@
   {
     "cik": "0000000003",
     "axis": "business",
-    "member": "Asia",
-    "name": "Asia",
-    "name_source": "mapping",
+    "member": "USAndCanadaMember",
+    "name": "US and Canada",
+    "name_source": "rule",
     "fiscal_year_end": "2025-06-30",
     "revenue": 16,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "USCanada",
+    "name": "US Canada",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 17,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "EMEASegment",
+    "name": "EMEA",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 18,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "member": "IPhoneMember",
+    "name": "IPhone",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 19,
     "operating_income": null
   }
 ]

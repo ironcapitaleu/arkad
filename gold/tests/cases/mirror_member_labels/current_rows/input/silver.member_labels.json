@@ -1,0 +1,68 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Cloud",
+    "role": "label",
+    "label": "Cloud from Notes",
+    "source": "notes",
+    "unit_key": "2026_02",
+    "loaded_at": "2026-03-01T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Cloud",
+    "role": "label",
+    "label": "Cloud from the Instance",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "loaded_at": "2026-02-11T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Ads",
+    "role": "terseLabel",
+    "label": "Ads of the Monthly File",
+    "source": "notes",
+    "unit_key": "2026_02",
+    "loaded_at": "2026-03-01T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Ads",
+    "role": "terseLabel",
+    "label": "Ads of the Quarterly File",
+    "source": "notes",
+    "unit_key": "2026q1",
+    "loaded_at": "2026-04-20T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Ads",
+    "role": "verboseLabel",
+    "label": "Advertising Revenue",
+    "source": "notes",
+    "unit_key": "2026q1",
+    "loaded_at": "2026-04-20T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "member": "Retail",
+    "role": "label",
+    "label": "Retail",
+    "source": "notes",
+    "unit_key": "2026q1",
+    "loaded_at": "2026-04-20T07:00:00Z"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "filed",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 100,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Ads",
+    "name": "Advertising",
+    "name_source": "filed",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 101,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 200,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "member": "Ads",
+    "name": "Advertising",
+    "name_source": "filed",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 201,
+    "operating_income": null
+  }
+]

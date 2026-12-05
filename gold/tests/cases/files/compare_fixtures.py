@@ -195,7 +195,7 @@ def segment_rows(cik, segments):
             if revenue is None and operating_income is None:
                 continue
             row = {"cik": cik, "axis": entry["axis"], "member": entry["member"], "name": entry["name"]}
-            row.update(name_source="mapping", fiscal_year_end=end, revenue=revenue, operating_income=operating_income)
+            row.update(name_source="filed", fiscal_year_end=end, revenue=revenue, operating_income=operating_income)
             rows.append({key: value for key, value in row.items() if value is not None})
     return rows
 

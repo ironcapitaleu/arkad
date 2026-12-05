@@ -59,11 +59,10 @@ for a case that tests the runner itself:
 | `input/<dataset>.<table>.json` | A JSON array of row objects, such as `input/gold.mirror_filings.json` or `input/silver.filings.json`. |
 | `expected/<table>.json` | A JSON array of the expected rows. In mode `select`, `<table>` is the name of the SQL file. In mode `script`, it is a gold table that the script writes. |
 
-The schema of a gold table comes from `deploy/tofu/bigquery/gold/<table>.json`. The view
-`gold.segment_labels` has the columns `cik`, `member`, and `label`. The schema of a silver table
-comes from `deploy/tofu/bigquery/<dataset>.json`, plus the columns that the table takes from its
-GCS path, such as `source` and `unit_key`. A silver external table also has the column
-`file_name`. A silver input table holds only the columns that its rows name.
+The schema of a gold table comes from `deploy/tofu/bigquery/gold/<table>.json`. The schema of a
+silver table comes from `deploy/tofu/bigquery/<dataset>.json`, plus the columns that the table
+takes from its GCS path, such as `source` and `unit_key`. A silver external table also has the
+column `file_name`. A silver input table holds only the columns that its rows name.
 
 Rules of the comparison:
 

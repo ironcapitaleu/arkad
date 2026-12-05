@@ -1,0 +1,86 @@
+[
+  {
+    "filing_id": "sec:0000000005-25-000010",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 100,
+    "copy_rank": 0,
+    "filed": "2025-02-10",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-25-000010",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 101,
+    "copy_rank": 0,
+    "filed": "2025-02-10",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-26-000010",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value_numeric": 200,
+    "copy_rank": 0,
+    "filed": "2026-02-10",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000005-26-000010",
+    "cik": "0000000005",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value_numeric": 201,
+    "copy_rank": 0,
+    "filed": "2026-02-10",
+    "source": "notes"
+  }
+]

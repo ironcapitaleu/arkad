@@ -116,7 +116,7 @@
       {
         "item": {
           "axis": "BusinessSegments",
-          "member": "Europe"
+          "member": "AmazonWebServicesSegment"
         }
       }
     ],
@@ -137,11 +137,74 @@
       {
         "item": {
           "axis": "BusinessSegments",
-          "member": "Asia"
+          "member": "USAndCanadaMember"
         }
       }
     ],
     "value_numeric": 16,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "USCanada"
+        }
+      }
+    ],
+    "value_numeric": 17,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "EMEASegment"
+        }
+      }
+    ],
+    "value_numeric": 18,
+    "copy_rank": 0,
+    "filed": "2025-07-30",
+    "source": "notes"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000100",
+    "cik": "0000000003",
+    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "period_start": "2024-06-30",
+    "period_end": "2025-06-30",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "IPhoneMember"
+        }
+      }
+    ],
+    "value_numeric": 19,
     "copy_rank": 0,
     "filed": "2025-07-30",
     "source": "notes"
