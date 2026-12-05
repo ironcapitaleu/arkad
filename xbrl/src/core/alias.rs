@@ -45,7 +45,8 @@ pub struct FilingCandidates {
 /// For each period and each alias list, the first concept of the list that the filing reports
 /// wins. The first concept gives confidence [`Confidence::Exact`], a later one
 /// [`Confidence::Synonym`]. A fact counts only if the registry routes its family to the plug-in of
-/// the list, and only if it has a unit and a numeric value.
+/// the list, and only if it has a unit and a numeric value. If the standard concept has a unit,
+/// from [`CanonicalElementKind::unit`], a fact in another unit gives no candidate of it.
 ///
 /// If no concept of the list resolves, the part rule runs on [`ConceptAliases::parts`]. Of the
 /// parts that the filing reports, the first that no other part blocks wins, with the part rule and
@@ -104,8 +105,9 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
     for plugin in plugins(copies, registry) {
         for aliases in plugin.aliases() {
             for (period, concepts) in periods.iter().filter(|(period, _)| {
-                period.dimensions.is_empty()
-                    || !matches!(aliases.element, CanonicalElementKind::Disclosure(_))
+                (period.dimensions.is_empty()
+                    || !matches!(aliases.element, CanonicalElementKind::Disclosure(_)))
+                    && has_unit_of(aliases.element, &period.unit)
             }) {
                 if taken.contains(&(aliases.element, period)) {
                     continue;
@@ -210,6 +212,11 @@ impl PeriodKey {
             dimensions: fact.context.dimensions.clone(),
         })
     }
+}
+
+/// Returns `true` if `element` has no unit of its own, or if `unit` is its unit.
+fn has_unit_of(element: CanonicalElementKind, unit: &Unit) -> bool {
+    element.unit().is_none_or(|text| unit.to_string() == text)
 }
 
 fn plugins<'a>(copies: &Copies<'_>, registry: &Registry<'a>) -> Vec<&'a dyn Taxonomy> {
@@ -580,7 +587,9 @@ mod tests {
     use super::*;
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::{more_precise, newest_filing};
-    use crate::core::elements::{BalanceSheetConcept, CashFlowConcept, IncomeStatementConcept};
+    use crate::core::elements::{
+        BalanceSheetConcept, CashFlowConcept, IncomeStatementConcept, ShareCountConcept,
+    };
     use crate::core::fact::{Decimals, FilingSource};
     use crate::core::period::{Duration, Period};
     use crate::core::release::TaxonomyReleaseId;
@@ -878,6 +887,37 @@ mod tests {
             .collect()
     }
 
+    /// Returns a plug-in whose list of the shares outstanding holds `CommonStockSharesOutstanding`.
+    fn shares_outstanding_plugin() -> FakeTaxonomy {
+        let shares_outstanding = ConceptAliases {
+            element: ShareCountConcept::SharesOutstanding.element(),
+            rule: rule_of("us-gaap/alias/shares-outstanding@1"),
+            concepts: vec![concept_of("us-gaap", "CommonStockSharesOutstanding")],
+            parts: None,
+            line_total: None,
+            scopes: Vec::new(),
+        };
+        plugin_with_aliases(
+            "us-gaap/2026",
+            vec![declaration(
+                "us-gaap",
+                "http://fasb.org/us-gaap/{release}",
+                true,
+            )],
+            vec![shares_outstanding],
+        )
+    }
+
+    /// Returns the fact `CommonStockSharesOutstanding` = 14,840,390,000 of `filing` in `unit`.
+    fn shares_outstanding_fact(filing: &FilingSource, unit: &str) -> AsIsFact {
+        let mut shares = fact(filing, "CommonStockSharesOutstanding", "14840390000");
+        shares.unit = Some(
+            Unit::from_str(unit)
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+        shares
+    }
+
     /// Returns the dimensions of the segment member `member` on the business segments axis.
     fn segment(member: &str) -> Dimensions {
         Dimensions::new([("BusinessSegments", member)])
@@ -1158,6 +1198,44 @@ mod tests {
             .into_iter()
             .map(|candidate| candidate.release.id)
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_candidate_when_a_concept_in_shares_has_a_fact_in_shares() {
+        let plugin = shares_outstanding_plugin();
+        let registry = Registry::new(vec![&plugin]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![shares_outstanding_fact(&filing, "shares")];
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![CandidateValue::Reported {
+            value: BigDecimal::from(14_840_390_000_i64),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Exact,
+        }];
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_a_concept_in_shares_has_a_fact_in_another_unit() {
+        let plugin = shares_outstanding_plugin();
+        let registry = Registry::new(vec![&plugin]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![shares_outstanding_fact(&filing, "USD")];
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<CandidateValue> = Vec::new();
+
+        let result = values(&resolve_aliases(&copies, &registry));
 
         assert_eq!(result, expected_result);
     }

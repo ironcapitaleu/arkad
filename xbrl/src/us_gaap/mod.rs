@@ -574,13 +574,14 @@ mod tests {
     use crate::core::dedup::more_precise;
     use crate::core::elements::{
         BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
-        IncomeStatementConcept, PerShareConcept,
+        IncomeStatementConcept, PerShareConcept, ShareCountConcept,
     };
     use crate::core::fact::{AsIsFact, Decimals, TaxonomyVersion};
     use crate::core::finding::Finding;
     use crate::core::scope::Scope;
     use crate::core::taxonomy::reference::{Balance, PeriodType};
     use crate::core::taxonomy::registry::{Plugin, Registry};
+    use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{apple, date, fact, source};
     use crate::tests::fixtures::sample_taxonomy::{declaration, plugin};
 
@@ -1047,6 +1048,10 @@ mod tests {
             (
                 PerShareConcept::EarningsPerShareDiluted.element(),
                 "us-gaap/alias/earnings-per-share-diluted@1",
+            ),
+            (
+                ShareCountConcept::SharesOutstanding.element(),
+                "us-gaap/alias/shares-outstanding@1",
             ),
             (
                 DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
@@ -5298,6 +5303,52 @@ mod tests {
         }];
 
         let result = temporary_equity_values(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_an_exact_shares_outstanding_when_the_filing_reports_common_stock_shares_outstanding()
+     {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let mut shares = fact(&filing, "CommonStockSharesOutstanding", "14840390000");
+        shares.unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+        let facts = vec![shares];
+
+        let expected_result = vec![(
+            ShareCountConcept::SharesOutstanding.element(),
+            rule("us-gaap/alias/shares-outstanding@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_shares_outstanding_when_the_filing_reports_no_share_count() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(&filing, "Revenues", "391035000000")];
+
+        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+
+        let result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> =
+            resolve(&facts, &registry)
+                .into_iter()
+                .filter(|(element, _, _)| {
+                    *element == ShareCountConcept::SharesOutstanding.element()
+                })
+                .collect();
 
         assert_eq!(result, expected_result);
     }

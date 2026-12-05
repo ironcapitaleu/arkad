@@ -457,6 +457,8 @@ sum implements the trait `Summed` (see "Extension Model").
 - `PerShare`: `EarningsPerShareBasic` and `EarningsPerShareDiluted`. A per-share value does not add
   with other lines, and it does not add over periods. `core/period/q4-from-fy@1` already skips it.
 - `DebtMaturities`: the maturity ladder and its total (see "Debt Maturities").
+- `ShareCount`: `SharesOutstanding`, the common shares outstanding at an instant (see "Shares
+  Outstanding").
 - Segments are not a disclosure. A segment value is a standard concept with a member of a segment
   axis, and "Segment Values" says how the tree applies to it.
 
@@ -482,7 +484,7 @@ module and one variant, and its siblings do not change.
 | ------------ | ----------------- |
 | `ErrorKind` | `CanonicalElementKind` |
 | `StateMachine` | `StatementConcept`, `DisclosureConcept` |
-| `State`, `Transition` | `BalanceSheetConcept`, `IncomeStatementConcept`, `CashFlowConcept`, `PerShareConcept`, `DebtMaturityConcept` |
+| `State`, `Transition` | `BalanceSheetConcept`, `IncomeStatementConcept`, `CashFlowConcept`, `PerShareConcept`, `DebtMaturityConcept`, `ShareCountConcept` |
 | a leaf error | a concept, such as `Assets` |
 
 `CanonicalElementKind` is the top of the hierarchy. [ADR 0011](../docs/adr/0011-concept-hierarchy.md)
@@ -506,6 +508,7 @@ pub enum StatementConcept {
 pub enum DisclosureConcept {
     PerShare(PerShareConcept),
     DebtMaturities(DebtMaturityConcept),
+    ShareCount(ShareCountConcept),
 }
 
 #[non_exhaustive]
@@ -521,8 +524,8 @@ impl TryFrom<CanonicalElementKind> for BalanceSheetConcept {
 
 ```
 xbrl/src/core/elements/
-  mod.rs                         CanonicalElementKind, Concept, Placed, Summed, SumRole, Timed,
-                                 Cadence, and the call of the middle macro: StatementConcept,
+  mod.rs                         CanonicalElementKind, Concept, Measured, Placed, Summed,
+                                 SumRole, Timed, Cadence, and the call of the middle macro: StatementConcept,
                                  DisclosureConcept, the conversions
   macros.rs                      the innermost macro and the middle macro
   roll_up.rs                     Placement, Weight, Group, GroupKind, GroupName
@@ -535,6 +538,7 @@ xbrl/src/core/elements/
     mod.rs                       the disclosure modules
     per_share.rs                 PerShareConcept
     debt_maturities.rs           DebtMaturityConcept, its roles and cadences
+    share_count.rs               ShareCountConcept and its unit
 xbrl/src/core/statement/
   mod.rs                         FinancialStatement, StatementKind, Statement, StatementLine
   balance_sheet.rs               BalanceSheet view
@@ -609,6 +613,7 @@ A change touches these places, and no others:
 | A group | an entry in the groups of the module of its parent | nothing else |
 | A start of a step from another statement | an entry in `STARTS` of the view, and its accessor | nothing else |
 | A disclosure, such as `PerShare` | a module with its enum and its `impl Concept`, a variant of `DisclosureConcept`, alias lists | nothing else |
+| A disclosure in one unit, such as `ShareCount` | the same, an `impl Measured` with the unit, the trait in the macro entry of the disclosure, and the test of the unit | nothing else |
 | A disclosure with a sum, such as `DebtMaturities` | the same, an `impl Summed` with its name and tolerance, an `impl Timed` if a concept has values only at fiscal year ends, these traits in the macro entry of the disclosure, and the test of each trait | nothing else |
 | A statement, such as changes in equity | a module in `elements/statement` with its enum, its `impl Concept` and `impl Placed`, and its groups, a variant of `StatementConcept`, `StatementKind`, and `FinancialStatement`, a view with `From` and `TryFrom` | nothing else |
 
@@ -776,6 +781,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `CashAndRestrictedCash` | top of the cash flow statement |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
+| `SharesOutstanding` | disclosure `ShareCount` |
 
 No standard concept holds expenses, gains, or losses. No US GAAP concept holds their totals, no
 rule fills them, and no filer presents them. The cascade holds them in `OperatingExpenses`,
@@ -1300,6 +1306,38 @@ The as-is layer keeps every value of the table. A view can show the as-is values
   due in that span. Otherwise the concept stays an as-is fact (see "Standard Concept Set").
 - The 5% tolerance rests on US GAAP filings only (ADR 0028). A plug-in maps no ladder alias until
   its design measures its own filings against this tolerance.
+
+### Shares Outstanding
+
+The disclosure `ShareCount` holds `SharesOutstanding`: the number of common shares outstanding at
+an instant, in the unit `shares`. Its alias list holds `CommonStockSharesOutstanding`, with the rule
+`us-gaap/alias/shares-outstanding@1`. [ADR 0115](../docs/adr/0115-shares-outstanding-as-a-disclosure-concept.md)
+records why it is a disclosure with a fixed unit.
+
+- It has no placement, so no group, no roll-up check, and no derivation of the tree reads it. It
+  implements neither `Summed` nor `Timed`.
+- `core/period/q4-from-fy@1` skips it, because each value is an instant.
+- A fact with dimensions gives it no candidate, as for every disclosure. A filing that reports the
+  count only per class of stock has no value. The total over the classes is a later rule.
+- `dei:EntityCommonStockSharesOutstanding` is not in the list. It holds the count at the date of
+  the cover page, not at the end of the period.
+
+```rust
+/// A concept whose values all have one unit, such as a count of shares.
+pub trait Measured: Concept {
+    /// Returns the unit of each value in its text form, such as `shares`.
+    fn unit(self) -> &'static str;
+}
+```
+
+- `ShareCountConcept` implements `Concept` and `Measured`, with the unit `shares`.
+- The middle macro entry `ShareCount(ShareCountConcept): Measured` generates
+  `CanonicalElementKind::unit`, which gives `None` for an enum without `Measured`. The helper
+  macro `unit_of!` reads the trait list of one entry, as `cadence_of!` does for `Timed`.
+- `resolve_aliases` gives a concept with a unit no candidate from a fact in another unit. A filing
+  that tags `CommonStockSharesOutstanding` in `USD` gives no `SharesOutstanding`.
+- `Measured` is a subtrait of `Concept`, because every such concept also has a name and a label.
+  It is a new trait next to `Summed` and `Timed`, so no existing trait changes.
 
 ### Segment Values
 

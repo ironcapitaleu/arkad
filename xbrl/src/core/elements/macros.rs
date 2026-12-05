@@ -8,6 +8,7 @@
 //!   conversions between the levels, `INNERMOST`, `CanonicalElementKind::cadence`, and
 //!   `check_all_sums`.
 //! - `cadence_of!` gives the cadence of one concept from the trait list of its entry.
+//! - `unit_of!` gives the unit of one concept from the trait list of its entry.
 //! - `sum_check_of!` runs the sum check of one enum if the trait list of its entry holds `Summed`.
 //! - `group_names!` defines the group enum of one statement, such as `BalanceSheetGroup`, from one
 //!   list of variants and their text.
@@ -99,8 +100,10 @@ macro_rules! innermost_concepts {
 /// `DebtMaturities(DebtMaturityConcept): Summed + Timed`. The macro checks at compile time that the
 /// enum implements each listed trait. From the list it writes
 /// [`CanonicalElementKind::cadence`](crate::core::elements::CanonicalElementKind::cadence), which
-/// calls [`Timed::cadence`](crate::core::elements::Timed::cadence) for an enum with `Timed`. It
-/// also writes [`check_all_sums`](crate::core::elements::check_all_sums), which calls
+/// calls [`Timed::cadence`](crate::core::elements::Timed::cadence) for an enum with `Timed`, and
+/// [`CanonicalElementKind::unit`](crate::core::elements::CanonicalElementKind::unit), which calls
+/// [`Measured::unit`](crate::core::elements::Measured::unit) for an enum with `Measured`. It also
+/// writes [`check_all_sums`](crate::core::elements::check_all_sums), which calls
 /// [`check_sums`](crate::core::sum_check::check_sums) once for each enum with `Summed`.
 macro_rules! middle_concepts {
     (
@@ -235,6 +238,19 @@ macro_rules! middle_concepts {
                     )+)+
                 }
             }
+
+            /// Returns the unit of each value of the concept in its text form, such as `shares`.
+            ///
+            /// Gives the [`Measured::unit`](crate::core::elements::Measured::unit) of the concept,
+            /// or `None` if its enum does not implement `Measured`.
+            #[must_use]
+            pub fn unit(self) -> Option<&'static str> {
+                match self {
+                    $($(
+                        Self::$top($middle::$variant(concept)) => unit_of!(concept; $($first_trait $(, $trait)*)?),
+                    )+)+
+                }
+            }
         }
 
         /// Runs the check of each sum of a disclosure on the series of one entity, and returns a
@@ -288,6 +304,23 @@ macro_rules! cadence_of {
     };
     ($concept:ident; $other:ident $(, $rest:ident)*) => {
         cadence_of!($concept; $($rest),*)
+    };
+}
+
+/// Gives the unit of a concept from the trait list of its entry in `middle_concepts!`.
+///
+/// The input is the innermost concept, a semicolon, and the traits separated by commas. If the list
+/// holds `Measured`, the macro calls `Measured::unit`. Otherwise it gives `None`.
+macro_rules! unit_of {
+    ($concept:ident;) => {{
+        let _ = $concept;
+        None
+    }};
+    ($concept:ident; Measured $(, $rest:ident)*) => {
+        Some($crate::core::elements::Measured::unit($concept))
+    };
+    ($concept:ident; $other:ident $(, $rest:ident)*) => {
+        unit_of!($concept; $($rest),*)
     };
 }
 
