@@ -243,4 +243,43 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    #[test]
+    fn should_list_every_segment_axis_kind_at_its_index_in_all() {
+        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
+        // and add it to `ALL` at that index.
+        let index_in_all = |kind: SegmentAxisKind| match kind {
+            SegmentAxisKind::BusinessSegment => 0,
+            SegmentAxisKind::Geography => 1,
+            SegmentAxisKind::Product => 2,
+            SegmentAxisKind::ConsolidationItems => 3,
+            SegmentAxisKind::Subsegment => 4,
+            SegmentAxisKind::SubsegmentConsolidationItems => 5,
+        };
+        let kinds = SegmentAxisKind::ALL;
+
+        let expected_result: Vec<usize> = vec![0, 1, 2, 3, 4, 5];
+
+        let result: Vec<usize> = kinds.into_iter().map(index_in_all).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_every_reconciliation_role_at_its_index_in_all() {
+        // The match is exhaustive, so a new variant fails to compile here. Give it the next index
+        // and add it to `ALL` at that index.
+        let index_in_all = |role: ReconciliationRole| match role {
+            ReconciliationRole::Segment => 0,
+            ReconciliationRole::Elimination => 1,
+            ReconciliationRole::Corporate => 2,
+        };
+        let roles = ReconciliationRole::ALL;
+
+        let expected_result: Vec<usize> = vec![0, 1, 2];
+
+        let result: Vec<usize> = roles.into_iter().map(index_in_all).collect();
+
+        assert_eq!(result, expected_result);
+    }
 }

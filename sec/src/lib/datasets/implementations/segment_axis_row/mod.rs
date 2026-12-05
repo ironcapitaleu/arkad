@@ -443,6 +443,37 @@ mod tests {
     }
 
     #[test]
+    fn should_write_the_axis_and_the_member_as_the_row_key_for_a_member() {
+        let row = member_row("CorporateNonSegment", ReconciliationRole::Corporate);
+
+        // axis | member
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x12ConsolidationItems\
+\x01\x00\x00\x00\x13CorporateNonSegment";
+
+        let mut byte_form = ByteForm::new();
+        row.write_row_key(&mut byte_form);
+        let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_sort_the_row_of_the_axis_before_the_rows_of_its_members() {
+        let axis = axis_row("ConsolidationItems", SegmentAxisKind::ConsolidationItems);
+        let member = member_row("CorporateNonSegment", ReconciliationRole::Corporate);
+
+        let expected_result = std::cmp::Ordering::Less;
+
+        let mut axis_key = ByteForm::new();
+        axis.write_sort_key(&mut axis_key);
+        let mut member_key = ByteForm::new();
+        member.write_sort_key(&mut member_key);
+        let result = axis_key.as_bytes().cmp(member_key.as_bytes());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_every_column_but_the_run_ids_in_schema_order_as_the_row() {
         let row = member_row("CorporateNonSegment", ReconciliationRole::Corporate);
 

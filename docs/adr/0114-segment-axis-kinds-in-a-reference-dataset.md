@@ -73,18 +73,21 @@ The 189 pairs without a role are members of one company: `CorporateAndReconcilin
 
 - The release job writes two units: `taxonomy_elements` and `segment_axes`. Each unit skips on its
   own if its inputs did not change.
-- `segment_axes` holds the names as `dimensions` holds them, without prefix and suffix. So a join
-  needs no rule for names.
+- `segment_axes` holds the names as `dimensions` holds them, without prefix. So a join needs no
+  rule for names.
 - A member of a company has no row. The join gives it no role, as the 189 pairs above show.
 - The table exists in dev only after the release job runs once after the merge. One person starts
   the job by hand.
-- The decision does not cover the share classes of gap 5 of ADR 0113. That gap needs its own axes
-  and kinds.
+- The decision does not cover the share classes of gap 5 of ADR 0113
+  ([ironcapitaleu/arkad#874](https://github.com/ironcapitaleu/arkad/pull/874), accessed
+  2026-12-05). That gap needs its own axes and kinds.
 
 ## Open Questions
 
-- Whether `segment_axes` also holds the axes of the share classes (gap 5 of ADR 0113), or a second
-  dataset does. The ticket of gap 5 decides.
+- Whether `segment_axes` also holds the axes of the share classes, or a second dataset does. The
+  share classes are gap 5 of ADR 0113
+  ([ironcapitaleu/arkad#874](https://github.com/ironcapitaleu/arkad/pull/874), accessed
+  2026-12-05). The ticket of gap 5 decides.
 
 ## Sources
 
