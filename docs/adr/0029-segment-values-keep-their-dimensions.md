@@ -162,8 +162,8 @@ the company filed ([STA-763](https://linear.app/state-machine/issue/STA-763), ac
 
 **Decision.** Silver stores the label that each filing gives each member of an axis, in a dataset
 `member_labels` with one row per filing, member, and label role. A member is an element whose name
-ends in `Member`. The row names the member as `dimensions` names it, without the suffix `Member`,
-so a reader joins a label to a fact by the member name. Both ingestion paths fill the dataset:
+ends in `Member` or `Domain`. The row names the member as `dimensions` names it, without the
+suffix, so a reader joins a label to a fact by the member name. Both ingestion paths fill the dataset:
 
 - Backfill: the column `tlabel` of `tag.tsv` in the Notes file, for each member that the filing
   names in `dim.tsv`. It gives the role `label` only. For a standard member, it gives the label of
@@ -171,8 +171,10 @@ so a reader joins a label to a fact by the member name. Both ingestion paths fil
 - New filing: `lab.xml` of the filing, stored as `raw_xbrl_labels`. It gives the roles `label` and
   `terseLabel`.
 
-If a filing has rows from both paths, a read takes the rows of the instance, by the rule that
-picks one unit per filing for `as_is_facts`.
+A read picks one row per filing, member, and role, by the rule that picks one unit per filing for
+`as_is_facts`: the instance row wins. A Notes row counts if no instance unit holds a row for that
+member and role. A read that picked one unit per filing would drop the Notes labels of each filing
+in an instance unit, for example a filing whose `lab.xml` the store does not hold.
 
 **Options.**
 
@@ -196,8 +198,8 @@ picks one unit per filing for `as_is_facts`.
 - The backfill gives the label of the taxonomy for a standard member, not the label of the
   filing. Only `lab.xml` gives the label that a filing chooses for a standard member.
 - A member that no fact of a filing names gets a row from `lab.xml`, but no row from `tag.tsv`.
-- A member whose name ends in `Domain`, or a member of another namespace without the suffix, such
-  as `US` of the `country` namespace, gets no row.
+- A member of another namespace without a suffix, such as `US` of the `country` namespace, gets no
+  row.
 - The gold `segments` table reads the dataset in a later ticket (STA-764). Until then, it keeps
   `gold/segment_labels.csv`.
 

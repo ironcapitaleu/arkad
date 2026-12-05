@@ -4,16 +4,41 @@
 //! [`LabelRole`].
 //!
 //! A member keeps the name that the dimensions of a fact hold: the local name without the suffix
-//! `Member`, as in `AmericasSegment`. So a reader joins a label to the dimensions of a fact by the
-//! name alone.
+//! `Member` or `Domain`, as in `AmericasSegment`. So a reader joins a label to the dimensions of a
+//! fact by the name alone.
 
 use std::fmt;
 use std::str::FromStr;
 
 use super::invalid_value::{InvalidValue, InvalidValueReason};
 
-/// The suffix of the element name of a member. Only an element with this suffix gives a label.
-pub const MEMBER_SUFFIX: &str = "Member";
+/// The suffixes of an explicit member that the SEC drops. The first that matches is dropped.
+pub const MEMBER_SUFFIXES: [&str; 2] = ["Member", "Domain"];
+
+/// Returns the member name of the element `element`: the local name without the first suffix of
+/// [`MEMBER_SUFFIXES`] that matches. Returns `None` if no suffix matches, or if the element is only
+/// the suffix.
+///
+/// # Examples
+///
+/// ```
+/// use xbrl::core::member_label::member_name;
+///
+/// let element = "ProductDomain";
+///
+/// let expected_result = Some("Product");
+///
+/// let result = member_name(element);
+///
+/// assert_eq!(result, expected_result);
+/// ```
+#[must_use]
+pub fn member_name(element: &str) -> Option<&str> {
+    MEMBER_SUFFIXES
+        .iter()
+        .find_map(|suffix| element.strip_suffix(suffix))
+        .filter(|member| !member.is_empty())
+}
 
 /// The role of a label: which of the labels of one element it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -100,14 +125,12 @@ impl MemberLabel {
     /// Returns the label of the element `element` in the role `role`, or `None` if the element is
     /// not a member or the text holds only whitespace.
     ///
-    /// The element is the local name, without a prefix. A member is an element whose name ends in
-    /// [`MEMBER_SUFFIX`] and holds more than the suffix. The label keeps the name without the suffix,
-    /// and the text without leading and trailing whitespace.
+    /// The element is the local name, without a prefix. A member is an element that
+    /// [`member_name`] gives a name. The label keeps that name, and the text without leading and
+    /// trailing whitespace.
     #[must_use]
     pub fn of_element(element: &str, role: LabelRole, text: &str) -> Option<Self> {
-        let member = element
-            .strip_suffix(MEMBER_SUFFIX)
-            .filter(|member| !member.is_empty())?;
+        let member = member_name(element)?;
         let text = text.trim();
         (!text.is_empty()).then(|| Self {
             member: member.to_owned(),
@@ -136,6 +159,21 @@ mod tests {
         let expected_result = None;
 
         let result = MemberLabel::of_element(element, LabelRole::Label, "Segments");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_name_without_domain_when_the_element_ends_in_domain() {
+        let element = "ProductOrServiceDomain";
+
+        let expected_result = Some(MemberLabel {
+            member: "ProductOrService".to_owned(),
+            role: LabelRole::Label,
+            text: "Product and Service".to_owned(),
+        });
+
+        let result = MemberLabel::of_element(element, LabelRole::Label, "Product and Service");
 
         assert_eq!(result, expected_result);
     }

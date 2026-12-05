@@ -16,6 +16,7 @@ use crate::adapter::edgar::notes::row::without_prefix;
 use crate::core::fact::{Context, Dimensions};
 use crate::core::filing::EntityId;
 use crate::core::invalid_value::{InvalidValue, InvalidValueReason};
+use crate::core::member_label::MEMBER_SUFFIXES;
 use crate::core::period::{Duration, Period};
 use crate::core::unit::{Measure, Unit};
 
@@ -42,9 +43,6 @@ pub const STATEMENT_PREFIX: &str = "Statement";
 
 /// The suffix of an axis that the SEC drops.
 pub const AXIS_SUFFIX: &str = "Axis";
-
-/// The suffixes of an explicit member that the SEC drops. The first that matches is dropped.
-pub const MEMBER_SUFFIXES: [&str; 2] = ["Member", "Domain"];
 
 /// The element and attribute names this module and its siblings read.
 pub(super) mod name {

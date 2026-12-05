@@ -455,6 +455,37 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// The fixture filing, with the `tag.tsv` rows of two standard members that its `dim.tsv`
+    /// names. The fixture `tag.tsv` holds only the tags that its `num` rows name. The labels are
+    /// those of the US GAAP 2026 label linkbase.
+    fn fixture_with_member_tags() -> NotesArchive {
+        let tag = fixture_filing_members()
+            .into_iter()
+            .find(|member| member.name == "tag.tsv")
+            .expect("Given the fixture filing, it should always hold tag.tsv")
+            .content;
+        let tag =
+            String::from_utf8(tag).expect("Given the fixture, tag.tsv should always be UTF-8");
+        let member_rows = "AdditionalPaidInCapitalMember\tus-gaap/2026\t0\t1\tmember\t\t\t\
+Additional Paid-in Capital [Member]\t\n\
+RestrictedStockUnitsRSUMember\tus-gaap/2026\t0\t1\tmember\t\t\t\
+Restricted Stock Units (RSUs) [Member]\t\n";
+        fixture_with("tag.tsv", format!("{tag}{member_rows}"))
+    }
+
+    #[tokio::test]
+    async fn should_write_one_member_label_row_per_named_member_when_tag_tsv_holds_the_member_rows()
+    {
+        let archive = fixture_with_member_tags();
+
+        let expected_result = vec![613, 1, 104, 0, 2];
+
+        let (_, units) = run(archive).await;
+        let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[tokio::test]
     async fn should_write_every_filing_when_the_filings_outnumber_the_channels() {
         let archive = filings_of(fixture_filing_members(), 10);
