@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-445 comment `4c300c3b`](https://linear.app/state-machine/issue/STA-445#comment-4c300c3b), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-445 comment `4c300c3b`](https://linear.app/state-machine/issue/STA-445#comment-4c300c3b), accessed 2026-12-03). [Amendment 1](#amendment-1-a-public-bucket-gets-one-bucket-binding) accepted by the project lead on 2026-12-05 ([STA-708 comment `d1f0dc2f`](https://linear.app/state-machine/issue/STA-708#comment-d1f0dc2f), accessed 2026-12-05) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-445](https://linear.app/state-machine/issue/STA-445) (accessed 2026-12-03) |
@@ -33,6 +33,38 @@ bucket, which needs `storage.buckets.getIamPolicy`.
    `resource.name == "projects/_/buckets/<bucket>" || resource.name.startsWith("projects/_/buckets/<bucket>/")`.
    `local.bucket_conditions` in `deploy/tofu/locals.tf` builds it for each bucket.
 2. **No configuration uses a bucket binding.** A new role on a bucket follows point 1.
+
+## Amendment 1: A Public Bucket Gets One Bucket Binding
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the project lead on 2026-12-05 ([STA-708 comment `d1f0dc2f`](https://linear.app/state-machine/issue/STA-708#comment-d1f0dc2f), accessed 2026-12-05) |
+| Date | 2026-12-05 |
+| Ticket | [STA-708](https://linear.app/state-machine/issue/STA-708) (accessed 2026-12-05) |
+
+**Reason.** The bucket `<project_id>-gold-files` serves the gold files to the Pages build, so
+`allUsers` reads it ([ADR 0109](0109-gold-files-fetched-by-the-pages-build.md)). A project role
+cannot name `allUsers`, so Decision 1 cannot grant this read.
+
+**Decision.**
+
+1. **The public read of `<project_id>-gold-files` is a bucket binding.**
+   `google_storage_bucket_iam_member` grants `roles/storage.objectViewer` to `allUsers` on that
+   bucket. It is the one bucket binding of the configuration.
+2. **`planner` reads the policy of that bucket with the custom role `bucketPolicyReader`.** The role
+   holds `storage.buckets.getIamPolicy` only. It is a project role with the condition of point 1 of
+   the Decision for that bucket. So `planner` reads the policy of no other bucket.
+3. **Every other bucket role stays a conditional project role,** as Decision 1 and Decision 2 say.
+   A new public bucket follows this amendment. A new role of a named member follows Decision 1.
+
+**Consequences.**
+
+- The IAM policy of the bucket of the gold files lists its public read. The IAM policy of the
+  project lists every other role on it.
+- `planner` holds one permission beyond `roles/viewer`, on one bucket. Option C named this cost for
+  every bucket.
+- An organization policy that enforces public access prevention, or that restricts members to a
+  domain, makes the apply of the binding fail.
 
 ## Options Considered
 

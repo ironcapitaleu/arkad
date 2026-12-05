@@ -1,0 +1,9 @@
+{
+  "description": "The mirror holds rows of the unit 2026-12-03, but the ledger has no row of it. The unit is in the insert set, so the script deletes its old rows before it inserts the new ones. The unit has one row, not two.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  }
+}

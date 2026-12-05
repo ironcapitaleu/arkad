@@ -1,0 +1,9 @@
+{
+  "description": "The ledger holds every current as-is unit, so the script reads no as-is fact. A file that no manifest lists stays out. mirror_as_is_facts keeps its rows.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  }
+}

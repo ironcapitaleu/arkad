@@ -1,0 +1,9 @@
+{
+  "description": "The mode full empties mirror_as_is_facts and the ledger and reads every current as-is unit. The rows of a unit that left silver go too.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "full",
+    "build_id": "build-1"
+  }
+}

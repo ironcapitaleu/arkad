@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2023-03-31",
+    "concept": "NetIncome",
+    "value": 10000000,
+    "derived": false,
+    "filing_id": "sec:0000000001-23-000001",
+    "filed": "2023-05-10"
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2023-03-31",
+    "concept": "Revenue",
+    "value": 100000000,
+    "derived": false,
+    "filing_id": "sec:0000000001-23-000001",
+    "filed": "2023-05-10"
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 416,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000002",
+    "computed_at": "2026-12-04T10:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "NetIncome",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 112,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-04T10:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "EUR",
+    "value": 300,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-01T10:00:00Z"
+  }
+]

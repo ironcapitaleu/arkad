@@ -1,0 +1,6 @@
+{
+  "description": "Two pairs of year-to-date values give the third quarter: three quarters minus two, and two quarters minus one of a later start. The pair with the shortest first value wins.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

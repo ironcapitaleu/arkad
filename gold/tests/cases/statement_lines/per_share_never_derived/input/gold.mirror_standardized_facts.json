@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0001045810",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2025-01-27",
+    "period_end": "2025-04-27",
+    "quarters": 1,
+    "unit": "USD/shares",
+    "value": 0.77,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001045810-25-000116",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001045810",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2025-01-27",
+    "period_end": "2025-07-27",
+    "quarters": 2,
+    "unit": "USD/shares",
+    "value": 1.85,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001045810-25-000209",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001045810",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2025-04-28",
+    "period_end": "2025-07-27",
+    "quarters": 1,
+    "unit": "USD/shares",
+    "value": 1.08,
+    "rule": "core/period/q4-from-fy@1",
+    "filing_id": "sec:0001045810-25-000209",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001045810",
+    "concept": "NetIncome",
+    "period_start": "2025-01-27",
+    "period_end": "2025-04-27",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 18775000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001045810-25-000116",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001045810",
+    "concept": "NetIncome",
+    "period_start": "2025-01-27",
+    "period_end": "2025-07-27",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 45197000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001045810-25-000209",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

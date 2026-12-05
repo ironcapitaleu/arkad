@@ -1,0 +1,50 @@
+[
+  {
+    "cik": "0000000002",
+    "concept": "OperatingCashFlow",
+    "period_start": "2023-04-01",
+    "period_end": "2023-06-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 14000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "OperatingCashFlow",
+    "period_start": "2023-01-01",
+    "period_end": "2023-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 18000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "OperatingCashFlow",
+    "period_start": "2023-01-01",
+    "period_end": "2023-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 30000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "OperatingCashFlow",
+    "period_start": "2023-04-01",
+    "period_end": "2023-09-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 25000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

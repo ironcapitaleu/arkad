@@ -1,0 +1,5 @@
+{
+  "description": "A key whose current row has change = removed has no row, and its older row does not count. A key whose older row was removed keeps its current row.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select"
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "dataset": "as_is_facts",
+    "source": "instance",
+    "unit_kind": "filing_day",
+    "unit_key": "2026-12-02",
+    "execution_id": "exec-a",
+    "written_at": "2026-12-02T18:00:00Z",
+    "build_id": "build-0",
+    "built_at": "2026-12-03T08:00:00Z"
+  }
+]

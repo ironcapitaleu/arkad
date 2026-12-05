@@ -176,11 +176,11 @@ Why A won:
 ## Open Questions
 
 - How CI tests the SQL. The project tracks this as an open point.
-- STA-721 measures a daily build in dev. If a daily build bills more than about 30 GB, or a month
+- STA-713 measures a daily build in dev. If a daily build bills more than about 30 GB, or a month
   passes about 900 GB, this decision reopens.
-- STA-721 checks that `maximum_bytes_billed` applies to each `CALL` as a whole.
+- STA-717 checks that `maximum_bytes_billed` applies to each `CALL` as a whole.
 - Two overlapping runs rely on the lock row of `build_lock` and on BigQuery to cancel one of two
-  transactions of `refresh_mirror`. STA-721 checks this with two overlapping runs in dev.
+  transactions of `refresh_mirror`. STA-713 checks this with two overlapping runs in dev.
 - If silver writes its own change log, the ledger becomes redundant.
 
 ## Sources
@@ -194,7 +194,7 @@ Why A won:
   (`bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`).
 - The 600 GB of other work in December: the use of the project on 2026-12-04, as the work on STA-707
   stated it. No job of this ADR measured it.
-- The table sizes: estimates of this ADR, not measured. STA-721 measures them.
+- The table sizes: estimates of this ADR, not measured. STA-713 measures them.
 - [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the full reads of
   `standardized_facts` and `as_is_facts`, the output of the statements query, and the price per TiB.
 - ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-04): the free

@@ -9,7 +9,7 @@ resource "google_cloud_run_v2_job" "etl" {
     parallelism = each.value.parallelism
 
     template {
-      service_account = each.value.runtime == "extract" ? google_service_account.extract_runtime.email : google_service_account.transform_runtime.email
+      service_account = local.job_accounts[each.value.runtime]
       timeout         = each.value.timeout
       # Cloud Run counts the retries of a task, not its attempts.
       max_retries = each.value.attempts - 1

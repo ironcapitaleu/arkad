@@ -1,0 +1,34 @@
+[
+  {
+    "dataset": "as_is_facts",
+    "source": "instance",
+    "unit_kind": "filing_day",
+    "unit_key": "2026-12-02",
+    "execution_id": "exec-a",
+    "written_at": "2026-12-02T18:00:00Z",
+    "files": [
+      {
+        "item": {
+          "path": "as_is_facts/source=instance/unit_key=2026-12-02/v-a/part-0.parquet",
+          "bytes": 1000
+        }
+      }
+    ]
+  },
+  {
+    "dataset": "filings",
+    "source": "instance",
+    "unit_kind": "filing_day",
+    "unit_key": "2026-12-03",
+    "execution_id": "exec-f",
+    "written_at": "2026-12-04T06:00:00Z",
+    "files": [
+      {
+        "item": {
+          "path": "filings/source=instance/unit_key=2026-12-03/v-f/part-0.parquet",
+          "bytes": 1000
+        }
+      }
+    ]
+  }
+]

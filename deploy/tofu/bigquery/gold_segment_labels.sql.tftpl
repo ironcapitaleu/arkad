@@ -1,0 +1,8 @@
+-- The rows of `gold/segment_labels.csv`. A null `cik` stands for an empty `cik`, which matches
+-- every company. Each value is a string literal, with each backslash and quote escaped.
+SELECT cik, member, label
+FROM UNNEST(ARRAY<STRUCT<cik STRING, member STRING, label STRING>>[
+%{ for index, row in rows ~}
+  STRUCT(${row.cik == "" ? "NULL" : "'${replace(replace(row.cik, "\\", "\\\\"), "'", "\\'")}'"}, '${replace(replace(row.member, "\\", "\\\\"), "'", "\\'")}', '${replace(replace(row.label, "\\", "\\\\"), "'", "\\'")}')${index < length(rows) - 1 ? "," : ""}
+%{ endfor ~}
+])

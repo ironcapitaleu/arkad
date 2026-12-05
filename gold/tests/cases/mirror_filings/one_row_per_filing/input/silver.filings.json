@@ -1,0 +1,112 @@
+[
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "AAPL",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "entity_id": "320193",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-30",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "AAPL",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "notes",
+    "unit_key": "2026_10",
+    "loaded_at": "2026-12-04T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000011",
+    "entity_id": "320193",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-06-30",
+    "fiscal_year": 2026,
+    "fiscal_period": "Q3",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "AAPL",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "notes",
+    "unit_key": "2026_10",
+    "loaded_at": "2026-11-02T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000011",
+    "entity_id": "320193",
+    "form": "10-Q",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-06-30",
+    "fiscal_year": 2026,
+    "fiscal_period": "Q3",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "AAPL",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "AAPL.X",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "notes",
+    "unit_key": "2026_10",
+    "loaded_at": "2026-12-04T08:00:00Z"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "filing_id": "sec:0000320193-22-000108",
+    "cik": "0000320193",
+    "accession_number": "0000320193-22-000108",
+    "form": "10-K",
+    "filed": "2022-10-28",
+    "period_of_report": "2022-09-30",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000320193-23-000006",
+    "cik": "0000320193",
+    "accession_number": "0000320193-23-000006",
+    "form": "10-Q",
+    "filed": "2023-02-03",
+    "period_of_report": "2022-12-31",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000320193-23-000106",
+    "cik": "0000320193",
+    "accession_number": "0000320193-23-000106",
+    "form": "10-K",
+    "filed": "2023-11-03",
+    "period_of_report": "2023-09-30",
+    "source": "instance"
+  }
+]

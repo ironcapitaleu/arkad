@@ -1,0 +1,5 @@
+{
+  "description": "Only 10-K, 10-Q, 10-KT, 10-QT, and their amendments enter. The CIK gets ten digits, the accession number loses the prefix sec:, the tickers keep their order, and sic is set only for the scheme sic.",
+  "sql": "mirror_filings.sql",
+  "mode": "select"
+}

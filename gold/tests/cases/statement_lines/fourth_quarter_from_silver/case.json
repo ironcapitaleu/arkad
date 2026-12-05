@@ -1,0 +1,6 @@
+{
+  "description": "Silver derives the fourth quarter with the rule core/period/q4-from-fy@1. The quarterly line holds it with derived true. The annual line and the balance hold the filed values with derived false. A nine-month value is no line.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
