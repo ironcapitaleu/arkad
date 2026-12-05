@@ -31,6 +31,7 @@ locals {
   # The workflows of `../workflows/`, by name, each with its environment variables.
   workflows = {
     daily-run       = {}
+    gold-daily      = {}
     leased-job      = { ARKAD_CONTROL_BUCKET = local.data_buckets["control"] }
     silver-daily    = {}
     silver-backfill = {}
@@ -213,7 +214,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "plan" })
     }
     transform-notes-work = {
-      image      = "transform", runtime = "transform", cpu = "2", memory = "8Gi", parallelism = 4, timeout = "3600s", attempts = 2
+      image      = "transform", runtime = "transform", cpu = "2", memory = "4Gi", parallelism = 8, timeout = "3600s", attempts = 2
       mounts_raw = true
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-notes", ARKAD_JOB_STEP = "work" })
     }

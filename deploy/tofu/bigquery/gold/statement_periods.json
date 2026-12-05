@@ -1,0 +1,26 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per period of the statements of a company: per CIK, block, and period end",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "block",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The block of the statement: `annual` or `quarterly`"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period"
+    }
+  ]
+}

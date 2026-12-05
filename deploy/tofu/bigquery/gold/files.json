@@ -1,0 +1,38 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per file of the export: per path",
+  "schema": [
+    {
+      "name": "path",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The path of the file: `companies.json`, `screener.json`, or `companies/<cik>.json`"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company of a company file, null for the two list files"
+    },
+    {
+      "name": "kind",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The kind of the file: `companies`, `screener`, or `company`"
+    },
+    {
+      "name": "schema_version",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The version of the schema in `gold/contract/` that the body follows"
+    },
+    {
+      "name": "body",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The JSON text of the file"
+    }
+  ]
+}

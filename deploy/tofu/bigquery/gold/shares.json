@@ -1,0 +1,32 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per count of shares outstanding of a company: per CIK and period end",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date of the count"
+    },
+    {
+      "name": "shares_outstanding",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The count of shares outstanding, adjusted for later splits"
+    },
+    {
+      "name": "split_factor",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The product of the ratios of the later splits"
+    }
+  ]
+}

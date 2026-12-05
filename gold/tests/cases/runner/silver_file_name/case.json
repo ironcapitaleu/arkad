@@ -1,0 +1,6 @@
+{
+  "description": "Checks that a script reads the pseudo column `_FILE_NAME` of a silver external table. The runner rewrites `_FILE_NAME` to the column `file_name` of the temp table.",
+  "sql": "./file_name.sql",
+  "mode": "script",
+  "args": {}
+}

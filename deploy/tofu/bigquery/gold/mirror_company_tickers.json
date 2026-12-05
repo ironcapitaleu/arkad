@@ -1,0 +1,12 @@
+{
+  "clustering": [],
+  "description": "One row: the text of the SEC file `company_tickers.json` of the day",
+  "schema": [
+    {
+      "name": "body",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The whole SEC file as text"
+    }
+  ]
+}

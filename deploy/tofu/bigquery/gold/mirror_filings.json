@@ -1,0 +1,98 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per 10-K, 10-Q, 10-KT, or 10-QT filing, amendments included: per accession number",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing in silver"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "accession_number",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The accession number of the filing"
+    },
+    {
+      "name": "form",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The form of the filing, such as `10-K` or `10-Q/A`"
+    },
+    {
+      "name": "is_amendment",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if the filing is an amendment"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date the SEC received the filing"
+    },
+    {
+      "name": "accepted",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the SEC accepted the filing"
+    },
+    {
+      "name": "period_of_report",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period the filing reports on"
+    },
+    {
+      "name": "fiscal_year",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The fiscal year the filing reports on"
+    },
+    {
+      "name": "fiscal_period",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The fiscal period the filing reports on, such as `FY` or `Q2`"
+    },
+    {
+      "name": "company_name",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The name of the company in the filing"
+    },
+    {
+      "name": "sic",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The SIC code of the company"
+    },
+    {
+      "name": "fiscal_year_end_month",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The month of the end of the fiscal year, 1 to 12"
+    },
+    {
+      "name": "tickers",
+      "type": "STRING",
+      "mode": "REPEATED",
+      "description": "The ticker symbols in the filing"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the row in silver, such as `instance`"
+    }
+  ]
+}

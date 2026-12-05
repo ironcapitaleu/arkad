@@ -1,0 +1,56 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per value of a statement line: per CIK, block, period end, and concept",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "block",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The block of the statement: `annual` or `quarterly`"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period"
+    },
+    {
+      "name": "concept",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The standard concept of the line"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The value of the line"
+    },
+    {
+      "name": "derived",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if the build computed the value from other lines"
+    },
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The filing of the value"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The filing date of the value"
+    }
+  ]
+}
