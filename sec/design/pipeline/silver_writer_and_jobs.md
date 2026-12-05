@@ -662,17 +662,19 @@ binaries run the steps, each in its own image ([ADR 0002](../../../docs/adr/0002
 
 ### The Release Job
 
-The binary `taxonomy_elements` writes the `taxonomy_elements` unit of the vendored release, with its
-own image. It runs once per release, after a PR vendors a new release. It is not a step of the
-chain of ADR 0034, and it takes no lease, because one person starts it by hand.
+The binary `taxonomy_elements` writes the `taxonomy_elements` unit and the `segment_axes` unit of
+the vendored release, with its own image. It runs once per release, after a PR vendors a new
+release. It is not a step of the chain of ADR 0034, and it takes no lease, because one person
+starts it by hand.
 
 - It runs one task with a new `execution_id` and attempt 0. So a retry writes into a new folder.
-- `sec::datasets::write_taxonomy_elements` builds the rows, writes the unit with `UnitWriter`, and
-  then writes the list file. The unit has one digest group, the release.
-- The unit has two inputs. The first is the release ID with the release checksum. The second is
-  `<release ID>/removed` with the SHA-256 over the byte form of the removed rows, because the
-  release checksum does not cover the table of the removed elements. A rerun with the same inputs
-  and `transform_version` skips the unit by rule 2.
+- `sec::datasets::write_release_units` builds the rows, writes each unit with `UnitWriter`, and
+  then writes one list file for the units it wrote. Each unit has one digest group, the release.
+- Each unit has two inputs. The first is the release ID with the release checksum. The second
+  holds the SHA-256 over the byte form of the rows that the release checksum does not cover:
+  `<release ID>/removed` over the removed rows of `taxonomy_elements`, and
+  `<release ID>/segment_axes` over every row of `segment_axes`. A rerun with the same inputs and
+  `transform_version` skips a unit by rule 2. Each unit skips on its own.
 - The unit key is the release ID with `-` for `/`, for example `us-gaap-2026`
   ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)).
 - `ARKAD_DATASET_ROOT` names the root of the datasets, `datasets` if it is unset or empty. The

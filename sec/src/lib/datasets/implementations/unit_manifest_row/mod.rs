@@ -33,7 +33,8 @@ pub struct UnitManifestRow {
     pub dataset: String,
     /// The schema version of the unit's files.
     pub schema_version: u16,
-    /// The source of the unit. `None` for the series datasets and `taxonomy_elements`.
+    /// The source of the unit. `None` for the series datasets, `taxonomy_elements`, and
+    /// `segment_axes`.
     pub source: Option<SourceKind>,
     /// The kind of the unit.
     pub unit_kind: UnitKind,
