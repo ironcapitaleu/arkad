@@ -71,11 +71,19 @@ flowchart TD
 STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
 optional map with two keys:
 
-- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it.
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it. If it is
+  unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
 - `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
   sets it. Step 0 skips that execution.
 
 The `build_id` is the ID of the workflow execution.
+
+Steps 1 to 16 each run one BigQuery job in the region of the workflow, through the BigQuery
+connector of Workflows. Each job has the labels `gold_build_id` and `gold_step`, so a person finds
+the jobs of a run in the job history. A GB is 10^9 bytes. Step 1 loads the file as CSV with a tab
+as the field delimiter and no quote character, so the whole file is one row of the column `body`.
+Step 4 passes `mode` and `build_id` as SQL literals. `mode` is `daily` or `full`, and `build_id`
+is a UUID, so neither can hold a quote.
 
 | Step | Call | Reads | Writes | `maximum_bytes_billed` |
 | ---- | ---- | ----- | ------ | ---------------------- |
@@ -105,8 +113,18 @@ fails and changes nothing. So no run calls the procedures while another run buil
 transaction. If two runs overlap, both can run `TRUNCATE TABLE` before either runs `INSERT`, and
 the table then holds its rows twice.
 
-The workflow returns the bytes billed of each step. A failed step fails the workflow, and no later
-step runs. A step reads only the view `segment_labels` and tables that an earlier step wrote.
+A list of the executions holds at most 100 of them. If a list has a next page, more than 100
+executions are active, and step 0 fails too.
+
+The workflow checks the `errorResult` of each job and raises an error if the job holds one. No
+step catches an error, so a failed step fails the workflow, and no later step runs. A step reads
+only the view `segment_labels` and tables that an earlier step wrote.
+
+The workflow returns a map with `build_id`, `mode`, and `steps`. `steps` holds one entry per job,
+in the order of the run, with `step`, `job_id`, and `bytes_billed`. `bytes_billed` is the
+`totalBytesBilled` of the job statistics, and 0 for the load job of step 1.
+`deploy/tofu/tests/gold_daily.tftest.hcl` checks the order of the steps, the stop on a failed job,
+the mode, and each `maximum_bytes_billed`.
 "Cost" checks each `maximum_bytes_billed` against the estimate of its step.
 
 After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
