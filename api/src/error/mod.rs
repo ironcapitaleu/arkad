@@ -189,7 +189,7 @@ impl ApiError {
                 "The account used its daily limit of calls. The limit resets at 00:00 UTC."
             }
             Self::RateLimited { .. } => {
-                "The account passed its limit of calls per minute. Retry after the seconds in `Retry-After`."
+                "The account passed its limit of calls per minute. Retry after the number of seconds in the Retry-After header."
             }
         }
     }

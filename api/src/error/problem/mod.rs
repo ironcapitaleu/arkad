@@ -10,6 +10,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::ApiError;
+use crate::shared::window::Window;
 
 /// The media type of a [`Problem`] body.
 pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
@@ -45,8 +46,7 @@ pub struct Problem {
     /// The limit that the call passed, `day` or `minute`, of a `429` error. Other errors leave it
     /// out.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(example = "minute")]
-    pub policy: Option<String>,
+    pub policy: Option<Window>,
     /// The time the limit resets, in RFC 3339 UTC, of a `429` error. Other errors leave it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(example = "2026-10-30T14:32:00Z")]
@@ -97,9 +97,7 @@ impl Problem {
                     reason: reason.to_owned(),
                 }]
             }),
-            policy: error
-                .limit_reset()
-                .map(|(window, _)| window.as_str().to_owned()),
+            policy: error.limit_reset().map(|(window, _)| window),
             resets_at: error
                 .limit_reset()
                 .map(|(_, resets_at)| resets_at.to_string()),
@@ -163,7 +161,7 @@ mod tests {
             "type": "/errors/rate_limited",
             "title": "Rate limit exceeded",
             "status": 429,
-            "detail": "The account passed its limit of calls per minute. Retry after the seconds in `Retry-After`.",
+            "detail": "The account passed its limit of calls per minute. Retry after the number of seconds in the Retry-After header.",
             "code": "rate_limited",
             "request_id": "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70",
             "policy": "minute",

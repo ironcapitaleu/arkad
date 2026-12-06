@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
-use axum::http::header::{InvalidHeaderValue, RETRY_AFTER};
+use axum::http::header::RETRY_AFTER;
 use axum::http::{HeaderMap, HeaderValue};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -56,8 +56,9 @@ pub use constants::{
 ///
 /// Returns:
 /// - [`ApiError::NotImplemented`] if the state holds no [`QuotaStore`].
-/// - [`ApiError::InternalError`] if the request holds no [`AuthenticatedAccount`], or if the count
-///   fails. The middleware logs the cause, and the handler does not run.
+/// - [`ApiError::InternalError`] if the request holds no [`AuthenticatedAccount`], if the count
+///   fails, or if the reset of a rejecting window is past the last time that a timestamp holds.
+///   The middleware logs the cause, and the handler does not run.
 pub async fn enforce_quota(
     State(quota_store): State<Option<Arc<dyn QuotaStore>>>,
     State(plan_limits): State<Arc<PlanLimits>>,
@@ -96,14 +97,7 @@ pub async fn enforce_quota(
             (rejection(window, &state, &path)?.into_response(), state)
         }
     };
-    insert_rate_limit_headers(response.headers_mut(), &limits, &state).map_err(|error| {
-        log_failure(
-            &format!(
-                "[InvalidRateLimitHeader] Failed to build a rate-limit header, Caused by: {error}"
-            ),
-            &path,
-        )
-    })?;
+    insert_rate_limit_headers(response.headers_mut(), &limits, &state);
     Ok(response)
 }
 
@@ -118,7 +112,7 @@ fn rejection(window: Window, state: &QuotaState, path: &str) -> Result<Response,
     let resets_at = Timestamp::from_second(state.counted_at.as_second() + retry_after)
         .map_err(|error| {
             log_failure(
-                &format!("[InvalidResetTime] Failed to compute the reset of the window, Caused by: {error}"),
+                &format!("[FailedResetComputation] Failed to compute the reset of the window, Caused by: {error}"),
                 path,
             )
         })?;
@@ -134,11 +128,9 @@ fn rejection(window: Window, state: &QuotaState, path: &str) -> Result<Response,
 }
 
 /// Sets `RateLimit-Policy` and `RateLimit` for the day and the minute window.
-fn insert_rate_limit_headers(
-    headers: &mut HeaderMap,
-    limits: &CallLimits,
-    state: &QuotaState,
-) -> Result<(), InvalidHeaderValue> {
+///
+/// The function cannot fail, so a response that the handler built always reaches the client.
+fn insert_rate_limit_headers(headers: &mut HeaderMap, limits: &CallLimits, state: &QuotaState) {
     let day = Window::Day.as_str();
     let minute = Window::Minute.as_str();
     let daily_limit = limits.daily_limit.get();
@@ -153,10 +145,18 @@ fn insert_rate_limit_headers(
         minute_limit.saturating_sub(state.minute_calls),
         seconds_to_reset(state.counted_at, SECONDS_PER_MINUTE),
     );
-    headers.insert(RATE_LIMIT_POLICY, HeaderValue::from_str(&policy)?);
-    headers.insert(RATE_LIMIT, HeaderValue::from_str(&state_of_limits)?);
-    Ok(())
+    headers.insert(
+        RATE_LIMIT_POLICY,
+        HeaderValue::from_str(&policy).expect(HEADER_VALUE_EXPECT),
+    );
+    headers.insert(
+        RATE_LIMIT,
+        HeaderValue::from_str(&state_of_limits).expect(HEADER_VALUE_EXPECT),
+    );
 }
+
+/// The message of the `expect` on a rate-limit header value.
+const HEADER_VALUE_EXPECT: &str = "Given only ASCII digits, the names of the windows, and the punctuation of the header, the header value should always be valid";
 
 /// Returns the seconds from `counted_at` to the end of its window of `window_seconds`, counted
 /// from the Unix epoch. A count at the first second of a window gets the whole window.

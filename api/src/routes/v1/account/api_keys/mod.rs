@@ -189,13 +189,20 @@ pub struct ApiKeyList {
     description = "Creates an API key for the account of the login token. The response shows the full key once.",
     request_body = CreateApiKeyRequest,
     responses(
-        (status = 201, description = "The key, with its full key", body = CreatedApiKeyResponse),
+        (status = 201, description = "The key, with its full key", body = CreatedApiKeyResponse, headers(
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 400, description = "The content type, the body, or the name is invalid", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The account holds 10 active keys", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to create the key", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json", headers(
+            ("Retry-After" = u32, description = "The seconds until the window that rejected the call resets"),
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
@@ -288,11 +295,18 @@ const fn invalid_body(rejection: &JsonRejection) -> ApiError {
     tag = "account",
     description = "Lists the keys of the account of the login token, active and revoked, newest first. No key shows its full key.",
     responses(
-        (status = 200, description = "The keys of the account", body = ApiKeyList),
+        (status = 200, description = "The keys of the account", body = ApiKeyList, headers(
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to list the keys", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json", headers(
+            ("Retry-After" = u32, description = "The seconds until the window that rejected the call resets"),
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
@@ -338,13 +352,20 @@ pub async fn list_api_keys(
     description = "Revokes one key of the account of the login token. A revoked key stays revoked.",
     params(("key_id" = String, Path, description = "The ID of the key", example = "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70")),
     responses(
-        (status = 204, description = "The key is revoked"),
+        (status = 204, description = "The key is revoked", headers(
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 400, description = "The key ID is not a UUID", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The account has no key with the ID", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to revoke the key", body = Problem, content_type = "application/problem+json"),
-        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json", headers(
+            ("Retry-After" = u32, description = "The seconds until the window that rejected the call resets"),
+            ("RateLimit-Policy" = String, description = "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"),
+            ("RateLimit" = String, description = "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"),
+        )),
         (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]

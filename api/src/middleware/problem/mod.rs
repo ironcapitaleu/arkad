@@ -56,15 +56,16 @@ mod tests {
     use super::*;
     use crate::error::not_found;
 
-    /// Answers with [`ApiError::RateLimited`] and a `Retry-After` header.
+    /// Answers with [`ApiError::RateLimited`], a `Retry-After` header, and a `Content-Type` that
+    /// the problem body replaces.
     async fn rate_limited() -> Response {
         let mut response = ApiError::RateLimited {
             resets_at: Timestamp::UNIX_EPOCH,
         }
         .into_response();
-        response
-            .headers_mut()
-            .insert(RETRY_AFTER, HeaderValue::from_static("21"));
+        let headers = response.headers_mut();
+        headers.insert(RETRY_AFTER, HeaderValue::from_static("21"));
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/plain"));
         response
     }
 
@@ -79,7 +80,7 @@ mod tests {
 
         let expected_result = (
             Some(HeaderValue::from_static("21")),
-            Some(HeaderValue::from_static("application/problem+json")),
+            vec![HeaderValue::from_static("application/problem+json")],
         );
 
         let response = router
@@ -88,7 +89,12 @@ mod tests {
             .expect("Given the router's infallible service, calling it should always succeed");
         let result = (
             response.headers().get(RETRY_AFTER).cloned(),
-            response.headers().get(CONTENT_TYPE).cloned(),
+            response
+                .headers()
+                .get_all(CONTENT_TYPE)
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>(),
         );
 
         assert_eq!(result, expected_result);

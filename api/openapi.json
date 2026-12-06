@@ -21,6 +21,20 @@
         "responses": {
           "200": {
             "description": "The keys of the account",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -51,6 +65,28 @@
           },
           "429": {
             "description": "The account passed its daily or its per-minute limit",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The seconds until the window that rejected the call resets"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -101,6 +137,20 @@
         "responses": {
           "201": {
             "description": "The key, with its full key",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -151,6 +201,28 @@
           },
           "429": {
             "description": "The account passed its daily or its per-minute limit",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The seconds until the window that rejected the call resets"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -204,7 +276,21 @@
         ],
         "responses": {
           "204": {
-            "description": "The key is revoked"
+            "description": "The key is revoked",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            }
           },
           "400": {
             "description": "The key ID is not a UUID",
@@ -248,6 +334,28 @@
           },
           "429": {
             "description": "The account passed its daily or its per-minute limit",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The seconds until the window that rejected the call resets"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1472,12 +1580,15 @@
             "description": "Each bad parameter of an `invalid_parameter` error. Other errors leave it out."
           },
           "policy": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The limit that the call passed, `day` or `minute`, of a `429` error. Other errors leave it\nout.",
-            "example": "minute"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Window",
+                "description": "The limit that the call passed, `day` or `minute`, of a `429` error. Other errors leave it\nout."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "request_id": {
             "type": "string",
@@ -1515,6 +1626,14 @@
         "type": "string",
         "description": "The unit of a fact as a string: an ISO 4217 currency code, `shares`, `usd_per_share`, or\n`pure` for a ratio.",
         "example": "USD"
+      },
+      "Window": {
+        "type": "string",
+        "description": "The span of time that one quota limit counts over: a UTC day or a minute.\n\nA rejected call names the window whose limit rejected it. The name also labels the window in\nthe `RateLimit` headers.",
+        "enum": [
+          "day",
+          "minute"
+        ]
       }
     }
   }
