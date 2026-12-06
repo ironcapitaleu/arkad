@@ -4,32 +4,26 @@
 
 use utoipa::Modify;
 use utoipa::openapi::header::HeaderBuilder;
-use utoipa::openapi::schema::{Object, Type};
+use utoipa::openapi::schema::{KnownFormat, Object, ObjectBuilder, SchemaFormat, Type};
 use utoipa::openapi::{OpenApi, RefOr};
-
-/// The start of the path of every route that runs the quota step.
-pub const QUOTA_PATH_PREFIX: &str = "/v1/account";
 
 /// The statuses that the access check answers before the quota step counts the call. Their
 /// responses carry no rate-limit header.
 const STATUSES_BEFORE_THE_COUNT: [&str; 2] = ["401", "403"];
 
-/// Declares `RateLimit-Policy` and `RateLimit` on each response of the routes under
-/// [`QUOTA_PATH_PREFIX`] that the quota step counts, and `Retry-After` on each `429`.
+/// Declares `RateLimit-Policy` and `RateLimit` on each response that the quota step counts, and
+/// `Retry-After` on each `429`.
 ///
-/// The declarations live here once, so every route shows the same headers. A `500` or a `501`
+/// The router runs it on the spec of the routes that run the quota step, before it merges them
+/// with the other routes. So the spec and the router name the same routes. The declarations live
+/// here once, so every route shows the same headers. A `500` or a `501`
 /// of the access check or of the quota step carries no header, so the spec marks none as
 /// required.
 pub struct RateLimitHeaders;
 
 impl Modify for RateLimitHeaders {
     fn modify(&self, openapi: &mut OpenApi) {
-        let routes = openapi
-            .paths
-            .paths
-            .iter_mut()
-            .filter(|(path, _)| path.starts_with(QUOTA_PATH_PREFIX));
-        for (_, item) in routes {
+        for item in openapi.paths.paths.values_mut() {
             let operations = [
                 &mut item.get,
                 &mut item.post,
@@ -63,7 +57,12 @@ impl Modify for RateLimitHeaders {
                         "Retry-After".to_owned(),
                         RefOr::T(
                             HeaderBuilder::new()
-                                .schema(Some(Object::with_type(Type::Integer)))
+                                .schema(Some(
+                                    ObjectBuilder::new()
+                                        .schema_type(Type::Integer)
+                                        .format(Some(SchemaFormat::KnownFormat(KnownFormat::Int32)))
+                                        .minimum(Some(0)),
+                                ))
                                 .description(Some(
                                     "The seconds until the window that rejected the call resets",
                                 ))
@@ -90,20 +89,25 @@ fn string_header(description: &str) -> RefOr<utoipa::openapi::header::Header> {
 mod tests {
     use pretty_assertions::assert_eq;
 
+    use utoipa::openapi::HttpMethod;
+
     use super::*;
     use crate::routes::v1::spec;
 
-    /// Returns the header names of the response `status` of `GET` or `POST` on `path`.
-    fn header_names(path: &str, post: bool, status: &str) -> Vec<String> {
+    /// Returns the header names of the response `status` of `method` on `path`.
+    fn header_names(path: &str, method: &HttpMethod, status: &str) -> Vec<String> {
         let spec = spec();
         let item = spec
             .paths
             .paths
             .get(path)
             .expect("Given a path of the router, the spec should always hold it");
-        let operation = if post { &item.post } else { &item.get }
-            .as_ref()
-            .expect("Given a method of the route, the spec should always hold it");
+        let operation = match method {
+            HttpMethod::Post => &item.post,
+            _ => &item.get,
+        }
+        .as_ref()
+        .expect("Given a method of the route, the spec should always hold it");
         let response = operation
             .responses
             .responses
@@ -116,18 +120,18 @@ mod tests {
     }
 
     #[test]
-    fn should_declare_both_rate_limit_headers_on_a_counted_response() {
+    fn should_declare_both_rate_limit_headers_for_a_counted_response() {
         let path = "/v1/account/api-keys";
 
         let expected_result = vec!["RateLimit".to_owned(), "RateLimit-Policy".to_owned()];
 
-        let result = header_names(path, false, "200");
+        let result = header_names(path, &HttpMethod::Get, "200");
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_declare_retry_after_on_a_429() {
+    fn should_declare_retry_after_for_a_429() {
         let path = "/v1/account/api-keys";
 
         let expected_result = vec![
@@ -136,29 +140,29 @@ mod tests {
             "Retry-After".to_owned(),
         ];
 
-        let result = header_names(path, true, "429");
+        let result = header_names(path, &HttpMethod::Post, "429");
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_declare_no_header_on_a_401_of_the_access_check() {
+    fn should_declare_no_header_for_a_401_of_the_access_check() {
         let path = "/v1/account/api-keys";
 
         let expected_result: Vec<String> = Vec::new();
 
-        let result = header_names(path, false, "401");
+        let result = header_names(path, &HttpMethod::Get, "401");
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_declare_no_header_on_a_route_without_the_quota_step() {
+    fn should_declare_no_header_for_a_route_without_the_quota_step() {
         let path = "/v1/concepts";
 
         let expected_result: Vec<String> = Vec::new();
 
-        let result = header_names(path, false, "200");
+        let result = header_names(path, &HttpMethod::Get, "200");
 
         assert_eq!(result, expected_result);
     }

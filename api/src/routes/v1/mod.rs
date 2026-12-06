@@ -66,12 +66,13 @@ pub fn spec() -> utoipa::openapi::OpenApi {
 fn build(
     guard_account: impl FnOnce(OpenApiRouter<AppState>) -> OpenApiRouter<AppState>,
 ) -> OpenApiRouter<AppState> {
-    let account = OpenApiRouter::new()
+    let mut account = OpenApiRouter::new()
         .routes(routes!(
             account::api_keys::create_api_key,
             account::api_keys::list_api_keys
         ))
         .routes(routes!(account::api_keys::revoke_api_key));
+    RateLimitHeaders.modify(account.get_openapi_mut());
     let routes = OpenApiRouter::new()
         .merge(guard_account(account))
         .routes(routes!(companies::company::list_companies))
@@ -80,7 +81,5 @@ fn build(
         .routes(routes!(companies::filings::list_filings))
         .routes(routes!(concepts::list_concepts))
         .routes(routes!(openapi::openapi_json));
-    let mut v1_router = OpenApiRouter::with_openapi(V1Spec::openapi()).nest(V1_PREFIX, routes);
-    RateLimitHeaders.modify(v1_router.get_openapi_mut());
-    v1_router
+    OpenApiRouter::with_openapi(V1Spec::openapi()).nest(V1_PREFIX, routes)
 }

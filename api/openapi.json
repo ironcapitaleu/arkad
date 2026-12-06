@@ -80,7 +80,9 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer"
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
@@ -270,7 +272,9 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer"
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
@@ -457,7 +461,9 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer"
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
