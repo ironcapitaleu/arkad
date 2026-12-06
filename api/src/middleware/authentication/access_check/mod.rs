@@ -8,13 +8,12 @@ use std::sync::Arc;
 use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
-use serde_json::json;
 use storage::{ReadRepository, Sha256Digest};
 
 use super::{API_KEY_PREFIX, AuthenticatedAccount, bearer_token};
 use crate::config::PlanLimits;
 use crate::error::ApiError;
-use crate::logging::ApiEvent;
+use crate::middleware::log_failure;
 use crate::shared::account_id::AccountId;
 use crate::shared::api_key::ApiKey;
 use crate::shared::api_key_record::ApiKeyRecord;
@@ -165,17 +164,6 @@ async fn login_account(
             ),
             error => ApiError::from(error),
         })
-}
-
-/// Logs a failure of the access check as an `error` event, and returns the
-/// [`ApiError::InternalError`] that the client gets.
-fn log_failure(message: &str, path: &str) -> ApiError {
-    tracing::error!(
-        event = %ApiEvent::RequestFailed,
-        message = %message,
-        context = %json!({ "path": path }),
-    );
-    ApiError::InternalError
 }
 
 #[cfg(test)]

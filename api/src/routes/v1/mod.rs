@@ -5,8 +5,8 @@
 //! Every route registers through [`OpenApiRouter`] and the `routes!` macro. The macro adds the
 //! route to the router and to the spec in one step, so the two list the same routes.
 //!
-//! The routes under `/v1/account` run two middleware before their handlers:
-//! [`require_login_token`] first, then [`check_access`].
+//! The routes under `/v1/account` run three middleware before their handlers:
+//! [`require_login_token`] first, then [`check_access`], then [`enforce_quota`].
 //!
 //! ## Modules
 //!
@@ -15,20 +15,24 @@
 //!   live.
 //! - [`concepts`]: `GET /v1/concepts`, the list of canonical concepts.
 //! - [`openapi`]: `GET /v1/openapi.json`, the spec.
+//! - [`rate_limit_headers`]: Declares in the spec the headers that the quota step sets.
 
 use axum::middleware::{from_fn, from_fn_with_state};
-use utoipa::OpenApi;
+use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::error::Problem;
 use crate::middleware::authentication::{check_access, require_login_token};
+use crate::middleware::quota::enforce_quota;
 use crate::routes::AppState;
+use crate::routes::v1::rate_limit_headers::RateLimitHeaders;
 
 pub mod account;
 pub mod companies;
 pub mod concepts;
 pub mod openapi;
+pub mod rate_limit_headers;
 
 /// The path prefix of every route in this module.
 pub const V1_PREFIX: &str = "/v1";
@@ -40,11 +44,12 @@ pub const V1_PREFIX: &str = "/v1";
 pub struct V1Spec;
 
 /// Builds the router of every `/v1` route together with its spec. The account routes check the
-/// credential with the ports of `state`.
+/// credential and count the call with the ports of `state`.
 #[must_use]
 pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
     build(|account| {
         account
+            .route_layer(from_fn_with_state(state.clone(), enforce_quota))
             .route_layer(from_fn_with_state(state.clone(), check_access))
             .route_layer(from_fn(require_login_token))
     })
@@ -61,12 +66,13 @@ pub fn spec() -> utoipa::openapi::OpenApi {
 fn build(
     guard_account: impl FnOnce(OpenApiRouter<AppState>) -> OpenApiRouter<AppState>,
 ) -> OpenApiRouter<AppState> {
-    let account = OpenApiRouter::new()
+    let mut account = OpenApiRouter::new()
         .routes(routes!(
             account::api_keys::create_api_key,
             account::api_keys::list_api_keys
         ))
         .routes(routes!(account::api_keys::revoke_api_key));
+    RateLimitHeaders.modify(account.get_openapi_mut());
     let routes = OpenApiRouter::new()
         .merge(guard_account(account))
         .routes(routes!(companies::company::list_companies))
