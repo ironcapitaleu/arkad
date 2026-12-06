@@ -22,6 +22,9 @@
 //!   [`FilesystemLeaseRepository`](lease::FilesystemLeaseRepository) stores each lease as a file
 //!   under a root directory. `GcsLeaseRepository` stores each lease as an object of a GCS bucket.
 //!   Only the feature `gcs` compiles it.
+//! - `postgres`: The Postgres client that the Postgres adapters of other crates share: the
+//!   `PgPool`, the `PgClient`, the `PgTransaction`, and the mapping from a Postgres error to a
+//!   storage error. Only the feature `postgres` compiles it.
 //! - [`write_once`]: The [`Blob`](write_once::Blob) and two write-once stores.
 //!   [`WriteOnceFilesystemRepository`](write_once::WriteOnceFilesystemRepository) stores each
 //!   blob once as a file under a root directory. `WriteOnceGcsRepository` stores each blob once as
@@ -35,4 +38,6 @@ pub mod gcs;
 #[cfg(feature = "gcs")]
 pub mod gcs_document;
 pub mod lease;
+#[cfg(feature = "postgres")]
+pub mod postgres;
 pub mod write_once;
