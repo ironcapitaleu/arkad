@@ -1,0 +1,596 @@
+//! # Quota
+//!
+//! Provides [`enforce_quota`], the middleware that counts each call against the daily and the
+//! per-minute limit of its account, and sets the rate-limit headers of the response.
+//!
+//! ## Modules
+//!
+//! - [`constants`]: The names of the rate-limit headers, the lengths of the two windows, and the
+//!   weight of a call.
+
+use std::sync::Arc;
+
+use axum::extract::{Request, State};
+use axum::http::header::{InvalidHeaderValue, RETRY_AFTER};
+use axum::http::{HeaderMap, HeaderValue};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use jiff::Timestamp;
+
+use crate::config::{CallLimits, PlanLimits};
+use crate::error::ApiError;
+use crate::middleware::authentication::AuthenticatedAccount;
+use crate::middleware::log_failure;
+use crate::shared::quota::{QuotaDecision, QuotaRequest, QuotaState};
+use crate::shared::window::Window;
+use crate::traits::quota_store::QuotaStore;
+
+pub mod constants;
+
+pub use constants::{
+    CALL_WEIGHT, RATE_LIMIT, RATE_LIMIT_POLICY, SECONDS_PER_DAY, SECONDS_PER_MINUTE,
+};
+
+/// Counts the call once with [`QuotaStore::consume`], before the handler runs, and sets the
+/// `RateLimit-Policy` and `RateLimit` headers of the response.
+///
+/// The middleware runs after [`check_access`](crate::middleware::authentication::check_access),
+/// and reads the [`AuthenticatedAccount`] it puts into the extensions of the request. The limits
+/// come from [`PlanLimits::for_call`] for the plan and the channel of the account. The call
+/// counts [`CALL_WEIGHT`].
+///
+/// The headers follow the table "Headers From the Result" of the access control design:
+///
+/// | Value | Computed from |
+/// | ----- | ------------- |
+/// | `day` `q`, `minute` `q` | The daily and the per-minute limit |
+/// | `day` `r`, `minute` `r` | The limit minus the calls of the window |
+/// | `day` `t` | The seconds from the count to the next 00:00 UTC |
+/// | `minute` `t` | The seconds from the count to the next clock minute |
+///
+/// A call that a limit rejects never reaches the handler. It gets [`ApiError::QuotaExceeded`]
+/// for the day window, or [`ApiError::RateLimited`] for the minute window, with `Retry-After`
+/// set to the `t` of that window.
+///
+/// # Errors
+///
+/// Returns:
+/// - [`ApiError::NotImplemented`] if the state holds no [`QuotaStore`].
+/// - [`ApiError::InternalError`] if the request holds no [`AuthenticatedAccount`], or if the count
+///   fails. The middleware logs the cause, and the handler does not run.
+pub async fn enforce_quota(
+    State(quota_store): State<Option<Arc<dyn QuotaStore>>>,
+    State(plan_limits): State<Arc<PlanLimits>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let path = request.uri().path().to_owned();
+    let account = request
+        .extensions()
+        .get::<AuthenticatedAccount>()
+        .copied()
+        .ok_or_else(|| {
+            log_failure(
+                "[MissingAuthenticatedAccount] The quota step runs on a request without the access check",
+                &path,
+            )
+        })?;
+    let quota_store = quota_store.ok_or(ApiError::NotImplemented)?;
+    let limits = plan_limits.for_call(account.plan(), account.channel());
+    let quota_request = QuotaRequest {
+        account_id: account.account_id(),
+        channel: account.channel(),
+        weight: CALL_WEIGHT,
+        daily_limit: limits.daily_limit.get(),
+        minute_limit: limits.minute_limit.get(),
+    };
+    let decision = quota_store.consume(quota_request).await.map_err(|error| {
+        log_failure(
+            &format!("[FailedQuotaCount] Failed to count the call, Caused by: {error}"),
+            &path,
+        )
+    })?;
+    let (mut response, state) = match decision {
+        QuotaDecision::Allowed(state) => (next.run(request).await, state),
+        QuotaDecision::Rejected { window, state } => {
+            (rejection(window, &state, &path)?.into_response(), state)
+        }
+    };
+    insert_rate_limit_headers(response.headers_mut(), &limits, &state).map_err(|error| {
+        log_failure(
+            &format!(
+                "[InvalidRateLimitHeader] Failed to build a rate-limit header, Caused by: {error}"
+            ),
+            &path,
+        )
+    })?;
+    Ok(response)
+}
+
+/// Returns the `429` error of a call that the limit of `window` rejected, with `Retry-After` set
+/// to the seconds until the window resets.
+fn rejection(window: Window, state: &QuotaState, path: &str) -> Result<Response, ApiError> {
+    let window_seconds = match window {
+        Window::Day => SECONDS_PER_DAY,
+        Window::Minute => SECONDS_PER_MINUTE,
+    };
+    let retry_after = seconds_to_reset(state.counted_at, window_seconds);
+    let resets_at = Timestamp::from_second(state.counted_at.as_second() + retry_after)
+        .map_err(|error| {
+            log_failure(
+                &format!("[InvalidResetTime] Failed to compute the reset of the window, Caused by: {error}"),
+                path,
+            )
+        })?;
+    let error = match window {
+        Window::Day => ApiError::QuotaExceeded { resets_at },
+        Window::Minute => ApiError::RateLimited { resets_at },
+    };
+    let mut response = error.into_response();
+    response
+        .headers_mut()
+        .insert(RETRY_AFTER, HeaderValue::from(retry_after));
+    Ok(response)
+}
+
+/// Sets `RateLimit-Policy` and `RateLimit` for the day and the minute window.
+fn insert_rate_limit_headers(
+    headers: &mut HeaderMap,
+    limits: &CallLimits,
+    state: &QuotaState,
+) -> Result<(), InvalidHeaderValue> {
+    let day = Window::Day.as_str();
+    let minute = Window::Minute.as_str();
+    let daily_limit = limits.daily_limit.get();
+    let minute_limit = limits.minute_limit.get();
+    let policy = format!(
+        "\"{day}\";q={daily_limit};w={SECONDS_PER_DAY}, \"{minute}\";q={minute_limit};w={SECONDS_PER_MINUTE}"
+    );
+    let state_of_limits = format!(
+        "\"{day}\";r={};t={}, \"{minute}\";r={};t={}",
+        daily_limit.saturating_sub(state.day_calls),
+        seconds_to_reset(state.counted_at, SECONDS_PER_DAY),
+        minute_limit.saturating_sub(state.minute_calls),
+        seconds_to_reset(state.counted_at, SECONDS_PER_MINUTE),
+    );
+    headers.insert(RATE_LIMIT_POLICY, HeaderValue::from_str(&policy)?);
+    headers.insert(RATE_LIMIT, HeaderValue::from_str(&state_of_limits)?);
+    Ok(())
+}
+
+/// Returns the seconds from `counted_at` to the end of its window of `window_seconds`, counted
+/// from the Unix epoch. A count at the first second of a window gets the whole window.
+fn seconds_to_reset(counted_at: Timestamp, window_seconds: i64) -> i64 {
+    window_seconds - counted_at.as_second().rem_euclid(window_seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::body::Body;
+    use axum::http::{HeaderName, StatusCode};
+    use axum::middleware::{from_fn, from_fn_with_state};
+    use axum::routing::get;
+    use axum::{Extension, Router};
+    use http_body_util::BodyExt;
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
+    use pretty_assertions::assert_eq;
+    use serde_json::Value;
+    use storage::{BackendError, WriteError};
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::middleware::problem::render_problem;
+    use crate::routes::AppState;
+    use crate::shared::account_id::AccountId;
+    use crate::shared::account_plan::AccountPlan;
+    use crate::shared::channel::Channel;
+    use crate::shared::depth::Depth;
+    use crate::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+    use crate::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
+    use crate::tests::fixtures::sample_plan_limits::sample_plan_limits;
+
+    /// The path of the test route.
+    const PATH: &str = "/limited";
+
+    /// Returns the UTC time of October `day`, 2026, at `hour`, `minute`, and `second`.
+    fn at(day: i8, hour: i8, minute: i8, second: i8) -> Timestamp {
+        TimeZone::UTC
+            .to_timestamp(date(2026, 10, day).at(hour, minute, second, 0))
+            .expect("Given a valid hardcoded UTC time, building it should always succeed")
+    }
+
+    /// Account 1 on Free, which calls with `channel`. The sample limits give Free 11 calls a day
+    /// and 2 a minute for API keys, and 40 a day and 4 a minute for login tokens.
+    fn free_account(channel: Channel) -> AuthenticatedAccount {
+        AuthenticatedAccount::new(
+            AccountId::from_uuid(Uuid::from_u128(1)),
+            channel,
+            AccountPlan::Free,
+            Depth::Full,
+        )
+    }
+
+    /// The store, its clock, and the number of handler runs of one test.
+    struct Setup {
+        store: Arc<FakeQuotaStore>,
+        clock: FakeClock,
+        handler_runs: Arc<AtomicUsize>,
+    }
+
+    impl Setup {
+        /// A store whose clock shows 2026-10-30 14:31:39 UTC.
+        fn new() -> Self {
+            let clock = FakeClock::default();
+            clock.set(at(30, 14, 31, 39));
+            Self {
+                store: Arc::new(FakeQuotaStore::new(clock.clone())),
+                clock,
+                handler_runs: Arc::new(AtomicUsize::new(0)),
+            }
+        }
+
+        /// A store whose counts fail.
+        fn failing() -> Self {
+            Self {
+                store: Arc::new(FakeQuotaStore::failing(WriteError::from(
+                    BackendError::unreachable_storage("the made-up store is down"),
+                ))),
+                ..Self::new()
+            }
+        }
+
+        /// Counts `calls` calls of the Free API key account at the time of the clock.
+        async fn count(&self, calls: usize) {
+            for _ in 0..calls {
+                let _decision = self
+                    .store
+                    .consume(QuotaRequest {
+                        account_id: free_account(Channel::ApiKey).account_id(),
+                        channel: Channel::ApiKey,
+                        weight: CALL_WEIGHT,
+                        daily_limit: 11,
+                        minute_limit: 2,
+                    })
+                    .await
+                    .expect("Given a store that does not fail, the count should always succeed");
+            }
+        }
+
+        /// Uses the 11 calls of the day of the Free API key account, 2 a minute from 14:00 UTC.
+        async fn use_daily_limit(&self) {
+            for minute in 0..6 {
+                self.clock.set(at(30, 14, minute, 0));
+                self.count(2).await;
+            }
+        }
+
+        /// Sends one call of `account`, or of a request that the access check did not see, through
+        /// the quota step. The handler answers `status`.
+        async fn call(
+            &self,
+            account: Option<AuthenticatedAccount>,
+            with_store: bool,
+            status: StatusCode,
+        ) -> Response {
+            let state = AppState::new(Arc::new(FakeTokenVerifier::default()), sample_plan_limits());
+            let state = if with_store {
+                state.with_quota_store(Arc::clone(&self.store) as _)
+            } else {
+                state
+            };
+            let runs = Arc::clone(&self.handler_runs);
+            let handler = move || {
+                runs.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    if status == StatusCode::OK {
+                        status.into_response()
+                    } else {
+                        ApiError::NotFound.into_response()
+                    }
+                }
+            };
+            let router = Router::new()
+                .route(PATH, get(handler))
+                .route_layer(from_fn_with_state(state.clone(), enforce_quota))
+                .with_state(state);
+            let router = match account {
+                Some(account) => router.layer(Extension(account)),
+                None => router,
+            };
+            let request = Request::get(PATH).body(Body::empty()).expect(
+                "Given a hardcoded method and path, building the request should always succeed",
+            );
+            router
+                .layer(from_fn(render_problem))
+                .oneshot(request)
+                .await
+                .expect("Given the router's infallible service, calling it should always succeed")
+        }
+
+        /// Sends one call of the Free API key account to a handler that answers `200`.
+        async fn call_with_api_key(&self) -> Response {
+            self.call(Some(free_account(Channel::ApiKey)), true, StatusCode::OK)
+                .await
+        }
+
+        fn handler_runs(&self) -> usize {
+            self.handler_runs.load(Ordering::SeqCst)
+        }
+    }
+
+    /// Returns the value of the header `name`, or an empty string if the response has none.
+    fn header(response: &Response, name: &HeaderName) -> String {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    async fn body_json(response: Response) -> Value {
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("Given a fully buffered body, collecting it should always succeed")
+            .to_bytes();
+        serde_json::from_slice(&bytes)
+            .expect("Given a problem body, parsing it should always succeed")
+    }
+
+    #[tokio::test]
+    async fn should_run_the_handler_once_when_the_quota_allows_the_call() {
+        let setup = Setup::new();
+
+        let expected_result = (StatusCode::OK, 1);
+
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), setup.handler_runs());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_the_call_once_with_weight_one_when_the_quota_allows_it() {
+        let setup = Setup::new();
+
+        let expected_result = (1, "\"day\";r=10;t=34101, \"minute\";r=1;t=21".to_owned());
+
+        let response = setup.call_with_api_key().await;
+        let result = (setup.store.consumes(), header(&response, &RATE_LIMIT));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_set_the_rate_limit_headers_when_the_quota_allows_the_call() {
+        let setup = Setup::new();
+        setup.count(1).await;
+
+        let expected_result = (
+            "\"day\";q=11;w=86400, \"minute\";q=2;w=60".to_owned(),
+            "\"day\";r=9;t=34101, \"minute\";r=0;t=21".to_owned(),
+        );
+
+        let response = setup.call_with_api_key().await;
+        let result = (
+            header(&response, &RATE_LIMIT_POLICY),
+            header(&response, &RATE_LIMIT),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_use_the_limits_of_the_login_channel_when_a_login_token_calls() {
+        let setup = Setup::new();
+
+        let expected_result = "\"day\";q=40;w=86400, \"minute\";q=4;w=60";
+
+        let response = setup
+            .call(Some(free_account(Channel::Login)), true, StatusCode::OK)
+            .await;
+        let result = header(&response, &RATE_LIMIT_POLICY);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_rate_limit_headers_when_the_handler_answers_an_error() {
+        let setup = Setup::new();
+
+        let expected_result = (
+            StatusCode::NOT_FOUND,
+            "\"day\";r=10;t=34101, \"minute\";r=1;t=21".to_owned(),
+        );
+
+        let response = setup
+            .call(
+                Some(free_account(Channel::ApiKey)),
+                true,
+                StatusCode::NOT_FOUND,
+            )
+            .await;
+        let result = (response.status(), header(&response, &RATE_LIMIT));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_429_quota_exceeded_when_the_daily_limit_rejects_the_call() {
+        let setup = Setup::new();
+        setup.use_daily_limit().await;
+        setup.clock.set(at(30, 14, 31, 39));
+
+        let expected_result = (
+            StatusCode::TOO_MANY_REQUESTS,
+            "34101".to_owned(),
+            Value::from("quota_exceeded"),
+            Value::from("day"),
+            Value::from("2026-10-31T00:00:00Z"),
+        );
+
+        let response = setup.call_with_api_key().await;
+        let status = response.status();
+        let retry_after = header(&response, &RETRY_AFTER);
+        let problem = body_json(response).await;
+        let result = (
+            status,
+            retry_after,
+            problem["code"].clone(),
+            problem["policy"].clone(),
+            problem["resets_at"].clone(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_429_rate_limited_when_the_minute_limit_rejects_the_call() {
+        let setup = Setup::new();
+        setup.count(2).await;
+
+        let expected_result = (
+            StatusCode::TOO_MANY_REQUESTS,
+            "21".to_owned(),
+            Value::from("rate_limited"),
+            Value::from("minute"),
+            Value::from("2026-10-30T14:32:00Z"),
+        );
+
+        let response = setup.call_with_api_key().await;
+        let status = response.status();
+        let retry_after = header(&response, &RETRY_AFTER);
+        let problem = body_json(response).await;
+        let result = (
+            status,
+            retry_after,
+            problem["code"].clone(),
+            problem["policy"].clone(),
+            problem["resets_at"].clone(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_set_the_rate_limit_headers_when_the_quota_rejects_the_call() {
+        let setup = Setup::new();
+        setup.count(2).await;
+
+        let expected_result = (
+            "\"day\";q=11;w=86400, \"minute\";q=2;w=60".to_owned(),
+            "\"day\";r=9;t=34101, \"minute\";r=0;t=21".to_owned(),
+        );
+
+        let response = setup.call_with_api_key().await;
+        let result = (
+            header(&response, &RATE_LIMIT_POLICY),
+            header(&response, &RATE_LIMIT),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_not_run_the_handler_when_the_quota_rejects_the_call() {
+        let setup = Setup::new();
+        setup.count(2).await;
+
+        let expected_result = 0;
+
+        let _response = setup.call_with_api_key().await;
+        let result = setup.handler_runs();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_429_with_one_second_to_retry_at_the_last_second_of_the_day() {
+        let setup = Setup::new();
+        setup.use_daily_limit().await;
+        setup.clock.set(at(30, 23, 59, 59));
+
+        let expected_result = (StatusCode::TOO_MANY_REQUESTS, "1".to_owned());
+
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), header(&response, &RETRY_AFTER));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_allow_the_call_when_a_new_utc_day_starts_after_the_daily_limit() {
+        let setup = Setup::new();
+        setup.use_daily_limit().await;
+        setup.clock.set(at(31, 0, 0, 0));
+
+        let expected_result = (
+            StatusCode::OK,
+            "\"day\";r=10;t=86400, \"minute\";r=1;t=60".to_owned(),
+        );
+
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), header(&response, &RATE_LIMIT));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_500_without_the_handler_when_the_count_fails() {
+        let setup = Setup::failing();
+
+        let expected_result = (StatusCode::INTERNAL_SERVER_ERROR, 0);
+
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), setup.handler_runs());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_501_without_the_handler_when_the_state_holds_no_quota_store() {
+        let setup = Setup::new();
+
+        let expected_result = (StatusCode::NOT_IMPLEMENTED, 0);
+
+        let response = setup
+            .call(Some(free_account(Channel::ApiKey)), false, StatusCode::OK)
+            .await;
+        let result = (response.status(), setup.handler_runs());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_500_without_a_count_when_the_access_check_did_not_run() {
+        let setup = Setup::new();
+
+        let expected_result = (StatusCode::INTERNAL_SERVER_ERROR, 0, 0);
+
+        let response = setup.call(None, true, StatusCode::OK).await;
+        let result = (
+            response.status(),
+            setup.store.consumes(),
+            setup.handler_runs(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_whole_window_when_the_count_falls_on_its_first_second() {
+        let counted_at = at(30, 0, 0, 0);
+
+        let expected_result = SECONDS_PER_DAY;
+
+        let result = seconds_to_reset(counted_at, SECONDS_PER_DAY);
+
+        assert_eq!(result, expected_result);
+    }
+}

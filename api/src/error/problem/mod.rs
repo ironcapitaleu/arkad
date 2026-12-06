@@ -42,6 +42,15 @@ pub struct Problem {
     /// Each bad parameter of an `invalid_parameter` error. Other errors leave it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors: Option<Vec<ParameterError>>,
+    /// The limit that the call passed, `day` or `minute`, of a `429` error. Other errors leave it
+    /// out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(example = "minute")]
+    pub policy: Option<String>,
+    /// The time the limit resets, in RFC 3339 UTC, of a `429` error. Other errors leave it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(example = "2026-10-30T14:32:00Z")]
+    pub resets_at: Option<String>,
 }
 
 /// One bad parameter of an `invalid_parameter` [`Problem`].
@@ -88,6 +97,12 @@ impl Problem {
                     reason: reason.to_owned(),
                 }]
             }),
+            policy: error
+                .limit_reset()
+                .map(|(window, _)| window.as_str().to_owned()),
+            resets_at: error
+                .limit_reset()
+                .map(|(_, resets_at)| resets_at.to_string()),
         }
     }
 }
@@ -103,6 +118,7 @@ impl IntoResponse for Problem {
 #[cfg(test)]
 mod tests {
     use axum::http::HeaderValue;
+    use jiff::Timestamp;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -126,6 +142,32 @@ mod tests {
             "detail": "The path does not exist.",
             "code": "not_found",
             "request_id": "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70",
+        });
+
+        let result = serde_json::to_value(problem)
+            .expect("Given a struct of strings and a number, serializing it should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_serialize_the_policy_and_the_reset_for_rate_limited() {
+        let resets_at = Timestamp::from_second(1_793_370_720)
+            .expect("Given a time in 2026, the timestamp should always be in range");
+        let problem = Problem::new(
+            ApiError::RateLimited { resets_at },
+            "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70",
+        );
+
+        let expected_result = json!({
+            "type": "/errors/rate_limited",
+            "title": "Rate limit exceeded",
+            "status": 429,
+            "detail": "The account passed its limit of calls per minute. Retry after the seconds in `Retry-After`.",
+            "code": "rate_limited",
+            "request_id": "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70",
+            "policy": "minute",
+            "resets_at": "2026-10-30T14:32:00Z",
         });
 
         let result = serde_json::to_value(problem)

@@ -5,7 +5,7 @@
 
 use axum::extract::Request;
 use axum::http::HeaderValue;
-use axum::http::header::WWW_AUTHENTICATE;
+use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE, WWW_AUTHENTICATE};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -18,8 +18,9 @@ use crate::middleware::request_id::RequestId;
 /// [`RequestId`], the middleware creates one, so an error response always has a body. That ID
 /// matches no `X-Request-Id` header.
 ///
-/// If the error has a [`challenge`](ApiError::challenge), the response carries it in the
-/// `WWW-Authenticate` header.
+/// The problem response keeps every header of the error response but `Content-Type` and
+/// `Content-Length`, such as the `Retry-After` of a `429`. If the error has a
+/// [`challenge`](ApiError::challenge), the response carries it in the `WWW-Authenticate` header.
 pub async fn render_problem(request: Request, next: Next) -> Response {
     let request_id = request.extensions().get::<RequestId>().cloned();
     let response = next.run(request).await;
@@ -27,27 +28,71 @@ pub async fn render_problem(request: Request, next: Next) -> Response {
         return response;
     };
     let request_id = request_id.unwrap_or_else(RequestId::generate);
-    let mut response = Problem::new(error, request_id.as_str()).into_response();
-    if let Some(challenge) = error.challenge() {
-        response
-            .headers_mut()
-            .insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
+    let mut problem_response = Problem::new(error, request_id.as_str()).into_response();
+    let headers = problem_response.headers_mut();
+    for (name, value) in response.headers() {
+        if name != CONTENT_TYPE && name != CONTENT_LENGTH {
+            headers.append(name, value.clone());
+        }
     }
-    response
+    if let Some(challenge) = error.challenge() {
+        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
+    }
+    problem_response
 }
 
 #[cfg(test)]
 mod tests {
     use axum::Router;
     use axum::body::Body;
+    use axum::http::header::RETRY_AFTER;
     use axum::middleware::from_fn;
     use http_body_util::BodyExt;
+    use jiff::Timestamp;
     use pretty_assertions::assert_eq;
     use serde_json::Value;
     use tower::ServiceExt;
 
     use super::*;
     use crate::error::not_found;
+
+    /// Answers with [`ApiError::RateLimited`] and a `Retry-After` header.
+    async fn rate_limited() -> Response {
+        let mut response = ApiError::RateLimited {
+            resets_at: Timestamp::UNIX_EPOCH,
+        }
+        .into_response();
+        response
+            .headers_mut()
+            .insert(RETRY_AFTER, HeaderValue::from_static("21"));
+        response
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_headers_of_the_error_response_when_writing_the_problem_body() {
+        let router = Router::new()
+            .fallback(rate_limited)
+            .layer(from_fn(render_problem));
+        let request = Request::get("/limited").body(Body::empty()).expect(
+            "Given a hardcoded method and path, building the request should always succeed",
+        );
+
+        let expected_result = (
+            Some(HeaderValue::from_static("21")),
+            Some(HeaderValue::from_static("application/problem+json")),
+        );
+
+        let response = router
+            .oneshot(request)
+            .await
+            .expect("Given the router's infallible service, calling it should always succeed");
+        let result = (
+            response.headers().get(RETRY_AFTER).cloned(),
+            response.headers().get(CONTENT_TYPE).cloned(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
 
     #[tokio::test]
     async fn should_write_the_problem_body_when_the_request_holds_no_request_id() {

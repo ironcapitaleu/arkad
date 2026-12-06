@@ -5,8 +5,8 @@
 //! Every route registers through [`OpenApiRouter`] and the `routes!` macro. The macro adds the
 //! route to the router and to the spec in one step, so the two list the same routes.
 //!
-//! The routes under `/v1/account` run two middleware before their handlers:
-//! [`require_login_token`] first, then [`check_access`].
+//! The routes under `/v1/account` run three middleware before their handlers:
+//! [`require_login_token`] first, then [`check_access`], then [`enforce_quota`].
 //!
 //! ## Modules
 //!
@@ -23,6 +23,7 @@ use utoipa_axum::routes;
 
 use crate::error::Problem;
 use crate::middleware::authentication::{check_access, require_login_token};
+use crate::middleware::quota::enforce_quota;
 use crate::routes::AppState;
 
 pub mod account;
@@ -40,11 +41,12 @@ pub const V1_PREFIX: &str = "/v1";
 pub struct V1Spec;
 
 /// Builds the router of every `/v1` route together with its spec. The account routes check the
-/// credential with the ports of `state`.
+/// credential and count the call with the ports of `state`.
 #[must_use]
 pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
     build(|account| {
         account
+            .route_layer(from_fn_with_state(state.clone(), enforce_quota))
             .route_layer(from_fn_with_state(state.clone(), check_access))
             .route_layer(from_fn(require_login_token))
     })

@@ -49,6 +49,16 @@
               }
             }
           },
+          "429": {
+            "description": "The account passed its daily or its per-minute limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed to list the keys",
             "content": {
@@ -60,7 +70,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store or no plan store yet",
+            "description": "The server has no key store, no plan store, or no quota store yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -139,6 +149,16 @@
               }
             }
           },
+          "429": {
+            "description": "The account passed its daily or its per-minute limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed to create the key",
             "content": {
@@ -150,7 +170,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store or no plan store yet",
+            "description": "The server has no key store, no plan store, or no quota store yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -226,6 +246,16 @@
               }
             }
           },
+          "429": {
+            "description": "The account passed its daily or its per-minute limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed to revoke the key",
             "content": {
@@ -237,7 +267,7 @@
             }
           },
           "501": {
-            "description": "The server has no key store or no plan store yet",
+            "description": "The server has no key store, no plan store, or no quota store yet",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1441,10 +1471,26 @@
             },
             "description": "Each bad parameter of an `invalid_parameter` error. Other errors leave it out."
           },
+          "policy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The limit that the call passed, `day` or `minute`, of a `429` error. Other errors leave it\nout.",
+            "example": "minute"
+          },
           "request_id": {
             "type": "string",
             "description": "The ID of the request. The `X-Request-Id` header carries the same value.",
             "example": "req_019a5f3c7e2b7d4e8f1a2b3c4d5e6f70"
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The time the limit resets, in RFC 3339 UTC, of a `429` error. Other errors leave it out.",
+            "example": "2026-10-30T14:32:00Z"
           },
           "status": {
             "type": "integer",

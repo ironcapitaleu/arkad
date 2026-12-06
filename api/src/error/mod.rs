@@ -12,11 +12,13 @@
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::shared::fiscal_period::UnsupportedFiscalPeriod;
 use crate::shared::pascal_case::InvalidPascalCase;
 use crate::shared::period::UnsupportedPeriod;
+use crate::shared::window::Window;
 use crate::traits::token_verifier::TokenError;
 
 pub mod problem;
@@ -70,6 +72,18 @@ pub enum ApiError {
     /// The account has no API key with the ID. A key of another account gets the same error.
     #[error("[ApiKeyNotFound] The account has no API key with the ID")]
     ApiKeyNotFound,
+    /// The account used the daily limit of its channel.
+    #[error("[QuotaExceeded] The account used its daily limit until '{resets_at}'")]
+    QuotaExceeded {
+        /// The next 00:00 UTC, when the daily limit resets.
+        resets_at: Timestamp,
+    },
+    /// The account passed the per-minute limit of its channel.
+    #[error("[RateLimited] The account passed its per-minute limit until '{resets_at}'")]
+    RateLimited {
+        /// The start of the next clock minute, when the per-minute limit resets.
+        resets_at: Timestamp,
+    },
 }
 
 impl ApiError {
@@ -86,6 +100,7 @@ impl ApiError {
             Self::LoginRequired | Self::PlanRequired => StatusCode::FORBIDDEN,
             Self::InvalidParameter { .. } => StatusCode::BAD_REQUEST,
             Self::ApiKeyLimitReached => StatusCode::CONFLICT,
+            Self::QuotaExceeded { .. } | Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
         }
     }
 
@@ -104,6 +119,8 @@ impl ApiError {
             Self::InvalidParameter { .. } => "invalid_parameter",
             Self::ApiKeyLimitReached => "api_key_limit_reached",
             Self::ApiKeyNotFound => "api_key_not_found",
+            Self::QuotaExceeded { .. } => "quota_exceeded",
+            Self::RateLimited { .. } => "rate_limited",
         }
     }
 
@@ -122,6 +139,8 @@ impl ApiError {
             Self::InvalidParameter { .. } => "Invalid parameter",
             Self::ApiKeyLimitReached => "API key limit reached",
             Self::ApiKeyNotFound => "API key not found",
+            Self::QuotaExceeded { .. } => "Daily quota exceeded",
+            Self::RateLimited { .. } => "Rate limit exceeded",
         }
     }
 
@@ -141,7 +160,9 @@ impl ApiError {
             | Self::PlanRequired
             | Self::InvalidParameter { .. }
             | Self::ApiKeyLimitReached
-            | Self::ApiKeyNotFound => None,
+            | Self::ApiKeyNotFound
+            | Self::QuotaExceeded { .. }
+            | Self::RateLimited { .. } => None,
         }
     }
 
@@ -164,6 +185,23 @@ impl ApiError {
                 "The account already holds 10 active API keys. Revoke one to create another."
             }
             Self::ApiKeyNotFound => "The account has no API key with this ID.",
+            Self::QuotaExceeded { .. } => {
+                "The account used its daily limit of calls. The limit resets at 00:00 UTC."
+            }
+            Self::RateLimited { .. } => {
+                "The account passed its limit of calls per minute. Retry after the seconds in `Retry-After`."
+            }
+        }
+    }
+
+    /// Returns the window whose limit rejected the call, and the time it resets, or `None` for
+    /// every error but a `429`.
+    #[must_use]
+    pub const fn limit_reset(self) -> Option<(Window, Timestamp)> {
+        match self {
+            Self::QuotaExceeded { resets_at } => Some((Window::Day, resets_at)),
+            Self::RateLimited { resets_at } => Some((Window::Minute, resets_at)),
+            _ => None,
         }
     }
 
@@ -261,6 +299,95 @@ mod tests {
         );
 
         let result = error.detail();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_answer_429_when_quota_exceeded_becomes_a_response() {
+        let error = ApiError::QuotaExceeded {
+            resets_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = StatusCode::TOO_MANY_REQUESTS;
+
+        let result = error.into_response().status();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_answer_429_when_rate_limited_becomes_a_response() {
+        let error = ApiError::RateLimited {
+            resets_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = StatusCode::TOO_MANY_REQUESTS;
+
+        let result = error.into_response().status();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_contract_code_for_quota_exceeded() {
+        let error = ApiError::QuotaExceeded {
+            resets_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = "quota_exceeded";
+
+        let result = error.code();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_contract_code_for_rate_limited() {
+        let error = ApiError::RateLimited {
+            resets_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = "rate_limited";
+
+        let result = error.code();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_day_window_and_its_reset_for_quota_exceeded() {
+        let resets_at = Timestamp::from_second(86_400)
+            .expect("Given a small number of seconds, the timestamp should always be in range");
+        let error = ApiError::QuotaExceeded { resets_at };
+
+        let expected_result = Some((Window::Day, resets_at));
+
+        let result = error.limit_reset();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_minute_window_and_its_reset_for_rate_limited() {
+        let resets_at = Timestamp::from_second(60)
+            .expect("Given a small number of seconds, the timestamp should always be in range");
+        let error = ApiError::RateLimited { resets_at };
+
+        let expected_result = Some((Window::Minute, resets_at));
+
+        let result = error.limit_reset();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_limit_reset_for_not_found() {
+        let error = ApiError::NotFound;
+
+        let expected_result = None;
+
+        let result = error.limit_reset();
 
         assert_eq!(result, expected_result);
     }
