@@ -43,8 +43,8 @@ LEFT JOIN counted ON true";
 ///
 /// The parameters are the account, the channel, and the time of the count. The store binds the
 /// time that [`CONSUME`] returned, so both statements read the same day and minute. A day without
-/// a row and a minute before the minute of the call give 0. A late call, as in [`CONSUME`], reads
-/// the minute of the row, and gets its start as `counted_at`.
+/// a row and a minute before the minute of the call give 0. For a late call, as in [`CONSUME`], it
+/// reads the minute of the row and returns the start of that minute as `counted_at`.
 pub const READ_COUNTS: &str = "
 WITH clock AS (SELECT coalesce($3::timestamptz, now()) AS counted_at)
 SELECT coalesce(u.calls, 0) AS day_calls,

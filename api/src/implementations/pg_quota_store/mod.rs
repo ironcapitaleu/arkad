@@ -333,6 +333,39 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_return_the_start_of_the_newer_minute_when_a_late_call_counts() {
+        let database = test_database().await;
+        let clock = FakeClock::default();
+        let store = PgQuotaStore::with_clock(database.pool.clone(), clock.clone());
+        let minute_of_the_row: Timestamp = "2026-11-26T12:01:00Z"
+            .parse()
+            .expect("Given a hardcoded RFC 3339 time, the parse should always succeed");
+        clock.set(minute_of_the_row);
+        store
+            .consume(request(10, 10))
+            .await
+            .expect("Given a reachable test database, the count should always succeed");
+        // The call at 12:00:59 comes after the call at 12:01:00, as a call that waited on the row
+        // lock does.
+        clock.set(
+            "2026-11-26T12:00:59Z"
+                .parse()
+                .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
+        );
+
+        let expected_result = Ok(QuotaDecision::Allowed(QuotaState {
+            day_calls: 2,
+            minute_calls: 2,
+            counted_at: minute_of_the_row,
+        }));
+
+        let result = store.consume(request(10, 10)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_report_the_counts_of_the_newer_minute_when_the_minute_limit_rejects_a_late_call()
      {
         let database = test_database().await;
