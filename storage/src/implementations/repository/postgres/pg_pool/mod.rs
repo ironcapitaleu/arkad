@@ -58,6 +58,10 @@ macro_rules! statement_methods {
         /// # Errors
         ///
         /// Returns a [`FailedPostgresOperation`] if the statement fails or passes its time limit.
+        ///
+        /// # Panics
+        ///
+        /// Does not panic: only the drop of the client takes its connection.
         pub async fn query(
             &self,
             sql: &str,
@@ -75,6 +79,10 @@ macro_rules! statement_methods {
         ///
         /// Returns a [`FailedPostgresOperation`] if the statement fails or passes its time limit,
         /// or if the result does not have exactly one row.
+        ///
+        /// # Panics
+        ///
+        /// Does not panic: only the drop of the client takes its connection.
         pub async fn query_one(
             &self,
             sql: &str,
@@ -92,6 +100,10 @@ macro_rules! statement_methods {
         ///
         /// Returns a [`FailedPostgresOperation`] if the statement fails or passes its time limit,
         /// or if the result has more than one row.
+        ///
+        /// # Panics
+        ///
+        /// Does not panic: only the drop of the client takes its connection.
         pub async fn query_opt(
             &self,
             sql: &str,
@@ -107,6 +119,10 @@ macro_rules! statement_methods {
         /// # Errors
         ///
         /// Returns a [`FailedPostgresOperation`] if the statement fails or passes its time limit.
+        ///
+        /// # Panics
+        ///
+        /// Does not panic: only the drop of the client takes its connection.
         pub async fn execute(
             &self,
             sql: &str,
@@ -199,13 +215,17 @@ impl PgClient {
     /// # Errors
     ///
     /// Returns a [`FailedPostgresOperation`] if the `BEGIN` fails or passes its time limit.
+    ///
+    /// # Panics
+    ///
+    /// Does not panic: only the drop of the client takes its connection.
     pub async fn transaction(&mut self) -> Result<PgTransaction<'_>, FailedPostgresOperation> {
         let Self {
             inner,
             statement_timeout,
             timed_out,
         } = self;
-        let connection = present(inner);
+        let connection = connection_of(inner);
         let inner = within(*statement_timeout, timed_out, connection.transaction()).await?;
         Ok(PgTransaction {
             inner,
@@ -228,8 +248,8 @@ impl PgClient {
     }
 }
 
-/// Returns the connection of a [`PgClient`] for a transaction.
-const fn present(connection: &mut Option<Object>) -> &mut Object {
+/// Returns the connection of a [`PgClient`], for the transaction it starts.
+const fn connection_of(connection: &mut Option<Object>) -> &mut Object {
     connection.as_mut().expect(CONNECTION_EXPECT)
 }
 
@@ -347,7 +367,10 @@ mod tests {
             .client()
             .await
             .expect("Given a reachable test database, a connection should always open");
-        let _timed_out = client.query("SELECT pg_sleep(2)", &[]).await;
+        let _timed_out = client
+            .query("SELECT pg_sleep(2)", &[])
+            .await
+            .expect_err("Given a 100 ms limit, pg_sleep(2) should pass its time limit");
         drop(client);
 
         let expected_result = None;

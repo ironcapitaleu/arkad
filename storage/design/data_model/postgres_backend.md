@@ -69,9 +69,9 @@ type, and runs the statement through `query_typed` of `tokio-postgres`. No metho
 statement.
 
 A caller waits at most 5 seconds for a free connection, and the pool takes at most 5 seconds to
-open one. Each statement, `BEGIN`, and `COMMIT` waits at most 5 seconds by default, on the client.
-Supavisor in transaction mode does not pass a `statement_timeout` of the startup options to the
-server.
+open one. Each statement, `BEGIN`, and `COMMIT` waits at most 5 seconds by default. The limit runs
+on the client, because Supavisor in transaction mode does not pass a `statement_timeout` of the
+startup options to the server.
 
 The server can still run a statement past its limit, and the next statement on the connection
 waits behind it. So a `PgClient` whose statement passed its limit takes its connection out of the
