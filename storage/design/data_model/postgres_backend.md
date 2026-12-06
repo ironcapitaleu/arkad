@@ -6,8 +6,9 @@ This note describes how the Postgres backend works: what the Postgres client in 
 adapter, how an adapter in another crate uses it, how a database error becomes a storage error, and
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
-Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds no
-Postgres client. This note describes the client that the first Postgres adapter adds.
+Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds the
+Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStore`, and
+`PgAccountPlanRepository`.
 
 | Decision | Record |
 | -------- | ------ |
@@ -50,19 +51,38 @@ feature `gcs` compiles the GCS backend. The client holds no table and no SQL of 
 ## The Client
 
 The module `postgres` wraps `tokio-postgres` and `deadpool-postgres`, so an adapter names no type
-of either crate.
+of either crate. It re-exports `Type`, `ToSql`, and `FromSql` of `tokio-postgres`, so an adapter
+binds a parameter and reads a column without a dependency on the driver.
 
 | Item | What it does |
 | ---- | ------------ |
-| `PgConfig` | The URL and the size of the pool. `main` reads the URL from `DATABASE_URL` |
-| `PgPool` | The pool, built once in `main` from a `PgConfig`. A clone shares the same connections |
+| `PgConfig` | The URL, the size of the pool, and the time limit of each statement. Its `Debug` output leaves the URL out, because the URL holds the password |
+| `PgPool` | The pool, built once from a `PgConfig`. A clone shares the same connections. It opens a connection when a caller needs one |
 | `PgClient` | One connection from the pool, back in the pool when it drops |
 | `PgTransaction` | A transaction on one `PgClient`. `commit` ends it. A drop without `commit` rolls it back |
+| `PgRow` | One row of a result. `get` reads a column by its name |
+| `FailedPostgresOperation` | The error of a statement, of the pool, or of a column read. `?` turns it into a `ReadError` or a `WriteError` |
 
 `PgClient` and `PgTransaction` offer the same statement methods: `query`, `query_one`,
 `query_opt`, and `execute`. Each takes the SQL and a list of parameters, each with its Postgres
 type, and runs the statement through `query_typed` of `tokio-postgres`. No method prepares a
 statement.
+
+A caller waits at most 5 seconds for a free connection, and the pool takes at most 5 seconds to
+open one. Each statement, `BEGIN`, and `COMMIT` waits at most 5 seconds by default. The limit runs
+on the client, because Supavisor in transaction mode does not pass a `statement_timeout` of the
+startup options to the server.
+
+The server can still run a statement past its limit, and the next statement on the connection
+waits behind it. So a `PgClient` whose statement passed its limit takes its connection out of the
+pool when it drops, and the pool opens a new one. A `COMMIT` past its limit can still have
+committed, so the caller does not know the outcome.
+
+The pool connects without TLS.
+[ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) names
+`tokio-postgres-rustls` for TLS. No `main` builds a pool yet, and a hosted connection needs the CA
+of Supabase. So `PgConfig::new` refuses a URL without `sslmode=disable`, and no URL connects in
+cleartext by mistake.
 
 ```rust
 let row = client
@@ -96,6 +116,9 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 | Missing privilege or failed login | `42501`, class `28` | `WriteError::Backend(UnauthorizedAccess)` | `ReadError::Backend(UnauthorizedAccess)` |
 | Connection lost, server shutting down | Class `08`, `57P01` to `57P03` | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Pool timeout, closed connection, I/O error | None | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
+| A statement past its time limit | None | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
+| Supavisor at its client limit | `XX000` | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
+| A missing column, or a value that does not fit the Rust type | None | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
 | Any other error | Any other | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
 
 - The reason of each error reads `SQLSTATE <code>: <message>`, built from `DbError::code` and
@@ -106,8 +129,10 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 - The adapters run at `READ COMMITTED`, the default of Postgres. At that level Postgres raises no
   `40001`. A deadlock, `40P01`, stays a `FailedOperation`, and no caller retries it.
   The module `postgres` does not retry on its own.
-- The SQLSTATE that Supavisor sends when it reaches its client limit is not measured. The first
-  adapter ticket measures it and adds its row.
+- Supavisor sends `XX000` with the message `(EMAXCONN) max client connections reached, limit: 200`
+  to the client past its limit. `XX000` is the class of internal errors, so the row maps to
+  `FailedOperation`. Measured on 2026-12-06 on the local stack: Supavisor 2.10.1,
+  `max_client_conn = 200`, with 230 clients of one `PgPool` through the transaction pooler.
 
 ## An Adapter in `api`
 
@@ -117,28 +142,55 @@ The adapters live in `api`, next to their ports
 
 | Adapter | Port | Statements |
 | ------- | ---- | ---------- |
-| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest. `persist` takes `pg_advisory_xact_lock` on the account, counts the active keys, and inserts, in one `PgTransaction`. `list_by_account`. `revoke` |
-| `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers |
-| `PgAccountPlanRepository` | `AccountPlanRepository` | `get` by account. An account without a subscription row is on `Free` |
+| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and counts the active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
+| `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers. `get` reads the calls of one account, channel, and UTC day |
+| `PgAccountPlanRepository` | `AccountPlanRepository` | None yet. `get` returns `Free` for every account, until the epic "MVP Payments and Account Area" stores the subscriptions |
 
 At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the
 lock, two calls of `persist` at once both count one key below the limit, and both insert. The lock
 makes the second call wait for the first.
 
-- The lock runs as its own statement, before the count. Postgres takes the snapshot of a statement
-  when the statement starts. So a count in the same statement as the lock does not see the row that
-  the first call committed during the wait. The count and the insert can share one statement.
+- The lock runs as its own statement, before the insert and the count. Postgres takes the snapshot
+  of a statement when the statement starts. So a count in the same statement as the lock does not
+  see the row that the first call committed during the wait.
+- The insert runs before the count. So a key with a known digest or key ID fails with
+  `ConflictingWrite`, also at the limit, as the contract of `ApiKeyRepository` says. If the count
+  passes the limit, `persist` returns `FailedIntegrityCheck`, and the transaction rolls back.
 - The lock takes two `int4` keys: a constant of `PgApiKeyRepository`, and `hashtext` of the
-  account ID, as in `pg_advisory_xact_lock(<constant>, hashtext($1::text))`. The constant keeps the
+  account ID, as in `pg_advisory_xact_lock(<constant>, hashtext($2::text))`. The constant keeps the
   lock apart from other advisory locks in the shared database. A hash collision only makes two
   accounts wait on each other.
-- The Postgres tests of `PgApiKeyRepository` run two calls at once at the limit.
+- The Postgres tests of `PgApiKeyRepository` run five calls at once for an account with 9 active
+  keys. Exactly one call stores its key.
 
-`main` builds one `PgPool` and passes it to each adapter. The middleware and the handlers hold the
+`get` of an active key that no call used in the last hour starts a tokio task, and returns without
+waiting for it. The task sets `last_used_at` to `now()`. Its `UPDATE` checks the hour again, so
+two instances that read one key at once write it once. If the update fails, the task logs the
+`warn` event `api_last_used_update_failed`, and the call goes on. The access check reads a key
+through a cache, so `get` runs at most once per minute per key and instance.
+
+`PgQuotaStore` counts a call in one statement, outside a transaction. The upsert locks the row of
+the account, channel, and day, so calls at the same time wait on each other, and the limits hold.
+
+- A call whose weight alone passes a limit gets no upsert. The upsert checks the limits on its
+  update path only, so without this check the first call of a day would count past a limit.
+- If the upsert returns no counts, a limit rejected the call, and the upsert wrote nothing. The
+  store then reads the row once, for the counts without the call, at the time that the upsert
+  used. The day window wins if the daily limit rejects the call.
+- A call that waited on the row lock can start in a minute before the minute of the row. It
+  counts into the minute of the row, so `minute_start` never moves back, and a late call cannot
+  reset the count of the newer minute. Its `counted_at` is the start of that minute, also on a
+  rejection, so the counts always belong to the minute of `counted_at`.
+- Each statement takes the time of the count as a parameter, `coalesce($n::timestamptz, now())`.
+  The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
+  the Postgres tests bind a time, so the contract checks can choose the day and the minute.
+
+`main` passes no Postgres adapter to `AppState` yet. The middleware and the handlers hold the
 adapters as ports, so their tests keep using the fakes.
 
 The contract checks of each port run against the adapter too. A Postgres test of an adapter
-starts from an empty table, calls the shared check with the adapter, and needs `DATABASE_URL`.
+starts from test accounts without rows, calls the shared check with the adapter, and needs
+`DATABASE_URL`.
 
 ## Migrations and Tests
 
@@ -148,21 +200,33 @@ Each table comes from a migration in `supabase/migrations/`
 | Where | How the database gets its tables |
 | ----- | -------------------------------- |
 | Laptop | `supabase start` applies every migration. `supabase migration up` applies a new one |
-| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, and Kong. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access` |
+| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, Kong, and Supavisor. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access`. Last, it runs the Postgres tests of `api` through the pooler |
 | Hosted project | A CD step runs `supabase db push`. No ticket owns it yet |
 
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
 run through it in transaction mode, so a named statement fails in a test as it fails in production.
-The local stack needs `[db.pooler] enabled = true` and `pool_mode = "transaction"` in
-`supabase/config.toml`. Both are off while no test needs the pooler.
+`supabase/config.toml` sets `[db.pooler] enabled = true` and `pool_mode = "transaction"`.
 
 | Path | Local URL |
 | ---- | --------- |
-| Pooler, transaction mode | `postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres` |
-| Direct | `postgres://postgres:postgres@127.0.0.1:54322/postgres` |
+| Pooler, transaction mode | `postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable` |
+| Direct | `postgres://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable` |
 
 The local user of the pooler names the tenant `pooler-dev` of the local stack. A hosted project
 uses `postgres.<project-ref>` and port 6543.
+
+A Postgres test is `#[ignore]`, so `cargo test` skips it. To run the tests on a laptop, start the
+local stack and run:
+
+```sh
+export DATABASE_URL='postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable'
+cargo test -p storage --features postgres --lib -- --ignored repository::postgres::
+cargo test -p api --lib -- --ignored implementations::pg_
+```
+
+The tests share one database, so a lock in `api::tests::postgres` runs them one at a time. Each
+test deletes the counts of the test accounts `00000000-0000-0000-0000-000000000001` to `…0003`,
+deletes the accounts from `auth.users`, which deletes their keys, and creates them again.
 
 ## Schema of the Access Tables
 

@@ -43,6 +43,8 @@ pub enum ApiEvent {
     RequestFailed,
     /// A refresh of the signing keys for login tokens failed, so the old keys stay in use.
     SigningKeyRefreshFailed,
+    /// An update of the last use of an API key failed. The call that used the key goes on.
+    LastUsedUpdateFailed,
 }
 
 impl Display for ApiEvent {
@@ -54,6 +56,7 @@ impl Display for ApiEvent {
             Self::Stopped => write!(f, "api_stopped"),
             Self::RequestFailed => write!(f, "api_request_failed"),
             Self::SigningKeyRefreshFailed => write!(f, "api_signing_key_refresh_failed"),
+            Self::LastUsedUpdateFailed => write!(f, "api_last_used_update_failed"),
         }
     }
 }
@@ -234,6 +237,17 @@ mod tests {
         let event = ApiEvent::SigningKeyRefreshFailed;
 
         let expected_result = "api_signing_key_refresh_failed";
+
+        let result = event.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_snake_case_name_for_last_used_update_failed_event() {
+        let event = ApiEvent::LastUsedUpdateFailed;
+
+        let expected_result = "api_last_used_update_failed";
 
         let result = event.to_string();
 

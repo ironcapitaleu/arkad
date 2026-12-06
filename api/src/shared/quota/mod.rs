@@ -52,7 +52,8 @@ pub struct QuotaState {
     pub day_calls: u32,
     /// The sum of the weights of the calls that the store counted in the clock minute.
     pub minute_calls: u32,
-    /// The time of the count, by the clock of the store.
+    /// The time of the count, by the clock of the store. The counts belong to the clock minute of
+    /// this time.
     pub counted_at: Timestamp,
 }
 

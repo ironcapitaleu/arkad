@@ -1,0 +1,65 @@
+//! # Postgres
+//!
+//! Provides the Postgres client that the Postgres adapters of other crates share: the
+//! [`PgConfig`] and the [`PgPool`] built from it, the [`PgClient`] and the [`PgTransaction`] that
+//! run statements, the [`PgRow`] of a result, and the [`FailedPostgresOperation`] that turns into a storage error.
+//! Only the feature `postgres` compiles this module.
+//!
+//! Every statement runs as an unnamed statement in one round trip, through `query_typed` of
+//! `tokio-postgres`. No method prepares a named statement, so every statement works through the
+//! transaction pooler of Supabase. The client holds no table and no SQL of one crate. The client
+//! connects without TLS.
+//!
+//! ## Modules
+//!
+//! - [`constants`]: The time limits of the pool and of each statement.
+//! - [`pg_config`]: The [`PgConfig`] of a pool, and the [`InvalidDatabaseUrl`] error.
+//! - [`failed_postgres_operation`]: The [`FailedPostgresOperation`] of a statement, and its conversion into a storage error.
+//! - [`pg_pool`]: The [`PgPool`], and the [`PgClient`] and [`PgTransaction`] it gives.
+//! - [`pg_row`]: The [`PgRow`] of a result.
+//!
+//! ## Usage
+//!
+//! An adapter binds each parameter with its Postgres type. The `?` turns a [`FailedPostgresOperation`] into the
+//! [`ReadError`](crate::ReadError) or the [`WriteError`](crate::WriteError) of the port:
+//!
+//! ```rust,no_run
+//! use std::num::NonZeroUsize;
+//!
+//! use storage::ReadError;
+//! use storage::implementations::repository::postgres::{PgConfig, PgPool, Type};
+//!
+//! async fn count_keys(url: &str) -> Result<i64, ReadError> {
+//!     let max_size = NonZeroUsize::new(4)
+//!         .expect("Given a hardcoded size above zero, the creation should always succeed");
+//!     let config = PgConfig::new(url, max_size)
+//!         .expect("Given the URL of the local stack, the parse should always succeed");
+//!     let pool = PgPool::new(&config);
+//!     let client = pool.client().await?;
+//!     let environment = "test";
+//!     let row = client
+//!         .query_one(
+//!             "SELECT count(*) AS keys FROM access.api_keys WHERE environment = $1",
+//!             &[(&environment, Type::TEXT)],
+//!         )
+//!         .await?;
+//!     Ok(row.get("keys")?)
+//! }
+//! ```
+
+pub mod constants;
+pub mod failed_postgres_operation;
+pub mod pg_config;
+pub mod pg_pool;
+pub mod pg_row;
+
+pub use failed_postgres_operation::FailedPostgresOperation;
+pub use pg_config::{InvalidDatabaseUrl, PgConfig};
+pub use pg_pool::{PgClient, PgPool, PgTransaction};
+pub use pg_row::PgRow;
+/// The traits and the type that bind a parameter and read a column, so an adapter names no type
+/// of `tokio-postgres`.
+pub use tokio_postgres::types::{FromSql, ToSql, Type};
+
+/// A parameter of a statement: the value and its Postgres type.
+pub type PgParam<'value> = (&'value (dyn ToSql + Sync), Type);
