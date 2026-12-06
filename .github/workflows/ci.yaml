@@ -134,9 +134,12 @@ jobs:
       with:
         toolchain: ${{ steps.toolchain.outputs.version }}
     - uses: Swatinem/rust-cache@v2
-    # The Postgres tests of the `api` adapters are the only ignored unit tests of `api`. They run
-    # through the transaction pooler, so a named statement fails here as it fails in production.
+    # The ignored tests of the Postgres client in `storage` and of the Postgres adapters in `api`.
+    # They run through the transaction pooler, so a named statement fails here as it fails in
+    # production.
     - name: Postgres Tests
-      run: cargo test -p api --lib -- --ignored
+      run: |
+        cargo test -p storage --features postgres --lib -- --ignored repository::postgres::
+        cargo test -p api --lib -- --ignored implementations::pg_
       env:
-        DATABASE_URL: postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres
+        DATABASE_URL: postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable

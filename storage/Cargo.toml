@@ -37,7 +37,8 @@ uuid = { version = "1.23.2", features = ["serde"] }
 # limits how long the run takes.
 gcs = ["dep:reqwest", "tokio/process", "tokio/time"]
 # The Postgres client that the Postgres adapters of other crates share (ADR 0096).
-postgres = ["dep:deadpool-postgres", "dep:tokio-postgres"]
+# `tokio/time` limits how long a statement takes.
+postgres = ["dep:deadpool-postgres", "dep:tokio-postgres", "tokio/time"]
 
 [dev-dependencies]
 dhat = "0.3.3"

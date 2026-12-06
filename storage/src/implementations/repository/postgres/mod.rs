@@ -2,7 +2,7 @@
 //!
 //! Provides the Postgres client that the Postgres adapters of other crates share: the
 //! [`PgConfig`] and the [`PgPool`] built from it, the [`PgClient`] and the [`PgTransaction`] that
-//! run statements, the [`PgRow`] of a result, and the [`PgError`] that turns into a storage error.
+//! run statements, the [`PgRow`] of a result, and the [`FailedPostgresOperation`] that turns into a storage error.
 //! Only the feature `postgres` compiles this module.
 //!
 //! Every statement runs as an unnamed statement in one round trip, through `query_typed` of
@@ -14,13 +14,13 @@
 //!
 //! - [`constants`]: The time limits of the pool.
 //! - [`pg_config`]: The [`PgConfig`] of a pool, and the [`InvalidDatabaseUrl`] error.
-//! - [`pg_error`]: The [`PgError`] of a statement, and its conversion into a storage error.
+//! - [`failed_postgres_operation`]: The [`FailedPostgresOperation`] of a statement, and its conversion into a storage error.
 //! - [`pg_pool`]: The [`PgPool`], and the [`PgClient`] and [`PgTransaction`] it gives.
 //! - [`pg_row`]: The [`PgRow`] of a result.
 //!
 //! ## Usage
 //!
-//! An adapter binds each parameter with its Postgres type. The `?` turns a [`PgError`] into the
+//! An adapter binds each parameter with its Postgres type. The `?` turns a [`FailedPostgresOperation`] into the
 //! [`ReadError`](crate::ReadError) or the [`WriteError`](crate::WriteError) of the port:
 //!
 //! ```rust,no_run
@@ -48,13 +48,13 @@
 //! ```
 
 pub mod constants;
+pub mod failed_postgres_operation;
 pub mod pg_config;
-pub mod pg_error;
 pub mod pg_pool;
 pub mod pg_row;
 
+pub use failed_postgres_operation::FailedPostgresOperation;
 pub use pg_config::{InvalidDatabaseUrl, PgConfig};
-pub use pg_error::PgError;
 pub use pg_pool::{PgClient, PgPool, PgTransaction};
 pub use pg_row::PgRow;
 /// The traits and the type that bind a parameter and read a column, so an adapter names no type

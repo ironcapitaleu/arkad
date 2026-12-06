@@ -56,12 +56,12 @@ binds a parameter and reads a column without a dependency on the driver.
 
 | Item | What it does |
 | ---- | ------------ |
-| `PgConfig` | The URL and the size of the pool. Its `Debug` output leaves the URL out, because the URL holds the password |
+| `PgConfig` | The URL, the size of the pool, and the time limit of each statement. Its `Debug` output leaves the URL out, because the URL holds the password |
 | `PgPool` | The pool, built once from a `PgConfig`. A clone shares the same connections. It opens a connection when a caller needs one |
 | `PgClient` | One connection from the pool, back in the pool when it drops |
 | `PgTransaction` | A transaction on one `PgClient`. `commit` ends it. A drop without `commit` rolls it back |
 | `PgRow` | One row of a result. `get` reads a column by its name |
-| `PgError` | The error of a statement, of the pool, or of a column read. `?` turns it into a `ReadError` or a `WriteError` |
+| `FailedPostgresOperation` | The error of a statement, of the pool, or of a column read. `?` turns it into a `ReadError` or a `WriteError` |
 
 `PgClient` and `PgTransaction` offer the same statement methods: `query`, `query_one`,
 `query_opt`, and `execute`. Each takes the SQL and a list of parameters, each with its Postgres
@@ -69,9 +69,15 @@ type, and runs the statement through `query_typed` of `tokio-postgres`. No metho
 statement.
 
 A caller waits at most 5 seconds for a free connection, and the pool takes at most 5 seconds to
-open one. The pool connects without TLS.
+open one. Each statement, `BEGIN`, and `COMMIT` waits at most 5 seconds by default, on the client.
+Supavisor in transaction mode does not pass a `statement_timeout` of the startup options to the
+server, so the limit cannot run on the server.
+
+The pool connects without TLS.
 [ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) names
-`tokio-postgres-rustls` for TLS. No `main` builds a pool yet.
+`tokio-postgres-rustls` for TLS. No `main` builds a pool yet, and a hosted connection needs the CA
+of Supabase. So `PgConfig::new` refuses a URL without `sslmode=disable`, and no URL connects in
+cleartext by mistake.
 
 ```rust
 let row = client
@@ -105,6 +111,7 @@ its SQLSTATE. `tokio_postgres::Error::code` returns the SQLSTATE of a database e
 | Missing privilege or failed login | `42501`, class `28` | `WriteError::Backend(UnauthorizedAccess)` | `ReadError::Backend(UnauthorizedAccess)` |
 | Connection lost, server shutting down | Class `08`, `57P01` to `57P03` | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Pool timeout, closed connection, I/O error | None | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
+| A statement past its time limit | None | `WriteError::Backend(UnreachableStorage)` | `ReadError::Backend(UnreachableStorage)` |
 | Supavisor at its client limit | `XX000` | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
 | A missing column, or a value that does not fit the Rust type | None | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
 | Any other error | Any other | `WriteError::Backend(FailedOperation)` | `ReadError::Backend(FailedOperation)` |
@@ -181,8 +188,8 @@ run through it in transaction mode, so a named statement fails in a test as it f
 
 | Path | Local URL |
 | ---- | --------- |
-| Pooler, transaction mode | `postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres` |
-| Direct | `postgres://postgres:postgres@127.0.0.1:54322/postgres` |
+| Pooler, transaction mode | `postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable` |
+| Direct | `postgres://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable` |
 
 The local user of the pooler names the tenant `pooler-dev` of the local stack. A hosted project
 uses `postgres.<project-ref>` and port 6543.
@@ -191,8 +198,9 @@ A Postgres test is `#[ignore]`, so `cargo test` skips it. To run the tests on a 
 local stack and run:
 
 ```sh
-DATABASE_URL=postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres \
-  cargo test -p api --lib -- --ignored
+export DATABASE_URL='postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable'
+cargo test -p storage --features postgres --lib -- --ignored repository::postgres::
+cargo test -p api --lib -- --ignored implementations::pg_
 ```
 
 The tests share one database, so a lock in `api::tests::postgres` runs them one at a time. Each

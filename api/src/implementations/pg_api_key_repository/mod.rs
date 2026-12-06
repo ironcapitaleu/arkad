@@ -335,7 +335,7 @@ mod tests {
         let max_size = NonZeroUsize::new(1)
             .expect("Given a hardcoded size above zero, the creation should always succeed");
         let config = PgConfig::new(
-            "postgres://postgres:postgres@127.0.0.1:1/postgres",
+            "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable",
             max_size,
         )
         .expect("Given a valid hardcoded URL, the parse should always succeed");
@@ -462,15 +462,16 @@ mod tests {
             .expect("Given an empty account, the persist should always succeed");
         let before = time_ago(SignedDuration::ZERO);
 
+        let expected_result = true;
+
         update_last_used(&database.pool, active_key(1).key_id)
             .await
             .expect("Given a reachable test database, the update should always succeed");
-        let result = last_used_at(&database.pool, 1).await;
+        let result = last_used_at(&database.pool, 1)
+            .await
+            .is_some_and(|time| before <= time);
 
-        assert!(
-            result.is_some_and(|time| before <= time),
-            "Expected a last_used_at from {before}, got {result:?}"
-        );
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
@@ -514,15 +515,16 @@ mod tests {
             .expect("Given an empty account, the persist should always succeed");
         let before = time_ago(SignedDuration::ZERO);
 
+        let expected_result = true;
+
         update_last_used(&database.pool, active_key(1).key_id)
             .await
             .expect("Given a reachable test database, the update should always succeed");
-        let result = last_used_at(&database.pool, 1).await;
+        let result = last_used_at(&database.pool, 1)
+            .await
+            .is_some_and(|time| before <= time);
 
-        assert!(
-            result.is_some_and(|time| before <= time),
-            "Expected a last_used_at from {before}, got {result:?}"
-        );
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
@@ -560,23 +562,23 @@ mod tests {
             .expect("Given an empty account, the persist should always succeed");
         let before = time_ago(SignedDuration::ZERO);
 
+        let expected_result = true;
+
         repository
             .get(active_key(1).digest)
             .await
             .expect("Given a reachable test database, the read should always succeed");
-        let mut result = None;
+        let mut last_used = None;
         for _ in 0..100 {
-            result = last_used_at(&database.pool, 1).await;
-            if result.is_some() {
+            last_used = last_used_at(&database.pool, 1).await;
+            if last_used.is_some() {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+        let result = last_used.is_some_and(|time| before <= time);
 
-        assert!(
-            result.is_some_and(|time| before <= time),
-            "Expected a last_used_at from {before}, got {result:?}"
-        );
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
