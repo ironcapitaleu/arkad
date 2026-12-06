@@ -15,9 +15,10 @@
 //!   live.
 //! - [`concepts`]: `GET /v1/concepts`, the list of canonical concepts.
 //! - [`openapi`]: `GET /v1/openapi.json`, the spec.
+//! - [`rate_limit_headers`]: Declares in the spec the headers that the quota step sets.
 
 use axum::middleware::{from_fn, from_fn_with_state};
-use utoipa::OpenApi;
+use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -25,11 +26,13 @@ use crate::error::Problem;
 use crate::middleware::authentication::{check_access, require_login_token};
 use crate::middleware::quota::enforce_quota;
 use crate::routes::AppState;
+use crate::routes::v1::rate_limit_headers::RateLimitHeaders;
 
 pub mod account;
 pub mod companies;
 pub mod concepts;
 pub mod openapi;
+pub mod rate_limit_headers;
 
 /// The path prefix of every route in this module.
 pub const V1_PREFIX: &str = "/v1";
@@ -77,5 +80,7 @@ fn build(
         .routes(routes!(companies::filings::list_filings))
         .routes(routes!(concepts::list_concepts))
         .routes(routes!(openapi::openapi_json));
-    OpenApiRouter::with_openapi(V1Spec::openapi()).nest(V1_PREFIX, routes)
+    let mut v1_router = OpenApiRouter::with_openapi(V1Spec::openapi()).nest(V1_PREFIX, routes);
+    RateLimitHeaders.modify(v1_router.get_openapi_mut());
+    v1_router
 }

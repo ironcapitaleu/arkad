@@ -80,9 +80,7 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
@@ -97,6 +95,20 @@
           },
           "500": {
             "description": "The server failed to list the keys",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -107,6 +119,20 @@
           },
           "501": {
             "description": "The server has no key store, no plan store, or no quota store yet",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -161,6 +187,20 @@
           },
           "400": {
             "description": "The content type, the body, or the name is invalid",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -191,6 +231,20 @@
           },
           "409": {
             "description": "The account holds 10 active keys",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -216,9 +270,7 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
@@ -233,6 +285,20 @@
           },
           "500": {
             "description": "The server failed to create the key",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -243,6 +309,20 @@
           },
           "501": {
             "description": "The server has no key store, no plan store, or no quota store yet",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -294,6 +374,20 @@
           },
           "400": {
             "description": "The key ID is not a UUID",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -324,6 +418,20 @@
           },
           "404": {
             "description": "The account has no key with the ID",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -349,9 +457,7 @@
               },
               "Retry-After": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "description": "The seconds until the window that rejected the call resets"
               }
@@ -366,6 +472,20 @@
           },
           "500": {
             "description": "The server failed to revoke the key",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -376,6 +496,20 @@
           },
           "501": {
             "description": "The server has no key store, no plan store, or no quota store yet",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {

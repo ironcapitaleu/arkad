@@ -127,9 +127,16 @@ fn rejection(window: Window, state: &QuotaState, path: &str) -> Result<Response,
     Ok(response)
 }
 
+/// The message of the `expect` on a rate-limit header value.
+const HEADER_VALUE_EXPECT: &str = "Given only ASCII digits, the names of the windows, and the punctuation of the header, the header value should always be valid";
+
 /// Sets `RateLimit-Policy` and `RateLimit` for the day and the minute window.
 ///
-/// The function cannot fail, so a response that the handler built always reaches the client.
+/// The function returns no error, so a response that the handler built always reaches the client.
+///
+/// # Panics
+///
+/// Does not panic: the values hold only ASCII digits, the window names, and header punctuation.
 fn insert_rate_limit_headers(headers: &mut HeaderMap, limits: &CallLimits, state: &QuotaState) {
     let day = Window::Day.as_str();
     let minute = Window::Minute.as_str();
@@ -154,9 +161,6 @@ fn insert_rate_limit_headers(headers: &mut HeaderMap, limits: &CallLimits, state
         HeaderValue::from_str(&state_of_limits).expect(HEADER_VALUE_EXPECT),
     );
 }
-
-/// The message of the `expect` on a rate-limit header value.
-const HEADER_VALUE_EXPECT: &str = "Given only ASCII digits, the names of the windows, and the punctuation of the header, the header value should always be valid";
 
 /// Returns the seconds from `counted_at` to the end of its window of `window_seconds`, counted
 /// from the Unix epoch. A count at the first second of a window gets the whole window.
