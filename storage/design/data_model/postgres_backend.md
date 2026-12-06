@@ -179,7 +179,8 @@ the account, channel, and day, so calls at the same time wait on each other, and
   used. The day window wins if the daily limit rejects the call.
 - A call that waited on the row lock can start in a minute before the minute of the row. It
   counts into the minute of the row, so `minute_start` never moves back, and a late call cannot
-  reset the count of the newer minute.
+  reset the count of the newer minute. Its `counted_at` is the start of that minute, also on a
+  rejection, so the counts always belong to the minute of `counted_at`.
 - Each statement takes the time of the count as a parameter, `coalesce($n::timestamptz, now())`.
   The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
   the Postgres tests bind a time, so the contract checks can choose the day and the minute.

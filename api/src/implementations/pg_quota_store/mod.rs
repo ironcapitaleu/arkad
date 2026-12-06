@@ -333,6 +333,43 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_report_the_counts_of_the_newer_minute_when_the_minute_limit_rejects_a_late_call()
+     {
+        let database = test_database().await;
+        let clock = FakeClock::default();
+        let store = PgQuotaStore::with_clock(database.pool.clone(), clock.clone());
+        let minute_of_the_row: Timestamp = "2026-11-26T12:01:00Z"
+            .parse()
+            .expect("Given a hardcoded RFC 3339 time, the parse should always succeed");
+        clock.set(minute_of_the_row);
+        store
+            .consume(request(10, 1))
+            .await
+            .expect("Given a reachable test database, the count should always succeed");
+        // The call at 12:00:59 comes after the call at 12:01:00, as a call that waited on the row
+        // lock does.
+        clock.set(
+            "2026-11-26T12:00:59Z"
+                .parse()
+                .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
+        );
+
+        let expected_result = Ok(QuotaDecision::Rejected {
+            window: Window::Minute,
+            state: QuotaState {
+                day_calls: 1,
+                minute_calls: 1,
+                counted_at: minute_of_the_row,
+            },
+        });
+
+        let result = store.consume(request(10, 1)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_allow_the_first_call_with_its_weight_when_no_call_counted_yet() {
         run_check!(should_allow_the_first_call_with_its_weight_when_no_call_counted_yet);
     }

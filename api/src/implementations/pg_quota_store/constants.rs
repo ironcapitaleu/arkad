@@ -13,7 +13,9 @@
 /// `NULL`.
 ///
 /// A call that waited on the row lock can start in a minute before the minute of the row. It
-/// counts into the minute of the row, so `minute_start` never moves back.
+/// counts into the minute of the row, so `minute_start` never moves back. The returned
+/// `counted_at` is then the start of the minute of the row, so the counts belong to the minute of
+/// `counted_at`.
 pub const CONSUME: &str = "
 WITH clock AS (SELECT coalesce($6::timestamptz, now()) AS counted_at),
 counted AS (
@@ -30,9 +32,10 @@ counted AS (
     WHERE u.calls + $3 <= $4
       AND (CASE WHEN excluded.minute_start <= u.minute_start
                 THEN u.minute_calls + $3 ELSE $3 END) <= $5
-    RETURNING calls, minute_calls
+    RETURNING calls, minute_calls, minute_start
 )
-SELECT counted.calls AS day_calls, counted.minute_calls, clock.counted_at
+SELECT counted.calls AS day_calls, counted.minute_calls,
+       greatest(clock.counted_at, counted.minute_start) AS counted_at
 FROM clock
 LEFT JOIN counted ON true";
 
@@ -40,13 +43,14 @@ LEFT JOIN counted ON true";
 ///
 /// The parameters are the account, the channel, and the time of the count. The store binds the
 /// time that [`CONSUME`] returned, so both statements read the same day and minute. A day without
-/// a row and a minute that the row does not count give 0.
+/// a row and a minute before the minute of the call give 0. A late call, as in [`CONSUME`], reads
+/// the minute of the row, and gets its start as `counted_at`.
 pub const READ_COUNTS: &str = "
 WITH clock AS (SELECT coalesce($3::timestamptz, now()) AS counted_at)
 SELECT coalesce(u.calls, 0) AS day_calls,
-       CASE WHEN u.minute_start = date_trunc('minute', clock.counted_at)
+       CASE WHEN u.minute_start >= date_trunc('minute', clock.counted_at)
             THEN u.minute_calls ELSE 0 END AS minute_calls,
-       clock.counted_at
+       greatest(clock.counted_at, u.minute_start) AS counted_at
 FROM clock
 LEFT JOIN access.api_usage AS u
     ON u.account_id = $1
