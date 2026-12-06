@@ -61,7 +61,7 @@ macro_rules! statement_methods {
         ///
         /// # Panics
         ///
-        /// Does not panic: only the drop of the client takes its connection.
+        /// Does not panic: the connection stays in place until the client drops.
         pub async fn query(
             &self,
             sql: &str,
@@ -82,7 +82,7 @@ macro_rules! statement_methods {
         ///
         /// # Panics
         ///
-        /// Does not panic: only the drop of the client takes its connection.
+        /// Does not panic: the connection stays in place until the client drops.
         pub async fn query_one(
             &self,
             sql: &str,
@@ -103,7 +103,7 @@ macro_rules! statement_methods {
         ///
         /// # Panics
         ///
-        /// Does not panic: only the drop of the client takes its connection.
+        /// Does not panic: the connection stays in place until the client drops.
         pub async fn query_opt(
             &self,
             sql: &str,
@@ -122,7 +122,7 @@ macro_rules! statement_methods {
         ///
         /// # Panics
         ///
-        /// Does not panic: only the drop of the client takes its connection.
+        /// Does not panic: the connection stays in place until the client drops.
         pub async fn execute(
             &self,
             sql: &str,
