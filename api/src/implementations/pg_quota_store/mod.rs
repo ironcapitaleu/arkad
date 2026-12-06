@@ -13,8 +13,9 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use jiff::Timestamp;
 use storage::implementations::repository::postgres::{PgPool, PgRow, Type};
-use storage::{BackendError, ReadError, ReadRepository, WriteError};
+use storage::{ReadError, ReadRepository, WriteError};
 
+use crate::implementations::invalid_column;
 use crate::shared::daily_usage::DailyUsage;
 use crate::shared::quota::{QuotaDecision, QuotaRequest, QuotaState};
 use crate::shared::usage_key::UsageKey;
@@ -79,7 +80,9 @@ impl PgQuotaStore {
         match &self.clock {
             Clock::Database => None,
             #[cfg(test)]
-            Clock::Fake(clock) => SystemTime::try_from(clock.now()).ok(),
+            Clock::Fake(clock) => Some(SystemTime::try_from(clock.now()).expect(
+                "Given a test time within the range of SystemTime, the conversion should always succeed",
+            )),
         }
     }
 }
@@ -116,10 +119,10 @@ impl QuotaStore for PgQuotaStore {
         let account_id = request.account_id.as_uuid();
         let channel = request.channel.as_str();
         let weight = request.weight.get();
-        let counted_at = self.time_of_count();
+        let mut counted_at = self.time_of_count();
         if weight <= request.daily_limit && weight <= request.minute_limit {
-            let counted = client
-                .query_opt(
+            let row = client
+                .query_one(
                     CONSUME,
                     &[
                         (&account_id, Type::UUID),
@@ -131,9 +134,10 @@ impl QuotaStore for PgQuotaStore {
                     ],
                 )
                 .await?;
-            if let Some(row) = counted {
+            if row.get::<Option<i32>>("day_calls")?.is_some() {
                 return Ok(QuotaDecision::Allowed(state_of(&row)?));
             }
+            counted_at = Some(row.get::<SystemTime>("counted_at")?);
         }
         let row = client
             .query_one(
@@ -171,12 +175,12 @@ fn state_of(row: &PgRow) -> Result<QuotaState, WriteError> {
 
 /// Returns the read error of a column whose value the record type rejects.
 fn invalid_read(error: impl Display) -> ReadError {
-    ReadError::from(BackendError::failed_operation(error.to_string()))
+    ReadError::from(invalid_column(error))
 }
 
 /// Returns the write error of a returned column whose value the record type rejects.
 fn invalid_write(error: impl Display) -> WriteError {
-    WriteError::from(BackendError::failed_operation(error.to_string()))
+    WriteError::from(invalid_column(error))
 }
 
 #[cfg(test)]
@@ -276,17 +280,53 @@ mod tests {
         let before = Timestamp::from_microsecond(Timestamp::now().as_microsecond())
             .expect("Given a time near now, the timestamp should always be in range");
 
-        let expected_result = true;
+        let expected_result = (true, true);
 
         let decision = store
             .consume(request(10, 10))
             .await
             .expect("Given a reachable test database, the count should always succeed");
         let after = Timestamp::now();
-        let result = matches!(
-            decision,
-            QuotaDecision::Allowed(state) if before <= state.counted_at && state.counted_at <= after
-        );
+        let counted_at = match decision {
+            QuotaDecision::Allowed(state) | QuotaDecision::Rejected { state, .. } => {
+                state.counted_at
+            }
+        };
+        let result = (before <= counted_at, counted_at <= after);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_count_into_the_newer_minute_when_a_call_starts_in_an_earlier_minute() {
+        let database = test_database().await;
+        let clock = FakeClock::default();
+        let store = PgQuotaStore::with_clock(database.pool.clone(), clock.clone());
+        // The call at 12:00:59 comes after the call at 12:01:00, as a call that waited on the row
+        // lock does.
+        for time in ["2026-11-26T12:01:00Z", "2026-11-26T12:00:59Z"] {
+            clock.set(
+                time.parse()
+                    .expect("Given a hardcoded RFC 3339 time, the parse should always succeed"),
+            );
+            store
+                .consume(request(10, 10))
+                .await
+                .expect("Given a reachable test database, the count should always succeed");
+        }
+        let counted_at: Timestamp = "2026-11-26T12:01:10Z"
+            .parse()
+            .expect("Given a hardcoded RFC 3339 time, the parse should always succeed");
+        clock.set(counted_at);
+
+        let expected_result = Ok(QuotaDecision::Allowed(QuotaState {
+            day_calls: 3,
+            minute_calls: 3,
+            counted_at,
+        }));
+
+        let result = store.consume(request(10, 10)).await;
 
         assert_eq!(result, expected_result);
     }

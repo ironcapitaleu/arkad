@@ -12,7 +12,10 @@ use crate::traits::account_plan_repository::AccountPlanRepository;
 /// The [`AccountPlanRepository`] of the Postgres backend. It returns [`AccountPlan::Free`] for
 /// every account, because the database holds no subscription yet.
 ///
-/// The state wraps it in a 60-second cache, so it needs no cache of its own.
+/// `AppState::with_account_plans` wraps it in a [`CachedRepository`] of 60 seconds, so it needs
+/// no cache of its own.
+///
+/// [`CachedRepository`]: crate::implementations::CachedRepository
 // The epic "MVP Payments and Account Area" replaces the body of `get` with a read of the
 // subscription that the Paddle webhooks write. An account without a subscription stays on Free.
 #[derive(Debug, Clone, Copy, Default)]

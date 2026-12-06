@@ -174,9 +174,12 @@ the account, channel, and day, so calls at the same time wait on each other, and
 
 - A call whose weight alone passes a limit gets no upsert. The upsert checks the limits on its
   update path only, so without this check the first call of a day would count past a limit.
-- If no row comes back, a limit rejected the call, and the upsert wrote nothing. The store then
-  reads the row once, for the counts without the call. The day window wins if the daily limit
-  rejects the call.
+- If the upsert returns no counts, a limit rejected the call, and the upsert wrote nothing. The
+  store then reads the row once, for the counts without the call, at the time that the upsert
+  used. The day window wins if the daily limit rejects the call.
+- A call that waited on the row lock can start in a minute before the minute of the row. It
+  counts into the minute of the row, so `minute_start` never moves back, and a late call cannot
+  reset the count of the newer minute.
 - Each statement takes the time of the count as a parameter, `coalesce($n::timestamptz, now())`.
   The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
   the Postgres tests bind a time, so the contract checks can choose the day and the minute.

@@ -17,8 +17,18 @@ pub mod pg_api_key_repository;
 pub mod pg_quota_store;
 pub mod supabase_token_verifier;
 
+use std::fmt::Display;
+
+use storage::BackendError;
+
 pub use cached_repository::CachedRepository;
 pub use pg_account_plan_repository::PgAccountPlanRepository;
 pub use pg_api_key_repository::PgApiKeyRepository;
 pub use pg_quota_store::PgQuotaStore;
 pub use supabase_token_verifier::SupabaseTokenVerifier;
+
+/// Returns the backend error of a stored value that its record type rejects, for the Postgres
+/// adapters.
+pub(crate) fn invalid_column(error: impl Display) -> BackendError {
+    BackendError::failed_operation(error.to_string())
+}
