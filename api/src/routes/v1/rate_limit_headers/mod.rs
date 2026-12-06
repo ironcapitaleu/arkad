@@ -103,8 +103,10 @@ mod tests {
             .get(path)
             .expect("Given a path of the router, the spec should always hold it");
         let operation = match method {
+            HttpMethod::Get => &item.get,
             HttpMethod::Post => &item.post,
-            _ => &item.get,
+            HttpMethod::Delete => &item.delete,
+            _ => unreachable!("The tests read only GET, POST, and DELETE"),
         }
         .as_ref()
         .expect("Given a method of the route, the spec should always hold it");
