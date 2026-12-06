@@ -40,7 +40,8 @@ use constants::{
 ///   task that sets `last_used_at`. `get` returns without waiting for the task. If the update
 ///   fails, the task logs a `warn` event, and the call goes on.
 ///
-/// Each error of the database becomes a [`ReadError`] or a [`WriteError`].
+/// Each error of the database becomes a [`ReadError`] or a [`WriteError`]. If the `COMMIT` of
+/// `persist` passes its time limit, the key can be stored although `persist` returns an error.
 #[derive(Debug, Clone)]
 pub struct PgApiKeyRepository {
     pool: PgPool,

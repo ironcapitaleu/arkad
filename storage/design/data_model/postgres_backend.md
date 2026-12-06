@@ -71,7 +71,12 @@ statement.
 A caller waits at most 5 seconds for a free connection, and the pool takes at most 5 seconds to
 open one. Each statement, `BEGIN`, and `COMMIT` waits at most 5 seconds by default, on the client.
 Supavisor in transaction mode does not pass a `statement_timeout` of the startup options to the
-server, so the limit cannot run on the server.
+server.
+
+The server can still run a statement past its limit, and the next statement on the connection
+waits behind it. So a `PgClient` whose statement passed its limit takes its connection out of the
+pool when it drops, and the pool opens a new one. A `COMMIT` past its limit can still have
+committed, so the caller does not know the outcome.
 
 The pool connects without TLS.
 [ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) names

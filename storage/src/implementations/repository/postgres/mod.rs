@@ -12,7 +12,7 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The time limits of the pool.
+//! - [`constants`]: The time limits of the pool and of each statement.
 //! - [`pg_config`]: The [`PgConfig`] of a pool, and the [`InvalidDatabaseUrl`] error.
 //! - [`failed_postgres_operation`]: The [`FailedPostgresOperation`] of a statement, and its conversion into a storage error.
 //! - [`pg_pool`]: The [`PgPool`], and the [`PgClient`] and [`PgTransaction`] it gives.

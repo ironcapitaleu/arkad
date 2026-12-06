@@ -1,4 +1,4 @@
-//! # Postgres Error
+//! # Failed Postgres Operation
 //!
 //! Provides [`FailedPostgresOperation`], the error of a statement, a pool, or a column read of the Postgres
 //! client, and its conversion into a [`ReadError`] or a [`WriteError`].
