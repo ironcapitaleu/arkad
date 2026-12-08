@@ -9,6 +9,9 @@
 use std::fmt::{self, Display, Formatter};
 use std::str::FromStr;
 
+use serde::Serialize;
+use utoipa::ToSchema;
+
 pub mod invalid_window;
 
 pub use invalid_window::InvalidWindow;
@@ -17,7 +20,8 @@ pub use invalid_window::InvalidWindow;
 ///
 /// A rejected call names the window whose limit rejected it. The name also labels the window in
 /// the `RateLimit` headers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Window {
     /// The UTC day, from 00:00 to 24:00, that the daily quota counts over.
     Day,

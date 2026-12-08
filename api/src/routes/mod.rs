@@ -21,6 +21,7 @@ use crate::middleware::authentication::ApiKeyLookup;
 use crate::routes::v1::account::ApiKeys;
 use crate::routes::v1::openapi::{OPENAPI_JSON_PATH, SpecJson};
 use crate::traits::account_plan_repository::AccountPlanRepository;
+use crate::traits::quota_store::QuotaStore;
 use crate::traits::token_verifier::TokenVerifier;
 use crate::{error, middleware};
 
@@ -45,6 +46,7 @@ pub struct AppState {
     api_keys: Option<ApiKeys>,
     api_key_lookup: Option<ApiKeyLookup>,
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
+    quota_store: Option<Arc<dyn QuotaStore>>,
 }
 
 impl AppState {
@@ -58,6 +60,7 @@ impl AppState {
             api_keys: None,
             api_key_lookup: None,
             account_plans: None,
+            quota_store: None,
         }
     }
 
@@ -88,6 +91,19 @@ impl AppState {
     pub fn with_account_plans(self, account_plans: Arc<dyn AccountPlanRepository>) -> Self {
         Self {
             account_plans: Some(Arc::new(CachedRepository::new(account_plans))),
+            ..self
+        }
+    }
+
+    /// Returns the state with `quota_store`, the store that counts each call that passes the
+    /// access check.
+    ///
+    /// Without it, the quota step answers `501 not_implemented` for every call that passes the
+    /// access check.
+    #[must_use]
+    pub fn with_quota_store(self, quota_store: Arc<dyn QuotaStore>) -> Self {
+        Self {
+            quota_store: Some(quota_store),
             ..self
         }
     }
@@ -127,6 +143,13 @@ impl FromRef<AppState> for Option<Arc<dyn AccountPlanRepository>> {
     /// none.
     fn from_ref(state: &AppState) -> Self {
         state.account_plans.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<Arc<dyn QuotaStore>> {
+    /// Returns the [`QuotaStore`] of the [`AppState`], or `None` if it holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.quota_store.clone()
     }
 }
 
