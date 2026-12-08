@@ -39,15 +39,15 @@ Measured on 2026-12-08 and 2026-12-09 with `tufin/oasdiff:v1.42.0` on `api/opena
 `faf8e486`. Each column is one change to a copy of the spec. The level in brackets is the level
 that `oasdiff` gave.
 
-| Option | Removed required field (`ERR`) | New value of a response enum (`ERR`) | Removed optional field (`INFO`) |
-| ------ | ------------------------------ | ------------------------------------ | ------------------------------- |
-| **A (chosen): fail on `WARN`** | Fails | Fails | Passes |
-| B: fail on `ERR` only | Fails | Fails | Passes |
-| C: no check | Passes | Passes | Passes |
+| Option | Removed required field (`ERR`) | New value of a response enum (`ERR`) | Removed query parameter (`WARN`) | Removed optional field (`INFO`) |
+| ------ | ------------------------------ | ------------------------------------ | -------------------------------- | ------------------------------- |
+| **A (chosen): fail on `WARN`** | Fails | Fails | Fails | Passes |
+| B: fail on `ERR` only | Fails | Fails | Passes | Passes |
+| C: no check | Passes | Passes | Passes | Passes |
 
 - A fails on each finding that `oasdiff` marks as a possible break. A false alarm costs one label.
-- B passes a `WARN` finding. None of the measured changes gave `WARN`, so A and B gave the same
-  result here.
+- B passes a removed query parameter. A client that still sends the parameter gets an error from a
+  server that rejects an unknown parameter.
 - C leaves `/v1` to the review of each PR.
 
 For the marker, a label alone needs a person with the right to label. A title marker alone hides
@@ -77,5 +77,7 @@ the mark in a long title. The job accepts both.
   - Without the optional field `lineage` of `Fact`, on 2026-12-08: exit 0.
   - With the value `merged` added to `CompanyStatus`, on 2026-12-09: exit 1,
     `response-property-enum-value-added` on `GET /v1/companies` and `GET /v1/companies/{company_id}`.
+  - Without the query parameter `limit` of `GET /v1/companies`, on 2026-12-09: exit 1 with
+    `--fail-on WARN`, exit 0 with `--fail-on ERR`, `request-parameter-removed` at level `WARN`.
 - ([Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), accessed 2026-12-09)
 - [ADR 0080](0080-key-routes-under-v1-account.md)
