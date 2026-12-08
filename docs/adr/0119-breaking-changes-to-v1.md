@@ -46,8 +46,8 @@ that `oasdiff` gave.
 | C: no check | Passes | Passes | Passes | Passes |
 
 - A fails on each finding that `oasdiff` marks as a possible break. A false alarm costs one label.
-- B passes a removed query parameter. A client that still sends the parameter gets an error from a
-  server that rejects an unknown parameter.
+- B passes a removed query parameter. No extractor of `api` rejects an unknown query parameter, so
+  a client that still sends `limit=10` gets no error, and the server does not apply the limit.
 - C leaves `/v1` to the review of each PR.
 
 For the marker, a label alone needs a person with the right to label. A title marker alone hides
