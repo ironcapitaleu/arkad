@@ -509,49 +509,50 @@ mod tests {
     // with the Postgres tests of the store.
     #[tokio::test]
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
-    async fn should_delete_only_the_row_older_than_400_days_when_the_retention_job_runs() {
+    async fn should_delete_only_the_row_of_401_days_ago_when_deleting_expired_usage() {
         let database = test_database().await;
-        let client = database
+        let mut client = database
             .pool
             .client()
             .await
             .expect("Given a reachable test database, a connection should always open");
+        // `now()` stays the same in one transaction, so no UTC midnight falls between the insert
+        // and the delete. The drop rolls the transaction back.
+        let transaction = client
+            .transaction()
+            .await
+            .expect("Given an open connection, the BEGIN should always succeed");
         let account_id = Uuid::from_u128(1);
-        let today = "2026-12-08";
-        // 399, 400, and 401 days before `today`.
-        let days = vec!["2025-11-04", "2025-11-03", "2025-11-02"];
-        client
+        let days_ago = vec![399, 400, 401];
+        transaction
             .execute(
                 "INSERT INTO access.api_usage
                      (account_id, channel, day, calls, minute_start, minute_calls)
-                 SELECT $1, 'api_key', day::date, 1, now(), 1 FROM unnest($2::text[]) AS day",
-                &[(&account_id, Type::UUID), (&days, Type::TEXT_ARRAY)],
+                 SELECT $1, 'api_key', (now() AT TIME ZONE 'UTC')::date - n, 1, now(), 1
+                 FROM unnest($2::int4[]) AS n",
+                &[(&account_id, Type::UUID), (&days_ago, Type::INT4_ARRAY)],
             )
             .await
-            .expect(
-                "Given test days without rows after the reset, the insert should always succeed",
-            );
+            .expect("Given test accounts without counts after the reset, the insert should always succeed");
 
-        let expected_result = vec!["2025-11-03".to_string(), "2025-11-04".to_string()];
+        let expected_result = vec![400, 399];
 
-        client
-            .execute(
-                "SELECT access.delete_expired_api_usage($1::date)",
-                &[(&today, Type::TEXT)],
-            )
+        transaction
+            .execute("SELECT access.delete_expired_api_usage()", &[])
             .await
             .expect("Given the rights of the postgres role, the delete should always succeed");
-        let row = client
+        let row = transaction
             .query_one(
-                "SELECT coalesce(array_agg(day::text ORDER BY day), '{}') AS days
+                "SELECT coalesce(array_agg((now() AT TIME ZONE 'UTC')::date - day ORDER BY day),
+                                 '{}') AS days_ago
                  FROM access.api_usage WHERE account_id = $1",
                 &[(&account_id, Type::UUID)],
             )
             .await
             .expect("Given an aggregate without GROUP BY, the query should always return one row");
-        let result: Vec<String> = row
-            .get("days")
-            .expect("Given a text array column, the read as strings should always succeed");
+        let result: Vec<i32> = row
+            .get("days_ago")
+            .expect("Given an integer array column, the read as i32 values should always succeed");
 
         assert_eq!(result, expected_result);
     }

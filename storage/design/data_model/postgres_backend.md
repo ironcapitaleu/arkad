@@ -18,7 +18,7 @@ Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStor
 | The client is `tokio-postgres` with unnamed statements, through the transaction pooler | [ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) |
 | Migrations live in `supabase/migrations/`, and the Supabase CLI applies them | [ADR 0077](../../../docs/adr/0077-migrations-through-the-supabase-cli.md) |
 | The access tables live in the schema `access`, which the Data API does not serve | [ADR 0100](../../../docs/adr/0100-access-tables-in-schema-access.md) |
-| `access.api_usage` keeps the rows of the last 400 UTC days | [ADR 0117](../../../docs/adr/0117-usage-rows-stay-400-days.md) |
+| `access.api_usage` keeps each row for 400 days after its UTC day | [ADR 0117](../../../docs/adr/0117-usage-rows-stay-400-days.md) |
 | A daily `pg_cron` job, which a migration schedules, deletes the older rows | [ADR 0118](../../../docs/adr/0118-pg-cron-deletes-expired-usage-rows.md) |
 
 ## Reading Guide
@@ -202,7 +202,7 @@ Each table comes from a migration in `supabase/migrations/`
 | Where | How the database gets its tables |
 | ----- | -------------------------------- |
 | Laptop | `supabase start` applies every migration. `supabase migration up` applies a new one |
-| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, Kong, and Supavisor. The start applies every migration. The job then checks that a rerun applies nothing, and that the Data API refuses the schema `access`. Last, it runs the Postgres tests of `api` through the pooler |
+| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, Kong, and Supavisor. The start applies every migration. The job then checks that a rerun applies nothing, that the Data API refuses the schema `access`, and that the retention job holds its schedule and its rights. Last, it runs the Postgres tests of `api` through the pooler |
 | Hosted project | A CD step runs `supabase db push`. No ticket owns it yet |
 
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
@@ -241,7 +241,7 @@ migration in `supabase/migrations/`:
 | `20261203224524_create_access_schema.sql` | The schema `access`. It revokes every right on the schema from `anon` and `authenticated` |
 | `20261203224526_create_api_keys.sql` | `access.api_keys` and its index. It revokes every right on the table from `anon` and `authenticated` |
 | `20261203224529_create_api_usage.sql` | `access.api_usage`. It revokes every right on the table from `anon` and `authenticated` |
-| `20261208225401_schedule_api_usage_retention.sql` | The extension `pg_cron`, the function `access.delete_expired_api_usage`, and its daily job. It revokes the right to run the function from `PUBLIC`, `anon`, and `authenticated` |
+| `20261208225401_schedule_api_usage_retention.sql` | The extension `pg_cron`, the function `access.delete_expired_api_usage`, and its daily job. It revokes the right to run the function from `PUBLIC`, `anon`, `authenticated`, and `service_role` |
 
 ```mermaid
 erDiagram
@@ -292,16 +292,16 @@ no foreign key.
 
 #### Retention
 
-The table keeps the rows of the last 400 UTC days
+The table keeps each row for 400 days after its UTC day
 ([ADR 0117](../../../docs/adr/0117-usage-rows-stay-400-days.md)). The migration
 `20261208225401_schedule_api_usage_retention.sql` enables `pg_cron` and schedules the job
 `delete-expired-api-usage` at 03:00 UTC each day
 ([ADR 0118](../../../docs/adr/0118-pg-cron-deletes-expired-usage-rows.md)).
 
 The job calls `access.delete_expired_api_usage()`. The function deletes the rows whose `day` lies
-more than 400 days before the current UTC day, so a row of 400 days ago stays. Its argument `today`
-replaces the current UTC day, so the Postgres test of `PgQuotaStore` passes a fixed day. Only
-`postgres` can run the function.
+more than 400 days before the current UTC day, so the row of 400 days ago stays. Only `postgres`
+can run the function. The Postgres test of `PgQuotaStore` calls it inside one transaction, so
+`now()` gives the same day to the insert and to the delete.
 
 ### The Data API
 
