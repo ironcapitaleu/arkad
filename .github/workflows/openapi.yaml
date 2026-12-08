@@ -1,13 +1,19 @@
 name: OpenAPI
 
-# The checks read the title and the labels of the PR, so an edit of either starts them again. They
-# live apart from `ci.yaml`, so such an edit does not start the Rust jobs.
+# The job `breaking-changes` reads the title and the labels of the PR, so an edit of either starts
+# the workflow again. The workflow lives apart from `ci.yaml`, so such an edit does not start the
+# Rust jobs.
 on:
   pull_request:
     branches:
       - main
       - master
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+# A new run of a PR cancels its older run, so the last title and labels give the result.
+concurrency:
+  group: openapi-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,14 +36,11 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    # The checkout holds the merge of the PR into the base, so the step compares the spec of the
-    # merge with the spec of the base.
+      with:
+        fetch-depth: 2
+    # The checkout is the merge of the PR into the base. Its first parent is that base.
     - name: Read the Spec of the Base
-      run: |
-        git fetch --depth=1 origin "$BASE_SHA"
-        git show "$BASE_SHA:api/openapi.json" > "$RUNNER_TEMP/base.json"
-      env:
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: git show HEAD^1:api/openapi.json > "$RUNNER_TEMP/base.json"
     # A PR marks a breaking change with the label `breaking-change`, or with a `!` before the colon
     # of its title, as in `feat(api)!: remove the field X`. Then the step lists each break and
     # passes.

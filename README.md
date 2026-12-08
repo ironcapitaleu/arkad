@@ -64,7 +64,7 @@ The repository holds the spec in `api/openapi.json`, and a test fails if the gen
 The workflow `.github/workflows/openapi.yaml` checks `api/openapi.json` on each PR with two jobs:
 
 - `lint` runs Redocly CLI with the rules in `api/redocly.yaml`. An error fails the job.
-- `breaking-changes` runs `oasdiff breaking` on the spec of the base and the spec of the PR, for the paths under `/v1`. A break of level `WARN` or `ERR` fails the job, and the log names each break. To merge a breaking change, add the label `breaking-change` to the PR, or put a `!` before the colon of its title, as in `feat(api)!: remove the field X`. The job then lists each break and passes.
+- `breaking-changes` runs `oasdiff breaking` on the spec of the base and the spec of the merge of the PR, for the paths under `/v1`. A break of level `WARN` or `ERR` fails the job, and the log names each break. To merge a breaking change, add the label `breaking-change` to the PR, or put a `!` before the colon of its title, as in `feat(api)!: remove the field X`. The job then lists each break and passes. [ADR 0119](docs/adr/0119-breaking-changes-to-v1.md) gives the reasons.
 
 Both jobs run a pinned Docker image. To run a check locally, run its `docker run` command from the workflow.
 
