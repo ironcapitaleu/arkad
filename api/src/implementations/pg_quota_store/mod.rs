@@ -504,4 +504,55 @@ mod tests {
     async fn should_return_none_when_getting_a_key_without_calls() {
         run_check!(should_return_none_when_getting_a_key_without_calls);
     }
+
+    // The retention job of `supabase/migrations` deletes the rows of this store, so its test runs
+    // with the Postgres tests of the store.
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_delete_only_the_row_older_than_400_days_when_the_retention_job_runs() {
+        let database = test_database().await;
+        let client = database
+            .pool
+            .client()
+            .await
+            .expect("Given a reachable test database, a connection should always open");
+        let account_id = Uuid::from_u128(1);
+        let today = "2026-12-08";
+        // 399, 400, and 401 days before `today`.
+        let days = vec!["2025-11-04", "2025-11-03", "2025-11-02"];
+        client
+            .execute(
+                "INSERT INTO access.api_usage
+                     (account_id, channel, day, calls, minute_start, minute_calls)
+                 SELECT $1, 'api_key', day::date, 1, now(), 1 FROM unnest($2::text[]) AS day",
+                &[(&account_id, Type::UUID), (&days, Type::TEXT_ARRAY)],
+            )
+            .await
+            .expect(
+                "Given test days without rows after the reset, the insert should always succeed",
+            );
+
+        let expected_result = vec!["2025-11-03".to_string(), "2025-11-04".to_string()];
+
+        client
+            .execute(
+                "SELECT access.delete_expired_api_usage($1::date)",
+                &[(&today, Type::TEXT)],
+            )
+            .await
+            .expect("Given the rights of the postgres role, the delete should always succeed");
+        let row = client
+            .query_one(
+                "SELECT coalesce(array_agg(day::text ORDER BY day), '{}') AS days
+                 FROM access.api_usage WHERE account_id = $1",
+                &[(&account_id, Type::UUID)],
+            )
+            .await
+            .expect("Given an aggregate without GROUP BY, the query should always return one row");
+        let result: Vec<String> = row
+            .get("days")
+            .expect("Given a text array column, the read as strings should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
 }
