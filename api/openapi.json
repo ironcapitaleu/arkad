@@ -1198,18 +1198,12 @@
         "type": "object",
         "description": "One canonical concept that `xbrl` maps from US-GAAP.",
         "required": [
-          "concept",
-          "name"
+          "concept"
         ],
         "properties": {
           "concept": {
             "$ref": "#/components/schemas/ConceptId",
             "description": "The stable identifier of the concept."
-          },
-          "name": {
-            "type": "string",
-            "description": "The name of the concept for people.",
-            "example": "Net Income"
           }
         }
       },
