@@ -1,0 +1,56 @@
+name: OpenAPI
+
+# The checks read the title and the labels of the PR, so an edit of either starts them again. They
+# live apart from `ci.yaml`, so such an edit does not start the Rust jobs.
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+
+    steps:
+    - uses: actions/checkout@v7
+    # `api/redocly.yaml` holds the rules. An error fails the step, and a warning does not.
+    - name: OpenAPI Lint
+      run: >
+        docker run --rm --env REDOCLY_TELEMETRY=off --volume "$PWD:/spec" --workdir /spec
+        redocly/cli:2.88.0@sha256:f1b11d7f96c35f6e9931fc1dc6cc80394fd9278768c8668ac62786c0e1fad386
+        lint api/openapi.json --config api/redocly.yaml
+
+  breaking-changes:
+    runs-on: ubuntu-22.04
+
+    steps:
+    - uses: actions/checkout@v7
+    # The checkout holds the merge of the PR into the base, so the step compares the spec of the
+    # merge with the spec of the base.
+    - name: Read the Spec of the Base
+      run: |
+        git fetch --depth=1 origin "$BASE_SHA"
+        git show "$BASE_SHA:api/openapi.json" > "$RUNNER_TEMP/base.json"
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    # A PR marks a breaking change with the label `breaking-change`, or with a `!` before the colon
+    # of its title, as in `feat(api)!: remove the field X`. Then the step lists each break and
+    # passes.
+    - name: OpenAPI Breaking-Change Check
+      run: |
+        fail_on=(--fail-on WARN)
+        if [ "$BREAKING_LABEL" = true ] || printf '%s' "$PR_TITLE" | grep -Eq '^[a-z]+(\([^)]*\))?!:'; then
+          echo "The PR marks a breaking change, so a break below does not fail the step."
+          fail_on=()
+        fi
+        docker run --rm --volume "$RUNNER_TEMP:/base" --volume "$PWD:/spec" \
+          tufin/oasdiff:v1.42.0@sha256:e40b7fc48900e9d25da18a3dfe0d81b6df2ffa15f3e118b93ee75292ce3b7f6e \
+          breaking /base/base.json /spec/api/openapi.json --match-path '^/v1/' "${fail_on[@]}"
+      env:
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        BREAKING_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
