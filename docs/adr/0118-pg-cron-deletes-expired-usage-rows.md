@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner of STA-588 confirms |
+| Status | Accepted by the owner of STA-588 on 2026-12-09 ([STA-588 comment `3e2164d0`](https://linear.app/state-machine/issue/STA-588#comment-3e2164d0), accessed 2026-12-09) |
 | Date | 2026-12-08 |
 | Deciders | The owner of STA-588 |
 | Ticket | [STA-588](https://linear.app/state-machine/issue/STA-588), accessed 2026-12-08 |
