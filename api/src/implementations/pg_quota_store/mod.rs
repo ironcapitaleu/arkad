@@ -509,7 +509,8 @@ mod tests {
     // with the Postgres tests of the store.
     #[tokio::test]
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
-    async fn should_delete_only_the_row_of_401_days_ago_when_deleting_expired_usage() {
+    async fn should_delete_only_the_row_of_401_days_ago_when_rows_of_399_400_and_401_days_ago_exist()
+     {
         let database = test_database().await;
         let mut client = database
             .pool
