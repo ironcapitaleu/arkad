@@ -284,7 +284,7 @@ as-is units of `silver.unit_manifests` with the snapshot:
 5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
    `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
    its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
-   whole table, an estimated 1 GB, as "Cost" says. If both sets are empty, the mode `daily` skips
+   whole table, 0.51 GB on 2026-12-09, as "Cost" says. If both sets are empty, the mode `daily` skips
    the `DELETE` and the `INSERT` of step 6.
 6. **Insert.** Insert the rows of the temporary table.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
@@ -603,61 +603,63 @@ reads a table bills at least 10 MB. `TRUNCATE TABLE` is a metadata operation and
 ([TRUNCATE TABLE statement](https://cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax#truncate_table_statement),
 accessed 2026-12-04). A `DELETE` bills the size of the whole table.
 
-The sizes of the gold tables are estimates: a count of rows times the bytes of a row. BigQuery
-stores a `BIGNUMERIC` in 32 bytes, an `INT64`, a `DATE`, or a `TIMESTAMP` in 8, and a `STRING` in 2
-plus its length.
+The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-09:
 
-| Table | Estimated size | Basis |
-| ----- | -------------- | ----- |
-| `mirror_standardized_facts` | 1.7 GB | 11 million rows of about 155 bytes. The statements query of ADR 0106 returned 11.0 million rows for all companies |
-| `mirror_filings` | 0.1 GB | 417,275 rows of the forms of gold, of 429,292 rows in the view. The read of the columns that gold needs billed 110 MB |
-| `mirror_as_is_facts` | 1 GB | About 4 million share and segment facts of about 250 bytes. Not measured |
-| `mirror_member_labels` | 0.3 GB | At most 2 labels for each member of the facts of `mirror_as_is_facts`: about 4 million rows of about 80 bytes. Not measured |
-| `statement_lines` | 1.3 GB | At most the 11 million rows of `mirror_standardized_facts`, of about 120 bytes |
-| `metrics` | 0.8 GB | 9 metrics in each period of each company, about 9 million rows of about 86 bytes |
-| `files` | 1 GB | 15,298 company files. The file of Apple, one of the largest, is 63 KB |
-| Each other output table | Less than 0.2 GB | |
+| Table | Rows | Size |
+| ----- | ---- | ---- |
+| `mirror_standardized_facts` | 14,785,382 | 2.38 GB |
+| `statement_lines` | 12,071,333 | 1.41 GB |
+| `mirror_as_is_facts` | 2,481,332 | 0.51 GB |
+| `files` | 15,301 | 0.25 GB |
+| `metrics` | 2,001,431 | 0.13 GB |
+| `mirror_filings` | 416,618 | 0.06 GB |
+| `per_share_lines` | 524,617 | 0.05 GB |
+| `mirror_member_labels` | 468,389 | 0.04 GB |
+| Each other table | Less than 420,000 | Less than 0.03 GB |
 
-Each `build_<table>` step bills the read of its input tables. The estimate takes each input table
-in full, or the columns the step needs.
+Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
+each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on 2026-12-08. The run
+`da9b9812` on 2026-12-07 billed the same bytes in each step. Each value is rounded.
 
 | Step | Bytes billed per day | Basis | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
-| 1. Load of the tickers | 0 | A load job bills nothing | None |
-| 2. `build_mirror_standardized_facts` | 8.1 GB | Full read of the view `silver.standardized_facts`, measured | 20 GB |
-| 3. `build_mirror_filings` | 0.11 GB | Full read of the view `silver.filings`, measured: 110 MB | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 1.1 GB on a day with a changed unit, 0.1 GB without. 1.4 GB on the day of a Notes file | Variable of keys and read of the changed units: 10 MB each, measured for a filing day. A Notes unit: about 270 MB, once a month. Ledger, lock, and run: about 60 MB of statements at the minimum. The `DELETE` of the delete set and the insert set, step 5 of "The Ledger of As-Is Units": the size of `mirror_as_is_facts`, about 1 GB. A day without a changed unit skips the `DELETE` | 20 GB |
-| 5. `build_mirror_member_labels` | 2 GB | Full read of the view `silver.member_labels`: an estimated 1.5 GB, about 15 million rows of about 100 bytes, or 35 members for each of the 429,292 filings of `silver.filings`. Not measured, because development holds no file of `member_labels` on 2026-12-05. The columns `filing_id` and `dimensions` of `mirror_as_is_facts`: at most 0.5 GB | 20 GB |
-| 6. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
-| 7. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and five columns of `mirror_standardized_facts` | 5 GB |
-| 8. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
-| 9. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
-| 10. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
-| 11. `build_split_events` | 1 GB | `mirror_as_is_facts`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
-| 12. `build_shares` | 1 GB | `mirror_as_is_facts`, `split_events`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
-| 13. `build_per_share_lines` | 1.3 GB | `statement_lines`, `split_events` | 5 GB |
-| 14. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
-| 15. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |
-| 16. `build_segments` | 1.3 GB | `mirror_as_is_facts`, `statement_periods`, `mirror_member_labels` | 5 GB |
-| 17. `build_files` | 3 GB | `statement_lines` 1.3 GB, `metrics` 0.8 GB, and at most 0.9 GB for `build_runs`, `companies`, `filings`, `statement_periods`, `per_share_lines`, `screener`, `shares`, and `segments` | 5 GB |
+| 1. Load of the tickers | 0 | Measured | None |
+| 2. `build_mirror_standardized_facts` | 8.76 GB | Measured | 20 GB |
+| 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.7 GB on a day with one, and about 0.9 GB on the day of a Notes file | Measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of As-Is Units", the size of `mirror_as_is_facts`, 0.51 GB, and the read of the changed units: 10 MB for a filing day, about 270 MB for a Notes unit. No measured run had a changed unit | 20 GB |
+| 5. `build_mirror_member_labels` | 2.75 GB | Measured | 20 GB |
+| 6. `build_tickers` | 0.02 GB | Measured | 5 GB |
+| 7. `build_companies` | 1.18 GB | Measured | 5 GB |
+| 8. `build_filings` | 0.05 GB | Measured | 5 GB |
+| 9. `build_statement_periods` | 1.26 GB | Measured | 5 GB |
+| 10. `build_statement_lines` | 2.39 GB | Measured | 5 GB |
+| 11. `build_split_events` | 0.50 GB | Measured | 5 GB |
+| 12. `build_shares` | 0.50 GB | Measured | 5 GB |
+| 13. `build_per_share_lines` | 1.08 GB | Measured | 5 GB |
+| 14. `build_metrics` | 1.00 GB | Measured | 5 GB |
+| 15. `build_screener` | 1.01 GB | Measured | 5 GB |
+| 16. `build_segments` | 0.51 GB | Measured | 5 GB |
+| 17. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-The measured reads ran on 2026-12-04 in `arkad-dev-516509`. Each cap is above the estimate of its
-step. Step 17 has the least room: 3 GB under a cap of 5 GB. In the mode `full`, `refresh_mirror`
-reads every current as-is unit, about 98 GB, and deletes about 1 GB, under its cap of 120 GB. If a
-step passes its cap, BigQuery cancels the step, and the run fails.
+Each step stays under its cap. Step 10 has the least room: 2.39 GB under a cap of 5 GB. In the
+mode `full`, `refresh_mirror` reads every current as-is unit. It billed 85.5 GB in the run
+`9edea746` on 2026-12-07, under its cap of 120 GB. If a step passes its cap, BigQuery cancels the
+step, and the run fails.
 
-A daily run bills about 25 GB on a day with a changed unit, and about 24 GB without. The estimate
-takes 9 of 30 days without a changed unit, such as weekends and holidays. Then 30 daily runs bill
-about 730 GB, 66% of the free tier. The other work in development keeps about 370 GB of each month.
+A daily run bills 22.5 GB on a day without a changed unit, and about 23 GB on a day with one.
+Then 30 daily runs bill at most about 700 GB, 64% of the free tier of 1,100 GB. The other work in
+development keeps about 400 GB of each month.
 
-The first month leaves little headroom. On 2026-12-04, other work in development used about 600 GB
-of December. If the daily runs start on 2026-12-05, the 27 runs of December bill about 650 GB. 9 of
-these runs fall on a weekend or on 2026-12-25. December then reaches about 1,250 GB, about 150 GB
-over the free tier. That costs about US$1, plus the cost of each other query of December.
+December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
+of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
+December bill about 800 GB. On 2026-12-04, other work in development used about 600 GB of
+December. December then reaches about 1,400 GB, about 300 GB over the free tier. That costs about
+US$2.40, plus the cost of each other query of December. One more run in the mode `full` in
+December, on top of the daily runs, brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
 
-The staging and output tables take an estimated 7.3 GB of the 10 GiB of free storage.
+The staging and output tables take about 4.9 GB of the 10 GiB of free storage.
 
 ## Access
 
@@ -679,9 +681,8 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Cost.** A daily run bills an estimated 25 GB, and December passes the free tier by about
-  150 GB. STA-713 measures the table sizes and the bytes of each step after the first run. The read
-  of `silver.member_labels` is measured after the backfill writes its files.
+- **Cost of a changed unit.** No measured daily run had a changed as-is unit. The bytes of
+  `refresh_mirror` on such a day are an estimate.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.
 - **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
