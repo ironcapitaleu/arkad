@@ -7,8 +7,8 @@ adapter, how an adapter in another crate uses it, how a database error becomes a
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
 Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds the
-Postgres client, and `api` holds the adapter `PgApiKeyRepository`. `PgQuotaStore` and
-`PgAccountPlanRepository` do not exist yet.
+Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStore`, and
+`PgAccountPlanRepository`.
 
 | Decision | Record |
 | -------- | ------ |
@@ -143,8 +143,8 @@ The adapters live in `api`, next to their ports
 | Adapter | Port | Statements |
 | ------- | ---- | ---------- |
 | `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and counts the active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
-| `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers |
-| `PgAccountPlanRepository` | `AccountPlanRepository` | `get` by account. An account without a subscription row is on `Free` |
+| `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers. `get` reads the calls of one account, channel, and UTC day |
+| `PgAccountPlanRepository` | `AccountPlanRepository` | None yet. `get` returns `Free` for every account, until the epic "MVP Payments and Account Area" stores the subscriptions |
 
 At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the
 lock, two calls of `persist` at once both count one key below the limit, and both insert. The lock
@@ -168,6 +168,22 @@ waiting for it. The task sets `last_used_at` to `now()`. Its `UPDATE` checks the
 two instances that read one key at once write it once. If the update fails, the task logs the
 `warn` event `api_last_used_update_failed`, and the call goes on. The access check reads a key
 through a cache, so `get` runs at most once per minute per key and instance.
+
+`PgQuotaStore` counts a call in one statement, outside a transaction. The upsert locks the row of
+the account, channel, and day, so calls at the same time wait on each other, and the limits hold.
+
+- A call whose weight alone passes a limit gets no upsert. The upsert checks the limits on its
+  update path only, so without this check the first call of a day would count past a limit.
+- If the upsert returns no counts, a limit rejected the call, and the upsert wrote nothing. The
+  store then reads the row once, for the counts without the call, at the time that the upsert
+  used. The day window wins if the daily limit rejects the call.
+- A call that waited on the row lock can start in a minute before the minute of the row. It
+  counts into the minute of the row, so `minute_start` never moves back, and a late call cannot
+  reset the count of the newer minute. Its `counted_at` is the start of that minute, also on a
+  rejection, so the counts always belong to the minute of `counted_at`.
+- Each statement takes the time of the count as a parameter, `coalesce($n::timestamptz, now())`.
+  The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
+  the Postgres tests bind a time, so the contract checks can choose the day and the minute.
 
 `main` passes no Postgres adapter to `AppState` yet. The middleware and the handlers hold the
 adapters as ports, so their tests keep using the fakes.
@@ -209,8 +225,8 @@ cargo test -p api --lib -- --ignored implementations::pg_
 ```
 
 The tests share one database, so a lock in `api::tests::postgres` runs them one at a time. Each
-test deletes the test accounts `00000000-0000-0000-0000-000000000001` to `…0003` from
-`auth.users`, which deletes their keys, and creates them again.
+test deletes the counts of the test accounts `00000000-0000-0000-0000-000000000001` to `…0003`,
+deletes the accounts from `auth.users`, which deletes their keys, and creates them again.
 
 ## Schema of the Access Tables
 
