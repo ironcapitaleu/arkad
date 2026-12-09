@@ -16,7 +16,7 @@ The Cloud Scheduler job `daily-run` starts the workflow at 07:13 UTC as `schedul
 
 ```mermaid
 flowchart LR
-    filings["job daily-filings<br/>ARKAD_FROM=yesterday-3"] --> silver["workflow silver-daily"]
+    filings["job daily-filings<br/>ARKAD_FROM=yesterday-3"] -- "exit code 0 or 3" --> silver["workflow silver-daily"]
     silver --> gold["workflow gold-daily<br/>parent_execution"]
     gold --> export["job gold-export<br/>GOLD_BUILD_ID"]
     export --> secret["secret pages-deploy-hook"]
@@ -26,6 +26,7 @@ flowchart LR
 | Step | Kind | Input | Result |
 | ---- | ---- | ----- | ------ |
 | `daily_filings` | Cloud Run job `daily-filings` | The override `ARKAD_FROM=yesterday-3` | The filings of the last 4 days in the raw store |
+| `list_daily_filings_tasks` | `GET` of the tasks of the execution, only after a failed execution | The execution name of `daily_filings` | The exit code of `daily-filings` |
 | `silver_daily` | Workflow `silver-daily` | No argument, so the default window | The silver datasets of the filed dates, and the series |
 | `gold_daily` | Workflow `gold-daily` | `parent_execution`: the execution ID of this run | The tables of the dataset `gold`, and a result with `build_id` |
 | `gold_export` | Cloud Run job `gold-export` | The override `GOLD_BUILD_ID`: the `build_id` of `gold-daily` | A release in `<project_id>-gold-files` and the pointer `latest.json` |
@@ -40,12 +41,20 @@ the release after it. The override sets the variable for this execution of the j
 
 ## Failure
 
-Each step runs only after the step before it succeeded:
+Each step runs only after the step before it succeeded, with one exception for `daily_filings`
+([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), Amendment 1):
 
 - A connector of a workflow raises when the execution fails, so a failed `silver-daily` or
   `gold-daily` fails `daily-run`.
 - The connector of a job returns the execution also after a failed task. So a check step after
   each job raises the event `job_execution_failed` when the execution has no succeeded task.
+- `daily_filings` exits with code 3 if each failure of its run is a date that failed with
+  `MissingDailyIndex`, and with code 1 on every other failure. The connector returns no exit code,
+  so after a failed execution the run lists the tasks of the execution through the Cloud Run Admin
+  API v2 and reads `lastAttemptResult.exitCode` of the one task. On code 3, the run logs the event
+  `daily_index_missing` as `WARNING` and goes on to `silver_daily`. On every other code, it raises
+  `job_execution_failed` with the code. A task without an exit code, such as one that never
+  started, gets -1. If the request fails, or its body holds no task, the run fails at that step.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
 - A failed export raises before the run reads the secret. So no hook call follows a failed export,

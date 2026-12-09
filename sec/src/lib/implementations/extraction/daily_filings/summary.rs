@@ -94,8 +94,19 @@ pub struct DailyRunSummary(pub(super) Vec<(Date, DateOutcome)>);
 pub struct FailedDailyRun {
     /// The number of failed dates, filings, and `submissions` files.
     pub failures: usize,
+    /// The number of failed dates whose only error is a `MissingDailyIndex`. Each of them also
+    /// counts in `failures`.
+    pub missing_daily_indexes: usize,
     /// The number of dates in the run.
     pub dates: usize,
+}
+
+impl FailedDailyRun {
+    /// Returns `true` if each failure of the run is a date that failed with `MissingDailyIndex`.
+    #[must_use]
+    pub const fn has_only_missing_daily_indexes(&self) -> bool {
+        self.failures == self.missing_daily_indexes
+    }
 }
 
 /// Returns `true` if `date` failed only because its daily index or its full index does not cover
@@ -135,6 +146,14 @@ pub(super) fn is_pending_quarter(
     quarter_first_date != first_date
         && is_recent(quarter_first_date, as_of)
         && is_absent_file(error)
+}
+
+/// Returns `true` if `error` is a `MissingDailyIndex`.
+const fn is_missing_daily_index(error: &StreamError) -> bool {
+    matches!(
+        &*error.source,
+        StateMachine::State(StateError::MissingDailyIndex(_))
+    )
 }
 
 /// Returns `true` if `date` is on or after the date [`PENDING_DAYS`] - 1 days before `as_of`.
@@ -178,6 +197,7 @@ impl DailyRunSummary {
             0 => Ok(()),
             failures => Err(FailedDailyRun {
                 failures,
+                missing_daily_indexes: self.missing_daily_index_count(),
                 dates: self.0.len(),
             }),
         }
@@ -201,6 +221,24 @@ impl DailyRunSummary {
                 } => failed_extractions(filings, companies) + usize::from(!pending),
             })
             .sum()
+    }
+
+    /// Returns the number of failed dates whose only error is a `MissingDailyIndex`.
+    ///
+    /// The failed filings and `submissions` files of an unlisted date do not count here.
+    fn missing_daily_index_count(&self) -> usize {
+        self.0
+            .iter()
+            .filter(|(_, outcome)| match outcome {
+                DateOutcome::Failed(error) => is_missing_daily_index(error),
+                DateOutcome::Unlisted {
+                    daily_index,
+                    pending,
+                    ..
+                } => !pending && is_missing_daily_index(daily_index),
+                DateOutcome::Processed { .. } | DateOutcome::Pending(_) => false,
+            })
+            .count()
     }
 
     /// Returns one JSON entry per date.
@@ -478,6 +516,7 @@ mod tests {
 
         let expected_result = Err(FailedDailyRun {
             failures: 1,
+            missing_daily_indexes: 1,
             dates: 1,
         });
 
@@ -819,6 +858,7 @@ mod tests {
 
         let expected_result = Err(FailedDailyRun {
             failures: 3,
+            missing_daily_indexes: 0,
             dates: 2,
         });
 
@@ -828,9 +868,139 @@ mod tests {
     }
 
     #[test]
+    fn should_count_a_failed_date_as_a_missing_daily_index_when_its_daily_index_does_not_exist() {
+        let summary = DailyRunSummary(vec![
+            (
+                date("2026-12-05"),
+                DateOutcome::Failed(missing_daily_index("2026-12-05")),
+            ),
+            (
+                date("2026-12-06"),
+                DateOutcome::Pending(missing_daily_index("2026-12-06")),
+            ),
+        ]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 1,
+            dates: 2,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_a_failed_date_as_a_missing_daily_index_when_the_full_index_misses_the_date()
+    {
+        let summary = DailyRunSummary(vec![(
+            date("2026-11-13"),
+            DateOutcome::Failed(stream_error(
+                "Select Full Index Filings",
+                StateMachine::State(
+                    MissingFullIndexDate::new(
+                        "Select Full Index Filings",
+                        date("2026-11-13"),
+                        date("2026-11-12"),
+                    )
+                    .into(),
+                ),
+            )),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 0,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_the_failed_filings_of_an_unlisted_date_as_missing_daily_indexes() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-09-30"),
+            unlisted(
+                vec![Err(ambiguous_instance())],
+                vec![Ok(())],
+                missing_daily_index("2026-09-30"),
+                false,
+            ),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 2,
+            missing_daily_indexes: 1,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_a_pending_unlisted_date_as_a_missing_daily_index_when_a_filing_failed() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-10-30"),
+            unlisted(
+                vec![Err(ambiguous_instance())],
+                vec![Ok(())],
+                missing_daily_index("2026-10-30"),
+                true,
+            ),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 0,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_have_only_missing_daily_indexes_when_each_failure_is_a_missing_daily_index() {
+        let error = FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 1,
+            dates: 4,
+        };
+
+        let expected_result = true;
+
+        let result = error.has_only_missing_daily_indexes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_have_only_missing_daily_indexes_when_another_failure_is_in_the_run() {
+        let error = FailedDailyRun {
+            failures: 2,
+            missing_daily_indexes: 1,
+            dates: 4,
+        };
+
+        let expected_result = false;
+
+        let result = error.has_only_missing_daily_indexes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_the_failures_and_the_dates_when_displaying_a_failed_run() {
         let error = FailedDailyRun {
             failures: 3,
+            missing_daily_indexes: 0,
             dates: 2,
         };
 
