@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-09 ([STA-707 comment `f0d0128d`](https://linear.app/state-machine/issue/STA-707#comment-f0d0128d), accessed 2026-12-09) |
 | Date | 2026-12-04 |
 | Deciders | The project lead |
 | Ticket | [STA-707](https://linear.app/state-machine/issue/STA-707), accessed 2026-12-04 |
@@ -69,13 +69,13 @@ Terms:
 
 ## Options Considered
 
-Measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-west6`).
+Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
 
 | Option for the read of silver | Bytes billed per day | Restatement of an older period | Parts |
 | ----------------------------- | -------------------- | ------------------------------ | ----- |
-| **A (chosen):** full read of `standardized_facts` and `filings`, changed units of `as_is_facts` | About 23 GB | The next daily build holds it | One ledger, for one dataset |
-| B: changed units of every dataset, rebuild of each affected company | About 1 to 4 GB (estimate of the earlier design) | The build finds each affected company and rebuilds it in every output table | A ledger for three datasets, sets of affected companies in every procedure |
-| C: full read of every dataset, `as_is_facts` included | About 120 GB | The next daily build holds it | None |
+| **A (chosen):** full read of `standardized_facts` and `filings`, changed units of `as_is_facts` | 22.5 GB, measured on 2026-12-08 | The next daily build holds it | One ledger, for one dataset |
+| B: changed units of every dataset, rebuild of each affected company | About 1 to 4 GB, estimate of 2026-12-04 | The build finds each affected company and rebuilds it in every output table | A ledger for three datasets, sets of affected companies in every procedure |
+| C: full read of every dataset, `as_is_facts` included | About 108 GB: a run in the mode `full`, measured on 2026-12-07 | The next daily build holds it | None |
 
 | Option for the procedures | Files that two tickets edit |
 | ------------------------- | --------------------------- |
@@ -85,7 +85,7 @@ Measured on 2026-12-04 in BigQuery in dev (`arkad-dev-516509`, `europe-west6`).
 | Option for the body of a procedure | Bytes billed to empty the table | A reader sees |
 | ---------------------------------- | ------------------------------- | ------------- |
 | **`TRUNCATE TABLE`, then `INSERT`, no transaction (chosen)** | 0 | An empty table while the step runs, or after the `INSERT` fails |
-| `DELETE ... WHERE TRUE` and `INSERT` in one transaction | The size of the table, about 6 GB a day over all tables | The rows of the last good run until the commit |
+| `DELETE ... WHERE TRUE` and `INSERT` in one transaction | The size of the table, at most about 4.9 GB a day over all tables | The rows of the last good run until the commit |
 
 | Option for the runner | Fits the daily run | Version control | New service |
 | --------------------- | ------------------ | --------------- | ----------- |
@@ -118,35 +118,42 @@ Facts behind the tables:
 - BigQuery bills at least 10 MB per query. It bills nothing for the first 1 TiB (1,100 GB) of
   queries each month, and US$8.75 per TiB above it in `europe-west6` (ADR 0106).
 
-The table below gives the cost of a daily build under option A. The sizes of the gold tables are
-estimates: a count of rows times the bytes of a row. `mirror_standardized_facts` holds about 11
-million rows, 1.7 GB. `mirror_as_is_facts` holds about 4 million rows, 1 GB. `statement_lines`
-holds about 1.3 GB.
+The table below gives the bytes billed by each step of `gold-daily` in the mode `daily`, from the
+workflow result of the run `cf65a3ca` on 2026-12-08. The run `da9b9812` on 2026-12-07 billed the
+same bytes in each step. On 2026-12-09, `mirror_standardized_facts` holds 14.8 million rows,
+2.4 GB. `mirror_as_is_facts` holds 2.5 million rows, 0.51 GB. `statement_lines` holds 1.4 GB.
 
 | Step | Bytes billed | Source |
 | ---- | ------------ | ------ |
-| Load of the SEC tickers file | 0 | Load jobs bill nothing |
-| `build_mirror_standardized_facts` | 8.1 GB | Measured, ADR 0106 |
-| `build_mirror_filings` | 0.11 GB | Measured on 2026-12-04 |
-| `refresh_mirror`, one filing day | 1.1 GB | Keys and read of the changed units: 10 MB each, measured on 2026-12-04. Ledger, lock, and run: about 60 MB. The `DELETE` of the units that are no longer current: the size of `mirror_as_is_facts`, an estimated 1 GB |
-| `refresh_mirror`, one Notes file, once a month | 0.27 GB more | Measured on 2026-12-04 |
-| The 12 procedures of the output tables | 13.4 GB | Estimate: each reads its input tables. The largest, `build_files`, reads every output table, about 3 GB. `TRUNCATE TABLE` bills 0 |
+| Load of the SEC tickers file | 0 | Measured. Load jobs bill nothing |
+| `build_mirror_standardized_facts` | 8.76 GB | Measured |
+| `build_mirror_filings` | 0.12 GB | Measured |
+| `refresh_mirror`, day without a changed unit | 0.15 GB | Measured |
+| `refresh_mirror`, day with a changed unit | About 0.5 GB more | Estimate. The `DELETE` bills the size of `mirror_as_is_facts`, 0.51 GB on 2026-12-09. The read of a filing day bills 10 MB, measured on 2026-12-04. A Notes file bills 0.27 GB, once a month |
+| `build_mirror_member_labels` | 2.75 GB | Measured |
+| The 12 procedures of the output tables | 10.72 GB | Measured. The largest, `build_statement_lines`, bills 2.39 GB. `TRUNCATE TABLE` bills 0 |
 
-A daily build bills about 23 GB. Thirty daily builds bill about 680 GB, 62% of the free tier of
-1 TiB (1,100 GB). On 2026-12-04, other work in dev used about 600 GB of December. If the daily
-builds start on 2026-12-05, December reaches about 1,210 GB, about 110 GB or US$1 over the free
-tier.
+A daily build without a changed unit bills 22.5 GB. The runs of 2026-12-05 and 2026-12-06 billed
+19.9 GB, because `build_mirror_member_labels` billed 0.2 GB then. A day with a changed unit bills about 23 GB.
+Thirty daily builds bill at most about 700 GB, 64% of the free tier of 1 TiB (1,100 GB). The other
+work in dev keeps about 400 GB of each month.
 
-Each call stays under its `maximum_bytes_billed`: 8.1 GB and 1.1 GB under 20 GB, about 99 GB of
-the mode `full` under 120 GB, and at most 3 GB of an output table under 5 GB.
+December bills more than a usual month. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. The runs of
+`gold-daily` up to 2026-12-08 billed 297 GB in total. With a daily build each day to 2026-12-31,
+the builds of December bill about 800 GB. On 2026-12-04, other work in dev used about 600 GB of
+December. Then December reaches about 1,400 GB, about 300 GB or US$2.40 over the free tier. One more run in the mode `full` in
+December, on top of the daily builds, brings the builds of December past 900 GB.
+
+Each call stays under its `maximum_bytes_billed`: at most 8.76 GB of a staging step under 20 GB,
+85.5 GB of the mode `full` under 120 GB, and at most 2.39 GB of an output table under 5 GB.
 
 Why A won:
 
 - The project lead rejected B on 2026-12-04 for its complexity. Each procedure of B must know the
   affected companies of three datasets.
-- C bills about 3.6 TB a month, about US$21 above the free tier, before any other query of dev.
-- `TRUNCATE TABLE` empties a table for 0 bytes. A `DELETE` of all rows in a transaction bills about
-  6 GB a day over all tables, a quarter more than the build.
+- C bills about 3.2 TB a month, about US$17 above the free tier, before any other query of dev.
+- `TRUNCATE TABLE` empties a table for 0 bytes. A `DELETE` of all rows in a transaction bills at most
+  about 4.9 GB a day over all tables, a fifth more than the build.
 - A reads changed units only where a full read costs too much, and one ledger covers that dataset.
 - One procedure per table lets each ticket change its own files only. One procedure per group puts
   the work of several tickets into one file.
@@ -166,18 +173,22 @@ Why A won:
   the `daily-run` that started it, the run fails and changes nothing.
 - A restated value of `standardized_facts` or `filings` reaches every output table on the next
   daily build.
-- A month of daily builds uses about 62% of the free tier. Other queries of dev share the other
-  420 GB. In December, the builds and the 600 GB of other work pass the free tier by about 110 GB.
+- A month of daily builds uses at most about 64% of the free tier. Other queries of dev share the
+  other 400 GB. In December, two runs in the mode `full`, the daily builds, and the 600 GB of other
+  work pass the free tier by about 300 GB.
+- If a daily build bills more than about 30 GB, or the builds of a month pass about 900 GB, this
+  decision reopens.
 - A change to a filter of `mirror_as_is_facts` needs a run in the mode `full`, because older units
-  hold the old filter. That run bills up to about 98 GB.
+  hold the old filter. Such a run billed 104.7 GB and 107.8 GB in dev, 85.5 GB of it in
+  `refresh_mirror`.
 - CI runs no SQL. A wrong SQL change passes CI if no agent ran the local runner on it.
 - No CI account `gold-tester` exists.
 
 ## Open Questions
 
 - How CI tests the SQL. The project tracks this as an open point.
-- STA-713 measures a daily build in dev. If a daily build bills more than about 30 GB, or a month
-  passes about 900 GB, this decision reopens.
+- No daily build up to 2026-12-08 had a changed as-is unit. The bytes of `refresh_mirror` on such
+  a day are an estimate.
 - STA-717 checks that `maximum_bytes_billed` applies to each `CALL` as a whole.
 - Two overlapping runs rely on the lock row of `build_lock` and on BigQuery to cancel one of two
   transactions of `refresh_mirror`. STA-713 checks this with two overlapping runs in dev.
@@ -194,7 +205,12 @@ Why A won:
   (`bqjob_r34c71cd0f3c826c5_000001a241decb4f_1`).
 - The 600 GB of other work in December: the use of the project on 2026-12-04, as the work on STA-707
   stated it. No job of this ADR measured it.
-- The table sizes: estimates of this ADR, not measured. STA-713 measures them.
+- The bytes of each step: the result of the executions of `gold-daily` in `arkad-dev-516509`,
+  read with `gcloud workflows executions describe` on 2026-12-09. Mode `daily`: `cf65a3ca`
+  (2026-12-08) and `da9b9812` (2026-12-07), 22.5 GB each. Mode `full`: `e4138260` (2026-12-05),
+  104.7 GB, and `9edea746` (2026-12-07), 107.8 GB. `gold.build_runs` lists 0 inserted units for
+  each run in the mode `daily`.
+- The table sizes: `gold.__TABLES__` in `arkad-dev-516509`, read on 2026-12-09.
 - [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the full reads of
   `standardized_facts` and `as_is_facts`, the output of the statements query, and the price per TiB.
 - ([BigQuery pricing](https://cloud.google.com/bigquery/pricing), accessed 2026-12-04): the free
