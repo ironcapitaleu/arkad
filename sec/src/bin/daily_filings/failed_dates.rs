@@ -125,6 +125,12 @@ pub fn extended_dates(dates: Vec<Date>, listed: &FailedDates, execution_id: Uuid
         .collect()
 }
 
+/// Returns `true` if a date of `failed_in_run` is on or after `window_start`, the first date of
+/// the run before its extension. A failure on an extended date does not fail the run.
+pub fn fails_the_run(failed_in_run: &FailedDates, window_start: Option<Date>) -> bool {
+    window_start.is_some_and(|start| failed_in_run.dates().any(|date| date >= start))
+}
+
 /// Writes `dates` as the list of failed dates, and logs the list.
 ///
 /// # Errors
@@ -289,6 +295,30 @@ mod tests {
             Err(_) => "another error",
             Ok(_) => "a list",
         };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_fail_the_run_when_only_an_extended_date_failed() {
+        let failed_in_run = FailedDates::new([date(2026, 11, 12)]);
+        let window_start = Some(date(2026, 12, 5));
+
+        let expected_result = false;
+
+        let result = fails_the_run(&failed_in_run, window_start);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_run_when_a_date_of_the_window_failed() {
+        let failed_in_run = FailedDates::new([date(2026, 11, 12), date(2026, 12, 5)]);
+        let window_start = Some(date(2026, 12, 5));
+
+        let expected_result = true;
+
+        let result = fails_the_run(&failed_in_run, window_start);
 
         assert_eq!(result, expected_result);
     }

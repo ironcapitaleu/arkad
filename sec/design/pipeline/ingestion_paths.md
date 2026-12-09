@@ -1698,7 +1698,8 @@ Each machine ends in one of four outcomes:
   run, the binary reads the list and starts at the oldest listed date if it comes before
   `ARKAD_FROM`. A listed date more than 60 days before `as_of` leaves the list with an `error`
   log. After the run, the list holds the failed dates of the run and each listed date outside the
-  dates of the run. A failed write of the list sets the error exit code.
+  dates of the run. A failure on a date before `ARKAD_FROM` enters the list and does not set the
+  error exit code. A failed write of the list sets it.
   [ADR 0120](../../../docs/adr/0120-daily-run-starts-at-the-oldest-failed-date.md) holds the
   decision.
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
