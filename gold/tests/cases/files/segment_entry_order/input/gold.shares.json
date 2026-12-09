@@ -1,0 +1,14 @@
+[
+  {
+    "cik": "0000000004",
+    "period_end": "2025-12-31",
+    "shares_outstanding": 24000000000,
+    "split_factor": 1
+  },
+  {
+    "cik": "0000000004",
+    "period_end": "2024-12-31",
+    "shares_outstanding": 23000000000,
+    "split_factor": 4.0
+  }
+]

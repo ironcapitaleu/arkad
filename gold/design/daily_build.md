@@ -185,7 +185,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, and `currency` | `screener.json` |
-| `segments` | Segment and fiscal year | `cik`, `axis` (`business` or `geographic`), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `segments` |
+| `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `segments` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to

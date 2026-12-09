@@ -248,6 +248,25 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_fail_the_schema_check_when_a_parent_member_is_empty() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["segments"]["segments"][0]["parent_member"] = json!("");
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_contract() {

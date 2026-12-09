@@ -59,7 +59,11 @@ WITH
       entry.axis AS filed_axis,
       entry.member,
       parent.member AS parent_member,
-      IFNULL(parent.member, '') AS parent_key
+      -- The key of the parent: the key of step 4 of its member, so a renamed parent stays one parent.
+      IFNULL(
+        LOWER(REGEXP_REPLACE(REGEXP_REPLACE(parent.member, r'\.$', ''), r'(Segments|Segment|Member)$', '')),
+        ''
+      ) AS parent_key
     FROM own_pairs
     CROSS JOIN UNNEST(own_pairs.pairs) AS entry
     LEFT JOIN UNNEST(own_pairs.pairs) AS parent
@@ -109,11 +113,11 @@ WITH
   -- If the filing reports two filed axes of one kind for the year, the filed axis whose name
   -- sorts first counts.
   latest_filings AS (
-    SELECT cik, axis, parent_key, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
+    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
     FROM dated_facts
-    GROUP BY cik, axis, parent_key, fiscal_year_end, filing_id, filed_axis
+    GROUP BY cik, axis, fiscal_year_end, filing_id, filed_axis
     QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY cik, axis, parent_key, fiscal_year_end
+      PARTITION BY cik, axis, fiscal_year_end
       ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC, filed_axis
     ) = 1
   ),
@@ -122,7 +126,7 @@ WITH
   latest_members AS (
     SELECT DISTINCT cik, axis, parent_key, fiscal_year_end, filed_axis, member, latest_filing_id
     FROM dated_facts
-    JOIN latest_filings USING (cik, axis, parent_key, fiscal_year_end, filed_axis)
+    JOIN latest_filings USING (cik, axis, fiscal_year_end, filed_axis)
     WHERE dated_facts.filing_id = latest_filings.latest_filing_id
   ),
   latest_facts AS (
@@ -174,13 +178,32 @@ WITH
     SELECT
       cik,
       axis,
-      ANY_VALUE(parent_member) AS parent_member,
+      parent_key,
+      ANY_VALUE(parent_member) AS filed_parent_member,
       member,
       fiscal_year_end,
       ANY_VALUE(IF(measure = 'revenue', value, NULL)) AS revenue,
       ANY_VALUE(IF(measure = 'operating_income', value, NULL)) AS operating_income
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
+  ),
+  -- The parent member of each entry: the member that the business entry of the parent shows, so a
+  -- renamed parent names the same member as its business entry. A parent with no business entry
+  -- keeps its filed member.
+  parented_segments AS (
+    SELECT
+      segments.* EXCEPT (filed_parent_member),
+      IF(
+        segments.parent_key = '',
+        NULL,
+        COALESCE(parents.shown_member, segments.filed_parent_member)
+      ) AS parent_member
+    FROM segments
+    LEFT JOIN shown_members AS parents
+      ON parents.cik = segments.cik
+      AND parents.axis = 'business'
+      AND parents.parent_key = ''
+      AND parents.segment_key = segments.parent_key
   ),
   -- The filed label of each segment: the label of the latest filing that reports a member of the
   -- segment and gives that member a label. So a renamed segment takes the label of its newest
@@ -297,5 +320,5 @@ SELECT
   segments.fiscal_year_end,
   segments.revenue,
   segments.operating_income
-FROM segments
+FROM parented_segments AS segments
 JOIN short_names USING (cik, member)

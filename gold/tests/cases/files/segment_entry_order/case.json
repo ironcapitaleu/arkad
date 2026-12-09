@@ -1,0 +1,6 @@
+{
+  "description": "The entries of a company file come in the order of the axes `business`, `geographic`, `product`, and `subsegment`. Within an axis, an entry without a parent comes before an entry with one, so the product `Search` without a parent comes before `Search` of the parent `Cloud`. Each entry writes its `parent_member`.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

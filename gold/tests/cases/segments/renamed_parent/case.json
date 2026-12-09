@@ -1,0 +1,6 @@
+{
+  "description": "A company renames its segment `Services` to `ServicesSegment` and files the product `Search` inside it in both years. The product stays one entry, and its `parent_member` is `Services`, the member that the business entry shows.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "The 10-K for FY2024 files the product `Search` alone. The later 10-K recasts FY2024 with `Search` inside the segment `Services`. The later filing gives every product of FY2024, so FY2024 shows one set of products: `Search` of `Services`, with no entry of `Search` alone.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

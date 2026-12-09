@@ -1,0 +1,74 @@
+[
+  {
+    "cik": "0000000010",
+    "concept": "Revenue",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Search"
+        }
+      }
+    ],
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "Revenue",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Search"
+        }
+      }
+    ],
+    "value": 210,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Search"
+        }
+      }
+    ],
+    "value": 230,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

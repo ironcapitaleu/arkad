@@ -363,7 +363,7 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    `financials.annual.period_ends` within 7 days of the end of its period. A fact with no such
    date does not count. So a segment date that differs by a few days from the annual period end
    still finds its fiscal year. The fiscal years start in 2015.
-3. **Latest filing.** For each axis, parent member, and fiscal year, the members come from one filing: the latest
+3. **Latest filing.** For each axis and fiscal year, the members come from one filing: the latest
    filing that reports the axis for that year. Silver keeps one value per key, from the newest
    filing that reports it (`core/dedup/newest-filing@1`). So a value of such a member can come
    from any filing. Step 5 picks one value. A filing with a revenue fact on
@@ -378,11 +378,13 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
      members drops. If no older filing has revenue, the year shows the new members with no revenue.
    - If a later filing reports the revenue of one member for an old year, such as a sold segment,
      that filing wins. The year then shows only the members of that filing.
-4. **Renamed members.** Two members of one axis are one segment if their names are equal after
-   dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of letters.
-   So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
-   the member of its earliest fiscal year, so a rename keeps the member of an entry.
-5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
+4. **Renamed members.** Two members of one axis and one parent are one segment if their names are
+   equal after dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of
+   letters. So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The same
+   rule makes two parent members one parent. The segment shows the member of its earliest fiscal
+   year, so a rename keeps the member of an entry. The `parent_member` of an entry is the member
+   that the business entry of its parent shows, so a renamed parent names one member.
+5. **One value.** For each segment, parent, fiscal year, and measure, one value counts. In order: the
    fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
    dimensions. So within one filing, a fact without `ConsolidationItems` wins over its copy with
    `OperatingSegments`. Last, the higher value wins.
