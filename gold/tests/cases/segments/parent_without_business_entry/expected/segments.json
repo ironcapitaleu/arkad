@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000012",
+    "axis": "product",
+    "parent_member": "Services",
+    "member": "Search",
+    "name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2023-12-31",
+    "revenue": 200
+  },
+  {
+    "cik": "0000000012",
+    "axis": "product",
+    "parent_member": "Services",
+    "member": "Search",
+    "name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 220
+  }
+]

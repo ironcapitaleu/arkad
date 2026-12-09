@@ -368,8 +368,9 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    filing that reports it (`core/dedup/newest-filing@1`). So a value of such a member can come
    from any filing. Step 5 picks one value. A filing with a revenue fact on
    the axis wins over a filing with only operating income facts, even if the second filing is
-   later. If the filing reports two axes of one kind for the year, the axis whose name sorts
-   first counts, so no value counts twice. So if a company
+   later. If the filing reports two axes of one kind for one parent and the year, the axis with a
+   revenue fact counts, then the axis whose name sorts first, so no value counts twice. Each parent
+   picks its own axis, so the parts of two segments on two axes both count. So if a company
    recasts its segments, the new members replace the old members in each year for which the new
    filing reports revenue on the axis. The rule has two limits:
    - If a filing tags its segment revenue with a second axis, step 1 drops that revenue. If an
@@ -383,7 +384,8 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    letters. So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The same
    rule makes two parent members one parent. The segment shows the member of its earliest fiscal
    year, so a rename keeps the member of an entry. The `parent_member` of an entry is the member
-   that the business entry of its parent shows, so a renamed parent names one member.
+   that the business entry of its parent shows, so a renamed parent names one member. A parent with
+   no business entry keeps its filed member of the earliest fiscal year.
 5. **One value.** For each segment, parent, fiscal year, and measure, one value counts. In order: the
    fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
    dimensions. So within one filing, a fact without `ConsolidationItems` wins over its copy with

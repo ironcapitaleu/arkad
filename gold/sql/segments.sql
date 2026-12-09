@@ -106,19 +106,32 @@ WITH
     JOIN fiscal_years USING (cik, period_end)
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
-  -- All members of the year come from that filing, so a recast year shows one set of segments.
-  -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
-  -- so a later filing that repeats only the operating income of a year does not drop its revenue.
-  -- So a recast replaces the members only in the years for which the new filing reports revenue.
-  -- If the filing reports two filed axes of one kind for the year, the filed axis whose name
-  -- sorts first counts.
+  -- All members of the year come from that filing, with every parent, so a recast year shows one
+  -- set of segments. A filing with a revenue fact on the axis wins over a filing with only operating
+  -- income facts, so a later filing that repeats only the operating income of a year does not drop
+  -- its revenue. So a recast replaces the members only in the years for which the new filing
+  -- reports revenue.
   latest_filings AS (
-    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
+    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id
     FROM dated_facts
-    GROUP BY cik, axis, fiscal_year_end, filing_id, filed_axis
+    GROUP BY cik, axis, fiscal_year_end, filing_id
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, axis, fiscal_year_end
-      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC, filed_axis
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC
+    ) = 1
+  ),
+  -- If the filing reports two filed axes of one kind for one parent, the filed axis with a revenue
+  -- fact wins, then the one whose name sorts first. Each parent picks its own filed axis, so the
+  -- parts of two segments on two axes both count.
+  latest_filings_axes AS (
+    SELECT cik, axis, parent_key, fiscal_year_end, latest_filing_id, filed_axis
+    FROM dated_facts
+    JOIN latest_filings USING (cik, axis, fiscal_year_end)
+    WHERE dated_facts.filing_id = latest_filings.latest_filing_id
+    GROUP BY cik, axis, parent_key, fiscal_year_end, latest_filing_id, filed_axis
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, axis, parent_key, fiscal_year_end
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, filed_axis
     ) = 1
   ),
   -- The members of the latest filing. Silver keeps one value per key, from the newest filing that
@@ -126,7 +139,7 @@ WITH
   latest_members AS (
     SELECT DISTINCT cik, axis, parent_key, fiscal_year_end, filed_axis, member, latest_filing_id
     FROM dated_facts
-    JOIN latest_filings USING (cik, axis, fiscal_year_end, filed_axis)
+    JOIN latest_filings_axes AS latest_filings USING (cik, axis, parent_key, fiscal_year_end, filed_axis)
     WHERE dated_facts.filing_id = latest_filings.latest_filing_id
   ),
   latest_facts AS (
@@ -179,7 +192,6 @@ WITH
       cik,
       axis,
       parent_key,
-      ANY_VALUE(parent_member) AS filed_parent_member,
       member,
       fiscal_year_end,
       ANY_VALUE(IF(measure = 'revenue', value, NULL)) AS revenue,
@@ -187,18 +199,29 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
+  -- The filed member of each parent in its earliest fiscal year, as step 4 picks a member.
+  filed_parents AS (
+    SELECT
+      cik,
+      parent_key,
+      ARRAY_AGG(parent_member ORDER BY fiscal_year_end, parent_member LIMIT 1)[OFFSET(0)] AS filed_parent_member
+    FROM segment_values
+    WHERE parent_key != ''
+    GROUP BY cik, parent_key
+  ),
   -- The parent member of each entry: the member that the business entry of the parent shows, so a
   -- renamed parent names the same member as its business entry. A parent with no business entry
-  -- keeps its filed member.
+  -- keeps its filed member of the earliest fiscal year.
   parented_segments AS (
     SELECT
-      segments.* EXCEPT (filed_parent_member),
+      segments.*,
       IF(
         segments.parent_key = '',
         NULL,
-        COALESCE(parents.shown_member, segments.filed_parent_member)
+        COALESCE(parents.shown_member, filed_parents.filed_parent_member)
       ) AS parent_member
     FROM segments
+    LEFT JOIN filed_parents USING (cik, parent_key)
     LEFT JOIN shown_members AS parents
       ON parents.cik = segments.cik
       AND parents.axis = 'business'
