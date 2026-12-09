@@ -70,7 +70,8 @@ pub enum FailedDatesError {
 ///
 /// # Errors
 ///
-/// Returns [`FailedDatesError`] if the store fails to read the list, or if the list holds no dates.
+/// Returns [`FailedDatesError`] if the store fails to read the list, or if the list is not a JSON
+/// array of dates.
 pub async fn read_failed_dates(raw_store: &RawStore) -> Result<FailedDates, FailedDatesError> {
     let reader = raw_store.document_writer::<FailedDatesDocument>().reader();
     match reader.get(key()).await {
@@ -88,7 +89,7 @@ pub fn within_lookback(listed: &FailedDates, as_of: Date, execution_id: Uuid) ->
         tracing::error!(
             event = %FailedDatesEvent::Dropped,
             message = %format!(
-                "Dropped the failed date {date} from the list, because it is more than {MAX_LOOKBACK_DAYS} days before {as_of}. Run 'daily_filings' with ARKAD_FROM={date} to fetch its filings"
+                "Dropped the failed date {date} from the list, because it is more than {MAX_LOOKBACK_DAYS} days before {as_of}. Run 'daily_filings' with ARKAD_FROM={date} ARKAD_TO={date} to fetch its filings"
             ),
             context = %serde_json::json!({
                 "execution_id": execution_id.to_string(),
@@ -158,6 +159,7 @@ pub async fn write_failed_dates(
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use storage::implementations::repository::filesystem::{Document, DocumentMetadata, MediaType};
     use tempfile::TempDir;
 
     use super::*;
@@ -171,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn should_start_thirty_days_back_when_a_listed_date_is_thirty_days_old() {
+    fn should_start_at_the_listed_date_when_it_is_before_the_first_run_date() {
         let dates = vec![
             date(2026, 12, 5),
             date(2026, 12, 6),
@@ -250,6 +252,43 @@ mod tests {
         let result = read_failed_dates(&store)
             .await
             .expect("Given a list that the run wrote, reading it should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_failed_dates_when_the_stored_list_is_not_an_array() {
+        let (_root, store) = temporary_store();
+        let bytes = b"{}";
+        let metadata = DocumentMetadata::builder()
+            .document_type::<FailedDatesDocument>()
+            .media_type(
+                MediaType::new("application/json")
+                    .expect("Given a hardcoded valid media type, creation should always succeed"),
+            )
+            .content(bytes)
+            .produced_at(Timestamp::UNIX_EPOCH)
+            .run(Uuid::nil(), producer(PRODUCER_NAME))
+            .ingestion_mode(IngestionMode::Incremental)
+            .context(())
+            .build();
+        store
+            .document_writer::<FailedDatesDocument>()
+            .persist(FailedDatesDocument::from_parts(
+                key(),
+                bytes.as_slice(),
+                metadata,
+            ))
+            .await
+            .expect("Given a writable temp directory, writing the document should always succeed");
+
+        let expected_result = "InvalidFailedDates";
+
+        let result = match read_failed_dates(&store).await {
+            Err(FailedDatesError::InvalidFailedDates(_)) => "InvalidFailedDates",
+            Err(_) => "another error",
+            Ok(_) => "a list",
+        };
 
         assert_eq!(result, expected_result);
     }

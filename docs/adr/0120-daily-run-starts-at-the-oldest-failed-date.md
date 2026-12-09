@@ -39,7 +39,7 @@ daily run starts at the oldest failed date instead of `yesterday-3`, then clears
    names the date and the command to fetch it. A failure that repeats every day keeps its date in
    the list. Without the limit, each daily run starts at that date and runs one day longer.
 5. **A failed write of the list makes the run exit with 1**, so Cloud Run runs it again. A failed
-   read, or a list that holds no dates, stops the run at startup.
+   read, or a list that is not a JSON array of dates, stops the run at startup.
 6. **The list comes before the exit code change.** [STA-819](https://linear.app/state-machine/issue/STA-819)
    makes the catch-up write the list and exit 0. It merges after this decision, so no catch-up
    exits 0 before a daily run reads the list.
@@ -60,8 +60,11 @@ The owner chose on 2026-12-09 between three options.
 
 The daily run starts at the oldest date and does not read only the listed dates. The skip check
 makes each stored filing cost a store read and no SEC request. The catch-up of `backfill-lqcn4`
-checked 5,045 stored filings in 412 s with 8 machines. The limit of 60 days bounds this cost
-below the 30-minute timeout of the job `daily-filings`, by that rate.
+checked 5,045 stored filings in 412 s with 8 machines, on 2 CPU and 8 GiB. The job
+`daily-filings` runs on 1 CPU and 1 GiB, and it downloads one daily index per date where the
+catch-up reads one full index per quarter. So its rate can be 2 times slower or more. The limit of
+60 days keeps the run below the 30-minute timeout of the job by that rate, with this margin
+unmeasured.
 
 ## Consequences
 
@@ -71,15 +74,22 @@ below the 30-minute timeout of the job `daily-filings`, by that rate.
 - The `daily_filings` binary now writes the list too. A failure in its own window enters the list,
   so a later run reads it after it leaves the window of 4 days.
 - The binary still exits with 1 on a failed filing. This decision does not change its exit code.
-- A date more than 60 days old leaves the list. A person must run it with `ARKAD_FROM`.
+- A date more than 60 days old leaves the list. A person must run the date with both `ARKAD_FROM`
+  and `ARKAD_TO` set to it.
+- The list assumes one run at a time. Each run reads the list at its start and writes it at its
+  end. If a manual run and the scheduled run overlap, the run that ends last overwrites the other's
+  failed dates.
 
 ## Open Questions
 
 - The workflow `silver-daily` reads its default window after the daily run. A filing that the
   daily run fetches for an older date does not reach silver in that run.
   [STA-694](https://linear.app/state-machine/issue/STA-694) covers the days that silver skips.
-- The limit of 60 days rests on the skip rate of one run with 8 machines on a mounted bucket. A
-  daily run that hits the timeout reopens the limit.
+- The limit of 60 days rests on the skip rate of one run with 8 machines on 2 CPU. No run measured
+  the job `daily-filings` on 1 CPU with a long extension. A daily run that hits the timeout reopens
+  the limit.
+- A lease or a write precondition on the list would remove the assumption of one run at a time.
+  An overlap of two runs that loses a date reopens this.
 
 ## Sources
 
