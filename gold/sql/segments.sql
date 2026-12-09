@@ -173,6 +173,7 @@ WITH
       latest_facts.parent_member,
       shown_members.shown_member AS member,
       latest_facts.fiscal_year_end,
+      latest_facts.filed,
       latest_facts.measure,
       latest_facts.value
     FROM latest_facts
@@ -204,7 +205,7 @@ WITH
     SELECT
       cik,
       parent_key,
-      ARRAY_AGG(parent_member ORDER BY fiscal_year_end, parent_member LIMIT 1)[OFFSET(0)] AS filed_parent_member
+      ARRAY_AGG(parent_member ORDER BY fiscal_year_end, filed, parent_member LIMIT 1)[OFFSET(0)] AS filed_parent_member
     FROM segment_values
     WHERE parent_key != ''
     GROUP BY cik, parent_key
