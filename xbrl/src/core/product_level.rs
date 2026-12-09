@@ -13,11 +13,11 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
+use bigdecimal::num_bigint::Sign;
 use bigdecimal::{BigDecimal, Zero};
 use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue};
-use super::check_tolerance::exceeds_basis_points;
 use super::elements::CanonicalElementKind;
 use super::fact::Dimensions;
 use super::filing::{EntityId, FilingId};
@@ -32,6 +32,9 @@ use super::unit::Unit;
 /// A value rounded to millions lies at most 0.5 million from the exact value, which is 0.5% of a
 /// revenue of 100 million.
 const TOTAL_ALLOWANCE_BASIS_POINTS: u32 = 50;
+
+/// One basis point as a share: 1 in 10,000.
+const BASIS_POINTS_DIVISOR: u32 = 10_000;
 
 /// The most members a group can hold for the sum check. A group of `n` members has `2^n` sets.
 const MAX_MEMBERS: usize = 16;
@@ -75,7 +78,7 @@ impl ProductMark {
 /// and each other pair on a segment axis of its plug-in. A group is one filing, entity, standard
 /// concept, period, unit, and set of other pairs, such as one business segment. In a group, a
 /// member is a total if its value lies within 0.5% of the sum of a set of at least two other
-/// members. A member with the value zero is a part.
+/// members with its sign. A member with the value zero is a part and joins no set.
 ///
 /// A blocked candidate gets no mark and takes part in no sum. A group with more than 16 members
 /// gets no mark, because the check tries each set of members.
@@ -148,9 +151,9 @@ fn mark_group(members: &[(Candidate, BigDecimal)]) -> Vec<ProductMark> {
     members
         .iter()
         .enumerate()
-        .map(|(index, (candidate, value))| ProductMark {
+        .map(|(index, (candidate, _))| ProductMark {
             candidate: candidate.clone(),
-            level: if is_total(index, value, &sums) {
+            level: if is_total(index, members, &sums) {
                 ProductLevel::Total
             } else {
                 ProductLevel::Part
@@ -169,17 +172,26 @@ fn subset_sums(members: &[(Candidate, BigDecimal)]) -> Vec<BigDecimal> {
     sums
 }
 
-/// Returns `true` if a set of at least two members other than member `index` sums to `value`,
-/// within the allowance.
-fn is_total(index: usize, value: &BigDecimal, sums: &[BigDecimal]) -> bool {
+/// Returns `true` if a set of at least two other members of `members`, each with the sign of
+/// member `index`, sums to its value within the allowance. A member of zero is never a total and
+/// joins no set.
+fn is_total(index: usize, members: &[(Candidate, BigDecimal)], sums: &[BigDecimal]) -> bool {
+    let value = &members[index].1;
     if value.is_zero() {
         return false;
     }
-    let base = value.abs();
+    let negative = value.sign() == Sign::Minus;
+    let excluded = members
+        .iter()
+        .enumerate()
+        .filter(|(other, (_, amount))| {
+            *other == index || amount.is_zero() || (amount.sign() == Sign::Minus) != negative
+        })
+        .fold(0_usize, |mask, (other, _)| mask | 1 << other);
+    let allowance = value.abs() * BigDecimal::from(TOTAL_ALLOWANCE_BASIS_POINTS)
+        / BigDecimal::from(BASIS_POINTS_DIVISOR);
     sums.iter().enumerate().any(|(mask, sum)| {
-        mask & (1 << index) == 0
-            && mask.count_ones() >= 2
-            && !exceeds_basis_points(&(sum - value), &base, TOTAL_ALLOWANCE_BASIS_POINTS)
+        mask & excluded == 0 && mask.count_ones() >= 2 && (sum - value).abs() <= allowance
     })
 }
 
@@ -281,10 +293,15 @@ mod tests {
 
     #[test]
     fn should_mark_each_member_as_a_part_when_no_set_of_other_members_sums_to_it() {
-        let candidates = vec![product("95", "Advertising"), product("5", "ServiceOther")];
+        let candidates = vec![
+            product("95", "Advertising"),
+            product("5", "ServiceOther"),
+            product("2", "Reality"),
+        ];
 
         let expected_result = vec![
             ("Advertising".to_owned(), ProductLevel::Part),
+            ("Reality".to_owned(), ProductLevel::Part),
             ("ServiceOther".to_owned(), ProductLevel::Part),
         ];
 
@@ -294,12 +311,71 @@ mod tests {
     }
 
     #[test]
-    fn should_mark_each_member_as_a_part_when_two_members_are_equal() {
+    fn should_mark_each_member_as_a_part_when_the_group_has_two_members() {
         let candidates = vec![product("80", "Service"), product("80", "Services")];
 
         let expected_result = vec![
             ("Service".to_owned(), ProductLevel::Part),
             ("Services".to_owned(), ProductLevel::Part),
+        ];
+
+        let result = levels(&mark_with_us_gaap(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_each_member_as_a_part_when_two_equal_members_sit_next_to_a_member_of_zero() {
+        let candidates = vec![
+            product("80", "Service"),
+            product("80", "Services"),
+            product("0", "Discontinued"),
+        ];
+
+        let expected_result = vec![
+            ("Discontinued".to_owned(), ProductLevel::Part),
+            ("Service".to_owned(), ProductLevel::Part),
+            ("Services".to_owned(), ProductLevel::Part),
+        ];
+
+        let result = levels(&mark_with_us_gaap(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_each_member_as_a_part_when_only_a_member_of_the_other_sign_completes_a_sum() {
+        let candidates = vec![
+            product("10", "Hardware"),
+            product("5", "Software"),
+            product("4", "Services"),
+            product("-5", "Returns"),
+        ];
+
+        let expected_result = vec![
+            ("Hardware".to_owned(), ProductLevel::Part),
+            ("Returns".to_owned(), ProductLevel::Part),
+            ("Services".to_owned(), ProductLevel::Part),
+            ("Software".to_owned(), ProductLevel::Part),
+        ];
+
+        let result = levels(&mark_with_us_gaap(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_a_total_when_the_sum_lies_exactly_at_the_allowance() {
+        let candidates = vec![
+            product("1000", "Product"),
+            product("505", "Hardware"),
+            product("500", "Software"),
+        ];
+
+        let expected_result = vec![
+            ("Hardware".to_owned(), ProductLevel::Part),
+            ("Product".to_owned(), ProductLevel::Total),
+            ("Software".to_owned(), ProductLevel::Part),
         ];
 
         let result = levels(&mark_with_us_gaap(&candidates));
@@ -402,14 +478,20 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_mark_when_the_candidate_is_blocked() {
-        let mut blocked = product("300", "Product");
+    fn should_give_no_mark_and_no_part_of_a_sum_when_the_candidate_is_blocked() {
+        let mut blocked = product("300", "IPhone");
         blocked.value = CandidateValue::Blocked;
-        let candidates = vec![blocked, product("200", "IPhone"), product("100", "Mac")];
+        let candidates = vec![
+            product("400", "Product"),
+            blocked,
+            product("100", "Mac"),
+            product("50", "IPad"),
+        ];
 
         let expected_result = vec![
-            ("IPhone".to_owned(), ProductLevel::Part),
+            ("IPad".to_owned(), ProductLevel::Part),
             ("Mac".to_owned(), ProductLevel::Part),
+            ("Product".to_owned(), ProductLevel::Part),
         ];
 
         let result = levels(&mark_with_us_gaap(&candidates));
@@ -445,6 +527,19 @@ mod tests {
         let expected_result = vec![("Devices".to_owned(), ProductLevel::Part)];
 
         let result = levels(&mark_with_us_gaap(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_each_member_when_the_group_has_sixteen_members() {
+        let candidates: Vec<Candidate> = (0..16)
+            .map(|power| product(&3_u64.pow(power).to_string(), &format!("Line{power}")))
+            .collect();
+
+        let expected_result = 16;
+
+        let result = mark_with_us_gaap(&candidates).len();
 
         assert_eq!(result, expected_result);
     }

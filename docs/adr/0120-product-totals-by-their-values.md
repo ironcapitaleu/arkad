@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-09 ([STA-822 comment `184bf6d1`](https://linear.app/state-machine/issue/STA-822#comment-184bf6d1), accessed 2026-12-09) |
+| Status | Accepted by the project lead on 2026-12-09 ([STA-822 comment `184bf6d1`](https://linear.app/state-machine/issue/STA-822#comment-184bf6d1), accessed 2026-12-09). Amendment 1: accepted by the project lead on 2026-12-09 ([STA-822 comment `cdb2ca75`](https://linear.app/state-machine/issue/STA-822#comment-cdb2ca75), accessed 2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | The project lead |
 | Ticket | [STA-822](https://linear.app/state-machine/issue/STA-822), accessed 2026-12-09 |
@@ -47,6 +47,28 @@ among the facts of a filing in the `xbrl` crate, not in the gold SQL. The projec
 
 The decision does not cover where silver stores the mark. STA-823 decides it.
 
+## Amendment 1: Only Members With the Sign of the Total Join Its Sets
+
+Date: 2026-12-09. The review of
+[ironcapitaleu/arkad#904](https://github.com/ironcapitaleu/arkad/pull/904) (accessed 2026-12-09)
+found two cases where the rule of Decision 1 marks parts as totals:
+
+- A member of zero joins a set. With `Service` 80, `Services` 80, and a line of zero, each of the
+  two equal members equals the sum of the other and the zero, so both become totals and a reader
+  leaves out the 80. A line with the value zero is common in the comparative years of a product
+  that a company stopped selling.
+- A member of the other sign joins a set. With `Hardware` 10, `Software` 5, and `Returns` −5,
+  `Software` equals `Hardware` + `Returns`, so `Software` becomes a total.
+
+**Decision:** a set of a total holds only members with the sign of the total. A member of zero is
+a part and joins no set. Every other part of Decision 1 stays.
+
+**Consequences:**
+
+- A total that the filing reports net of a negative line, such as revenue net of returns, is not
+  found. It stays a part.
+- The two cases above give no total.
+
 ## Options Considered
 
 Measured on 2026-12-09 in `arkad-dev-516509`, on the current rows of
@@ -75,7 +97,8 @@ one-year `Revenue` on `ProductOrService` with no other axis.
 - B misses the totals of the 208 company-years between 1 and 2 times the revenue.
 - C needs a new parser and a new dataset, and many filers place all members directly below the
   domain.
-- D counts revenue twice in about 42% of the company-years.
+- D counts revenue twice in at least 30% of the company-years: the 256 of 858 with one full level
+  or some levels of totals. The 101 of "Other" can add more.
 - E puts a value rule back into gold.
 
 ## Consequences

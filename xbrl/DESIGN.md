@@ -1539,8 +1539,8 @@ total or a part, so a reader can leave out the totals
 - A **group** is one filing, entity, standard concept, period, unit, and set of other pairs, such
   as one business segment.
 - In a group, a member is a **total** if its value lies within 0.5% of the sum of a set of at
-  least two other members. Every other member is a **part**. A member with the value zero is a
-  part.
+  least two other members with its sign. Every other member is a **part**. A member with the value
+  zero is a part and joins no set.
 - A blocked candidate gets no mark and takes part in no sum.
 - A group with more than 16 members gets no mark, because the check tries each set of members.
 - The rule ID is `core/segment/product-level@1`. The rule names no axis and no member.
