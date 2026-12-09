@@ -126,21 +126,7 @@ FROM (
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
-WHERE concept_name = 'CommonStockSharesOutstanding'
-  OR (
-    quarters = 4
-    AND concept_name IN (
-      'RevenueFromContractWithCustomerExcludingAssessedTax',
-      'Revenues',
-      'SalesRevenueNet',
-      'OperatingIncomeLoss'
-    )
-    AND EXISTS (
-      SELECT 1
-      FROM UNNEST(dimensions) AS dimension
-      WHERE dimension.item.axis IN ('BusinessSegments', 'Geographical')
-    )
-  );
+WHERE concept_name = 'CommonStockSharesOutstanding';
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)

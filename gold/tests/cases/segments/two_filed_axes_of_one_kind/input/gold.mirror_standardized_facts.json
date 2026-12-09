@@ -1,0 +1,82 @@
+[
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Devices"
+        }
+      }
+    ],
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "SegmentReportingInformationBySegment",
+          "member": "CloudInfrastructure"
+        }
+      }
+    ],
+    "value": 350,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "SegmentReportingInformationBySegment",
+          "member": "CloudApplications"
+        }
+      }
+    ],
+    "value": 150,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

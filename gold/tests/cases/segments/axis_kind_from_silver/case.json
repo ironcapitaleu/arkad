@@ -1,0 +1,6 @@
+{
+  "description": "Checks that the kinds and roles of `mirror_segment_axes` decide which facts count, with no name of an axis or a member in the SQL. `RegionalSegments` stands for an axis that only the table lists: its kind `geography` gives the axis `geographic`. `SegmentReportingInformationBySegment` of the kind `business_segment` gives `business`. An axis of the kind `product`, an axis that the table does not list, a member with the role `elimination`, and a member without a role do not count.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

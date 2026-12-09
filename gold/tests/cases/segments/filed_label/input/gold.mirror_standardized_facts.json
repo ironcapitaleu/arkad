@@ -1,8 +1,7 @@
 [
   {
-    "filing_id": "sec:0000000004-25-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-01-01",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -15,15 +14,14 @@
         }
       }
     ],
-    "value_numeric": 100,
-    "copy_rank": 0,
-    "filed": "2025-02-10",
-    "source": "notes"
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-25-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-25-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-01-01",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -36,15 +34,14 @@
         }
       }
     ],
-    "value_numeric": 101,
-    "copy_rank": 0,
-    "filed": "2025-02-10",
-    "source": "notes"
+    "value": 101,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-25-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
@@ -57,15 +54,14 @@
         }
       }
     ],
-    "value_numeric": 200,
-    "copy_rank": 0,
-    "filed": "2026-02-10",
-    "source": "notes"
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
@@ -78,15 +74,14 @@
         }
       }
     ],
-    "value_numeric": 201,
-    "copy_rank": 0,
-    "filed": "2026-02-10",
-    "source": "notes"
+    "value": 201,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
@@ -99,15 +94,14 @@
         }
       }
     ],
-    "value_numeric": 202,
-    "copy_rank": 0,
-    "filed": "2026-02-10",
-    "source": "notes"
+    "value": 202,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
@@ -120,15 +114,14 @@
         }
       }
     ],
-    "value_numeric": 203,
-    "copy_rank": 0,
-    "filed": "2026-02-10",
-    "source": "notes"
+    "value": 203,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000010",
     "cik": "0000000004",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
@@ -141,15 +134,14 @@
         }
       }
     ],
-    "value_numeric": 204,
-    "copy_rank": 0,
-    "filed": "2026-02-10",
-    "source": "notes"
+    "value": 204,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000004-26-000020",
     "cik": "0000000004",
-    "concept_name": "OperatingIncomeLoss",
+    "concept": "OperatingIncome",
     "period_start": "2024-01-01",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -162,9 +154,9 @@
         }
       }
     ],
-    "value_numeric": 31,
-    "copy_rank": 0,
-    "filed": "2026-08-10",
-    "source": "notes"
+    "value": 31,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000020",
+    "computed_at": "2026-12-09T07:00:00Z"
   }
 ]

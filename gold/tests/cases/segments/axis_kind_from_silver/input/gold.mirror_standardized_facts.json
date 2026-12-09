@@ -1,0 +1,134 @@
+[
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "RegionalSegments",
+          "member": "Europe"
+        }
+      }
+    ],
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "SegmentReportingInformationBySegment",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Phones"
+        }
+      }
+    ],
+    "value": 150,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "UnlistedSegments",
+          "member": "Other"
+        }
+      }
+    ],
+    "value": 140,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "SegmentReportingInformationBySegment",
+          "member": "Cloud"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "IntersegmentElimination"
+        }
+      }
+    ],
+    "value": -20,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "SegmentReportingInformationBySegment",
+          "member": "Devices"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "CompanyReconcilingItems"
+        }
+      }
+    ],
+    "value": 10,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

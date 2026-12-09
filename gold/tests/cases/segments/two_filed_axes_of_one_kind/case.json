@@ -1,0 +1,6 @@
+{
+  "description": "Checks a filing that reports two filed axes of the kind `business_segment` for one fiscal year. Only the filed axis whose name sorts first counts, so the revenue of a segment does not count twice under `business`.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

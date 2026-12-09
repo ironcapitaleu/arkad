@@ -1,46 +1,43 @@
--- Table: segments. Inputs: gold.mirror_as_is_facts, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-712.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-771.
 -- One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
-  -- The segment facts: a one-year value of a segment concept, with one member of the axis
-  -- `BusinessSegments` or `Geographical`, and no other dimension than the member
-  -- `OperatingSegments` of the axis `ConsolidationItems`.
+  -- The pairs of an axis and a member with the role `segment`, such as `OperatingSegments` of
+  -- `ConsolidationItems`.
+  segment_roles AS (
+    SELECT IFNULL(ARRAY_AGG(STRUCT(axis, member)), []) AS pairs
+    FROM `${gold}.mirror_segment_axes`
+    WHERE member_role = 'segment'
+  ),
+  -- The segment facts: a one-year `Revenue` or `OperatingIncome` value with one member of a
+  -- segment axis of the kind `business_segment` or `geography`. Each other pair of its dimensions
+  -- is a pair of `segment_roles`.
   segment_facts AS (
     SELECT
       facts.cik,
       facts.filing_id,
-      facts.filed,
-      facts.accepted,
-      facts.source,
-      facts.copy_rank,
+      filings.filed,
+      filings.accepted,
       facts.period_end,
-      facts.value_numeric AS value,
+      facts.value,
       ARRAY_LENGTH(facts.dimensions) AS dimension_count,
-      IF(facts.concept_name = 'OperatingIncomeLoss', 'operating_income', 'revenue') AS measure,
-      CASE facts.concept_name
-        WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 1
-        WHEN 'Revenues' THEN 2
-        WHEN 'SalesRevenueNet' THEN 3
-        -- `OperatingIncomeLoss` is the only operating income concept, so its rank decides nothing.
-        WHEN 'OperatingIncomeLoss' THEN 0
-      END AS concept_rank,
+      IF(facts.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
+      IF(axes.axis_kind = 'business_segment', 'business', 'geographic') AS axis,
       dimension.item.axis AS filed_axis,
       dimension.item.member
-    FROM `${gold}.mirror_as_is_facts` AS facts,
-      UNNEST(facts.dimensions) AS dimension
+    FROM `${gold}.mirror_standardized_facts` AS facts
+    CROSS JOIN UNNEST(facts.dimensions) AS dimension
+    JOIN `${gold}.mirror_segment_axes` AS axes
+      ON axes.axis = dimension.item.axis
+      AND axes.member IS NULL
+      AND axes.axis_kind IN ('business_segment', 'geography')
+    CROSS JOIN segment_roles
+    LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
     WHERE facts.quarters = 4
-      AND facts.value_numeric IS NOT NULL
-      AND facts.concept_name IN (
-        'RevenueFromContractWithCustomerExcludingAssessedTax',
-        'Revenues',
-        'SalesRevenueNet',
-        'OperatingIncomeLoss'
-      )
-      AND dimension.item.axis IN ('BusinessSegments', 'Geographical')
+      AND facts.value IS NOT NULL
+      AND facts.concept IN ('Revenue', 'OperatingIncome')
       AND (
-        SELECT COUNTIF(
-          NOT (other.item.axis = 'ConsolidationItems' AND other.item.member = 'OperatingSegments')
-        )
+        SELECT COUNTIF(other.item NOT IN UNNEST(segment_roles.pairs))
         FROM UNNEST(facts.dimensions) AS other
       ) = 1
   ),
@@ -65,34 +62,44 @@ WITH
   dated_facts AS (
     SELECT
       segment_facts.*,
-      IF(segment_facts.filed_axis = 'BusinessSegments', 'business', 'geographic') AS axis,
       fiscal_years.fiscal_year_end
     FROM segment_facts
     JOIN fiscal_years USING (cik, period_end)
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
-  -- All values of the year come from that filing, so a recast year shows one set of segments.
+  -- All members of the year come from that filing, so a recast year shows one set of segments.
   -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
   -- so a later filing that repeats only the operating income of a year does not drop its revenue.
   -- So a recast replaces the members only in the years for which the new filing reports revenue.
+  -- If the filing reports two filed axes of one kind for the year, the filed axis whose name
+  -- sorts first counts.
   latest_filings AS (
-    SELECT cik, axis, fiscal_year_end, filing_id
+    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
     FROM dated_facts
-    GROUP BY cik, axis, fiscal_year_end, filing_id
+    GROUP BY cik, axis, fiscal_year_end, filing_id, filed_axis
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, axis, fiscal_year_end
-      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC, filed_axis
     ) = 1
+  ),
+  -- The members of the latest filing. Silver keeps one value per key, from the newest filing that
+  -- reports it. So a value of such a member can come from any filing. `segment_values` picks one.
+  latest_members AS (
+    SELECT DISTINCT cik, axis, fiscal_year_end, filed_axis, member, latest_filing_id
+    FROM dated_facts
+    JOIN latest_filings USING (cik, axis, fiscal_year_end, filed_axis)
+    WHERE dated_facts.filing_id = latest_filings.latest_filing_id
   ),
   latest_facts AS (
     SELECT
       dated_facts.*,
+      latest_members.latest_filing_id,
       -- Members that differ only by a final `Segment`, `Segments`, or `Member`, a final period,
       -- or the case of letters name one renamed segment.
       LOWER(REGEXP_REPLACE(REGEXP_REPLACE(dated_facts.member, r'\.$', ''), r'(Segments|Segment|Member)$', ''))
         AS segment_key
     FROM dated_facts
-    JOIN latest_filings USING (cik, axis, fiscal_year_end, filing_id)
+    JOIN latest_members USING (cik, axis, fiscal_year_end, filed_axis, member)
   ),
   -- A renamed segment shows the member of its earliest fiscal year, so the member of a segment
   -- stays the same when the company renames it.
@@ -105,8 +112,7 @@ WITH
     ) = 1
   ),
   -- One value per segment, fiscal year, and measure. In order: the fact of the shown member, the
-  -- revenue concept of the lowest `concept_rank`, the fact with fewer dimensions, the lowest
-  -- `copy_rank`, the copy of the instance document, and the higher value win.
+  -- fact of the latest filing, the fact with fewer dimensions, and the higher value win.
   segment_values AS (
     SELECT
       latest_facts.cik,
@@ -122,10 +128,8 @@ WITH
         latest_facts.fiscal_year_end, latest_facts.measure
       ORDER BY
         latest_facts.member = shown_members.shown_member DESC,
-        latest_facts.concept_rank,
+        latest_facts.filing_id = latest_facts.latest_filing_id DESC,
         latest_facts.dimension_count,
-        latest_facts.copy_rank,
-        latest_facts.source = 'instance' DESC,
         latest_facts.value DESC
     ) = 1
   ),
@@ -165,6 +169,7 @@ WITH
           latest_facts.accepted
         FROM latest_facts
         JOIN shown_members USING (cik, axis, segment_key)
+        WHERE latest_facts.filing_id = latest_facts.latest_filing_id
       ) AS reports
       JOIN `${gold}.mirror_member_labels` AS labels
         ON labels.filing_id = reports.filing_id

@@ -1,5 +1,5 @@
 {
-  "description": "A new unit holds share counts and segment values among other facts. Only share counts, with any dimensions, and one-year segment values on the axis BusinessSegments or Geographical enter mirror_as_is_facts.",
+  "description": "A new unit holds share counts and segment values among other facts. Only share counts, with any dimensions, enter mirror_as_is_facts.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

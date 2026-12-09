@@ -1,6 +1,6 @@
--- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_as_is_facts. Ticket: STA-764.
--- One row per filing, member, and label role, for each member that a fact of `mirror_as_is_facts`
--- names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
+-- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts. Ticket: STA-764.
+-- One row per filing, member, and label role, for each member that a fact of
+-- `mirror_standardized_facts` names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
 SELECT
   labels.filing_id,
   LPAD(labels.entity_id, 10, '0') AS cik,
@@ -12,7 +12,7 @@ FROM `${silver}.member_labels` AS labels
 WHERE labels.role IN ('label', 'terseLabel')
   AND EXISTS (
     SELECT 1
-    FROM `${gold}.mirror_as_is_facts` AS facts, UNNEST(facts.dimensions) AS dimension
+    FROM `${gold}.mirror_standardized_facts` AS facts, UNNEST(facts.dimensions) AS dimension
     WHERE facts.filing_id = labels.filing_id
       AND dimension.item.member = labels.member
   )
