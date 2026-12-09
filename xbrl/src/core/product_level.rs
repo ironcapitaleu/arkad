@@ -6,8 +6,9 @@
 //! A filing can tag a total and its parts on one product axis, such as `Product` next to `IPhone`
 //! and `Mac`. A list of all members then counts an amount twice. The rule finds the totals by their
 //! values: a member is a total if its value equals the sum of a set of other members of its group.
-//! The axis kind comes from [`SegmentAxes::segment_axes`] of the plug-in that resolved each
-//! candidate, so this module names no axis and no member of a taxonomy.
+//! The axis kind comes from
+//! [`SegmentAxes::segment_axes`](super::taxonomy::segment::SegmentAxes::segment_axes) of the
+//! plug-in that resolved each candidate, so this module names no axis and no member of a taxonomy.
 
 use std::collections::BTreeMap;
 use std::str::FromStr;
