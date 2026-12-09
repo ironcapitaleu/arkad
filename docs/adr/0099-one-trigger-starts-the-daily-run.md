@@ -43,8 +43,8 @@ Scheduler, and each later alert on the daily run.
 
 On 2026-12-09, `daily-filings` failed in `daily-run` because the SEC published no daily index after
 2026-12-04. The first date of the window, Sat 2026-12-05, had no index and no later index, so it
-failed with `MissingDailyIndex`. Under decision 2, `silver-daily`, `gold-daily`, `gold-export`, and
-the deploy hook did not run. Each run of the gap fails the same way, so the gold files stop for as
+failed with `MissingDailyIndex`. Under decision 2 of the ADR, `silver-daily`, `gold-daily`,
+`gold-export`, and the deploy hook did not run. Each run of the gap fails the same way, so the gold files stop for as
 long as the SEC publishes nothing.
 
 The owner decided on 2026-12-09: when the only failure of `daily_filings` is `MissingDailyIndex`,
