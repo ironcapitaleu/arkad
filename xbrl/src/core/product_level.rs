@@ -1,7 +1,8 @@
 //! # Product Level
 //!
 //! Provides [`mark_product_levels`], which marks each product value of a filing as a total or a
-//! part, and its read types [`ProductMark`] and [`ProductLevel`].
+//! part, its read types [`ProductMark`] and [`ProductLevel`], and [`product_total_findings`], which
+//! gives a [`Finding::ProductTotal`] for each total.
 //!
 //! A filing can tag a total and its parts on one product axis, such as `Product` next to `IPhone`
 //! and `Mac`. A list of all members then counts an amount twice. The rule finds the totals by their
@@ -22,6 +23,7 @@ use super::check_tolerance::BASIS_POINTS_DIVISOR;
 use super::elements::CanonicalElementKind;
 use super::fact::Dimensions;
 use super::filing::{EntityId, FilingId};
+use super::finding::Finding;
 use super::rule::RuleId;
 use super::segment::kind_of;
 use super::taxonomy::registry::Registry;
@@ -108,6 +110,20 @@ pub fn mark_product_levels(candidates: &[Candidate], registry: &Registry<'_>) ->
         .into_values()
         .filter(|members| members.len() <= MAX_MEMBERS)
         .flat_map(|members| mark_group(&members))
+        .collect()
+}
+
+/// Returns one [`Finding::ProductTotal`] for each candidate of `candidates` that
+/// [`mark_product_levels`] marks as a [`ProductLevel::Total`], in the order of the marks.
+#[must_use]
+pub fn product_total_findings(candidates: &[Candidate], registry: &Registry<'_>) -> Vec<Finding> {
+    mark_product_levels(candidates, registry)
+        .into_iter()
+        .filter(|mark| mark.level == ProductLevel::Total)
+        .map(|mark| Finding::ProductTotal {
+            key: mark.candidate.series_key(),
+            filing: mark.candidate.source.filing,
+        })
         .collect()
 }
 
@@ -202,12 +218,17 @@ mod tests {
     use crate::tests::fixtures::sample_fact::{candidate, date, source};
     use crate::us_gaap::UsGaap;
 
+    /// Returns a registry of [`UsGaap`] with its segment axes. The plug-in lives for the whole
+    /// test binary, so the registry can borrow it.
+    fn us_gaap_registry() -> Registry<'static> {
+        let us_gaap: &'static UsGaap = Box::leak(Box::new(UsGaap::new()));
+        Registry::with_plugins(vec![Plugin::WithSegmentAxes(us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+    }
+
     /// Runs [`mark_product_levels`] on `candidates` with [`UsGaap`] and its segment axes.
     fn mark_with_us_gaap(candidates: &[Candidate]) -> Vec<ProductMark> {
-        let us_gaap = UsGaap::new();
-        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
-            .expect("Given one plug-in with distinct families, the registry should always start");
-        mark_product_levels(candidates, &registry)
+        mark_product_levels(candidates, &us_gaap_registry())
     }
 
     /// Returns the revenue candidate `value` with the axis and member pairs `pairs`.
@@ -570,6 +591,24 @@ mod tests {
         let expected_result: Vec<ProductMark> = Vec::new();
 
         let result = mark_with_us_gaap(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_one_product_total_finding_for_each_total_when_a_member_sums_others() {
+        let candidates = vec![
+            product("304", "Product"),
+            product("210", "IPhone"),
+            product("94", "Mac"),
+        ];
+
+        let expected_result = vec![Finding::ProductTotal {
+            key: product("304", "Product").series_key(),
+            filing: product("304", "Product").source.filing,
+        }];
+
+        let result = product_total_findings(&candidates, &us_gaap_registry());
 
         assert_eq!(result, expected_result);
     }

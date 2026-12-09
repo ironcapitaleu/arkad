@@ -91,6 +91,8 @@ pub enum FindingKind {
     Overlap,
     /// A later filing that reports another value.
     Restatement,
+    /// A product value that equals the sum of other product values of its filing.
+    ProductTotal,
     /// A value whose period does not fit its filing.
     SuspiciousPeriod,
     /// A group of the roll-up tree whose members do not add up to the parent.
@@ -113,7 +115,7 @@ pub enum FindingKind {
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
         Self::InvalidLabelFile,
@@ -121,6 +123,7 @@ impl FindingKind {
         Self::Gap,
         Self::Overlap,
         Self::Restatement,
+        Self::ProductTotal,
         Self::SuspiciousPeriod,
         Self::RollUpMismatch,
         Self::NegativeOther,
@@ -143,6 +146,7 @@ impl FindingKind {
             Self::Gap => "Gap",
             Self::Overlap => "Overlap",
             Self::Restatement => "Restatement",
+            Self::ProductTotal => "ProductTotal",
             Self::SuspiciousPeriod => "SuspiciousPeriod",
             Self::RollUpMismatch => "RollUpMismatch",
             Self::NegativeOther => "NegativeOther",
@@ -173,6 +177,7 @@ impl FindingKind {
             | Self::Gap
             | Self::Overlap
             | Self::Restatement
+            | Self::ProductTotal
             | Self::SuspiciousPeriod
             | Self::MissingRequired
             | Self::MissingReport => false,

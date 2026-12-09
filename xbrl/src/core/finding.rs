@@ -123,6 +123,15 @@ pub enum Finding {
         /// The key of the restated value.
         key: SeriesKey,
     },
+    /// A product value of a filing equals the sum of a set of other product values of its group,
+    /// so a reader that lists the product values leaves it out. `core/segment/product-level@1` of
+    /// [`product_level`](super::product_level) gives it.
+    ProductTotal {
+        /// The key of the product value: entity, standard concept, period, unit, and dimensions.
+        key: SeriesKey,
+        /// The filing of the value.
+        filing: FilingId,
+    },
     /// The period of a standardized value hits a [`PeriodSignal`]. In the measured Notes files,
     /// such a period is a typo of the filer. The value keeps its period as filed.
     SuspiciousPeriod {

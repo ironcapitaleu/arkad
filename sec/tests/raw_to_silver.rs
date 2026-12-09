@@ -597,7 +597,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_instance_sourc
         "source_key: sec/filings/CIK0002082247/0001628280-26-068246/instance.xml",
         "source_sha256: 016cb233bef42aed2a8ad574aeb797de7cde78fb89695ae076c15eb2c3f8cab6",
         "ingestion_mode: incremental",
-        "run: 3 00000000-0000-0000-0000-000000000012 1970-01-01T00:00:00Z",
+        "run: 4 00000000-0000-0000-0000-000000000012 1970-01-01T00:00:00Z",
     ];
 
     let row = first
@@ -716,7 +716,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
         "restated: false",
         "scope: None",
         "change: New",
-        "run: 3 00000000-0000-0000-0000-000000130017 1970-01-01T00:00:00Z",
+        "run: 4 00000000-0000-0000-0000-000000130017 1970-01-01T00:00:00Z",
     ];
 
     let row = first

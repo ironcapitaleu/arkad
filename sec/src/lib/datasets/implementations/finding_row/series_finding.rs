@@ -25,6 +25,8 @@ impl FindingRow {
     ///   of both values.
     /// - `Restatement`: `concepts` holds the standard concept, and `periods` the period of the
     ///   restated value.
+    /// - `ProductTotal`: `concepts` holds the standard concept, and `periods` the period of the
+    ///   value. The row has the filing of the value.
     /// - `SuspiciousPeriod`: `concepts` holds the as-is concept, then the standard concept.
     ///   `periods` holds the period of the value key, with no `period_start`, because the value
     ///   key holds no start. `reason` holds the names of the signals, separated by `,`. The row
@@ -80,8 +82,8 @@ impl FindingRow {
     }
 }
 
-/// Returns the row of a `Gap`, an `Overlap`, a `Restatement`, a `SuspiciousPeriod`, or a
-/// `MissingReport`, or `None` for another kind.
+/// Returns the row of a `Gap`, an `Overlap`, a `Restatement`, a `ProductTotal`, a
+/// `SuspiciousPeriod`, or a `MissingReport`, or `None` for another kind.
 ///
 /// `row` gives the row of a kind and an entity with no optional column set.
 fn chronology_row(
@@ -127,6 +129,14 @@ fn chronology_row(
             unit: Some(key.unit.clone()),
             dimensions: key.dimensions.clone(),
             ..row(FindingKind::Restatement, &key.entity)
+        }),
+        Finding::ProductTotal { key, filing } => Some(FindingRow {
+            concepts: vec![key.concept.name().to_owned()],
+            periods: vec![series_period(key)],
+            unit: Some(key.unit.clone()),
+            dimensions: key.dimensions.clone(),
+            filing: Some(filing.clone()),
+            ..row(FindingKind::ProductTotal, &key.entity)
         }),
         Finding::SuspiciousPeriod {
             entity,
@@ -532,6 +542,34 @@ mod tests {
             dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
                 .expect(PARSE),
             ..finding_row(FindingKind::Restatement, new_series_step())
+        });
+
+        let result = FindingRow::from_series_finding(&finding, computed_at(), sample_run_columns());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_concept_the_period_the_dimensions_and_the_filing_for_a_product_total() {
+        let finding = Finding::ProductTotal {
+            key: SeriesKey {
+                dimensions: Dimensions::new([("ProductOrService", "Product")]).expect(PARSE),
+                ..revenue_key(date(2026, 9, 26), 4)
+            },
+            filing: filing("0000320193-26-000001"),
+        };
+
+        let expected_result = Some(FindingRow {
+            concepts: vec!["Revenue".to_owned()],
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 9, 26),
+                quarters: 4,
+                period_start: None,
+            }],
+            unit: Some(usd()),
+            dimensions: Dimensions::new([("ProductOrService", "Product")]).expect(PARSE),
+            filing: Some(filing("0000320193-26-000001")),
+            ..finding_row(FindingKind::ProductTotal, new_series_step())
         });
 
         let result = FindingRow::from_series_finding(&finding, computed_at(), sample_run_columns());
