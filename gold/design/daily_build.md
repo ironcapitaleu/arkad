@@ -43,7 +43,7 @@ flowchart TD
     subgraph golddaily ["workflow gold-daily"]
         guard["Step 0<br/>list the executions of gold-daily and daily-run<br/>fails if another one is ACTIVE"] --> load
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
-        load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: view silver.standardized_facts<br/>out: mirror_standardized_facts"]
+        load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: views silver.standardized_facts, silver.findings<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
         mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_as_is_facts, built_units, build_lock, build_runs"]
         rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: view silver.member_labels, mirror_standardized_facts<br/>out: mirror_member_labels"]
@@ -91,7 +91,7 @@ is a UUID, so neither can hold a quote.
 | ---- | ---- | ----- | ------ | ---------------------- |
 | 0 | List the executions of `gold-daily` and `daily-run` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
-| 2 | `CALL gold.build_mirror_standardized_facts()` | View `silver.standardized_facts` | `mirror_standardized_facts` | 20 GB |
+| 2 | `CALL gold.build_mirror_standardized_facts()` | Views `silver.standardized_facts` and `silver.findings` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
 | 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_as_is_facts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | View `silver.member_labels`, `mirror_standardized_facts` | `mirror_member_labels` | 20 GB |
@@ -155,7 +155,7 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 
 | Table | Written by | Rows | Clustered by |
 | ----- | ---------- | ---- | ------------ |
-| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome` | `cik`, `concept` |
+| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the product totals of the view `silver.findings` | `cik`, `concept` |
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
 | `mirror_as_is_facts` | `refresh_mirror.sql` | Rows of the as-is units in the ledger that gold reads | `cik`, `concept_name` |
 | `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the view `silver.member_labels`, for the members of `mirror_standardized_facts` | `cik` |
@@ -206,7 +206,9 @@ Five SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirro
 ### Full Reads of the Views
 
 `build_mirror_standardized_facts` and `build_mirror_filings` read the views
-`silver.standardized_facts` and `silver.filings` in full each day. A view reads the files of the
+`silver.standardized_facts` and `silver.filings` in full each day.
+`build_mirror_standardized_facts` also reads the key columns of the view `silver.findings`, to drop
+the product totals. A view reads the files of the
 current units only. Each procedure replaces all rows of its table with `TRUNCATE TABLE` and
 `INSERT`, as "The SQL" says.
 
@@ -654,7 +656,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | Measured | None |
-| 2. `build_mirror_standardized_facts` | 8.76 GB | Measured | 20 GB |
+| 2. `build_mirror_standardized_facts` | 9.07 GB | Measured: 8.76 GB for `silver.standardized_facts`. The read of the `ProductTotal` rows of `silver.findings` needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB | 20 GB |
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.7 GB on a day with one, and about 0.9 GB on the day of a Notes file | Measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of As-Is Units", the size of `mirror_as_is_facts`, 0.51 GB, and the read of the changed units: 10 MB for a filing day, about 270 MB for a Notes unit. No measured run had a changed unit | 20 GB |
 | 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of `mirror_as_is_facts`. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
@@ -680,7 +682,8 @@ step, and the run fails.
 
 The measured runs billed 22.5 GB on a day without a changed unit, and about 23 GB on a day with
 one. The segment values of `mirror_standardized_facts` add an estimated 1.8 GB a day, in steps 5,
-6, 8, 10, 11, and 17. So a daily run bills about 24 GB to 25 GB. Then 30 daily runs bill at most
+6, 8, 10, 11, and 17, and the read of `silver.findings` in step 2 adds 0.31 GB. So a daily run
+bills about 24 GB to 25 GB. Then 30 daily runs bill at most
 about 750 GB, 68% of the free tier of 1,100 GB. The other work in
 development keeps about 400 GB of each month.
 

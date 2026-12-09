@@ -78,6 +78,11 @@ The current row of a standardized fact:
    latest `loaded_at` is current.
 4. If the current row has `change` = `removed`, the key has no value. An older row of the key does
    not count.
+5. If an open `ProductTotal` finding of `silver.findings` names the key and the filing of the
+   current row, the key has no value. The value sums other product values of that filing, so a
+   list of products would count its revenue twice. A finding is open if the latest series row of
+   its key is not `resolved`. A value of another filing than the finding keeps its place
+   ([ADR 0121](../docs/adr/0121-product-totals-as-findings.md)).
 
 One row per filing:
 

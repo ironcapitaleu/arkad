@@ -1,0 +1,6 @@
+{
+  "description": "A product value with an open `ProductTotal` finding of its own filing stays out. A value whose finding a later row resolves enters. A value whose finding names another filing than the value enters. The parts of a total enter.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select",
+  "args": {}
+}

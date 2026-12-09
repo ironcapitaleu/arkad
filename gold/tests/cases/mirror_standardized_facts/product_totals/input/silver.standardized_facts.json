@@ -1,0 +1,157 @@
+[
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ProductMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 304,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "IPhoneMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 210,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 94,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ServiceMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 100,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  },
+  {
+    "entity_id": "320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "WearablesMember"
+        }
+      }
+    ],
+    "unit": "USD",
+    "value": 37,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0"
+  }
+]
