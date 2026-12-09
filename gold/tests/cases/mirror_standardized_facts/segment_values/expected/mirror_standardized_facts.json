@@ -1,0 +1,58 @@
+[
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 416161000000,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "value": 178353000000,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "OperatingIncome",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AmericasSegmentMember"
+        }
+      }
+    ],
+    "value": 71000000000,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-01T10:00:00Z"
+  }
+]

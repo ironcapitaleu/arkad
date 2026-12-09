@@ -1,0 +1,6 @@
+{
+  "description": "A value with dimensions gives no line and does not set the currency.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

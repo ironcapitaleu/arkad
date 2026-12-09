@@ -8,7 +8,7 @@ WITH
     -- USD.
     SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM `${gold}.mirror_standardized_facts`
-    WHERE concept = 'Revenue' AND value IS NOT NULL
+    WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
     GROUP BY cik
   ),
   facts AS (
@@ -32,7 +32,7 @@ WITH
       FROM `${gold}.mirror_standardized_facts` AS facts
       LEFT JOIN currencies ON currencies.cik = facts.cik
       LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
-      WHERE facts.value IS NOT NULL
+      WHERE ARRAY_LENGTH(facts.dimensions) = 0 AND facts.value IS NOT NULL
     ) AS tagged
     WHERE tagged.unit = IF(tagged.per_share, CONCAT(tagged.currency, '/shares'), tagged.currency)
   ),

@@ -145,6 +145,7 @@ locals {
   # empty instead of failing.
   gold_optional_silver_tables = {
     mirror_member_labels = "member_labels_all_units"
+    mirror_segment_axes  = "segment_axes_all_units"
   }
 
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the

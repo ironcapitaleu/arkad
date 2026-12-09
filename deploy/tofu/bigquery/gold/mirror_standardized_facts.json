@@ -3,7 +3,7 @@
     "cik",
     "concept"
   ],
-  "description": "One row per current standardized fact without dimensions: per CIK, concept, period, and unit",
+  "description": "One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with dimensions is a one-year `Revenue` or `OperatingIncome`",
   "schema": [
     {
       "name": "cik",
@@ -40,6 +40,34 @@
       "type": "STRING",
       "mode": "NULLABLE",
       "description": "The unit of the value, such as `USD`"
+    },
+    {
+      "name": "dimensions",
+      "type": "RECORD",
+      "mode": "REPEATED",
+      "description": "The dimensions of the fact, one item per axis and member, as in silver. Empty for a fact without dimensions",
+      "fields": [
+        {
+          "name": "item",
+          "type": "RECORD",
+          "mode": "NULLABLE",
+          "description": "One axis and its member",
+          "fields": [
+            {
+              "name": "axis",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The axis, such as `BusinessSegments`"
+            },
+            {
+              "name": "member",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The member of the axis"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "value",

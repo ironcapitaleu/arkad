@@ -1,0 +1,20 @@
+[
+  {
+    "filing_id": "sec:0001018724-25-000004",
+    "cik": "0001018724",
+    "accession_number": "0001018724-25-000004",
+    "form": "10-K",
+    "filed": "2025-02-07",
+    "period_of_report": "2024-12-31",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0001018724-25-000036",
+    "cik": "0001018724",
+    "accession_number": "0001018724-25-000036",
+    "form": "10-Q",
+    "filed": "2025-05-02",
+    "period_of_report": "2025-03-31",
+    "source": "instance"
+  }
+]

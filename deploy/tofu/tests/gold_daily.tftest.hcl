@@ -48,7 +48,7 @@ run "should_run_the_steps_of_main_in_the_daily_order_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "default_input", "read_full", "check_full", "choose_mode", "check_concurrent_runs", "load_company_tickers", "keep_load_result", "keep_load", "build_mirror_standardized_facts", "keep_mirror_standardized_facts", "build_mirror_filings", "keep_mirror_filings", "refresh_mirror", "keep_refresh_mirror", "build_mirror_member_labels", "keep_mirror_member_labels", "build_output_tables", "done"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "default_input", "read_full", "check_full", "choose_mode", "check_concurrent_runs", "load_company_tickers", "keep_load_result", "keep_load", "build_mirror_standardized_facts", "keep_mirror_standardized_facts", "build_mirror_filings", "keep_mirror_filings", "refresh_mirror", "keep_refresh_mirror", "build_mirror_member_labels", "keep_mirror_member_labels", "build_mirror_segment_axes", "keep_mirror_segment_axes", "build_output_tables", "done"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0]])}'."
   }
 }
@@ -66,8 +66,8 @@ run "should_call_the_build_procedure_of_each_output_table_in_the_loop_for_gold_d
   command = plan
 
   assert {
-    condition     = jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[17].build_output_tables["for"]) == jsonencode({ in = "$${output_tables}", steps = [{ build_table = { args = { build_id = "$${build_id}", location = "$${location}", max_bytes_billed = "$${table_max_bytes_billed}", project = "$${project}", statement = "$${\"CALL `\" + gold + \".build_\" + table + \"`()\"}", step = "$${\"build_\" + table}" }, call = "call_procedure", result = "step_result" } }, { keep_table = { assign = [{ results = "$${list.concat(results, [step_result])}" }] } }], value = "table" })
-    error_message = "Got '${jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[17].build_output_tables["for"])}'."
+    condition     = jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[19].build_output_tables["for"]) == jsonencode({ in = "$${output_tables}", steps = [{ build_table = { args = { build_id = "$${build_id}", location = "$${location}", max_bytes_billed = "$${table_max_bytes_billed}", project = "$${project}", statement = "$${\"CALL `\" + gold + \".build_\" + table + \"`()\"}", step = "$${\"build_\" + table}" }, call = "call_procedure", result = "step_result" } }, { keep_table = { assign = [{ results = "$${list.concat(results, [step_result])}" }] } }], value = "table" })
+    error_message = "Got '${jsonencode(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[19].build_output_tables["for"])}'."
   }
 }
 
@@ -140,7 +140,7 @@ run "should_cap_each_staging_step_with_its_limit_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0] => [values(step)[0].args.statement, values(step)[0].args.max_bytes_billed] if try(values(step)[0].call, "") == "call_procedure" }) == jsonencode({ build_mirror_filings = ["$${\"CALL `\" + gold + \".build_mirror_filings`()\"}", "$${staging_max_bytes_billed}"], build_mirror_member_labels = ["$${\"CALL `\" + gold + \".build_mirror_member_labels`()\"}", "$${staging_max_bytes_billed}"], build_mirror_standardized_facts = ["$${\"CALL `\" + gold + \".build_mirror_standardized_facts`()\"}", "$${staging_max_bytes_billed}"], refresh_mirror = ["$${\"CALL `\" + gold + \".refresh_mirror`('\" + mode + \"', '\" + build_id + \"')\"}", "$${refresh_max_bytes_billed}"] })
+    condition     = jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0] => [values(step)[0].args.statement, values(step)[0].args.max_bytes_billed] if try(values(step)[0].call, "") == "call_procedure" }) == jsonencode({ build_mirror_filings = ["$${\"CALL `\" + gold + \".build_mirror_filings`()\"}", "$${staging_max_bytes_billed}"], build_mirror_member_labels = ["$${\"CALL `\" + gold + \".build_mirror_member_labels`()\"}", "$${staging_max_bytes_billed}"], build_mirror_segment_axes = ["$${\"CALL `\" + gold + \".build_mirror_segment_axes`()\"}", "$${staging_max_bytes_billed}"], build_mirror_standardized_facts = ["$${\"CALL `\" + gold + \".build_mirror_standardized_facts`()\"}", "$${staging_max_bytes_billed}"], refresh_mirror = ["$${\"CALL `\" + gold + \".refresh_mirror`('\" + mode + \"', '\" + build_id + \"')\"}", "$${refresh_max_bytes_billed}"] })
     error_message = "Got '${jsonencode({ for step in yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps : keys(step)[0] => [values(step)[0].args.statement, values(step)[0].args.max_bytes_billed] if try(values(step)[0].call, "") == "call_procedure" })}'."
   }
 }
@@ -185,8 +185,8 @@ run "should_return_the_build_id_the_mode_and_the_bytes_billed_of_each_step_for_g
   command = plan
 
   assert {
-    condition     = jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[18].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]]) == jsonencode([{ build_id = "$${build_id}", mode = "$${mode}", steps = "$${results}" }, { bytes_billed = "$${int(default(map.get(job, [\"statistics\", \"query\", \"totalBytesBilled\"]), \"0\"))}", job_id = "$${job.jobReference.jobId}", step = "$${step}" }])
-    error_message = "Got '${jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[18].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]])}'."
+    condition     = jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[20].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]]) == jsonencode([{ build_id = "$${build_id}", mode = "$${mode}", steps = "$${results}" }, { bytes_billed = "$${int(default(map.get(job, [\"statistics\", \"query\", \"totalBytesBilled\"]), \"0\"))}", job_id = "$${job.jobReference.jobId}", step = "$${step}" }])
+    error_message = "Got '${jsonencode([yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[20].done["return"], yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).job_result.steps[1].done["return"]])}'."
   }
 }
 

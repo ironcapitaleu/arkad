@@ -30,7 +30,7 @@ WITH
   currencies AS (
     SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM `${gold}.mirror_standardized_facts`
-    WHERE concept = 'Revenue' AND value IS NOT NULL
+    WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
     GROUP BY cik
   )
 SELECT

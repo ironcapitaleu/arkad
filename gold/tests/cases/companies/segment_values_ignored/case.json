@@ -1,0 +1,6 @@
+{
+  "description": "A Revenue value with dimensions does not set the currency, even with a later period end.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

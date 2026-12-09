@@ -1,0 +1,6 @@
+{
+  "description": "A one-year `Revenue` or `OperatingIncome` value with dimensions enters with its dimensions. A quarter value with dimensions and a value of another concept with dimensions stay out. The current row of a key counts its dimensions, so a segment value does not replace the value without dimensions.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select",
+  "args": {}
+}

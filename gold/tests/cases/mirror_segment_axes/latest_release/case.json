@@ -1,0 +1,6 @@
+{
+  "description": "Per axis and member, the row of the latest release wins. An axis that only an older release lists keeps its row. A member keeps its role.",
+  "sql": "mirror_segment_axes.sql",
+  "mode": "select",
+  "args": {}
+}
