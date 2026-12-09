@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 of Amendment 1 superseded by Amendment 2. Amendment 2: Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-675](https://linear.app/state-machine/issue/STA-675), accessed 2026-12-03 |
@@ -35,7 +35,7 @@ Scheduler, and each later alert on the daily run.
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09) |
+| Status | Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 superseded by Amendment 2 |
 | Date | 2026-12-09 |
 | Ticket | [STA-814](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-09 |
 
@@ -114,6 +114,74 @@ Admin API v2 lists the tasks of an execution, and each task holds the code in
 - `sec/design/pipeline/ingestion_paths.md` and `deploy/` at commit `cd3d79ed`: the alert on a
   failed `daily-filings` execution is planned under "MVP Operations", and no
   `google_monitoring_*` resource exists.
+
+## Amendment 2: The Run Catches the Error of the Connector and Fails After the Hook
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09) |
+| Date | 2026-12-09 |
+| Ticket | [STA-814](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-09 |
+
+### Context
+
+Amendment 1 rests on a false fact. It says the connector `googleapis.run.v1.namespaces.jobs.run`
+returns the execution after a failed task. The connector raises when the execution fails. The error
+has the tag `OperationError` and holds the execution as `operation`. The run `dbfd06f4` of
+2026-12-09 failed this way in its step `daily_filings`. So the check of the exit code after the
+call never runs, and a gap day still stops the run before `silver-daily`.
+
+Amendment 1 also ends a gap day with a passed run and a `WARNING` log. No alert exists on a failed
+job or a failed workflow. So a passed run hides the dates that need a rerun.
+
+The status of an execution holds counts of tasks, not an exit code. The exit code is on each task.
+The Cloud Run Admin API v2 lists the tasks of an execution, and each task holds the code in
+`lastAttemptResult.exitCode`.
+
+### Decision
+
+This amendment supersedes decision 2 of Amendment 1. Decisions 1 and 3 of Amendment 1, the exit
+code 3 and the grant of `run.tasks.list`, stay.
+
+1. **The step `daily_filings` of `daily-run` catches the error of the connector, lists the tasks of
+   the failed execution through the Cloud Run Admin API v2, and reads the exit code of the one
+   task.** On every code but 3, on an error without an execution, or if the read fails, the run
+   fails before `silver-daily`, as decision 2 of the ADR says.
+2. **On code 3, the run goes on to `silver-daily`, the export, and the deploy hook, and then fails
+   with the event `missing_daily_index`.** The site gets the data of the dates with an index. The
+   failed execution shows the gap until a person reruns its dates.
+
+### Options Considered
+
+How a gap day ends, chosen by the owner on 2026-12-09 (STA-814 comment `8b87ad36`):
+
+| Option | State of `daily-run` | Signal without an alert |
+| ------ | -------------------- | ----------------------- |
+| **A (chosen): fail after the hook** | Failed, event `missing_daily_index` | The failed execution in the list of executions |
+| B: pass with a `WARNING` log | Succeeded | A failed job execution and a log line |
+
+- No alert exists on a failed job or a failed workflow. So under B, nothing in the list of
+  executions shows the dates that need a rerun.
+
+### Consequences
+
+- Each run of a gap ends as failed, also after the site got a new build. A failed `daily-run` does
+  not always mean that the site kept its last build: the event of the error says which case it is.
+- The step `daily_filings` holds a second `try` of the workflow. Only it and `call_deploy_hook`
+  catch an error, and a `tofu test` checks each path of both.
+
+### Sources
+
+- [STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596),
+  accessed 2026-12-09: the owner's choice to fail after the hook, and the acceptance of this
+  decision.
+- `gcloud workflows executions describe dbfd06f4-a8bd-44c4-b107-2023a9314a09 --workflow=daily-run
+  --location=europe-west6`, run on 2026-12-09 in `arkad-dev-516509`: the error of step
+  `daily_filings` has the tag `OperationError` and holds the execution `daily-filings-vsdmm` as
+  `operation`.
+- ([Cloud Run Admin API v2, `projects.locations.jobs.executions.tasks`](https://cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs.executions.tasks),
+  accessed 2026-12-09): `Task.lastAttemptResult.exitCode`.
+- `deploy/` at commit `1bafaee0`: no `google_monitoring_*` resource exists.
 
 ## Options Considered
 

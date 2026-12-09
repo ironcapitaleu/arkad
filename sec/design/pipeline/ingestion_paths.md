@@ -1604,7 +1604,7 @@ fail.
   that date with `ARKAD_FROM` and `ARKAD_TO`.
 - While the SEC publishes no index at all, each run fails on its first date, because no later index
   exists. Such a run exits with code 3, so `daily-run` still builds silver and gold from the dates
-  that have an index ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure"). Once the
+  that have an index, and then fails ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure"). Once the
   SEC publishes, the operator reruns the dates of the gap with `ARKAD_FROM` and `ARKAD_TO`.
 - `MissingDailyIndex` also covers a refused request, such as a rate-limit 403. Such a date is
   pending too, and the next run reads it again.
@@ -1699,7 +1699,8 @@ Each machine ends in one of four outcomes:
   failed. Cloud Run retries the job. The retry is safe, because every write is idempotent.
 - The exit code is 3 if each failure of the run is a date that failed with `MissingDailyIndex`.
   `FailedDailyRun::has_only_missing_daily_indexes` holds that rule. Every other failure exits with
-  1. The workflow `daily-run` reads the code and goes on to silver and gold on 3 only
+  1. The workflow `daily-run` reads the code. On 3 only, it goes on to silver and gold, and fails
+  after the deploy hook
   ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure").
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
   404 or a 503 for a filing as absent, and calls no `is_absent_file` on the filing path.

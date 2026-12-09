@@ -21,17 +21,18 @@ flowchart LR
     gold --> export["job gold-export<br/>GOLD_BUILD_ID"]
     export --> secret["secret pages-deploy-hook"]
     secret --> hook["POST to the deploy hook<br/>of branch dev"]
+    hook -- "after exit code 3" --> missing["raise missing_daily_index"]
 ```
 
 | Step | Kind | Input | Result |
 | ---- | ---- | ----- | ------ |
 | `daily_filings` | Cloud Run job `daily-filings` | The override `ARKAD_FROM=yesterday-3` | The filings of the last 4 days in the raw store |
-| `list_daily_filings_tasks` | `GET` of the tasks of the execution, only after a failed execution | The execution name of `daily_filings` | The exit code of `daily-filings` |
 | `silver_daily` | Workflow `silver-daily` | No argument, so the default window | The silver datasets of the filed dates, and the series |
 | `gold_daily` | Workflow `gold-daily` | `parent_execution`: the execution ID of this run | The tables of the dataset `gold`, and a result with `build_id` |
 | `gold_export` | Cloud Run job `gold-export` | The override `GOLD_BUILD_ID`: the `build_id` of `gold-daily` | A release in `<project_id>-gold-files` and the pointer `latest.json` |
 | `read_deploy_hook` | Secret Manager | The latest version of the secret `pages-deploy-hook` | The URL of the deploy hook of the branch `dev` of the Pages project `arkad-frontend` |
 | `call_deploy_hook` | `POST` to the URL, 60 seconds timeout | No body | A build of `dev`, which downloads the release of `latest.json` |
+| `check_missing_daily_index` | Raise, only after exit code 3 of `daily-filings` | The execution of `daily-filings` | The event `missing_daily_index` |
 
 `daily-run` passes its execution ID as `parent_execution`, so step 0 of `gold-daily` skips this run
 ([`daily_build.md`](../../gold/design/daily_build.md), "Daily Order").
@@ -42,19 +43,26 @@ the release after it. The override sets the variable for this execution of the j
 ## Failure
 
 Each step runs only after the step before it succeeded, with one exception for `daily_filings`
-([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), Amendment 1):
+([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), Amendments 1 and 2):
 
 - A connector of a workflow raises when the execution fails, so a failed `silver-daily` or
   `gold-daily` fails `daily-run`.
-- The connector of a job returns the execution also after a failed task. So a check step after
-  each job raises the event `job_execution_failed` when the execution has no succeeded task.
-- `daily_filings` exits with code 3 if each failure of its run is a date that failed with
-  `MissingDailyIndex`, and with code 1 on every other failure. The connector returns no exit code,
-  so after a failed execution the run lists the tasks of the execution through the Cloud Run Admin
-  API v2 and reads `lastAttemptResult.exitCode` of the one task. On code 3, the run logs the event
-  `daily_index_missing` as `WARNING` and goes on to `silver_daily`. On every other code, it raises
-  `job_execution_failed` with the code. A task without an exit code, such as one that never
-  started, gets -1. If the request fails, or its body holds no task, the run fails at that step.
+- The connector of a job raises an error with the tag `OperationError` when the execution fails.
+  The error holds the execution as `operation`. The check step after `gold_export` also raises
+  `job_execution_failed` if the execution has no succeeded task.
+- `daily-filings` exits with code 3 if each failure of its run is a date that failed with
+  `MissingDailyIndex`, and with code 1 on every other failure. The step `daily_filings` catches the
+  error of the connector. It lists the tasks of the failed execution through the Cloud Run Admin
+  API v2 and reads `lastAttemptResult.exitCode` of the one task. A task without an exit code, such
+  as one that never started, gets -1. On every code but 3, and on an error without an execution,
+  the step raises the error of the connector again. If the request fails, or its body holds no
+  task, the run fails at that step. A failed request raises the error of the request. A body
+  without a task raises the error of the read.
+- On code 3, the run goes on to `silver_daily`, the export, and the hook call. After the hook call,
+  `check_missing_daily_index` raises the event `missing_daily_index`. So the site gets the data of
+  the dates with an index. Each run of the gap ends as failed until a person reruns the dates of
+  the gap. If a later step fails, its error ends the run, and the run raises no
+  `missing_daily_index`.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
 - A failed export raises before the run reads the secret. So no hook call follows a failed export,
