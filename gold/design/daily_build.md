@@ -215,8 +215,8 @@ current units only. Each procedure replaces all rows of its table with `TRUNCATE
 `filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver,
 as in `mirror_as_is_facts`. A row of the view enters the table if all of these hold:
 
-- It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. No output
-  table reads the rows with dimensions. Every reader of the table keeps only the rows with an
+- It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
+  segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
 - It has no `scope`.
 - Its `change` is not `removed`.
@@ -265,7 +265,8 @@ reconciliation, such as `segment` or `elimination`
 one row per `axis` and `member`: the row of the latest `release_id`, then of the latest
 `loaded_at`. So an axis that only an older release lists keeps its kind.
 
-No output table reads `mirror_segment_axes`.
+`segments.sql` joins `mirror_segment_axes` to the pairs of `dimensions` of
+`mirror_standardized_facts`.
 
 `mirror_segment_axes` has the columns `axis`, `axis_kind`, `member`, and `member_role`. `member`
 and `member_role` are null in the row of an axis. Both names have the form of `dimensions`, so a
@@ -662,7 +663,7 @@ in full, or the columns the step needs.
 | 14. `build_per_share_lines` | 1.3 GB | `statement_lines`, `split_events` | 5 GB |
 | 15. `build_metrics` | 1.3 GB | `statement_lines`, `statement_periods` | 5 GB |
 | 16. `build_screener` | 1.5 GB | `statement_lines`, `statement_periods`, `shares`, `companies` | 5 GB |
-| 17. `build_segments` | 0.8 GB | The columns of the segment facts of `mirror_standardized_facts`: at most 0.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`. Not measured | 5 GB |
+| 17. `build_segments` | 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 12 million rows of about 100 bytes, 1.2 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.4 GB. Not measured | 5 GB |
 | 18. `build_files` | 3 GB | `statement_lines` 1.3 GB, `metrics` 0.8 GB, and at most 0.9 GB for `build_runs`, `companies`, `filings`, `statement_periods`, `per_share_lines`, `screener`, `shares`, and `segments` | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 

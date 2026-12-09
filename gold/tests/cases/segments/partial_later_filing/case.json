@@ -1,5 +1,5 @@
 {
-  "description": "Checks that a later filing that reports only the operating income of an axis for a fiscal year does not replace an older filing with revenue facts for that year. The older filing gives all segment values of the year.",
+  "description": "Checks that a later filing that reports only the operating income of an axis for a fiscal year does not replace the members of an older filing with revenue facts for that year. Silver keeps the newest value of each key, so the operating income of `Cloud` comes from the later filing and still counts: 95.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

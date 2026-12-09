@@ -23,6 +23,7 @@ WITH
       ARRAY_LENGTH(facts.dimensions) AS dimension_count,
       IF(facts.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
       IF(axes.axis_kind = 'business_segment', 'business', 'geographic') AS axis,
+      dimension.item.axis AS filed_axis,
       dimension.item.member
     FROM `${gold}.mirror_standardized_facts` AS facts
     CROSS JOIN UNNEST(facts.dimensions) AS dimension
@@ -66,28 +67,39 @@ WITH
     JOIN fiscal_years USING (cik, period_end)
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
-  -- All values of the year come from that filing, so a recast year shows one set of segments.
+  -- All members of the year come from that filing, so a recast year shows one set of segments.
   -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
   -- so a later filing that repeats only the operating income of a year does not drop its revenue.
   -- So a recast replaces the members only in the years for which the new filing reports revenue.
+  -- If the filing reports two filed axes of one kind for the year, the filed axis whose name
+  -- sorts first counts.
   latest_filings AS (
-    SELECT cik, axis, fiscal_year_end, filing_id
+    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
     FROM dated_facts
-    GROUP BY cik, axis, fiscal_year_end, filing_id
+    GROUP BY cik, axis, fiscal_year_end, filing_id, filed_axis
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, axis, fiscal_year_end
-      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC, filed_axis
     ) = 1
+  ),
+  -- The members of the latest filing. Silver keeps one value per key, from the newest filing that
+  -- reports it. So a value of such a member counts, whichever filing gave it.
+  latest_members AS (
+    SELECT DISTINCT cik, axis, fiscal_year_end, filed_axis, member, latest_filing_id
+    FROM dated_facts
+    JOIN latest_filings USING (cik, axis, fiscal_year_end, filed_axis)
+    WHERE dated_facts.filing_id = latest_filings.latest_filing_id
   ),
   latest_facts AS (
     SELECT
       dated_facts.*,
+      latest_members.latest_filing_id,
       -- Members that differ only by a final `Segment`, `Segments`, or `Member`, a final period,
       -- or the case of letters name one renamed segment.
       LOWER(REGEXP_REPLACE(REGEXP_REPLACE(dated_facts.member, r'\.$', ''), r'(Segments|Segment|Member)$', ''))
         AS segment_key
     FROM dated_facts
-    JOIN latest_filings USING (cik, axis, fiscal_year_end, filing_id)
+    JOIN latest_members USING (cik, axis, fiscal_year_end, filed_axis, member)
   ),
   -- A renamed segment shows the member of its earliest fiscal year, so the member of a segment
   -- stays the same when the company renames it.
@@ -156,6 +168,7 @@ WITH
           latest_facts.accepted
         FROM latest_facts
         JOIN shown_members USING (cik, axis, segment_key)
+        WHERE latest_facts.filing_id = latest_facts.latest_filing_id
       ) AS reports
       JOIN `${gold}.mirror_member_labels` AS labels
         ON labels.filing_id = reports.filing_id
