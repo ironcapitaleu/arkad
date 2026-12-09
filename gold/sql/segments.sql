@@ -83,7 +83,7 @@ WITH
     ) = 1
   ),
   -- The members of the latest filing. Silver keeps one value per key, from the newest filing that
-  -- reports it. So a value of such a member counts, whichever filing gave it.
+  -- reports it. So a value of such a member can come from any filing. `segment_values` picks one.
   latest_members AS (
     SELECT DISTINCT cik, axis, fiscal_year_end, filed_axis, member, latest_filing_id
     FROM dated_facts
