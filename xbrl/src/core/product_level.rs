@@ -18,6 +18,7 @@ use bigdecimal::{BigDecimal, Zero};
 use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue};
+use super::check_tolerance::BASIS_POINTS_DIVISOR;
 use super::elements::CanonicalElementKind;
 use super::fact::Dimensions;
 use super::filing::{EntityId, FilingId};
@@ -32,9 +33,6 @@ use super::unit::Unit;
 /// A value rounded to millions lies at most 0.5 million from the exact value, which is 0.5% of a
 /// revenue of 100 million.
 const TOTAL_ALLOWANCE_BASIS_POINTS: u32 = 50;
-
-/// One basis point as a share: 1 in 10,000.
-const BASIS_POINTS_DIVISOR: u32 = 10_000;
 
 /// The most members a group can hold for the sum check. A group of `n` members has `2^n` sets.
 const MAX_MEMBERS: usize = 16;
@@ -357,6 +355,25 @@ mod tests {
             ("Returns".to_owned(), ProductLevel::Part),
             ("Services".to_owned(), ProductLevel::Part),
             ("Software".to_owned(), ProductLevel::Part),
+        ];
+
+        let result = levels(&mark_with_us_gaap(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_a_total_when_the_total_and_its_parts_are_negative() {
+        let candidates = vec![
+            product("-300", "Product"),
+            product("-200", "IPhone"),
+            product("-100", "Mac"),
+        ];
+
+        let expected_result = vec![
+            ("IPhone".to_owned(), ProductLevel::Part),
+            ("Mac".to_owned(), ProductLevel::Part),
+            ("Product".to_owned(), ProductLevel::Total),
         ];
 
         let result = levels(&mark_with_us_gaap(&candidates));
