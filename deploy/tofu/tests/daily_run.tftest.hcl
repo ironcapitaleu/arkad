@@ -69,7 +69,7 @@ run "should_read_the_exit_code_of_daily_filings_from_the_task_of_its_execution_f
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "list_daily_filings_tasks") || contains(keys(step), "read_daily_filings_exit_code")]) == jsonencode([{ args = { auth = { type = "OAuth2" }, url = "$${\"https://run.googleapis.com/v2/projects/\" + project + \"/locations/\" + location + \"/jobs/daily-filings/executions/\" + execution.metadata.name + \"/tasks\"}" }, call = "http.get", result = "daily_filings_tasks" }, { assign = [{ daily_filings_exit_code = "$${default(map.get(daily_filings_tasks.body.tasks[0], [\"lastAttemptResult\", \"exitCode\"]), 0)}" }] }])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "list_daily_filings_tasks") || contains(keys(step), "read_daily_filings_exit_code")]) == jsonencode([{ args = { auth = { type = "OAuth2" }, url = "$${\"https://run.googleapis.com/v2/projects/\" + project + \"/locations/\" + location + \"/jobs/daily-filings/executions/\" + execution.metadata.name + \"/tasks\"}" }, call = "http.get", result = "daily_filings_tasks" }, { assign = [{ daily_filings_exit_code = "$${default(map.get(daily_filings_tasks.body.tasks[0], [\"lastAttemptResult\", \"exitCode\"]), -1)}" }] }])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step if contains(keys(step), "list_daily_filings_tasks") || contains(keys(step), "read_daily_filings_exit_code")])}'."
   }
 }

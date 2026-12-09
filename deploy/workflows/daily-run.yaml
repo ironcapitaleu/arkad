@@ -1,8 +1,9 @@
 # Runs the daily path, started by Cloud Scheduler once a day, in this order: the Cloud Run job
 # `daily-filings`, the workflow `silver-daily`, the workflow `gold-daily`, the Cloud Run job
 # `gold-export`, and the call of the deploy hook of the Pages project. A failed step fails the
-# workflow, and no later step runs. So no hook call follows a failed export. One failure does not
-# stop the run: `daily-filings` that fails only on dates without a daily index, with exit code 3.
+# workflow, and no later step runs. So no hook call follows a failed export. One exception: if
+# `daily-filings` exits with code 3, because each failure is a date without a daily index, the run
+# goes on.
 # `deploy/design/daily_run.md` describes the steps.
 #
 # Argument: none. `daily-filings` reads the last 4 days, `ARKAD_FROM=yesterday-3`. `silver-daily`
@@ -35,7 +36,8 @@ main:
           - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) == 1}
             next: silver_daily
     # The connector returns no exit code, so the run reads it from the one task of the execution.
-    # An error of the request, or a body without a task, fails the run.
+    # An error of the request, or a body without a task, fails the run. A task without an exit code,
+    # such as one that never started, gets -1, which no process returns.
     - list_daily_filings_tasks:
         call: http.get
         args:
@@ -45,7 +47,7 @@ main:
         result: daily_filings_tasks
     - read_daily_filings_exit_code:
         assign:
-          - daily_filings_exit_code: ${default(map.get(daily_filings_tasks.body.tasks[0], ["lastAttemptResult", "exitCode"]), 0)}
+          - daily_filings_exit_code: ${default(map.get(daily_filings_tasks.body.tasks[0], ["lastAttemptResult", "exitCode"]), -1)}
     # `daily_filings` exits with 3 if each failure is a date without a daily index. The run then goes
     # on to silver and gold. Every other exit code stops the run.
     - check_daily_filings_exit_code:

@@ -53,31 +53,33 @@ stops the run ([STA-814 comment `c86e75fc`](https://linear.app/state-machine/iss
 accessed 2026-12-09).
 
 The connector `googleapis.run.v1.namespaces.jobs.run` returns the execution. The status of an
-execution holds counts of tasks, not an exit code. The exit code is on each task, in
-`status.lastAttemptResult.exitCode`.
+execution holds counts of tasks, not an exit code. The exit code is on each task. The Cloud Run
+Admin API v2 lists the tasks of an execution, and each task holds the code in
+`lastAttemptResult.exitCode`.
 
 ### Decision
 
 1. **`daily_filings` exits with code 3 if each failure of its run is a date that failed with
    `MissingDailyIndex`.** Every other failure exits with code 1. The job execution still fails, so
-   an alert on the job still fires.
+   the planned alert on a failed `daily-filings` execution fires on it. No such alert exists yet.
 2. **After a failed `daily-filings`, `daily-run` lists the tasks of the execution and reads the exit
-   code of the one task.** On code 3, it logs `daily_index_missing` as `WARNING` and starts
+   code of the one task through the Cloud Run Admin API v2.** On code 3, it logs `daily_index_missing` as `WARNING` and starts
    `silver-daily`. On every other code, or if the read fails, decision 2 holds.
 3. **The custom role `jobReader` of `workflow-runtime` gets `run.tasks.list`.**
 
 ### Options Considered
 
-| Option | Where the rule lives | Alert on the job | Other failures |
+| Option | Where the rule lives | Planned alert on the job | Other failures |
 | ------ | -------------------- | ---------------- | -------------- |
-| **A (chosen): exit code 3, read by the workflow** | Job decides the kind, workflow decides the step | Fires | Stop the run |
-| B: the job exits with 0 on a missing daily index | Job only | Lost: the execution succeeds | Stop the run |
-| C: the workflow reads the log of the job | Workflow only | Fires | Stop the run, if the log query finds the event |
-| D: the workflow goes on after every failure of the job | Workflow only | Fires | Go on, against the owner's decision |
+| **A (chosen): exit code 3, read by the workflow** | Job decides the kind, workflow decides the step | Can fire: the execution fails | Stop the run |
+| B: the job exits with 0 on a missing daily index | Job only | Cannot fire: the execution succeeds | Stop the run |
+| C: the workflow reads the log of the job | Workflow only | Can fire | Stop the run, if the log query finds the event |
+| D: the workflow goes on after every failure of the job | Workflow only | Can fire | Go on, against the owner's decision |
 
 - A keeps the error kind in the code that knows it, the summary of the run. The workflow reads one
   integer.
-- B hides a date that leaves the window without data. The design of the window needs that alert.
+- B hides a date that leaves the window without data. The design of the window needs an alert on
+  that date.
 - C binds the workflow to the text of a log event and to the delay of the log index.
 - D breaks the rule that the other failures stop the run.
 
@@ -90,6 +92,9 @@ execution holds counts of tasks, not an exit code. The exit code is on each task
 - On a gap, the gold files keep the data of the dates that have an index, and the site still gets
   a new build. Once the SEC publishes, a person reruns the dates of the gap with `ARKAD_FROM` and
   `ARKAD_TO`.
+- Until the alert on a failed `daily-filings` execution exists, a gap day ends with a passed
+  `daily-run`. The signals are the failed job execution and the `WARNING` event
+  `daily_index_missing`.
 - A `MissingFullIndexDate` still stops the run. The owner's decision names `MissingDailyIndex`
   only.
 
@@ -99,12 +104,15 @@ execution holds counts of tasks, not an exit code. The exit code is on each task
   `dbfd06f4` and its cause.
 - [STA-814 comment `c86e75fc`](https://linear.app/state-machine/issue/STA-814#comment-c86e75fc-1ece-48a9-aba5-96a4e33bdebb),
   accessed 2026-12-09: the owner's decision.
-- ([Cloud Run Admin API v1, `namespaces.tasks`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.tasks),
-  accessed 2026-12-09): `TaskAttemptResult.exitCode`.
 - ([Cloud Run Admin API v1, `namespaces.executions`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.executions),
   accessed 2026-12-09): `ExecutionStatus` holds no exit code.
-- ([Cloud Run Admin API v1, `namespaces.tasks.list`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.tasks/list),
+- ([Cloud Run Admin API v2, `projects.locations.jobs.executions.tasks`](https://cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs.executions.tasks),
+  accessed 2026-12-09): `Task.lastAttemptResult.exitCode`.
+- ([Cloud Run Admin API v2, `projects.locations.jobs.executions.tasks.list`](https://cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs.executions.tasks/list),
   accessed 2026-12-09): the list needs `run.tasks.list`.
+- `sec/design/pipeline/ingestion_paths.md` and `deploy/` at commit `cd3d79ed`: the alert on a
+  failed `daily-filings` execution is planned under "MVP Operations", and no
+  `google_monitoring_*` resource exists.
 
 ## Options Considered
 

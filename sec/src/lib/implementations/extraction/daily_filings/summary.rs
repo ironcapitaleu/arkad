@@ -944,6 +944,29 @@ mod tests {
     }
 
     #[test]
+    fn should_not_count_a_pending_unlisted_date_as_a_missing_daily_index_when_a_filing_failed() {
+        let summary = DailyRunSummary(vec![(
+            date("2026-10-30"),
+            unlisted(
+                vec![Err(ambiguous_instance())],
+                vec![Ok(())],
+                missing_daily_index("2026-10-30"),
+                true,
+            ),
+        )]);
+
+        let expected_result = Err(FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 0,
+            dates: 1,
+        });
+
+        let result = summary.result();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_have_only_missing_daily_indexes_when_each_failure_is_a_missing_daily_index() {
         let error = FailedDailyRun {
             failures: 1,

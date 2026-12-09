@@ -53,8 +53,8 @@ Each step runs only after the step before it succeeded, with one exception for `
   so after a failed execution the run lists the tasks of the execution through the Cloud Run Admin
   API v2 and reads `lastAttemptResult.exitCode` of the one task. On code 3, the run logs the event
   `daily_index_missing` as `WARNING` and goes on to `silver_daily`. On every other code, it raises
-  `job_execution_failed` with the code. If the request fails, or its body holds no task, the run
-  fails at that step.
+  `job_execution_failed` with the code. A task without an exit code, such as one that never
+  started, gets -1. If the request fails, or its body holds no task, the run fails at that step.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
 - A failed export raises before the run reads the secret. So no hook call follows a failed export,
