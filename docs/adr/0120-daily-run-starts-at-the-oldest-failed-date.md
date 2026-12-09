@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-09 ([STA-818 comment `80de05e5`](https://linear.app/state-machine/issue/STA-818), accessed 2026-12-09) |
 | Date | 2026-12-09 |
 | Deciders | The owner |
 | Ticket | [STA-818](https://linear.app/state-machine/issue/STA-818), accessed 2026-12-09 |
