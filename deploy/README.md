@@ -28,7 +28,7 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily`, `gold-daily`, the job `gold-export`, and the deploy hook. Each step runs only if the step before it succeeded, or if `daily-filings` failed only on dates without a daily index ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`design/daily_run.md`](design/daily_run.md)) |
+| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily`, `gold-daily`, the job `gold-export`, and the deploy hook. Each step runs only if the step before it succeeded. If `daily-filings` failed only on dates without a daily index, the run goes on and fails after the hook call ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`design/daily_run.md`](design/daily_run.md)) |
 | `silver-daily` | `daily-run`, or a person | `leased-job` for `transform-daily`, then for `series` |
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
