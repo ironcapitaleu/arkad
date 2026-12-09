@@ -54,5 +54,26 @@
     "restated": false,
     "filing_id": "sec:0000320193-26-000001",
     "computed_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "cik": "0000320193",
+    "concept": "Revenue",
+    "period_start": "2025-09-28",
+    "period_end": "2026-09-26",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "EuropeSegmentMember"
+        }
+      }
+    ],
+    "value": 101328000000,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0000320193-26-000001",
+    "computed_at": "2026-12-01T10:00:00Z"
   }
 ]

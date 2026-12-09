@@ -70,5 +70,17 @@
     "execution_id": "e",
     "loaded_at": "2026-12-05T10:00:00Z",
     "unit_key": "us-gaap-2026"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "BusinessSegments",
+    "axis_kind": "product",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "us-gaap-2026"
   }
 ]

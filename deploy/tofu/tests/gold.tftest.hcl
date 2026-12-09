@@ -230,7 +230,7 @@ run "should_catch_a_missing_file_only_in_the_build_procedures_of_optional_silver
 
   assert {
     condition     = jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "'.member_labels_all_units with file pattern'")]) == jsonencode(["mirror_member_labels"]) && jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "'.segment_axes_all_units with file pattern'")]) == jsonencode(["mirror_segment_axes"]) && length([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "EXCEPTION WHEN ERROR")]) == 2
-    error_message = "Got '${jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "EXCEPTION WHEN ERROR")])}'."
+    error_message = "Got '${jsonencode({ for name, routine in google_bigquery_routine.gold_build : name => [strcontains(routine.definition_body, "'.member_labels_all_units with file pattern'"), strcontains(routine.definition_body, "'.segment_axes_all_units with file pattern'")] if strcontains(routine.definition_body, "EXCEPTION WHEN ERROR") })}'."
   }
 }
 
