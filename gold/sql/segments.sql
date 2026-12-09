@@ -112,7 +112,7 @@ WITH
     ) = 1
   ),
   -- One value per segment, fiscal year, and measure. In order: the fact of the shown member, the
-  -- fact with fewer dimensions, and the higher value win.
+  -- fact of the latest filing, the fact with fewer dimensions, and the higher value win.
   segment_values AS (
     SELECT
       latest_facts.cik,
@@ -128,6 +128,7 @@ WITH
         latest_facts.fiscal_year_end, latest_facts.measure
       ORDER BY
         latest_facts.member = shown_members.shown_member DESC,
+        latest_facts.filing_id = latest_facts.latest_filing_id DESC,
         latest_facts.dimension_count,
         latest_facts.value DESC
     ) = 1

@@ -1,0 +1,6 @@
+{
+  "description": "Checks that a value of the filing of step 3 wins over a value of an older filing with fewer dimensions. The older 10-K reports the revenue of `Cloud` with `BusinessSegments` alone. The later 10-K restates it with `OperatingSegments` of `ConsolidationItems` too. Both rows stay in the mirror, because their dimensions differ. The restated value 310 counts.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

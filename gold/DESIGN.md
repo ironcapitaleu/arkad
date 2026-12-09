@@ -345,9 +345,9 @@ member of a segment axis of one of two kinds, and the field `axis` names the kin
    date does not count. So a segment date that differs by a few days from the annual period end
    still finds its fiscal year. The fiscal years start in 2015.
 3. **Latest filing.** For each axis and fiscal year, the members come from one filing: the latest
-   filing that reports the axis for that year. The filing of a value is the filing of its first
-   input in silver. Silver keeps one value per key, from the newest filing that reports it. So
-   each value of such a member counts, whichever filing gave it. A filing with a revenue fact on
+   filing that reports the axis for that year. Silver keeps one value per key, from the newest
+   filing that reports it (`core/dedup/newest-filing@1`). So each value of such a member counts,
+   whichever filing gave it. A filing with a revenue fact on
    the axis wins over a filing with only operating income facts, even if the second filing is
    later. If the filing reports two axes of one kind for the year, the axis whose name sorts
    first counts, so no value counts twice. So if a company
@@ -364,7 +364,8 @@ member of a segment axis of one of two kinds, and the field `axis` names the kin
    So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
    the member of its earliest fiscal year, so a rename keeps the member of an entry.
 5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
-   fact of the shown member wins, then the fact with fewer dimensions. So a fact without
+   fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
+   dimensions. So a fact without
    `ConsolidationItems` wins over its copy with `OperatingSegments`. Last, the higher value wins.
 
 #### Segment Labels

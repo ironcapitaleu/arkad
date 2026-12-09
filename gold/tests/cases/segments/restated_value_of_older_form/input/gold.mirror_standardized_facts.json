@@ -1,0 +1,48 @@
+[
+  {
+    "cik": "0000000009",
+    "concept": "Revenue",
+    "period_start": "2023-01-01",
+    "period_end": "2023-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000009-24-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000009",
+    "concept": "Revenue",
+    "period_start": "2023-01-01",
+    "period_end": "2023-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "OperatingSegments"
+        }
+      }
+    ],
+    "value": 310,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000009-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]
