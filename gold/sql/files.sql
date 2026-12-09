@@ -15,8 +15,10 @@
 -- The tables tickers and split_events reach the files through companies, shares, and
 -- per_share_lines, so this file does not read them.
 WITH
+-- The list files `companies.json` and `screener.json` have schema version 2. The company files
+-- have schema version 3, which adds the axes `product` and `subsegment` and `parent_member`.
 contract AS (
-  SELECT 2 AS schema_version
+  SELECT 2 AS schema_version, 3 AS company_schema_version
 ),
 
 -- `as_of` of the latest run, by started_at. If no run exists, or the latest run has no as_of, the
@@ -37,7 +39,10 @@ run AS (
 header AS (
   SELECT
     contract.schema_version,
-    CONCAT('"schema_version":', CAST(contract.schema_version AS STRING), ',"as_of":', run.as_of_json) AS fields_json
+    CONCAT('"schema_version":', CAST(contract.schema_version AS STRING), ',"as_of":', run.as_of_json) AS fields_json,
+    contract.company_schema_version,
+    CONCAT('"schema_version":', CAST(contract.company_schema_version AS STRING), ',"as_of":', run.as_of_json)
+      AS company_fields_json
   FROM contract
   CROSS JOIN run
 ),
@@ -250,12 +255,12 @@ segment_years AS (
 ),
 
 segment_entries AS (
-  SELECT cik, axis, member, MAX(name) AS name
+  SELECT cik, axis, parent_member, member, MAX(name) AS name
   FROM `${gold}.segments`
-  GROUP BY cik, axis, member
+  GROUP BY cik, axis, parent_member, member
   HAVING IF(
     COUNT(*) > COUNT(DISTINCT fiscal_year_end),
-    ERROR(CONCAT('gold.segments holds two rows of one fiscal year for ', cik, ', ', axis, ', ', member)),
+    ERROR(CONCAT('gold.segments holds two rows of one fiscal year for ', cik, ', ', axis, ', ', IFNULL(parent_member, '-'), ', ', member)),
     TRUE
   )
 ),
@@ -264,11 +269,13 @@ segment_arrays AS (
   SELECT
     segment_entries.cik,
     segment_entries.axis,
+    segment_entries.parent_member,
     segment_entries.member,
     CONCAT(
       '{"axis":', TO_JSON_STRING(segment_entries.axis),
       ',"member":', TO_JSON_STRING(segment_entries.member),
       ',"name":', TO_JSON_STRING(segment_entries.name),
+      ',"parent_member":', TO_JSON_STRING(segment_entries.parent_member),
       ',"revenue":[', STRING_AGG(IFNULL(CAST(segments.revenue AS STRING), 'null'), ',' ORDER BY segment_years.fiscal_year_end),
       '],"operating_income":[', STRING_AGG(IFNULL(CAST(segments.operating_income AS STRING), 'null'), ',' ORDER BY segment_years.fiscal_year_end),
       ']}'
@@ -279,9 +286,10 @@ segment_arrays AS (
   LEFT JOIN `${gold}.segments` AS segments
     ON segments.cik = segment_entries.cik
     AND segments.axis = segment_entries.axis
+    AND segments.parent_member IS NOT DISTINCT FROM segment_entries.parent_member
     AND segments.member = segment_entries.member
     AND segments.fiscal_year_end = segment_years.fiscal_year_end
-  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.member, segment_entries.name
+  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.parent_member, segment_entries.member, segment_entries.name
 ),
 
 segment_year_lists AS (
@@ -290,7 +298,8 @@ segment_year_lists AS (
   GROUP BY cik
 ),
 
--- The entries of the axis `business` come first, then those of `geographic`, each by member.
+-- The entries come in the order of the axes `business`, `geographic`, `product`, and
+-- `subsegment`, each by parent member, then by member.
 segments AS (
   SELECT
     segment_arrays.cik,
@@ -299,7 +308,10 @@ segments AS (
       ',"segments":[',
       STRING_AGG(
         segment_arrays.entry_json, ','
-        ORDER BY IF(segment_arrays.axis = 'business', 0, 1), segment_arrays.axis, segment_arrays.member
+        ORDER BY
+          CASE segment_arrays.axis WHEN 'business' THEN 0 WHEN 'geographic' THEN 1 WHEN 'product' THEN 2 ELSE 3 END,
+          segment_arrays.parent_member,
+          segment_arrays.member
       ),
       ']}'
     ) AS segments_json
@@ -332,9 +344,9 @@ company_files AS (
     CONCAT('companies/', companies.cik, '.json') AS path,
     companies.cik,
     'company' AS kind,
-    header.schema_version,
+    header.company_schema_version AS schema_version,
     CONCAT(
-      '{', header.fields_json,
+      '{', header.company_fields_json,
       ',"company":{"cik":', TO_JSON_STRING(companies.cik),
       ',"name":', TO_JSON_STRING(companies.name),
       ',"tickers":', TO_JSON_STRING(companies.tickers),

@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0000000008",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Services",
+    "name": "Services",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 300
+  },
+  {
+    "cik": "0000000008",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 100
+  },
+  {
+    "cik": "0000000008",
+    "axis": "product",
+    "parent_member": null,
+    "member": "IPhone",
+    "name": "IPhone",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 200
+  },
+  {
+    "cik": "0000000008",
+    "axis": "product",
+    "parent_member": null,
+    "member": "Mac",
+    "name": "Mac",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 50
+  },
+  {
+    "cik": "0000000008",
+    "axis": "product",
+    "parent_member": "Services",
+    "member": "Search",
+    "name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 180
+  },
+  {
+    "cik": "0000000008",
+    "axis": "subsegment",
+    "parent_member": "Services",
+    "member": "Video",
+    "name": "Video",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 40
+  }
+]

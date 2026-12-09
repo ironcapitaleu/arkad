@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "as_of": "2026-12-04",
   "company": {
     "cik": "0000789019",
@@ -188,6 +188,7 @@
         "axis": "business",
         "member": "IntelligentCloud",
         "name": "Intelligent Cloud",
+        "parent_member": null,
         "revenue": [23715000000, 24952000000, 27407000000, 32219000000, 38985000000, 48366000000, 59728000000, 74965000000, 72944000000, 87464000000, 106265000000, 137791000000],
         "operating_income": [9803000000, 9249000000, 9127000000, 11524000000, 13920000000, 18324000000, 26471000000, 33203000000, 28411000000, 37813000000, 44589000000, 56972000000]
       },
@@ -195,6 +196,7 @@
         "axis": "business",
         "member": "MorePersonalComputing",
         "name": "More Personal Computing",
+        "parent_member": null,
         "revenue": [43435000000, 40410000000, 39294000000, 42276000000, 45698000000, 48251000000, 54445000000, 59941000000, 44820000000, 50838000000, 54649000000, 54052000000],
         "operating_income": [5095000000, 6183000000, 8815000000, 10610000000, 12820000000, 15911000000, 19094000000, 20490000000, 10038000000, 11959000000, 14166000000, 14386000000]
       },
@@ -202,6 +204,7 @@
         "axis": "business",
         "member": "ProductivityAndBusinessProcesses",
         "name": "Productivity & Business",
+        "parent_member": null,
         "revenue": [26430000000, 25792000000, 29870000000, 35865000000, 41160000000, 46398000000, 53915000000, 63364000000, 94151000000, 106820000000, 120810000000, 139996000000],
         "operating_income": [13274000000, 11756000000, 11389000000, 12924000000, 16219000000, 18724000000, 24351000000, 29690000000, 50074000000, 59661000000, 69773000000, 83879000000]
       },
@@ -209,6 +212,7 @@
         "axis": "geographic",
         "member": "NonUs",
         "name": "Other Countries",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 120418000000, 137178000000, 161045000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -216,6 +220,7 @@
         "axis": "geographic",
         "member": "US",
         "name": "United States",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 124704000000, 144546000000, 170794000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       }

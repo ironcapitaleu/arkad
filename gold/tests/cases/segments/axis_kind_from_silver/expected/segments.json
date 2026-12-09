@@ -2,6 +2,7 @@
   {
     "cik": "0000000007",
     "axis": "geographic",
+    "parent_member": null,
     "member": "Europe",
     "name": "Europe",
     "name_source": "rule",
@@ -11,10 +12,21 @@
   {
     "cik": "0000000007",
     "axis": "business",
+    "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 200
+  },
+  {
+    "cik": "0000000007",
+    "axis": "product",
+    "parent_member": null,
+    "member": "Phones",
+    "name": "Phones",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 150
   }
 ]

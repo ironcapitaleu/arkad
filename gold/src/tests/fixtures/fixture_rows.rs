@@ -58,7 +58,7 @@ pub fn fixture_rows() -> Vec<FileRow> {
         path: format!("companies/{cik}.json"),
         cik: Some((*cik).to_owned()),
         kind: "company".to_owned(),
-        schema_version: Some(2),
+        schema_version: Some(3),
         body: (*body).to_owned(),
     }));
     rows

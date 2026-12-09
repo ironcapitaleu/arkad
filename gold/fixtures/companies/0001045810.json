@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "as_of": "2026-12-04",
   "company": {
     "cik": "0001045810",
@@ -184,6 +184,7 @@
         "axis": "business",
         "member": "AllOther",
         "name": "All Other",
+        "parent_member": null,
         "revenue": [264000000, 264000000, 264000000, 43000000, null, null, null, null, null, null, null, null],
         "operating_income": [-100000000, -358000000, -237000000, -600000000, null, null, null, null, null, null, null, null]
       },
@@ -191,6 +192,7 @@
         "axis": "business",
         "member": "ComputeAndNetworking",
         "name": "Compute & Networking",
+        "parent_member": null,
         "revenue": [null, null, null, null, 3557000000, 3279000000, 6841000000, 11046000000, 15068000000, 47405000000, 116193000000, 193479000000],
         "operating_income": [null, null, null, null, 1251000000, 751000000, 2548000000, 4598000000, 5083000000, 32016000000, 82875000000, 130141000000]
       },
@@ -198,6 +200,7 @@
         "axis": "business",
         "member": "Gpu",
         "name": "GPU",
+        "parent_member": null,
         "revenue": [3839000000, 4187000000, 5822000000, 8137000000, null, null, null, null, null, null, null, null],
         "operating_income": [1113000000, 1344000000, 2180000000, 3507000000, null, null, null, null, null, null, null, null]
       },
@@ -205,6 +208,7 @@
         "axis": "business",
         "member": "Graphics",
         "name": "Graphics",
+        "parent_member": null,
         "revenue": [null, null, null, null, 8159000000, 7639000000, 9834000000, 15868000000, 11906000000, 13517000000, 14304000000, 22459000000],
         "operating_income": [null, null, null, null, 3417000000, 3267000000, 4612000000, 8492000000, 4552000000, 5846000000, 5085000000, 9156000000]
       },
@@ -212,6 +216,7 @@
         "axis": "business",
         "member": "TegraProcessor",
         "name": "Tegra Processor",
+        "parent_member": null,
         "revenue": [579000000, 559000000, 824000000, 1534000000, null, null, null, null, null, null, null, null],
         "operating_income": [-254000000, -239000000, -9000000, 303000000, null, null, null, null, null, null, null, null]
       },
@@ -219,6 +224,7 @@
         "axis": "geographic",
         "member": "ChinaIncludingHongKong",
         "name": "China (incl. Hong Kong)",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 12330000000, 25048000000, 19677000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -226,6 +232,7 @@
         "axis": "geographic",
         "member": "OtherCountries",
         "name": "Other Countries",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 2147000000, 4367000000, 4299000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -233,6 +240,7 @@
         "axis": "geographic",
         "member": "TW",
         "name": "Taiwan",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 14912000000, 23600000000, 42345000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -240,6 +248,7 @@
         "axis": "geographic",
         "member": "US",
         "name": "United States",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, null, 31533000000, 77482000000, 149617000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null, null]
       }

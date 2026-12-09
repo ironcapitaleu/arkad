@@ -379,7 +379,7 @@ mod tests {
         let expected_result = (
             BTreeMap::from([
                 ("companies".to_owned(), 2),
-                ("company".to_owned(), 2),
+                ("company".to_owned(), 3),
                 ("screener".to_owned(), 2),
             ]),
             "2026-12-04".to_owned(),

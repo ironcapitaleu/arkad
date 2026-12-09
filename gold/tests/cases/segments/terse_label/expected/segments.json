@@ -2,6 +2,7 @@
   {
     "cik": "0000000005",
     "axis": "business",
+    "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
     "name_source": "filed",
@@ -12,6 +13,7 @@
   {
     "cik": "0000000005",
     "axis": "business",
+    "parent_member": null,
     "member": "Ads",
     "name": "Advertising",
     "name_source": "filed",
@@ -22,6 +24,7 @@
   {
     "cik": "0000000005",
     "axis": "business",
+    "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
     "name_source": "filed",
@@ -32,6 +35,7 @@
   {
     "cik": "0000000005",
     "axis": "business",
+    "parent_member": null,
     "member": "Ads",
     "name": "Advertising",
     "name_source": "filed",

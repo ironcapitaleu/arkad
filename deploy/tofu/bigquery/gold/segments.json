@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end",
+  "description": "One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end",
   "schema": [
     {
       "name": "cik",
@@ -14,7 +14,13 @@
       "name": "axis",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The axis of the segment: `business` or `geographic`"
+      "description": "The axis of the entry: `business`, `geographic`, `product`, or `subsegment`"
+    },
+    {
+      "name": "parent_member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the business segment that holds the entry: set for each `subsegment` entry and for a `product` entry that the company files inside one business segment. Null for the other entries"
     },
     {
       "name": "member",
