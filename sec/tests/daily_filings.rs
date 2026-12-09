@@ -781,6 +781,7 @@ mod run_loop {
 
         let expected_result = Err(FailedDailyRun {
             failures: 1,
+            missing_daily_indexes: 0,
             dates: 1,
         });
 
@@ -813,6 +814,7 @@ mod run_loop {
 
         let expected_result = Err(FailedDailyRun {
             failures: 1,
+            missing_daily_indexes: 1,
             dates: 2,
         });
 

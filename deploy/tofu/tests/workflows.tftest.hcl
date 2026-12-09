@@ -149,11 +149,11 @@ run "should_hold_only_the_object_delete_for_the_lease_deleter_role" {
   }
 }
 
-run "should_hold_only_the_reads_of_a_job_and_an_execution_for_the_job_reader_role" {
+run "should_hold_only_the_reads_of_a_job_an_execution_and_its_tasks_for_the_job_reader_role" {
   command = apply
 
   assert {
-    condition     = jsonencode(google_project_iam_custom_role.job_reader.permissions) == jsonencode(["run.executions.get", "run.jobs.get"])
+    condition     = jsonencode(google_project_iam_custom_role.job_reader.permissions) == jsonencode(["run.executions.get", "run.jobs.get", "run.tasks.list"])
     error_message = "Got '${jsonencode(google_project_iam_custom_role.job_reader.permissions)}'."
   }
 }

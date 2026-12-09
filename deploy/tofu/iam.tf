@@ -219,12 +219,13 @@ resource "google_project_iam_custom_role" "lease_deleter" {
 }
 
 # `roles/run.jobsExecutorWithOverrides` starts a job but cannot read it. A workflow reads the job
-# and waits for the end of its execution, so this role holds the two reads only.
+# and waits for the end of its execution. `daily-run` lists the tasks of an execution to read the
+# exit code of `daily-filings`. So this role holds the three reads only.
 resource "google_project_iam_custom_role" "job_reader" {
   role_id     = "jobReader"
   title       = "Job reader"
-  description = "Reads the Cloud Run jobs and their executions"
-  permissions = ["run.executions.get", "run.jobs.get"]
+  description = "Reads the Cloud Run jobs, their executions, and the tasks of the executions"
+  permissions = ["run.executions.get", "run.jobs.get", "run.tasks.list"]
 }
 
 resource "google_project_iam_member" "workflow_runtime_job_reader" {

@@ -28,7 +28,7 @@ workflow.
 
 | Workflow | Started by | Runs |
 | -------- | ---------- | ---- |
-| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily`, `gold-daily`, the job `gold-export`, and the deploy hook. Each step runs only if the step before it succeeded ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`design/daily_run.md`](design/daily_run.md)) |
+| `daily-run` | Cloud Scheduler, once a day at 07:13 UTC | The job `daily-filings` with `ARKAD_FROM=yesterday-3`, then `silver-daily`, `gold-daily`, the job `gold-export`, and the deploy hook. Each step runs only if the step before it succeeded. If `daily-filings` failed only on dates without a daily index, the run goes on and fails after the hook call ([ADR 0099](../docs/adr/0099-one-trigger-starts-the-daily-run.md), [`design/daily_run.md`](design/daily_run.md)) |
 | `silver-daily` | `daily-run`, or a person | `leased-job` for `transform-daily`, then for `series` |
 | `silver-backfill` | A person | `leased-job` for `transform-notes`, then for `series` |
 | `leased-job` | `silver-daily` and `silver-backfill` | The plan step, the lease check, the worker step, and the lease delete of one job kind |
@@ -140,8 +140,9 @@ control bucket.
 Every workflow runs as `workflow-runtime`. It has these roles:
 
 - `roles/run.jobsExecutorWithOverrides` to run the jobs and to set their overrides
-- the custom role `jobReader`, which holds only `run.jobs.get` and `run.executions.get`, to read the
-  jobs and to wait for the end of each execution
+- the custom role `jobReader`, which holds only `run.jobs.get`, `run.executions.get`, and
+  `run.tasks.list`, to read the jobs, to wait for the end of each execution, and to read the exit
+  code of `daily-filings`
 - `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`
 - `roles/logging.logWriter` for `sys.log`
 - `roles/storage.objectViewer` on the control bucket, to read the leases and the plans

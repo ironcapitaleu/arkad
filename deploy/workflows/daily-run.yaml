@@ -1,8 +1,10 @@
 # Runs the daily path, started by Cloud Scheduler once a day, in this order: the Cloud Run job
 # `daily-filings`, the workflow `silver-daily`, the workflow `gold-daily`, the Cloud Run job
 # `gold-export`, and the call of the deploy hook of the Pages project. A failed step fails the
-# workflow, and no later step runs. So the silver steps never read a day that the extract did not
-# finish, and no hook call follows a failed export. `deploy/design/daily_run.md` describes the steps.
+# workflow, and no later step runs. So no hook call follows a failed export. One exception: if
+# `daily-filings` exits with code 3, each of its failures is a date without a daily index. Then the
+# run builds and deploys, and fails after the hook call with the event `missing_daily_index`.
+# `deploy/design/daily_run.md` describes the steps.
 #
 # Argument: none. `daily-filings` reads the last 4 days, `ARKAD_FROM=yesterday-3`. `silver-daily`
 # takes its default window. `gold-daily` gets the argument `parent_execution`, the execution ID of
@@ -14,32 +16,59 @@ main:
           - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
           - location: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
           - execution_id: ${sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID")}
+          - execution: null
+          - daily_filings_exit_code: 0
+          - missing_daily_index: false
+    # The connector raises when the execution fails, and the error holds the execution as
+    # `operation`. The connector returns no exit code, so the step reads it from the one task of the
+    # execution. A task without an exit code, such as one that never started, gets -1, which no
+    # process returns. On every code but 3, and on an error without an execution, the step raises
+    # the error of the connector again.
     - daily_filings:
-        call: googleapis.run.v1.namespaces.jobs.run
-        args:
-          name: ${"namespaces/" + project + "/jobs/daily-filings"}
-          location: ${location}
-          body:
-            overrides:
-              containerOverrides:
-                - env:
-                    - name: ARKAD_FROM
-                      value: yesterday-3
-          # The longest timeout of the connector, one year. The task timeout of the job ends each task before that.
-          connector_params:
-            timeout: 31536000
-        result: execution
-    - check_daily_filings:
-        switch:
-          - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) != 1}
-            steps:
-              - raise_failed_daily_filings:
-                  raise:
-                    event: job_execution_failed
-                    message: The execution of the Cloud Run job daily-filings did not succeed
-                    context:
-                      job: daily-filings
-                      failed_tasks: ${default(map.get(execution, ["status", "failedCount"]), 0)}
+        try:
+          call: googleapis.run.v1.namespaces.jobs.run
+          args:
+            name: ${"namespaces/" + project + "/jobs/daily-filings"}
+            location: ${location}
+            body:
+              overrides:
+                containerOverrides:
+                  - env:
+                      - name: ARKAD_FROM
+                        value: yesterday-3
+            # The longest timeout of the connector, one year. The task timeout of the job ends each task before that.
+            connector_params:
+              timeout: 31536000
+          result: execution
+        except:
+          as: error
+          steps:
+            - check_failed_execution:
+                switch:
+                  - condition: ${default(map.get(error, ["operation", "metadata", "name"]), "") == ""}
+                    steps:
+                      - raise_connector_error:
+                          raise: ${error}
+            - list_daily_filings_tasks:
+                call: http.get
+                args:
+                  url: ${"https://run.googleapis.com/v2/projects/" + project + "/locations/" + location + "/jobs/daily-filings/executions/" + error.operation.metadata.name + "/tasks"}
+                  auth:
+                    type: OAuth2
+                result: daily_filings_tasks
+            - read_daily_filings_exit_code:
+                assign:
+                  - daily_filings_exit_code: ${default(map.get(daily_filings_tasks.body.tasks[0], ["lastAttemptResult", "exitCode"]), -1)}
+            - check_daily_filings_exit_code:
+                switch:
+                  - condition: ${daily_filings_exit_code != 3}
+                    steps:
+                      - raise_daily_filings_error:
+                          raise: ${error}
+            - keep_failed_execution:
+                assign:
+                  - execution: ${error.operation}
+                  - missing_daily_index: true
     - silver_daily:
         call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
         args:
@@ -136,6 +165,22 @@ main:
                   message: The call of the Pages deploy hook did not succeed
                   context:
                     code: ${default(map.get(error, "code"), 0)}
+    # The run built and deployed the data of the dates with an index. It fails here, so the gap stays
+    # in the list of failed executions until a person reruns its dates.
+    - check_missing_daily_index:
+        switch:
+          - condition: ${missing_daily_index}
+            steps:
+              - raise_missing_daily_index:
+                  raise:
+                    event: missing_daily_index
+                    message: The job daily-filings failed only on dates without a daily index, so the run built and deployed the other dates
+                    context:
+                      job: daily-filings
+                      execution: ${execution.metadata.name}
+                      exit_code: ${daily_filings_exit_code}
+                      gold_export: ${export.metadata.name}
+                      deploy_hook_code: ${deploy_hook.code}
     - done:
         return:
           daily_filings: ${execution.metadata.name}
