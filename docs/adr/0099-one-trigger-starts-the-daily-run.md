@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-675](https://linear.app/state-machine/issue/STA-675), accessed 2026-12-03 |
@@ -35,7 +35,7 @@ Scheduler, and each later alert on the daily run.
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The owner confirms |
+| Status | Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09) |
 | Date | 2026-12-09 |
 | Ticket | [STA-814](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-09 |
 
