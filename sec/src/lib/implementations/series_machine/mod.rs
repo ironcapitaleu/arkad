@@ -87,6 +87,7 @@ mod tests {
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
     use crate::shared::entity_bucket::entity_bucket;
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::filing_input::NotesFilingInput;
     use crate::shared::plan_id::PlanId;
     use crate::shared::standardized_filing::StandardizedFiling;
@@ -172,7 +173,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: UsGaap::new().required_concepts(),
-            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
+            registry: RegistryHandle::us_gaap(),
         }
     }
 

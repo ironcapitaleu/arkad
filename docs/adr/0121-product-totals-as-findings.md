@@ -19,7 +19,7 @@ of kind `Product`, such as `ProductOrService` = `IPhone`.
 **Product total**: a product value that the rule of ADR 0120 marks as a total.
 
 The rule needs every candidate of one filing. The series step reads the `candidates` of each filing
-of an entity before it standardizes the entity. So it can run the rule with no replay of the
+of an entity before it standardizes the entity. It can then run the rule with no replay of the
 transform.
 
 ## Decision

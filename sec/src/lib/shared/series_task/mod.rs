@@ -363,7 +363,7 @@ mod tests {
 pub(crate) mod fixtures {
     use std::num::NonZeroUsize;
 
-    use super::{SeriesTask, SeriesTaskContext};
+    use super::{RegistryHandle, SeriesTask, SeriesTaskContext};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::series_plan::SeriesMode;
     use crate::jobs::series::SeriesPlan;
@@ -401,7 +401,7 @@ pub(crate) mod fixtures {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
-            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
+            registry: RegistryHandle::us_gaap(),
         }
     }
 }

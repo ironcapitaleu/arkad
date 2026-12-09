@@ -169,6 +169,7 @@ mod tests {
     use crate::implementations::states::series::read_series_inputs::STATE_NAME as READ_STATE_NAME;
     use crate::jobs::plan::{PlanError, plan_key, write_plan};
     use crate::jobs::series::{InputUnit, PlannedEntity};
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::series_task::InvalidSeriesTask;
     use crate::shared::series_task::fixtures::empty_plan;
 
@@ -225,7 +226,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
-            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
+            registry: RegistryHandle::us_gaap(),
         }
     }
 

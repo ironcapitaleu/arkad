@@ -31,6 +31,7 @@ use std::thread;
 use jiff::Timestamp;
 use sec::datasets::RunColumns;
 use sec::jobs::series::{SeriesTaskSpec, run_series_job_task};
+use sec::shared::filing_context::RegistryHandle;
 use sec::shared::series_task::SeriesTaskContext;
 use sec::shared::transform_version::TRANSFORM_VERSION;
 use serde_json::{Value, json};
@@ -141,7 +142,7 @@ async fn work(stores: RunStores, task: &WorkTask, execution_id: Uuid) -> ExitCod
         attempt: task.attempt,
         workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
         required: UsGaap::new().required_concepts(),
-        registry: sec::shared::filing_context::RegistryHandle::us_gaap(),
+        registry: RegistryHandle::us_gaap(),
     };
     let mut log_context = json!({
         "job_kind": SERIES_JOB_KIND,

@@ -258,6 +258,7 @@ mod tests {
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FindingChange, FindingKind, FindingPeriod, FindingStep};
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::plan_id::PlanId;
     use crate::shared::series_task::SeriesTask;
 
@@ -344,7 +345,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
-            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
+            registry: RegistryHandle::us_gaap(),
         };
         let input = StandardizedSeries {
             task,

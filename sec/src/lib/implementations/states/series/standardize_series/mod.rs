@@ -291,6 +291,7 @@ mod tests {
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::filing_input::NotesFilingInput;
     use crate::shared::plan_id::PlanId;
     use crate::shared::row_digest::{ByteForm, DigestRow};
@@ -376,7 +377,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
             required,
-            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
+            registry: RegistryHandle::us_gaap(),
         };
         let input = SeriesInputs {
             task,
