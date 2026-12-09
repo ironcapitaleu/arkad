@@ -188,7 +188,7 @@ deprecated example, next to `stream_extract`. See [Deprecated Binaries](#depreca
 | Rules | the rules of both, and the cut-over date from one `HEAD` request before any download | skip of an intact stored file, transient retry, unpublished at the end | none | transient retry, pending, unextractable |
 | Summary | `AllRunSummary`, `FailedAllBackfill` (facade) | `NotesRunSummary`, `FailedBackfill` (facade, STA-414) | `CompanyFactsRunSummary`, `FailedCompanyFactsBackfill` (facade, STA-358) | `DailyRunSummary`, `FailedDailyRun` (facade, STA-415) |
 | Logging | one observer for both steps, one summary per step | observer with `RunEvent` and `ErrorKind` (facade, STA-414) | observer with `RunEvent` and `ErrorKind` (facade, STA-358) | observer with `RunEvent` and `ErrorKind` (facade, STA-415) |
-| Exit | error if the cut-over probe, a period, a date, a filing, or a CIK failed | error if a period failed | error if a CIK failed | error if a date, filing, or CIK failed |
+| Exit | error if the cut-over probe, a period, a date, a filing, or a CIK failed | error if a period failed | error if a CIK failed | error if a date, filing, or CIK from `ARKAD_FROM` failed |
 
 Common to all four: the logger, the SEC client and its User-Agent warning, `create_root`, one
 `execution_id`, a capped loop over units, one outcome per unit, a summary, and an exit code from
@@ -1577,9 +1577,10 @@ read in 4 runs:
   of the run, and it is from `yesterday-2` through yesterday. A pending date is logged
   as `warn` and does not set the error exit code. A later run reads it again. `PENDING_DAYS` (3) in
   the facade holds the number of dates that can be pending.
-- Every other date that fails with `MissingDailyIndex` fails the run. For the scheduled run, the
-  first date is `yesterday-3`, and this run is its last. No later run reads that date, so it must
-  not leave the window without an alert.
+- Every other date in the window from `ARKAD_FROM` that fails with `MissingDailyIndex` fails the
+  run. For the scheduled run, the first date is `yesterday-3`, and this run is its last in the
+  window. The date enters the list of failed dates, and it must not leave the window without an
+  alert.
 
 The first date of a run is never pending, so the rule does not depend on the size of the window.
 If an operator shortens the window to `yesterday-2`, its first date fails when it has no index and
@@ -2243,8 +2244,8 @@ The image `taxonomy-elements` belongs to no ingestion path. It writes silver, an
   execution succeeds in 36 hours, because the binary cannot notice a day on which Cloud Scheduler
   did not start it.
 - If one machine fails, the job logs the failure and runs the other machines. At the end, the job
-  exits with an error if any machine failed, and Cloud Run retries it. Pending and unextractable
-  do not count as failed. The retry is safe, because
+  exits with an error if a machine on a date from `ARKAD_FROM` failed, and Cloud Run retries it.
+  Pending and unextractable do not count as failed. The retry is safe, because
   every write is idempotent.
 - `backfill` does not run the `submissions` machine for the Notes companies (decisions of
   2026-11-01 and 2026-11-03). See [Company Data](#company-data).

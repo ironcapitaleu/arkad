@@ -64,7 +64,9 @@ cargo run --features tracing-logging --bin backfill
 cargo run --features tracing-logging --example notes_backfill
 
 # New filings of each date from ARKAD_FROM to ARKAD_TO, days in New York. ARKAD_TO defaults to
-# yesterday. Each value is YYYY-MM-DD, yesterday, or yesterday-N.
+# yesterday. Each value is YYYY-MM-DD, yesterday, or yesterday-N. The run starts earlier at the
+# oldest date of the list of failed dates in the raw store, and exits with an error if a date from
+# ARKAD_FROM failed.
 ARKAD_FROM=yesterday-3 cargo run --features tracing-logging --bin daily_filings
 
 # The `taxonomy_elements` unit and the `segment_axes` unit of the vendored US GAAP release,
