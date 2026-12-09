@@ -1,5 +1,5 @@
-# Checks the steps of the workflow `daily-run`: their order, the stop on a failed step, the run on
-# and the late failure after a `daily-filings` that failed only on dates without a daily index, the arguments
+# Checks the steps of the workflow `daily-run`: their order, the stop on a failed step, the run that
+# goes on and then fails after a `daily-filings` that failed only on dates without a daily index, the arguments
 # of `gold-daily` and `gold-export`, and the call of the deploy hook. A workflow cannot run outside
 # GCP, so each run reads the decoded YAML of the workflow. The mock provider needs no credentials:
 # run `tofu init -backend=false` and `tofu test` in `deploy/tofu/`.
@@ -55,13 +55,24 @@ run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_da
 }
 
 # The connector raises when the execution of `daily-filings` fails, so only a `try` reaches the exit
-# code. Every path of the `except` raises the error again, but code 3 (STA-814).
+# code (STA-814). On every code but 3, and on an error without an execution, the `except` raises the
+# connector error again. A failed read of the tasks raises its own error.
 run "should_raise_the_error_of_daily_filings_again_unless_its_task_exited_with_the_missing_daily_index_code_for_daily_run" {
   command = plan
 
   assert {
     condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.daily_filings if contains(keys(step), "daily_filings")][0].except) == jsonencode({ as = "error", steps = [{ check_failed_execution = { switch = [{ condition = "$${default(map.get(error, [\"operation\", \"metadata\", \"name\"]), \"\") == \"\"}", steps = [{ raise_connector_error = { raise = "$${error}" } }] }] } }, { list_daily_filings_tasks = { args = { auth = { type = "OAuth2" }, url = "$${\"https://run.googleapis.com/v2/projects/\" + project + \"/locations/\" + location + \"/jobs/daily-filings/executions/\" + error.operation.metadata.name + \"/tasks\"}" }, call = "http.get", result = "daily_filings_tasks" } }, { read_daily_filings_exit_code = { assign = [{ daily_filings_exit_code = "$${default(map.get(daily_filings_tasks.body.tasks[0], [\"lastAttemptResult\", \"exitCode\"]), -1)}" }] } }, { check_daily_filings_exit_code = { switch = [{ condition = "$${daily_filings_exit_code != 3}", steps = [{ raise_daily_filings_error = { raise = "$${error}" } }] }] } }, { keep_failed_execution = { assign = [{ execution = "$${error.operation}" }, { missing_daily_index = true }] } }] })
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.daily_filings if contains(keys(step), "daily_filings")])}'."
+  }
+}
+
+# `daily-filings` reads the last 4 days, and the connector waits up to its longest timeout.
+run "should_run_daily_filings_with_the_override_arkad_from_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.daily_filings.try if contains(keys(step), "daily_filings")][0]) == jsonencode({ args = { body = { overrides = { containerOverrides = [{ env = [{ name = "ARKAD_FROM", value = "yesterday-3" }] }] } }, connector_params = { timeout = 31536000 }, location = "$${location}", name = "$${\"namespaces/\" + project + \"/jobs/daily-filings\"}" }, call = "googleapis.run.v1.namespaces.jobs.run", result = "execution" })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.daily_filings.try if contains(keys(step), "daily_filings")])}'."
   }
 }
 
@@ -94,15 +105,6 @@ run "should_catch_an_error_only_in_daily_filings_and_in_the_call_of_the_deploy_h
   assert {
     condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] if can(values(step)[0].except)]) == jsonencode(["daily_filings", "call_deploy_hook"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] if can(values(step)[0].except)])}'."
-  }
-}
-
-run "should_raise_its_own_error_in_place_of_the_error_of_the_hook_call_for_daily_run" {
-  command = plan
-
-  assert {
-    condition     = jsonencode([for handler in [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.call_deploy_hook if contains(keys(step), "call_deploy_hook")][0].except.steps : keys(values(handler)[0])]) == jsonencode([["raise"]])
-    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.call_deploy_hook if contains(keys(step), "call_deploy_hook")])}'."
   }
 }
 

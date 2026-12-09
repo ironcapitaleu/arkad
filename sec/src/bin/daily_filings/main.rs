@@ -59,7 +59,8 @@ use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// The exit code of a failed run whose only failures are dates without a daily index. The workflow
-/// `daily-run` reads it from the task of the execution, and runs silver and gold after it.
+/// `daily-run` reads it from the task of the execution, runs silver and gold after it, and fails
+/// after the deploy hook.
 const MISSING_DAILY_INDEX_EXIT_CODE: u8 = 3;
 
 #[tokio::main]

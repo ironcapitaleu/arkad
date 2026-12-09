@@ -56,10 +56,12 @@ Each step runs only after the step before it succeeded, with one exception for `
   API v2 and reads `lastAttemptResult.exitCode` of the one task. A task without an exit code, such
   as one that never started, gets -1. On every code but 3, and on an error without an execution,
   the step raises the error of the connector again. If the request fails, or its body holds no
-  task, the run fails at that step.
+  task, the run fails at that step with the error of the request.
 - On code 3, the run goes on to `silver_daily`, the export, and the hook call. After the hook call,
   `check_missing_daily_index` raises the event `missing_daily_index`. So the site gets the data of
-  the dates with an index, and the run ends as failed until a person reruns the dates of the gap.
+  the dates with an index. Each run of the gap ends as failed until a person reruns the dates of
+  the gap. If a later step fails, its error ends the run, and the run raises no
+  `missing_daily_index`.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
 - A failed export raises before the run reads the secret. So no hook call follows a failed export,
