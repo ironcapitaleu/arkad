@@ -686,9 +686,10 @@ development keeps about 400 GB of each month.
 
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
-December bill about 800 GB at the measured rate, and about 840 GB with the segment values. On 2026-12-04, other work in development used about 600 GB of
-December. December then reaches about 1,400 GB, about 300 GB over the free tier. That costs about
-US$2.40, plus the cost of each other query of December. One more run in the mode `full` in
+December bill about 810 GB at the measured rate, and about 860 GB with the segment values. On
+2026-12-04, other work in development used about 600 GB of December. December then reaches about
+1,400 GB to 1,450 GB, about 300 GB to 350 GB over the free tier. That costs about US$2.40 to
+US$2.80, plus the cost of each other query of December. One more run in the mode `full` in
 December, on top of the daily runs, brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
 
 The staging and output tables take about 4.9 GB of the 10 GiB of free storage, plus an estimated
