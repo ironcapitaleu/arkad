@@ -1,0 +1,6 @@
+{
+  "description": "One 10-K files the parts of `Cloud` on `CloudPartsAxis` and the parts of `Services` on `ServicesPartsAxis`, both of the kind `subsegment`. Each parent picks its own axis, so the parts of both segments count.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

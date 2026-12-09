@@ -1,5 +1,5 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-771.
--- One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels. Tickets: STA-771, STA-824.
+-- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
   -- The pairs of an axis and a member with the role `segment`, such as `OperatingSegments` of
@@ -9,37 +9,76 @@ WITH
     FROM `${gold}.mirror_segment_axes`
     WHERE member_role = 'segment'
   ),
-  -- The segment facts: a one-year `Revenue` or `OperatingIncome` value with one member of a
-  -- segment axis of the kind `business_segment` or `geography`. Each other pair of its dimensions
-  -- is a pair of `segment_roles`.
-  segment_facts AS (
+  -- The kind of each segment axis, such as `product` of `ProductOrService`.
+  axis_kinds AS (
+    SELECT IFNULL(ARRAY_AGG(STRUCT(axis, axis_kind)), []) AS kinds
+    FROM `${gold}.mirror_segment_axes`
+    WHERE member IS NULL
+  ),
+  -- Each one-year `Revenue` or `OperatingIncome` value with its own pairs: the pairs of its
+  -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis.
+  own_pairs AS (
     SELECT
-      facts.cik,
-      facts.filing_id,
-      filings.filed,
-      filings.accepted,
-      facts.period_end,
-      facts.value,
-      ARRAY_LENGTH(facts.dimensions) AS dimension_count,
-      IF(facts.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
-      IF(axes.axis_kind = 'business_segment', 'business', 'geographic') AS axis,
-      dimension.item.axis AS filed_axis,
-      dimension.item.member
+      facts.*,
+      ARRAY(
+        SELECT AS STRUCT
+          dimension.item.axis,
+          dimension.item.member,
+          (SELECT kind.axis_kind FROM UNNEST(axis_kinds.kinds) AS kind WHERE kind.axis = dimension.item.axis LIMIT 1)
+            AS axis_kind
+        FROM UNNEST(facts.dimensions) AS dimension
+        WHERE dimension.item NOT IN UNNEST(segment_roles.pairs)
+      ) AS pairs
     FROM `${gold}.mirror_standardized_facts` AS facts
-    CROSS JOIN UNNEST(facts.dimensions) AS dimension
-    JOIN `${gold}.mirror_segment_axes` AS axes
-      ON axes.axis = dimension.item.axis
-      AND axes.member IS NULL
-      AND axes.axis_kind IN ('business_segment', 'geography')
     CROSS JOIN segment_roles
-    LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
+    CROSS JOIN axis_kinds
     WHERE facts.quarters = 4
       AND facts.value IS NOT NULL
       AND facts.concept IN ('Revenue', 'OperatingIncome')
-      AND (
-        SELECT COUNTIF(other.item NOT IN UNNEST(segment_roles.pairs))
-        FROM UNNEST(facts.dimensions) AS other
-      ) = 1
+  ),
+  -- The segment facts. A value with one own pair of the kind `business_segment`, `geography`, or
+  -- `product` is an entry of that axis with no parent. A value with two own pairs, one of the kind
+  -- `product` or `subsegment` and one of the kind `business_segment`, is an entry of the first
+  -- pair, and the member of the second pair is its parent. A `subsegment` value without a parent
+  -- stays out.
+  segment_facts AS (
+    SELECT
+      own_pairs.cik,
+      own_pairs.filing_id,
+      filings.filed,
+      filings.accepted,
+      own_pairs.period_end,
+      own_pairs.value,
+      ARRAY_LENGTH(own_pairs.dimensions) AS dimension_count,
+      IF(own_pairs.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
+      CASE entry.axis_kind
+        WHEN 'business_segment' THEN 'business'
+        WHEN 'geography' THEN 'geographic'
+        ELSE entry.axis_kind
+      END AS axis,
+      entry.axis AS filed_axis,
+      entry.member,
+      parent.member AS parent_member,
+      -- The key of the parent: the key of step 4 of its member, so a renamed parent stays one parent.
+      IFNULL(
+        LOWER(REGEXP_REPLACE(REGEXP_REPLACE(parent.member, r'\.$', ''), r'(Segments|Segment|Member)$', '')),
+        ''
+      ) AS parent_key
+    FROM own_pairs
+    CROSS JOIN UNNEST(own_pairs.pairs) AS entry
+    LEFT JOIN UNNEST(own_pairs.pairs) AS parent
+      ON parent.axis_kind = 'business_segment'
+      AND parent.axis != entry.axis
+    LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = own_pairs.filing_id
+    WHERE (
+        ARRAY_LENGTH(own_pairs.pairs) = 1
+        AND entry.axis_kind IN ('business_segment', 'geography', 'product')
+      )
+      OR (
+        ARRAY_LENGTH(own_pairs.pairs) = 2
+        AND entry.axis_kind IN ('product', 'subsegment')
+        AND parent.member IS NOT NULL
+      )
   ),
   -- The fiscal year of a segment date: the nearest annual period end of the company within
   -- 7 days, so each `fiscal_year_end` is a date of `financials.annual.period_ends`.
@@ -67,27 +106,40 @@ WITH
     JOIN fiscal_years USING (cik, period_end)
   ),
   -- Per company, axis, and fiscal year, the latest filing that reports the axis for that year.
-  -- All members of the year come from that filing, so a recast year shows one set of segments.
-  -- A filing with a revenue fact on the axis wins over a filing with only operating income facts,
-  -- so a later filing that repeats only the operating income of a year does not drop its revenue.
-  -- So a recast replaces the members only in the years for which the new filing reports revenue.
-  -- If the filing reports two filed axes of one kind for the year, the filed axis whose name
-  -- sorts first counts.
+  -- All members of the year come from that filing, with every parent, so a recast year shows one
+  -- set of segments. A filing with a revenue fact on the axis wins over a filing with only operating
+  -- income facts, so a later filing that repeats only the operating income of a year does not drop
+  -- its revenue. So a recast replaces the members only in the years for which the new filing
+  -- reports revenue.
   latest_filings AS (
-    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id, filed_axis
+    SELECT cik, axis, fiscal_year_end, filing_id AS latest_filing_id
     FROM dated_facts
-    GROUP BY cik, axis, fiscal_year_end, filing_id, filed_axis
+    GROUP BY cik, axis, fiscal_year_end, filing_id
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, axis, fiscal_year_end
-      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC, filed_axis
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, MAX(filed) DESC, MAX(accepted) DESC, filing_id DESC
+    ) = 1
+  ),
+  -- If the filing reports two filed axes of one kind for one parent, the filed axis with a revenue
+  -- fact wins, then the one whose name sorts first. Each parent picks its own filed axis, so the
+  -- parts of two segments on two axes both count.
+  latest_filings_axes AS (
+    SELECT cik, axis, parent_key, fiscal_year_end, latest_filing_id, filed_axis
+    FROM dated_facts
+    JOIN latest_filings USING (cik, axis, fiscal_year_end)
+    WHERE dated_facts.filing_id = latest_filings.latest_filing_id
+    GROUP BY cik, axis, parent_key, fiscal_year_end, latest_filing_id, filed_axis
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, axis, parent_key, fiscal_year_end
+      ORDER BY LOGICAL_OR(measure = 'revenue') DESC, filed_axis
     ) = 1
   ),
   -- The members of the latest filing. Silver keeps one value per key, from the newest filing that
   -- reports it. So a value of such a member can come from any filing. `segment_values` picks one.
   latest_members AS (
-    SELECT DISTINCT cik, axis, fiscal_year_end, filed_axis, member, latest_filing_id
+    SELECT DISTINCT cik, axis, parent_key, fiscal_year_end, filed_axis, member, latest_filing_id
     FROM dated_facts
-    JOIN latest_filings USING (cik, axis, fiscal_year_end, filed_axis)
+    JOIN latest_filings_axes AS latest_filings USING (cik, axis, parent_key, fiscal_year_end, filed_axis)
     WHERE dated_facts.filing_id = latest_filings.latest_filing_id
   ),
   latest_facts AS (
@@ -99,15 +151,15 @@ WITH
       LOWER(REGEXP_REPLACE(REGEXP_REPLACE(dated_facts.member, r'\.$', ''), r'(Segments|Segment|Member)$', ''))
         AS segment_key
     FROM dated_facts
-    JOIN latest_members USING (cik, axis, fiscal_year_end, filed_axis, member)
+    JOIN latest_members USING (cik, axis, parent_key, fiscal_year_end, filed_axis, member)
   ),
   -- A renamed segment shows the member of its earliest fiscal year, so the member of a segment
   -- stays the same when the company renames it.
   shown_members AS (
-    SELECT cik, axis, segment_key, member AS shown_member
+    SELECT cik, axis, parent_key, segment_key, member AS shown_member
     FROM latest_facts
     QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY cik, axis, segment_key
+      PARTITION BY cik, axis, parent_key, segment_key
       ORDER BY fiscal_year_end, filed, member
     ) = 1
   ),
@@ -117,14 +169,17 @@ WITH
     SELECT
       latest_facts.cik,
       latest_facts.axis,
+      latest_facts.parent_key,
+      latest_facts.parent_member,
       shown_members.shown_member AS member,
       latest_facts.fiscal_year_end,
+      latest_facts.filed,
       latest_facts.measure,
       latest_facts.value
     FROM latest_facts
-    JOIN shown_members USING (cik, axis, segment_key)
+    JOIN shown_members USING (cik, axis, parent_key, segment_key)
     QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY latest_facts.cik, latest_facts.axis, shown_members.shown_member,
+      PARTITION BY latest_facts.cik, latest_facts.axis, latest_facts.parent_key, shown_members.shown_member,
         latest_facts.fiscal_year_end, latest_facts.measure
       ORDER BY
         latest_facts.member = shown_members.shown_member DESC,
@@ -137,12 +192,42 @@ WITH
     SELECT
       cik,
       axis,
+      parent_key,
       member,
       fiscal_year_end,
       ANY_VALUE(IF(measure = 'revenue', value, NULL)) AS revenue,
       ANY_VALUE(IF(measure = 'operating_income', value, NULL)) AS operating_income
     FROM segment_values
-    GROUP BY cik, axis, member, fiscal_year_end
+    GROUP BY cik, axis, parent_key, member, fiscal_year_end
+  ),
+  -- The filed member of each parent in its earliest fiscal year, as step 4 picks a member.
+  filed_parents AS (
+    SELECT
+      cik,
+      parent_key,
+      ARRAY_AGG(parent_member ORDER BY fiscal_year_end, filed, parent_member LIMIT 1)[OFFSET(0)] AS filed_parent_member
+    FROM segment_values
+    WHERE parent_key != ''
+    GROUP BY cik, parent_key
+  ),
+  -- The parent member of each entry: the member that the business entry of the parent shows, so a
+  -- renamed parent names the same member as its business entry. A parent with no business entry
+  -- keeps its filed member of the earliest fiscal year.
+  parented_segments AS (
+    SELECT
+      segments.*,
+      IF(
+        segments.parent_key = '',
+        NULL,
+        COALESCE(parents.shown_member, filed_parents.filed_parent_member)
+      ) AS parent_member
+    FROM segments
+    LEFT JOIN filed_parents USING (cik, parent_key)
+    LEFT JOIN shown_members AS parents
+      ON parents.cik = segments.cik
+      AND parents.axis = 'business'
+      AND parents.parent_key = ''
+      AND parents.segment_key = segments.parent_key
   ),
   -- The filed label of each segment: the label of the latest filing that reports a member of the
   -- segment and gives that member a label. So a renamed segment takes the label of its newest
@@ -168,7 +253,7 @@ WITH
           latest_facts.filed,
           latest_facts.accepted
         FROM latest_facts
-        JOIN shown_members USING (cik, axis, segment_key)
+        JOIN shown_members USING (cik, axis, parent_key, segment_key)
         WHERE latest_facts.filing_id = latest_facts.latest_filing_id
       ) AS reports
       JOIN `${gold}.mirror_member_labels` AS labels
@@ -252,11 +337,12 @@ WITH
 SELECT
   segments.cik,
   segments.axis,
+  segments.parent_member,
   segments.member,
   short_names.name,
   short_names.name_source,
   segments.fiscal_year_end,
   segments.revenue,
   segments.operating_income
-FROM segments
+FROM parented_segments AS segments
 JOIN short_names USING (cik, member)

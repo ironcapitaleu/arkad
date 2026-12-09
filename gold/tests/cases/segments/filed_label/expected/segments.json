@@ -2,6 +2,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "AmazonWebServicesSegment",
     "name": "Amazon Web Services",
     "name_source": "filed",
@@ -12,6 +13,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Retail",
     "name": "Retail Stores",
     "name_source": "filed",
@@ -22,6 +24,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "AmazonWebServicesSegment",
     "name": "Amazon Web Services",
     "name_source": "filed",
@@ -32,6 +35,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "IntelligentCloud",
     "name": "Intelligent Cloud and…",
     "name_source": "filed",
@@ -42,6 +46,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Retail",
     "name": "Retail Stores",
     "name_source": "filed",
@@ -52,6 +57,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Devices",
     "name": "Devices",
     "name_source": "filed",
@@ -62,6 +68,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Other",
     "name": "Other",
     "name_source": "rule",

@@ -202,6 +202,71 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_fail_the_schema_check_when_a_segment_entry_has_no_parent_member() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["segments"]["segments"][0]
+            .as_object_mut()
+            .expect("Given the Apple fixture, each segment entry should always be an object")
+            .remove("parent_member");
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_the_schema_check_when_a_part_names_its_parent_member() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        let mut part = body["segments"]["segments"][0].clone();
+        part["axis"] = json!("subsegment");
+        part["member"] = json!("WearablesMember");
+        part["name"] = json!("Wearables");
+        part["parent_member"] = json!("AmericasSegment");
+        body["segments"]["segments"]
+            .as_array_mut()
+            .expect("Given the Apple fixture, the segment entries should always be an array")
+            .push(part);
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_a_parent_member_is_empty() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["segments"]["segments"][0]["parent_member"] = json!("");
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_contract() {

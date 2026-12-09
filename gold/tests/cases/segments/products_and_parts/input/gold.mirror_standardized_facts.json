@@ -1,0 +1,212 @@
+[
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      }
+    ],
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "IPhone"
+        }
+      }
+    ],
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Mac"
+        }
+      }
+    ],
+    "value": 50,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Search"
+        }
+      }
+    ],
+    "value": 180,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Services"
+        }
+      },
+      {
+        "item": {
+          "axis": "Subsegments",
+          "member": "Video"
+        }
+      }
+    ],
+    "value": 40,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Subsegments",
+          "member": "Orphan"
+        }
+      }
+    ],
+    "value": 10,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "IPhone"
+        }
+      }
+    ],
+    "value": 120,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Storage"
+        }
+      },
+      {
+        "item": {
+          "axis": "Subsegments",
+          "member": "Archive"
+        }
+      }
+    ],
+    "value": 5,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

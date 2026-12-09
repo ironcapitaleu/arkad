@@ -2,6 +2,7 @@
   {
     "cik": "0000000001",
     "axis": "business",
+    "parent_member": null,
     "member": "ComputeAndNetworking",
     "name": "Compute & Networking",
     "name_source": "filed",
@@ -12,6 +13,7 @@
   {
     "cik": "0000000001",
     "axis": "business",
+    "parent_member": null,
     "member": "ComputeAndNetworking",
     "name": "Compute & Networking",
     "name_source": "filed",
@@ -22,6 +24,7 @@
   {
     "cik": "0000000001",
     "axis": "business",
+    "parent_member": null,
     "member": "NetworkingSegment",
     "name": "Networking",
     "name_source": "rule",

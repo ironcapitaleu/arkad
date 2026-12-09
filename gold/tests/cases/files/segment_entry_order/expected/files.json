@@ -1,0 +1,21 @@
+[
+  {
+    "path": "companies.json",
+    "kind": "companies",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000004\"],\"name\":[\"Delta & Sons\"],\"tickers\":[[\"DLT\"]]}}"
+  },
+  {
+    "path": "screener.json",
+    "kind": "screener",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000004\"],\"ticker\":[\"DLT\"],\"name\":[\"Delta & Sons\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[1250.5],\"shares_outstanding\":[24000000000],\"shares_change_1y\":[null]}}"
+  },
+  {
+    "path": "companies/0000000004.json",
+    "cik": "0000000004",
+    "kind": "company",
+    "schema_version": 3,
+    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"company\":{\"cik\":\"0000000004\",\"name\":\"Delta & Sons\",\"tickers\":[\"DLT\"],\"currency\":\"USD\",\"fiscal_year_end_month\":12,\"sic\":\"7372\"},\"financials\":{\"annual\":{\"period_ends\":[\"2024-12-31\",\"2025-12-31\"],\"lines\":{\"EarningsPerShareBasic\":[2.5,5.125],\"EarningsPerShareDiluted\":[null,5],\"NetIncome\":[-150.25,310],\"Revenue\":[null,2000]},\"derived\":{},\"metrics\":{\"gross_margin\":[null,null],\"operating_margin\":[null,null],\"net_margin\":[null,0.155],\"research_development_share\":[null,null],\"free_cash_flow\":[null,null],\"free_cash_flow_margin\":[null,null],\"shareholder_returns\":[120.5,null],\"cash_and_investments\":[null,null],\"revenue_growth\":[null,null]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[\"2024-12-31\",\"2025-12-31\"],\"shares_outstanding\":[23000000000,24000000000],\"split_factor\":[4,1]},\"segments\":{\"fiscal_year_ends\":[\"2024-12-31\",\"2025-12-31\"],\"segments\":[{\"axis\":\"business\",\"member\":\"Cloud\",\"name\":\"Cloud\",\"parent_member\":null,\"revenue\":[null,500],\"operating_income\":[null,90]},{\"axis\":\"geographic\",\"member\":\"US\",\"name\":\"United States\",\"parent_member\":null,\"revenue\":[700,1100],\"operating_income\":[null,null]},{\"axis\":\"product\",\"member\":\"Search\",\"name\":\"Search\",\"parent_member\":null,\"revenue\":[null,50],\"operating_income\":[null,null]},{\"axis\":\"product\",\"member\":\"Search\",\"name\":\"Search\",\"parent_member\":\"Cloud\",\"revenue\":[null,40],\"operating_income\":[null,null]},{\"axis\":\"subsegment\",\"member\":\"Video\",\"name\":\"Video\",\"parent_member\":\"Cloud\",\"revenue\":[null,30],\"operating_income\":[null,null]}]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]}}"
+  }
+]

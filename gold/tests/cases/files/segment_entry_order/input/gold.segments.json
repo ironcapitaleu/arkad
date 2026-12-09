@@ -1,0 +1,63 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "subsegment",
+    "parent_member": "Cloud",
+    "member": "Video",
+    "name": "Video",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "30"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "product",
+    "parent_member": "Cloud",
+    "member": "Search",
+    "name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "40"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "product",
+    "parent_member": null,
+    "member": "Search",
+    "name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "50"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "geographic",
+    "parent_member": null,
+    "member": "US",
+    "name": "United States",
+    "name_source": "rule",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": "700"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "geographic",
+    "parent_member": null,
+    "member": "US",
+    "name": "United States",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "1100"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cloud",
+    "name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": "500.0",
+    "operating_income": "90"
+  }
+]

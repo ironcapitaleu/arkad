@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "as_of": "2026-12-04",
   "company": {
     "cik": "0001652044",
@@ -192,6 +192,7 @@
         "axis": "business",
         "member": "GoogleInc.",
         "name": "Google",
+        "parent_member": null,
         "revenue": [74544000000, 89984000000, 110547000000, null, null, null, null, null, null, null, null],
         "operating_income": [23319000000, 27055000000, 32456000000, null, null, null, null, null, null, null, null]
       },
@@ -199,6 +200,7 @@
         "axis": "business",
         "member": "GoogleCloud",
         "name": "Google Cloud",
+        "parent_member": null,
         "revenue": [null, null, null, 5838000000, 8918000000, 13059000000, 19206000000, 26280000000, 33088000000, 43229000000, 58705000000],
         "operating_income": [null, null, null, -4348000000, -4645000000, -5607000000, -2282000000, -1922000000, 1716000000, 6112000000, 13910000000]
       },
@@ -206,6 +208,7 @@
         "axis": "business",
         "member": "GoogleServices",
         "name": "Google Services",
+        "parent_member": null,
         "revenue": [null, null, null, 130524000000, 151825000000, 168635000000, 237529000000, 253528000000, 272543000000, 304930000000, 342721000000],
         "operating_income": [null, null, null, 43137000000, 48999000000, 54606000000, 88132000000, 82699000000, 95858000000, 121263000000, 139404000000]
       },
@@ -213,6 +216,7 @@
         "axis": "business",
         "member": "AllOtherSegments",
         "name": "Other Bets",
+        "parent_member": null,
         "revenue": [445000000, 288000000, 477000000, 595000000, 659000000, 657000000, 753000000, 1068000000, 1527000000, 1648000000, 1537000000],
         "operating_income": [-3456000000, -2741000000, -2734000000, -3358000000, -4824000000, -4476000000, -4051000000, -4636000000, -4095000000, -4444000000, -7515000000]
       },
@@ -220,6 +224,7 @@
         "axis": "geographic",
         "member": "AmericasExcludingUnitedStates",
         "name": "Other Americas",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 18320000000, 20418000000, 23902000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -227,6 +232,7 @@
         "axis": "geographic",
         "member": "AsiaPacific",
         "name": "APAC",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 51514000000, 56815000000, 67680000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -234,6 +240,7 @@
         "axis": "geographic",
         "member": "EMEA",
         "name": "EMEA",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 91038000000, 102127000000, 117152000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -241,6 +248,7 @@
         "axis": "geographic",
         "member": "US",
         "name": "United States",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 146286000000, 170447000000, 194229000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       }

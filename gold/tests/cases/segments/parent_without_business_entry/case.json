@@ -1,0 +1,6 @@
+{
+  "description": "The product `Search` sits inside `Services` in FY2023 and inside the renamed `ServicesSegment` in FY2024. No value of the parent itself counts, so it has no business entry. The product stays one entry, and its `parent_member` is the filed member of the earliest year, `Services`.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

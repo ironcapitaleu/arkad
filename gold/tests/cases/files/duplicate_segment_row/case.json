@@ -3,5 +3,5 @@
   "sql": "files.sql",
   "mode": "select",
   "args": {},
-  "error": "gold.segments holds two rows of one fiscal year for 0000000005, business, Cloud"
+  "error": "gold.segments holds two rows of one fiscal year for 0000000005, business, -, Cloud"
 }

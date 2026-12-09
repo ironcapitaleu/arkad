@@ -1,0 +1,18 @@
+[
+  {
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "Geographical",
+    "axis_kind": "geography"
+  },
+  {
+    "axis": "ProductOrService",
+    "axis_kind": "product"
+  },
+  {
+    "axis": "Subsegments",
+    "axis_kind": "subsegment"
+  }
+]

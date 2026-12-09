@@ -6,7 +6,7 @@
   "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": 2 },
+    "schema_version": { "const": 3 },
     "as_of": { "$ref": "#/$defs/date" },
     "company": {
       "type": "object",
@@ -50,12 +50,13 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["axis", "member", "name", "revenue", "operating_income"],
+            "required": ["axis", "member", "name", "parent_member", "revenue", "operating_income"],
             "additionalProperties": false,
             "properties": {
-              "axis": { "enum": ["business", "geographic"] },
+              "axis": { "enum": ["business", "geographic", "product", "subsegment"] },
               "member": { "type": "string", "minLength": 1 },
               "name": { "description": "The label that the company filed for the member, else a name built from the member. gold/DESIGN.md, Segment Labels, gives both rules.", "type": "string", "minLength": 1, "maxLength": 24 },
+              "parent_member": { "description": "The member of the business segment that holds the entry: set for each subsegment entry, and for a product entry that the company files inside one business segment. Null for the other entries.", "type": ["string", "null"], "minLength": 1 },
               "revenue": { "$ref": "#/$defs/values" },
               "operating_income": { "$ref": "#/$defs/values" }
             }

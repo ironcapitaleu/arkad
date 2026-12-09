@@ -33,7 +33,8 @@ development holds 15,298 such companies.
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version. A reader that finds an unknown version shows an error and no data. The current version
-  is 2.
+  is 2 for `companies.json` and `screener.json`, and 3 for the company files
+  ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and
   `filings` in the view `silver.unit_manifests`.
@@ -322,27 +323,40 @@ Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on 
 
 ### `segments`
 
-The revenue and the operating income of each segment, one value per fiscal year. A segment is a
-member of a segment axis of one of two kinds, and the field `axis` names the kind. The view
-`silver.segment_axes` gives the kind of each axis
+The revenue and the operating income of each segment, product, and part of a segment, one value
+per fiscal year. An entry is a member of a segment axis of one of four kinds, and the field `axis`
+names the kind. The view `silver.segment_axes` gives the kind of each axis
 ([ADR 0114](../docs/adr/0114-segment-axis-kinds-in-a-reference-dataset.md)):
 
 | `axis` | Kind in silver | Axes of `us-gaap/2026` |
 | ------ | -------------- | ---------------------- |
 | `business` | `business_segment` | `StatementBusinessSegmentsAxis`, `SegmentReportingInformationBySegmentAxis` |
 | `geographic` | `geography` | `StatementGeographicalAxis` |
+| `product` | `product` | `ProductOrServiceAxis` |
+| `subsegment` | `subsegment` | `SubsegmentsAxis` |
 
 - **`fiscal_year_ends`**: the ends of the fiscal years.
-- **`segments`**: one entry per axis and member, with the `axis`, the `member` as filed, a `name`
-  to show, and one `revenue` and one `operating_income` array. The entries of the axis `business`
-  come first. One member can sit on both axes, so the axis and the member together name an entry.
+- **`segments`**: one entry per axis, parent member, and member, with the `axis`, the `member` as
+  filed, a `name` to show, the `parent_member`, and one `revenue` and one `operating_income`
+  array. The entries come in the order of the axes `business`, `geographic`, `product`, and
+  `subsegment`. One member can sit on two axes, so the axis, the parent member, and the member
+  together name an entry.
+- **`parent_member`**: the member of the business segment that holds the entry. It is set for each
+  `subsegment` entry, and for a `product` entry that the company files inside one business segment,
+  as Alphabet files its products inside Google Services. It is `null` for the other entries. No
+  value of an entry counts in its parent: a reader never adds a part to its segment.
 
 [`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
 
 1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
-   `standardized_facts` for a one-year period, with a member of a segment axis of one of the two
-   kinds. Each other dimension is a member with the role `segment` in `silver.segment_axes`, such
-   as `OperatingSegments` of the axis `ConsolidationItems`. Silver picks the value of each key from
+   `standardized_facts` for a one-year period. Its own pairs are the pairs of its dimensions that
+   are not a member with the role `segment` in `silver.segment_axes`, such as `OperatingSegments`
+   of the axis `ConsolidationItems`. A value with one own pair of the kind `business_segment`,
+   `geography`, or `product` is an entry of that axis with no parent. A value with two own pairs,
+   one of the kind `product` or `subsegment` and one of the kind `business_segment`, is an entry of
+   the first pair, and the member of the second pair is its parent. Every other value does not
+   count, such as a `subsegment` value without a parent. The staged facts hold no product total,
+   as "Current Rows" says. Silver picks the value of each key from
    the alias lists of the `xbrl` crate, and the part rule of
    [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md).
 2. **Fiscal year.** The `fiscal_year_end` of a fact is the nearest date of
@@ -354,8 +368,9 @@ member of a segment axis of one of two kinds, and the field `axis` names the kin
    filing that reports it (`core/dedup/newest-filing@1`). So a value of such a member can come
    from any filing. Step 5 picks one value. A filing with a revenue fact on
    the axis wins over a filing with only operating income facts, even if the second filing is
-   later. If the filing reports two axes of one kind for the year, the axis whose name sorts
-   first counts, so no value counts twice. So if a company
+   later. If the filing reports two axes of one kind for one parent and the year, the axis with a
+   revenue fact counts, then the axis whose name sorts first, so no value counts twice. Each parent
+   picks its own axis, so the parts of two segments on two axes both count. So if a company
    recasts its segments, the new members replace the old members in each year for which the new
    filing reports revenue on the axis. The rule has two limits:
    - If a filing tags its segment revenue with a second axis, step 1 drops that revenue. If an
@@ -364,11 +379,14 @@ member of a segment axis of one of two kinds, and the field `axis` names the kin
      members drops. If no older filing has revenue, the year shows the new members with no revenue.
    - If a later filing reports the revenue of one member for an old year, such as a sold segment,
      that filing wins. The year then shows only the members of that filing.
-4. **Renamed members.** Two members of one axis are one segment if their names are equal after
-   dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of letters.
-   So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
-   the member of its earliest fiscal year, so a rename keeps the member of an entry.
-5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
+4. **Renamed members.** Two members of one axis and one parent are one segment if their names are
+   equal after dropping a final `Segment`, `Segments`, or `Member`, a final period, and the case of
+   letters. So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The same
+   rule makes two parent members one parent. The segment shows the member of its earliest fiscal
+   year, so a rename keeps the member of an entry. The `parent_member` of an entry is the member
+   that the business entry of its parent shows, so a renamed parent names one member. A parent with
+   no business entry keeps its filed member of the earliest fiscal year.
+5. **One value.** For each segment, parent, fiscal year, and measure, one value counts. In order: the
    fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
    dimensions. So within one filing, a fact without `ConsolidationItems` wins over its copy with
    `OperatingSegments`. Last, the higher value wins.
@@ -434,7 +452,7 @@ The other files of `sql/` name only standard concepts, such as `Revenue` and
 ## Fixtures
 
 [`fixtures/`](fixtures/) holds the files for Apple, Microsoft, Alphabet, Amazon, Meta, and NVIDIA,
-with `schema_version` 2. They come from silver in dev on 2026-12-04, from the queries of the
+with `schema_version` 3. They come from silver in dev on 2026-12-04, from the queries of the
 prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed
 2026-12-04). The frontend builds and tests against them.
 

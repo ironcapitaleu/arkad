@@ -1,0 +1,6 @@
+{
+  "description": "A value with one own pair of the kind `product` is a product with no parent, like the products of Apple. A product value with a business segment member is a product of that segment, like the products of Google Services at Alphabet. A `subsegment` value with a business segment member is a part of that segment. A `subsegment` value without a parent, a product value with a geography member, and a value with three own pairs stay out.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

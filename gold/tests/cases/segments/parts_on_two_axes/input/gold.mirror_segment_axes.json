@@ -1,0 +1,14 @@
+[
+  {
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "CloudPartsAxis",
+    "axis_kind": "subsegment"
+  },
+  {
+    "axis": "ServicesPartsAxis",
+    "axis_kind": "subsegment"
+  }
+]

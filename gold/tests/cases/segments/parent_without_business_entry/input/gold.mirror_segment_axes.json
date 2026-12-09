@@ -1,0 +1,10 @@
+[
+  {
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "ProductOrService",
+    "axis_kind": "product"
+  }
+]

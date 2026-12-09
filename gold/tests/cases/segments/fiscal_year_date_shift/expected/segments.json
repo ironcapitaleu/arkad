@@ -2,6 +2,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Retail",
     "name": "Retail",
     "name_source": "rule",
@@ -12,6 +13,7 @@
   {
     "cik": "0000000004",
     "axis": "business",
+    "parent_member": null,
     "member": "Retail",
     "name": "Retail",
     "name_source": "rule",

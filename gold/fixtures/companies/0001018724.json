@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "as_of": "2026-12-04",
   "company": {
     "cik": "0001018724",
@@ -188,6 +188,7 @@
         "axis": "business",
         "member": "AmazonWebServicesSegment",
         "name": "AWS",
+        "parent_member": null,
         "revenue": [7880000000, 12219000000, 17459000000, 25655000000, 35026000000, 45370000000, 62202000000, 80096000000, 90757000000, 107556000000, 128725000000],
         "operating_income": [1507000000, 3108000000, 4331000000, 7296000000, 9201000000, 13531000000, 18532000000, 22841000000, 24631000000, 39834000000, 45606000000]
       },
@@ -195,6 +196,7 @@
         "axis": "business",
         "member": "InternationalSegment",
         "name": "International",
+        "parent_member": null,
         "revenue": [35418000000, 43983000000, 54297000000, 65866000000, 74723000000, 104412000000, 127787000000, 118007000000, 131200000000, 142906000000, 161894000000],
         "operating_income": [-699000000, -1283000000, -3062000000, -2142000000, -1693000000, 717000000, -924000000, -7746000000, -2656000000, 3792000000, 4750000000]
       },
@@ -202,6 +204,7 @@
         "axis": "business",
         "member": "NorthAmericaSegment",
         "name": "North America",
+        "parent_member": null,
         "revenue": [63708000000, 79785000000, 106110000000, 141366000000, 170773000000, 236282000000, 279833000000, 315880000000, 352828000000, 387497000000, 426305000000],
         "operating_income": [1425000000, 2361000000, 2837000000, 7267000000, 7033000000, 8651000000, 7271000000, -2847000000, 14877000000, 24967000000, 29619000000]
       },
@@ -209,6 +212,7 @@
         "axis": "geographic",
         "member": "DE",
         "name": "Germany",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 37588000000, 40856000000, 45900000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -216,6 +220,7 @@
         "axis": "geographic",
         "member": "GB",
         "name": "United Kingdom",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 33591000000, 37855000000, 43212000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -223,6 +228,7 @@
         "axis": "geographic",
         "member": "JP",
         "name": "Japan",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 26002000000, 27401000000, 30688000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -230,6 +236,7 @@
         "axis": "geographic",
         "member": "NonUs",
         "name": "Rest of World",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 81967000000, 93832000000, 107467000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       },
@@ -237,6 +244,7 @@
         "axis": "geographic",
         "member": "US",
         "name": "United States",
+        "parent_member": null,
         "revenue": [null, null, null, null, null, null, null, null, 395637000000, 438015000000, 489657000000],
         "operating_income": [null, null, null, null, null, null, null, null, null, null, null]
       }
