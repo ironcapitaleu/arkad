@@ -10,7 +10,7 @@ use super::confidence::Confidence;
 use super::standardized::StandardizedFact;
 
 /// One basis point as a share: 1 in 10,000.
-const BASIS_POINTS_DIVISOR: u32 = 10_000;
+pub(super) const BASIS_POINTS_DIVISOR: u32 = 10_000;
 
 /// Returns `true` if `amount` lies outside `basis_points` of the largest absolute value of `facts`.
 pub(super) fn exceeds_tolerance(

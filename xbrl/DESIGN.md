@@ -1498,7 +1498,7 @@ unreconciled = consolidated − Σ segment − Σ elimination − Σ corporate
 - A single-segment company gets the same reconciliation with one segment.
 - Axes of kind `Geography` and `Product` get no reconciliation. Their members can overlap, such as
   `US`, `NonUs`, and `Americas` in one filing, so a sum counts an amount twice. A reader shows their
-  values as reported.
+  values as reported. "Product Levels" below marks the totals among the product members.
 - An unreconciled line other than zero gives no finding. The line itself shows the difference.
 - **Silver stores no line of the reconciliation**, as for the other lines. `reconcile` in
   `core/segment.rs` builds the reconciliations of each filing from its candidates. For each candidate, it
@@ -1526,6 +1526,24 @@ of the larger absolute value:
   groups than values with `OperatingSegments`: 1,489 against 1,430.
 - Of 456 cases of one filing, revenue, period, and unit with one segment, 425 (93%) equal the
   consolidated value.
+
+#### Product Levels
+
+A filing can tag a total and its parts on one product axis, such as `Product` next to `IPhone`,
+`Mac`, and `IPad`. `mark_product_levels` in `core/product_level.rs` marks each product value as a
+total or a part, so a reader can leave out the totals
+([ADR 0120](../docs/adr/0120-product-totals-by-their-values.md)).
+
+- A **product value** is a candidate with exactly one member on an axis of kind `Product`, and
+  each other pair on a segment axis of its plug-in.
+- A **group** is one filing, entity, standard concept, period, unit, and set of other pairs, such
+  as one business segment.
+- In a group, a member is a **total** if its value lies within 0.5% of the sum of a set of at
+  least two other members with its sign. Every other member is a **part**. A member with the value
+  zero is a part and joins no set.
+- A blocked candidate gets no mark and takes part in no sum.
+- A group with more than 16 members gets no mark, because the check tries each set of members.
+- The rule ID is `core/segment/product-level@1`. The rule names no axis and no member.
 
 #### Values With Two Axes
 
@@ -2210,6 +2228,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   gives findings and no value. Its own kind keeps the names of sums apart from other checks.
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
   roles of the segment reconciliation (see "Segment Values").
+- `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
+  Levels").
 
 The version goes up when we change the rule itself. A new release changes the release on the fact,
 not the version. A core rule carries the release of the plug-in that resolved the concept.
