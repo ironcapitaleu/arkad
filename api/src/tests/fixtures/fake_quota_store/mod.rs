@@ -4,6 +4,7 @@
 //! that sets its time.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use async_trait::async_trait;
@@ -61,10 +62,14 @@ struct UsageRow {
 ///
 /// It follows the contract of the trait and passes the checks in `tests::contracts::quota_store`.
 /// A `Mutex` makes each count atomic, so the limits hold for calls at the same time.
+/// [`FakeQuotaStore::failing`] creates one whose counts fail. [`FakeQuotaStore::consumes`] counts
+/// the calls of [`consume`](QuotaStore::consume).
 #[derive(Debug)]
 pub struct FakeQuotaStore {
     clock: FakeClock,
     rows: Mutex<HashMap<UsageKey, UsageRow>>,
+    write_error: Option<WriteError>,
+    consumes: AtomicUsize,
 }
 
 impl FakeQuotaStore {
@@ -74,7 +79,24 @@ impl FakeQuotaStore {
         Self {
             clock,
             rows: Mutex::new(HashMap::new()),
+            write_error: None,
+            consumes: AtomicUsize::new(0),
         }
+    }
+
+    /// Creates an empty store whose [`consume`](QuotaStore::consume) returns `error`.
+    #[must_use]
+    pub fn failing(error: WriteError) -> Self {
+        Self {
+            write_error: Some(error),
+            ..Self::new(FakeClock::default())
+        }
+    }
+
+    /// Returns how many times [`consume`](QuotaStore::consume) ran.
+    #[must_use]
+    pub fn consumes(&self) -> usize {
+        self.consumes.load(Ordering::SeqCst)
     }
 
     fn rows(&self) -> MutexGuard<'_, HashMap<UsageKey, UsageRow>> {
@@ -110,6 +132,10 @@ impl ReadRepository for FakeQuotaStore {
 #[async_trait]
 impl QuotaStore for FakeQuotaStore {
     async fn consume(&self, request: QuotaRequest) -> Result<QuotaDecision, WriteError> {
+        self.consumes.fetch_add(1, Ordering::SeqCst);
+        if let Some(error) = &self.write_error {
+            return Err(error.clone());
+        }
         let counted_at = self.clock.now();
         let key = UsageKey::new(request.account_id, request.channel, utc_day(counted_at));
         let minute = minute_start(counted_at);

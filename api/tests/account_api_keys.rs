@@ -1,8 +1,8 @@
 //! # Account API Key Integration Tests
 //!
 //! Sends requests to the routes under `/v1/account/api-keys` through the router of the crate. A
-//! `FakeTokenVerifier` checks the login tokens, a `FakeAccountPlanRepository` holds the plans, and
-//! a `FakeApiKeyRepository` stores the keys.
+//! `FakeTokenVerifier` checks the login tokens, a `FakeAccountPlanRepository` holds the plans, a
+//! `FakeQuotaStore` counts the calls, and a `FakeApiKeyRepository` stores the keys.
 //!
 //! ## External Dependencies
 //!
@@ -21,6 +21,7 @@ use api::shared::api_key_record::ApiKeyRecord;
 use api::shared::key_environment::KeyEnvironment;
 use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
+use api::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
 use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::token_verifier::VerifiedToken;
@@ -53,10 +54,16 @@ fn verifier() -> FakeTokenVerifier {
     FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token)
 }
 
-/// Returns a state with the plan store and without the key store.
+/// Returns a state with the plan store and a new quota store, and without the key store.
 fn state_without_key_store() -> AppState {
+    state_with_quota_store(Arc::new(FakeQuotaStore::new(FakeClock::default())))
+}
+
+/// Returns a state with the plan store and `quota_store`, and without the key store.
+fn state_with_quota_store(quota_store: Arc<FakeQuotaStore>) -> AppState {
     AppState::new(Arc::new(verifier()), sample_plan_limits())
         .with_account_plans(Arc::new(FakeAccountPlanRepository::default()))
+        .with_quota_store(quota_store)
 }
 
 /// Returns a state whose key routes store keys of the `test` environment in `repository`.
@@ -558,6 +565,22 @@ async fn should_list_no_keys_when_the_account_has_no_keys() {
 
     let response = get_api_keys(state(&repository), "Bearer valid-token").await;
     let result = body_json(response).await["data"].take();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_one_call_when_a_login_token_lists_the_keys() {
+    let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
+    let state = state_with_quota_store(Arc::clone(&quota_store)).with_api_keys(ApiKeys::new(
+        Arc::new(FakeApiKeyRepository::default()),
+        KeyEnvironment::Test,
+    ));
+
+    let expected_result = (StatusCode::OK, 1);
+
+    let response = get_api_keys(state, "Bearer valid-token").await;
+    let result = (response.status(), quota_store.consumes());
 
     assert_eq!(result, expected_result);
 }

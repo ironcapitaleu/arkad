@@ -14,8 +14,9 @@ use async_trait::async_trait;
 use jiff::Timestamp;
 use serde_json::json;
 use storage::implementations::repository::postgres::{PgPool, PgRow, Type};
-use storage::{BackendError, ReadError, ReadRepository, Sha256Digest, WriteError, WriteRepository};
+use storage::{ReadError, ReadRepository, Sha256Digest, WriteError, WriteRepository};
 
+use crate::implementations::invalid_column;
 use crate::logging::ApiEvent;
 use crate::shared::account_id::AccountId;
 use crate::shared::api_key_id::ApiKeyId;
@@ -172,13 +173,13 @@ fn record_of(row: &PgRow) -> Result<ApiKeyRecord, ReadError> {
     Ok(ApiKeyRecord {
         key_id: ApiKeyId::from_uuid(row.get("key_id")?),
         account_id: AccountId::from_uuid(row.get("account_id")?),
-        name: ApiKeyName::new(row.get::<String>("name")?).map_err(invalid_column)?,
-        digest: row.get::<&str>("digest")?.parse().map_err(invalid_column)?,
+        name: ApiKeyName::new(row.get::<String>("name")?).map_err(invalid_read)?,
+        digest: row.get::<&str>("digest")?.parse().map_err(invalid_read)?,
         display_prefix: row.get("display_prefix")?,
         environment: row
             .get::<&str>("environment")?
             .parse()
-            .map_err(invalid_column)?,
+            .map_err(invalid_read)?,
         created_at: timestamp_of(row.get("created_at")?)?,
         last_used_at: row
             .get::<Option<SystemTime>>("last_used_at")?
@@ -199,12 +200,12 @@ fn system_time_of(time: Timestamp) -> Result<SystemTime, WriteError> {
 
 /// Converts a time that Postgres returned into a [`Timestamp`].
 fn timestamp_of(time: SystemTime) -> Result<Timestamp, ReadError> {
-    Timestamp::try_from(time).map_err(invalid_column)
+    Timestamp::try_from(time).map_err(invalid_read)
 }
 
 /// Returns the read error of a column whose value the record type rejects.
-fn invalid_column(error: impl Display) -> ReadError {
-    ReadError::from(BackendError::failed_operation(error.to_string()))
+fn invalid_read(error: impl Display) -> ReadError {
+    ReadError::from(invalid_column(error))
 }
 
 /// Sets `last_used_at` of the key `key_id`, and logs a `warn` event if the update fails.
@@ -242,6 +243,7 @@ mod tests {
     use jiff::SignedDuration;
     use pretty_assertions::assert_eq;
     use serde_json::Value;
+    use storage::BackendError;
     use storage::implementations::repository::postgres::PgConfig;
     use tokio::sync::Barrier;
     use tracing_subscriber::fmt::MakeWriter;

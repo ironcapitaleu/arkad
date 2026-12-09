@@ -195,7 +195,8 @@ pub struct ApiKeyList {
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "The account holds 10 active keys", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to create the key", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn create_api_key(
@@ -291,7 +292,8 @@ const fn invalid_body(rejection: &JsonRejection) -> ApiError {
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to list the keys", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn list_api_keys(
@@ -342,7 +344,8 @@ pub async fn list_api_keys(
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "The account has no key with the ID", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to revoke the key", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no key store or no plan store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn revoke_api_key(

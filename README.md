@@ -41,7 +41,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` from `.env` in the
 
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
-- `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`. Until the key store and the plan store are live, they answer `501` with the code `not_implemented`.
+- `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`. Until the key store, the plan store, and the quota store are live, they answer `501` with the code `not_implemented`.
 - `GET /v1/openapi.json` serves the OpenAPI 3.1 spec of `/v1`. `utoipa` generates it from the handlers.
 - If `INTERNAL_DOCS_ENABLED=true`, the binary serves Swagger UI at `/internal/docs`. The page is off by default.
 - Every response carries an `X-Request-Id` header.
@@ -54,6 +54,10 @@ A debug build loads `PORT`, `SUPABASE_URL`, and `PLAN_LIMITS` from `.env` in the
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
   - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials` and `revoked_api_key` add `error="invalid_token"`.
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
+- After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`.
+  - Every response after the count carries `RateLimit-Policy` and `RateLimit` for the `day` and the `minute` window, such as `RateLimit: "day";r=876;t=40213, "minute";r=57;t=21`. `r` is the calls left, and `t` the seconds until the window resets. The day resets at 00:00 UTC.
+  - A call past the daily limit gets `429` with the code `quota_exceeded`. A call past the per-minute limit gets `429` with the code `rate_limited`. Both carry `Retry-After` with the `t` of that window, and the problem body names the window in `policy` and its reset in `resets_at`. The call does not count, and the handler does not run.
+  - A failed count gets `500`, and the handler does not run.
 
 The repository holds the spec in `api/openapi.json`, and a test fails if the generated spec differs from it. If you change a route, write the file again and commit it: `UPDATE_OPENAPI=1 cargo test -p api --test openapi`.
 
