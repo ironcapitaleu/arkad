@@ -188,7 +188,7 @@ deprecated example, next to `stream_extract`. See [Deprecated Binaries](#depreca
 | Rules | the rules of both, and the cut-over date from one `HEAD` request before any download | skip of an intact stored file, transient retry, unpublished at the end | none | transient retry, pending, unextractable |
 | Summary | `AllRunSummary`, `FailedAllBackfill` (facade) | `NotesRunSummary`, `FailedBackfill` (facade, STA-414) | `CompanyFactsRunSummary`, `FailedCompanyFactsBackfill` (facade, STA-358) | `DailyRunSummary`, `FailedDailyRun` (facade, STA-415) |
 | Logging | one observer for both steps, one summary per step | observer with `RunEvent` and `ErrorKind` (facade, STA-414) | observer with `RunEvent` and `ErrorKind` (facade, STA-358) | observer with `RunEvent` and `ErrorKind` (facade, STA-415) |
-| Exit | error if the cut-over probe, a period, a date, a filing, or a CIK failed | error if a period failed | error if a CIK failed | error if a date, filing, or CIK from `ARKAD_FROM` failed |
+| Exit | error if the cut-over probe, a period, a date, a filing, or a CIK failed | error if a period failed | error if a CIK failed | error if a date from `ARKAD_FROM`, or a filing or CIK of such a date, failed |
 
 Common to all four: the logger, the SEC client and its User-Agent warning, `create_root`, one
 `execution_id`, a capped loop over units, one outcome per unit, a summary, and an exit code from
