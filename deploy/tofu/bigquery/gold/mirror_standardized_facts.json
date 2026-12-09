@@ -3,7 +3,7 @@
     "cik",
     "concept"
   ],
-  "description": "One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with dimensions is a one-year `Revenue` or `OperatingIncome`",
+  "description": "One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with dimensions is a one-year `Revenue` or `OperatingIncome`. A fact with the key and the filing of an open `ProductTotal` finding stays out",
   "schema": [
     {
       "name": "cik",

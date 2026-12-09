@@ -1,0 +1,418 @@
+[
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ProductMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ServiceMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ServiceMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "resolved",
+    "computed_at": "2026-12-02T10:00:00Z",
+    "loaded_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "WearablesMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "Restatement",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "IPhoneMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "filing",
+    "change": null,
+    "computed_at": null,
+    "loaded_at": null
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 1,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "EUR",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "HomeMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "HomeMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "resolved",
+    "computed_at": "2026-12-02T10:00:00Z",
+    "loaded_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "HomeMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-03T10:00:00Z",
+    "loaded_at": "2026-12-03T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2025-09-27",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "MacMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z"
+  }
+]
