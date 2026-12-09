@@ -1691,8 +1691,8 @@ Each machine ends in one of four outcomes:
 - A failed or pending detection skips the filings of that date. The run goes on with the next
   date.
 - A failed filing or `submissions` machine goes into the summary as failed. The run goes on.
-- The binary exits with an error if any machine failed. Pending and unextractable do not count as
-  failed. Cloud Run retries the job. The retry is safe, because every write is idempotent.
+- The binary exits with an error if a machine on a date from `ARKAD_FROM` failed. Pending and
+  unextractable do not count as failed. Cloud Run retries the job. The retry is safe, because every write is idempotent.
 - The raw store keeps a list of failed dates at `sec/failed-dates.json`. A failed date has a
   failed filing or `submissions` file, or a detection that failed and is not pending. Before the
   run, the binary reads the list and starts at the oldest listed date if it comes before

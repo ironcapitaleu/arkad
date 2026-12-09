@@ -110,8 +110,7 @@ pub struct RunDates {
 }
 
 impl RunDates {
-    /// Returns `true` if a date of `failed_in_run` is on or after the window start. A failure on
-    /// an extended date does not fail the run.
+    /// Returns `true` if a date of `failed_in_run` is on or after the window start.
     pub fn fails(&self, failed_in_run: &FailedDates) -> bool {
         self.window_start
             .is_some_and(|start| failed_in_run.dates().any(|date| date >= start))
