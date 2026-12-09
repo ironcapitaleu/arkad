@@ -165,8 +165,9 @@ impl IncrementalDailyFilings {
 
     /// Returns the builder of a run over `dates`. The run reads them oldest first, once each.
     ///
-    /// The pending rule never applies to the oldest date. The builder still needs the `as_of`
-    /// date, an SEC client, and the stores.
+    /// The pending rule never applies to the first date of the window. That is the oldest date,
+    /// unless [`window_start`](DailyFilingsBuilder::window_start) sets another date. The builder
+    /// still needs the `as_of` date, an SEC client, and the stores.
     #[must_use]
     pub fn dates(
         self,
@@ -355,7 +356,9 @@ impl<A, C, R> DailyFilingsBuilder<A, C, R> {
     /// the oldest date of the run.
     ///
     /// A run that reads dates before its window passes the first date of the window here, so a
-    /// missing index on that date fails the run in its last read, as without the earlier dates.
+    /// missing index on that date fails the run in its last read, as it does in a run without the
+    /// earlier dates. The date must be one of the dates of the run. Otherwise no date of the run
+    /// is exempt.
     #[must_use]
     pub fn window_start(self, window_start: Date) -> Self {
         Self {
@@ -437,13 +440,14 @@ where
     ///
     /// A date after that header line without a filing has no rows yet, so it fails with a
     /// [`MissingFullIndexDate`]. It is pending instead under the rule of a missing
-    /// daily index: the date is recent and is not the first date of the run. Its unit is
+    /// daily index: the date is recent and is not the first date of the run (see
+    /// [`window_start`](DailyFilingsBuilder::window_start)). Its unit is
     /// [`Unit::Date`].
     ///
     /// The detection of a quarter that fails with a transient SEC failure runs again after each
     /// retry delay. If it still fails, each date of the quarter fails. A quarter whose full index
     /// answers 403 or 404 is pending instead, if its first date in the run is recent and is not
-    /// the first date of the run.
+    /// the first date of the run (see [`window_start`](DailyFilingsBuilder::window_start)).
     ///
     /// Calls `observer` as [`run`](Self::run) does. The unit of the detection of a quarter is
     /// [`Unit::Quarter`].

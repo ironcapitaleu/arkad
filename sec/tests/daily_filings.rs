@@ -907,6 +907,7 @@ mod run_loop {
     #[tokio::test]
     async fn should_report_failed_with_the_window_start_when_its_recent_index_is_missing() {
         let dates = [date("2026-10-26"), date("2026-10-27")];
+        let window_start = date("2026-10-27");
         let sec_client = sec_client();
         let errors = Arc::new(Mutex::new(Vec::new()));
         let observed_errors = Arc::clone(&errors);
@@ -927,7 +928,7 @@ mod run_loop {
         Extraction::incremental()
             .daily_filings()
             .dates(dates)
-            .window_start(date("2026-10-27"))
+            .window_start(window_start)
             .as_of(date("2026-10-28"))
             .sec_client(sec_client)
             .repositories(repositories(&temporary_root()))
