@@ -48,9 +48,7 @@ use batch_log::{
     startup_sec_client,
 };
 use company_tickers::copy_company_tickers_and_log;
-use failed_dates::{
-    extended_dates, fails_the_run, read_failed_dates, within_lookback, write_failed_dates,
-};
+use failed_dates::{extended_dates, read_failed_dates, within_lookback, write_failed_dates};
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
@@ -110,8 +108,8 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         );
     })?;
     let listed = within_lookback(&listed, as_of, execution_id);
-    let window_start = dates.first().copied();
-    let dates = extended_dates(dates, &listed, execution_id);
+    let run_dates = extended_dates(dates, &listed, execution_id);
+    let dates = &run_dates.dates;
     let start = Instant::now();
 
     copy_company_tickers_and_log(&sec_client, &raw_store, execution_id, now).await;
@@ -132,7 +130,7 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         .await;
 
     let failed_in_run = summary.failed_dates();
-    let failed_dates = listed.after_run(&dates, &failed_in_run);
+    let failed_dates = listed.after_run(dates, &failed_in_run);
     // The list must reach the store even if the run failed, so the write comes before the result.
     let written = write_failed_dates(&raw_store, &failed_dates, execution_id, Timestamp::now())
         .await
@@ -144,10 +142,10 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
             );
         });
 
-    let (message, context) = daily_summary(execution_id, &dates, &summary, start.elapsed());
-    // A failure on an extended date stays in the list and does not fail the run, so a filing that
-    // fails on every attempt cannot stop the daily workflow until its date leaves the list.
-    let result = if fails_the_run(&failed_in_run, window_start) {
+    let (message, context) = daily_summary(execution_id, dates, &summary, start.elapsed());
+    // A failure on an extended date enters the list and does not fail the run. So a filing that
+    // fails on every attempt stops the daily workflow only while its date is in the window.
+    let result = if run_dates.fails(&failed_in_run) {
         summary.result()
     } else {
         Ok(())

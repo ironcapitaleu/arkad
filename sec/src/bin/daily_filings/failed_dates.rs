@@ -100,15 +100,40 @@ pub fn within_lookback(listed: &FailedDates, as_of: Date, execution_id: Uuid) ->
     kept
 }
 
-/// Returns `dates` extended back to the oldest date of `listed`, one date per day, and logs the
-/// extension.
-pub fn extended_dates(dates: Vec<Date>, listed: &FailedDates, execution_id: Uuid) -> Vec<Date> {
-    let Some(&first) = dates.first() else {
-        return dates;
+/// The dates of one run, and the first date of its window from `ARKAD_FROM`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunDates {
+    /// The first date of the window, before the extension, or `None` for a run without dates.
+    pub window_start: Option<Date>,
+    /// Every date of the run, oldest first, the extended dates included.
+    pub dates: Vec<Date>,
+}
+
+impl RunDates {
+    /// Returns `true` if a date of `failed_in_run` is on or after the window start. A failure on
+    /// an extended date does not fail the run.
+    pub fn fails(&self, failed_in_run: &FailedDates) -> bool {
+        self.window_start
+            .is_some_and(|start| failed_in_run.dates().any(|date| date >= start))
+    }
+}
+
+/// Returns `dates` extended back to the oldest date of `listed`, one date per day, with the first
+/// date of `dates` as the window start, and logs the extension.
+pub fn extended_dates(dates: Vec<Date>, listed: &FailedDates, execution_id: Uuid) -> RunDates {
+    let window_start = dates.first().copied();
+    let Some(first) = window_start else {
+        return RunDates {
+            window_start,
+            dates,
+        };
     };
     let start = listed.start_date(first);
     if start == first {
-        return dates;
+        return RunDates {
+            window_start,
+            dates,
+        };
     }
     tracing::info!(
         event = %FailedDatesEvent::Extended,
@@ -118,17 +143,15 @@ pub fn extended_dates(dates: Vec<Date>, listed: &FailedDates, execution_id: Uuid
             "failed_dates": listed.to_string(),
         }),
     );
-    start
+    let dates = start
         .series(1.day())
         .take_while(|date| *date < first)
         .chain(dates)
-        .collect()
-}
-
-/// Returns `true` if a date of `failed_in_run` is on or after `window_start`, the first date of
-/// the run before its extension. A failure on an extended date does not fail the run.
-pub fn fails_the_run(failed_in_run: &FailedDates, window_start: Option<Date>) -> bool {
-    window_start.is_some_and(|start| failed_in_run.dates().any(|date| date >= start))
+        .collect();
+    RunDates {
+        window_start,
+        dates,
+    }
 }
 
 /// Writes `dates` as the list of failed dates, and logs the list.
@@ -190,7 +213,7 @@ mod tests {
 
         let expected_result = (date(2026, 11, 8), 31);
 
-        let result = extended_dates(dates, &listed, Uuid::nil());
+        let result = extended_dates(dates, &listed, Uuid::nil()).dates;
         let result = (result[0], result.len());
 
         assert_eq!(result, expected_result);
@@ -203,7 +226,7 @@ mod tests {
 
         let expected_result = vec![date(2026, 12, 5), date(2026, 12, 6)];
 
-        let result = extended_dates(dates, &listed, Uuid::nil());
+        let result = extended_dates(dates, &listed, Uuid::nil()).dates;
 
         assert_eq!(result, expected_result);
     }
@@ -215,7 +238,7 @@ mod tests {
 
         let expected_result = vec![date(2026, 12, 5), date(2026, 12, 6)];
 
-        let result = extended_dates(dates, &listed, Uuid::nil());
+        let result = extended_dates(dates, &listed, Uuid::nil()).dates;
 
         assert_eq!(result, expected_result);
     }
@@ -300,25 +323,53 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_first_date_of_the_window_when_the_dates_extend() {
+        let dates = vec![date(2026, 12, 5), date(2026, 12, 6)];
+        let listed = FailedDates::new([date(2026, 11, 8)]);
+
+        let expected_result = Some(date(2026, 12, 5));
+
+        let result = extended_dates(dates, &listed, Uuid::nil()).window_start;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_not_fail_the_run_when_only_an_extended_date_failed() {
+        let dates = vec![date(2026, 12, 5), date(2026, 12, 6)];
+        let listed = FailedDates::new([date(2026, 11, 12)]);
+        let run_dates = extended_dates(dates, &listed, Uuid::nil());
         let failed_in_run = FailedDates::new([date(2026, 11, 12)]);
-        let window_start = Some(date(2026, 12, 5));
 
         let expected_result = false;
 
-        let result = fails_the_run(&failed_in_run, window_start);
+        let result = run_dates.fails(&failed_in_run);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_the_run_when_a_date_of_the_window_failed() {
+        let dates = vec![date(2026, 12, 5), date(2026, 12, 6)];
+        let listed = FailedDates::new([date(2026, 11, 12)]);
+        let run_dates = extended_dates(dates, &listed, Uuid::nil());
         let failed_in_run = FailedDates::new([date(2026, 11, 12), date(2026, 12, 5)]);
-        let window_start = Some(date(2026, 12, 5));
 
         let expected_result = true;
 
-        let result = fails_the_run(&failed_in_run, window_start);
+        let result = run_dates.fails(&failed_in_run);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_fail_the_run_when_the_run_has_no_dates() {
+        let run_dates = extended_dates(Vec::new(), &FailedDates::default(), Uuid::nil());
+        let failed_in_run = FailedDates::new([date(2026, 12, 5)]);
+
+        let expected_result = false;
+
+        let result = run_dates.fails(&failed_in_run);
 
         assert_eq!(result, expected_result);
     }
