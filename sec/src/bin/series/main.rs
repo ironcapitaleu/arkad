@@ -141,6 +141,7 @@ async fn work(stores: RunStores, task: &WorkTask, execution_id: Uuid) -> ExitCod
         attempt: task.attempt,
         workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
         required: UsGaap::new().required_concepts(),
+        registry: sec::shared::filing_context::RegistryHandle::us_gaap(),
     };
     let mut log_context = json!({
         "job_kind": SERIES_JOB_KIND,

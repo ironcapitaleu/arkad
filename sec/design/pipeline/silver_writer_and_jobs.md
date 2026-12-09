@@ -348,11 +348,6 @@ runs the rules of one entity in this order:
 `SeriesOutcome` holds the standardized facts of step 8 and the findings of steps 5 to 8.
 `standardize_series` returns no error, because none of the functions it calls returns one.
 
-The state `StandardizeSeries` then adds the `ProductTotal` findings of
-`xbrl::core::product_level::product_total_findings` on the candidates of the entity, with the
-registry of the `us-gaap` plug-in and its segment axes
-([ADR 0121](../../../docs/adr/0121-product-totals-as-findings.md)).
-
 - `candidates` holds one `candidates` unit per filing, by the current facts rule of the contract.
 - `filings` holds the `filings` rows of the entity, for the forms and the fiscal year end.
 - `conflicts` holds the `Conflict` rows of `findings` with `step = filing` for the filings of
@@ -365,6 +360,11 @@ silver gets no line of the segment reconciliation
 ([ADR 0030](../../../docs/adr/0030-segment-reconciliation-per-report.md)). A test runs the series
 step on a filing with segment values and asserts that no output row carries a rule that
 `ReconciliationLine::role_rule` returns.
+
+The state `StandardizeSeries` then adds the `ProductTotal` findings of
+`xbrl::core::product_level::product_total_findings` on the candidates of the entity. It takes the
+registry from the context of the task: the `us-gaap` plug-in and its segment axes
+([ADR 0121](../../../docs/adr/0121-product-totals-as-findings.md)).
 
 ### The Super-State
 

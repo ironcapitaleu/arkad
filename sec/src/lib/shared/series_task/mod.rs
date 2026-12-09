@@ -17,6 +17,7 @@ use xbrl::core::invalid_value::InvalidValue;
 use crate::datasets::{ArrowRow, CandidateRow, FilingRow, RunColumns};
 use crate::error::State as StateError;
 use crate::jobs::series::SeriesPlan;
+use crate::shared::filing_context::RegistryHandle;
 use crate::traits::state_machine::state::{Context, StateData};
 
 /// One task of a series run: the plan, the index of the task, and the entities of the task.
@@ -179,7 +180,7 @@ pub enum InvalidSeriesTask {
 }
 
 /// The context of the states of one series task: the data store, the run columns, the attempt,
-/// the worker count, and the required standard concepts.
+/// the worker count, the required standard concepts, and the taxonomy registry.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SeriesTaskContext<D> {
     /// The store of the datasets and their `unit_manifests`.
@@ -193,6 +194,9 @@ pub struct SeriesTaskContext<D> {
     /// The required standard concepts of the plug-in, such as
     /// [`UsGaap::required_concepts`](xbrl::us_gaap::UsGaap::required_concepts).
     pub required: Vec<CanonicalElementKind>,
+    /// The registry whose segment axes mark the product totals, such as
+    /// [`RegistryHandle::us_gaap`].
+    pub registry: RegistryHandle,
 }
 
 impl<D> SMContext for SeriesTaskContext<D>
@@ -397,6 +401,7 @@ pub(crate) mod fixtures {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
+            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
         }
     }
 }

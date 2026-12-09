@@ -361,10 +361,10 @@ The parse filing step writes `UndeclaredFamily`, `UnmappedRow`, and `InvalidLabe
 entity is the entity of the filing.
 The standardize filing step writes `Conflict`. The series step writes `RollUpMismatch`, `NegativeOther`,
 `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, `Gap`,
-`Overlap`, `MissingReport`, `Restatement`, `SuspiciousPeriod`, and `ProductTotal`, in the order of
-[`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity", and copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks.
-A `ProductTotal` marks a product value that equals the sum of other product values of its filing,
-so a reader that lists the product values leaves it out
+`Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, in the order of
+[`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity". It copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks, then writes `ProductTotal`.
+A `ProductTotal` marks a product value that equals the sum of other product values of its filing.
+A reader that lists the product values leaves it out
 ([ADR 0121](../../../docs/adr/0121-product-totals-as-findings.md)). A
 read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily`,
 `UnmappedRow`, and `InvalidLabelFile`, which have only `step = filing`.

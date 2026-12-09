@@ -597,15 +597,16 @@ mod tests {
 
     #[test]
     fn should_give_one_product_total_finding_for_each_total_when_a_member_sums_others() {
+        let total = product("304", "Product");
         let candidates = vec![
-            product("304", "Product"),
+            total.clone(),
             product("210", "IPhone"),
             product("94", "Mac"),
         ];
 
         let expected_result = vec![Finding::ProductTotal {
-            key: product("304", "Product").series_key(),
-            filing: product("304", "Product").source.filing,
+            key: total.series_key(),
+            filing: total.source.filing,
         }];
 
         let result = product_total_findings(&candidates, &us_gaap_registry());

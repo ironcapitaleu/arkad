@@ -19,7 +19,7 @@ of kind `Product`, such as `ProductOrService` = `IPhone`.
 **Product total**: a product value that the rule of ADR 0120 marks as a total.
 
 The rule needs every candidate of one filing. The series step reads the `candidates` of each filing
-of an entity before it standardizes the entity, so it can run the rule with no replay of the
+of an entity before it standardizes the entity. So it can run the rule with no replay of the
 transform.
 
 ## Decision
@@ -27,8 +27,9 @@ transform.
 1. **The series step writes one `ProductTotal` row of `findings` per product total.** The row holds
    the entity, the standard concept, the period, the unit, the dimensions, and the filing of the
    value. A part gets no row.
-2. **The state `StandardizeSeries` runs the rule** on the candidates of each entity, with the
-   registry of the `us-gaap` plug-in and its segment axes, after `standardize_series`.
+2. **The state `StandardizeSeries` runs the rule** on the candidates of each entity, after
+   `standardize_series`. It takes the registry from the context of the series task: the `us-gaap`
+   plug-in and its segment axes.
 3. **`TRANSFORM_VERSION` goes to 4,** because the series step writes other rows for the same
    input. So the next series run is a base run, and it writes the `ProductTotal` rows of every
    entity.

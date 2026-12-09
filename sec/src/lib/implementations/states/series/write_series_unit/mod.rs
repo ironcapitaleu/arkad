@@ -384,6 +384,7 @@ mod tests {
             attempt,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
+            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
         };
         let input = SeriesRows {
             task: task(mode),

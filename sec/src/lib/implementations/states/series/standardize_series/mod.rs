@@ -25,7 +25,6 @@ use xbrl::core::series::{SeriesOutcome, standardize_series};
 use xbrl::core::taxonomy::registry::Registry;
 
 use crate::error::State as StateError;
-use crate::shared::filing_context::RegistryHandle;
 use crate::shared::series_inputs::{EntityInputs, SeriesInputs};
 use crate::shared::series_task::SeriesTaskContext;
 use crate::shared::standardized_series::{StandardizedEntity, StandardizedSeries};
@@ -39,7 +38,7 @@ pub use constants::STATE_NAME;
 /// context, one entity at a time.
 ///
 /// It adds a `ProductTotal` finding for each product value that `product_total_findings` marks as
-/// a total, with the `us-gaap` plug-in and its segment axes.
+/// a total, with the registry of the context.
 ///
 /// The `Conflict` rows of an entity pass through as rows. `standardize_series` gets no conflict,
 /// because it appends its conflicts to its findings unchanged, and the series step writes the rows
@@ -75,16 +74,6 @@ impl<D> StandardizeSeries<D> {
     }
 }
 
-/// The registry of the `us-gaap` plug-in with its segment axes, built once per process.
-static US_GAAP_REGISTRY: OnceLock<RegistryHandle> = OnceLock::new();
-
-/// Returns the registry of the `us-gaap` plug-in with its segment axes.
-fn us_gaap_registry() -> &'static Registry<'static> {
-    US_GAAP_REGISTRY
-        .get_or_init(RegistryHandle::us_gaap)
-        .registry()
-}
-
 /// Returns the outcome of each entity, in the order of `entities`. Runs on at most `workers`
 /// threads, and each thread takes the next entity when it ends one. Each thread writes the
 /// outcome of entity `i` into slot `i`, so the order does not depend on the threads.
@@ -96,6 +85,7 @@ fn standardize_entities(
     entities: &[EntityInputs],
     workers: NonZeroUsize,
     required: &[CanonicalElementKind],
+    registry: &Registry<'_>,
 ) -> Vec<SeriesOutcome> {
     let next = AtomicUsize::new(0);
     let slots: Vec<OnceLock<SeriesOutcome>> = entities.iter().map(|_| OnceLock::new()).collect();
@@ -113,10 +103,9 @@ fn standardize_entities(
                         Vec::new(),
                         required,
                     );
-                    outcome.findings.extend(product_total_findings(
-                        &inputs.candidates,
-                        us_gaap_registry(),
-                    ));
+                    outcome
+                        .findings
+                        .extend(product_total_findings(&inputs.candidates, registry));
                     // Each index comes from the counter once, so the slot is empty.
                     let _ = slot.set(outcome);
                 }
@@ -156,6 +145,7 @@ where
                 &self.input.entities,
                 self.context.workers,
                 &self.context.required,
+                self.context.registry.registry(),
             )
         };
         // `block_in_place` frees the worker of a multi-thread runtime for other tasks. A
@@ -386,6 +376,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
             required,
+            registry: crate::shared::filing_context::RegistryHandle::us_gaap(),
         };
         let input = SeriesInputs {
             task,
@@ -563,6 +554,31 @@ mod tests {
             key: total.series_key(),
             filing: total.source.filing,
         }];
+
+        let result: Vec<Finding> = standardized(entities, 1)
+            .await
+            .into_iter()
+            .flat_map(|entity| entity.outcome.findings)
+            .filter(|finding| matches!(finding, Finding::ProductTotal { .. }))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_add_no_product_total_finding_when_no_product_value_sums_others() {
+        let base = inputs_of(apple());
+        let entities = vec![EntityInputs {
+            candidates: vec![
+                base.candidates[0].clone(),
+                product(&base, "210", "IPhone"),
+                product(&base, "94", "Mac"),
+                product(&base, "27", "IPad"),
+            ],
+            ..base
+        }];
+
+        let expected_result: Vec<Finding> = Vec::new();
 
         let result: Vec<Finding> = standardized(entities, 1)
             .await

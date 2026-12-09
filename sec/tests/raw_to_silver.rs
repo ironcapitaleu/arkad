@@ -293,6 +293,7 @@ impl Stores<'_> {
                 attempt: 0,
                 workers: NonZeroUsize::MIN,
                 required: UsGaap::new().required_concepts(),
+                registry: sec::shared::filing_context::RegistryHandle::us_gaap(),
             };
             run_series_job_task(&self.leases, &self.control, &spec, context)
                 .await
