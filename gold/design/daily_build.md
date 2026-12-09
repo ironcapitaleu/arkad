@@ -675,7 +675,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 18. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Step 11 has the least room: about 2.6 GB under a cap of 5 GB. In the
+Each step stays under its cap. Step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB. In the
 mode `full`, `refresh_mirror` reads every current as-is unit. It billed 85.5 GB in the run
 `9edea746` on 2026-12-07, under its cap of 120 GB. If a step passes its cap, BigQuery cancels the
 step, and the run fails.
