@@ -1,0 +1,30 @@
+{
+  "clustering": [],
+  "description": "One row per segment axis of `silver.segment_axes` with its kind, and one row per member of a segment axis with its role. The row of the latest release wins",
+  "schema": [
+    {
+      "name": "axis",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The axis, as `dimensions` holds it, such as `BusinessSegments`"
+    },
+    {
+      "name": "axis_kind",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The kind of the axis, such as `business_segment` or `geography`"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the axis, null for the row of the axis"
+    },
+    {
+      "name": "member_role",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The role of the member in the reconciliation of the segments, such as `segment`, null for the row of the axis"
+    }
+  ]
+}

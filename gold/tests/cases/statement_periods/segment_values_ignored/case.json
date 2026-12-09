@@ -1,0 +1,6 @@
+{
+  "description": "A Revenue value with dimensions gives no period end, even next to an annual report.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

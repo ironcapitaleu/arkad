@@ -1,0 +1,19 @@
+[
+  {
+    "filing_id": "sec:0000888003-25-000001",
+    "cik": "0000888003",
+    "accession_number": "0000888003-25-000001",
+    "form": "10-K",
+    "is_amendment": false,
+    "filed": "2025-03-01",
+    "accepted": "2025-03-01T12:00:00Z",
+    "period_of_report": "2024-12-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "FY",
+    "company_name": "SEGMENT CORP",
+    "sic": "3711",
+    "fiscal_year_end_month": 12,
+    "tickers": [],
+    "source": "instance"
+  }
+]

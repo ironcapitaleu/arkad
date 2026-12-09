@@ -7,6 +7,7 @@ WITH
     SELECT cik, period_end, quarters
     FROM `${gold}.mirror_standardized_facts`
     WHERE concept = 'Revenue'
+      AND ARRAY_LENGTH(dimensions) = 0
       AND quarters IN (1, 4)
       AND period_start IS NOT NULL
       AND value IS NOT NULL

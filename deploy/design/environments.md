@@ -281,8 +281,8 @@ description, and its clustering from its file in `deploy/tofu/bigquery/gold/`. E
 `${gold}` and `${silver}`, the full names of the two datasets. The script `refresh_mirror.sql` is
 the body of the procedure `refresh_mirror(mode STRING, build_id STRING)`. So a new SQL file and its
 schema file add a procedure and a table, and no file of OpenTofu changes. If the silver table of
-`mirror_member_labels` matches no file, its procedure leaves the table empty
-([`daily_build.md`](../../gold/design/daily_build.md), "Labels of Members").
+`mirror_member_labels` or `mirror_segment_axes` matches no file, its procedure leaves the table
+empty ([`daily_build.md`](../../gold/design/daily_build.md), "Labels of Members").
 
 `bigquery.tf` creates the BigQuery dataset `silver` in `region`. Each external table reads every
 unit of one silver dataset from the dataset bucket: the replaced units and the files of failed

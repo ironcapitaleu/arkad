@@ -1,0 +1,26 @@
+[
+  {
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "SegmentReportingInformationBySegment",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "OperatingSegments",
+    "member_role": "segment"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "IntersegmentElimination",
+    "member_role": "elimination"
+  }
+]

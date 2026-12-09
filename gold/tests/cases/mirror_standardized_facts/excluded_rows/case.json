@@ -1,5 +1,5 @@
 {
-  "description": "Rows with a dimension, with a scope, or with a period end before 2014-01-01 stay out. The CIK gets ten digits.",
+  "description": "A row with a dimension of a concept other than `Revenue` and `OperatingIncome`, a row with a scope, and a row with a period end before 2014-01-01 stay out. The CIK gets ten digits.",
   "sql": "mirror_standardized_facts.sql",
   "mode": "select"
 }

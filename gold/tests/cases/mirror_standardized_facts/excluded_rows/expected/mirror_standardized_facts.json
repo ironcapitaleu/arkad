@@ -6,6 +6,7 @@
     "period_end": "2014-03-31",
     "quarters": 1,
     "unit": "USD",
+    "dimensions": [],
     "value": 600,
     "rule": "core/direct",
     "restated": false,

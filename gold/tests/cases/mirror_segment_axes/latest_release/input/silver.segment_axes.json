@@ -1,0 +1,86 @@
+[
+  {
+    "release_id": "us-gaap/2025",
+    "release_checksum": "c",
+    "axis": "BusinessSegments",
+    "axis_kind": "subsegment",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2025"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2026"
+  },
+  {
+    "release_id": "us-gaap/2025",
+    "release_checksum": "c",
+    "axis": "SegmentReportingInformationBySegment",
+    "axis_kind": "business_segment",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2025"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2026"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "OperatingSegments",
+    "member_role": "segment",
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2026"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "IntersegmentElimination",
+    "member_role": "elimination",
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-05T10:00:00Z",
+    "unit_key": "us-gaap-2026"
+  },
+  {
+    "release_id": "us-gaap/2026",
+    "release_checksum": "c",
+    "axis": "BusinessSegments",
+    "axis_kind": "product",
+    "member": null,
+    "member_role": null,
+    "transform_version": "1",
+    "execution_id": "e",
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "us-gaap-2026"
+  }
+]
