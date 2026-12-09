@@ -28,7 +28,7 @@ pub struct TestDatabase {
 
 /// Waits for the other Postgres tests, then gives the test the database with fresh test accounts.
 ///
-/// Each test account exists in `auth.users` and holds no API key.
+/// Each test account exists in `auth.users`, and holds no API key and no count.
 ///
 /// # Panics
 ///
@@ -47,13 +47,21 @@ pub async fn test_database() -> TestDatabase {
     TestDatabase { _lock: lock, pool }
 }
 
-/// Deletes the test accounts, which deletes their keys, and creates them again.
+/// Deletes the counts and the test accounts, which deletes their keys, and creates the accounts
+/// again.
 async fn reset_test_accounts(pool: &PgPool) {
     let accounts: Vec<Uuid> = TEST_ACCOUNTS.into_iter().map(Uuid::from_u128).collect();
     let client = pool
         .client()
         .await
         .expect("Given a reachable test database, a connection should always open");
+    client
+        .execute(
+            "DELETE FROM access.api_usage WHERE account_id = ANY($1)",
+            &[(&accounts, Type::UUID_ARRAY)],
+        )
+        .await
+        .expect("Given the rights of the postgres role, the delete should always succeed");
     client
         .execute(
             "DELETE FROM auth.users WHERE id = ANY($1)",
