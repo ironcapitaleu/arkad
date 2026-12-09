@@ -25,7 +25,7 @@ flowchart LR
 
 | Step | Kind | Input | Result |
 | ---- | ---- | ----- | ------ |
-| `daily_filings` | Cloud Run job `daily-filings` | The override `ARKAD_FROM=yesterday-3` | The filings of the last 4 days in the raw store |
+| `daily_filings` | Cloud Run job `daily-filings` | The override `ARKAD_FROM=yesterday-3`, and the list of failed dates in the raw store | The filings of the last 4 days, and of each date from the oldest listed failed date, in the raw store ([ADR 0120](../../docs/adr/0120-daily-run-starts-at-the-oldest-failed-date.md)) |
 | `silver_daily` | Workflow `silver-daily` | No argument, so the default window | The silver datasets of the filed dates, and the series |
 | `gold_daily` | Workflow `gold-daily` | `parent_execution`: the execution ID of this run | The tables of the dataset `gold`, and a result with `build_id` |
 | `gold_export` | Cloud Run job `gold-export` | The override `GOLD_BUILD_ID`: the `build_id` of `gold-daily` | A release in `<project_id>-gold-files` and the pointer `latest.json` |

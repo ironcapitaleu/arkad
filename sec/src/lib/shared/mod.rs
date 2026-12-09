@@ -11,6 +11,7 @@
 //! - [`document_storage`]: Provides [`FailedDocumentStorage`](document_storage::FailedDocumentStorage), the error for a document that the store did not keep.
 //! - [`edgar_exchange_code`]: Provides [`mic_of`](edgar_exchange_code::mic_of), the map from an EDGAR exchange code to the MIC of the exchange it names.
 //! - [`entity_bucket`]: Provides [`entity_bucket`](entity_bucket::entity_bucket), the bucket of an entity in the rows of `candidates`, and the bucket count.
+//! - [`failed_dates`]: Provides [`FailedDates`](failed_dates::FailedDates), the dates on which a run left a failure, and its stored form.
 //! - [`filing_context`]: Provides [`FilingContext`](filing_context::FilingContext), the context of every state of the filing machine, and [`RegistryHandle`](filing_context::RegistryHandle), the taxonomy registry inside it.
 //! - [`filing_day_reader`]: Provides [`read_filing_day`](filing_day_reader::read_filing_day), which reads the stored documents of one day and sends one filing at a time to a channel.
 //! - [`filing_documents`]: Provides [`FilingDocuments`](filing_documents::FilingDocuments), the XBRL instance and the label file of one filing, picked from its folder index.
@@ -66,6 +67,7 @@ pub mod content_type;
 pub mod document_storage;
 pub mod edgar_exchange_code;
 pub mod entity_bucket;
+pub mod failed_dates;
 pub mod filing_context;
 pub mod filing_day_reader;
 pub mod filing_documents;

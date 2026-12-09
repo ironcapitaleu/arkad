@@ -19,7 +19,7 @@ use sec::shared::raw_document::RawDocument;
 use sec::shared::raw_source::RawSource;
 use storage::implementations::repository::document_store::DocumentStore;
 use storage::implementations::repository::filesystem::{
-    DocumentKey, FilesystemRepository, KeyPrefix, Read, Write,
+    Document, DocumentKey, FilesystemRepository, KeyPrefix, Read, Write,
 };
 use storage::implementations::repository::gcs::{GcsClient, Url};
 use storage::implementations::repository::gcs_document::GcsDocumentRepository;
@@ -266,10 +266,15 @@ impl RawStore {
 
     /// Returns a writer of the raw source `S` at the location of the store.
     pub fn writer<S: RawSource>(&self) -> DocumentStore<Write, RawDocument<S>> {
+        self.document_writer::<RawDocument<S>>()
+    }
+
+    /// Returns a writer of the document type `D` at the location of the store.
+    pub fn document_writer<D: Document>(&self) -> DocumentStore<Write, D> {
         match self {
             Self::Filesystem(root) => FilesystemRepository::builder()
                 .writer()
-                .document_type::<RawDocument<S>>()
+                .document_type::<D>()
                 .root(root)
                 .build()
                 .into(),

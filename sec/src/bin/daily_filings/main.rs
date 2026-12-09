@@ -31,6 +31,7 @@ mod storage_root;
 mod store_location;
 
 mod company_tickers;
+mod failed_dates;
 
 use std::env;
 use std::error::Error;
@@ -47,6 +48,7 @@ use batch_log::{
     startup_sec_client,
 };
 use company_tickers::copy_company_tickers_and_log;
+use failed_dates::{extended_dates, read_failed_dates, within_lookback, write_failed_dates};
 use json_log::init_logger;
 use new_york_clock::previous_day_in_new_york;
 use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
@@ -97,6 +99,16 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     };
     let incremental = Extraction::incremental();
     let execution_id = incremental.id();
+    let as_of = previous_day_in_new_york(now);
+    let listed = read_failed_dates(&raw_store).await.inspect_err(|error| {
+        tracing::error!(
+            event = %BatchEvent::StartupFailed,
+            message = %error,
+            context = %serde_json::json!({ "execution_id": execution_id.to_string() }),
+        );
+    })?;
+    let listed = within_lookback(&listed, as_of, execution_id);
+    let dates = extended_dates(dates, &listed, execution_id);
     let start = Instant::now();
 
     copy_company_tickers_and_log(&sec_client, &raw_store, execution_id, now).await;
@@ -104,7 +116,7 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     let summary = incremental
         .daily_filings()
         .dates(dates.iter().copied())
-        .as_of(previous_day_in_new_york(now))
+        .as_of(as_of)
         .sec_client(sec_client)
         .repositories(repositories)
         // Silver reads only the industry code from a `submissions` file, and a null industry code
@@ -116,6 +128,18 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         })
         .await;
 
+    let failed_dates = listed.after_run(&dates, &summary.failed_dates());
+    // The list must reach the store even if the run failed, so the write comes before the result.
+    let written = write_failed_dates(&raw_store, &failed_dates, execution_id, Timestamp::now())
+        .await
+        .inspect_err(|error| {
+            tracing::error!(
+                event = %BatchEvent::Failed,
+                message = %error,
+                context = %serde_json::json!({ "execution_id": execution_id.to_string() }),
+            );
+        });
+
     let (message, context) = daily_summary(execution_id, &dates, &summary, start.elapsed());
     let result = summary.result();
     log_summary(
@@ -126,5 +150,6 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
         &context,
     );
     result?;
+    written?;
     Ok(())
 }

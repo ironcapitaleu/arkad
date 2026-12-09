@@ -18,6 +18,7 @@ use crate::implementations::extraction::notes::summary::is_absent_file;
 use crate::prelude::StreamError;
 use crate::shared::accession_number::AccessionNumber;
 use crate::shared::cik::Cik;
+use crate::shared::failed_dates::FailedDates;
 use crate::shared::filing_documents::FilingDocumentsError;
 
 /// The outcome of one date.
@@ -49,6 +50,24 @@ pub(super) enum DateOutcome {
         /// `true` if the date is pending, `false` if it failed.
         pending: bool,
     },
+}
+
+impl DateOutcome {
+    /// Returns the number of failures of this date: its detection, if it failed and is not
+    /// pending, and each failed filing and `submissions` file.
+    fn failure_count(&self) -> usize {
+        match self {
+            Self::Processed { filings, companies } => failed_extractions(filings, companies),
+            Self::Pending(_) => 0,
+            Self::Failed(_) => 1,
+            Self::Unlisted {
+                filings,
+                companies,
+                pending,
+                ..
+            } => failed_extractions(filings, companies) + usize::from(!pending),
+        }
+    }
 }
 
 /// How the run got the stored documents of a filing.
@@ -183,23 +202,24 @@ impl DailyRunSummary {
         }
     }
 
+    /// Returns each date with a failed detection, filing, or `submissions` file, oldest first.
+    ///
+    /// A pending date and an unextractable filing do not count, as in [`result`](Self::result).
+    #[must_use]
+    pub fn failed_dates(&self) -> FailedDates {
+        FailedDates::new(
+            self.0
+                .iter()
+                .filter(|(_, outcome)| outcome.failure_count() > 0)
+                .map(|(date, _)| *date),
+        )
+    }
+
     /// Returns the number of failed dates, filings, and `submissions` files.
     fn failure_count(&self) -> usize {
         self.0
             .iter()
-            .map(|(_, outcome)| match outcome {
-                DateOutcome::Processed { filings, companies } => {
-                    failed_extractions(filings, companies)
-                }
-                DateOutcome::Pending(_) => 0,
-                DateOutcome::Failed(_) => 1,
-                DateOutcome::Unlisted {
-                    filings,
-                    companies,
-                    pending,
-                    ..
-                } => failed_extractions(filings, companies) + usize::from(!pending),
-            })
+            .map(|(_, outcome)| outcome.failure_count())
             .sum()
     }
 

@@ -1693,6 +1693,14 @@ Each machine ends in one of four outcomes:
 - A failed filing or `submissions` machine goes into the summary as failed. The run goes on.
 - The binary exits with an error if any machine failed. Pending and unextractable do not count as
   failed. Cloud Run retries the job. The retry is safe, because every write is idempotent.
+- The raw store keeps a list of failed dates at `sec/failed-dates.json`. A failed date has a
+  failed filing or `submissions` file, or a detection that failed and is not pending. Before the
+  run, the binary reads the list and starts at the oldest listed date if it comes before
+  `ARKAD_FROM`. A listed date more than 60 days before `as_of` leaves the list with an `error`
+  log. After the run, the list holds the failed dates of the run and each listed date outside the
+  dates of the run. A failed write of the list sets the error exit code.
+  [ADR 0120](../../../docs/adr/0120-daily-run-starts-at-the-oldest-failed-date.md) holds the
+  decision.
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
   404 or a 503 for a filing as absent, and calls no `is_absent_file` on the filing path.
 - A transient SEC failure gets two levels of retry.

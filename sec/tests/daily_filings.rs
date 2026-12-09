@@ -20,6 +20,7 @@ mod run_loop {
         DailyFilingsRepositories, DailyRunSummary, Extraction, FailedDailyRun, RunEvent,
         SubmissionsMode, Unit,
     };
+    use sec::shared::failed_dates::FailedDates;
     use sec::shared::raw_document::RawDocument;
     use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
     use serde_json::{Value, json};
@@ -750,6 +751,30 @@ mod run_loop {
         })];
 
         let result = outcomes(&run_offline(&dates, &sec_client).await);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_the_date_as_failed_when_every_attempt_of_its_filing_gets_503() {
+        let dates = [date("2026-10-26")];
+        let sec_client = sec_client_with_folder(&[(503, "text/html", b"")]);
+
+        let expected_result = FailedDates::new([date("2026-10-26")]);
+
+        let result = run_offline(&dates, &sec_client).await.failed_dates();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_no_failed_date_when_the_filing_of_the_date_stores() {
+        let dates = [date("2026-10-26")];
+        let sec_client = sec_client();
+
+        let expected_result = FailedDates::default();
+
+        let result = run_offline(&dates, &sec_client).await.failed_dates();
 
         assert_eq!(result, expected_result);
     }
