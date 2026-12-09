@@ -284,7 +284,7 @@ as-is units of `silver.unit_manifests` with the snapshot:
 5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
    `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
    its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
-   whole table, an estimated 1 GB, as "Cost" says. If both sets are empty, the mode `daily` skips
+   whole table, 0.51 GB on 2026-12-09, as "Cost" says. If both sets are empty, the mode `daily` skips
    the `DELETE` and the `INSERT` of step 6.
 6. **Insert.** Insert the rows of the temporary table.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
@@ -619,7 +619,7 @@ The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-0
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
 each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on 2026-12-08. The run
-`da9b9812` on 2026-12-07 billed the same bytes in each step.
+`da9b9812` on 2026-12-07 billed the same bytes in each step. Each value is rounded.
 
 | Step | Bytes billed per day | Basis | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
@@ -656,7 +656,8 @@ December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
 December bill about 800 GB. On 2026-12-04, other work in development used about 600 GB of
 December. December then reaches about 1,400 GB, about 300 GB over the free tier. That costs about
-US$2.40, plus the cost of each other query of December.
+US$2.40, plus the cost of each other query of December. One more run in the mode `full` in
+December brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
 
 The staging and output tables take about 4.9 GB of the 10 GiB of free storage.
 
