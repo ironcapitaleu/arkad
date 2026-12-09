@@ -114,9 +114,11 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
 
     copy_company_tickers_and_log(&sec_client, &raw_store, execution_id, now).await;
 
-    let summary = incremental
-        .daily_filings()
-        .dates(dates.iter().copied())
+    let mut daily_filings = incremental.daily_filings().dates(dates.iter().copied());
+    if let Some(window_start) = run_dates.window_start {
+        daily_filings = daily_filings.window_start(window_start);
+    }
+    let summary = daily_filings
         .as_of(as_of)
         .sec_client(sec_client)
         .repositories(repositories)

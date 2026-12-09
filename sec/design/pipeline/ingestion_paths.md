@@ -1583,6 +1583,8 @@ read in 4 runs:
   alert.
 
 The first date of a run is never pending, so the rule does not depend on the size of the window.
+If the list of failed dates extends the run back, the binary passes the first date of the window
+from `ARKAD_FROM` as `window_start`, and the rule treats that date as the first date.
 If an operator shortens the window to `yesterday-2`, its first date fails when it has no index and
 no later index exists. That is a false alarm on the Tuesday after a Monday holiday, but no date
 leaves the window without an alert. The same holds for a run of one exact date (`ARKAD_FROM` and

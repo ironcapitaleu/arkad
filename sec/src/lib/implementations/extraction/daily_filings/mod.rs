@@ -184,6 +184,7 @@ impl IncrementalDailyFilings {
             in_flight: DEFAULT_MACHINES_IN_FLIGHT,
             retry_delays: DEFAULT_RETRY_DELAYS.to_vec(),
             submissions: SubmissionsMode::Fetch,
+            window_start: None,
         }
     }
 }
@@ -252,12 +253,14 @@ pub struct DailyFilingsBuilder<A, C, R> {
     in_flight: usize,
     retry_delays: Vec<Duration>,
     submissions: SubmissionsMode,
+    window_start: Option<Date>,
 }
 
 impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
     /// Sets `as_of`, the date that the pending rule counts back from.
     ///
-    /// A missing daily index counts as pending if its date is not the first date of the run, and
+    /// A missing daily index counts as pending if its date is not the first date of the run (see
+    /// [`window_start`](DailyFilingsBuilder::window_start)), and
     /// is on or after the date [`PENDING_DAYS`] - 1 days before `as_of`. A date after `as_of` also
     /// counts. A pending date does not fail the run. The binaries pass the day before today in New
     /// York.
@@ -272,6 +275,7 @@ impl<C, R> DailyFilingsBuilder<NoAsOf, C, R> {
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
             submissions: self.submissions,
+            window_start: self.window_start,
         }
     }
 }
@@ -289,6 +293,7 @@ impl<A, R> DailyFilingsBuilder<A, NoSecClient, R> {
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
             submissions: self.submissions,
+            window_start: self.window_start,
         }
     }
 }
@@ -310,6 +315,7 @@ impl<A, C> DailyFilingsBuilder<A, C, NoRepositories> {
             in_flight: self.in_flight,
             retry_delays: self.retry_delays,
             submissions: self.submissions,
+            window_start: self.window_start,
         }
     }
 }
@@ -341,6 +347,19 @@ impl<A, C, R> DailyFilingsBuilder<A, C, R> {
     pub fn submissions(self, submissions: SubmissionsMode) -> Self {
         Self {
             submissions,
+            ..self
+        }
+    }
+
+    /// Sets the date that the pending rule treats as the first date of the run. The default is
+    /// the oldest date of the run.
+    ///
+    /// A run that reads dates before its window passes the first date of the window here, so a
+    /// missing index on that date fails the run in its last read, as without the earlier dates.
+    #[must_use]
+    pub fn window_start(self, window_start: Date) -> Self {
+        Self {
+            window_start: Some(window_start),
             ..self
         }
     }
@@ -380,7 +399,7 @@ where
         self,
         observer: impl Fn(&Unit, RunEvent<'_>) + Send + Sync + 'static,
     ) -> DailyRunSummary {
-        let Some(&first_date) = self.dates.first() else {
+        let Some(&first_date) = self.window_start.as_ref().or_else(|| self.dates.first()) else {
             return DailyRunSummary(Vec::new());
         };
         let mut outcomes = Vec::with_capacity(self.dates.len());
@@ -433,7 +452,7 @@ where
         full_index: FullIndexRepository,
         observer: impl Fn(&Unit, RunEvent<'_>) + Send + Sync + 'static,
     ) -> DailyRunSummary {
-        let Some(&first_date) = self.dates.first() else {
+        let Some(&first_date) = self.window_start.as_ref().or_else(|| self.dates.first()) else {
             return DailyRunSummary(Vec::new());
         };
         let mut outcomes = Vec::with_capacity(self.dates.len());

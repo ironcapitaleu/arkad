@@ -905,6 +905,41 @@ mod run_loop {
     }
 
     #[tokio::test]
+    async fn should_report_failed_with_the_window_start_when_its_recent_index_is_missing() {
+        let dates = [date("2026-10-26"), date("2026-10-27")];
+        let sec_client = sec_client();
+        let errors = Arc::new(Mutex::new(Vec::new()));
+        let observed_errors = Arc::clone(&errors);
+        let observer = move |unit: &Unit, event: RunEvent<'_>| {
+            if let RunEvent::Error(_, kind) = event {
+                observed_errors
+                    .lock()
+                    .expect(LOCK_EXPECT)
+                    .push(json!({ "context": unit, "kind": kind.to_string() }));
+            }
+        };
+
+        let expected_result = vec![json!({
+            "context": { "date": "2026-10-27" },
+            "kind": "failed",
+        })];
+
+        Extraction::incremental()
+            .daily_filings()
+            .dates(dates)
+            .window_start(date("2026-10-27"))
+            .as_of(date("2026-10-28"))
+            .sec_client(sec_client)
+            .repositories(repositories(&temporary_root()))
+            .retry_delays([Duration::ZERO, Duration::ZERO])
+            .run(observer)
+            .await;
+        let result = errors.lock().expect(LOCK_EXPECT).clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_report_unextractable_with_the_filing_when_the_folder_has_no_instance() {
         let dates = [date("2026-10-26")];
         let sec_client = sec_client_with_folder(&[(
