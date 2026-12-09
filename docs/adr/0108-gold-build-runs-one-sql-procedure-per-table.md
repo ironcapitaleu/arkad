@@ -69,7 +69,7 @@ Terms:
 
 ## Options Considered
 
-Measured in BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
+Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
 
 | Option for the read of silver | Bytes billed per day | Restatement of an older period | Parts |
 | ----------------------------- | -------------------- | ------------------------------ | ----- |
@@ -85,7 +85,7 @@ Measured in BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date ea
 | Option for the body of a procedure | Bytes billed to empty the table | A reader sees |
 | ---------------------------------- | ------------------------------- | ------------- |
 | **`TRUNCATE TABLE`, then `INSERT`, no transaction (chosen)** | 0 | An empty table while the step runs, or after the `INSERT` fails |
-| `DELETE ... WHERE TRUE` and `INSERT` in one transaction | The size of the table, about 4.9 GB a day over all tables | The rows of the last good run until the commit |
+| `DELETE ... WHERE TRUE` and `INSERT` in one transaction | The size of the table, at most about 4.9 GB a day over all tables | The rows of the last good run until the commit |
 
 | Option for the runner | Fits the daily run | Version control | New service |
 | --------------------- | ------------------ | --------------- | ----------- |
@@ -142,7 +142,7 @@ December bills more than a usual month. Two runs in the mode `full` billed 104.7
 `gold-daily` up to 2026-12-08 billed 297 GB in total. With a daily build each day to 2026-12-31,
 the builds of December bill about 800 GB. On 2026-12-04, other work in dev used about 600 GB of
 December. Then December reaches about 1,400 GB, about 300 GB or US$2.40 over the free tier. One more run in the mode `full` in
-December brings the builds of December past 900 GB.
+December, on top of the daily builds, brings the builds of December past 900 GB.
 
 Each call stays under its `maximum_bytes_billed`: at most 8.76 GB of a staging step under 20 GB,
 85.5 GB of the mode `full` under 120 GB, and at most 2.39 GB of an output table under 5 GB.
@@ -152,8 +152,8 @@ Why A won:
 - The project lead rejected B on 2026-12-04 for its complexity. Each procedure of B must know the
   affected companies of three datasets.
 - C bills about 3.2 TB a month, about US$17 above the free tier, before any other query of dev.
-- `TRUNCATE TABLE` empties a table for 0 bytes. A `DELETE` of all rows in a transaction bills about
-  4.9 GB a day over all tables, a fifth more than the build.
+- `TRUNCATE TABLE` empties a table for 0 bytes. A `DELETE` of all rows in a transaction bills at most
+  about 4.9 GB a day over all tables, a fifth more than the build.
 - A reads changed units only where a full read costs too much, and one ledger covers that dataset.
 - One procedure per table lets each ticket change its own files only. One procedure per group puts
   the work of several tickets into one file.
