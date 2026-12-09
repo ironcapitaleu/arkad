@@ -39,7 +39,7 @@ use std::time::Instant;
 
 use jiff::Timestamp;
 use sec::implementations::extraction::{
-    DailyFilingsRepositories, Extraction, RunEvent, SubmissionsMode,
+    DailyFilingsRepositories, Extraction, FailedDailyRun, RunEvent, SubmissionsMode,
 };
 
 use batch_log::{
@@ -58,15 +58,33 @@ use run_dates::{FROM_ENV_VAR, TO_ENV_VAR, run_dates};
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// The exit code of a failed run whose only failures are dates without a daily index. The workflow
+/// `daily-run` reads it from the task of the execution, and runs silver and gold after it.
+const MISSING_DAILY_INDEX_EXIT_CODE: u8 = 3;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
     // `run_batch` logs each failure where it happens. A `main` that returns an error prints a second
     // line in `Debug` form, which is not JSON.
-    if run_batch().await.is_ok() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
+    ExitCode::from(exit_code(&run_batch().await))
+}
+
+/// Returns the exit code of a run with `result`.
+///
+/// The code is 0 if the run succeeded, and [`MISSING_DAILY_INDEX_EXIT_CODE`] if each failure of
+/// the run is a date that failed with `MissingDailyIndex`. Every other error gives 1.
+fn exit_code(result: &Result<(), Box<dyn Error + Send + Sync>>) -> u8 {
+    match result {
+        Ok(()) => 0,
+        Err(error)
+            if error
+                .downcast_ref::<FailedDailyRun>()
+                .is_some_and(FailedDailyRun::has_only_missing_daily_indexes) =>
+        {
+            MISSING_DAILY_INDEX_EXIT_CODE
+        }
+        Err(_) => 1,
     }
 }
 
@@ -127,4 +145,66 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
     );
     result?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    use pretty_assertions::assert_eq;
+    use sec::implementations::extraction::FailedDailyRun;
+
+    use super::{MISSING_DAILY_INDEX_EXIT_CODE, exit_code};
+
+    #[test]
+    fn should_return_zero_when_the_run_succeeded() {
+        let run_result: Result<(), Box<dyn Error + Send + Sync>> = Ok(());
+
+        let expected_result = 0;
+
+        let result = exit_code(&run_result);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_missing_daily_index_code_when_each_failure_is_a_missing_daily_index() {
+        let run_result: Result<(), Box<dyn Error + Send + Sync>> = Err(Box::new(FailedDailyRun {
+            failures: 1,
+            missing_daily_indexes: 1,
+            dates: 4,
+        }));
+
+        let expected_result = MISSING_DAILY_INDEX_EXIT_CODE;
+
+        let result = exit_code(&run_result);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_one_when_another_failure_is_in_the_run() {
+        let run_result: Result<(), Box<dyn Error + Send + Sync>> = Err(Box::new(FailedDailyRun {
+            failures: 2,
+            missing_daily_indexes: 1,
+            dates: 4,
+        }));
+
+        let expected_result = 1;
+
+        let result = exit_code(&run_result);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_one_when_the_run_failed_before_the_dates() {
+        let run_result: Result<(), Box<dyn Error + Send + Sync>> = Err("startup failed".into());
+
+        let expected_result = 1;
+
+        let result = exit_code(&run_result);
+
+        assert_eq!(result, expected_result);
+    }
 }

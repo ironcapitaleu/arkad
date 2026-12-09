@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Proposed. The owner confirms |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-675](https://linear.app/state-machine/issue/STA-675), accessed 2026-12-03 |
@@ -30,6 +30,81 @@ Scheduler, and each later alert on the daily run.
    missing dates with the job `daily-filings`, and then a lookback run of `silver-daily`.
 3. **The time is a constant of the module, not a variable.** Both environments run at the same
    time, so no value differs between them.
+
+## Amendment 1: The Run Goes On After a Run That Failed Only on Missing Daily Indexes
+
+| Field | Value |
+| ----- | ----- |
+| Status | Proposed. The owner confirms |
+| Date | 2026-12-09 |
+| Ticket | [STA-814](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-09 |
+
+### Context
+
+On 2026-12-09, `daily-filings` failed in `daily-run` because the SEC published no daily index after
+2026-12-04. The first date of the window, Sat 2026-12-05, had no index and no later index, so it
+failed with `MissingDailyIndex`. Under decision 2, `silver-daily`, `gold-daily`, `gold-export`, and
+the deploy hook did not run. Each run of the gap fails the same way, so the gold files stop for as
+long as the SEC publishes nothing.
+
+The owner decided on 2026-12-09: when the only failure of `daily_filings` is `MissingDailyIndex`,
+`daily-run` goes on to silver, gold, the export, and the deploy hook. Every other failure still
+stops the run ([STA-814 comment `c86e75fc`](https://linear.app/state-machine/issue/STA-814#comment-c86e75fc-1ece-48a9-aba5-96a4e33bdebb),
+accessed 2026-12-09).
+
+The connector `googleapis.run.v1.namespaces.jobs.run` returns the execution. The status of an
+execution holds counts of tasks, not an exit code. The exit code is on each task, in
+`status.lastAttemptResult.exitCode`.
+
+### Decision
+
+1. **`daily_filings` exits with code 3 if each failure of its run is a date that failed with
+   `MissingDailyIndex`.** Every other failure exits with code 1. The job execution still fails, so
+   an alert on the job still fires.
+2. **After a failed `daily-filings`, `daily-run` lists the tasks of the execution and reads the exit
+   code of the one task.** On code 3, it logs `daily_index_missing` as `WARNING` and starts
+   `silver-daily`. On every other code, or if the read fails, decision 2 holds.
+3. **The custom role `jobReader` of `workflow-runtime` gets `run.tasks.list`.**
+
+### Options Considered
+
+| Option | Where the rule lives | Alert on the job | Other failures |
+| ------ | -------------------- | ---------------- | -------------- |
+| **A (chosen): exit code 3, read by the workflow** | Job decides the kind, workflow decides the step | Fires | Stop the run |
+| B: the job exits with 0 on a missing daily index | Job only | Lost: the execution succeeds | Stop the run |
+| C: the workflow reads the log of the job | Workflow only | Fires | Stop the run, if the log query finds the event |
+| D: the workflow goes on after every failure of the job | Workflow only | Fires | Go on, against the owner's decision |
+
+- A keeps the error kind in the code that knows it, the summary of the run. The workflow reads one
+  integer.
+- B hides a date that leaves the window without data. The design of the window needs that alert.
+- C binds the workflow to the text of a log event and to the delay of the log index.
+- D breaks the rule that the other failures stop the run.
+
+### Consequences
+
+- The binary and the workflow share the code 3. A `tofu test` reads the constant from the binary
+  and compares it with the condition of the workflow.
+- `daily-filings` has 2 attempts, so a run with code 3 runs the job twice. Both attempts read the
+  same 4 dates. Every write is idempotent.
+- On a gap, the gold files keep the data of the dates that have an index, and the site still gets
+  a new build. Once the SEC publishes, a person reruns the dates of the gap with `ARKAD_FROM` and
+  `ARKAD_TO`.
+- A `MissingFullIndexDate` still stops the run. The owner's decision names `MissingDailyIndex`
+  only.
+
+### Sources
+
+- [STA-814](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-09: the failed run
+  `dbfd06f4` and its cause.
+- [STA-814 comment `c86e75fc`](https://linear.app/state-machine/issue/STA-814#comment-c86e75fc-1ece-48a9-aba5-96a4e33bdebb),
+  accessed 2026-12-09: the owner's decision.
+- ([Cloud Run Admin API v1, `namespaces.tasks`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.tasks),
+  accessed 2026-12-09): `TaskAttemptResult.exitCode`.
+- ([Cloud Run Admin API v1, `namespaces.executions`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.executions),
+  accessed 2026-12-09): `ExecutionStatus` holds no exit code.
+- ([Cloud Run Admin API v1, `namespaces.tasks.list`](https://cloud.google.com/run/docs/reference/rest/v1/namespaces.tasks/list),
+  accessed 2026-12-09): the list needs `run.tasks.list`.
 
 ## Options Considered
 

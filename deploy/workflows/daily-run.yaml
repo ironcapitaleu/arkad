@@ -1,8 +1,9 @@
 # Runs the daily path, started by Cloud Scheduler once a day, in this order: the Cloud Run job
 # `daily-filings`, the workflow `silver-daily`, the workflow `gold-daily`, the Cloud Run job
 # `gold-export`, and the call of the deploy hook of the Pages project. A failed step fails the
-# workflow, and no later step runs. So the silver steps never read a day that the extract did not
-# finish, and no hook call follows a failed export. `deploy/design/daily_run.md` describes the steps.
+# workflow, and no later step runs. So no hook call follows a failed export. One failure does not
+# stop the run: `daily-filings` that fails only on dates without a daily index, with exit code 3.
+# `deploy/design/daily_run.md` describes the steps.
 #
 # Argument: none. `daily-filings` reads the last 4 days, `ARKAD_FROM=yesterday-3`. `silver-daily`
 # takes its default window. `gold-daily` gets the argument `parent_execution`, the execution ID of
@@ -31,7 +32,25 @@ main:
         result: execution
     - check_daily_filings:
         switch:
-          - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) != 1}
+          - condition: ${default(map.get(execution, ["status", "succeededCount"]), 0) == 1}
+            next: silver_daily
+    # The connector returns no exit code, so the run reads it from the one task of the execution.
+    # An error of the request, or a body without a task, fails the run.
+    - list_daily_filings_tasks:
+        call: http.get
+        args:
+          url: ${"https://run.googleapis.com/v2/projects/" + project + "/locations/" + location + "/jobs/daily-filings/executions/" + execution.metadata.name + "/tasks"}
+          auth:
+            type: OAuth2
+        result: daily_filings_tasks
+    - read_daily_filings_exit_code:
+        assign:
+          - daily_filings_exit_code: ${default(map.get(daily_filings_tasks.body.tasks[0], ["lastAttemptResult", "exitCode"]), 0)}
+    # `daily_filings` exits with 3 if each failure is a date without a daily index. The run then goes
+    # on to silver and gold. Every other exit code stops the run.
+    - check_daily_filings_exit_code:
+        switch:
+          - condition: ${daily_filings_exit_code != 3}
             steps:
               - raise_failed_daily_filings:
                   raise:
@@ -40,6 +59,18 @@ main:
                     context:
                       job: daily-filings
                       failed_tasks: ${default(map.get(execution, ["status", "failedCount"]), 0)}
+                      exit_code: ${daily_filings_exit_code}
+    - log_missing_daily_index:
+        call: sys.log
+        args:
+          severity: WARNING
+          json:
+            event: daily_index_missing
+            message: The job daily-filings failed only on dates without a daily index, so the run goes on to silver and gold
+            context:
+              job: daily-filings
+              execution: ${execution.metadata.name}
+              exit_code: ${daily_filings_exit_code}
     - silver_daily:
         call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.run
         args:

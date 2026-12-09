@@ -1,4 +1,5 @@
-# Checks the steps of the workflow `daily-run`: their order, the stop on a failed step, the arguments
+# Checks the steps of the workflow `daily-run`: their order, the stop on a failed step, the run on
+# after a `daily-filings` that failed only on dates without a daily index, the arguments
 # of `gold-daily` and `gold-export`, and the call of the deploy hook. A workflow cannot run outside
 # GCP, so each run reads the decoded YAML of the workflow. The mock provider needs no credentials:
 # run `tofu init -backend=false` and `tofu test` in `deploy/tofu/`.
@@ -48,8 +49,49 @@ run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_da
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "check_daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "done"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "check_daily_filings", "list_daily_filings_tasks", "read_daily_filings_exit_code", "check_daily_filings_exit_code", "log_missing_daily_index", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "done"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]])}'."
+  }
+}
+
+# A succeeded `daily-filings` skips the read of the exit code.
+run "should_go_on_to_silver_daily_when_daily_filings_succeeds_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_daily_filings.switch if contains(keys(step), "check_daily_filings")][0]) == jsonencode([{ condition = "$${default(map.get(execution, [\"status\", \"succeededCount\"]), 0) == 1}", next = "silver_daily" }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_daily_filings if contains(keys(step), "check_daily_filings")])}'."
+  }
+}
+
+# The connector of a job returns no exit code, so the run reads it from the one task of the execution.
+run "should_read_the_exit_code_of_daily_filings_from_the_task_of_its_execution_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : values(step)[0] if contains(keys(step), "list_daily_filings_tasks") || contains(keys(step), "read_daily_filings_exit_code")]) == jsonencode([{ args = { auth = { type = "OAuth2" }, url = "$${\"https://run.googleapis.com/v2/projects/\" + project + \"/locations/\" + location + \"/jobs/daily-filings/executions/\" + execution.metadata.name + \"/tasks\"}" }, call = "http.get", result = "daily_filings_tasks" }, { assign = [{ daily_filings_exit_code = "$${default(map.get(daily_filings_tasks.body.tasks[0], [\"lastAttemptResult\", \"exitCode\"]), 0)}" }] }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step if contains(keys(step), "list_daily_filings_tasks") || contains(keys(step), "read_daily_filings_exit_code")])}'."
+  }
+}
+
+# `daily_filings` exits with 3 if each failure is a date without a daily index (STA-814). Every
+# other exit code of a failed execution stops the run before `silver-daily`.
+run "should_fail_before_silver_daily_unless_daily_filings_exits_with_the_missing_daily_index_code_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_daily_filings_exit_code.switch if contains(keys(step), "check_daily_filings_exit_code")][0]) == jsonencode([{ condition = "$${daily_filings_exit_code != 3}", steps = [{ raise_failed_daily_filings = { raise = { context = { exit_code = "$${daily_filings_exit_code}", failed_tasks = "$${default(map.get(execution, [\"status\", \"failedCount\"]), 0)}", job = "daily-filings" }, event = "job_execution_failed", message = "The execution of the Cloud Run job daily-filings did not succeed" } } }] }])
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_daily_filings_exit_code if contains(keys(step), "check_daily_filings_exit_code")])}'."
+  }
+}
+
+# The binary and the workflow must agree on the code. The run reads the constant from `main.rs`.
+run "should_use_the_exit_code_of_daily_filings_for_a_missing_daily_index_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_daily_filings_exit_code.switch[0].condition if contains(keys(step), "check_daily_filings_exit_code")][0] == "$${daily_filings_exit_code != ${regex("const MISSING_DAILY_INDEX_EXIT_CODE: u8 = (\\d+);", file("${path.module}/../../sec/src/bin/daily_filings/main.rs"))[0]}}"
+    error_message = "The exit code of the workflow differs from MISSING_DAILY_INDEX_EXIT_CODE in sec/src/bin/daily_filings/main.rs."
   }
 }
 
