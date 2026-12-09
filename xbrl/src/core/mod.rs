@@ -33,6 +33,7 @@
 //! - [`member_label`]: The label that a filing gives one member of an axis.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
+//! - [`product_level`]: The level of each product value of one filing: a total or a part.
 //! - [`release`]: The taxonomy release of a plug-in.
 //! - [`required_check`]: The check for required standard concepts without a value.
 //! - [`roll_up_check`]: The checks of the roll-up tree on a standardized series.
@@ -72,6 +73,7 @@ pub mod invalid_value;
 pub mod member_label;
 pub mod period;
 pub mod period_identity;
+pub mod product_level;
 pub mod release;
 pub mod required_check;
 pub mod roll_up_check;

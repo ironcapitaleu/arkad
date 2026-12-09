@@ -175,7 +175,7 @@ fn role_of(candidate: &Candidate, registry: &Registry<'_>) -> Option<Role> {
 }
 
 /// Returns the kind of `axis` in `plugin`, or `None` if it names no such segment axis.
-fn kind_of(plugin: &dyn SegmentAxes, axis: &str) -> Option<SegmentAxisKind> {
+pub(super) fn kind_of(plugin: &dyn SegmentAxes, axis: &str) -> Option<SegmentAxisKind> {
     plugin
         .segment_axes()
         .iter()
