@@ -251,6 +251,7 @@ mod tests {
                 Finding::MissingReport { .. } => "MissingReport",
                 Finding::Overlap { .. } => "Overlap",
                 Finding::Restatement { .. } => "Restatement",
+                Finding::ProductTotal { .. } => "ProductTotal",
                 Finding::SuspiciousPeriod { .. } => "SuspiciousPeriod",
                 Finding::RollUpMismatch { .. } => "RollUpMismatch",
                 Finding::NegativeOther { .. } => "NegativeOther",

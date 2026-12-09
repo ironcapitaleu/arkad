@@ -361,6 +361,11 @@ silver gets no line of the segment reconciliation
 step on a filing with segment values and asserts that no output row carries a rule that
 `ReconciliationLine::role_rule` returns.
 
+The state `StandardizeSeries` then adds the `ProductTotal` findings of
+`xbrl::core::product_level::product_total_findings` on the candidates of the entity. It takes the
+registry from the context of the task: the `us-gaap` plug-in and its segment axes
+([ADR 0121](../../../docs/adr/0121-product-totals-as-findings.md)).
+
 ### The Super-State
 
 The series step is a super-state per set of buckets, run once per task. `run_series_task` of

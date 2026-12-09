@@ -301,6 +301,7 @@ mod tests {
         StandardizedFactRow, current_units,
     };
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::plan_id::PlanId;
     use crate::shared::series_rows::EntityRows;
     use crate::shared::series_task::SeriesTask;
@@ -384,6 +385,7 @@ mod tests {
             attempt,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
+            registry: RegistryHandle::us_gaap(),
         };
         let input = SeriesRows {
             task: task(mode),

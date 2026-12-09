@@ -1544,6 +1544,8 @@ total or a part, so a reader can leave out the totals
 - A blocked candidate gets no mark and takes part in no sum.
 - A group with more than 16 members gets no mark, because the check tries each set of members.
 - The rule ID is `core/segment/product-level@1`. The rule names no axis and no member.
+- `product_total_findings` gives one `Finding::ProductTotal` per total, with the series key and
+  the filing of the value. The series step of `sec` writes them to `findings`.
 
 #### Values With Two Axes
 
@@ -2524,7 +2526,7 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   next to it gets the reason `FiscalYearChange`.
 - **A finding** has a kind (`Gap`, `Overlap`, `MissingReport`, `Restatement`, `Conflict`,
   `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`,
-  `RollForwardMismatch`, `SumMismatch`, `MissingRequired`), the entity, the concept or concepts (see
+  `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, `ProductTotal`), the entity, the concept or concepts (see
   "Conflict"), the periods, and a reason if one is known. A finding is not an error type.
 - **Report:** chronology returns its own `Gap`, `Overlap`, `MissingReport` (see "Missing Report
   Check"), `Restatement`, and `SuspiciousPeriod` findings next to the

@@ -20,7 +20,9 @@ use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
 use tokio::runtime::{Handle, RuntimeFlavor};
 use xbrl::core::elements::CanonicalElementKind;
+use xbrl::core::product_level::product_total_findings;
 use xbrl::core::series::{SeriesOutcome, standardize_series};
+use xbrl::core::taxonomy::registry::Registry;
 
 use crate::error::State as StateError;
 use crate::shared::series_inputs::{EntityInputs, SeriesInputs};
@@ -34,6 +36,9 @@ pub use constants::STATE_NAME;
 
 /// Runs `standardize_series` on each entity of one series task, on the worker threads of the
 /// context, one entity at a time.
+///
+/// It adds a `ProductTotal` finding for each product value that `product_total_findings` marks as
+/// a total, with the registry of the context.
 ///
 /// The `Conflict` rows of an entity pass through as rows. `standardize_series` gets no conflict,
 /// because it appends its conflicts to its findings unchanged, and the series step writes the rows
@@ -80,6 +85,7 @@ fn standardize_entities(
     entities: &[EntityInputs],
     workers: NonZeroUsize,
     required: &[CanonicalElementKind],
+    registry: &Registry<'_>,
 ) -> Vec<SeriesOutcome> {
     let next = AtomicUsize::new(0);
     let slots: Vec<OnceLock<SeriesOutcome>> = entities.iter().map(|_| OnceLock::new()).collect();
@@ -91,12 +97,15 @@ fn standardize_entities(
                     let (Some(inputs), Some(slot)) = (entities.get(index), slots.get(index)) else {
                         return;
                     };
-                    let outcome = standardize_series(
+                    let mut outcome = standardize_series(
                         &inputs.candidates,
                         &inputs.filings,
                         Vec::new(),
                         required,
                     );
+                    outcome
+                        .findings
+                        .extend(product_total_findings(&inputs.candidates, registry));
                     // Each index comes from the counter once, so the slot is empty.
                     let _ = slot.set(outcome);
                 }
@@ -136,6 +145,7 @@ where
                 &self.input.entities,
                 self.context.workers,
                 &self.context.required,
+                self.context.registry.registry(),
             )
         };
         // `block_in_place` frees the worker of a multi-thread runtime for other tasks. A
@@ -267,6 +277,7 @@ mod tests {
     use xbrl::core::candidate::Candidate;
     use xbrl::core::fact::Dimensions;
     use xbrl::core::filing::{EntityId, Filing};
+    use xbrl::core::finding::Finding;
     use xbrl::core::scope::Scope;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, filing, source};
@@ -280,6 +291,7 @@ mod tests {
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::filing_input::NotesFilingInput;
     use crate::shared::plan_id::PlanId;
     use crate::shared::row_digest::{ByteForm, DigestRow};
@@ -365,6 +377,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::new(workers).expect("Given a worker count above 0, it is valid"),
             required,
+            registry: RegistryHandle::us_gaap(),
         };
         let input = SeriesInputs {
             task,
@@ -506,6 +519,73 @@ mod tests {
             .await
             .into_iter()
             .map(|entity| entity.outcome.series.facts.len())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the revenue candidate `value` of `inputs` on the product member `member`.
+    fn product(inputs: &EntityInputs, value: &str, member: &str) -> Candidate {
+        let source = source("0000320193-24-000123", date(2024, 11, 1));
+        Candidate {
+            dimensions: Dimensions::new([("ProductOrService", member)])
+                .expect("Given a hardcoded axis and member, the creation should always succeed"),
+            ..Candidate {
+                entity: inputs.entity.clone(),
+                ..candidate(&source, value)
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_add_a_product_total_finding_when_a_product_value_sums_other_product_values() {
+        let base = inputs_of(apple());
+        let total = product(&base, "304", "Product");
+        let entities = vec![EntityInputs {
+            candidates: vec![
+                base.candidates[0].clone(),
+                total.clone(),
+                product(&base, "210", "IPhone"),
+                product(&base, "94", "Mac"),
+            ],
+            ..base
+        }];
+
+        let expected_result = vec![Finding::ProductTotal {
+            key: total.series_key(),
+            filing: total.source.filing,
+        }];
+
+        let result: Vec<Finding> = standardized(entities, 1)
+            .await
+            .into_iter()
+            .flat_map(|entity| entity.outcome.findings)
+            .filter(|finding| matches!(finding, Finding::ProductTotal { .. }))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_add_no_product_total_finding_when_no_product_value_sums_others() {
+        let base = inputs_of(apple());
+        let entities = vec![EntityInputs {
+            candidates: vec![
+                base.candidates[0].clone(),
+                product(&base, "210", "IPhone"),
+                product(&base, "94", "Mac"),
+                product(&base, "27", "IPad"),
+            ],
+            ..base
+        }];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result: Vec<Finding> = standardized(entities, 1)
+            .await
+            .into_iter()
+            .flat_map(|entity| entity.outcome.findings)
+            .filter(|finding| matches!(finding, Finding::ProductTotal { .. }))
             .collect();
 
         assert_eq!(result, expected_result);

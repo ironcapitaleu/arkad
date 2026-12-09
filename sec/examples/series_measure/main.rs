@@ -325,6 +325,7 @@ fn context(
         attempt: 0,
         workers: thread::available_parallelism().unwrap_or(NonZeroUsize::MIN),
         required: UsGaap::new().required_concepts(),
+        registry: RegistryHandle::us_gaap(),
     }
 }
 

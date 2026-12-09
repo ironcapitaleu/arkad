@@ -362,6 +362,7 @@ mod tests {
     use crate::datasets::{FactChange, FindingChange, SourceKind, UnitManifestRow};
     use crate::jobs::series::{PlannedEntity, SeriesPlan};
     use crate::shared::entity_bucket::entity_bucket;
+    use crate::shared::filing_context::RegistryHandle;
     use crate::shared::plan_id::PlanId;
 
     const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
@@ -505,6 +506,7 @@ mod tests {
             attempt: 0,
             workers: NonZeroUsize::MIN,
             required: Vec::new(),
+            registry: RegistryHandle::us_gaap(),
         }
     }
 

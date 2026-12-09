@@ -1,7 +1,7 @@
 //! # Filing Context
 //!
 //! Provides [`FilingContext`], the context that every state of the filing machine takes, and
-//! [`RegistryHandle`], the taxonomy registry of the task inside it.
+//! [`RegistryHandle`], the taxonomy registry of a transform task or a series task.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -15,7 +15,7 @@ use xbrl::us_gaap::UsGaap;
 
 use crate::traits::state_machine::state::Context;
 
-/// The taxonomy registry of one transform task.
+/// The taxonomy registry of one transform task or one series task.
 ///
 /// The task builds one [`Registry`] at its start and keeps it for its whole run, so the handle
 /// holds a `&'static` reference. Its `Eq`, `Ord`, and `Hash` compare the release IDs of the
@@ -34,8 +34,9 @@ impl RegistryHandle {
     /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes.
     ///
     /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
-    /// of its axes as a segment axis. A transform task takes this registry. The function leaks the
-    /// plug-in and the registry, so call it once per task.
+    /// of its axes as a segment axis. The product-total rule marks a value only if the registry
+    /// names the segment axes of its family. A transform task and a series task take this
+    /// registry. The function leaks the plug-in and the registry, so call it once per task.
     ///
     /// # Panics
     ///
