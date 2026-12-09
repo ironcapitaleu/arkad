@@ -63,13 +63,14 @@ Admin API v2 lists the tasks of an execution, and each task holds the code in
    `MissingDailyIndex`.** Every other failure exits with code 1. The job execution still fails, so
    the planned alert on a failed `daily-filings` execution fires on it. No such alert exists yet.
 2. **After a failed `daily-filings`, `daily-run` lists the tasks of the execution and reads the exit
-   code of the one task through the Cloud Run Admin API v2.** On code 3, it logs `daily_index_missing` as `WARNING` and starts
-   `silver-daily`. On every other code, or if the read fails, decision 2 holds.
+   code of the one task through the Cloud Run Admin API v2.** On code 3, it logs
+   `daily_index_missing` as `WARNING` and starts `silver-daily`. On every other code, or if the
+   read fails, the run fails before `silver-daily`, as decision 2 of the ADR says.
 3. **The custom role `jobReader` of `workflow-runtime` gets `run.tasks.list`.**
 
 ### Options Considered
 
-| Option | Where the rule lives | Planned alert on the job | Other failures |
+| Option | Where the rule lives | Alert on the job | Other failures |
 | ------ | -------------------- | ---------------- | -------------- |
 | **A (chosen): exit code 3, read by the workflow** | Job decides the kind, workflow decides the step | Can fire: the execution fails | Stop the run |
 | B: the job exits with 0 on a missing daily index | Job only | Cannot fire: the execution succeeds | Stop the run |
@@ -92,9 +93,9 @@ Admin API v2 lists the tasks of an execution, and each task holds the code in
 - On a gap, the gold files keep the data of the dates that have an index, and the site still gets
   a new build. Once the SEC publishes, a person reruns the dates of the gap with `ARKAD_FROM` and
   `ARKAD_TO`.
-- Until the alert on a failed `daily-filings` execution exists, a gap day ends with a passed
-  `daily-run`. The signals are the failed job execution and the `WARNING` event
-  `daily_index_missing`.
+- A gap day ends with a passed `daily-run`. Until the alert on a failed `daily-filings` execution
+  exists, nobody gets a page on such a day. The signals are the failed job execution and the
+  `WARNING` event `daily_index_missing`.
 - A `MissingFullIndexDate` still stops the run. The owner's decision names `MissingDailyIndex`
   only.
 
