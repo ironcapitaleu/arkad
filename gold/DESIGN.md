@@ -80,8 +80,8 @@ The current row of a standardized fact:
    not count.
 5. If an open `ProductTotal` finding of `silver.findings` names the key and the filing of the
    current row, the key has no value. The value sums other product values of that filing, so a
-   list of products would count its revenue twice. A finding is open if the latest series row of
-   its key is not `resolved`. A value of another filing than the finding keeps its place
+   list of products that holds it counts its revenue twice. A finding is open if the latest series row of
+   its key is not `resolved`. A current row of another filing keeps its value
    ([ADR 0121](../docs/adr/0121-product-totals-as-findings.md)).
 
 One row per filing:

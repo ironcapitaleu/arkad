@@ -155,7 +155,7 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 
 | Table | Written by | Rows | Clustered by |
 | ----- | ---------- | ---- | ------------ |
-| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the product totals of the view `silver.findings` | `cik`, `concept` |
+| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the view `silver.findings` names | `cik`, `concept` |
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
 | `mirror_as_is_facts` | `refresh_mirror.sql` | Rows of the as-is units in the ledger that gold reads | `cik`, `concept_name` |
 | `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the view `silver.member_labels`, for the members of `mirror_standardized_facts` | `cik` |
@@ -207,8 +207,8 @@ Five SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirro
 
 `build_mirror_standardized_facts` and `build_mirror_filings` read the views
 `silver.standardized_facts` and `silver.filings` in full each day.
-`build_mirror_standardized_facts` also reads the key columns of the view `silver.findings`, to drop
-the product totals. A view reads the files of the
+`build_mirror_standardized_facts` also reads 11 columns of every row of the view `silver.findings`,
+to drop the values that an open `ProductTotal` finding names. A view reads the files of the
 current units only. Each procedure replaces all rows of its table with `TRUNCATE TABLE` and
 `INSERT`, as "The SQL" says.
 
@@ -656,7 +656,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | Measured | None |
-| 2. `build_mirror_standardized_facts` | 9.07 GB | Measured: 8.76 GB for `silver.standardized_facts`. The read of the `ProductTotal` rows of `silver.findings` needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB | 20 GB |
+| 2. `build_mirror_standardized_facts` | 9.07 GB | 8.76 GB measured for `silver.standardized_facts`. The read of 11 columns of `silver.findings`, for all kinds, needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.7 GB on a day with one, and about 0.9 GB on the day of a Notes file | Measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of As-Is Units", the size of `mirror_as_is_facts`, 0.51 GB, and the read of the changed units: 10 MB for a filing day, about 270 MB for a Notes unit. No measured run had a changed unit | 20 GB |
 | 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of `mirror_as_is_facts`. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
