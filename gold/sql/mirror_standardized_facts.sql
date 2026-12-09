@@ -1,6 +1,6 @@
 -- Table: mirror_standardized_facts. Inputs: silver.standardized_facts. Ticket: STA-713.
 -- One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with
--- dimensions enters only as a one-year `Revenue` or `OperatingIncome`, the values of `segments.sql`.
+-- dimensions enters only as a one-year `Revenue` or `OperatingIncome`.
 -- The rule of the current row is in `gold/DESIGN.md`, "Current Rows".
 SELECT
   cik,

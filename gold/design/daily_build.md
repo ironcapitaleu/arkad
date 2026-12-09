@@ -215,8 +215,8 @@ current units only. Each procedure replaces all rows of its table with `TRUNCATE
 `filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver,
 as in `mirror_as_is_facts`. A row of the view enters the table if all of these hold:
 
-- It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
-  segment values are for `segments`. Every other reader of the table keeps only the rows with an
+- It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. No output
+  table reads the rows with dimensions. Every reader of the table keeps only the rows with an
   empty `dimensions`.
 - It has no `scope`.
 - Its `change` is not `removed`.
@@ -264,6 +264,8 @@ reconciliation, such as `segment` or `elimination`
 ([ADR 0114](../../docs/adr/0114-segment-axis-kinds-in-a-reference-dataset.md)). The table keeps
 one row per `axis` and `member`: the row of the latest `release_id`, then of the latest
 `loaded_at`. So an axis that only an older release lists keeps its kind.
+
+No output table reads `mirror_segment_axes`.
 
 `mirror_segment_axes` has the columns `axis`, `axis_kind`, `member`, and `member_role`. `member`
 and `member_role` are null in the row of an axis. Both names have the form of `dimensions`, so a
@@ -656,10 +658,10 @@ in full, or the columns the step needs.
 | 5. `build_mirror_member_labels` | 2 GB | Full read of the view `silver.member_labels`: an estimated 1.5 GB, about 15 million rows of about 100 bytes, or 35 members for each of the 429,292 filings of `silver.filings`. Not measured, because development holds no file of `member_labels` on 2026-12-05. The columns `filing_id` and `dimensions` of `mirror_as_is_facts`: at most 0.5 GB | 20 GB |
 | 6. `build_mirror_segment_axes` | 10 MB | The view `silver.segment_axes`: 12 rows per release, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 10 MB | `mirror_company_tickers`, one row of about 1 MB | 5 GB |
-| 8. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and five columns of `mirror_standardized_facts` | 5 GB |
+| 8. `build_companies` | 0.7 GB | `mirror_filings`, `tickers`, and six columns of `mirror_standardized_facts` | 5 GB |
 | 9. `build_filings` | 0.1 GB | `mirror_filings` | 5 GB |
 | 10. `build_statement_periods` | 0.7 GB | The key columns of `mirror_standardized_facts`, and `mirror_filings` | 5 GB |
-| 11. `build_statement_lines` | 1.8 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
+| 11. `build_statement_lines` | 2.0 GB | `mirror_standardized_facts` in full, `mirror_filings`, `statement_periods` | 5 GB |
 | 12. `build_split_events` | 1 GB | `mirror_as_is_facts`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
 | 13. `build_shares` | 1 GB | `mirror_as_is_facts`, `split_events`, and the columns `filing_id` and `is_amendment` of `mirror_filings`, about 11 MB: 417,275 IDs of 26 bytes | 5 GB |
 | 14. `build_per_share_lines` | 1.3 GB | `statement_lines`, `split_events` | 5 GB |

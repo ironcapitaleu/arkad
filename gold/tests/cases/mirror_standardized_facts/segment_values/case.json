@@ -1,5 +1,5 @@
 {
-  "description": "A one-year `Revenue` or `OperatingIncome` value with dimensions enters with its dimensions. A quarter value with dimensions and a value of another concept with dimensions stay out. The current row of a key counts its dimensions, so a segment value does not replace the value without dimensions.",
+  "description": "A one-year `Revenue` or `OperatingIncome` value with dimensions enters with its dimensions. A quarter value with dimensions and a value of another concept with dimensions stay out. The current row of a key counts its dimensions, so a segment value does not replace the value without dimensions. Two members of one key stay two rows. Among the rows of one member, the latest `computed_at` wins.",
   "sql": "mirror_standardized_facts.sql",
   "mode": "select",
   "args": {}

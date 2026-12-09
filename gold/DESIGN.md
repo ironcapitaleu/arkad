@@ -71,8 +71,7 @@ Gold applies three rules when it copies silver into its staging tables.
 The current row of a standardized fact:
 
 1. Take the rows with no `scope`, with `period_end` on or after 2014-01-01. A row with dimensions
-   counts only if it is a `Revenue` or `OperatingIncome` value over 4 quarters, the values of
-   `segments`.
+   counts only if it is a `Revenue` or `OperatingIncome` value over 4 quarters.
 2. Group the rows by the key: `cik`, `concept`, `period_start`, `period_end`, `unit`, and
    `dimensions`.
 3. In each group, the row with the latest `computed_at` is current. On a tie, the row with the
