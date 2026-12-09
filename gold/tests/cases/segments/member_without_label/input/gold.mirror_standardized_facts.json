@@ -1,8 +1,7 @@
 [
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -15,15 +14,14 @@
         }
       }
     ],
-    "value_numeric": 10,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 10,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -36,15 +34,14 @@
         }
       }
     ],
-    "value_numeric": 11,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 11,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -57,15 +54,14 @@
         }
       }
     ],
-    "value_numeric": 12,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 12,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -78,15 +74,14 @@
         }
       }
     ],
-    "value_numeric": 13,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 13,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -99,15 +94,14 @@
         }
       }
     ],
-    "value_numeric": 14,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 14,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -120,15 +114,14 @@
         }
       }
     ],
-    "value_numeric": 15,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 15,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -141,15 +134,14 @@
         }
       }
     ],
-    "value_numeric": 16,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 16,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -162,15 +154,14 @@
         }
       }
     ],
-    "value_numeric": 17,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 17,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -183,15 +174,14 @@
         }
       }
     ],
-    "value_numeric": 18,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 18,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000003-25-000100",
     "cik": "0000000003",
-    "concept_name": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "concept": "Revenue",
     "period_start": "2024-06-30",
     "period_end": "2025-06-30",
     "quarters": 4,
@@ -204,9 +194,9 @@
         }
       }
     ],
-    "value_numeric": 19,
-    "copy_rank": 0,
-    "filed": "2025-07-30",
-    "source": "notes"
+    "value": 19,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000003-25-000100",
+    "computed_at": "2026-12-09T07:00:00Z"
   }
 ]

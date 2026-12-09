@@ -1,0 +1,134 @@
+[
+  {
+    "cik": "0000000006",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "OperatingSegments"
+        }
+      }
+    ],
+    "value": 125,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000006",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value": 120,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000006",
+    "concept": "Revenue",
+    "period_start": "2024-12-30",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Devices"
+        }
+      }
+    ],
+    "value": 79,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000006",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Devices"
+        }
+      }
+    ],
+    "value": 80,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000006",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      }
+    ],
+    "value": 40,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000006",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Ads"
+        }
+      },
+      {
+        "item": {
+          "axis": "ConsolidationItems",
+          "member": "OperatingSegments"
+        }
+      }
+    ],
+    "value": 41,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000006-26-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

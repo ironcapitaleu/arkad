@@ -63,7 +63,7 @@
               "name": "axis",
               "type": "STRING",
               "mode": "NULLABLE",
-              "description": "The axis, such as `BusinessSegments`"
+              "description": "The axis, such as `ClassOfStock`"
             },
             {
               "name": "member",

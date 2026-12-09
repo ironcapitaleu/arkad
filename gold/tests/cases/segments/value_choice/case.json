@@ -1,5 +1,5 @@
 {
-  "description": "Checks the choice of one value per segment, fiscal year, and measure in one filing. `RevenueFromContractWithCustomerExcludingAssessedTax` wins over `Revenues`, and `Revenues` over `SalesRevenueNet`. If a copy of the instance document and a copy of a Notes file of the same filing differ, the instance copy wins.",
+  "description": "Checks the choice of one value per segment, fiscal year, and measure in one filing. A value without `OperatingSegments` of `ConsolidationItems` wins over its copy with it, because it has fewer dimensions. Of two values that differ only in their period start, the higher value wins.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

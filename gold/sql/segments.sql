@@ -1,46 +1,42 @@
--- Table: segments. Inputs: gold.mirror_as_is_facts, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-712.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels. Ticket: STA-771.
 -- One row per segment value of a fiscal year: per CIK, axis, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
-  -- The segment facts: a one-year value of a segment concept, with one member of the axis
-  -- `BusinessSegments` or `Geographical`, and no other dimension than the member
-  -- `OperatingSegments` of the axis `ConsolidationItems`.
+  -- The pairs of an axis and a member with the role `segment`, such as `OperatingSegments` of
+  -- `ConsolidationItems`.
+  segment_roles AS (
+    SELECT IFNULL(ARRAY_AGG(STRUCT(axis, member)), []) AS pairs
+    FROM `${gold}.mirror_segment_axes`
+    WHERE member_role = 'segment'
+  ),
+  -- The segment facts: a one-year `Revenue` or `OperatingIncome` value with one member of a
+  -- segment axis of the kind `business_segment` or `geography`. Each other pair of its dimensions
+  -- is a pair of `segment_roles`.
   segment_facts AS (
     SELECT
       facts.cik,
       facts.filing_id,
-      facts.filed,
-      facts.accepted,
-      facts.source,
-      facts.copy_rank,
+      filings.filed,
+      filings.accepted,
       facts.period_end,
-      facts.value_numeric AS value,
+      facts.value,
       ARRAY_LENGTH(facts.dimensions) AS dimension_count,
-      IF(facts.concept_name = 'OperatingIncomeLoss', 'operating_income', 'revenue') AS measure,
-      CASE facts.concept_name
-        WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 1
-        WHEN 'Revenues' THEN 2
-        WHEN 'SalesRevenueNet' THEN 3
-        -- `OperatingIncomeLoss` is the only operating income concept, so its rank decides nothing.
-        WHEN 'OperatingIncomeLoss' THEN 0
-      END AS concept_rank,
-      dimension.item.axis AS filed_axis,
+      IF(facts.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
+      IF(axes.axis_kind = 'business_segment', 'business', 'geographic') AS axis,
       dimension.item.member
-    FROM `${gold}.mirror_as_is_facts` AS facts,
-      UNNEST(facts.dimensions) AS dimension
+    FROM `${gold}.mirror_standardized_facts` AS facts
+    CROSS JOIN UNNEST(facts.dimensions) AS dimension
+    JOIN `${gold}.mirror_segment_axes` AS axes
+      ON axes.axis = dimension.item.axis
+      AND axes.member IS NULL
+      AND axes.axis_kind IN ('business_segment', 'geography')
+    CROSS JOIN segment_roles
+    LEFT JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = facts.filing_id
     WHERE facts.quarters = 4
-      AND facts.value_numeric IS NOT NULL
-      AND facts.concept_name IN (
-        'RevenueFromContractWithCustomerExcludingAssessedTax',
-        'Revenues',
-        'SalesRevenueNet',
-        'OperatingIncomeLoss'
-      )
-      AND dimension.item.axis IN ('BusinessSegments', 'Geographical')
+      AND facts.value IS NOT NULL
+      AND facts.concept IN ('Revenue', 'OperatingIncome')
       AND (
-        SELECT COUNTIF(
-          NOT (other.item.axis = 'ConsolidationItems' AND other.item.member = 'OperatingSegments')
-        )
+        SELECT COUNTIF(other.item NOT IN UNNEST(segment_roles.pairs))
         FROM UNNEST(facts.dimensions) AS other
       ) = 1
   ),
@@ -65,7 +61,6 @@ WITH
   dated_facts AS (
     SELECT
       segment_facts.*,
-      IF(segment_facts.filed_axis = 'BusinessSegments', 'business', 'geographic') AS axis,
       fiscal_years.fiscal_year_end
     FROM segment_facts
     JOIN fiscal_years USING (cik, period_end)
@@ -105,8 +100,7 @@ WITH
     ) = 1
   ),
   -- One value per segment, fiscal year, and measure. In order: the fact of the shown member, the
-  -- revenue concept of the lowest `concept_rank`, the fact with fewer dimensions, the lowest
-  -- `copy_rank`, the copy of the instance document, and the higher value win.
+  -- fact with fewer dimensions, and the higher value win.
   segment_values AS (
     SELECT
       latest_facts.cik,
@@ -122,10 +116,7 @@ WITH
         latest_facts.fiscal_year_end, latest_facts.measure
       ORDER BY
         latest_facts.member = shown_members.shown_member DESC,
-        latest_facts.concept_rank,
         latest_facts.dimension_count,
-        latest_facts.copy_rank,
-        latest_facts.source = 'instance' DESC,
         latest_facts.value DESC
     ) = 1
   ),

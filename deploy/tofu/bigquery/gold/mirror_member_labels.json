@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per filing, member, and label role, for each member that a fact of `mirror_as_is_facts` names: the label that the filing gives the member",
+  "description": "One row per filing, member, and label role, for each member that a fact of `mirror_standardized_facts` names: the label that the filing gives the member",
   "schema": [
     {
       "name": "filing_id",
@@ -20,7 +20,7 @@
       "name": "member",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The member as `dimensions` of `mirror_as_is_facts` names it, without `Member` or `Domain`, such as `AmericasSegment`"
+      "description": "The member as `dimensions` of `mirror_standardized_facts` names it, without `Member` or `Domain`, such as `AmericasSegment`"
     },
     {
       "name": "role",

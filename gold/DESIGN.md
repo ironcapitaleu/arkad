@@ -91,7 +91,7 @@ One row per filing:
 
 One label per filing, member, and label role (`label` or `terseLabel`): steps 3 and 4 of one row
 per filing pick the row. Gold keeps the labels of the members that a fact of
-`mirror_as_is_facts` names.
+`mirror_standardized_facts` names.
 
 ## `companies.json`
 
@@ -319,12 +319,14 @@ Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on 
 ### `segments`
 
 The revenue and the operating income of each segment, one value per fiscal year. A segment is a
-member of one of two axes, and the field `axis` names the axis:
+member of a segment axis of one of two kinds, and the field `axis` names the kind. The view
+`silver.segment_axes` gives the kind of each axis
+([ADR 0114](../docs/adr/0114-segment-axis-kinds-in-a-reference-dataset.md)):
 
-| `axis` | Axis in silver | XBRL axis |
-| ------ | -------------- | --------- |
-| `business` | `BusinessSegments` | `StatementBusinessSegmentsAxis` |
-| `geographic` | `Geographical` | `StatementGeographicalAxis` |
+| `axis` | Kind in silver | Axes of `us-gaap/2026` |
+| ------ | -------------- | ---------------------- |
+| `business` | `business_segment` | `StatementBusinessSegmentsAxis`, `SegmentReportingInformationBySegmentAxis` |
+| `geographic` | `geography` | `StatementGeographicalAxis` |
 
 - **`fiscal_year_ends`**: the ends of the fiscal years.
 - **`segments`**: one entry per axis and member, with the `axis`, the `member` as filed, a `name`
@@ -333,17 +335,19 @@ member of one of two axes, and the field `axis` names the axis:
 
 [`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
 
-1. **Segment facts.** A segment fact is a fact of `as_is_facts` for a one-year period with a member
-   of the axis and no other dimension. The member `OperatingSegments` of the axis
-   `ConsolidationItems` can sit next to it. The revenue comes from
-   `RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, or `SalesRevenueNet`. The
-   operating income comes from `OperatingIncomeLoss`.
+1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
+   `standardized_facts` for a one-year period, with a member of a segment axis of one of the two
+   kinds. Each other dimension is a member with the role `segment` in `silver.segment_axes`, such
+   as `OperatingSegments` of the axis `ConsolidationItems`. Silver picks the value of each key from
+   the alias lists of the `xbrl` crate, and the part rule of
+   [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md).
 2. **Fiscal year.** The `fiscal_year_end` of a fact is the nearest date of
    `financials.annual.period_ends` within 7 days of the end of its period. A fact with no such
    date does not count. So a segment date that differs by a few days from the annual period end
    still finds its fiscal year. The fiscal years start in 2015.
 3. **Latest filing.** For each axis and fiscal year, all values come from one filing: the latest
-   filing that reports the axis for that year. A filing with a revenue fact on the axis wins over a
+   filing that reports the axis for that year. The filing of a value is the filing of its first
+   input in silver. A filing with a revenue fact on the axis wins over a
    filing with only operating income facts, even if the second filing is later. So if a company
    recasts its segments, the new members replace the old members in each year for which the new
    filing reports revenue on the axis. The rule has two limits:
@@ -358,10 +362,8 @@ member of one of two axes, and the field `axis` names the axis:
    So `ComputeAndNetworking` and `ComputeAndNetworkingSegment` are one segment. The segment shows
    the member of its earliest fiscal year, so a rename keeps the member of an entry.
 5. **One value.** For each segment, fiscal year, and measure, one value counts. In order: the
-   fact of the shown member wins, then the revenue concept in the order of step 1, then the fact
-   with fewer dimensions. So a fact without `ConsolidationItems` wins over its copy with
-   `OperatingSegments`. Then the copy of the lowest `copy_rank` wins, then a copy from the instance
-   document wins over a copy from a Notes file, and last the higher value wins.
+   fact of the shown member wins, then the fact with fewer dimensions. So a fact without
+   `ConsolidationItems` wins over its copy with `OperatingSegments`. Last, the higher value wins.
 
 #### Segment Labels
 
@@ -412,9 +414,9 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ## US GAAP Names
 
-Four files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
-`segments.sql`, `shares.sql`, and `split_events.sql`. "`shares`" and "`segments`" above list
-these names. They are the names of the facts as filed, which gold reads from `as_is_facts`.
+Three files of `sql/` name US GAAP elements, axes, and members: `refresh_mirror.sql`,
+`shares.sql`, and `split_events.sql`. "`shares`" above lists these names. They are the names of
+the facts as filed, which gold reads from `as_is_facts`.
 [ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md) records where gold
 reads these values instead, and what silver adds first.
 

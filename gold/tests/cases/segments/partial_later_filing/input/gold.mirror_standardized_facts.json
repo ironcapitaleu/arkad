@@ -1,8 +1,7 @@
 [
   {
-    "filing_id": "sec:0000000007-25-000001",
     "cik": "0000000007",
-    "concept_name": "Revenues",
+    "concept": "Revenue",
     "period_start": "2023-12-31",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -15,15 +14,14 @@
         }
       }
     ],
-    "value_numeric": 300,
-    "copy_rank": 0,
-    "filed": "2025-02-01",
-    "source": "instance"
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000007-25-000001",
     "cik": "0000000007",
-    "concept_name": "OperatingIncomeLoss",
+    "concept": "OperatingIncome",
     "period_start": "2023-12-31",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -36,15 +34,14 @@
         }
       }
     ],
-    "value_numeric": 90,
-    "copy_rank": 0,
-    "filed": "2025-02-01",
-    "source": "instance"
+    "value": 90,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000007-25-000001",
     "cik": "0000000007",
-    "concept_name": "Revenues",
+    "concept": "Revenue",
     "period_start": "2023-12-31",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -57,15 +54,14 @@
         }
       }
     ],
-    "value_numeric": 200,
-    "copy_rank": 0,
-    "filed": "2025-02-01",
-    "source": "instance"
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
-    "filing_id": "sec:0000000007-25-000001",
     "cik": "0000000007",
-    "concept_name": "OperatingIncomeLoss",
+    "concept": "OperatingIncome",
     "period_start": "2023-12-31",
     "period_end": "2024-12-31",
     "quarters": 4,
@@ -78,30 +74,29 @@
         }
       }
     ],
-    "value_numeric": 50,
-    "copy_rank": 0,
-    "filed": "2025-02-01",
-    "source": "instance"
+    "value": 50,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000001",
+    "computed_at": "2026-12-09T07:00:00Z"
   },
   {
+    "cik": "0000000007",
+    "concept": "OperatingIncome",
+    "period_start": "2023-12-31",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 95,
+    "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000007-26-000001",
-    "cik": "0000000007",
-    "concept_name": "OperatingIncomeLoss",
-    "period_start": "2023-12-31",
-    "period_end": "2024-12-31",
-    "quarters": 4,
-    "unit": "USD",
-    "dimensions": [
-      {
-        "item": {
-          "axis": "BusinessSegments",
-          "member": "Cloud"
-        }
-      }
-    ],
-    "value_numeric": 95,
-    "copy_rank": 0,
-    "filed": "2026-02-01",
-    "source": "instance"
+    "computed_at": "2026-12-09T07:00:00Z"
   }
 ]
