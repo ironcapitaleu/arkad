@@ -658,11 +658,11 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.7 GB on a day with one, and about 0.9 GB on the day of a Notes file | Measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of As-Is Units", the size of `mirror_as_is_facts`, 0.51 GB, and the read of the changed units: 10 MB for a filing day, about 270 MB for a Notes unit. No measured run had a changed unit | 20 GB |
 | 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of `mirror_as_is_facts`. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
-| 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes`: 12 rows per release, under the minimum of 10 MB. Not measured | 20 GB |
+| 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 0.02 GB | Measured | 5 GB |
-| 8. `build_companies` | 1.18 GB | Measured. The column `dimensions` adds an estimated 0.05 GB | 5 GB |
+| 8. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 9. `build_filings` | 0.05 GB | Measured | 5 GB |
-| 10. `build_statement_periods` | 1.26 GB | Measured. The column `dimensions` adds an estimated 0.05 GB | 5 GB |
+| 10. `build_statement_periods` | 1.26 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 11. `build_statement_lines` | 2.39 GB | Measured. The segment rows add an estimated 0.2 GB | 5 GB |
 | 12. `build_split_events` | 0.50 GB | Measured | 5 GB |
 | 13. `build_shares` | 0.50 GB | Measured | 5 GB |
@@ -679,14 +679,14 @@ mode `full`, `refresh_mirror` reads every current as-is unit. It billed 85.5 GB 
 step, and the run fails.
 
 The measured runs billed 22.5 GB on a day without a changed unit, and about 23 GB on a day with
-one. The segment values of `mirror_standardized_facts` add an estimated 1.7 GB a day, in steps 5,
-8, 10, 11, and 17. So a daily run bills about 24 GB to 25 GB. Then 30 daily runs bill at most about
-750 GB, 68% of the free tier of 1,100 GB. The other work in
+one. The segment values of `mirror_standardized_facts` add an estimated 1.8 GB a day, in steps 5,
+6, 8, 10, 11, and 17. So a daily run bills about 24 GB to 25 GB. Then 30 daily runs bill at most
+about 750 GB, 68% of the free tier of 1,100 GB. The other work in
 development keeps about 400 GB of each month.
 
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
-December bill about 800 GB. On 2026-12-04, other work in development used about 600 GB of
+December bill about 800 GB at the measured rate, and about 840 GB with the segment values. On 2026-12-04, other work in development used about 600 GB of
 December. December then reaches about 1,400 GB, about 300 GB over the free tier. That costs about
 US$2.40, plus the cost of each other query of December. One more run in the mode `full` in
 December, on top of the daily runs, brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
