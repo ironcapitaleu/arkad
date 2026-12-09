@@ -56,7 +56,8 @@ Each step runs only after the step before it succeeded, with one exception for `
   API v2 and reads `lastAttemptResult.exitCode` of the one task. A task without an exit code, such
   as one that never started, gets -1. On every code but 3, and on an error without an execution,
   the step raises the error of the connector again. If the request fails, or its body holds no
-  task, the run fails at that step with the error of the request.
+  task, the run fails at that step. A failed request raises the error of the request. A body
+  without a task raises the error of the read.
 - On code 3, the run goes on to `silver_daily`, the export, and the hook call. After the hook call,
   `check_missing_daily_index` raises the event `missing_daily_index`. So the site gets the data of
   the dates with an index. Each run of the gap ends as failed until a person reruns the dates of
