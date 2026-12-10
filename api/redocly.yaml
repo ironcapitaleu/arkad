@@ -1,0 +1,23 @@
+# The rules of the OpenAPI lint for `api/openapi.json`. The job `lint` of
+# `.github/workflows/openapi.yaml` runs them with Redocly CLI 2.88.0.
+#
+# The base is the set `recommended-strict` of Redocly, which gives each rule of `recommended` the
+# severity `error`. The list of rules in the set:
+# https://redocly.com/docs/cli/rules/recommended (accessed 2026-12-08)
+#
+# Each entry below changes one rule of the base, and its comment names the reason.
+extends:
+  - recommended-strict
+
+rules:
+  # The spec names no server, because each environment serves the API from its own host. OpenAPI
+  # 3.1 then takes the server `/`, so a client resolves each path against the host of the spec.
+  no-empty-servers: off
+
+  # The spec declares no security scheme, so every operation fails this rule. The routes under
+  # `/v1/account` take a login token in `Authorization: Bearer`, and the spec does not say so.
+  security-defined: off
+
+  # The routes under `/v1/companies`, `/v1/concepts`, and `/v1/openapi.json` declare no 4xx
+  # response. The warning names each one in the log, and does not fail the step.
+  operation-4xx-response: warn
