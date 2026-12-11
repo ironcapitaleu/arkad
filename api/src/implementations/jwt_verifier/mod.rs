@@ -82,8 +82,8 @@ struct SigningKey {
 impl<C: JwtClaims> JwtVerifier<C> {
     /// Creates the verifier with the keys of `source`, for the tokens of `issuer`.
     ///
-    /// `issuer` is the value that [`JwtClaims::check`] compares the `iss` claim with, as given. A
-    /// trailing `/` that the `iss` claim lacks makes every token fail.
+    /// `issuer` is the value that [`JwtClaims::check`] gets, as given. The verifier does not trim
+    /// it.
     ///
     /// # Errors
     ///
@@ -461,8 +461,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_invalid_signature_when_another_key_signed_claims_that_fail_their_check()
-    {
+    async fn should_return_invalid_signature_when_another_key_signed_the_token_under_a_known_key_id()
+     {
         let known_key = TestSigningKey::es256("key-1");
         let forging_key = TestSigningKey::es256("key-1");
         let verifier = verifier(&[&known_key]).await;

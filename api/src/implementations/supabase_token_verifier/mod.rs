@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_verified_token_when_a_known_key_signed_supabase_claims() {
+    async fn should_return_the_verified_token_when_an_es256_key_signed_the_token() {
         let key = TestSigningKey::es256("key-1");
         let verifier = verifier(&key).await;
         let token = key.sign(&claims());
