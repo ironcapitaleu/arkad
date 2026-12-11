@@ -1,7 +1,12 @@
 //! # Postgres Pool
 //!
-//! Provides [`PgPool`], the pool of Postgres connections, and the [`PgClient`] and
-//! [`PgTransaction`] that run statements on one of its connections.
+//! Provides [`PgPool`], the pool of Postgres connections, the [`PgClient`] and
+//! [`PgTransaction`] that run statements on one of its connections, and the
+//! [`MissingRootCertificate`] error of a pool that needs TLS without a root.
+//!
+//! ## Modules
+//!
+//! - [`missing_root_certificate`]: The [`MissingRootCertificate`] error.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -14,7 +19,11 @@ use rustls::crypto::aws_lc_rs;
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use super::constants::{POOL_CREATE_TIMEOUT, POOL_RECYCLE_TIMEOUT, POOL_WAIT_TIMEOUT};
-use super::{FailedPostgresOperation, InvalidRootCertificate, PgConfig, PgParam, PgRow};
+use super::{FailedPostgresOperation, PgConfig, PgParam, PgRow};
+
+pub mod missing_root_certificate;
+
+pub use missing_root_certificate::MissingRootCertificate;
 
 /// The message of the `expect` on the connection of a [`PgClient`]. Only its `drop` takes the
 /// connection out.
@@ -162,17 +171,15 @@ impl PgPool {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidRootCertificate`] if the URL sets `sslmode=require` and `config` names no
+    /// Returns [`MissingRootCertificate`] if the URL sets `sslmode=require` and `config` names no
     /// root certificate, because every handshake would fail.
     ///
     /// # Panics
     ///
     /// Does not panic: `new` sets both the time limits and the runtime that they need.
-    pub fn new(config: &PgConfig) -> Result<Self, InvalidRootCertificate> {
+    pub fn new(config: &PgConfig) -> Result<Self, MissingRootCertificate> {
         if config.requires_tls_without_root() {
-            return Err(InvalidRootCertificate::new(
-                "The URL sets `sslmode=require`, but the config names no root certificate",
-            ));
+            return Err(MissingRootCertificate);
         }
         let manager = Manager::from_config(
             config.connection().clone(),
@@ -348,6 +355,9 @@ mod tests {
             Err(ReadError::Backend(BackendError::UnreachableStorage { .. })) => {
                 Some("UnreachableStorage")
             }
+            Err(ReadError::Backend(BackendError::FailedOperation { .. })) => {
+                Some("FailedOperation")
+            }
             Err(_) => Some("another error"),
         }
     }
@@ -473,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn should_return_an_invalid_root_certificate_when_the_url_requires_tls_and_no_root_is_named() {
+    fn should_return_a_missing_root_certificate_when_the_url_requires_tls_and_no_root_is_named() {
         let max_size = NonZeroUsize::new(1)
             .expect("Given a hardcoded size above zero, the creation should always succeed");
         let config = PgConfig::new(
@@ -482,9 +492,7 @@ mod tests {
         )
         .expect("Given a valid hardcoded URL, the parse should always succeed");
 
-        let expected_result = Some(InvalidRootCertificate::new(
-            "The URL sets `sslmode=require`, but the config names no root certificate",
-        ));
+        let expected_result = Some(MissingRootCertificate);
 
         let result = PgPool::new(&config).err();
 
@@ -497,7 +505,7 @@ mod tests {
         let server = FakePostgresTlsServer::start().await;
         let pool = pool_trusting(&server, OTHER_ROOT_PEM);
 
-        let expected_result = Some("another error");
+        let expected_result = Some("FailedOperation");
 
         let result = backend_kind(pool.client().await);
 

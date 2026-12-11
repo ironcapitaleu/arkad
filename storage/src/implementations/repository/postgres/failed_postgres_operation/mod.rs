@@ -59,9 +59,7 @@ impl FailedPostgresOperation {
             || error
                 .source()
                 .is_some_and(<dyn std::error::Error>::is::<io::Error>);
-        let kind = if is_tls_failure(error) {
-            PostgresFailureKind::FailedOperation
-        } else if lost_connection {
+        let kind = if lost_connection && !is_tls_failure(error) {
             PostgresFailureKind::UnreachableDatabase
         } else {
             PostgresFailureKind::FailedOperation

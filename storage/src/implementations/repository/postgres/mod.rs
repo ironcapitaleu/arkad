@@ -17,7 +17,8 @@
 //! - [`pg_config`]: The [`PgConfig`] of a pool, and the [`InvalidDatabaseUrl`] and
 //!   [`InvalidRootCertificate`] errors.
 //! - [`failed_postgres_operation`]: The [`FailedPostgresOperation`] of a statement, and its conversion into a storage error.
-//! - [`pg_pool`]: The [`PgPool`], and the [`PgClient`] and [`PgTransaction`] it gives.
+//! - [`pg_pool`]: The [`PgPool`], the [`PgClient`] and [`PgTransaction`] it gives, and the
+//!   [`MissingRootCertificate`] error.
 //! - [`pg_row`]: The [`PgRow`] of a result.
 //!
 //! ## Usage
@@ -58,7 +59,7 @@ pub mod pg_row;
 
 pub use failed_postgres_operation::FailedPostgresOperation;
 pub use pg_config::{InvalidDatabaseUrl, InvalidRootCertificate, PgConfig};
-pub use pg_pool::{PgClient, PgPool, PgTransaction};
+pub use pg_pool::{MissingRootCertificate, PgClient, PgPool, PgTransaction};
 pub use pg_row::PgRow;
 /// The traits and the type that bind a parameter and read a column, so an adapter names no type
 /// of `tokio-postgres`.
