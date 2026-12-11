@@ -4,11 +4,14 @@
 //! [`PgTransaction`] that run statements on one of its connections.
 
 use std::future::Future;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use deadpool_postgres::{Manager, ManagerConfig, Object, Pool, RecyclingMethod, Runtime, Timeouts};
-use tokio_postgres::NoTls;
+use rustls::ClientConfig;
+use rustls::crypto::aws_lc_rs;
+use tokio_postgres_rustls::MakeRustlsConnect;
 
 use super::constants::{POOL_CREATE_TIMEOUT, POOL_RECYCLE_TIMEOUT, POOL_WAIT_TIMEOUT};
 use super::{FailedPostgresOperation, PgConfig, PgParam, PgRow};
@@ -153,7 +156,9 @@ async fn within<T>(
 impl PgPool {
     /// Creates a pool of at most [`PgConfig::max_size`] connections to the database of `config`.
     ///
-    /// A caller waits at most [`POOL_WAIT_TIMEOUT`] for a free connection.
+    /// A caller waits at most [`POOL_WAIT_TIMEOUT`] for a free connection. If the URL sets
+    /// `sslmode=require`, each connection uses TLS, and trusts only the root certificates of
+    /// `config`.
     ///
     /// # Panics
     ///
@@ -162,10 +167,7 @@ impl PgPool {
     pub fn new(config: &PgConfig) -> Self {
         let manager = Manager::from_config(
             config.connection().clone(),
-            // Deviation: the client connects without TLS. No `main` builds a pool yet, and a
-            // hosted connection needs the CA of Supabase. `PgConfig::new` refuses a URL without
-            // `sslmode=disable`, so no URL connects in cleartext by mistake.
-            NoTls,
+            MakeRustlsConnect::new(tls_config(config)),
             ManagerConfig {
                 recycling_method: RecyclingMethod::Fast,
             },
@@ -248,6 +250,16 @@ impl PgClient {
     }
 }
 
+/// Returns the TLS settings of each connection: TLS 1.2 or 1.3, the root certificates of
+/// `config`, and no client certificate.
+fn tls_config(config: &PgConfig) -> ClientConfig {
+    ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .expect("Given the default provider of `aws-lc-rs`, it should always support the default TLS versions")
+        .with_root_certificates(config.root_store())
+        .with_no_client_auth()
+}
+
 /// Returns the connection of a [`PgClient`], for the transaction it starts.
 const fn connection_of(connection: &mut Option<Object>) -> &mut Object {
     connection.as_mut().expect(CONNECTION_EXPECT)
@@ -298,6 +310,9 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::tests::fixtures::fake_postgres_tls_server::{
+        FakePostgresTlsServer, OTHER_ROOT_PEM, TEST_ROOT_PEM,
+    };
     use crate::{BackendError, ReadError};
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -399,6 +414,47 @@ mod tests {
         let expected_result = Some("UnreachableStorage");
 
         let result = backend_kind(pool.client().await);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a pool of one connection to `server` that trusts the roots of `root_pem`.
+    fn pool_trusting(server: &FakePostgresTlsServer, root_pem: &str) -> PgPool {
+        let max_size = NonZeroUsize::new(1)
+            .expect("Given a hardcoded size above zero, the creation should always succeed");
+        let config = PgConfig::new(&server.url(), max_size)
+            .expect("Given the URL of the fake server, the parse should always succeed")
+            .with_root_certificates(root_pem)
+            .expect("Given a fixture root certificate, the parse should always succeed");
+        PgPool::new(&config)
+    }
+
+    #[tokio::test]
+    async fn should_reach_the_login_when_the_server_certificate_chains_to_a_trusted_root() {
+        let server = FakePostgresTlsServer::start().await;
+        let pool = pool_trusting(&server, TEST_ROOT_PEM);
+
+        let expected_result = Some(
+            "[FailedPostgresOperation] Postgres operation failed, Reason: 'SQLSTATE 28P01: password authentication failed for user \"postgres\"'"
+                .to_owned(),
+        );
+
+        let result = pool.client().await.err().map(|error| error.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_the_handshake_when_the_server_certificate_chains_to_an_untrusted_root() {
+        let server = FakePostgresTlsServer::start().await;
+        let pool = pool_trusting(&server, OTHER_ROOT_PEM);
+
+        let expected_result = Some(
+            "[FailedPostgresOperation] Postgres operation failed, Reason: 'error performing TLS handshake: invalid peer certificate: UnknownIssuer'"
+                .to_owned(),
+        );
+
+        let result = pool.client().await.err().map(|error| error.to_string());
 
         assert_eq!(result, expected_result);
     }

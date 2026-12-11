@@ -16,6 +16,9 @@
 //!   leases in memory.
 //! - [`fake_list_repository`]: A fake that lists and reads its seeded entries, in byte order of
 //!   the key text.
+//! - `fake_postgres_tls_server`: A local Postgres server that accepts one TLS handshake and
+//!   refuses the login, for the TLS tests of the Postgres client. Only the feature `postgres`
+//!   compiles it.
 //! - [`fake_read_repository`]: A fake [`ReadRepository`](crate::ReadRepository) initialized
 //!   with key-to-record entries.
 //! - [`fake_read_write_repository`]: A fake that implements both
@@ -36,6 +39,8 @@ pub mod fake_gcs_server;
 pub mod fake_lease_repository;
 pub mod fake_list_repository;
 pub mod fake_listing_resolver;
+#[cfg(feature = "postgres")]
+pub mod fake_postgres_tls_server;
 pub mod fake_read_repository;
 pub mod fake_read_write_repository;
 pub mod fake_write_repository;

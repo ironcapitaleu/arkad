@@ -13,6 +13,8 @@ use tokio_postgres::error::SqlState;
 
 use crate::{BackendError, ReadError, WriteError};
 
+use super::error_text;
+
 /// The error of a statement, a pool, or a column read of the Postgres client.
 ///
 /// It holds the kind of the failure, taken from the SQLSTATE where Postgres sends one, and a
@@ -64,7 +66,7 @@ impl FailedPostgresOperation {
         };
         Self {
             kind,
-            reason: error.to_string(),
+            reason: error_text(error),
         }
     }
 

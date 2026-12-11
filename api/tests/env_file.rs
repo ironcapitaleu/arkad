@@ -25,17 +25,25 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 use api::config::{
-    INTERNAL_DOCS_ENABLED_ENV_VAR, PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SUPABASE_URL_ENV_VAR,
+    API_KEY_ENVIRONMENT_ENV_VAR, DATABASE_URL_ENV_VAR, INTERNAL_DOCS_ENABLED_ENV_VAR,
+    PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SUPABASE_URL_ENV_VAR,
 };
 use api::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
 /// The variables that the binary reads. Each run removes them from the environment it inherits.
-const CONFIG_ENV_VARS: [&str; 4] = [
+const CONFIG_ENV_VARS: [&str; 6] = [
     PORT_ENV_VAR,
     SUPABASE_URL_ENV_VAR,
     PLAN_LIMITS_ENV_VAR,
     INTERNAL_DOCS_ENABLED_ENV_VAR,
+    DATABASE_URL_ENV_VAR,
+    API_KEY_ENVIRONMENT_ENV_VAR,
 ];
+
+/// The URL of the database of the local stack. The binary opens no connection at start, so no
+/// database needs to listen.
+const LOCAL_DATABASE_URL: &str =
+    "postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable";
 
 /// The events of the log line that ends a startup, as `api::logging::ApiEvent` writes them.
 const STARTUP_EVENTS: [&str; 2] = ["api_started", "api_startup_failed"];
@@ -121,7 +129,7 @@ async fn should_listen_on_the_port_of_the_env_file_when_the_shell_sets_no_variab
     let supabase_url = serve_fake_supabase().await;
     let port = free_port();
     let env_file = format!(
-        "PORT={port}\nSUPABASE_URL={supabase_url}\nPLAN_LIMITS='{SAMPLE_PLAN_LIMITS_JSON}'\n"
+        "PORT={port}\nSUPABASE_URL={supabase_url}\nPLAN_LIMITS='{SAMPLE_PLAN_LIMITS_JSON}'\nDATABASE_URL={LOCAL_DATABASE_URL}\nAPI_KEY_ENVIRONMENT=test\n"
     );
     let directory = working_directory("file_only", Some(&env_file));
     let shell_vars = Vec::new();
@@ -167,6 +175,8 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
         (PORT_ENV_VAR, port.to_string()),
         (SUPABASE_URL_ENV_VAR, supabase_url),
         (PLAN_LIMITS_ENV_VAR, SAMPLE_PLAN_LIMITS_JSON.to_owned()),
+        (DATABASE_URL_ENV_VAR, LOCAL_DATABASE_URL.to_owned()),
+        (API_KEY_ENVIRONMENT_ENV_VAR, "test".to_owned()),
     ];
 
     let expected_result = json!({
@@ -191,6 +201,32 @@ async fn should_fail_to_start_without_logging_the_entry_when_an_entry_of_the_env
         "event": "api_startup_failed",
         "message": "[FailedEnvFileRead] Failed to read the local variables, Reason: 'the entry SUPABASE_SECRET_KEY does not parse at character 36'",
         "context": { "path": ".env" },
+    });
+
+    let result = first_startup_log(directory, shell_vars).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn should_fail_to_start_with_the_name_of_the_variable_when_the_database_url_prefers_tls() {
+    let supabase_url = serve_fake_supabase().await;
+    let directory = working_directory("database_url_prefers_tls", None);
+    let shell_vars = vec![
+        (PORT_ENV_VAR, free_port().to_string()),
+        (SUPABASE_URL_ENV_VAR, supabase_url),
+        (PLAN_LIMITS_ENV_VAR, SAMPLE_PLAN_LIMITS_JSON.to_owned()),
+        (
+            DATABASE_URL_ENV_VAR,
+            "postgres://postgres:postgres@127.0.0.1:54329/postgres?sslmode=prefer".to_owned(),
+        ),
+        (API_KEY_ENVIRONMENT_ENV_VAR, "test".to_owned()),
+    ];
+
+    let expected_result = json!({
+        "event": "api_startup_failed",
+        "message": "[FailedConfigRead] Failed to read the configuration, Caused by: [InvalidEnvVar] Environment variable 'DATABASE_URL' holds an invalid value, Reason: 'The URL must set `sslmode=require`, or `sslmode=disable` for a database without TLS'",
+        "context": { "env_var": "DATABASE_URL" },
     });
 
     let result = first_startup_log(directory, shell_vars).await;

@@ -11,10 +11,17 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use api::AppState;
-use api::config::{Config, InternalDocs};
-use api::implementations::SupabaseTokenVerifier;
+use api::config::{
+    Config, ConfigError, DATABASE_POOL_SIZE, DATABASE_URL_ENV_VAR, DatabaseUrl, InternalDocs,
+    SUPABASE_ROOT_CERTIFICATE_PEM,
+};
+use api::implementations::{
+    PgAccountPlanRepository, PgApiKeyRepository, PgQuotaStore, SupabaseTokenVerifier,
+};
 use api::logging::{ApiEvent, init_logger};
+use api::routes::v1::account::api_keys::ApiKeys;
 use serde_json::json;
+use storage::implementations::repository::postgres::{PgConfig, PgPool};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -102,15 +109,12 @@ async fn run() -> ExitCode {
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(error) => {
-            tracing::error!(
-                event = %ApiEvent::StartupFailed,
-                message = %format!(
-                    "[FailedConfigRead] Failed to read the configuration, Caused by: {error}"
-                ),
-                context = %json!({ "env_var": error.name() }),
-            );
+            log_config_error(&error);
             return ExitCode::FAILURE;
         }
+    };
+    let Some(pool) = create_pool(config.database_url()) else {
+        return ExitCode::FAILURE;
     };
 
     let Some(verifier) = create_token_verifier(config.supabase_url()).await else {
@@ -118,7 +122,11 @@ async fn run() -> ExitCode {
     };
     let verifier = Arc::new(verifier);
     let _refresh_task = SupabaseTokenVerifier::spawn_refresh(&verifier);
-    let state = AppState::new(verifier, config.plan_limits().clone());
+    let state = with_database_stores(
+        AppState::new(verifier, config.plan_limits().clone()),
+        pool,
+        &config,
+    );
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -164,6 +172,42 @@ async fn run() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Logs a `startup_failed` event for `error`, with the name of its variable.
+fn log_config_error(error: &ConfigError) {
+    tracing::error!(
+        event = %ApiEvent::StartupFailed,
+        message = %format!("[FailedConfigRead] Failed to read the configuration, Caused by: {error}"),
+        context = %json!({ "env_var": error.name() }),
+    );
+}
+
+/// Creates the pool of [`DATABASE_POOL_SIZE`] connections to the database at `url`. A
+/// connection with `sslmode=require` trusts only [`SUPABASE_ROOT_CERTIFICATE_PEM`].
+///
+/// The pool opens a connection when a request needs one, so an unreachable database fails the
+/// request, not the start. Logs the failure and returns `None` if `url` is not valid.
+fn create_pool(url: &DatabaseUrl) -> Option<PgPool> {
+    match PgConfig::new(url.as_str(), DATABASE_POOL_SIZE) {
+        Ok(config) => Some(PgPool::new(&trusting_supabase(config))),
+        Err(error) => {
+            log_config_error(&ConfigError::invalid_env_var(
+                DATABASE_URL_ENV_VAR,
+                error.reason,
+            ));
+            None
+        }
+    }
+}
+
+/// Returns `config` with [`SUPABASE_ROOT_CERTIFICATE_PEM`] as its only trusted root.
+fn trusting_supabase(config: PgConfig) -> PgConfig {
+    config
+        .with_root_certificates(SUPABASE_ROOT_CERTIFICATE_PEM)
+        .expect(
+            "Given the root certificate compiled into the binary, the parse should always succeed",
+        )
+}
+
 /// Fetches the public keys of the Supabase project at `supabase_url` and creates the verifier.
 ///
 /// Logs the failure and returns `None` if the HTTP client or the fetch fails.
@@ -194,6 +238,19 @@ async fn create_token_verifier(supabase_url: &str) -> Option<SupabaseTokenVerifi
             None
         }
     }
+}
+
+/// Returns `state` with the stores of the API keys, the account plans, and the quota counts, all
+/// on `pool`. The keys take the environment of `config`.
+fn with_database_stores(state: AppState, pool: PgPool, config: &Config) -> AppState {
+    let api_keys = ApiKeys::new(
+        Arc::new(PgApiKeyRepository::new(pool.clone())),
+        config.key_environment(),
+    );
+    state
+        .with_api_keys(api_keys)
+        .with_account_plans(Arc::new(PgAccountPlanRepository))
+        .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
 }
 
 /// Completes on `Ctrl+C` or on `SIGTERM`.
@@ -274,6 +331,40 @@ mod tests {
         let expected_result = "an entry does not parse at character 7";
 
         let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const HOSTED_URL: &str = "postgres://postgres.project:password@aws-0-eu-central-2.pooler.supabase.com:6543/postgres?sslmode=require";
+
+    #[test]
+    fn should_parse_the_compiled_in_root_for_supabase_root_certificate_pem() {
+        let config = PgConfig::new(HOSTED_URL, DATABASE_POOL_SIZE)
+            .expect("Given a valid hardcoded URL, the parse should always succeed");
+
+        let _trusting_supabase = trusting_supabase(config);
+    }
+
+    #[test]
+    fn should_create_a_pool_when_the_database_url_requires_tls() {
+        let url = DatabaseUrl::new(HOSTED_URL.to_owned());
+
+        let expected_result = Some(());
+
+        let result = create_pool(&url).map(|_pool| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_pool_when_the_database_url_prefers_tls() {
+        let url = DatabaseUrl::new(
+            "postgres://postgres:postgres@127.0.0.1:54329/postgres?sslmode=prefer".to_owned(),
+        );
+
+        let expected_result = None;
+
+        let result = create_pool(&url).map(|_pool| ());
 
         assert_eq!(result, expected_result);
     }
