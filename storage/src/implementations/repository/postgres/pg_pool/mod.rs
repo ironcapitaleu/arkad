@@ -14,7 +14,7 @@ use rustls::crypto::aws_lc_rs;
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use super::constants::{POOL_CREATE_TIMEOUT, POOL_RECYCLE_TIMEOUT, POOL_WAIT_TIMEOUT};
-use super::{FailedPostgresOperation, PgConfig, PgParam, PgRow};
+use super::{FailedPostgresOperation, InvalidRootCertificate, PgConfig, PgParam, PgRow};
 
 /// The message of the `expect` on the connection of a [`PgClient`]. Only its `drop` takes the
 /// connection out.
@@ -160,11 +160,20 @@ impl PgPool {
     /// `sslmode=require`, each connection uses TLS, and trusts only the root certificates of
     /// `config`.
     ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidRootCertificate`] if the URL sets `sslmode=require` and `config` names no
+    /// root certificate, because every handshake would fail.
+    ///
     /// # Panics
     ///
     /// Does not panic: `new` sets both the time limits and the runtime that they need.
-    #[must_use]
-    pub fn new(config: &PgConfig) -> Self {
+    pub fn new(config: &PgConfig) -> Result<Self, InvalidRootCertificate> {
+        if config.requires_tls_without_root() {
+            return Err(InvalidRootCertificate::new(
+                "The URL sets `sslmode=require`, but the config names no root certificate",
+            ));
+        }
         let manager = Manager::from_config(
             config.connection().clone(),
             MakeRustlsConnect::new(tls_config(config)),
@@ -183,10 +192,10 @@ impl PgPool {
             .timeouts(timeouts)
             .build()
             .expect("Given a runtime for the time limits, building the pool should never fail");
-        Self {
+        Ok(Self {
             inner,
             statement_timeout: config.statement_timeout(),
-        }
+        })
     }
 
     /// Returns a free connection of the pool, and opens one if none is free.
@@ -355,6 +364,7 @@ mod tests {
             .expect("Given the URL of a test database, the parse should always succeed")
             .with_statement_timeout(Duration::from_millis(100));
         let client = PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed")
             .client()
             .await
             .expect("Given a reachable test database, a connection should always open");
@@ -377,7 +387,8 @@ mod tests {
         let config = PgConfig::new(&url, max_size)
             .expect("Given the URL of a test database, the parse should always succeed")
             .with_statement_timeout(Duration::from_millis(100));
-        let pool = PgPool::new(&config);
+        let pool = PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed");
         let client = pool
             .client()
             .await
@@ -409,7 +420,8 @@ mod tests {
             max_size,
         )
         .expect("Given a valid hardcoded URL, the parse should always succeed");
-        let pool = PgPool::new(&config);
+        let pool = PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed");
 
         let expected_result = Some("UnreachableStorage");
 
@@ -427,6 +439,7 @@ mod tests {
             .with_root_certificates(root_pem)
             .expect("Given a fixture root certificate, the parse should always succeed");
         PgPool::new(&config)
+            .expect("Given a config with a root certificate, the pool should always build")
     }
 
     #[tokio::test]
@@ -455,6 +468,38 @@ mod tests {
         );
 
         let result = pool.client().await.err().map(|error| error.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_an_invalid_root_certificate_when_the_url_requires_tls_and_no_root_is_named() {
+        let max_size = NonZeroUsize::new(1)
+            .expect("Given a hardcoded size above zero, the creation should always succeed");
+        let config = PgConfig::new(
+            "postgres://postgres:postgres@127.0.0.1:6543/postgres?sslmode=require",
+            max_size,
+        )
+        .expect("Given a valid hardcoded URL, the parse should always succeed");
+
+        let expected_result = Some(InvalidRootCertificate::new(
+            "The URL sets `sslmode=require`, but the config names no root certificate",
+        ));
+
+        let result = PgPool::new(&config).err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_a_failed_operation_when_the_server_certificate_chains_to_an_untrusted_root()
+     {
+        let server = FakePostgresTlsServer::start().await;
+        let pool = pool_trusting(&server, OTHER_ROOT_PEM);
+
+        let expected_result = Some("another error");
+
+        let result = backend_kind(pool.client().await);
 
         assert_eq!(result, expected_result);
     }

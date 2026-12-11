@@ -59,7 +59,9 @@ impl FailedPostgresOperation {
             || error
                 .source()
                 .is_some_and(<dyn std::error::Error>::is::<io::Error>);
-        let kind = if lost_connection {
+        let kind = if is_tls_failure(error) {
+            PostgresFailureKind::FailedOperation
+        } else if lost_connection {
             PostgresFailureKind::UnreachableDatabase
         } else {
             PostgresFailureKind::FailedOperation
@@ -88,6 +90,29 @@ impl FailedPostgresOperation {
             },
         }
     }
+}
+
+/// Returns whether `error` comes from a failed TLS handshake, such as a server certificate that
+/// chains to no trusted root. The handshake error arrives inside an [`io::Error`], so without this
+/// check it counts as a lost connection, which a retry can mend. A retry does not mend a failed
+/// handshake.
+fn is_tls_failure(error: &tokio_postgres::Error) -> bool {
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let tls_error = cause.downcast_ref::<io::Error>().map_or_else(
+            || cause.is::<rustls::Error>(),
+            |io_error| {
+                io_error
+                    .get_ref()
+                    .is_some_and(<dyn std::error::Error + Send + Sync>::is::<rustls::Error>)
+            },
+        );
+        if tls_error {
+            return true;
+        }
+        source = cause.source();
+    }
+    false
 }
 
 /// Returns the kind of the failure that the SQLSTATE `code` names.

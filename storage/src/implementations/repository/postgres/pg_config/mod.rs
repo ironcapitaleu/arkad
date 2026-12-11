@@ -11,6 +11,7 @@
 use std::fmt::{self, Debug, Formatter};
 use std::num::NonZeroUsize;
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use rustls::RootCertStore;
@@ -36,12 +37,12 @@ const SSL_MODE_REASON: &str =
 /// and the root certificates that the pool trusts.
 ///
 /// Its `Debug` output leaves the URL out, because the URL holds the password.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct PgConfig {
     connection: tokio_postgres::Config,
     max_size: NonZeroUsize,
     statement_timeout: Duration,
-    root_certificates: Vec<CertificateDer<'static>>,
+    root_store: Arc<RootCertStore>,
 }
 
 impl PgConfig {
@@ -87,7 +88,7 @@ impl PgConfig {
             connection,
             max_size,
             statement_timeout: STATEMENT_TIMEOUT,
-            root_certificates: Vec::new(),
+            root_store: Arc::new(RootCertStore::empty()),
         })
     }
 
@@ -102,19 +103,20 @@ impl PgConfig {
     /// Returns [`InvalidRootCertificate`] if `pem` holds no certificate, or a certificate that does
     /// not parse.
     pub fn with_root_certificates(self, pem: &str) -> Result<Self, InvalidRootCertificate> {
-        let root_certificates = CertificateDer::pem_slice_iter(pem.as_bytes())
+        let certificates = CertificateDer::pem_slice_iter(pem.as_bytes())
             .collect::<Result<Vec<_>, _>>()
             .map_err(|error| InvalidRootCertificate::new(error.to_string()))?;
-        if root_certificates.is_empty() {
+        if certificates.is_empty() {
             return Err(InvalidRootCertificate::new("The text holds no certificate"));
         }
-        for certificate in &root_certificates {
-            RootCertStore::empty()
-                .add(certificate.clone())
+        let mut root_store = RootCertStore::empty();
+        for certificate in certificates {
+            root_store
+                .add(certificate)
                 .map_err(|error| InvalidRootCertificate::new(error.to_string()))?;
         }
         Ok(Self {
-            root_certificates,
+            root_store: Arc::new(root_store),
             ..self
         })
     }
@@ -144,14 +146,14 @@ impl PgConfig {
     }
 
     /// Returns the store of the trusted root certificates, for the pool.
-    pub(super) fn root_store(&self) -> RootCertStore {
-        let mut store = RootCertStore::empty();
-        for certificate in &self.root_certificates {
-            store.add(certificate.clone()).expect(
-                "Given certificates that `with_root_certificates` added to a store, adding them again should never fail",
-            );
-        }
-        store
+    pub(super) fn root_store(&self) -> Arc<RootCertStore> {
+        Arc::clone(&self.root_store)
+    }
+
+    /// Returns whether a connection needs TLS but the config trusts no root, so that every
+    /// connection would fail its handshake.
+    pub(super) fn requires_tls_without_root(&self) -> bool {
+        self.connection.get_ssl_mode() == SslMode::Require && self.root_store.is_empty()
     }
 }
 

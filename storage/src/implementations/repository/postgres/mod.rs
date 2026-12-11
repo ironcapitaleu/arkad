@@ -36,7 +36,8 @@
 //!         .expect("Given a hardcoded size above zero, the creation should always succeed");
 //!     let config = PgConfig::new(url, max_size)
 //!         .expect("Given the URL of the local stack, the parse should always succeed");
-//!     let pool = PgPool::new(&config);
+//!     let pool = PgPool::new(&config)
+//!         .expect("Given a URL with `sslmode=disable`, building the pool should always succeed");
 //!     let client = pool.client().await?;
 //!     let environment = "test";
 //!     let row = client

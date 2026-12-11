@@ -5,6 +5,11 @@
 //!
 //! The certificate of the server names the host `127.0.0.1` and chains to [`TEST_ROOT_PEM`].
 //! [`OTHER_ROOT_PEM`] is a root that signed no certificate of the server.
+//!
+//! The three certificates use P-256 keys and expire on 2126-11-17. To make new ones, create two
+//! self-signed roots with `openssl req -x509 -days 36500 -addext "basicConstraints=critical,CA:TRUE"`,
+//! then sign a server certificate with `subjectAltName=IP:127.0.0.1` and
+//! `extendedKeyUsage=serverAuth` by `test_root.pem`. Store its key in PKCS#8 as `server_key.pem`.
 
 use std::net::SocketAddr;
 use std::sync::Arc;

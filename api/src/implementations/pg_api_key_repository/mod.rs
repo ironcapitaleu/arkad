@@ -343,6 +343,7 @@ mod tests {
         )
         .expect("Given a valid hardcoded URL, the parse should always succeed");
         PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed")
     }
 
     const LOCK_EXPECT: &str = "Given a writer that never panics while it holds the lock, the lock should never be poisoned";

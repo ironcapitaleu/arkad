@@ -86,8 +86,10 @@ because `prefer` falls back to cleartext. With `sslmode=require`, the pool conne
 through `tokio-postgres-rustls`
 ([ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md)). It trusts only
 the root certificates that `PgConfig::with_root_certificates` names, and it checks that the server
-certificate names the host of the URL. A config that names no root trusts none, so each TLS
-connection fails. The `api` names the root of the shared pooler of Supabase
+certificate names the host of the URL. `PgPool::new` refuses a config with `sslmode=require`
+that names no root, because each handshake would fail. A failed handshake maps to a failed
+operation, not to an unreachable database, because a retry does not mend it. The `api` names the
+root of the shared pooler of Supabase
 ([ADR 0123](../../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
 
 ```rust
