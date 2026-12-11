@@ -9,10 +9,6 @@ use crate::traits::token_verifier::{TokenError, VerifiedToken};
 
 /// The claims of the login tokens of one token issuer, such as Supabase Auth.
 ///
-/// [`JwtVerifier`](super::JwtVerifier) checks the signature of a token, then deserializes its
-/// payload into the implementor and calls [`JwtClaims::check`]. So an implementor holds only what
-/// differs between issuers: the claims a token carries and the rules they must meet.
-///
 /// # Required Traits
 ///
 /// - [`DeserializeOwned`]: the verifier deserializes the payload of a token into the implementor.

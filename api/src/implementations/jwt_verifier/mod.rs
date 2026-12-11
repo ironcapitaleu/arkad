@@ -37,8 +37,9 @@ pub mod jwt_claims;
 pub use jwks_source::{HttpJwksSource, JwksSource};
 pub use jwt_claims::JwtClaims;
 
-/// How often the task of [`JwtVerifier::spawn_refresh`] refreshes the keys. It matches the edge
-/// cache of the JWKS endpoint at Supabase.
+/// How often the task of [`JwtVerifier::spawn_refresh`] refreshes the keys, for every issuer.
+///
+/// Ten minutes matches the edge cache of the JWKS endpoint of Supabase.
 pub const REFRESH_INTERVAL: Duration = Duration::from_mins(10);
 
 /// The shortest time between two refreshes that a token with an unknown key ID starts.
@@ -81,7 +82,8 @@ struct SigningKey {
 impl<C: JwtClaims> JwtVerifier<C> {
     /// Creates the verifier with the keys of `source`, for the tokens of `issuer`.
     ///
-    /// `issuer` is the value that [`JwtClaims::check`] compares the `iss` claim with.
+    /// `issuer` is the value that [`JwtClaims::check`] compares the `iss` claim with, as given. A
+    /// trailing `/` that the `iss` claim lacks makes every token fail.
     ///
     /// # Errors
     ///
@@ -303,7 +305,11 @@ fn invalid_token_format(error: &JwtError) -> TokenError {
 
 #[cfg(test)]
 mod tests {
-    use jsonwebtoken::jwk::JwkSet;
+    use std::sync::atomic::Ordering;
+
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use jsonwebtoken::{EncodingKey, Header};
     use pretty_assertions::assert_eq;
     use serde::Deserialize;
     use serde_json::{Value, json};
@@ -334,6 +340,10 @@ mod tests {
         }
     }
 
+    fn claims() -> Value {
+        json!({ "iss": ISSUER })
+    }
+
     fn verified_token() -> VerifiedToken {
         VerifiedToken {
             account_id: AccountId::from_uuid(Uuid::from_u128(1)),
@@ -342,17 +352,48 @@ mod tests {
         }
     }
 
-    async fn verifier(key: &TestSigningKey) -> JwtVerifier<TestClaims> {
-        let source = FakeJwksSource::answering(vec![Ok(JwkSet {
-            keys: vec![key.jwk()],
-        })]);
-        JwtVerifier::with_source(Box::new(source), ISSUER)
-            .await
-            .expect("Given a source with a decodable test key, creating the verifier should always succeed")
+    fn key_set(keys: &[&TestSigningKey]) -> JwkSet {
+        JwkSet {
+            keys: keys.iter().map(|key| key.jwk()).collect(),
+        }
     }
 
-    fn claims_of(issuer: &str) -> Value {
-        json!({ "iss": issuer })
+    async fn verifier_with(source: FakeJwksSource) -> JwtVerifier<TestClaims> {
+        JwtVerifier::with_source(Box::new(source), ISSUER)
+            .await
+            .expect("Given a source with decodable test keys, creating the verifier should always succeed")
+    }
+
+    async fn verifier(keys: &[&TestSigningKey]) -> JwtVerifier<TestClaims> {
+        verifier_with(FakeJwksSource::answering(vec![Ok(key_set(keys))])).await
+    }
+
+    fn failed_key_fetch_error() -> TokenError {
+        TokenError::FailedKeyFetch {
+            reason: "the JWKS endpoint answered 503".to_owned(),
+        }
+    }
+
+    /// Returns the public JWK of `key` with `field` set to `value`, or removed if `value` is null.
+    fn jwk_with(key: &TestSigningKey, field: &str, value: Value) -> Jwk {
+        let mut jwk = serde_json::to_value(key.jwk())
+            .expect("Given a JWK of a generated key, serializing it should always succeed");
+        if value.is_null() {
+            jwk.as_object_mut()
+                .map(|object| object.remove(field))
+                .expect("Given a serialized JWK, it should always be a JSON object");
+        } else {
+            jwk[field] = value;
+        }
+        serde_json::from_value(jwk)
+            .expect("Given a JWK with one changed field, parsing it should always succeed")
+    }
+
+    async fn verifier_from_jwk(jwk: Jwk) -> JwtVerifier<TestClaims> {
+        verifier_with(FakeJwksSource::answering(vec![Ok(JwkSet {
+            keys: vec![jwk],
+        })]))
+        .await
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -362,10 +403,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_verified_token_of_the_claims_when_a_known_key_signed_the_token() {
+    async fn should_return_the_verified_token_when_an_es256_key_signed_the_token() {
         let key = TestSigningKey::es256("key-1");
-        let verifier = verifier(&key).await;
-        let token = key.sign(&claims_of(ISSUER));
+        let verifier = verifier(&[&key]).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Ok(verified_token());
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_verified_token_when_an_rs256_key_signed_the_token() {
+        let key = TestSigningKey::rs256("key-1");
+        let verifier = verifier(&[&key]).await;
+        let token = key.sign(&claims());
 
         let expected_result = Ok(verified_token());
 
@@ -377,8 +431,8 @@ mod tests {
     #[tokio::test]
     async fn should_return_the_error_of_the_claims_when_the_claims_fail_their_check() {
         let key = TestSigningKey::es256("key-1");
-        let verifier = verifier(&key).await;
-        let token = key.sign(&claims_of("https://other-issuer.test"));
+        let verifier = verifier(&[&key]).await;
+        let token = key.sign(&json!({ "iss": "https://other-issuer.test" }));
 
         let expected_result = Err(TokenError::InvalidClaim {
             claim: "iss".to_owned(),
@@ -391,11 +445,42 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_invalid_signature_when_another_key_signed_a_payload_that_the_claims_reject()
+    async fn should_return_invalid_token_format_when_the_payload_does_not_deserialize_into_the_claims()
+     {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&key]).await;
+        let token = key.sign(&json!({ "iss": 5 }));
+
+        let expected_result = Err(TokenError::InvalidTokenFormat {
+            reason: "a part is not the expected JSON".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_signature_when_another_key_signed_claims_that_fail_their_check()
+    {
+        let known_key = TestSigningKey::es256("key-1");
+        let forging_key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&known_key]).await;
+        let token = forging_key.sign(&json!({ "iss": "https://other-issuer.test" }));
+
+        let expected_result = Err(TokenError::InvalidSignature);
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_signature_when_another_key_signed_a_payload_that_does_not_deserialize_into_the_claims()
      {
         let known_key = TestSigningKey::es256("key-1");
         let forging_key = TestSigningKey::es256("key-1");
-        let verifier = verifier(&known_key).await;
+        let verifier = verifier(&[&known_key]).await;
         let token = forging_key.sign(&json!({}));
 
         let expected_result = Err(TokenError::InvalidSignature);
@@ -406,17 +491,383 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_invalid_token_format_when_the_payload_does_not_deserialize_into_the_claims()
-     {
+    async fn should_return_unknown_signing_key_when_the_key_id_is_unknown() {
+        let known_key = TestSigningKey::es256("key-1");
+        let other_key = TestSigningKey::es256("key-2");
+        let verifier = verifier(&[&known_key]).await;
+        let token = other_key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-2".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_signature_when_the_algorithm_does_not_match_the_key() {
+        let ec_key = TestSigningKey::es256("key-1");
+        let rsa_key = TestSigningKey::rs256("key-1");
+        let verifier = verifier(&[&ec_key]).await;
+        let token = rsa_key.sign(&claims());
+
+        let expected_result = Err(TokenError::InvalidSignature);
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_token_format_when_the_token_uses_hs256() {
         let key = TestSigningKey::es256("key-1");
-        let verifier = verifier(&key).await;
-        let token = key.sign(&json!({ "iss": 5 }));
+        let verifier = verifier(&[&key]).await;
+        let mut header = Header::new(Algorithm::HS256);
+        header.kid = Some("key-1".to_owned());
+        let secret = EncodingKey::from_secret(b"a-shared-secret-of-32-bytes-long")
+            .expect("Given a hardcoded shared secret, building the key should always succeed");
+        let token = jsonwebtoken::encode(&header, &claims(), &secret)
+            .expect("Given a shared secret and JSON claims, signing should always succeed");
+
+        let expected_result = Err(TokenError::InvalidTokenFormat {
+            reason: "the algorithm is not ES256 or RS256".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_token_format_when_the_header_names_no_key() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&key]).await;
+        let token = key.sign_without_key_id(&claims());
+
+        let expected_result = Err(TokenError::InvalidTokenFormat {
+            reason: "the header names no key".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_token_format_when_the_token_is_not_a_jwt() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&key]).await;
+        let token = "not-a-jwt";
+
+        let expected_result = Err(TokenError::InvalidTokenFormat {
+            reason: "the token does not have three parts".to_owned(),
+        });
+
+        let result = verifier.verify(token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_token_format_when_the_token_uses_alg_none() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&key]).await;
+        // `{"alg":"none","kid":"key-1"}`, the claims, and an empty signature.
+        let token = format!(
+            "eyJhbGciOiJub25lIiwia2lkIjoia2V5LTEifQ.{}.",
+            URL_SAFE_NO_PAD.encode(claims().to_string())
+        );
 
         let expected_result = Err(TokenError::InvalidTokenFormat {
             reason: "a part is not the expected JSON".to_owned(),
         });
 
         let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unknown_signing_key_when_the_key_set_holds_only_a_shared_secret() {
+        let key = TestSigningKey::es256("key-1");
+        let secret: Jwk = serde_json::from_value(json!({
+            "kty": "oct", "kid": "key-1", "alg": "HS256", "k": "c2VjcmV0",
+        }))
+        .expect("Given a hardcoded symmetric JWK, parsing it should always succeed");
+        let verifier = verifier_from_jwk(secret).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-1".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unknown_signing_key_when_the_only_key_is_for_encryption() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier_from_jwk(jwk_with(&key, "use", json!("enc"))).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-1".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unknown_signing_key_when_the_only_key_is_on_another_curve() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier_from_jwk(jwk_with(&key, "crv", json!("P-384"))).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-1".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unknown_signing_key_when_the_only_key_names_another_algorithm() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier_from_jwk(jwk_with(&key, "alg", json!("RS256"))).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-1".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unknown_signing_key_when_the_only_key_has_no_key_id() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = verifier_from_jwk(jwk_with(&key, "kid", Value::Null)).await;
+        let token = key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-1".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_verified_token_when_the_first_of_two_keys_with_one_key_id_signed() {
+        let first_key = TestSigningKey::es256("key-1");
+        let second_key = TestSigningKey::es256("key-1");
+        let verifier = verifier(&[&first_key, &second_key]).await;
+        let token = first_key.sign(&claims());
+
+        let expected_result = Ok(verified_token());
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_return_the_verified_token_when_a_refresh_brings_the_unknown_key() {
+        let old_key = TestSigningKey::es256("key-1");
+        let new_key = TestSigningKey::es256("key-2");
+        let source = FakeJwksSource::answering(vec![
+            Ok(key_set(&[&old_key])),
+            Ok(key_set(&[&old_key, &new_key])),
+        ]);
+        let verifier = verifier_with(source).await;
+        let token = new_key.sign(&claims());
+
+        let expected_result = Ok(verified_token());
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_fetch_the_keys_again_when_a_token_has_an_unknown_key_id() {
+        let key = TestSigningKey::es256("key-1");
+        let unknown_key = TestSigningKey::es256("key-2");
+        let source =
+            FakeJwksSource::answering(vec![Ok(key_set(&[&key])), Err(failed_key_fetch_error())]);
+        let fetches = source.fetches();
+        let verifier = verifier_with(source).await;
+        let token = unknown_key.sign(&claims());
+
+        let expected_result = 2;
+
+        let _verified = verifier.verify(&token).await;
+        let result = fetches.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_fetch_no_keys_when_the_unknown_key_id_comes_again_within_30_seconds() {
+        let key = TestSigningKey::es256("key-1");
+        let unknown_key = TestSigningKey::es256("key-2");
+        let source = FakeJwksSource::answering(vec![Ok(key_set(&[&key]))]);
+        let fetches = source.fetches();
+        let verifier = verifier_with(source).await;
+        let token = unknown_key.sign(&claims());
+        let _first = verifier.verify(&token).await;
+        tokio::time::advance(Duration::from_secs(29)).await;
+
+        let expected_result = 2;
+
+        let _second = verifier.verify(&token).await;
+        let result = fetches.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_fetch_the_keys_again_when_the_unknown_key_id_comes_again_after_30_seconds() {
+        let key = TestSigningKey::es256("key-1");
+        let unknown_key = TestSigningKey::es256("key-2");
+        let source = FakeJwksSource::answering(vec![Ok(key_set(&[&key]))]);
+        let fetches = source.fetches();
+        let verifier = verifier_with(source).await;
+        let token = unknown_key.sign(&claims());
+        let _first = verifier.verify(&token).await;
+        tokio::time::advance(MIN_ON_DEMAND_REFRESH_INTERVAL).await;
+
+        let expected_result = 3;
+
+        let _second = verifier.verify(&token).await;
+        let result = fetches.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_return_unknown_signing_key_when_the_on_demand_refresh_fails() {
+        let key = TestSigningKey::es256("key-1");
+        let unknown_key = TestSigningKey::es256("key-2");
+        let source =
+            FakeJwksSource::answering(vec![Ok(key_set(&[&key])), Err(failed_key_fetch_error())]);
+        let verifier = verifier_with(source).await;
+        let token = unknown_key.sign(&claims());
+
+        let expected_result = Err(TokenError::UnknownSigningKey {
+            kid: "key-2".to_owned(),
+        });
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_key_fetch_when_a_refresh_fails() {
+        let key = TestSigningKey::es256("key-1");
+        let source =
+            FakeJwksSource::answering(vec![Ok(key_set(&[&key])), Err(failed_key_fetch_error())]);
+        let verifier = verifier_with(source).await;
+
+        let expected_result = Err(failed_key_fetch_error());
+
+        let result = verifier.refresh().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_return_failed_key_fetch_when_a_refresh_takes_longer_than_the_timeout() {
+        let key = TestSigningKey::es256("key-1");
+        let source = FakeJwksSource::answering(vec![Ok(key_set(&[&key]))]).hanging_after(1);
+        let verifier = verifier_with(source).await;
+
+        let expected_result = Err(TokenError::FailedKeyFetch {
+            reason: "the fetch took longer than 5 seconds".to_owned(),
+        });
+
+        let result = verifier.refresh().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_old_keys_when_a_refresh_fails() {
+        let key = TestSigningKey::es256("key-1");
+        let source =
+            FakeJwksSource::answering(vec![Ok(key_set(&[&key])), Err(failed_key_fetch_error())]);
+        let verifier = verifier_with(source).await;
+        let _refresh = verifier.refresh().await;
+        let token = key.sign(&claims());
+
+        let expected_result = Ok(verified_token());
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_old_keys_when_a_refreshed_key_does_not_decode() {
+        let key = TestSigningKey::es256("key-1");
+        let broken_key = jwk_with(&key, "x", json!("not base64url!"));
+        let source = FakeJwksSource::answering(vec![
+            Ok(key_set(&[&key])),
+            Ok(JwkSet {
+                keys: vec![broken_key],
+            }),
+        ]);
+        let verifier = verifier_with(source).await;
+        let _refresh = verifier.refresh().await;
+        let token = key.sign(&claims());
+
+        let expected_result = Ok(verified_token());
+
+        let result = verifier.verify(&token).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_fetch_the_keys_once_per_interval_when_the_refresh_task_runs() {
+        let key = TestSigningKey::es256("key-1");
+        let source = FakeJwksSource::answering(vec![Ok(key_set(&[&key]))]);
+        let fetches = source.fetches();
+        let verifier = Arc::new(verifier_with(source).await);
+        let _task = JwtVerifier::spawn_refresh(&verifier);
+
+        let expected_result = 3;
+
+        tokio::time::sleep(REFRESH_INTERVAL * 2 + Duration::from_secs(1)).await;
+        let result = fetches.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn should_end_the_refresh_task_when_the_verifier_drops() {
+        let key = TestSigningKey::es256("key-1");
+        let verifier = Arc::new(verifier(&[&key]).await);
+        let task = JwtVerifier::spawn_refresh(&verifier);
+        drop(verifier);
+
+        let expected_result = true;
+
+        let result = tokio::time::timeout(REFRESH_INTERVAL + Duration::from_secs(1), task)
+            .await
+            .is_ok_and(|joined| joined.is_ok());
 
         assert_eq!(result, expected_result);
     }
