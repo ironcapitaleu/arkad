@@ -5,6 +5,7 @@
 use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
+use crate::implementations::jwt_verifier::JwtClaims;
 use crate::shared::account_id::AccountId;
 use crate::traits::token_verifier::{TokenError, VerifiedToken};
 
@@ -54,7 +55,7 @@ impl Audience {
     }
 }
 
-impl SupabaseClaims {
+impl JwtClaims for SupabaseClaims {
     /// Checks the claims of a token whose signature passed, and returns its facts.
     ///
     /// # Errors
@@ -63,7 +64,7 @@ impl SupabaseClaims {
     /// Returns [`TokenError::InvalidSubject`] if `sub` is not a UUID. Returns
     /// [`TokenError::InvalidClaim`] if a claim is missing, or if `iss` differs from `issuer`, `aud`
     /// lacks `authenticated`, `role` is not `authenticated`, or `is_anonymous` is not `false`.
-    pub fn check(self, issuer: &str, now: Timestamp) -> Result<VerifiedToken, TokenError> {
+    fn check(self, issuer: &str, now: Timestamp) -> Result<VerifiedToken, TokenError> {
         let expires_at = Self::check_expiry(self.exp, now)?;
         let iss = required("iss", self.iss)?;
         if iss != issuer {
@@ -92,7 +93,9 @@ impl SupabaseClaims {
             expires_at,
         })
     }
+}
 
+impl SupabaseClaims {
     fn check_expiry(exp: Option<i64>, now: Timestamp) -> Result<Timestamp, TokenError> {
         let exp = required("exp", exp)?;
         let expires_at = Timestamp::from_second(exp)

@@ -1,35 +1,17 @@
 //! # Supabase Token Verifier
 //!
-//! Provides [`SupabaseTokenVerifier`], the [`TokenVerifier`] that checks Supabase login tokens
+//! Provides [`SupabaseTokenVerifier`], the [`JwtVerifier`] that checks Supabase login tokens
 //! against the public keys of a Supabase project.
 //!
 //! ## Modules
 //!
-//! - [`jwks_source`]: The [`JwksSource`] that the verifier gets the public keys from.
 //! - [`supabase_claims`]: The [`SupabaseClaims`] of a login token and their checks.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
-use std::time::Duration;
+use crate::implementations::jwt_verifier::{HttpJwksSource, JwtVerifier};
+use crate::traits::token_verifier::TokenError;
 
-use async_trait::async_trait;
-use jiff::Timestamp;
-use jsonwebtoken::errors::{Error as JwtError, ErrorKind};
-use jsonwebtoken::jwk::{
-    AlgorithmParameters, EllipticCurve, Jwk, JwkSet, KeyAlgorithm, PublicKeyUse,
-};
-use jsonwebtoken::{Algorithm, DecodingKey, Validation};
-use serde_json::json;
-use tokio::task::JoinHandle;
-use tokio::time::{Instant, MissedTickBehavior};
-
-use crate::logging::ApiEvent;
-use crate::traits::token_verifier::{TokenError, TokenVerifier, VerifiedToken};
-
-pub mod jwks_source;
 pub mod supabase_claims;
 
-pub use jwks_source::{HttpJwksSource, JwksSource};
 pub use supabase_claims::SupabaseClaims;
 
 /// The path of the public keys below the URL of a Supabase project.
@@ -38,57 +20,23 @@ const JWKS_PATH: &str = "/auth/v1/.well-known/jwks.json";
 /// The path of Supabase Auth below the URL of a Supabase project, which is the token issuer.
 const AUTH_PATH: &str = "/auth/v1";
 
-/// How often the task of [`SupabaseTokenVerifier::spawn_refresh`] refreshes the keys. It matches
-/// the edge cache of the JWKS endpoint at Supabase.
-pub const REFRESH_INTERVAL: Duration = Duration::from_mins(10);
-
-/// The shortest time between two refreshes that a token with an unknown key ID starts.
-pub const MIN_ON_DEMAND_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
-
-/// The longest time one fetch of the keys can take before it fails.
-pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// A [`TokenVerifier`] that checks a Supabase login token with the public keys of the project.
+/// A [`JwtVerifier`] that checks a Supabase login token with the public keys of the project.
 ///
-/// It accepts tokens that an `ES256` or an `RS256` key signs, and rejects every other algorithm,
-/// such as `HS256` and `none`. It checks the signature before it reads any claim. The claims it
-/// checks are those of [`SupabaseClaims::check`].
-///
-/// It gets the keys at creation and keeps them in memory. Three events refresh them:
-///
-/// - The task of [`Self::spawn_refresh`], every [`REFRESH_INTERVAL`].
-/// - A token with an unknown key ID, at most once per [`MIN_ON_DEMAND_REFRESH_INTERVAL`]. The
-///   verifier then checks the token again.
-/// - A call of [`Self::refresh`].
-///
-/// If a refresh fails, the verifier keeps the keys it has. Every fetch has a time limit, so the
-/// verifier and its [`TokenVerifier::verify`] need a Tokio runtime with the time driver enabled.
-#[derive(Debug)]
-pub struct SupabaseTokenVerifier {
-    issuer: String,
-    source: Box<dyn JwksSource>,
-    keys: RwLock<HashMap<String, SigningKey>>,
-    last_on_demand_refresh: Mutex<Option<Instant>>,
-}
-
-/// A public key of the project and the one algorithm it checks.
-#[derive(Debug)]
-struct SigningKey {
-    algorithm: Algorithm,
-    decoding_key: DecodingKey,
-}
+/// The claims it checks are those of [`SupabaseClaims`].
+pub type SupabaseTokenVerifier = JwtVerifier<SupabaseClaims>;
 
 impl SupabaseTokenVerifier {
     /// Fetches the public keys of the Supabase project at `supabase_url` and creates the verifier.
     ///
     /// `supabase_url` is the base URL of the project, such as `http://127.0.0.1:54321` for the
-    /// local stack. The keys come from `<supabase_url>/auth/v1/.well-known/jwks.json`.
+    /// local stack. The keys come from `<supabase_url>/auth/v1/.well-known/jwks.json`, and the
+    /// issuer is `<supabase_url>/auth/v1`.
     ///
     /// # Errors
     ///
     /// Returns [`TokenError::FailedKeyFetch`] if the request fails or takes longer than
-    /// [`FETCH_TIMEOUT`], the server answers with an error status, or a signing key in the body
-    /// does not decode.
+    /// [`FETCH_TIMEOUT`](crate::implementations::jwt_verifier::FETCH_TIMEOUT), the server answers
+    /// with an error status, or a signing key in the body does not decode.
     ///
     /// # Panics
     ///
@@ -96,249 +44,33 @@ impl SupabaseTokenVerifier {
     pub async fn fetch(client: &reqwest::Client, supabase_url: &str) -> Result<Self, TokenError> {
         let base_url = supabase_url.trim_end_matches('/');
         let source = HttpJwksSource::new(client.clone(), format!("{base_url}{JWKS_PATH}"));
-        Self::with_source(Box::new(source), base_url).await
+        Self::with_source(Box::new(source), &format!("{base_url}{AUTH_PATH}")).await
     }
-
-    /// Creates the verifier with the keys of `source`, for the project at `supabase_url`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TokenError::FailedKeyFetch`] if `source` fails or takes longer than
-    /// [`FETCH_TIMEOUT`], or a signing key does not decode.
-    ///
-    /// # Panics
-    ///
-    /// Panics if called outside a Tokio runtime that has the time driver enabled.
-    pub async fn with_source(
-        source: Box<dyn JwksSource>,
-        supabase_url: &str,
-    ) -> Result<Self, TokenError> {
-        let keys = fetch_signing_keys(source.as_ref()).await?;
-        Ok(Self {
-            issuer: format!("{}{AUTH_PATH}", supabase_url.trim_end_matches('/')),
-            source,
-            keys: RwLock::new(keys),
-            last_on_demand_refresh: Mutex::new(None),
-        })
-    }
-
-    /// Fetches the keys again and replaces the keys the verifier has.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`TokenError::FailedKeyFetch`] if the source fails or takes longer than
-    /// [`FETCH_TIMEOUT`], or a signing key does not decode. The verifier then keeps the keys it
-    /// has.
-    ///
-    /// # Panics
-    ///
-    /// Panics if called outside a Tokio runtime that has the time driver enabled.
-    pub async fn refresh(&self) -> Result<(), TokenError> {
-        let keys = fetch_signing_keys(self.source.as_ref()).await?;
-        *self.keys.write().unwrap_or_else(PoisonError::into_inner) = keys;
-        Ok(())
-    }
-
-    /// Spawns the task that refreshes the keys every [`REFRESH_INTERVAL`].
-    ///
-    /// The task logs a failed refresh as a `warn` event and tries again at the next interval. It
-    /// ends when the last [`Arc`] of the verifier drops.
-    ///
-    /// # Panics
-    ///
-    /// Panics if called outside a Tokio runtime.
-    pub fn spawn_refresh(verifier: &Arc<Self>) -> JoinHandle<()> {
-        let verifier = Arc::downgrade(verifier);
-        tokio::spawn(async move {
-            let mut interval =
-                tokio::time::interval_at(Instant::now() + REFRESH_INTERVAL, REFRESH_INTERVAL);
-            interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
-            loop {
-                interval.tick().await;
-                let Some(verifier) = verifier.upgrade() else {
-                    break;
-                };
-                verifier.refresh_or_warn().await;
-            }
-        })
-    }
-
-    async fn refresh_or_warn(&self) {
-        if let Err(error) = self.refresh().await {
-            tracing::warn!(
-                event = %ApiEvent::SigningKeyRefreshFailed,
-                message = %format!(
-                    "[FailedKeyRefresh] Failed to refresh the signing keys, Caused by: {error}"
-                ),
-                context = %json!({ "issuer": self.issuer }),
-            );
-        }
-    }
-
-    /// Returns whether a token with an unknown key ID can start a refresh now, and records the
-    /// start if so.
-    fn claim_on_demand_refresh(&self) -> bool {
-        let mut last = self
-            .last_on_demand_refresh
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let now = Instant::now();
-        if last.is_some_and(|at| now.duration_since(at) < MIN_ON_DEMAND_REFRESH_INTERVAL) {
-            return false;
-        }
-        *last = Some(now);
-        true
-    }
-
-    fn check(&self, token: &str) -> Result<VerifiedToken, TokenError> {
-        let header =
-            jsonwebtoken::decode_header(token).map_err(|error| invalid_token_format(&error))?;
-        if !matches!(header.alg, Algorithm::ES256 | Algorithm::RS256) {
-            return Err(TokenError::InvalidTokenFormat {
-                reason: "the algorithm is not ES256 or RS256".to_owned(),
-            });
-        }
-        let kid = header.kid.ok_or_else(|| TokenError::InvalidTokenFormat {
-            reason: "the header names no key".to_owned(),
-        })?;
-        let keys = self.keys.read().unwrap_or_else(PoisonError::into_inner);
-        let decoded = keys.get(&kid).map(|key| {
-            jsonwebtoken::decode::<SupabaseClaims>(
-                token,
-                &key.decoding_key,
-                &signature_only(key.algorithm),
-            )
-        });
-        drop(keys);
-        let claims = decoded
-            .ok_or(TokenError::UnknownSigningKey { kid })?
-            .map_err(|error| invalid_signature_or_format(&error))?
-            .claims;
-        claims.check(&self.issuer, Timestamp::now())
-    }
-}
-
-#[async_trait]
-impl TokenVerifier for SupabaseTokenVerifier {
-    async fn verify(&self, token: &str) -> Result<VerifiedToken, TokenError> {
-        match self.check(token) {
-            Err(TokenError::UnknownSigningKey { .. }) if self.claim_on_demand_refresh() => {
-                self.refresh_or_warn().await;
-                self.check(token)
-            }
-            result => result,
-        }
-    }
-}
-
-/// Fetches the key set of `source`, within [`FETCH_TIMEOUT`], and keeps its signing keys.
-async fn fetch_signing_keys(
-    source: &dyn JwksSource,
-) -> Result<HashMap<String, SigningKey>, TokenError> {
-    let jwk_set = tokio::time::timeout(FETCH_TIMEOUT, source.fetch())
-        .await
-        .map_err(|_| TokenError::FailedKeyFetch {
-            reason: format!(
-                "the fetch took longer than {} seconds",
-                FETCH_TIMEOUT.as_secs()
-            ),
-        })??;
-    signing_keys(&jwk_set)
-}
-
-/// Keeps every key of `jwk_set` that has a key ID and that signs `ES256` or `RS256`.
-///
-/// It skips every other key, such as a shared `HS256` secret or a key for encryption. If two kept
-/// keys share a key ID, the first one wins.
-fn signing_keys(jwk_set: &JwkSet) -> Result<HashMap<String, SigningKey>, TokenError> {
-    let mut keys = HashMap::new();
-    for jwk in &jwk_set.keys {
-        let (Some(kid), Some(algorithm)) = (&jwk.common.key_id, signing_algorithm(jwk)) else {
-            continue;
-        };
-        if keys.contains_key(kid) {
-            continue;
-        }
-        let decoding_key = DecodingKey::from_jwk(jwk).map_err(|_| TokenError::FailedKeyFetch {
-            reason: format!("the key '{kid}' does not decode"),
-        })?;
-        keys.insert(
-            kid.clone(),
-            SigningKey {
-                algorithm,
-                decoding_key,
-            },
-        );
-    }
-    Ok(keys)
-}
-
-/// Returns the algorithm that `jwk` signs, if it is a signing key for `ES256` or `RS256`.
-fn signing_algorithm(jwk: &Jwk) -> Option<Algorithm> {
-    if matches!(jwk.common.public_key_use, Some(ref key_use) if *key_use != PublicKeyUse::Signature)
-    {
-        return None;
-    }
-    match (jwk.common.key_algorithm, &jwk.algorithm) {
-        (Some(KeyAlgorithm::ES256) | None, AlgorithmParameters::EllipticCurve(parameters)) => {
-            (parameters.curve == EllipticCurve::P256).then_some(Algorithm::ES256)
-        }
-        (Some(KeyAlgorithm::RS256) | None, AlgorithmParameters::RSA(_)) => Some(Algorithm::RS256),
-        _ => None,
-    }
-}
-
-/// Builds a [`Validation`] that checks only the signature with `algorithm`.
-///
-/// [`SupabaseClaims::check`] checks the claims, so each failed claim names itself.
-fn signature_only(algorithm: Algorithm) -> Validation {
-    let mut validation = Validation::new(algorithm);
-    validation.validate_exp = false;
-    validation.validate_aud = false;
-    validation.required_spec_claims.clear();
-    validation
-}
-
-/// Maps a decode error: a signature that fails, or a key of the wrong family, is
-/// [`TokenError::InvalidSignature`]. Every other error is [`TokenError::InvalidTokenFormat`].
-fn invalid_signature_or_format(error: &JwtError) -> TokenError {
-    match error.kind() {
-        ErrorKind::InvalidSignature
-        | ErrorKind::InvalidAlgorithm
-        | ErrorKind::InvalidEcdsaKey
-        | ErrorKind::InvalidRsaKey(_) => TokenError::InvalidSignature,
-        _ => invalid_token_format(error),
-    }
-}
-
-fn invalid_token_format(error: &JwtError) -> TokenError {
-    let reason = match error.kind() {
-        ErrorKind::InvalidToken => "the token does not have three parts".to_owned(),
-        ErrorKind::Base64(_) => "a part is not base64url".to_owned(),
-        ErrorKind::Json(_) => "a part is not the expected JSON".to_owned(),
-        ErrorKind::Utf8(_) => "a part is not UTF-8".to_owned(),
-        _ => "the token does not decode".to_owned(),
-    };
-    TokenError::InvalidTokenFormat { reason }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::sync::atomic::Ordering;
+    use std::time::Duration;
 
     use base64::Engine;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use jiff::Timestamp;
     use jiff::civil::date;
     use jiff::tz::TimeZone;
-    use jsonwebtoken::{EncodingKey, Header};
+    use jsonwebtoken::jwk::{Jwk, JwkSet};
+    use jsonwebtoken::{Algorithm, EncodingKey, Header};
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
     use uuid::Uuid;
 
     use super::*;
+    use crate::implementations::jwt_verifier::{MIN_ON_DEMAND_REFRESH_INTERVAL, REFRESH_INTERVAL};
     use crate::shared::account_id::{AccountId, InvalidAccountId};
     use crate::tests::fixtures::fake_jwks_source::FakeJwksSource;
     use crate::tests::fixtures::test_signing_key::TestSigningKey;
+    use crate::traits::token_verifier::{TokenVerifier, VerifiedToken};
 
     const SUPABASE_URL: &str = "http://127.0.0.1:54321";
     const SUB: &str = "0193b2c1-7d4e-7a2b-9c3d-4e5f6a7b8c9d";
@@ -376,7 +108,7 @@ mod tests {
     }
 
     async fn verifier_with(source: FakeJwksSource) -> SupabaseTokenVerifier {
-        SupabaseTokenVerifier::with_source(Box::new(source), SUPABASE_URL)
+        SupabaseTokenVerifier::with_source(Box::new(source), &format!("{SUPABASE_URL}{AUTH_PATH}"))
             .await
             .expect("Given a source with decodable test keys, creating the verifier should always succeed")
     }
