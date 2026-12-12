@@ -57,7 +57,7 @@ impl Display for InvalidIndexDateReason {
             Self::EarlyIndexDate => {
                 write!(
                     f,
-                    "The first daily index named form.YYYYMMDD.idx is {FIRST_INDEX_DATE}"
+                    "The first date with a daily index named with a four-digit year is {FIRST_INDEX_DATE}"
                 )
             }
             Self::FutureIndexDate { today } => {
@@ -89,7 +89,8 @@ mod tests {
     fn should_format_display_with_the_first_index_date_when_reason_is_early_index_date() {
         let reason = InvalidIndexDateReason::EarlyIndexDate;
 
-        let expected_result = "The first daily index named form.YYYYMMDD.idx is 1998-05-18";
+        let expected_result =
+            "The first date with a daily index named with a four-digit year is 1998-05-18";
 
         let result = reason.to_string();
 

@@ -90,7 +90,7 @@ The dashed box marks an endpoint with working code that no production run calls.
 | Removals at the SEC | No | None | Proposed as a recorded event. The store never deletes a file |
 | History of changed files | No | The store keeps one version per key | Needs an append-only store |
 | Run as of a past date D | No | The periods and the catch-up always end at today | See [Configurability and Time Travel](#configurability-and-time-travel) |
-| Compressed transfer | No | The client does not ask the SEC for gzip | Measured with gzip: Company Facts 3.8 MB to 272 KB, `submissions` 164 KB to 28 KB, the daily index 1.16 MB to 101 KB. Stored bytes stay the same |
+| Compressed transfer | No | The client does not ask the SEC for gzip | Measured with gzip: Company Facts 3.8 MB to 272 KB, `submissions` 164 KB to 28 KB, the daily index 1.0 MB to 96 KB (2026-12-07, measured on 2026-12-12). Stored bytes stay the same |
 
 ## Why: The Goal
 
@@ -140,7 +140,7 @@ flowchart TB
 
     ROOT["ARKAD_STORAGE_ROOT/sec/"]:::dir
     ROOT --> N["notes/"]:::dir --> N1["2024q1_notes.zip<br/>2025_10_notes.zip"]:::file
-    ROOT --> D["daily-index/"]:::dir --> D1["form.20261030.idx"]:::file
+    ROOT --> D["daily-index/"]:::dir --> D1["form.20261030.idx<br/>index.20261207.json"]:::file
     ROOT --> F["filings/CIK0000003545/0000003545-26-000047/"]:::dir
     F --> F1["index.json"]:::file
     F --> F2["instance.xml"]:::file
@@ -152,7 +152,7 @@ flowchart TB
 | Document | Document type | Key |
 | -------- | ------------- | --- |
 | Notes ZIP | `raw_notes_archive` | `sec/notes/<SEC file name>` |
-| Daily index | `raw_daily_index` | `sec/daily-index/form.YYYYMMDD.idx` |
+| Daily index | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json`. Days stored earlier have `sec/daily-index/form.YYYYMMDD.idx` |
 | Full index | `raw_full_index` | `sec/full-index/YYYY/QTRn/form.idx` |
 | Folder index | `raw_filing_index` | `sec/filings/CIK##########/<accession number>/index.json` |
 | XBRL instance | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession number>/instance.xml` |
@@ -278,8 +278,8 @@ endpoint. Sizes are bodies without gzip, measured on 2026-11-02 unless the table
 | Endpoint | URL pattern | Key | Data it offers | Code | Used today | Stored | Size |
 | -------- | ----------- | --- | -------------- | ---- | ---------- | ------ | ---- |
 | Notes ZIP | `www.sec.gov/files/dera/data/financial-statement-notes-data-sets/<period>_notes.zip` | Notes period | All values of all filings in the period, with dimensions and text. One filing row each: CIK, name, SIC, form, period, filed date | `NotesFile` | `backfill`, Notes step | Yes | 619 MB for `2024q1`. The largest file is 0.85 GB. All 79 files: 27.7 GB |
-| Daily index | `www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/form.YYYYMMDD.idx` | Date | One row per filing of the day: form, company name, CIK, date, path | `DailyIndex` | `daily_filings` | Yes | 1.16 MB for 2026-10-30, 187 rows of the selected forms |
-| Quarter listing | `www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/index.json` | Quarter | The names and dates of the index files of the quarter | `DailyIndexListing` | Only when a daily index is missing | No | 14 KB |
+| Daily index | `www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/index.YYYYMMDD.json` | Date | One JSON entry per filer of a filing of the day: CIK, company name, form, date filed, path, URL of the filing page ([ADR 0124](../../../docs/adr/0124-daily-index-from-index-json.md)) | `DailyIndex` | `daily_filings` | Yes | 1.0 MB for 2026-12-07, 4,166 entries, 9 of the selected forms, measured on 2026-12-12 |
+| Quarter listing | `www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/index.json` | Quarter | The names and dates of the index files of the quarter. Names `index.YYYYMMDD.json` from 2026 Q4 on | `DailyIndexListing` | Only when a daily index is missing | No | 14 KB |
 | Folder index | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/index.json` | Accession number | The files of one filing: name, size, last-modified | `FilingIndex` | `backfill`, catch-up, and `daily_filings` | Yes | 8 KB for a 10-Q with 86 files |
 | XBRL instance | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_htm.xml` | Accession number and file name | All values of one filing, with dimensions | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 3.9 MB for one 10-Q. 2.8 KB for one small filer |
 | Label file | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_lab.xml` | Accession number and file name | The labels the company gave to its concepts | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 0.88 MB for the same 10-Q |
@@ -334,8 +334,9 @@ lets a check reconcile one company against its stored filings.
 
 1. Key: an `IndexDate`. The date gives the year, the quarter folder, and `YYYYMMDD`.
 2. Request: one GET. A missing index answers 404, or 403 with an S3 `AccessDenied` body.
-3. Response: fixed-width text, one row per filing.
-4. Stored as `RawDailyIndex` by its own state, `StoreDailyIndex`. A day without filings stores no
+3. Response: `index.YYYYMMDD.json`, a JSON list with one entry per filer of a filing.
+4. Stored as `RawDailyIndex` by its own state, `StoreDailyIndex`, under
+   `sec/daily-index/index.YYYYMMDD.json`. A day without filings stores no
    file.
 5. Provenance: the metadata of the request, ingestion mode `incremental`, no input.
 6. `SelectFilings` keeps one `FilingRef` per accession number for the selected forms. See

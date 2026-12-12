@@ -3,9 +3,9 @@
 //! Provides the [`IndexDate`] type for the date of one EDGAR daily index.
 //!
 //! The SEC publishes the daily index of a date at
-//! `https://www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/form.YYYYMMDD.idx`. An [`IndexDate`]
-//! gives the three date parts of that URL: [`IndexDate::year`], [`IndexDate::quarter`], and
-//! [`IndexDate::basic_format`].
+//! `https://www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/index.YYYYMMDD.json`. An
+//! [`IndexDate`] gives the three date parts of that URL: [`IndexDate::year`],
+//! [`IndexDate::quarter`], and [`IndexDate::basic_format`].
 //!
 //! ## Modules
 //!

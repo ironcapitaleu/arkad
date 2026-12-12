@@ -1,6 +1,7 @@
 //! # Select Filings State
 //!
-//! Provides the [`SelectFilings`] state, which turns a stored daily index into the list of
+//! Provides the [`SelectFilings`] state, which turns a stored JSON daily index
+//! `index.YYYYMMDD.json` into the list of
 //! filings to fetch: one [`FilingRef`](crate::shared::filing_ref::FilingRef) per accession number, in index order.
 //!
 //! The state keeps the rows that
@@ -51,7 +52,7 @@ use state_maschine::prelude::State as SMState;
 
 use crate::error::State as StateError;
 use crate::error::state_machine::state::InvalidDailyIndex;
-use crate::shared::filing_ref::parse_selected_filings;
+use crate::shared::stored_daily_index::DailyIndexFormat;
 use crate::traits::error::FromDomainError;
 use crate::traits::state_machine::state::State;
 
@@ -121,11 +122,12 @@ impl State for SelectFilings {
     ///
     /// # Errors
     ///
-    /// Returns [`StateError::InvalidDailyIndex`] if [`parse_selected_filings`] rejects the index
-    /// text.
+    /// Returns [`StateError::InvalidDailyIndex`] if the parser of [`DailyIndexFormat::Json`]
+    /// rejects the index.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let filings = match &self.input.index {
-            Some(index) => parse_selected_filings(&index.text)
+            Some(index) => DailyIndexFormat::Json
+                .parse_selected_filings(&index.text)
                 .map_err(|e| InvalidDailyIndex::from_domain_error(STATE_NAME, e))?,
             None => Vec::new(),
         };
@@ -213,17 +215,14 @@ mod tests {
     use crate::shared::filing_ref::FilingRef;
     use crate::shared::form::{Form, ParsedForm};
     use crate::shared::form_index_row::{
-        FormIndexError, InvalidFormIndexLineReason, parse_form_index,
+        FormIndexError, InvalidFormIndexLineReason, parse_daily_index_json,
     };
     use crate::shared::stored_form_index::StoredFormIndex;
-    use crate::tests::fixtures::data::daily_index::SAMPLE_DAILY_INDEX;
-
-    /// The header of a hand-written daily index. The last line starts with `---`.
-    const INDEX_HEADER: &str = "Form Type   Company Name\n---\n";
+    use crate::tests::fixtures::data::daily_index::SAMPLE_DAILY_INDEX_JSON;
 
     fn test_state(index_bytes: Option<Vec<u8>>) -> SelectFilings {
         let index = index_bytes.map(|text| StoredFormIndex {
-            key: DocumentKey::new("sec/daily-index/form.20261027.idx")
+            key: DocumentKey::new("sec/daily-index/index.20261027.json")
                 .expect("Given a hardcoded valid relative path, the key should always build"),
             sha256: storage::Sha256Digest::of(&text),
             text: Bytes::from(text),
@@ -234,12 +233,20 @@ mod tests {
         )
     }
 
-    /// Returns one row line with the form in its 17-character column, as the SEC writes it.
-    fn index_line(form_text: &str, cik: &str, accession_number: &str) -> String {
-        format!(
-            "{form_text:<17}EXAMPLE CORP{:<50}{cik:<12}20261030    edgar/data/{cik}/{accession_number}.txt\n",
-            ""
-        )
+    /// Returns one entry of a JSON daily index, filed on 2026-10-30.
+    fn index_entry(form_text: &str, cik: &str, accession_number: &str) -> serde_json::Value {
+        serde_json::json!({
+            "cik": cik,
+            "companyName": "EXAMPLE CORP",
+            "formType": form_text,
+            "dateFiled": "20261030",
+            "fileName": format!("edgar/data/{cik}/{accession_number}.txt"),
+        })
+    }
+
+    /// Returns the bytes of a JSON daily index with `entries`.
+    fn index_of(entries: Vec<serde_json::Value>) -> Vec<u8> {
+        serde_json::Value::from(entries).to_string().into_bytes()
     }
 
     fn filing_ref(
@@ -292,7 +299,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_keep_one_filing_per_accession_number_in_index_order_for_sample_daily_index() {
-        let index_text = SAMPLE_DAILY_INDEX.to_string();
+        let index_text = SAMPLE_DAILY_INDEX_JSON.to_string();
         let mut state = test_state(Some(index_text.into_bytes()));
 
         let expected_result = vec![
@@ -341,7 +348,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_keep_the_first_row_when_a_filing_has_two_filers() {
-        let index_text = SAMPLE_DAILY_INDEX.to_string();
+        let index_text = SAMPLE_DAILY_INDEX_JSON.to_string();
         let mut state = test_state(Some(index_text.into_bytes()));
         let shared_accession_number = AccessionNumber::new("0000811156-26-000032").expect(
             "Given a hardcoded accession number of the right shape, creation should always succeed",
@@ -365,11 +372,11 @@ mod tests {
 
     #[tokio::test]
     async fn should_drop_the_eight_k_row_for_sample_daily_index() {
-        let index_text = SAMPLE_DAILY_INDEX.to_string();
+        let index_text = SAMPLE_DAILY_INDEX_JSON.to_string();
         let eight_k_accession_number = AccessionNumber::new("0001213900-26-112698").expect(
             "Given a hardcoded accession number of the right shape, creation should always succeed",
         );
-        let index_holds_eight_k = parse_form_index(&index_text)
+        let index_holds_eight_k = parse_daily_index_json(index_text.as_bytes())
             .expect("Given the real daily index fixture, parsing should always succeed")
             .iter()
             .any(|row| {
@@ -393,18 +400,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_keep_the_filing_when_company_name_holds_a_byte_outside_utf8() {
-        let row_line = index_line("10-K", "320193", "0000320193-26-000106");
-        let (form_column, rest_of_line) = row_line.split_at(17);
-        // 0xC9 is the Latin-1 'É', which is not valid UTF-8.
-        let index_bytes = [
-            INDEX_HEADER.as_bytes(),
-            form_column.as_bytes(),
-            b"SOCI\xC9T\xC9 ",
-            rest_of_line.as_bytes(),
-        ]
-        .concat();
-        let mut state = test_state(Some(index_bytes));
+    async fn should_keep_the_filing_when_company_name_holds_characters_outside_ascii() {
+        let mut entry = index_entry("10-K", "320193", "0000320193-26-000106");
+        entry["companyName"] = serde_json::Value::from("SOCIÉTÉ GÉNÉRALE");
+        let mut state = test_state(Some(index_of(vec![entry])));
 
         let expected_result = vec![filing_ref(
             "320193",
@@ -420,11 +419,12 @@ mod tests {
 
     #[tokio::test]
     async fn should_keep_ten_k_amendment_with_is_amendment_set_when_index_holds_ten_k_a() {
-        let index_text = format!(
-            "{INDEX_HEADER}{}",
-            index_line("10-K/A", "320193", "0000320193-26-000106")
-        );
-        let mut state = test_state(Some(index_text.into_bytes()));
+        let index = index_of(vec![index_entry(
+            "10-K/A",
+            "320193",
+            "0000320193-26-000106",
+        )]);
+        let mut state = test_state(Some(index));
 
         let expected_result = vec![filing_ref(
             "320193",
@@ -440,12 +440,11 @@ mod tests {
 
     #[tokio::test]
     async fn should_keep_forty_f_and_drop_ten_kt_when_index_holds_both() {
-        let index_text = format!(
-            "{INDEX_HEADER}{}{}",
-            index_line("10-KT", "320193", "0000320193-26-000107"),
-            index_line("40-F", "1000275", "0001000275-26-000012")
-        );
-        let mut state = test_state(Some(index_text.into_bytes()));
+        let index = index_of(vec![
+            index_entry("10-KT", "320193", "0000320193-26-000107"),
+            index_entry("40-F", "1000275", "0001000275-26-000012"),
+        ]);
+        let mut state = test_state(Some(index));
 
         let expected_result = vec![filing_ref(
             "1000275",
@@ -460,9 +459,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_output_no_filings_when_index_has_no_rows() {
-        let index_text = INDEX_HEADER.to_string();
-        let mut state = test_state(Some(index_text.into_bytes()));
+    async fn should_output_no_filings_when_index_has_no_entries() {
+        let index = index_of(Vec::new());
+        let mut state = test_state(Some(index));
 
         let expected_result: Vec<FilingRef> = Vec::new();
 
@@ -483,34 +482,35 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_invalid_daily_index_when_index_has_no_header() {
-        let index_text = index_line("10-K", "320193", "0000320193-26-000106");
-        let mut state = test_state(Some(index_text.into_bytes()));
+    async fn should_return_invalid_daily_index_when_index_is_fixed_width_text() {
+        let index = b"Form Type   Company Name\n---\n".to_vec();
+        let mut state = test_state(Some(index));
 
         let expected_result = StateError::InvalidDailyIndex(InvalidDailyIndex::new(
             STATE_NAME,
-            FormIndexError::MissingFormIndexHeader,
+            FormIndexError::InvalidJsonIndex {
+                reason: "expected value at line 1 column 1".to_string(),
+            },
         ));
 
-        let result = state.compute_output_data_async().await.expect_err(
-            "Given an index without a line of dashes, the selection should always fail",
-        );
+        let result = state
+            .compute_output_data_async()
+            .await
+            .expect_err("Given an index that is not JSON, the selection should always fail");
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_return_invalid_daily_index_when_a_row_has_an_invalid_filed_date() {
-        let index_text = format!(
-            "{INDEX_HEADER}{}",
-            index_line("10-K", "320193", "0000320193-26-000106").replace("20261030", "2026103")
-        );
-        let mut state = test_state(Some(index_text.into_bytes()));
+        let mut entry = index_entry("10-K", "320193", "0000320193-26-000106");
+        entry["dateFiled"] = serde_json::Value::from("2026103");
+        let mut state = test_state(Some(index_of(vec![entry])));
 
         let expected_result = StateError::InvalidDailyIndex(InvalidDailyIndex::new(
             STATE_NAME,
-            FormIndexError::InvalidFormIndexLine {
-                line_number: 3,
+            FormIndexError::InvalidJsonIndexEntry {
+                entry_number: 1,
                 reason: InvalidFormIndexLineReason::InvalidFiledDate {
                     filed_date: "2026103".to_string(),
                 },
@@ -526,9 +526,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_leave_output_empty_when_index_has_no_header() {
-        let index_text = index_line("10-K", "320193", "0000320193-26-000106");
-        let mut state = test_state(Some(index_text.into_bytes()));
+    async fn should_leave_output_empty_when_index_is_not_json() {
+        let mut state = test_state(Some(b"not json".to_vec()));
 
         let expected_result = None;
 
@@ -564,9 +563,8 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "compute_output_data failed")]
-    fn should_panic_when_calling_sync_compute_with_index_without_header() {
-        let index_text = index_line("10-K", "320193", "0000320193-26-000106");
-        let mut state = test_state(Some(index_text.into_bytes()));
+    fn should_panic_when_calling_sync_compute_with_index_that_is_not_json() {
+        let mut state = test_state(Some(b"not json".to_vec()));
 
         state.compute_output_data();
     }

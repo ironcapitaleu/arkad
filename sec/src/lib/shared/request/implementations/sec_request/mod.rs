@@ -155,7 +155,7 @@ impl<K: RequestKind> SecRequestTrait for SecRequest<K> {
                 format!("{SEC_NOTES_URL_PREFIX}{}", period.file_name())
             }
             SecRequestType::FetchDailyIndex { date } => format!(
-                "{SEC_DAILY_INDEX_URL_PREFIX}{}/{}/form.{}.idx",
+                "{SEC_DAILY_INDEX_URL_PREFIX}{}/{}/index.{}.json",
                 date.year(),
                 date.quarter(),
                 date.basic_format()

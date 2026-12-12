@@ -3,7 +3,8 @@
 //! Provides [`read_filing_day`], which reads the stored documents of one day and sends one
 //! [`InstanceFilingInput`] per filing to a channel, and its end value [`FilingDayEnd`].
 //!
-//! The reader reads the stored daily index of the date, and keeps the filings of
+//! The reader reads the stored daily index of the date in the first format of
+//! [`DailyIndexFormat::READ_ORDER`] that the store holds, and keeps the filings of
 //! [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS) and their amendments. It reads the stored
 //! instance and label file of each filing, one after the other, and the stored `submissions` file of
 //! each CIK once.
@@ -21,14 +22,14 @@ use storage::ReadRepository;
 use storage::implementations::repository::filesystem::{Document, DocumentKey, InputDocument};
 
 use crate::datasets::SourceKind;
-use crate::implementations::states::extract::store_daily_index::daily_index_key;
 use crate::shared::cik::Cik;
 use crate::shared::filing_documents_ref::{instance_key, labels_key};
 use crate::shared::filing_input::{InstanceFilingInput, StoredIndustry};
-use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
+use crate::shared::filing_ref::FilingRef;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 use crate::shared::source_document::SourceDocument;
+use crate::shared::stored_daily_index::DailyIndexFormat;
 use crate::shared::stored_submissions::{StoredSubmissionsError, industry_code, submissions_key};
 
 pub mod filing_day_reader_error;
@@ -116,7 +117,9 @@ where
     })
 }
 
-/// Reads the stored daily index of `date`, and returns its filings of the selected forms.
+/// Reads the stored daily index of `date` in the first format of
+/// [`DailyIndexFormat::READ_ORDER`] that the store holds, and returns its filings of the selected
+/// forms.
 async fn selected_filings<D>(
     daily_indexes: &D,
     date: Date,
@@ -124,17 +127,20 @@ async fn selected_filings<D>(
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey>,
 {
-    let key = daily_index_key(date);
-    let index = read(daily_indexes, key.clone()).await?.ok_or_else(|| {
-        FilingDayReaderError::MissingDailyIndex {
-            key: display_key(&key),
-        }
-    })?;
-    parse_selected_filings(index.bytes()).map_err(|source| {
-        FilingDayReaderError::InvalidDailyIndex {
-            key: display_key(&key),
-            source,
-        }
+    for format in DailyIndexFormat::READ_ORDER {
+        let key = format.key(date);
+        let Some(index) = read(daily_indexes, key.clone()).await? else {
+            continue;
+        };
+        return format
+            .parse_selected_filings(index.bytes())
+            .map_err(|source| FilingDayReaderError::InvalidDailyIndex {
+                key: display_key(&key),
+                source,
+            });
+    }
+    Err(FilingDayReaderError::MissingDailyIndex {
+        key: display_key(&DailyIndexFormat::Json.key(date)),
     })
 }
 
@@ -228,7 +234,8 @@ mod tests {
     use crate::shared::user_agent::UserAgent;
 
     const DAY: Date = date(2026, 10, 27);
-    const DAILY_INDEX_KEY: &str = "sec/daily-index/form.20261027.idx";
+    const DAILY_INDEX_KEY: &str = "sec/daily-index/index.20261027.json";
+    const FORM_TEXT_DAILY_INDEX_KEY: &str = "sec/daily-index/form.20261027.idx";
     const APPLE_SUBMISSIONS_KEY: &str = "sec/submissions/CIK0000320193.json";
     const APPLE_10Q_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/instance.xml";
     const APPLE_10Q_LABELS_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/lab.xml";
@@ -240,12 +247,17 @@ mod tests {
 
     /// Two Apple filings, a Berkshire filing whose CIK has no `submissions` file, an 8-K that is
     /// not selected, and a filing whose instance the store does not hold.
-    const DAILY_INDEX: &str = "Form Type   Company Name\n---\n\
-        10-Q             APPLE INC                 320193      20261027    edgar/data/320193/0000320193-26-000106.txt\n\
-        8-K              CARMAX INC                1170010     20261027    edgar/data/1170010/0001170010-26-000104.txt\n\
-        10-K/A           APPLE INC                 320193      20261027    edgar/data/320193/0000320193-26-000107.txt\n\
-        10-K             BERKSHIRE HATHAWAY INC    1067983     20261027    edgar/data/1067983/0000950170-26-012345.txt\n\
-        10-Q             NO INSTANCE INC           1234567     20261027    edgar/data/1234567/0001234567-26-000001.txt\n";
+    const DAILY_INDEX: &str = r#"[
+{"cik":"320193","companyName":"APPLE INC","formType":"10-Q","dateFiled":"20261027","fileName":"edgar/data/320193/0000320193-26-000106.txt"},
+{"cik":"1170010","companyName":"CARMAX INC","formType":"8-K","dateFiled":"20261027","fileName":"edgar/data/1170010/0001170010-26-000104.txt"},
+{"cik":"320193","companyName":"APPLE INC","formType":"10-K/A","dateFiled":"20261027","fileName":"edgar/data/320193/0000320193-26-000107.txt"},
+{"cik":"1067983","companyName":"BERKSHIRE HATHAWAY INC","formType":"10-K","dateFiled":"20261027","fileName":"edgar/data/1067983/0000950170-26-012345.txt"},
+{"cik":"1234567","companyName":"NO INSTANCE INC","formType":"10-Q","dateFiled":"20261027","fileName":"edgar/data/1234567/0001234567-26-000001.txt"}
+]"#;
+
+    /// The Apple 10-Q of [`DAILY_INDEX`] in the fixed-width text of `form.YYYYMMDD.idx`.
+    const FORM_TEXT_DAILY_INDEX: &str = "Form Type   Company Name\n---\n\
+        10-Q             APPLE INC                 320193      20261027    edgar/data/320193/0000320193-26-000106.txt\n";
 
     /// A store that returns a fixed read result per key, `Ok(None)` for every other key, and
     /// records each key it reads.
@@ -615,13 +627,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_send_the_filings_of_the_form_text_daily_index_when_the_store_holds_no_json_daily_index()
+     {
+        let mut stores = sample_stores();
+        stores.daily_indexes =
+            FakeStore::new(&[(FORM_TEXT_DAILY_INDEX_KEY, FORM_TEXT_DAILY_INDEX.as_bytes())]);
+
+        let expected_result = vec![APPLE_10Q_KEY.to_owned()];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<String> = sent
+            .iter()
+            .map(|input| display_key(&input.source.key))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_only_the_json_daily_index_when_the_store_holds_both_formats() {
+        let mut stores = sample_stores();
+        stores.daily_indexes = FakeStore::new(&[
+            (DAILY_INDEX_KEY, DAILY_INDEX.as_bytes()),
+            (FORM_TEXT_DAILY_INDEX_KEY, FORM_TEXT_DAILY_INDEX.as_bytes()),
+        ]);
+
+        let expected_result = vec![DAILY_INDEX_KEY.to_owned()];
+
+        let _ = run(&stores).await;
+        let result = stores.daily_indexes.reads();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_fail_the_day_when_the_daily_index_does_not_parse() {
         let mut stores = sample_stores();
-        stores.daily_indexes = FakeStore::new(&[(DAILY_INDEX_KEY, b"no header line")]);
+        stores.daily_indexes = FakeStore::new(&[(DAILY_INDEX_KEY, b"{}")]);
 
         let expected_result = Err(FilingDayReaderError::InvalidDailyIndex {
             key: DAILY_INDEX_KEY.to_owned(),
-            source: FormIndexError::MissingFormIndexHeader,
+            source: FormIndexError::InvalidJsonIndex {
+                reason: "invalid type: map, expected a sequence at line 1 column 0".to_owned(),
+            },
         });
 
         let (result, _) = run(&stores).await;

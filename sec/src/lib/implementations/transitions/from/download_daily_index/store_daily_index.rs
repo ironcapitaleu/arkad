@@ -93,12 +93,13 @@ mod tests {
 
     const SAMPLE_EXECUTION_ID: Uuid = Uuid::from_u128(7);
     const INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx";
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json";
     const SUNDAY_INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261025.idx";
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261025.json";
     const QTR4_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json";
-    const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
+    const INDEX_BODY: &[u8] =
+        br#"[{"cik":"320193","companyName":"SAMPLE CORP","formType":"10-K"}]"#;
 
     fn index_date(raw_date: &str) -> IndexDate {
         IndexDate::new(raw_date)
@@ -114,7 +115,7 @@ mod tests {
                 QTR4_LISTING_URL,
                 200,
                 "application/json",
-                br#"{"directory":{"item":[{"name":"form.20261027.idx"}]}}"#,
+                br#"{"directory":{"item":[{"name":"index.20261027.json"}]}}"#,
             )
     }
 

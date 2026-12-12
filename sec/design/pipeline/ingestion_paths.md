@@ -1032,16 +1032,18 @@ Out of MVP scope. Recorded in the MVP Data project, "Later: Notes download impro
 
 The SLA for the start is T+1: a filing is in the raw store on the morning after its filed date.
 Decided by the lead on 2026-10-28. To meet it, the job reads the EDGAR daily index
-`form.YYYYMMDD.idx` once a day, not the latest-filings feed every 2 minutes.
+`index.YYYYMMDD.json` once a day, not the latest-filings feed every 2 minutes.
+[ADR 0124](../../../docs/adr/0124-daily-index-from-index-json.md) records why the job reads this
+file.
 
 | | Daily index | Latest-filings feed |
 | - | ----------- | ------------------- |
-| URL | `https://www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/form.YYYYMMDD.idx` | `https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=10-Q&output=atom` |
+| URL | `https://www.sec.gov/Archives/edgar/daily-index/YYYY/QTRn/index.YYYYMMDD.json` | `https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=10-Q&output=atom` |
 | Requests | 1 per day | 1 per poll and form, plus paging |
 | Complete | Yes, all filings of the day | 100 entries per page at most |
 | Gaps after an outage | None. Read the missed days. | Entries older than the feed window are lost. |
 | Delay | The index of 2026-10-27 appeared at 02:16 UTC on 2026-10-28 | Minutes |
-| Format | Fixed-width text, `application/octet-stream` | Atom XML |
+| Format | A JSON list, `application/octet-stream` | Atom XML |
 
 `DetectFilingsSuperState` runs `ValidateIndexDate` → `PrepareSecRequest<DailyIndex>` →
 `DownloadDailyIndex` → `StoreDailyIndex` → `SelectFilings`. Its context holds the repository,
@@ -1054,7 +1056,8 @@ three date parts of the URL: the year, the quarter folder `QTR1` to `QTR4`, and 
 rejects two ranges of dates:
 
 - A date before 1998-05-18. Until 1998-05-17, the SEC named the daily index `form.YYMMDD.idx`.
-  The SEC quarter listings showed this on 2026-10-30.
+  The SEC quarter listings showed this on 2026-10-30. The SEC also serves `index.YYYYMMDD.json`
+  for older days, for example 1998-08-03.
 - A date after the current UTC date. This rejects typos and dates in the future. It does not reject
   every date that the SEC has not yet published: the SEC dates the index in Eastern time and
   publishes it in the evening of that day or later. Such a date reaches the 404 rule below and fails with
@@ -1069,9 +1072,10 @@ Rows for the selected forms, measured: 77 on 2026-10-27, 197 on 2026-03-02, and 
 
 A day without filings, such as a weekend, has no index file. An index that the SEC has not yet
 published has no file either. For both, the SEC returns 404, or 403 with an S3 `AccessDenied` body.
-The SEC returned 403 for the missing `form.20261025.idx` on 2026-10-30. `DownloadDailyIndex` tells
-the two cases apart with the listing of the quarter, `daily-index/YYYY/QTRn/index.json`, which
-costs one request, and a second one for the listing of the next quarter in the last case below:
+The SEC returned 403 for the missing `index.20261003.json` on 2026-12-12. `DownloadDailyIndex`
+tells the two cases apart with the listing of the quarter, `daily-index/YYYY/QTRn/index.json`,
+which costs one request, and a second one for the listing of the next quarter in the last case
+below. The state reads only the names `index.YYYYMMDD.json` of a listing:
 
 - If the SEC sends no listing (403 or 404), the listing has no dates, or it names the date, the
   run fails with `MissingDailyIndex`, and Cloud Run retries it. The SEC also answers 403 when it
@@ -1084,12 +1088,14 @@ costs one request, and a second one for the listing of the next quarter in the l
   2024-03-31. If the next quarter has not started, or its listing is empty or refused, the run
   fails with `MissingDailyIndex`.
 
-This rule needs no list of SEC holidays.
+This rule needs no list of SEC holidays. The listings of the quarters before 2026 Q4 name no
+`index.YYYYMMDD.json`, so for a date in those quarters a 403 or 404 always fails with
+`MissingDailyIndex`.
 
 ### Daily Index Storage
 
 `StoreDailyIndex` writes the index as one `RawDocument<RawDailyIndex>` under
-`sec/daily-index/form.YYYYMMDD.idx`, with the ingestion mode `incremental`. It builds the
+`sec/daily-index/index.YYYYMMDD.json`, with the ingestion mode `incremental`. It builds the
 document with `RawDocument::from_file`, as `StoreNotesArchive` does. That constructor takes the body
 as `Bytes`, so the state copies no bytes.
 Decided in STA-370:
@@ -1154,25 +1160,34 @@ pub struct FilingRef {
 `sec/src/lib/shared/form/`. `Form` has only `TenK` and `TenQ` today. It gets the variants `TwentyF` and `FortyF`. `is_amendment` marks the `/A` forms, so
 amendments need no extra variants.
 
-`parse_form_index` (`shared/form_index_row`) reads the index into one `FormIndexRow` per row:
-the form text, the CIK, the date filed, and the accession number from the file name. It reads the
-form from its 17-character column, and the last three fields from the end of the line. An invalid
-CIK returns `InvalidFormIndexCik` with its line number and the `CikError` as its source. Any other
-malformed line returns `InvalidFormIndexLine` with its line number. `FilingRef::try_from` converts
-a row whose form parses with `Form::from_sec_str` and is in `SELECTED_FORMS`, and returns
-`UnsupportedForm` for any other form.
+`parse_daily_index_json` (`shared/form_index_row`) reads the index into one `FormIndexRow` per
+entry: the form text of `formType`, the CIK of `cik`, the date filed of `dateFiled`, and the
+accession number from `fileName`. It ignores `companyName` and `url`. Bytes that are not a JSON
+list of such entries return `InvalidJsonIndex`. An invalid CIK returns `InvalidJsonIndexCik` with
+its entry number and the `CikError` as its source. A malformed date filed or file name returns
+`InvalidJsonIndexEntry` with its entry number. `FilingRef::try_from` converts a row whose form
+parses with `Form::from_sec_str` and is in `SELECTED_FORMS`, and returns `UnsupportedForm` for any
+other form.
+
+The raw store also holds days stored as the fixed-width text `sec/daily-index/form.YYYYMMDD.idx`.
+`DailyIndexFormat` (`shared/stored_daily_index`) holds the key and the parser of both formats. A
+reader of a stored day, such as the filing day reader of silver, tries `index.YYYYMMDD.json`
+first and `form.YYYYMMDD.idx` second, and parses the first file it finds. `parse_form_index`
+reads the text: it takes the form from its 17-character column, and the last three fields from the
+end of the line.
 
 Decided in STA-372:
 
 - The input of `SelectFilings` is the `Option<StoredFormIndex>` of the `StoreDailyIndex` output.
   `None` gives an empty list.
-- The state reads the index bytes with `String::from_utf8_lossy`. Six real indexes from 2020 to
-  2026 hold no byte outside ASCII, so the call copies nothing. A replaced byte can only sit in a
-  company name, which the parser does not read.
+- The JSON parser takes the bytes as they are. A byte that is not UTF-8 in `cik`, `formType`,
+  `dateFiled`, or `fileName` fails the parse. The parser skips `companyName` and `url` without a
+  check of their bytes.
 - The state keeps the rows that `FilingRef::try_from` accepts, and then the first row of each
   accession number. It adds no second form filter.
 - An index that does not parse fails the state with `InvalidDailyIndex`, which wraps the
-  `FormIndexError`. The state skips no line, because a skipped line drops filings without a trace.
+  `FormIndexError`. The state skips no entry, because a skipped entry drops filings without a
+  trace.
 
 ### Fetch of Each Filing
 
@@ -2121,7 +2136,7 @@ documents:
 | -------- | ------------------ | ------------- | --- |
 | Company Facts JSON | `RawCompanyFacts` | `raw_company_facts` | `sec/companyfacts/CIK##########.json` |
 | Notes ZIP | `RawNotesArchive` | `raw_notes_archive` | `sec/notes/<file name>`, for example `sec/notes/2010q1_notes_1.zip` |
-| Daily index | `RawDailyIndex` | `raw_daily_index` | `sec/daily-index/form.YYYYMMDD.idx` |
+| Daily index | `RawDailyIndex` | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json`. Days stored earlier have `sec/daily-index/form.YYYYMMDD.idx` |
 | Full index | `RawFullIndex` | `raw_full_index` | `sec/full-index/YYYY/QTRn/form.idx`. A later run replaces the file of the current quarter |
 | XBRL instance | `RawXbrlInstance` | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession>/instance.xml` |
 | Label file | `RawXbrlLabels` | `raw_xbrl_labels` | `sec/filings/CIK##########/<accession>/lab.xml` |

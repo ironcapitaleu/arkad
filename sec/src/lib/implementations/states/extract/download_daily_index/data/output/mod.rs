@@ -197,9 +197,10 @@ mod tests {
     use crate::shared::url::Url;
 
     fn daily_index_response(body: &[u8]) -> SecResponse<ZipBody> {
-        let url: Url = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx"
-            .parse()
-            .expect("Given a hardcoded valid URL, parsing should always succeed");
+        let url: Url =
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json"
+                .parse()
+                .expect("Given a hardcoded valid URL, parsing should always succeed");
         SecResponse::<ZipBody>::from_parts(
             url,
             Headers::new(HashMap::new()),

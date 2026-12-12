@@ -1,7 +1,7 @@
 //! # Download Daily Index State
 //!
-//! Provides the [`DownloadDailyIndex`] state, which downloads the daily index of one date through
-//! the [`SecClient`] of its context.
+//! Provides the [`DownloadDailyIndex`] state, which downloads the JSON daily index
+//! `index.YYYYMMDD.json` of one date through the [`SecClient`] of its context.
 //!
 //! The SEC publishes no index for a day without filings. It also has no index for a day that it has
 //! not published yet. For both, it answers with 403 or 404. The state tells the two cases apart
@@ -15,7 +15,9 @@
 //! - Otherwise, once the next quarter has started, any index in its listing shows that the day had
 //!   no filings. This covers a quarter that ends on days without filings.
 //!
-//! The rule needs no list of SEC holidays.
+//! The rule needs no list of SEC holidays. It reads only the names `index.YYYYMMDD.json` of a
+//! listing. The listings of the quarters before 2026 Q4 hold no such name, so for a date in those
+//! quarters a 403 or 404 always fails with [`MissingDailyIndex`].
 //!
 //! ## Modules
 //!
@@ -256,12 +258,13 @@ mod tests {
     use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
 
     const INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR1/form.20240330.idx";
+        "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR1/index.20240330.json";
     const QTR1_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR1/index.json";
     const QTR2_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR2/index.json";
-    const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
+    const INDEX_BODY: &[u8] =
+        br#"[{"cik":"320193","companyName":"SAMPLE CORP","formType":"10-K"}]"#;
     const OCTET_STREAM: &str = "application/octet-stream";
     const JSON: &str = "application/json";
 
@@ -346,7 +349,7 @@ mod tests {
             QTR1_LISTING_URL,
             200,
             JSON,
-            &listing(&["form.20240328.idx", "form.20240401.idx"]),
+            &listing(&["index.20240328.json", "index.20240401.json"]),
         );
 
         let expected_result = Ok(Some(DownloadDailyIndexOutput::without_filings()));
@@ -369,7 +372,7 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Ok(Some(DownloadDailyIndexOutput::without_filings()));
@@ -386,13 +389,13 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240328.idx"]),
+                &listing(&["index.20240328.json"]),
             )
             .route(
                 QTR2_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Ok(Some(DownloadDailyIndexOutput::without_filings()));
@@ -410,7 +413,7 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240328.idx", "form.20240330.idx"]),
+                &listing(&["index.20240328.json", "index.20240330.json"]),
             )
             .route(QTR2_LISTING_URL, 404, JSON, b"");
 
@@ -435,13 +438,13 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240330.idx", "form.20240401.idx"]),
+                &listing(&["index.20240330.json", "index.20240401.json"]),
             )
             .route(
                 QTR2_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
@@ -479,13 +482,13 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240330.idx"]),
+                &listing(&["index.20240330.json"]),
             )
             .route(
                 QTR2_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
@@ -505,7 +508,7 @@ mod tests {
                 QTR2_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
@@ -539,7 +542,7 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240328.idx"]),
+                &listing(&["index.20240328.json"]),
             )
             .route(QTR2_LISTING_URL, 200, JSON, &listing(&[]));
 
@@ -559,7 +562,7 @@ mod tests {
                 QTR2_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
@@ -596,7 +599,7 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240401.idx"]),
+                &listing(&["index.20240401.json"]),
             );
 
         let expected_result = Err(FailedRequestExecution::new(
