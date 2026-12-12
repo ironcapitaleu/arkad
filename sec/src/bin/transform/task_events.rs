@@ -278,7 +278,7 @@ mod tests {
     fn should_name_the_failed_unit_as_transient_when_a_store_read_times_out() {
         let result = Err(failed_unit_work(FilingDayUnitError::FailedPipeline(
             FilingDayPipelineError::FailedDayRead(FilingDayReaderError::FailedDocumentRead {
-                key: "sec/daily-index/form.20261029.idx".to_owned(),
+                key: "sec/daily-index/index.20261029.json".to_owned(),
                 source: ReadError::Backend(BackendError::unreachable_storage("timeout")),
             }),
         )));

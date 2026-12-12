@@ -234,7 +234,7 @@ mod tests {
     use crate::shared::stored_submissions::submissions_key;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
-        DAY, SUBMISSIONS, day_stores, filing, store_day, store_day_of,
+        DAY, SUBMISSIONS, daily_index_entry, day_stores, filing, store_day, store_day_of,
     };
     use crate::tests::fixtures::sample_raw_store::{store_raw_document, store_raw_file};
 
@@ -247,7 +247,7 @@ mod tests {
             unit_kind: UnitKind::FilingDay,
             unit_key: "2026-10-29".to_owned(),
             inputs: vec![UnitInput {
-                key: "sec/daily-index/form.20261029.idx".to_owned(),
+                key: "sec/daily-index/index.20261029.json".to_owned(),
                 sha256: Sha256Digest::of(b"day"),
                 requested_url: None,
                 produced_at: None,
@@ -419,7 +419,7 @@ mod tests {
 
         let expected_result = Err(FilingDayPipelineError::FailedDayRead(
             FilingDayReaderError::MissingDailyIndex {
-                key: "sec/daily-index/form.20261029.idx".to_owned(),
+                key: "sec/daily-index/index.20261029.json".to_owned(),
             },
         ));
 
@@ -440,10 +440,20 @@ mod tests {
             ParsedForm::new(Form::TenQ, false),
             DAY,
         );
-        // Replaces the daily index of `store_day` with a FEDEX row and an Apple row.
-        let index = "Form Type   Company Name\n---\n\
-            10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-068300.txt\n\
-            10-Q             APPLE INC                 320193      20261029    edgar/data/320193/0000320193-26-000106.txt\n";
+        // Replaces the daily index of `store_day` with a FEDEX entry and an Apple entry.
+        let index = serde_json::Value::from(vec![
+            daily_index_entry(
+                "1048911",
+                "10-Q",
+                "edgar/data/1048911/0001628280-26-068300.txt",
+            ),
+            daily_index_entry(
+                "320193",
+                "10-Q",
+                "edgar/data/320193/0000320193-26-000106.txt",
+            ),
+        ])
+        .to_string();
         store_raw_file::<RawDailyIndex>(root.path(), daily_index_key(DAY), index.as_bytes()).await;
         store_raw_file::<RawXbrlInstance>(
             root.path(),

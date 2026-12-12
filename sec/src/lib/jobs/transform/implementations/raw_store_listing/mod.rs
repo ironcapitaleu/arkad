@@ -140,8 +140,8 @@ impl RawStoreListing {
         Ok(references)
     }
 
-    /// Returns the day of each stored daily index, in key order. Skips a file whose name
-    /// is not `form.YYYYMMDD.idx`, as the extract job stores only daily indexes there.
+    /// Returns the day of each stored daily index, in key order. Skips a file whose name is not
+    /// `index.YYYYMMDD.json`, as the extract job stores only daily indexes there.
     async fn stored_days(&self) -> Result<Vec<Date>, RawDocumentSourceError> {
         let mut keys = self.daily_indexes.list_keys(prefix(DAILY_INDEX_KEY_PREFIX));
         let mut days = Vec::new();
@@ -301,7 +301,6 @@ fn listing_error(folder: &str, source: storage::ReadError) -> RawDocumentSourceE
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Write;
     use std::path::Path;
 
     use jiff::civil::date;
@@ -334,21 +333,23 @@ mod tests {
         )
     }
 
-    /// Stores the daily index of `day` with one row per filing, each with the filed date of its
-    /// filing.
+    /// Stores the JSON daily index of `day` with one entry per filing, each with the filed date
+    /// of its filing.
     async fn store_daily_index(root: &Path, day: Date, filings: &[&FilingRef]) {
-        // The form fills the first 17 columns. The parser splits the rest by whitespace.
-        let mut text = String::from("Form Type   Company Name\n---\n");
-        for filing in filings {
-            writeln!(
-                text,
-                "10-K             ALICO INC    3545    {}    edgar/data/3545/{}.txt",
-                filing.filed_date().strftime("%Y%m%d"),
-                filing.accession_number()
-            )
-            .expect("Given a write into a String, the write should always succeed");
-        }
-        store_raw_file::<RawDailyIndex>(root, daily_index_key(day), text.as_bytes()).await;
+        let entries: Vec<serde_json::Value> = filings
+            .iter()
+            .map(|filing| {
+                serde_json::json!({
+                    "cik": "3545",
+                    "companyName": "ALICO INC",
+                    "formType": "10-K",
+                    "dateFiled": filing.filed_date().strftime("%Y%m%d").to_string(),
+                    "fileName": format!("edgar/data/3545/{}.txt", filing.accession_number()),
+                })
+            })
+            .collect();
+        let index = serde_json::Value::from(entries).to_string();
+        store_raw_file::<RawDailyIndex>(root, daily_index_key(day), index.as_bytes()).await;
     }
 
     /// Stores the daily index and the instance of one filing for each day.

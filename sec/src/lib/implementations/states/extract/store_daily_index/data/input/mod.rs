@@ -279,7 +279,7 @@ mod tests {
 
     fn daily_index_response(body: &[u8]) -> Arc<SecResponse<ZipBody>> {
         let response = SecResponse::<ZipBody>::from_parts(
-            daily_index_url("form.20261027.idx"),
+            daily_index_url("index.20261027.json"),
             Headers::new(HashMap::new()),
             ContentType::OctetStream,
             StatusCode::Ok,
@@ -300,7 +300,7 @@ mod tests {
         StoreDailyIndexInput::new(
             Some(daily_index_response(body)),
             index_date("2026-10-27"),
-            daily_index_url("form.20261027.idx"),
+            daily_index_url("index.20261027.json"),
             user_agent(),
         )
     }
@@ -416,10 +416,10 @@ mod tests {
     fn should_update_requested_url_when_update_contains_requested_url() {
         let mut input = sample_input(b"Form Type");
         let update = StoreDailyIndexInputUpdater::builder()
-            .requested_url(daily_index_url("form.20261028.idx"))
+            .requested_url(daily_index_url("index.20261028.json"))
             .build();
 
-        let expected_result = daily_index_url("form.20261028.idx");
+        let expected_result = daily_index_url("index.20261028.json");
 
         SMStateData::update_state(&mut input, update);
         let result = input.requested_url;
@@ -462,7 +462,7 @@ mod tests {
         let input = sample_input(b"Form Type");
 
         let expected_result = format!(
-            "\tIndex Date: 2026-10-27\n\tRequested URL: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx\n\tResponse: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx, Body SHA-256: {}",
+            "\tIndex Date: 2026-10-27\n\tRequested URL: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json\n\tResponse: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json, Body SHA-256: {}",
             Sha256Digest::of(b"Form Type")
         );
 
@@ -476,7 +476,7 @@ mod tests {
         let mut input = sample_input(b"Form Type");
         input.response = None;
 
-        let expected_result = "\tIndex Date: 2026-10-27\n\tRequested URL: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx\n\tResponse: No filings on this day";
+        let expected_result = "\tIndex Date: 2026-10-27\n\tRequested URL: https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json\n\tResponse: No filings on this day";
 
         let result = input.to_string();
 

@@ -468,7 +468,7 @@ mod tests {
 
         let expected_result = Err(FilingDayUnitError::FailedPipeline(
             FilingDayPipelineError::FailedDayRead(FilingDayReaderError::MissingDailyIndex {
-                key: "sec/daily-index/form.20261029.idx".to_owned(),
+                key: "sec/daily-index/index.20261029.json".to_owned(),
             }),
         ));
 

@@ -3,7 +3,6 @@
 //! Provides [`store_day`] and [`store_day_of`], which store one day in filesystem raw stores
 //! under a temp root, and [`day_stores`], the readers of those stores.
 
-use std::fmt::Write;
 use std::path::Path;
 
 use jiff::civil::{Date, date};
@@ -81,20 +80,37 @@ pub async fn store_day(root: &Path, count: usize, instance: &[u8]) {
 ///
 /// Panics if a write under `root` fails.
 pub async fn store_day_of(root: &Path, instances: &[&[u8]]) {
-    let mut index = String::from("Form Type   Company Name\n---\n");
+    let mut entries = Vec::new();
     for (number, instance) in instances.iter().enumerate() {
-        writeln!(
-            index,
-            "10-Q             FEDEX CORP                1048911     20261029    edgar/data/1048911/0001628280-26-0683{number:02}.txt"
-        )
-        .expect("Given a String, a write should never fail");
+        entries.push(daily_index_entry(
+            "1048911",
+            "10-Q",
+            &format!("edgar/data/1048911/0001628280-26-0683{number:02}.txt"),
+        ));
         store_raw_file::<RawXbrlInstance>(root, instance_key(&filing(number)), instance).await;
     }
-    index.push_str("8-K              CARMAX INC                1170010     20261029    edgar/data/1170010/0001170010-26-000104.txt\n");
+    entries.push(daily_index_entry(
+        "1170010",
+        "8-K",
+        "edgar/data/1170010/0001170010-26-000104.txt",
+    ));
+    let index = serde_json::Value::from(entries).to_string();
     store_raw_file::<RawDailyIndex>(root, daily_index_key(DAY), index.as_bytes()).await;
     let cik =
         Cik::new("1048911").expect("Given a hardcoded valid CIK, parsing should always succeed");
     store_raw_document::<RawSubmissions>(root, submissions_key(&cik), SUBMISSIONS).await;
+}
+
+/// Returns one entry of the JSON daily index of [`DAY`].
+#[must_use]
+pub fn daily_index_entry(cik: &str, form_type: &str, file_name: &str) -> serde_json::Value {
+    serde_json::json!({
+        "cik": cik,
+        "companyName": "SAMPLE CORP",
+        "formType": form_type,
+        "dateFiled": "20261029",
+        "fileName": file_name,
+    })
 }
 
 /// Returns a reader of the raw documents of the source `S` under `root`.

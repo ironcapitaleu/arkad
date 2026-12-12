@@ -561,7 +561,7 @@ mod tests {
     use crate::shared::cik::Cik;
     use crate::shared::form::{Form, ParsedForm};
     use crate::shared::raw_document::RawDocument;
-    use crate::tests::fixtures::data::daily_index::SAMPLE_DAILY_INDEX;
+    use crate::tests::fixtures::data::daily_index::SAMPLE_DAILY_INDEX_JSON;
     use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
     use crate::tests::fixtures::sample_write_repository::FakeDailyIndexRepository;
 
@@ -569,10 +569,10 @@ mod tests {
 
     const SAMPLE_EXECUTION_ID: Uuid = Uuid::from_u128(7);
     const INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx";
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json";
     const QTR4_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json";
-    const QTR4_LISTING: &[u8] = br#"{"directory":{"item":[{"name":"form.20261027.idx"}]}}"#;
+    const QTR4_LISTING: &[u8] = br#"{"directory":{"item":[{"name":"index.20261027.json"}]}}"#;
 
     /// Returns a client that answers the index of 2026-10-27 with `index_body`, and lists only
     /// that index for the quarter. Every other index answers 404.
@@ -662,18 +662,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_return_the_filings_of_the_day_when_the_quarter_lists_only_its_json_daily_index()
+    {
+        // The listing of 2026 Q4 as the SEC served it from 2026-12-07 on: the last `form` file is
+        // of 2026-12-04, and 2026-12-07 has only `company.20261207.idx` and `index.20261207.json`.
+        let listing = br#"{"directory":{"item":[{"name":"form.20261204.idx"},{"name":"company.20261207.idx"},{"name":"index.20261207.json"}]}}"#;
+        let index = br#"[
+{"cik":"8504","companyName":"AgEagle Aerial Systems Inc.","formType":"8-K","dateFiled":"20261207","fileName":"edgar/data/8504/0001493152-26-055711.txt","url":"http://www.sec.gov/Archives/edgar/data/8504/0001493152-26-055711-index.htm"},
+{"cik":"74046","companyName":"Oil-Dri Corp of America","formType":"10-Q","dateFiled":"20261207","fileName":"edgar/data/74046/0001628280-26-077703.txt","url":"http://www.sec.gov/Archives/edgar/data/74046/0001628280-26-077703-index.htm"}
+]"#;
+        let sec_client = RoutingSecClient::new()
+            .route(
+                "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261207.json",
+                200,
+                "application/octet-stream",
+                index,
+            )
+            .route(QTR4_LISTING_URL, 200, "application/json", listing);
+        let super_state = super_state("2026-12-07", sec_client, FakeDailyIndexRepository::new());
+
+        let expected_result = Ok(vec![FilingRef::new(
+            Cik::new("74046").expect("Given a hardcoded valid CIK, parsing should always succeed"),
+            AccessionNumber::new("0001628280-26-077703").expect(
+                "Given a hardcoded accession number of the right shape, creation should always succeed",
+            ),
+            ParsedForm::new(Form::TenQ, false),
+            date(2026, 12, 7),
+        )]);
+
+        let result = super_state
+            .run_to_filings(|_| {})
+            .await
+            .map_err(|error| error.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_store_the_index_under_sec_daily_index_when_the_day_has_filings() {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
-        let expected_result = SAMPLE_DAILY_INDEX.as_bytes().to_vec();
+        let expected_result = SAMPLE_DAILY_INDEX_JSON.as_bytes().to_vec();
 
         filings(super_state).await;
-        let result = std::fs::read(root.path().join("sec/daily-index/form.20261027.idx")).expect(
+        let result = std::fs::read(root.path().join("sec/daily-index/index.20261027.json")).expect(
             "Given a run that completed without an error, the stored file should always exist",
         );
 
@@ -686,7 +723,7 @@ mod tests {
         let repository = FakeDailyIndexRepository::new();
         let super_state = DetectFilingsSuperState::builder()
             .date("2026-10-27")
-            .sec_client(sec_client(SAMPLE_DAILY_INDEX.as_bytes()))
+            .sec_client(sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()))
             .execution_id(SAMPLE_EXECUTION_ID)
             .ingestion_mode(ingestion_mode)
             .repository(repository.clone())
@@ -709,16 +746,16 @@ mod tests {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
         let expected_result = Some(InputDocument::new(
             storage::implementations::repository::filesystem::DocumentKey::new(
-                "sec/daily-index/form.20261027.idx",
+                "sec/daily-index/index.20261027.json",
             )
             .expect("Given a hardcoded valid relative path, the key should always build"),
-            storage::Sha256Digest::of(SAMPLE_DAILY_INDEX.as_bytes()),
+            storage::Sha256Digest::of(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
         ));
 
         let result = super_state
@@ -735,7 +772,7 @@ mod tests {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-26",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
@@ -755,7 +792,7 @@ mod tests {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
@@ -778,7 +815,7 @@ mod tests {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-25",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
@@ -797,7 +834,7 @@ mod tests {
         let root = temporary_root();
         let super_state = super_state(
             "2026-10-25",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             filesystem_repository(root.path()),
         );
 
@@ -813,7 +850,7 @@ mod tests {
      {
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             FakeDailyIndexRepository::new(),
         );
 
@@ -851,7 +888,7 @@ mod tests {
     async fn should_fail_in_validate_index_date_when_the_date_is_invalid() {
         let super_state = super_state(
             "2026-13-01",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             FakeDailyIndexRepository::new(),
         );
 
@@ -898,7 +935,7 @@ mod tests {
             FakeDailyIndexRepository::rejecting(WriteError::conflicting_write("Sample conflict"));
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             repository,
         );
 
@@ -932,7 +969,7 @@ mod tests {
     async fn should_return_the_filings_when_a_clone_empties_the_slot_it_was_built_with() {
         let super_state = super_state(
             "2026-10-27",
-            sec_client(SAMPLE_DAILY_INDEX.as_bytes()),
+            sec_client(SAMPLE_DAILY_INDEX_JSON.as_bytes()),
             FakeDailyIndexRepository::new(),
         );
         let built_slot = super_state.context.filings_slot.clone();

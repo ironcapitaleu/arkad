@@ -29,7 +29,7 @@ pub enum RawDocumentSourceError {
     /// The store fails to read a daily index.
     #[error("[FailedDailyIndexRead] Failed to read the daily index '{key}', Caused by: {source}")]
     FailedDailyIndexRead {
-        /// The key of the daily index, for example `sec/daily-index/form.20261027.idx`.
+        /// The key of the daily index, for example `sec/daily-index/index.20261027.json`.
         key: String,
         /// The error of the store.
         #[source]

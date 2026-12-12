@@ -596,7 +596,7 @@ impl<K: RequestKind<Input = IndexDate>> DailyIndexBuilder<K, IndexDate> {
     /// let date = IndexDate::new("2026-10-27").expect("A hardcoded past date should always parse");
     /// let request = SecRequest::builder().daily_index().date(date).build();
     ///
-    /// let expected_result = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx";
+    /// let expected_result = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json";
     ///
     /// let result = request.inner.url().as_str();
     ///
@@ -724,7 +724,7 @@ mod tests {
         let date = index_date("2026-03-02");
 
         let expected_result =
-            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR1/form.20260302.idx";
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR1/index.20260302.json";
 
         let result = SecRequest::builder()
             .daily_index()
@@ -742,7 +742,7 @@ mod tests {
         let date = index_date("2026-04-01");
 
         let expected_result =
-            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR2/form.20260401.idx";
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR2/index.20260401.json";
 
         let result = SecRequest::builder()
             .daily_index()
@@ -760,7 +760,7 @@ mod tests {
         let date = index_date("2026-09-30");
 
         let expected_result =
-            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR3/form.20260930.idx";
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR3/index.20260930.json";
 
         let result = SecRequest::builder()
             .daily_index()
@@ -778,7 +778,7 @@ mod tests {
         let date = index_date("2026-10-27");
 
         let expected_result =
-            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx";
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json";
 
         let result = SecRequest::builder()
             .daily_index()

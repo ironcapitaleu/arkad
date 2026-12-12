@@ -228,7 +228,7 @@ mod tests {
     use crate::shared::user_agent::UserAgent;
 
     const DAY: Date = date(2026, 10, 27);
-    const DAILY_INDEX_KEY: &str = "sec/daily-index/form.20261027.idx";
+    const DAILY_INDEX_KEY: &str = "sec/daily-index/index.20261027.json";
     const APPLE_SUBMISSIONS_KEY: &str = "sec/submissions/CIK0000320193.json";
     const APPLE_10Q_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/instance.xml";
     const APPLE_10Q_LABELS_KEY: &str = "sec/filings/CIK0000320193/0000320193-26-000106/lab.xml";
@@ -240,12 +240,13 @@ mod tests {
 
     /// Two Apple filings, a Berkshire filing whose CIK has no `submissions` file, an 8-K that is
     /// not selected, and a filing whose instance the store does not hold.
-    const DAILY_INDEX: &str = "Form Type   Company Name\n---\n\
-        10-Q             APPLE INC                 320193      20261027    edgar/data/320193/0000320193-26-000106.txt\n\
-        8-K              CARMAX INC                1170010     20261027    edgar/data/1170010/0001170010-26-000104.txt\n\
-        10-K/A           APPLE INC                 320193      20261027    edgar/data/320193/0000320193-26-000107.txt\n\
-        10-K             BERKSHIRE HATHAWAY INC    1067983     20261027    edgar/data/1067983/0000950170-26-012345.txt\n\
-        10-Q             NO INSTANCE INC           1234567     20261027    edgar/data/1234567/0001234567-26-000001.txt\n";
+    const DAILY_INDEX: &str = r#"[
+{"cik":"320193","companyName":"APPLE INC","formType":"10-Q","dateFiled":"20261027","fileName":"edgar/data/320193/0000320193-26-000106.txt"},
+{"cik":"1170010","companyName":"CARMAX INC","formType":"8-K","dateFiled":"20261027","fileName":"edgar/data/1170010/0001170010-26-000104.txt"},
+{"cik":"320193","companyName":"APPLE INC","formType":"10-K/A","dateFiled":"20261027","fileName":"edgar/data/320193/0000320193-26-000107.txt"},
+{"cik":"1067983","companyName":"BERKSHIRE HATHAWAY INC","formType":"10-K","dateFiled":"20261027","fileName":"edgar/data/1067983/0000950170-26-012345.txt"},
+{"cik":"1234567","companyName":"NO INSTANCE INC","formType":"10-Q","dateFiled":"20261027","fileName":"edgar/data/1234567/0001234567-26-000001.txt"}
+]"#;
 
     /// A store that returns a fixed read result per key, `Ok(None)` for every other key, and
     /// records each key it reads.
@@ -617,11 +618,13 @@ mod tests {
     #[tokio::test]
     async fn should_fail_the_day_when_the_daily_index_does_not_parse() {
         let mut stores = sample_stores();
-        stores.daily_indexes = FakeStore::new(&[(DAILY_INDEX_KEY, b"no header line")]);
+        stores.daily_indexes = FakeStore::new(&[(DAILY_INDEX_KEY, b"{}")]);
 
         let expected_result = Err(FilingDayReaderError::InvalidDailyIndex {
             key: DAILY_INDEX_KEY.to_owned(),
-            source: FormIndexError::MissingFormIndexHeader,
+            source: FormIndexError::InvalidJsonIndex {
+                reason: "invalid type: map, expected a sequence at line 1 column 0".to_owned(),
+            },
         });
 
         let (result, _) = run(&stores).await;

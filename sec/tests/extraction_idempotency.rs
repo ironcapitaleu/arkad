@@ -122,11 +122,10 @@ mod daily_filings {
     // The routes repeat those of `daily_filings.rs` on purpose. This file reads on its own, and
     // a change to the fixture there cannot change what this file proves.
     const INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261026.idx";
-    const DAILY_INDEX: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
----------------------------------------------------------------------
-10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
-";
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261026.json";
+    const DAILY_INDEX: &[u8] = br#"[
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000047.txt"}
+]"#;
     const FOLDER_INDEX_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/index.json";
     const FOLDER_INDEX: &[u8] = br#"{"directory":{"item":[{"name":"alco-20260908_htm.xml"},{"name":"alco-20260908_lab.xml"}]}}"#;
@@ -210,7 +209,7 @@ mod daily_filings {
         let _ = run(&root, FIRST_EXECUTION_ID).await;
 
         let expected_result = vec![
-            "sec/daily-index/form.20261026.idx",
+            "sec/daily-index/index.20261026.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/index.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/instance.xml",
             "sec/filings/CIK0000003545/0000003545-26-000047/lab.xml",

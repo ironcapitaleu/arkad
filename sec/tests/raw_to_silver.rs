@@ -72,12 +72,10 @@ use sec::tests::fixtures::sample_raw_store::{
     store_raw_document, store_raw_file, store_raw_file_in_mode,
 };
 
-/// The daily index of the filed date, with the fixture filing as its only row.
-const DAILY_INDEX: &str = concat!(
-    "Form Type   Company Name\n---\n",
-    "10-Q             FEDEX FREIGHT HOLDING COMPANY, INC.                           2082247     ",
-    "20261029    edgar/data/2082247/0001628280-26-068246.txt\n",
-);
+/// The JSON daily index of the filed date, with the fixture filing as its only entry.
+const DAILY_INDEX: &str = r#"[
+{"cik":"2082247","companyName":"FEDEX FREIGHT HOLDING COMPANY, INC.","formType":"10-Q","dateFiled":"20261029","fileName":"edgar/data/2082247/0001628280-26-068246.txt"}
+]"#;
 
 /// The `submissions` file of the filer.
 const SUBMISSIONS: &[u8] = br#"{"cik":"2082247","sic":"4513"}"#;

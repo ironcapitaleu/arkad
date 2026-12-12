@@ -1,21 +1,22 @@
 //! # Form Index Row
 //!
 //! Provides [`FormIndexRow`], one row of an EDGAR form index, and [`parse_form_index`], which
-//! reads the text of a form index into its rows. A form index lists filings sorted by form. The
-//! SEC publishes one per day, the daily index `form.YYYYMMDD.idx`, and one per quarter, the full
-//! index `form.idx`.
+//! reads the text of a form index into its rows. A form index lists filings sorted by form, as the
+//! full index `form.idx` of a quarter does. [`parse_daily_index_json`] reads the JSON daily index
+//! `index.YYYYMMDD.json` into the same rows.
 //!
 //! A form index is fixed-width text. Header lines come first. The last header line starts with
 //! `---`. Each row after it holds a form, a company name, a CIK, a date filed, and a file name. The
 //! parser returns every row. [`select_filings`](crate::shared::filing_ref::select_filings) picks
 //! the forms and keeps one row per accession number.
 //!
-//! Both files have the same layout. The date filed has the form `YYYYMMDD` in the daily index and
-//! `YYYY-MM-DD` in the full index. The parser reads both. [`last_data_received`] reads the last
+//! The parser reads a date filed of the form `YYYY-MM-DD`, as in the full index, and of the form
+//! `YYYYMMDD`, as in the text daily index `form.YYYYMMDD.idx` of the test fixtures. [`last_data_received`] reads the last
 //! date that a form index covers from its header.
 //!
 //! ## Modules
 //!
+//! - [`daily_index_json`]: [`parse_daily_index_json`], the parser of the JSON daily index.
 //! - [`form_index_error`]: The [`FormIndexError`] returned when the text or one of its lines is
 //!   malformed.
 
@@ -25,8 +26,10 @@ use serde::Serialize;
 use crate::shared::accession_number::AccessionNumber;
 use crate::shared::cik::Cik;
 
+pub mod daily_index_json;
 pub mod form_index_error;
 
+pub use daily_index_json::parse_daily_index_json;
 pub use form_index_error::{FormIndexError, InvalidFormIndexLineReason};
 
 /// The start of the last header line, a line of dashes.

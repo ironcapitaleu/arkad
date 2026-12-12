@@ -28,14 +28,13 @@ mod run_loop {
     use uuid::Uuid;
 
     const INDEX_URL: &str =
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261026.idx";
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261026.json";
     const QTR4_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json";
-    const QTR4_LISTING: &[u8] = br#"{"directory":{"item":[{"name":"form.20261026.idx"}]}}"#;
-    const DAILY_INDEX: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
----------------------------------------------------------------------
-10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
-";
+    const QTR4_LISTING: &[u8] = br#"{"directory":{"item":[{"name":"index.20261026.json"}]}}"#;
+    const DAILY_INDEX: &[u8] = br#"[
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000047.txt"}
+]"#;
     const FOLDER_INDEX_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/index.json";
     const FOLDER_INDEX: &[u8] = br#"{"directory":{"item":[{"name":"alco-20260908_htm.xml"},{"name":"alco-20260908_lab.xml"}]}}"#;
@@ -65,11 +64,10 @@ mod run_loop {
     }
 
     /// The index of 2026-10-26 with a 10-Q and a 10-Q/A of the same company.
-    const DAILY_INDEX_WITH_TWO_FILINGS: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
----------------------------------------------------------------------
-10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
-10-Q/A           ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000048.txt
-";
+    const DAILY_INDEX_WITH_TWO_FILINGS: &[u8] = br#"[
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000047.txt"},
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q/A","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000048.txt"}
+]"#;
 
     /// The folder and the files of the 10-Q/A of [`DAILY_INDEX_WITH_TWO_FILINGS`].
     const SECOND_FOLDER_INDEX_URL: &str =
@@ -80,12 +78,11 @@ mod run_loop {
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000048/alco-20260908_lab.xml";
 
     /// The index of 2026-10-26 with three filings of the same company.
-    const DAILY_INDEX_WITH_THREE_FILINGS: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
----------------------------------------------------------------------
-10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
-10-Q/A           ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000048.txt
-10-K             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000049.txt
-";
+    const DAILY_INDEX_WITH_THREE_FILINGS: &[u8] = br#"[
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000047.txt"},
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q/A","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000048.txt"},
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-K","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000049.txt"}
+]"#;
 
     /// The folder and the files of the 10-K of [`DAILY_INDEX_WITH_THREE_FILINGS`].
     const THIRD_FOLDER_INDEX_URL: &str =
@@ -146,11 +143,10 @@ mod run_loop {
     }
 
     /// The index of 2026-10-26 with a 10-Q of each of two companies.
-    const DAILY_INDEX_WITH_TWO_COMPANIES: &[u8] = b"Form Type   Company Name   CIK   Date Filed  File Name
----------------------------------------------------------------------
-10-Q             ALCO STORES INC                                               3545        20261026    edgar/data/3545/0000003545-26-000047.txt
-10-Q             APPLE INC                                                     320193      20261026    edgar/data/320193/0000320193-26-000001.txt
-";
+    const DAILY_INDEX_WITH_TWO_COMPANIES: &[u8] = br#"[
+{"cik":"3545","companyName":"ALCO STORES INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/3545/0000003545-26-000047.txt"},
+{"cik":"320193","companyName":"APPLE INC","formType":"10-Q","dateFiled":"20261026","fileName":"edgar/data/320193/0000320193-26-000001.txt"}
+]"#;
     const SECOND_SUBMISSIONS_URL: &str = "https://data.sec.gov/submissions/CIK0000320193.json";
     const SECOND_SUBMISSIONS: &[u8] = br#"{"cik":"320193","name":"APPLE INC","filings":{"recent":{"accessionNumber":["0000320193-26-000001"],"filingDate":["2026-10-26"],"form":["10-Q"]}}}"#;
 
@@ -908,8 +904,8 @@ mod run_loop {
         let metadata_file = "sec/filings/CIK0000003545/0000003545-26-000047/instance.xml.meta.json";
 
         let expected_result = json!([{
-            "key": "sec/daily-index/form.20261026.idx",
-            "sha256": "83ca0d88935c90c2780df7f3e0ff306903d79779102d891ccb17146987888964",
+            "key": "sec/daily-index/index.20261026.json",
+            "sha256": "693b37a9d99201ef56d5fc3333ce0d12bc6ead890745d8dee9941cacb4fcb827",
         }]);
 
         run_offline_in(&root, &dates, &sec_client).await;
@@ -930,12 +926,12 @@ mod run_loop {
 
         let expected_result = json!([
             [{
-                "key": "sec/daily-index/form.20261026.idx",
-                "sha256": "83ca0d88935c90c2780df7f3e0ff306903d79779102d891ccb17146987888964",
+                "key": "sec/daily-index/index.20261026.json",
+                "sha256": "693b37a9d99201ef56d5fc3333ce0d12bc6ead890745d8dee9941cacb4fcb827",
             }],
             [{
-                "key": "sec/daily-index/form.20261026.idx",
-                "sha256": "83ca0d88935c90c2780df7f3e0ff306903d79779102d891ccb17146987888964",
+                "key": "sec/daily-index/index.20261026.json",
+                "sha256": "693b37a9d99201ef56d5fc3333ce0d12bc6ead890745d8dee9941cacb4fcb827",
             }],
         ]);
 
@@ -969,7 +965,7 @@ mod run_loop {
         let dates = [date("2026-10-26")];
         let sec_client = sec_client();
         let metadata_files = [
-            "sec/daily-index/form.20261026.idx.meta.json",
+            "sec/daily-index/index.20261026.json.meta.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/instance.xml.meta.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/lab.xml.meta.json",
             "sec/submissions/CIK0000003545.json.meta.json",
@@ -1230,7 +1226,7 @@ mod run_loop {
         let dates = [date("2026-10-26")];
         let sec_client = sec_client();
         let metadata_files = [
-            "sec/daily-index/form.20261026.idx.meta.json",
+            "sec/daily-index/index.20261026.json.meta.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/instance.xml.meta.json",
             "sec/filings/CIK0000003545/0000003545-26-000047/lab.xml.meta.json",
             "sec/submissions/CIK0000003545.json.meta.json",

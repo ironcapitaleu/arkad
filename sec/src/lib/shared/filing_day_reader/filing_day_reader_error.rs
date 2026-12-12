@@ -74,11 +74,11 @@ mod tests {
     #[test]
     fn should_display_the_key_and_the_cause_when_a_read_fails() {
         let error = FilingDayReaderError::FailedDocumentRead {
-            key: "sec/daily-index/form.20261027.idx".to_owned(),
-            source: ReadError::missing_record("form.20261027.idx"),
+            key: "sec/daily-index/index.20261027.json".to_owned(),
+            source: ReadError::missing_record("index.20261027.json"),
         };
 
-        let expected_result = "[FailedDocumentRead] Failed to read the stored document 'sec/daily-index/form.20261027.idx', Caused by: [MissingRecord] Requested record 'form.20261027.idx' not found";
+        let expected_result = "[FailedDocumentRead] Failed to read the stored document 'sec/daily-index/index.20261027.json', Caused by: [MissingRecord] Requested record 'index.20261027.json' not found";
 
         let result = error.to_string();
 
