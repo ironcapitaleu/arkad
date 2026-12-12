@@ -796,9 +796,10 @@ For example:
 ```
 
 A reference only names a key. The worker task builds the unit from every document of that key in
-the raw store, not only from the filings of the references. The unit holds every filing in the
-stored daily index `sec/daily-index/index.<YYYYMMDD>.json` of that day, if the store holds its
-instance. So the unit does not depend on which references arrived in which batch.
+the raw store, not only from the filings of the references. For each filing in the stored daily
+index `sec/daily-index/index.<YYYYMMDD>.json` of that day, the unit holds the filing if the store
+holds the instance of the filing. So the unit does not depend on which references arrived in which
+batch.
 
 The transform never waits for a day to be complete. A filing that arrives later gives a new
 reference, and the next run writes its day again, with every filing of the day. The contract covers
