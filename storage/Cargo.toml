@@ -23,6 +23,9 @@ jiff = { version = "1", default-features = false, features = ["serde", "std"] }
 # Only the feature `gcs` uses it, for the GCS JSON API and the metadata server. No default
 # features: TLS goes through `rustls`, and `query` builds the query strings.
 reqwest = { version = "0.13", default-features = false, features = ["http2", "query", "rustls"], optional = true }
+# Only the feature `postgres` uses it, for the TLS of the Postgres client. `aws_lc_rs` is the
+# crypto provider that `reqwest` already uses.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"], optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11.1"
@@ -30,6 +33,8 @@ thiserror = "2"
 tokio = { version = "1.52.3", features = ["fs", "io-util", "rt"] }
 # Only the feature `postgres` uses it. Every statement runs through `query_typed` (ADR 0076).
 tokio-postgres = { version = "0.7.18", features = ["with-uuid-1"], optional = true }
+# Only the feature `postgres` uses it: TLS of the Postgres client through `rustls` (ADR 0076).
+tokio-postgres-rustls = { version = "0.14.0", default-features = false, features = ["aws-lc-rs"], optional = true }
 uuid = { version = "1.23.2", features = ["serde"] }
 
 [features]
@@ -38,14 +43,16 @@ uuid = { version = "1.23.2", features = ["serde"] }
 gcs = ["dep:reqwest", "tokio/process", "tokio/time"]
 # The Postgres client that the Postgres adapters of other crates share (ADR 0096).
 # `tokio/time` limits how long a statement takes.
-postgres = ["dep:deadpool-postgres", "dep:tokio-postgres", "tokio/time"]
+postgres = ["dep:deadpool-postgres", "dep:rustls", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "tokio/time"]
 
 [dev-dependencies]
 dhat = "0.3.3"
 pretty_assertions = "1"
 tempfile = "3"
-# The fake GCS server listens on a local TCP port.
+# The fake GCS server and the fake Postgres TLS server listen on a local TCP port.
 tokio = { version = "1.52.3", features = ["rt", "macros", "net"] }
+# The fake Postgres TLS server accepts the TLS handshake of the client.
+tokio-rustls = { version = "0.26.4", default-features = false, features = ["aws_lc_rs"] }
 
 [lib]
 name = "storage"

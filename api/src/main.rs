@@ -11,10 +11,18 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use api::AppState;
-use api::config::{Config, InternalDocs};
-use api::implementations::SupabaseTokenVerifier;
+use api::config::{
+    Config, ConfigError, DATABASE_POOL_SIZE, DATABASE_URL_ENV_VAR, DatabaseUrl, InternalDocs,
+    SUPABASE_ROOT_CERTIFICATE_PEM,
+};
+use api::implementations::{
+    PgAccountPlanRepository, PgApiKeyRepository, PgQuotaStore, SupabaseTokenVerifier,
+};
 use api::logging::{ApiEvent, init_logger};
+use api::routes::v1::account::api_keys::ApiKeys;
+use api::shared::key_environment::KeyEnvironment;
 use serde_json::json;
+use storage::implementations::repository::postgres::{PgConfig, PgPool};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -102,15 +110,12 @@ async fn run() -> ExitCode {
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(error) => {
-            tracing::error!(
-                event = %ApiEvent::StartupFailed,
-                message = %format!(
-                    "[FailedConfigRead] Failed to read the configuration, Caused by: {error}"
-                ),
-                context = %json!({ "env_var": error.name() }),
-            );
+            log_config_error(&error);
             return ExitCode::FAILURE;
         }
+    };
+    let Some(pool) = create_pool(config.database_url()) else {
+        return ExitCode::FAILURE;
     };
 
     let Some(verifier) = create_token_verifier(config.supabase_url()).await else {
@@ -118,7 +123,11 @@ async fn run() -> ExitCode {
     };
     let verifier = Arc::new(verifier);
     let _refresh_task = SupabaseTokenVerifier::spawn_refresh(&verifier);
-    let state = AppState::new(verifier, config.plan_limits().clone());
+    let state = with_database_stores(
+        AppState::new(verifier, config.plan_limits().clone()),
+        pool,
+        config.key_environment(),
+    );
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -164,6 +173,44 @@ async fn run() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Logs a `startup_failed` event for `error`, with the name of its variable.
+fn log_config_error(error: &ConfigError) {
+    tracing::error!(
+        event = %ApiEvent::StartupFailed,
+        message = %format!("[FailedConfigRead] Failed to read the configuration, Caused by: {error}"),
+        context = %json!({ "env_var": error.name() }),
+    );
+}
+
+/// Creates the pool of [`DATABASE_POOL_SIZE`] connections to the database at `url`. A
+/// connection with `sslmode=require` trusts only [`SUPABASE_ROOT_CERTIFICATE_PEM`].
+///
+/// The pool opens a connection when a request needs one, so an unreachable database fails the
+/// request, not the start. Logs the failure and returns `None` if `url` is not valid.
+fn create_pool(url: &DatabaseUrl) -> Option<PgPool> {
+    match PgConfig::new(url.as_str(), DATABASE_POOL_SIZE) {
+        Ok(config) => Some(PgPool::new(&trusting_supabase(config)).expect(
+            "Given a config that trusts the Supabase root, building the pool should always succeed",
+        )),
+        Err(error) => {
+            log_config_error(&ConfigError::invalid_env_var(
+                DATABASE_URL_ENV_VAR,
+                error.reason,
+            ));
+            None
+        }
+    }
+}
+
+/// Returns `config` with [`SUPABASE_ROOT_CERTIFICATE_PEM`] as its only trusted root.
+fn trusting_supabase(config: PgConfig) -> PgConfig {
+    config
+        .with_root_certificates(SUPABASE_ROOT_CERTIFICATE_PEM)
+        .expect(
+            "Given the root certificate compiled into the binary, the parse should always succeed",
+        )
+}
+
 /// Fetches the public keys of the Supabase project at `supabase_url` and creates the verifier.
 ///
 /// Logs the failure and returns `None` if the HTTP client or the fetch fails.
@@ -196,6 +243,23 @@ async fn create_token_verifier(supabase_url: &str) -> Option<SupabaseTokenVerifi
     }
 }
 
+/// Returns `state` with the stores of the API keys, the account plans, and the quota counts, all
+/// on `pool`. The keys take `key_environment`.
+fn with_database_stores(
+    state: AppState,
+    pool: PgPool,
+    key_environment: KeyEnvironment,
+) -> AppState {
+    let api_keys = ApiKeys::new(
+        Arc::new(PgApiKeyRepository::new(pool.clone())),
+        key_environment,
+    );
+    state
+        .with_api_keys(api_keys)
+        .with_account_plans(Arc::new(PgAccountPlanRepository))
+        .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
+}
+
 /// Completes on `Ctrl+C` or on `SIGTERM`.
 async fn shutdown_signal() {
     let mut terminate = signal(SignalKind::terminate())
@@ -208,6 +272,11 @@ async fn shutdown_signal() {
 
 #[cfg(test)]
 mod tests {
+    use api::tests::fixtures::fake_app_state::fake_app_state;
+    use api::traits::account_plan_repository::AccountPlanRepository;
+    use api::traits::quota_store::QuotaStore;
+    use axum::extract::FromRef;
+    use base64::Engine;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -274,6 +343,103 @@ mod tests {
         let expected_result = "an entry does not parse at character 7";
 
         let result = env_file_failure_reason(&error);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const HOSTED_URL: &str = "postgres://postgres.project:password@aws-0-eu-central-2.pooler.supabase.com:6543/postgres?sslmode=require";
+
+    const UNREACHABLE_URL: &str =
+        "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable";
+
+    /// Returns a pool on `UNREACHABLE_URL`. The pool opens no connection until a caller needs one.
+    fn unreachable_pool() -> PgPool {
+        let config = PgConfig::new(UNREACHABLE_URL, DATABASE_POOL_SIZE)
+            .expect("Given a valid hardcoded URL, the parse should always succeed");
+        PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed")
+    }
+
+    #[test]
+    fn should_match_the_fingerprint_of_adr_0123_for_supabase_root_certificate_pem() {
+        let base64_body: String = SUPABASE_ROOT_CERTIFICATE_PEM
+            .lines()
+            .filter(|line| !line.starts_with("-----"))
+            .collect();
+        let der = base64::engine::general_purpose::STANDARD
+            .decode(base64_body)
+            .expect("Given the PEM body of the compiled-in root, the decode should always succeed");
+
+        let expected_result = vec![
+            0x80, 0x70, 0x25, 0xAD, 0x50, 0xD4, 0xED, 0x21, 0x9D, 0x2C, 0x9C, 0x7D, 0x29, 0x9C,
+            0x00, 0x4F, 0x82, 0x4E, 0xB0, 0x0C, 0xF7, 0xF6, 0x5A, 0xFE, 0xF6, 0x07, 0xD0, 0x7B,
+            0x72, 0xE6, 0xCA, 0xFA,
+        ];
+
+        let result = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &der)
+            .as_ref()
+            .to_vec();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_a_pool_when_the_database_url_requires_tls() {
+        let url = DatabaseUrl::new(HOSTED_URL.to_owned());
+
+        let expected_result = Some(());
+
+        let result = create_pool(&url).map(|_pool| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_create_no_pool_when_the_database_url_prefers_tls() {
+        let url = DatabaseUrl::new(
+            "postgres://postgres:postgres@127.0.0.1:54329/postgres?sslmode=prefer".to_owned(),
+        );
+
+        let expected_result = None;
+
+        let result = create_pool(&url).map(|_pool| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_key_environment_to_the_api_keys_when_adding_the_database_stores() {
+        let state = fake_app_state();
+        let key_environment = KeyEnvironment::Live;
+
+        let expected_result = Some(KeyEnvironment::Live);
+
+        let state = with_database_stores(state, unreachable_pool(), key_environment);
+        let result = Option::<ApiKeys>::from_ref(&state).map(|api_keys| api_keys.environment());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_account_plans_when_adding_the_database_stores() {
+        let state = fake_app_state();
+
+        let expected_result = Some(());
+
+        let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
+        let result = Option::<Arc<dyn AccountPlanRepository>>::from_ref(&state).map(|_plans| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_quota_store_when_adding_the_database_stores() {
+        let state = fake_app_state();
+
+        let expected_result = Some(());
+
+        let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
+        let result = Option::<Arc<dyn QuotaStore>>::from_ref(&state).map(|_store| ());
 
         assert_eq!(result, expected_result);
     }

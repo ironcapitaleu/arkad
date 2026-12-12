@@ -1,23 +1,29 @@
 //! # Config
 //!
-//! Provides the [`Config`] of the `api` binary, read from environment variables.
+//! Provides the [`Config`] of the `api` binary, read from environment variables, and the root
+//! certificate and the pool size of its database.
 //!
 //! ## Modules
 //!
 //! - [`config_error`]: The [`ConfigError`] for a missing or invalid variable.
+//! - [`database_url`]: The [`DatabaseUrl`], whose `Debug` output leaves the URL out.
 //! - [`plan_limits`]: The [`PlanLimits`] of each plan, read from [`PLAN_LIMITS_ENV_VAR`].
 
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::net::{Ipv4Addr, SocketAddr};
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroUsize};
 
 use reqwest::Url;
 
+use crate::shared::key_environment::KeyEnvironment;
+
 pub mod config_error;
+pub mod database_url;
 pub mod plan_limits;
 
 pub use config_error::ConfigError;
+pub use database_url::DatabaseUrl;
 pub use plan_limits::{CallLimits, PlanLimits};
 
 /// The environment variable that holds the port.
@@ -41,6 +47,27 @@ pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 /// holds no limit, so a deployment sets the value from a secret.
 pub const PLAN_LIMITS_ENV_VAR: &str = "PLAN_LIMITS";
 
+/// The environment variable that holds the URL of the Postgres database of the Supabase project.
+///
+/// The variable is required. The URL sets `sslmode=require`, such as the URL of the shared pooler
+/// on port 6543, or `sslmode=disable` for the local stack. With `sslmode=require`, the API trusts
+/// only [`SUPABASE_ROOT_CERTIFICATE_PEM`]. `main` parses the URL when it builds the pool.
+pub const DATABASE_URL_ENV_VAR: &str = "DATABASE_URL";
+
+/// The environment variable that holds the environment of the API keys that the API creates and
+/// accepts: `live` in production, `test` in development.
+///
+/// The variable is required.
+pub const API_KEY_ENVIRONMENT_ENV_VAR: &str = "API_KEY_ENVIRONMENT";
+
+/// The root certificate "Supabase Root 2021 CA" in PEM format. The certificate of the shared
+/// pooler of Supabase chains to it, and no public root store holds it. It expires on 2031-04-26.
+pub const SUPABASE_ROOT_CERTIFICATE_PEM: &str = include_str!("supabase_root_2021_ca.pem");
+
+/// The most connections to the database that one instance of the API holds.
+pub const DATABASE_POOL_SIZE: NonZeroUsize =
+    NonZeroUsize::new(10).expect("Given the hardcoded size 10, the size should be above zero");
+
 /// Whether the router serves the Swagger UI at `/internal/docs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InternalDocs {
@@ -57,6 +84,8 @@ pub struct Config {
     internal_docs: InternalDocs,
     supabase_url: String,
     plan_limits: PlanLimits,
+    database_url: DatabaseUrl,
+    key_environment: KeyEnvironment,
 }
 
 impl Config {
@@ -74,11 +103,15 @@ impl Config {
         let internal_docs = parse_internal_docs(lookup(INTERNAL_DOCS_ENABLED_ENV_VAR).as_deref())?;
         let supabase_url = parse_supabase_url(lookup(SUPABASE_URL_ENV_VAR))?;
         let plan_limits = parse_plan_limits(lookup(PLAN_LIMITS_ENV_VAR))?;
+        let database_url = parse_database_url(lookup(DATABASE_URL_ENV_VAR))?;
+        let key_environment = parse_key_environment(lookup(API_KEY_ENVIRONMENT_ENV_VAR))?;
         Ok(Self {
             port,
             internal_docs,
             supabase_url,
             plan_limits,
+            database_url,
+            key_environment,
         })
     }
 
@@ -105,6 +138,18 @@ impl Config {
     #[must_use]
     pub const fn plan_limits(&self) -> &PlanLimits {
         &self.plan_limits
+    }
+
+    /// Returns the URL of the database from [`DATABASE_URL_ENV_VAR`].
+    #[must_use]
+    pub const fn database_url(&self) -> &DatabaseUrl {
+        &self.database_url
+    }
+
+    /// Returns the environment of the API keys from [`API_KEY_ENVIRONMENT_ENV_VAR`].
+    #[must_use]
+    pub const fn key_environment(&self) -> KeyEnvironment {
+        self.key_environment
     }
 
     /// Returns the address the API binds to. It covers every IPv4 interface and uses
@@ -165,6 +210,27 @@ fn parse_plan_limits(value: Option<OsString>) -> Result<PlanLimits, ConfigError>
     PlanLimits::from_json(&text)
 }
 
+fn parse_database_url(value: Option<OsString>) -> Result<DatabaseUrl, ConfigError> {
+    let value = value.ok_or_else(|| ConfigError::missing_env_var(DATABASE_URL_ENV_VAR))?;
+    let text = value.into_string().map_err(|_| {
+        ConfigError::invalid_env_var(DATABASE_URL_ENV_VAR, "the value is not valid UTF-8")
+    })?;
+    Ok(DatabaseUrl::new(text))
+}
+
+fn parse_key_environment(value: Option<OsString>) -> Result<KeyEnvironment, ConfigError> {
+    let value = value.ok_or_else(|| ConfigError::missing_env_var(API_KEY_ENVIRONMENT_ENV_VAR))?;
+    value
+        .to_str()
+        .and_then(|text| text.parse().ok())
+        .ok_or_else(|| {
+            ConfigError::invalid_env_var(
+                API_KEY_ENVIRONMENT_ENV_VAR,
+                "the value is neither 'live' nor 'test'",
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use std::num::{NonZeroU16, NonZeroU32};
@@ -178,6 +244,9 @@ mod tests {
     use crate::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
     const SUPABASE_URL: &str = "http://127.0.0.1:54321";
+
+    const LOCAL_DATABASE_URL: &str =
+        "postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable";
 
     /// Returns a lookup that holds `port` and a valid `SUPABASE_URL`, and no other variable.
     fn lookup_port(port: Option<&'static str>) -> impl Fn(&str) -> Option<OsString> {
@@ -193,8 +262,8 @@ mod tests {
         lookup_with_plan_limits(port, supabase_url, Some(SAMPLE_PLAN_LIMITS_JSON))
     }
 
-    /// Returns a lookup that holds `port`, `supabase_url`, and `plan_limits`, and no other
-    /// variable.
+    /// Returns a lookup that holds `port`, `supabase_url`, `plan_limits`, the URL of the local
+    /// database, and the key environment `test`, and no other variable.
     fn lookup_with_plan_limits(
         port: Option<&'static str>,
         supabase_url: Option<&'static str>,
@@ -205,6 +274,8 @@ mod tests {
                 PORT_ENV_VAR => port,
                 SUPABASE_URL_ENV_VAR => supabase_url,
                 PLAN_LIMITS_ENV_VAR => plan_limits,
+                DATABASE_URL_ENV_VAR => Some(LOCAL_DATABASE_URL),
+                API_KEY_ENVIRONMENT_ENV_VAR => Some("test"),
                 _ => None,
             }
             .map(OsString::from)
@@ -528,6 +599,93 @@ mod tests {
                 .plan_limits()
                 .for_call(AccountPlan::Free, Channel::ApiKey)
         });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_env_var_when_database_url_is_unset() {
+        let value = None;
+
+        let expected_result = Err(ConfigError::missing_env_var("DATABASE_URL"));
+
+        let result = parse_database_url(value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn should_fail_with_invalid_env_var_when_database_url_is_not_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let value = Some(OsString::from_vec(vec![0x70, 0xFF]));
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "DATABASE_URL",
+            "the value is not valid UTF-8",
+        ));
+
+        let result = parse_database_url(value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_database_url_when_every_variable_is_set() {
+        let lookup = lookup_port(Some("8080"));
+
+        let expected_result = Ok(LOCAL_DATABASE_URL.to_owned());
+
+        let result =
+            Config::from_lookup(lookup).map(|config| config.database_url().as_str().to_owned());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_env_var_when_api_key_environment_is_unset() {
+        let value = None;
+
+        let expected_result = Err(ConfigError::missing_env_var("API_KEY_ENVIRONMENT"));
+
+        let result = parse_key_environment(value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_invalid_env_var_when_api_key_environment_is_staging() {
+        let value = Some(OsString::from("staging"));
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "API_KEY_ENVIRONMENT",
+            "the value is neither 'live' nor 'test'",
+        ));
+
+        let result = parse_key_environment(value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_live_when_api_key_environment_is_live() {
+        let value = Some(OsString::from("live"));
+
+        let expected_result = Ok(KeyEnvironment::Live);
+
+        let result = parse_key_environment(value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_key_environment_when_every_variable_is_set() {
+        let lookup = lookup_port(Some("8080"));
+
+        let expected_result = Ok(KeyEnvironment::Test);
+
+        let result = Config::from_lookup(lookup).map(|config| config.key_environment());
 
         assert_eq!(result, expected_result);
     }

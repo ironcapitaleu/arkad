@@ -58,7 +58,7 @@ binds a parameter and reads a column without a dependency on the driver.
 
 | Item | What it does |
 | ---- | ------------ |
-| `PgConfig` | The URL, the size of the pool, and the time limit of each statement. Its `Debug` output leaves the URL out, because the URL holds the password |
+| `PgConfig` | The URL, the size of the pool, the time limit of each statement, and the root certificates that the pool trusts. Its `Debug` output leaves the URL out, because the URL holds the password |
 | `PgPool` | The pool, built once from a `PgConfig`. A clone shares the same connections. It opens a connection when a caller needs one |
 | `PgClient` | One connection from the pool, back in the pool when it drops |
 | `PgTransaction` | A transaction on one `PgClient`. `commit` ends it. A drop without `commit` rolls it back |
@@ -80,11 +80,17 @@ waits behind it. So a `PgClient` whose statement passed its limit takes its conn
 pool when it drops, and the pool opens a new one. A `COMMIT` past its limit can still have
 committed, so the caller does not know the outcome.
 
-The pool connects without TLS.
-[ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md) names
-`tokio-postgres-rustls` for TLS. No `main` builds a pool yet, and a hosted connection needs the CA
-of Supabase. So `PgConfig::new` refuses a URL without `sslmode=disable`, and no URL connects in
-cleartext by mistake.
+The URL of a `PgConfig` sets `sslmode=require`, or `sslmode=disable` for a database without TLS,
+such as the local stack. `PgConfig::new` refuses every other mode, the default `prefer` included,
+because `prefer` falls back to cleartext. With `sslmode=require`, the pool connects over TLS
+through `tokio-postgres-rustls`
+([ADR 0076](../../../docs/adr/0076-tokio-postgres-with-unnamed-statements.md)). It trusts only
+the root certificates that `PgConfig::with_root_certificates` names, and it checks that the server
+certificate names the host of the URL. `PgPool::new` refuses a config with `sslmode=require`
+that names no root, because each handshake would fail. A failed handshake maps to a failed
+operation, not to an unreachable database, because a retry does not mend it. The `api` names the
+root of the shared pooler of Supabase
+([ADR 0123](../../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
 
 ```rust
 let row = client
@@ -187,8 +193,9 @@ the account, channel, and day, so calls at the same time wait on each other, and
   The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
   the Postgres tests bind a time, so the contract checks can choose the day and the minute.
 
-`main` passes no Postgres adapter to `AppState` yet. The middleware and the handlers hold the
-adapters as ports, so their tests keep using the fakes.
+`main` builds one `PgPool` from `DATABASE_URL` and passes `PgApiKeyRepository`,
+`PgAccountPlanRepository`, and `PgQuotaStore` on it to `AppState`. The middleware and the handlers
+hold the adapters as ports, so their tests keep using the fakes.
 
 The contract checks of each port run against the adapter too. A Postgres test of an adapter
 starts from test accounts without rows, calls the shared check with the adapter, and needs
