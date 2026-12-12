@@ -140,7 +140,7 @@ flowchart TB
 
     ROOT["ARKAD_STORAGE_ROOT/sec/"]:::dir
     ROOT --> N["notes/"]:::dir --> N1["2024q1_notes.zip<br/>2025_10_notes.zip"]:::file
-    ROOT --> D["daily-index/"]:::dir --> D1["form.20261030.idx<br/>index.20261207.json"]:::file
+    ROOT --> D["daily-index/"]:::dir --> D1["index.20261207.json"]:::file
     ROOT --> F["filings/CIK0000003545/0000003545-26-000047/"]:::dir
     F --> F1["index.json"]:::file
     F --> F2["instance.xml"]:::file
@@ -152,7 +152,7 @@ flowchart TB
 | Document | Document type | Key |
 | -------- | ------------- | --- |
 | Notes ZIP | `raw_notes_archive` | `sec/notes/<SEC file name>` |
-| Daily index | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json`. Days stored earlier have `sec/daily-index/form.YYYYMMDD.idx` |
+| Daily index | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json` |
 | Full index | `raw_full_index` | `sec/full-index/YYYY/QTRn/form.idx` |
 | Folder index | `raw_filing_index` | `sec/filings/CIK##########/<accession number>/index.json` |
 | XBRL instance | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession number>/instance.xml` |

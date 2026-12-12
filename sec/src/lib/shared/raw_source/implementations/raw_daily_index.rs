@@ -4,8 +4,7 @@
 
 use crate::shared::raw_source::traits::{RawFileSource, RawSource};
 
-/// Marks the EDGAR daily index of one day, as the SEC returns it: `index.YYYYMMDD.json`, or
-/// `form.YYYYMMDD.idx` for the days stored before 2026-12-07.
+/// Marks the EDGAR daily index `index.YYYYMMDD.json` of one day, as the SEC returns it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RawDailyIndex;
 

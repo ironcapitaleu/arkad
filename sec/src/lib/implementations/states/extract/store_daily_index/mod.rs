@@ -30,7 +30,6 @@ use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_repository::RawRepository;
 use crate::shared::raw_source::RawDailyIndex;
 use crate::shared::run_fields::RunFields;
-use crate::shared::stored_daily_index::DailyIndexFormat;
 use crate::shared::stored_form_index::StoredFormIndex;
 use crate::traits::state_machine::state::State;
 
@@ -79,11 +78,19 @@ impl<R> StoreDailyIndex<R> {
     }
 }
 
-/// Returns the key `sec/daily-index/index.YYYYMMDD.json` under which the state stores the daily
-/// index of a date.
+/// Returns the key `sec/daily-index/index.YYYYMMDD.json` of the daily index of a date.
+///
+/// # Panics
+///
+/// Never panics: the file name holds only digits, `index.`, and `.json`, so the key path is always
+/// valid.
 #[must_use]
 pub fn daily_index_key(date: Date) -> DocumentKey {
-    DailyIndexFormat::Json.key(date)
+    DocumentKey::new(format!(
+        "{DAILY_INDEX_KEY_PREFIX}index.{}.json",
+        date.strftime("%Y%m%d")
+    ))
+    .expect("Given a file name of digits without a path separator, the relative key path should always be valid")
 }
 
 #[async_trait]

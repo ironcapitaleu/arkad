@@ -1,18 +1,17 @@
 //! # Form Index Row
 //!
 //! Provides [`FormIndexRow`], one row of an EDGAR form index, and [`parse_form_index`], which
-//! reads the text of a form index into its rows. A form index lists filings sorted by form. The
-//! SEC publishes one per quarter, the full index `form.idx`. The raw store also holds daily indexes
-//! of the form `form.YYYYMMDD.idx`, with the same layout. [`parse_daily_index_json`] reads the
-//! daily index `index.YYYYMMDD.json` into the same rows.
+//! reads the text of a form index into its rows. A form index lists filings sorted by form, as the
+//! full index `form.idx` of a quarter does. [`parse_daily_index_json`] reads the JSON daily index
+//! `index.YYYYMMDD.json` into the same rows.
 //!
 //! A form index is fixed-width text. Header lines come first. The last header line starts with
 //! `---`. Each row after it holds a form, a company name, a CIK, a date filed, and a file name. The
 //! parser returns every row. [`select_filings`](crate::shared::filing_ref::select_filings) picks
 //! the forms and keeps one row per accession number.
 //!
-//! Both files have the same layout. The date filed has the form `YYYYMMDD` in the daily index and
-//! `YYYY-MM-DD` in the full index. The parser reads both. [`last_data_received`] reads the last
+//! The parser reads a date filed of the form `YYYY-MM-DD`, as in the full index, and of the form
+//! `YYYYMMDD`, as in the text daily index `form.YYYYMMDD.idx` of the test fixtures. [`last_data_received`] reads the last
 //! date that a form index covers from its header.
 //!
 //! ## Modules

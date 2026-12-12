@@ -1169,12 +1169,8 @@ its entry number and the `CikError` as its source. A malformed date filed or fil
 parses with `Form::from_sec_str` and is in `SELECTED_FORMS`, and returns `UnsupportedForm` for any
 other form.
 
-The raw store also holds days stored as the fixed-width text `sec/daily-index/form.YYYYMMDD.idx`.
-`DailyIndexFormat` (`shared/stored_daily_index`) holds the key and the parser of both formats. A
-reader of a stored day, such as the filing day reader of silver, tries `index.YYYYMMDD.json`
-first and `form.YYYYMMDD.idx` second, and parses the first file it finds. `parse_form_index`
-reads the text: it takes the form from its 17-character column, and the last three fields from the
-end of the line.
+The readers of a stored day, such as the filing day reader of silver, read only
+`sec/daily-index/index.YYYYMMDD.json` and parse it with the same parser.
 
 Decided in STA-372:
 
@@ -2136,7 +2132,7 @@ documents:
 | -------- | ------------------ | ------------- | --- |
 | Company Facts JSON | `RawCompanyFacts` | `raw_company_facts` | `sec/companyfacts/CIK##########.json` |
 | Notes ZIP | `RawNotesArchive` | `raw_notes_archive` | `sec/notes/<file name>`, for example `sec/notes/2010q1_notes_1.zip` |
-| Daily index | `RawDailyIndex` | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json`. Days stored earlier have `sec/daily-index/form.YYYYMMDD.idx` |
+| Daily index | `RawDailyIndex` | `raw_daily_index` | `sec/daily-index/index.YYYYMMDD.json` |
 | Full index | `RawFullIndex` | `raw_full_index` | `sec/full-index/YYYY/QTRn/form.idx`. A later run replaces the file of the current quarter |
 | XBRL instance | `RawXbrlInstance` | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession>/instance.xml` |
 | Label file | `RawXbrlLabels` | `raw_xbrl_labels` | `sec/filings/CIK##########/<accession>/lab.xml` |

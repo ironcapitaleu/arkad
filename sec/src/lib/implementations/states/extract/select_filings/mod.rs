@@ -52,7 +52,7 @@ use state_maschine::prelude::State as SMState;
 
 use crate::error::State as StateError;
 use crate::error::state_machine::state::InvalidDailyIndex;
-use crate::shared::stored_daily_index::DailyIndexFormat;
+use crate::shared::filing_ref::parse_selected_filings;
 use crate::traits::error::FromDomainError;
 use crate::traits::state_machine::state::State;
 
@@ -122,12 +122,10 @@ impl State for SelectFilings {
     ///
     /// # Errors
     ///
-    /// Returns [`StateError::InvalidDailyIndex`] if the parser of [`DailyIndexFormat::Json`]
-    /// rejects the index.
+    /// Returns [`StateError::InvalidDailyIndex`] if [`parse_selected_filings`] rejects the index.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let filings = match &self.input.index {
-            Some(index) => DailyIndexFormat::Json
-                .parse_selected_filings(&index.text)
+            Some(index) => parse_selected_filings(&index.text)
                 .map_err(|e| InvalidDailyIndex::from_domain_error(STATE_NAME, e))?,
             None => Vec::new(),
         };

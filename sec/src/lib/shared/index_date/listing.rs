@@ -12,8 +12,6 @@
 use jiff::civil::Date;
 use serde_json::Value;
 
-use crate::shared::stored_daily_index::DailyIndexFormat;
-
 /// Returns the dates of the daily indexes of the form `index.YYYYMMDD.json` in a listing.
 ///
 /// A listing without the path `directory.item` gives no dates.
@@ -65,7 +63,11 @@ pub fn listed_index_dates(listing: &Value) -> Vec<Date> {
 /// ```
 #[must_use]
 pub fn index_date_of_file_name(name: &str) -> Option<Date> {
-    DailyIndexFormat::Json.date_of(name)
+    let date = name.strip_prefix("index.")?.strip_suffix(".json")?;
+    if date.len() != 8 || !date.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    Date::strptime("%Y%m%d", date).ok()
 }
 
 #[cfg(test)]

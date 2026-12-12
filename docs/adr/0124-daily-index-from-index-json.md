@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project lead confirms |
+| Status | Accepted by the project lead on 2026-12-12 ([STA-814 comment `63f79904`](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-12) |
 | Date | 2026-12-12 |
 | Deciders | The project lead |
 | Ticket | [STA-814](https://linear.app/state-machine/issue/STA-814) (accessed 2026-12-12) |
@@ -37,9 +37,9 @@ The choice binds the request of `DownloadDailyIndex`, the listing rule of that s
 3. **`StoreDailyIndex` stores the file unchanged under `sec/daily-index/index.YYYYMMDD.json`.**
 4. **`SelectFilings` parses the JSON daily index.** It keeps the same forms, and the first entry
    of each accession number, as it did for the rows of the text daily index.
-5. **Silver reads both formats of a stored day.** The raw store holds text daily indexes of the
-   days up to 2026-12-04. A reader tries the key of the JSON daily index first, then the key of the
-   text daily index, and parses the first file it finds with the parser of its format.
+5. **The code reads one format.** Silver reads only `sec/daily-index/index.YYYYMMDD.json`. The
+   project is before v1, so the text daily indexes that the raw store holds for the days up to
+   2026-12-04 get no reader. An operator deletes them once, outside this repository.
 
 ## Options Considered
 
@@ -48,7 +48,7 @@ the ticket comment.
 
 | Option | Requests per date | Days it covers | A day without filings | Change to the code |
 | ------ | ----------------- | -------------- | --------------------- | ------------------ |
-| **A: JSON daily index (chosen)** | 1, plus the listing on a 403 or 404 | Every day: `HEAD` answered 200 for 1998-08-03, 2010-03-02, 2020-03-02, 2024-03-01, 2025-11-28 and 2026-09-30 | Told apart by the listing from 2026 Q4 on. The listing of 2026 Q4 names `index.YYYYMMDD.json` from 2026-10-01 to 2026-12-11. The listings of 2025 Q4, 2026 Q2 and 2026 Q3 name none | New parser, new key, readers of both stored formats |
+| **A: JSON daily index (chosen)** | 1, plus the listing on a 403 or 404 | Every day: `HEAD` answered 200 for 1998-08-03, 2010-03-02, 2020-03-02, 2024-03-01, 2025-11-28 and 2026-09-30 | Told apart by the listing from 2026 Q4 on. The listing of 2026 Q4 names `index.YYYYMMDD.json` from 2026-10-01 to 2026-12-11. The listings of 2025 Q4, 2026 Q2 and 2026 Q3 name none | New parser and new key. Silver reads the new key only |
 | B: quarterly full index `full-index/YYYY/QTRn/form.idx` | 1 per quarter, 47.2 MB for 2026 Q3 | Every day of the quarter. Updated each day, and held 4,083 filings on 2026-12-07 ([STA-814 comment `0ba44d93`](https://linear.app/state-machine/issue/STA-814), accessed 2026-12-12) | Its header line `Last Data Received` | The parser exists, as the catch-up of `backfill` uses it. A daily run downloads about 47 MB in place of about 1 MB |
 | C: JSON daily index with a fallback to the text daily index | 1 or 2 | Every day | As A, and as before for the older quarters | A, plus a second download path and a second listing rule |
 
@@ -64,7 +64,11 @@ the ticket comment.
 
 - The dates from 2026-12-07 on can run again. An operator reruns the gap with `ARKAD_FROM` and
   `ARKAD_TO` after the merge.
-- A stored day has one of two keys. Silver reads both, and lists a day with both files once.
+- The raw store holds no daily index for the days up to 2026-12-04 once the operator deletes the
+  text daily indexes. A full or date-range rebuild of silver gives no filing for those days. The
+  silver rows already written stay. A rerun of `daily-filings` over those days stores their JSON
+  daily index, if they are needed again. The daily silver run reads only the last 4 days, so it does
+  not touch them.
 - The listings of the quarters before 2026 Q4 name no `index.YYYYMMDD.json`. So for a date in those
   quarters, a 403 or 404 always fails with `MissingDailyIndex`, also on a weekend. This touches a
   rerun of an old date and the catch-up of `backfill` for a quarter before 2026 Q4. The catch-up
@@ -91,6 +95,8 @@ the ticket comment.
   2026-12-12: the root cause, the fields of the JSON daily index, and the counts of 2026-12-04.
 - [STA-814 comment `8a67cb41`](https://linear.app/state-machine/issue/STA-814), accessed
   2026-12-12: the decision of the project lead and the options offered.
+- [STA-814 comment `63f79904`](https://linear.app/state-machine/issue/STA-814), accessed
+  2026-12-12: the project lead reads one format and deletes the text daily indexes once.
 - [Listing of `daily-index/2026/QTR4`](https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json),
   accessed 2026-12-12: 274 names, `index.YYYYMMDD.json` from 2026-10-01 to 2026-12-11, `form`
   files up to 2026-12-04.
