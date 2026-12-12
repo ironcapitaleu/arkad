@@ -13,7 +13,7 @@
 //! - [`fake_app_state`]: An [`AppState`](crate::routes::AppState) with a fake verifier that
 //!   rejects every token.
 //! - [`fake_jwks_source`]: A fake
-//!   [`JwksSource`](crate::implementations::supabase_token_verifier::JwksSource) that serves the
+//!   [`JwksSource`](crate::implementations::jwt_verifier::JwksSource) that serves the
 //!   key sets a test sets up.
 //! - [`fake_quota_store`]: A fake [`QuotaStore`](crate::traits::quota_store::QuotaStore) that
 //!   counts in memory, and the clock that sets its time.
