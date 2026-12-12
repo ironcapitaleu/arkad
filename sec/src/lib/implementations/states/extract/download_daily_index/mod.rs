@@ -263,7 +263,8 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR1/index.json";
     const QTR2_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2024/QTR2/index.json";
-    const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
+    const INDEX_BODY: &[u8] =
+        br#"[{"cik":"320193","companyName":"SAMPLE CORP","formType":"10-K"}]"#;
     const OCTET_STREAM: &str = "application/octet-stream";
     const JSON: &str = "application/json";
 

@@ -68,7 +68,8 @@ mod tests {
     use crate::traits::state_machine::state::State;
 
     const SAMPLE_EXECUTION_ID: Uuid = Uuid::from_u128(7);
-    const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
+    const INDEX_BODY: &[u8] =
+        br#"[{"cik":"320193","companyName":"SAMPLE CORP","formType":"10-K"}]"#;
 
     fn sample_response() -> Arc<SecResponse<ZipBody>> {
         let url: Url =

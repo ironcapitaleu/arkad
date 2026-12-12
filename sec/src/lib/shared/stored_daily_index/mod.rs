@@ -1,7 +1,7 @@
 //! # Stored Daily Index
 //!
-//! Provides [`DailyIndexFormat`], the two formats of a daily index in the raw store, with the key
-//! and the parser of each.
+//! Provides [`DailyIndexFormat`], the two formats of a daily index in the raw store, with the key,
+//! the file name, and the parser of each, and [`DAILY_INDEX_KEY_PREFIX`], the folder of both.
 //!
 //! The extract job stores the daily index of a date as `sec/daily-index/index.YYYYMMDD.json`, the
 //! file the SEC publishes for each day. The raw store also holds the days that the job stored as
@@ -12,9 +12,11 @@
 use jiff::civil::Date;
 use storage::implementations::repository::filesystem::DocumentKey;
 
-use crate::implementations::states::extract::store_daily_index::DAILY_INDEX_KEY_PREFIX;
 use crate::shared::filing_ref::{FilingRef, parse_selected_filings, select_filings};
 use crate::shared::form_index_row::{FormIndexError, parse_daily_index_json};
+
+/// The start of the key of a stored daily index, before the SEC file name.
+pub const DAILY_INDEX_KEY_PREFIX: &str = "sec/daily-index/";
 
 /// The format of a stored daily index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -67,17 +69,25 @@ impl DailyIndexFormat {
         }
     }
 
-    /// Returns the date of a stored daily index from its file name, `index.YYYYMMDD.json` or
-    /// `form.YYYYMMDD.idx`, or `None` for any other name.
+    /// Returns the date of `name` if it is the file name of a daily index in this format,
+    /// `index.YYYYMMDD.json` or `form.YYYYMMDD.idx`, or `None` for any other name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use jiff::civil::date;
+    /// use sec::shared::stored_daily_index::DailyIndexFormat;
+    ///
+    /// let expected_result = Some(date(2026, 12, 7));
+    ///
+    /// let result = DailyIndexFormat::Json.date_of("index.20261207.json");
+    ///
+    /// assert_eq!(result, expected_result);
+    /// ```
     #[must_use]
-    pub fn date_of_file_name(name: &str) -> Option<Date> {
-        let digits = name
-            .strip_prefix("index.")
-            .and_then(|rest| rest.strip_suffix(".json"))
-            .or_else(|| {
-                name.strip_prefix("form.")
-                    .and_then(|rest| rest.strip_suffix(".idx"))
-            })?;
+    pub fn date_of(self, name: &str) -> Option<Date> {
+        let (prefix, suffix) = self.name_parts();
+        let digits = name.strip_prefix(prefix)?.strip_suffix(suffix)?;
         if digits.len() != 8 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
@@ -86,10 +96,15 @@ impl DailyIndexFormat {
 
     /// Returns the file name of the daily index of `date` in this format.
     fn file_name(self, date: Date) -> String {
-        let digits = date.strftime("%Y%m%d");
+        let (prefix, suffix) = self.name_parts();
+        format!("{prefix}{}{suffix}", date.strftime("%Y%m%d"))
+    }
+
+    /// Returns the text before and after the date `YYYYMMDD` in a file name of this format.
+    const fn name_parts(self) -> (&'static str, &'static str) {
         match self {
-            Self::Json => format!("index.{digits}.json"),
-            Self::FormText => format!("form.{digits}.idx"),
+            Self::Json => ("index.", ".json"),
+            Self::FormText => ("form.", ".idx"),
         }
     }
 }
@@ -100,13 +115,33 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::shared::accession_number::AccessionNumber;
+    use crate::shared::cik::Cik;
+    use crate::shared::form::{Form, ParsedForm};
     use crate::tests::fixtures::data::daily_index::{SAMPLE_DAILY_INDEX, SAMPLE_DAILY_INDEX_JSON};
 
-    fn accession_numbers(filings: &[FilingRef]) -> Vec<String> {
-        filings
-            .iter()
-            .map(|filing| filing.accession_number().to_string())
-            .collect()
+    /// Returns the filing of the 27 October 2026 daily index fixtures with the given fields.
+    fn filing(cik: &str, accession_number: &str, form: Form) -> FilingRef {
+        FilingRef::new(
+            Cik::new(cik).expect("Given a hardcoded valid CIK, parsing should always succeed"),
+            AccessionNumber::new(accession_number).expect(
+                "Given a hardcoded accession number of the right shape, creation should always succeed",
+            ),
+            ParsedForm::new(form, false),
+            date(2026, 10, 27),
+        )
+    }
+
+    /// The filings that both daily index fixtures of 2026-10-27 select, in index order.
+    fn selected_filings_of_2026_10_27() -> Vec<FilingRef> {
+        vec![
+            filing("1702744", "0001702744-26-000031", Form::TenK),
+            filing("1053507", "0001053507-26-000157", Form::TenQ),
+            filing("1047127", "0001047127-26-000052", Form::TenQ),
+            filing("109563", "0000109563-26-000054", Form::TenQ),
+            filing("811156", "0000811156-26-000032", Form::TenQ),
+            filing("2113605", "0001213900-26-112626", Form::TwentyF),
+        ]
     }
 
     #[test]
@@ -134,17 +169,23 @@ mod tests {
     }
 
     #[test]
-    fn should_select_the_same_filings_from_both_formats_of_one_day() {
-        let json_filings = DailyIndexFormat::Json
-            .parse_selected_filings(SAMPLE_DAILY_INDEX_JSON.as_bytes())
-            .expect("Given the JSON fixture, parsing should always succeed");
+    fn should_select_the_filings_of_the_day_when_the_json_format_reads_a_json_daily_index() {
+        let index = SAMPLE_DAILY_INDEX_JSON.as_bytes();
 
-        let expected_result = accession_numbers(&json_filings);
+        let expected_result = Ok(selected_filings_of_2026_10_27());
 
-        let text_filings = DailyIndexFormat::FormText
-            .parse_selected_filings(SAMPLE_DAILY_INDEX.as_bytes())
-            .expect("Given the text fixture, parsing should always succeed");
-        let result = accession_numbers(&text_filings);
+        let result = DailyIndexFormat::Json.parse_selected_filings(index);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_select_the_filings_of_the_day_when_the_form_text_format_reads_a_text_daily_index() {
+        let index = SAMPLE_DAILY_INDEX.as_bytes();
+
+        let expected_result = Ok(selected_filings_of_2026_10_27());
+
+        let result = DailyIndexFormat::FormText.parse_selected_filings(index);
 
         assert_eq!(result, expected_result);
     }
@@ -168,7 +209,7 @@ mod tests {
 
         let expected_result = Some(date(2026, 12, 7));
 
-        let result = DailyIndexFormat::date_of_file_name(name);
+        let result = DailyIndexFormat::Json.date_of(name);
 
         assert_eq!(result, expected_result);
     }
@@ -179,7 +220,7 @@ mod tests {
 
         let expected_result = Some(date(2026, 12, 4));
 
-        let result = DailyIndexFormat::date_of_file_name(name);
+        let result = DailyIndexFormat::FormText.date_of(name);
 
         assert_eq!(result, expected_result);
     }
@@ -190,7 +231,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = DailyIndexFormat::date_of_file_name(name);
+        let result = DailyIndexFormat::Json.date_of(name);
 
         assert_eq!(result, expected_result);
     }
@@ -201,7 +242,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = DailyIndexFormat::date_of_file_name(name);
+        let result = DailyIndexFormat::Json.date_of(name);
 
         assert_eq!(result, expected_result);
     }

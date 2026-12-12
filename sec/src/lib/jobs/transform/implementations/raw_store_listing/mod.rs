@@ -146,7 +146,12 @@ impl RawStoreListing {
         let mut days = BTreeSet::new();
         while let Some(key) = keys.next().await {
             let key = key.map_err(|source| listing_error(DAILY_INDEX_KEY_PREFIX, source))?;
-            days.extend(DailyIndexFormat::date_of_file_name(&file_name(&key)));
+            let name = file_name(&key);
+            days.extend(
+                DailyIndexFormat::READ_ORDER
+                    .iter()
+                    .find_map(|format| format.date_of(&name)),
+            );
         }
         Ok(days.into_iter().collect())
     }

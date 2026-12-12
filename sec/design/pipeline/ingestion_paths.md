@@ -1180,7 +1180,9 @@ Decided in STA-372:
 
 - The input of `SelectFilings` is the `Option<StoredFormIndex>` of the `StoreDailyIndex` output.
   `None` gives an empty list.
-- The JSON parser takes the bytes as they are. A byte that is not UTF-8 fails the parse.
+- The JSON parser takes the bytes as they are. A byte that is not UTF-8 in `cik`, `formType`,
+  `dateFiled`, or `fileName` fails the parse. The parser skips `companyName` and `url` without a
+  check of their bytes.
 - The state keeps the rows that `FilingRef::try_from` accepts, and then the first row of each
   accession number. It adds no second form filter.
 - An index that does not parse fails the state with `InvalidDailyIndex`, which wraps the

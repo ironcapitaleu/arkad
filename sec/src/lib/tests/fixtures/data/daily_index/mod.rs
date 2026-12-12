@@ -23,8 +23,8 @@ pub const SAMPLE_DAILY_INDEX_2026_10_01: &str = include_str!("form.20261001.idx"
 /// The rows of [`SAMPLE_DAILY_INDEX`] in the shape of the JSON daily index
 /// `index.YYYYMMDD.json`: one entry per row, in row order.
 ///
-/// Built from the text fixture, so both fixtures select the same filings. The `url` field follows
-/// the SEC pattern of `index.20261207.json`.
+/// Built from the text fixture, so both fixtures select the same filings. The `url` field has the
+/// shape that `index.20261207.json` uses.
 pub const SAMPLE_DAILY_INDEX_JSON: &str = include_str!("index.20261027.json");
 
 /// The rows of [`SAMPLE_DAILY_INDEX_2026_09_30`] in the shape of the JSON daily index, built as

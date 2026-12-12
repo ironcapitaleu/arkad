@@ -221,9 +221,7 @@ mod tests {
     type DailyIndexFilesystemRepository =
         FilesystemRepository<ReadWrite, RawDocument<RawDailyIndex>>;
 
-    const SAMPLE_INDEX: &[u8] = b"Form Type   Company Name        CIK         Date Filed  File Name\n\
-        ---------------------------------------------------------------------------------\n\
-        10-Q        APPLE INC           320193      20261027    edgar/data/320193/0000320193-26-000101.txt\n";
+    const SAMPLE_INDEX: &[u8] = br#"[{"cik":"320193","companyName":"APPLE INC","formType":"10-Q","dateFiled":"20261027","fileName":"edgar/data/320193/0000320193-26-000101.txt"}]"#;
 
     const CONFLICT_REASON: &str =
         "A document already exists under sec/daily-index/index.20261027.json";

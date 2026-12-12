@@ -163,6 +163,38 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_entry_when_its_company_name_holds_a_byte_outside_utf8() {
+        // 0xC9 is the Latin-1 'É', which is not valid UTF-8. The parser skips `companyName`
+        // without a check of its bytes.
+        let index = b"[{\"cik\":\"320193\",\"companyName\":\"SOCI\xC9T\xC9\",\"formType\":\"10-K\",\"dateFiled\":\"20261030\",\"fileName\":\"edgar/data/320193/0000320193-26-000106.txt\"}]";
+
+        let expected_result = Ok(vec![FormIndexRow::new(
+            "10-K".to_string(),
+            Cik::new("320193").expect("Given a hardcoded valid CIK, parsing should always succeed"),
+            date(2026, 10, 30),
+            AccessionNumber::new("0000320193-26-000106")
+                .expect("Given a hardcoded valid accession number, parsing should always succeed"),
+        )]);
+
+        let result = parse_daily_index_json(index);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_invalid_json_index_when_a_read_field_holds_a_byte_outside_utf8() {
+        let index = b"[{\"cik\":\"320193\",\"formType\":\"10-K\xC9\",\"dateFiled\":\"20261030\",\"fileName\":\"edgar/data/320193/0000320193-26-000106.txt\"}]";
+
+        let expected_result = Err(FormIndexError::InvalidJsonIndex {
+            reason: "invalid unicode code point at line 1 column 34".to_string(),
+        });
+
+        let result = parse_daily_index_json(index);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_invalid_json_index_when_the_index_is_fixed_width_text() {
         let index =
             b"Description:           Daily Index of EDGAR Dissemination Feed by Form Type\n";

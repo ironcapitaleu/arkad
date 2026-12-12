@@ -98,7 +98,8 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261025.json";
     const QTR4_LISTING_URL: &str =
         "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json";
-    const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
+    const INDEX_BODY: &[u8] =
+        br#"[{"cik":"320193","companyName":"SAMPLE CORP","formType":"10-K"}]"#;
 
     fn index_date(raw_date: &str) -> IndexDate {
         IndexDate::new(raw_date)
