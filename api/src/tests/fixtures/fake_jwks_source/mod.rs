@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use jsonwebtoken::jwk::JwkSet;
 
-use crate::implementations::supabase_token_verifier::JwksSource;
+use crate::implementations::jwt_verifier::JwksSource;
 use crate::traits::token_verifier::TokenError;
 
 /// An in-memory [`JwksSource`] test double.

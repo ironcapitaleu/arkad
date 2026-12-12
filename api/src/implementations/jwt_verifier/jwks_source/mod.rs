@@ -1,7 +1,7 @@
 //! # JWKS Source
 //!
-//! Provides [`JwksSource`], where [`SupabaseTokenVerifier`](super::SupabaseTokenVerifier) gets
-//! the public keys of a project, and [`HttpJwksSource`], which fetches them over HTTP.
+//! Provides [`JwksSource`], where [`JwtVerifier`](super::JwtVerifier) gets the public keys of an
+//! issuer, and [`HttpJwksSource`], which fetches them over HTTP.
 
 use std::fmt::{Debug, Display};
 
@@ -10,7 +10,7 @@ use jsonwebtoken::jwk::JwkSet;
 
 use crate::traits::token_verifier::TokenError;
 
-/// Fetches the current key set of a Supabase project.
+/// Fetches the current key set of a token issuer.
 #[async_trait]
 pub trait JwksSource: Debug + Send + Sync {
     /// Fetches the current key set.
@@ -21,7 +21,7 @@ pub trait JwksSource: Debug + Send + Sync {
     async fn fetch(&self) -> Result<JwkSet, TokenError>;
 }
 
-/// A [`JwksSource`] that fetches the key set from the JWKS endpoint of a project.
+/// A [`JwksSource`] that fetches the key set from the JWKS endpoint of an issuer.
 #[derive(Debug, Clone)]
 pub struct HttpJwksSource {
     client: reqwest::Client,

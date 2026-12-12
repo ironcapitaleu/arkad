@@ -42,7 +42,8 @@ pub async fn test_database() -> TestDatabase {
         .expect("Given a hardcoded size above zero, the creation should always succeed");
     let config = PgConfig::new(&url, max_size)
         .expect("Given the URL of a test database, the parse should always succeed");
-    let pool = PgPool::new(&config);
+    let pool = PgPool::new(&config)
+        .expect("Given the URL of a test database, building the pool should always succeed");
     reset_test_accounts(&pool).await;
     TestDatabase { _lock: lock, pool }
 }

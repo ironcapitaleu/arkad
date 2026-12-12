@@ -72,7 +72,8 @@ impl ApiKeys {
 
     /// Returns the environment of the server: new keys get it, and the access check accepts only
     /// keys of it.
-    pub(crate) const fn environment(&self) -> KeyEnvironment {
+    #[must_use]
+    pub const fn environment(&self) -> KeyEnvironment {
         self.environment
     }
 }
