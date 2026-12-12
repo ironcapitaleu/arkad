@@ -10,8 +10,8 @@
 //! parser returns every row. [`select_filings`](crate::shared::filing_ref::select_filings) picks
 //! the forms and keeps one row per accession number.
 //!
-//! The parser reads a date filed of the form `YYYY-MM-DD`, as in the full index, and of the form
-//! `YYYYMMDD`, as in the text daily index `form.YYYYMMDD.idx` of the test fixtures. [`last_data_received`] reads the last
+//! Both parsers read a date filed of the form `YYYY-MM-DD`, as in the full index, and of the form
+//! `YYYYMMDD`, as in `dateFiled` of the JSON daily index. [`last_data_received`] reads the last
 //! date that a form index covers from its header.
 //!
 //! ## Modules
