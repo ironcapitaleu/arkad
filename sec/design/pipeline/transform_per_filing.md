@@ -204,7 +204,9 @@ The filing day reader turns one day into a sequence of `InstanceFilingInput` val
 is the day of the daily index, as "Where Units Come From" of the job design gives it. The code is
 `read_filing_day` in `sec::shared::filing_day_reader`.
 
-1. It reads the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of the day.
+1. It reads the stored daily index `sec/daily-index/index.<YYYYMMDD>.json` of the day. If the
+   store holds none, it reads `sec/daily-index/form.<YYYYMMDD>.idx`, the format of days stored
+   earlier.
 2. It keeps the rows of `SELECTED_FORMS` and their amendments, as `SelectFilings` of extract does.
 3. For each filing, it reads the stored instance by its key. If the store holds no instance for
    the filing, the filing is not part of the unit. A later run writes the day again when it

@@ -16,7 +16,7 @@ use sec::implementations::extraction::{
 };
 use sec::shared::raw_document::RawDocument;
 use sec::tests::fixtures::data::daily_index::{
-    SAMPLE_DAILY_INDEX_2026_10_01, with_daily_indexes_of_2026_q3_and_q4,
+    SAMPLE_DAILY_INDEX_JSON_2026_10_01, with_daily_indexes_of_2026_q3_and_q4,
 };
 use sec::tests::fixtures::data::full_index::{
     SAMPLE_FULL_INDEX_2026_Q3, SAMPLE_FULL_INDEX_2026_Q4,
@@ -32,7 +32,7 @@ const FULL_INDEX_URL_OF_2026_Q3: &str =
 const FULL_INDEX_URL_OF_2026_Q4: &str =
     "https://www.sec.gov/Archives/edgar/full-index/2026/QTR4/form.idx";
 const DAILY_INDEX_URL_OF_2026_10_01: &str =
-    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261001.idx";
+    "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261001.json";
 
 fn date(value: &str) -> Date {
     value
@@ -250,10 +250,10 @@ async fn should_store_the_daily_index_of_each_date_when_the_dates_span_two_quart
     let _ = run(&root, &dates, as_of, &sec_client).await;
     let result = (
         root.path()
-            .join("sec/daily-index/form.20260930.idx")
+            .join("sec/daily-index/index.20260930.json")
             .exists(),
         root.path()
-            .join("sec/daily-index/form.20261001.idx")
+            .join("sec/daily-index/index.20261001.json")
             .exists(),
     );
 
@@ -348,7 +348,7 @@ async fn should_count_the_failed_filings_of_a_pending_date_when_its_daily_index_
             DAILY_INDEX_URL_OF_2026_10_01,
             200,
             "application/octet-stream",
-            SAMPLE_DAILY_INDEX_2026_10_01.as_bytes(),
+            SAMPLE_DAILY_INDEX_JSON_2026_10_01.as_bytes(),
         );
 
     // The three filings of 2026-10-01 and the one of the pending 2026-10-02 fail, and so do the
@@ -378,7 +378,7 @@ async fn should_count_a_recent_date_as_pending_when_its_daily_index_is_absent() 
             DAILY_INDEX_URL_OF_2026_10_01,
             200,
             "application/octet-stream",
-            SAMPLE_DAILY_INDEX_2026_10_01.as_bytes(),
+            SAMPLE_DAILY_INDEX_JSON_2026_10_01.as_bytes(),
         );
 
     let expected_result = vec!["processed", "pending"];

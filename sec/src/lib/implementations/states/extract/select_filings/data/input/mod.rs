@@ -152,7 +152,7 @@ mod tests {
 
     fn stored_index(text: &'static [u8]) -> StoredFormIndex {
         StoredFormIndex {
-            key: DocumentKey::new("sec/daily-index/form.20261027.idx")
+            key: DocumentKey::new("sec/daily-index/index.20261027.json")
                 .expect("Given a hardcoded valid relative path, the key should always build"),
             sha256: storage::Sha256Digest::of(text),
             text: Bytes::from_static(text),
@@ -163,7 +163,7 @@ mod tests {
     fn should_display_the_key_and_the_size_when_the_input_holds_an_index() {
         let input = SelectFilingsInput::new(Some(stored_index(b"Form Type")));
 
-        let expected_result = "\tKey: sec/daily-index/form.20261027.idx, Size: 9 bytes";
+        let expected_result = "\tKey: sec/daily-index/index.20261027.json, Size: 9 bytes";
 
         let result = input.to_string();
 

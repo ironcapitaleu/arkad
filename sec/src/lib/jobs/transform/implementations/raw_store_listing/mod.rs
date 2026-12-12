@@ -10,7 +10,7 @@
 //!
 //! - [`constants`]: The length of the window of days, [`FILING_WINDOW_DAYS`].
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 
 use async_trait::async_trait;
@@ -25,20 +25,18 @@ use storage::{ListRepository, ReadRepository};
 
 use constants::FILING_WINDOW_DAYS;
 
-use crate::implementations::states::extract::store_daily_index::{
-    DAILY_INDEX_KEY_PREFIX, daily_index_key,
-};
+use crate::implementations::states::extract::store_daily_index::DAILY_INDEX_KEY_PREFIX;
 use crate::implementations::states::extract::store_notes_archive::NOTES_KEY_PREFIX;
 use crate::jobs::transform::{
     FiledDateRange, RawDocumentRef, RawDocumentSource, RawDocumentSourceError, Taken,
 };
 use crate::shared::filing_documents_ref::{FilingDocumentsRef, instance_key, labels_key};
-use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
-use crate::shared::index_date::listing::index_date_of_file_name;
+use crate::shared::filing_ref::FilingRef;
 use crate::shared::notes_archive_ref::NotesArchiveRef;
 use crate::shared::notes_period::NotesPeriod;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawNotesArchive, RawXbrlInstance};
+use crate::shared::stored_daily_index::DailyIndexFormat;
 
 pub mod constants;
 
@@ -140,16 +138,17 @@ impl RawStoreListing {
         Ok(references)
     }
 
-    /// Returns the day of each stored daily index, in key order. Skips a file whose name
-    /// is not `form.YYYYMMDD.idx`, as the extract job stores only daily indexes there.
+    /// Returns each day with a stored daily index in a format of [`DailyIndexFormat`], oldest
+    /// first and once. Skips a file with any other name, as the extract job stores only daily
+    /// indexes there.
     async fn stored_days(&self) -> Result<Vec<Date>, RawDocumentSourceError> {
         let mut keys = self.daily_indexes.list_keys(prefix(DAILY_INDEX_KEY_PREFIX));
-        let mut days = Vec::new();
+        let mut days = BTreeSet::new();
         while let Some(key) = keys.next().await {
             let key = key.map_err(|source| listing_error(DAILY_INDEX_KEY_PREFIX, source))?;
-            days.extend(index_date_of_file_name(&file_name(&key)));
+            days.extend(DailyIndexFormat::date_of_file_name(&file_name(&key)));
         }
-        Ok(days)
+        Ok(days.into_iter().collect())
     }
 
     /// Returns a reference to each filing of the stored daily indexes of `days`, whose instance
@@ -168,26 +167,30 @@ impl RawStoreListing {
     }
 
     /// Returns the filings that the stored daily index of `day` selects, or none if the store
-    /// holds no daily index of that day.
+    /// holds no daily index of that day. Reads the first format of
+    /// [`DailyIndexFormat::READ_ORDER`] that the store holds.
     async fn indexed_filings(&self, day: Date) -> Result<Vec<FilingRef>, RawDocumentSourceError> {
-        let key = daily_index_key(day);
-        let index = self
-            .daily_indexes
-            .get(key.clone())
-            .await
-            .map_err(|source| RawDocumentSourceError::FailedDailyIndexRead {
-                key: key_text(&key),
-                source,
-            })?;
-        let Some(index) = index else {
-            return Ok(Vec::new());
-        };
-        parse_selected_filings(index.bytes()).map_err(|source| {
-            RawDocumentSourceError::InvalidDailyIndex {
-                key: key_text(&key),
-                source,
-            }
-        })
+        for format in DailyIndexFormat::READ_ORDER {
+            let key = format.key(day);
+            let index = self
+                .daily_indexes
+                .get(key.clone())
+                .await
+                .map_err(|source| RawDocumentSourceError::FailedDailyIndexRead {
+                    key: key_text(&key),
+                    source,
+                })?;
+            let Some(index) = index else {
+                continue;
+            };
+            return format
+                .parse_selected_filings(index.bytes())
+                .map_err(|source| RawDocumentSourceError::InvalidDailyIndex {
+                    key: key_text(&key),
+                    source,
+                });
+        }
+        Ok(Vec::new())
     }
 
     /// Returns the reference of `filing`, which the daily index of `index_day` lists, if the store
@@ -334,9 +337,29 @@ mod tests {
         )
     }
 
-    /// Stores the daily index of `day` with one row per filing, each with the filed date of its
-    /// filing.
+    /// Stores the JSON daily index of `day` with one entry per filing, each with the filed date
+    /// of its filing.
     async fn store_daily_index(root: &Path, day: Date, filings: &[&FilingRef]) {
+        let entries: Vec<serde_json::Value> = filings
+            .iter()
+            .map(|filing| {
+                serde_json::json!({
+                    "cik": "3545",
+                    "companyName": "ALICO INC",
+                    "formType": "10-K",
+                    "dateFiled": filing.filed_date().strftime("%Y%m%d").to_string(),
+                    "fileName": format!("edgar/data/3545/{}.txt", filing.accession_number()),
+                })
+            })
+            .collect();
+        let index = serde_json::Value::from(entries).to_string();
+        let key = DailyIndexFormat::Json.key(day);
+        store_raw_file::<RawDailyIndex>(root, key, index.as_bytes()).await;
+    }
+
+    /// Stores the fixed-width text daily index `form.YYYYMMDD.idx` of `day` with one row per
+    /// filing, each with the filed date of its filing.
+    async fn store_form_text_daily_index(root: &Path, day: Date, filings: &[&FilingRef]) {
         // The form fills the first 17 columns. The parser splits the rest by whitespace.
         let mut text = String::from("Form Type   Company Name\n---\n");
         for filing in filings {
@@ -348,7 +371,8 @@ mod tests {
             )
             .expect("Given a write into a String, the write should always succeed");
         }
-        store_raw_file::<RawDailyIndex>(root, daily_index_key(day), text.as_bytes()).await;
+        let key = DailyIndexFormat::FormText.key(day);
+        store_raw_file::<RawDailyIndex>(root, key, text.as_bytes()).await;
     }
 
     /// Stores the daily index and the instance of one filing for each day.
@@ -431,6 +455,64 @@ mod tests {
         ];
 
         let result = unit_keys(root.path(), listing).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_hand_out_each_day_once_and_oldest_first_when_the_days_are_stored_in_both_formats()
+     {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let (text_day, both_day, json_day) =
+            (date(2026, 12, 3), date(2026, 12, 4), date(2026, 12, 7));
+        let (text_filing, both_filing, json_filing) = (
+            filing(1, text_day),
+            filing(2, both_day),
+            filing(3, json_day),
+        );
+        store_form_text_daily_index(root.path(), text_day, &[&text_filing]).await;
+        store_form_text_daily_index(root.path(), both_day, &[&both_filing]).await;
+        store_daily_index(root.path(), both_day, &[&both_filing]).await;
+        store_daily_index(root.path(), json_day, &[&json_filing]).await;
+        for filing in [&text_filing, &both_filing, &json_filing] {
+            store_raw_file::<RawXbrlInstance>(root.path(), instance_key(filing), b"<xbrl/>").await;
+        }
+        let listing = Listing::AllFilings;
+
+        let expected_result = vec!["2026-12-03", "2026-12-04", "2026-12-07"];
+
+        let result = unit_keys(root.path(), listing).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_json_daily_index_when_the_day_is_stored_in_both_formats() {
+        let root = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let day = date(2026, 12, 4);
+        let (text_filing, json_filing) = (filing(1, day), filing(2, day));
+        store_form_text_daily_index(root.path(), day, &[&text_filing]).await;
+        store_daily_index(root.path(), day, &[&json_filing]).await;
+        for filing in [&text_filing, &json_filing] {
+            store_raw_file::<RawXbrlInstance>(root.path(), instance_key(filing), b"<xbrl/>").await;
+        }
+        let listing = RawStoreListing::new(
+            RawStoreReaders::filesystem(root.path()),
+            Listing::FilingWindow { last_day: day },
+        );
+
+        let expected_result = vec![RawDocumentRef::Filing {
+            index_day: day,
+            documents: FilingDocumentsRef::new(filing(2, day), false),
+        }];
+
+        let result = listing
+            .take()
+            .await
+            .expect("Given a readable store of valid documents, the take should always succeed")
+            .references;
 
         assert_eq!(result, expected_result);
     }

@@ -71,9 +71,10 @@ mod tests {
     const INDEX_BODY: &[u8] = b"Form Type   Company Name\n10-K        SAMPLE CORP\n";
 
     fn sample_response() -> Arc<SecResponse<ZipBody>> {
-        let url: Url = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx"
-            .parse()
-            .expect("Given a hardcoded valid URL, parsing should always succeed");
+        let url: Url =
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json"
+                .parse()
+                .expect("Given a hardcoded valid URL, parsing should always succeed");
         let headers = Headers::new(HashMap::from([(
             "content-type".to_string(),
             "application/octet-stream".to_string(),
@@ -119,7 +120,7 @@ mod tests {
 
         let expected_result = Ok(SelectFilings::new(
             SelectFilingsInput::new(Some(StoredFormIndex {
-                key: DocumentKey::new("sec/daily-index/form.20261027.idx")
+                key: DocumentKey::new("sec/daily-index/index.20261027.json")
                     .expect("Given a hardcoded valid relative path, the key should always build"),
                 sha256: storage::Sha256Digest::of(INDEX_BODY),
                 text: Bytes::from_static(INDEX_BODY),

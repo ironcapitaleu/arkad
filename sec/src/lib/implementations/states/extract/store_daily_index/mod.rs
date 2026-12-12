@@ -30,6 +30,7 @@ use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_repository::RawRepository;
 use crate::shared::raw_source::RawDailyIndex;
 use crate::shared::run_fields::RunFields;
+use crate::shared::stored_daily_index::DailyIndexFormat;
 use crate::shared::stored_form_index::StoredFormIndex;
 use crate::traits::state_machine::state::State;
 
@@ -44,7 +45,7 @@ pub use data::{StoreDailyIndexInput, StoreDailyIndexOutput};
 /// Writes the downloaded daily index of one day to the store.
 ///
 /// Builds one [`RawDocument<RawDailyIndex>`] with [`RawDocument::from_file`], writes it under the
-/// key `sec/daily-index/form.YYYYMMDD.idx` through the repository of type `R`, and outputs the key
+/// key `sec/daily-index/index.YYYYMMDD.json` through the repository of type `R`, and outputs the key
 /// and the text. The metadata records the ingestion mode of the context. For a day without filings,
 /// the state writes nothing and outputs no index.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
@@ -78,19 +79,11 @@ impl<R> StoreDailyIndex<R> {
     }
 }
 
-/// Returns the key `sec/daily-index/form.YYYYMMDD.idx` of the daily index of a date.
-///
-/// # Panics
-///
-/// Never panics: the file name holds only digits, `form.`, and `.idx`, so the key path is always
-/// valid.
+/// Returns the key `sec/daily-index/index.YYYYMMDD.json` under which the state stores the daily
+/// index of a date.
 #[must_use]
 pub fn daily_index_key(date: Date) -> DocumentKey {
-    DocumentKey::new(format!(
-        "{DAILY_INDEX_KEY_PREFIX}form.{}.idx",
-        date.strftime("%Y%m%d")
-    ))
-    .expect("Given a file name of digits without a path separator, the relative key path should always be valid")
+    DailyIndexFormat::Json.key(date)
 }
 
 #[async_trait]
@@ -233,7 +226,7 @@ mod tests {
         10-Q        APPLE INC           320193      20261027    edgar/data/320193/0000320193-26-000101.txt\n";
 
     const CONFLICT_REASON: &str =
-        "A document already exists under sec/daily-index/form.20261027.idx";
+        "A document already exists under sec/daily-index/index.20261027.json";
 
     fn index_date() -> IndexDate {
         IndexDate::new("2026-10-27")
@@ -241,14 +234,15 @@ mod tests {
     }
 
     fn sample_key() -> DocumentKey {
-        DocumentKey::new("sec/daily-index/form.20261027.idx")
+        DocumentKey::new("sec/daily-index/index.20261027.json")
             .expect("Given a hardcoded valid relative path, the key should always build")
     }
 
     fn sample_response() -> Arc<SecResponse<ZipBody>> {
-        let url: Url = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261027.idx"
-            .parse()
-            .expect("Given a hardcoded valid URL, parsing should always succeed");
+        let url: Url =
+            "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.20261027.json"
+                .parse()
+                .expect("Given a hardcoded valid URL, parsing should always succeed");
         let headers = Headers::new(HashMap::from([(
             "content-type".to_string(),
             "application/octet-stream".to_string(),

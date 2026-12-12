@@ -796,8 +796,8 @@ For example:
 ```
 
 A reference only names a key. The worker task builds the unit from every document of that key in
-the raw store: every filing of the stored daily index `sec/daily-index/form.<YYYYMMDD>.idx` of
-that day whose instance the store holds, not only the filings of the references. So the unit does
+the raw store: every filing of the stored daily index of that day, `index.<YYYYMMDD>.json` or the
+earlier `form.<YYYYMMDD>.idx` under `sec/daily-index/`, whose instance the store holds, not only the filings of the references. So the unit does
 not depend on which references arrived in which batch.
 
 The transform never waits for a day to be complete. A filing that arrives later gives a new

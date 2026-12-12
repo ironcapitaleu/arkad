@@ -120,8 +120,8 @@ pub fn select_filings<'a>(rows: impl IntoIterator<Item = &'a FormIndexRow>) -> V
         .collect()
 }
 
-/// Parses the bytes of a daily index with [`parse_form_index_bytes`], and returns its filings of
-/// [`select_filings`].
+/// Parses the bytes of a fixed-width form index with [`parse_form_index_bytes`], and returns its
+/// filings of [`select_filings`].
 ///
 /// # Errors
 ///

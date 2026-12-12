@@ -1038,7 +1038,7 @@ mod tests {
 
     #[test]
     fn should_store_the_raw_daily_index_document_type_when_building_a_daily_index_from_a_file() {
-        let key = DocumentKey::new("sec/daily-index/form.20261027.idx")
+        let key = DocumentKey::new("sec/daily-index/index.20261027.json")
             .expect("Given a hardcoded valid relative path, the key should always build");
         let document = RawDocument::<RawDailyIndex>::from_file(
             key,

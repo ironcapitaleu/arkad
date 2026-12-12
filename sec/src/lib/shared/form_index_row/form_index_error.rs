@@ -1,8 +1,9 @@
 //! # Form Index Errors
 //!
 //! Provides the [`FormIndexError`] returned by
-//! [`parse_form_index`](super::parse_form_index), and the [`InvalidFormIndexLineReason`]
-//! describing why a line is malformed.
+//! [`parse_form_index`](super::parse_form_index) and
+//! [`parse_daily_index_json`](super::parse_daily_index_json), and the
+//! [`InvalidFormIndexLineReason`] describing why a line or an entry is malformed.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -40,9 +41,39 @@ pub enum FormIndexError {
         #[source]
         source: CikError,
     },
+    /// The bytes of a JSON daily index are not a JSON list of entries with the fields `cik`,
+    /// `formType`, `dateFiled`, and `fileName`.
+    #[error("[InvalidJsonIndex] The index is not a JSON list of filings, Reason: '{reason}'")]
+    InvalidJsonIndex {
+        /// The error text of the JSON parser.
+        reason: String,
+    },
+    /// An entry of a JSON daily index has a date filed or a file name of the wrong shape.
+    #[error(
+        "[InvalidJsonIndexEntry] Entry {entry_number} of the index is malformed, Reason: '{reason}'"
+    )]
+    InvalidJsonIndexEntry {
+        /// The number of the entry in the list, counted from 1.
+        entry_number: usize,
+        /// The reason why the entry is malformed.
+        reason: InvalidFormIndexLineReason,
+    },
+    /// The `cik` field of an entry of a JSON daily index fails [`Cik`](crate::shared::cik::Cik)
+    /// validation.
+    #[error(
+        "[InvalidJsonIndexCik] Entry {entry_number} of the index has an invalid CIK, Caused by: {source}"
+    )]
+    InvalidJsonIndexCik {
+        /// The number of the entry in the list, counted from 1.
+        entry_number: usize,
+        /// The error of the CIK validation.
+        #[source]
+        source: CikError,
+    },
 }
 
-/// Enum representing the reason why a line of a form index is malformed.
+/// Enum representing the reason why a line of a form index, or an entry of a JSON daily index, is
+/// malformed.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum InvalidFormIndexLineReason {
@@ -148,6 +179,52 @@ mod tests {
             .source()
             .and_then(|source| source.downcast_ref::<CikError>())
             .cloned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_format_display_with_the_reason_when_the_json_index_does_not_parse() {
+        let error = FormIndexError::InvalidJsonIndex {
+            reason: "expected `,` or `]` at line 1 column 9".to_string(),
+        };
+
+        let expected_result = "[InvalidJsonIndex] The index is not a JSON list of filings, Reason: 'expected `,` or `]` at line 1 column 9'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_format_display_with_entry_number_and_reason_when_a_json_entry_is_malformed() {
+        let error = FormIndexError::InvalidJsonIndexEntry {
+            entry_number: 3,
+            reason: InvalidFormIndexLineReason::InvalidFiledDate {
+                filed_date: "2026-12-7".to_string(),
+            },
+        };
+
+        let expected_result = "[InvalidJsonIndexEntry] Entry 3 of the index is malformed, Reason: 'The date filed '2026-12-7' is not a date of the form YYYYMMDD or YYYY-MM-DD'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_chain_cik_error_after_caused_by_when_a_json_entry_has_an_invalid_cik() {
+        let error = FormIndexError::InvalidJsonIndexCik {
+            entry_number: 3,
+            source: CikError::new(InvalidCikReason::ContainsNonNumericCharacters, "12A"),
+        };
+
+        let expected_result = format!(
+            "[InvalidJsonIndexCik] Entry 3 of the index has an invalid CIK, Caused by: {}",
+            CikError::new(InvalidCikReason::ContainsNonNumericCharacters, "12A")
+        );
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }
