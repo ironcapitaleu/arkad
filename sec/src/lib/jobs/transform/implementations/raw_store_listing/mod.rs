@@ -25,7 +25,6 @@ use storage::{ListRepository, ReadRepository};
 
 use constants::FILING_WINDOW_DAYS;
 
-use crate::implementations::states::extract::store_daily_index::DAILY_INDEX_KEY_PREFIX;
 use crate::implementations::states::extract::store_notes_archive::NOTES_KEY_PREFIX;
 use crate::jobs::transform::{
     FiledDateRange, RawDocumentRef, RawDocumentSource, RawDocumentSourceError, Taken,
@@ -36,7 +35,7 @@ use crate::shared::notes_archive_ref::NotesArchiveRef;
 use crate::shared::notes_period::NotesPeriod;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawNotesArchive, RawXbrlInstance};
-use crate::shared::stored_daily_index::DailyIndexFormat;
+use crate::shared::stored_daily_index::{DAILY_INDEX_KEY_PREFIX, DailyIndexFormat};
 
 pub mod constants;
 

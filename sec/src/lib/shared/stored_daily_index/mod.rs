@@ -237,6 +237,17 @@ mod tests {
     }
 
     #[test]
+    fn should_return_none_when_the_form_text_format_reads_a_json_file_name() {
+        let name = "index.20261207.json";
+
+        let expected_result = None;
+
+        let result = DailyIndexFormat::FormText.date_of(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_none_when_the_date_of_the_file_name_does_not_exist() {
         let name = "index.20260230.json";
 
