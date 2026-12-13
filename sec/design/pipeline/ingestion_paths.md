@@ -1075,12 +1075,18 @@ published has no file either. For both, the SEC returns 404, or 403 with an S3 `
 The SEC returned 403 for the missing `index.20261003.json` on 2026-12-12. `DownloadDailyIndex`
 tells the two cases apart with the listing of the quarter, `daily-index/YYYY/QTRn/index.json`,
 which costs one request, and a second one for the listing of the next quarter in the last case
-below. The state reads only the names `index.YYYYMMDD.json` of a listing:
+below. The state applies these cases in order:
 
-- If the SEC sends no listing (403 or 404), the listing has no dates, or it names the date, the
-  run fails with `MissingDailyIndex`, and Cloud Run retries it. The SEC also answers 403 when it
-  refuses a request, for example at its rate limit. A listed date means the file exists, so the
-  403 or 404 came from a refused request.
+- If the SEC sends no listing (403 or 404), or the listing names `index.YYYYMMDD.json` of the
+  date, the run fails with `MissingDailyIndex`, and Cloud Run retries it. The SEC also answers 403
+  when it refuses a request, for example at its rate limit. A listed date means the file exists,
+  so the 403 or 404 came from a refused request.
+- If the listing names another daily file of the date, such as `company.YYYYMMDD.idx`, the SEC
+  publishes the day in a format that the job does not read. The date fails with
+  `UnexpectedDailyIndexFormat`, which is never pending, so `daily-filings` exits with code 1 and
+  `daily-run` fails. A rerun reads the same files. Decided by the lead on 2026-12-13 (STA-814). The
+  check comes before the next case, so a change of format cannot pass as a day without filings.
+- If the listing names no `index.YYYYMMDD.json`, the run fails with `MissingDailyIndex`.
 - If the listing has an index for a later date, the day had no filings. The result is an empty
   list.
 - Otherwise, once the next quarter has started, any index in its listing shows that the day had no
@@ -1089,8 +1095,9 @@ below. The state reads only the names `index.YYYYMMDD.json` of a listing:
   fails with `MissingDailyIndex`.
 
 This rule needs no list of SEC holidays. The listings of the quarters before 2026 Q4 name no
-`index.YYYYMMDD.json`, so for a date in those quarters a 403 or 404 always fails with
-`MissingDailyIndex`.
+`index.YYYYMMDD.json`. So for a date in those quarters, a 403 or 404 fails with
+`UnexpectedDailyIndexFormat` if the listing names a `form.YYYYMMDD.idx` of the date, and with
+`MissingDailyIndex` otherwise.
 
 ### Daily Index Storage
 
@@ -1694,7 +1701,7 @@ Each machine ends in one of four outcomes:
 | skipped unextractable | the store held a folder index without an XBRL instance, so no machine ran | none | no effect |
 | pending | detection fails with `MissingDailyIndex` on a date from `yesterday-2` through yesterday that is not the first date of the run | `warn` | no effect |
 | unextractable | `SelectFilingDocuments` fails with `MissingXbrlInstance`: the folder has no XBRL instance | `warn` | no effect |
-| failed | every other error: a request, a parse, a store, a detection, `AmbiguousFilingDocument`, `MissingDailyIndex` on any other date | `error` | error |
+| failed | every other error: a request, a parse, a store, a detection, `AmbiguousFilingDocument`, `UnexpectedDailyIndexFormat`, `MissingDailyIndex` on any other date | `error` | error |
 
 - An unextractable filing is a property of the filing, not a fault of the code. It fails the same
   way on every attempt, so a Cloud Run retry cannot fix it. The summary lists it with its error.

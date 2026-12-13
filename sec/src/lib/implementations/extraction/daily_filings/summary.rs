@@ -369,6 +369,7 @@ mod tests {
 
     use crate::error::state_machine::state::{
         FailedDocumentSelection, FailedRequestExecution, MissingDailyIndex, MissingFullIndexDate,
+        UnexpectedDailyIndexFormat,
     };
     use crate::prelude::StreamEvent;
     use crate::shared::filing_documents::FilingDocumentRole;
@@ -570,6 +571,32 @@ mod tests {
         let as_of = date("2026-10-31");
 
         let expected_result = true;
+
+        let result = is_pending(&error, run_date, first_date, as_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_an_unexpected_daily_index_format_as_pending_when_the_date_is_two_days_before_as_of()
+     {
+        let index_date = IndexDate::new("2026-12-07")
+            .expect("Given a hardcoded valid date, the index date should always build");
+        let error = stream_error(
+            "Download Daily Index",
+            StateMachine::State(StateError::UnexpectedDailyIndexFormat(
+                UnexpectedDailyIndexFormat::new(
+                    "Download Daily Index",
+                    index_date,
+                    vec!["company.20261207.idx".to_string()],
+                ),
+            )),
+        );
+        let run_date = date("2026-12-07");
+        let first_date = date("2026-12-06");
+        let as_of = date("2026-12-09");
+
+        let expected_result = false;
 
         let result = is_pending(&error, run_date, first_date, as_of);
 

@@ -8,7 +8,9 @@
 //! [`FailedDocumentSelection`], [`FailedDocumentWrite`], [`FailedCompanyFactsParse`], [`FailedNotesParse`], [`FailedInstanceParse`], [`FailedRowBuild`], [`IncompleteCompanyFacts`]) wrap a domain error with the failing state's name.
 //! [`UnexpectedCik`] carries the failing state's name, the CIK of the state, and the CIK of the body.
 //! [`InvalidInstanceText`] carries the failing state's name, the filing, and the decode error.
-//! [`MissingDailyIndex`] carries the failing state's name and the date. [`MissingFullIndexDate`]
+//! [`MissingDailyIndex`] carries the failing state's name and the date.
+//! [`UnexpectedDailyIndexFormat`] carries the failing state's name, the date, and the names of
+//! the daily files of the date in the quarter listing. [`MissingFullIndexDate`]
 //! carries the failing state's name, the date, and the last date of the full index.
 //! [`InvalidFiledDateRange`]
 //! carries the failing state's name, the quarter, and both dates. The rest are plain markers.
@@ -25,6 +27,7 @@
 //! - [`failed_request_execution`]: The [`FailedRequestExecution`] error wrapping a failed SEC request.
 //! - [`failed_document_selection`]: The [`FailedDocumentSelection`] error for a folder index that names no single XBRL instance or label file.
 //! - [`missing_daily_index`]: The [`MissingDailyIndex`] error for a daily index the SEC did not send.
+//! - [`unexpected_daily_index_format`]: The [`UnexpectedDailyIndexFormat`] error for a date whose quarter listing names other daily files but not the daily index the job reads.
 //! - [`missing_full_index_date`]: The [`MissingFullIndexDate`] error for a date that the full index does not cover yet.
 //! - [`failed_document_write`]: The [`FailedDocumentWrite`] error wrapping a rejected store write.
 //! - [`failed_company_facts_parse`]: The [`FailedCompanyFactsParse`] error wrapping a Company Facts body that does not parse.
@@ -79,6 +82,8 @@ pub mod missing_full_index_date;
 pub use missing_full_index_date::MissingFullIndexDate;
 pub mod unexpected_cik;
 pub use unexpected_cik::UnexpectedCik;
+pub mod unexpected_daily_index_format;
+pub use unexpected_daily_index_format::UnexpectedDailyIndexFormat;
 
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, PartialOrd, Hash, Eq, Ord)]
@@ -137,6 +142,13 @@ pub enum State {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     MissingDailyIndex(MissingDailyIndex),
+
+    /// Indicates that the SEC sent no daily index of a date, but the quarter listing names other
+    /// daily files of the date.
+    ///
+    /// Passes through: prints the inner error as it is, because this layer adds no fact.
+    #[error(transparent)]
+    UnexpectedDailyIndexFormat(UnexpectedDailyIndexFormat),
 
     /// Indicates that the full index of a quarter does not cover a date yet.
     ///

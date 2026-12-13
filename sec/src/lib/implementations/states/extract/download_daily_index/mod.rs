@@ -11,13 +11,17 @@
 //!   state fails with [`MissingDailyIndex`], and a later run retries the date. A listed date means
 //!   the file exists, so the 403 or 404 came from a refused request, for example at the SEC rate
 //!   limit.
+//! - If the listing names other daily files of the date, such as `company.YYYYMMDD.idx`, the SEC
+//!   publishes the day in a format that the state does not read. The state fails with
+//!   [`UnexpectedDailyIndexFormat`]. A rerun reads the same files, so this error is not pending.
 //! - If the listing has a later date, the day had no filings. The output has no response.
 //! - Otherwise, once the next quarter has started, any index in its listing shows that the day had
 //!   no filings. This covers a quarter that ends on days without filings.
 //!
-//! The rule needs no list of SEC holidays. It reads only the names `index.YYYYMMDD.json` of a
-//! listing. The listings of the quarters before 2026 Q4 hold no such name, so for a date in those
-//! quarters a 403 or 404 always fails with [`MissingDailyIndex`].
+//! The rule needs no list of SEC holidays. It reads the dates of the names `index.YYYYMMDD.json` of
+//! a listing. The listings of the quarters before 2026 Q4 hold no such name. So for a date in those
+//! quarters, a 403 or 404 fails with [`UnexpectedDailyIndexFormat`] if the listing names a
+//! `form.YYYYMMDD.idx` of the date, and with [`MissingDailyIndex`] otherwise.
 //!
 //! ## Modules
 //!
@@ -28,17 +32,19 @@
 use std::fmt;
 
 use async_trait::async_trait;
-use jiff::civil::Date;
 use serde::Serialize;
+use serde_json::Value;
 use state_maschine::prelude::State as SMState;
 
 use crate::error::State as StateError;
-use crate::error::state_machine::state::{FailedRequestExecution, MissingDailyIndex};
+use crate::error::state_machine::state::{
+    FailedRequestExecution, MissingDailyIndex, UnexpectedDailyIndexFormat,
+};
 use crate::shared::http_client::SecClient as SecClientTrait;
 use crate::shared::http_client::implementations::sec_client::SecClient;
 use crate::shared::http_client::implementations::sec_client::error::FailedSecRequest;
 use crate::shared::index_date::IndexDate;
-use crate::shared::index_date::listing::listed_index_dates;
+use crate::shared::index_date::listing::{listed_index_dates, other_daily_files_of_date};
 use crate::shared::request::implementations::sec_request::SecRequest;
 use crate::shared::response::SecResponse as SecResponseTrait;
 use crate::shared::response::implementations::sec_response::{SecResponse, ZipBody};
@@ -92,19 +98,29 @@ impl<C> DownloadDailyIndex<C>
 where
     C: SecClientTrait<Response<ZipBody> = SecResponse<ZipBody>, Error = FailedSecRequest>,
 {
+    /// Returns `true` if a quarter listing shows that the day had no filings.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StateError::UnexpectedDailyIndexFormat`] if the listing of the quarter does not
+    /// name the daily index of the date but names other daily files of the date.
     async fn has_later_index(&self) -> Result<bool, StateError> {
         let date = self.context.index_date;
-        // An absent or empty listing of the quarter means a refused request, a quarter with no index
-        // yet, or a listing in an unknown shape.
-        let Some(quarter_dates) = self
-            .listed_dates(date)
-            .await?
-            .filter(|dates| !dates.is_empty())
-        else {
+        let Some(listing) = self.listing(date).await? else {
             return Ok(false);
         };
+        let quarter_dates = listed_index_dates(&listing);
         // A listed date means the file exists, so the 403 or 404 came from a refused request.
         if quarter_dates.contains(&date.date()) {
+            return Ok(false);
+        }
+        let other_files = other_daily_files_of_date(&listing, date.date());
+        if !other_files.is_empty() {
+            return Err(UnexpectedDailyIndexFormat::new(STATE_NAME, date, other_files).into());
+        }
+        // An empty listing of the quarter means a quarter with no index yet, or a listing in an
+        // unknown shape.
+        if quarter_dates.is_empty() {
             return Ok(false);
         }
         if quarter_dates.iter().any(|listed| *listed > date.date()) {
@@ -114,20 +130,20 @@ where
             return Ok(false);
         };
         Ok(self
-            .listed_dates(next_quarter)
+            .listing(next_quarter)
             .await?
-            .is_some_and(|dates| !dates.is_empty()))
+            .is_some_and(|listing| !listed_index_dates(&listing).is_empty()))
     }
 
-    /// Returns the dates in the listing of the quarter of `quarter`, or `None` if the SEC answers
-    /// 403 or 404.
-    async fn listed_dates(&self, quarter: IndexDate) -> Result<Option<Vec<Date>>, StateError> {
+    /// Returns the listing of the quarter of `quarter`, or `None` if the SEC answers 403 or 404.
+    /// `None` means a refused request or a quarter with no listing yet.
+    async fn listing(&self, quarter: IndexDate) -> Result<Option<Value>, StateError> {
         let request = SecRequest::builder()
             .daily_index_listing()
             .date(quarter)
             .build();
         match self.context.sec_client.execute_sec_request(request).await {
-            Ok(listing) => Ok(Some(listed_index_dates(listing.body()))),
+            Ok(listing) => Ok(Some(listing.body().clone())),
             Err(error) if error.is_absent_file() => Ok(None),
             Err(error) => Err(FailedRequestExecution::new(STATE_NAME, error).into()),
         }
@@ -150,6 +166,8 @@ where
     ///   date of the context.
     /// - Returns [`StateError::MissingDailyIndex`] if the SEC answers 403 or 404 and no listing
     ///   shows that the day had no filings.
+    /// - Returns [`StateError::UnexpectedDailyIndexFormat`] if the SEC answers 403 or 404 and the
+    ///   listing of the quarter names other daily files of the date but not its daily index.
     /// - Returns [`StateError::FailedRequestExecution`] if a request fails at the network level,
     ///   or if a response fails a check with a status other than 403 or 404.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
@@ -510,6 +528,86 @@ mod tests {
                 JSON,
                 &listing(&["index.20240401.json"]),
             );
+
+        let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
+
+        let result = computed_output(sec_client).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_daily_index_format_when_the_listing_names_another_daily_file_of_the_date_and_a_later_date()
+     {
+        let sec_client = RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                403,
+                "application/xml",
+                b"<Error>AccessDenied</Error>",
+            )
+            .route(
+                QTR1_LISTING_URL,
+                200,
+                JSON,
+                &listing(&[
+                    "form.20240328.idx",
+                    "company.20240330.idx",
+                    "index.20240401.json",
+                ]),
+            );
+
+        let expected_result = Err(UnexpectedDailyIndexFormat::new(
+            STATE_NAME,
+            index_date(),
+            vec!["company.20240330.idx".to_string()],
+        )
+        .into());
+
+        let result = computed_output(sec_client).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_unexpected_daily_index_format_when_the_listing_names_another_daily_file_of_the_date_and_no_json_index()
+     {
+        let sec_client = RoutingSecClient::new()
+            .route(INDEX_URL, 404, JSON, b"")
+            .route(
+                QTR1_LISTING_URL,
+                200,
+                JSON,
+                &listing(&["form.20240330.idx", "master.20240330.idx"]),
+            );
+
+        let expected_result = Err(UnexpectedDailyIndexFormat::new(
+            STATE_NAME,
+            index_date(),
+            vec![
+                "form.20240330.idx".to_string(),
+                "master.20240330.idx".to_string(),
+            ],
+        )
+        .into());
+
+        let result = computed_output(sec_client).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_daily_index_when_the_listing_names_daily_files_of_other_dates_only()
+     {
+        let sec_client = RoutingSecClient::new()
+            .route(INDEX_URL, 404, JSON, b"")
+            .route(
+                QTR1_LISTING_URL,
+                200,
+                JSON,
+                &listing(&["company.20240328.idx", "index.20240328.json"]),
+            )
+            .route(QTR2_LISTING_URL, 404, JSON, b"");
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
 
