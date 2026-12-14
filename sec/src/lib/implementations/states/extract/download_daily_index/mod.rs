@@ -11,17 +11,18 @@
 //!   state fails with [`MissingDailyIndex`], and a later run retries the date. A listed date means
 //!   the file exists, so the 403 or 404 came from a refused request, for example at the SEC rate
 //!   limit.
-//! - If the listing names other daily files of the date, such as `company.YYYYMMDD.idx`, the SEC
+//! - If the listing names no `index.YYYYMMDD.json` at all, the state fails with
+//!   [`MissingDailyIndex`].
+//! - If the listing names another daily file of the date, such as `company.YYYYMMDD.idx`, the SEC
 //!   publishes the day in a format that the state does not read. The state fails with
 //!   [`UnexpectedDailyIndexFormat`]. A rerun reads the same files, so this error is not pending.
 //! - If the listing has a later date, the day had no filings. The output has no response.
 //! - Otherwise, once the next quarter has started, any index in its listing shows that the day had
 //!   no filings. This covers a quarter that ends on days without filings.
 //!
-//! The rule needs no list of SEC holidays. It reads the dates of the names `index.YYYYMMDD.json` of
-//! a listing. The listings of the quarters before 2026 Q4 hold no such name. So for a date in those
-//! quarters, a 403 or 404 fails with [`UnexpectedDailyIndexFormat`] if the listing names a
-//! `form.YYYYMMDD.idx` of the date, and with [`MissingDailyIndex`] otherwise.
+//! The rule needs no list of SEC holidays. The listings of the quarters before 2026 Q4 name no
+//! `index.YYYYMMDD.json`, so for a date in those quarters a 403 or 404 fails with
+//! [`MissingDailyIndex`].
 //!
 //! ## Modules
 //!
@@ -114,14 +115,15 @@ where
         if quarter_dates.contains(&date.date()) {
             return Ok(false);
         }
+        // A listing without a JSON index means a quarter with no index yet, a quarter before
+        // 2026 Q4, or a listing in an unknown shape. Its other daily files show no change of
+        // format, because those listings never name the JSON index.
+        if quarter_dates.is_empty() {
+            return Ok(false);
+        }
         let other_files = other_daily_files_of_date(&listing, date.date());
         if !other_files.is_empty() {
             return Err(UnexpectedDailyIndexFormat::new(STATE_NAME, date, other_files).into());
-        }
-        // An empty listing of the quarter means a quarter with no index yet, or a listing in an
-        // unknown shape.
-        if quarter_dates.is_empty() {
-            return Ok(false);
         }
         if quarter_dates.iter().any(|listed| *listed > date.date()) {
             return Ok(true);
@@ -551,9 +553,9 @@ mod tests {
                 200,
                 JSON,
                 &listing(&[
-                    "form.20240328.idx",
+                    "index.20240328.json",
                     "company.20240330.idx",
-                    "index.20240401.json",
+                    "index.20240331.json",
                 ]),
             );
 
@@ -570,7 +572,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_unexpected_daily_index_format_when_the_listing_names_another_daily_file_of_the_date_and_no_json_index()
+    async fn should_return_unexpected_daily_index_format_when_the_listing_names_another_daily_file_of_the_date_and_no_later_date()
      {
         let sec_client = RoutingSecClient::new()
             .route(INDEX_URL, 404, JSON, b"")
@@ -578,18 +580,71 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240330.idx", "master.20240330.idx"]),
+                &listing(&[
+                    "index.20240328.json",
+                    "company.20240330.idx",
+                    "index.20240330.xml",
+                ]),
             );
 
         let expected_result = Err(UnexpectedDailyIndexFormat::new(
             STATE_NAME,
             index_date(),
             vec![
-                "form.20240330.idx".to_string(),
-                "master.20240330.idx".to_string(),
+                "company.20240330.idx".to_string(),
+                "index.20240330.xml".to_string(),
             ],
         )
         .into());
+
+        let result = computed_output(sec_client).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_daily_index_when_a_listing_without_json_indexes_names_the_form_index_of_the_date()
+     {
+        let sec_client = RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                403,
+                "application/xml",
+                b"<Error>AccessDenied</Error>",
+            )
+            .route(
+                QTR1_LISTING_URL,
+                200,
+                JSON,
+                &listing(&["form.20240330.idx", "form.20240401.idx"]),
+            )
+            .route(QTR2_LISTING_URL, 404, JSON, b"");
+
+        let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
+
+        let result = computed_output(sec_client).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_missing_daily_index_when_the_listing_names_the_json_index_and_another_daily_file_of_the_date()
+     {
+        let sec_client = RoutingSecClient::new()
+            .route(
+                INDEX_URL,
+                403,
+                "application/xml",
+                b"<Error>AccessDenied</Error>",
+            )
+            .route(
+                QTR1_LISTING_URL,
+                200,
+                JSON,
+                &listing(&["company.20240330.idx", "index.20240330.json"]),
+            );
+
+        let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
 
         let result = computed_output(sec_client).await;
 

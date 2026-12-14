@@ -81,7 +81,8 @@ pub fn other_daily_files_of_date(listing: &Value, date: Date) -> Vec<String> {
             let mut parts = name.split('.');
             matches!(
                 (parts.next(), parts.next(), parts.next(), parts.next()),
-                (Some(kind), Some(day), Some(_), None) if day == digits && kind != "index"
+                (Some(kind), Some(day), Some(extension), None)
+                    if day == digits && !(kind == "index" && extension == "json")
             )
         })
         .map(str::to_owned)
@@ -209,6 +210,7 @@ mod tests {
             "company.20261207.idx",
             "index.20261207.json",
             "sitemap.20261207.xml",
+            "index.20261207.xml",
             "company.20261208.idx",
             "index.json",
         ]);
@@ -216,6 +218,7 @@ mod tests {
         let expected_result = vec![
             "company.20261207.idx".to_string(),
             "sitemap.20261207.xml".to_string(),
+            "index.20261207.xml".to_string(),
         ];
 
         let result = other_daily_files_of_date(&listing, date(2026, 12, 7));

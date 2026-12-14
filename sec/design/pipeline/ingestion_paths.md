@@ -1081,12 +1081,15 @@ below. The state applies these cases in order:
   date, the run fails with `MissingDailyIndex`, and Cloud Run retries it. The SEC also answers 403
   when it refuses a request, for example at its rate limit. A listed date means the file exists,
   so the 403 or 404 came from a refused request.
+- If the listing names no `index.YYYYMMDD.json`, the run fails with `MissingDailyIndex`.
 - If the listing names another daily file of the date, such as `company.YYYYMMDD.idx`, the SEC
   publishes the day in a format that the job does not read. The date fails with
   `UnexpectedDailyIndexFormat`, which is never pending, so `daily-filings` exits with code 1 and
   `daily-run` fails. A rerun reads the same files. Decided by the lead on 2026-12-13 (STA-814). The
   check comes before the next case, so a change of format cannot pass as a day without filings.
-- If the listing names no `index.YYYYMMDD.json`, the run fails with `MissingDailyIndex`.
+  The SEC wrote `company.YYYYMMDD.idx` and `index.YYYYMMDD.json` within one second of each other
+  on each day from 2026-12-07 to 2026-12-11, by the `last-modified` field of the listing, read on
+  2026-12-14. So a run does not see the one file without the other.
 - If the listing has an index for a later date, the day had no filings. The result is an empty
   list.
 - Otherwise, once the next quarter has started, any index in its listing shows that the day had no
@@ -1095,9 +1098,10 @@ below. The state applies these cases in order:
   fails with `MissingDailyIndex`.
 
 This rule needs no list of SEC holidays. The listings of the quarters before 2026 Q4 name no
-`index.YYYYMMDD.json`. So for a date in those quarters, a 403 or 404 fails with
-`UnexpectedDailyIndexFormat` if the listing names a `form.YYYYMMDD.idx` of the date, and with
-`MissingDailyIndex` otherwise.
+`index.YYYYMMDD.json`, so for a date in those quarters a 403 or 404 always fails with
+`MissingDailyIndex`. A change of format in the first days of a quarter, before the listing names
+any `index.YYYYMMDD.json`, also gives `MissingDailyIndex`. It is pending for up to 3 days, and
+then fails the run.
 
 ### Daily Index Storage
 
