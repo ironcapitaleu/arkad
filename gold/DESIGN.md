@@ -35,7 +35,7 @@ A company is **active** if its latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendme
 filing date on or after `as_of` minus 15 months
 ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), "Amendment 1"). The
 cutoff is `DATE_SUB(as_of, INTERVAL 15 MONTH)`: if the day does not exist in the month, it moves to
-the last day of the month. `screener.json` keeps a row for every company.
+the last day of the month.
 
 ## Rules for Every File
 
