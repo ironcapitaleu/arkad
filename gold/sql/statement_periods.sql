@@ -43,13 +43,14 @@ WITH
   )
 -- The Revenue values set the period ends of a block. The NetIncome values add the period ends after
 -- the latest Revenue period end if the company has no Revenue in the block, or if its latest
--- NetIncome period end lies more than 365 days after its latest Revenue period end. A shorter gap
--- adds nothing, so a quarter whose Revenue is late does not empty the TTM values.
+-- NetIncome period end lies more than 400 days after its latest Revenue period end. Four quarters
+-- or one year span at most 371 days, and five quarters at least 455. So a gap of five quarters or
+-- two years adds periods, and a shorter gap keeps the TTM values of a quarter whose Revenue is late.
 SELECT cik, block, period_end
 FROM latest_ends
 WHERE concept = 'Revenue'
   OR latest_revenue_end IS NULL
   OR (
     period_end > latest_revenue_end
-    AND DATE_DIFF(latest_net_income_end, latest_revenue_end, DAY) > 365
+    AND DATE_DIFF(latest_net_income_end, latest_revenue_end, DAY) > 400
   )

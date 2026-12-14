@@ -1,5 +1,5 @@
 {
-  "description": "NetIncome adds the period ends after the latest Revenue period end of a block only if its latest period end lies more than 365 days later. A gap of 91 days or of exactly 365 days adds nothing. A gap of 548 days adds both later quarters. In a block without a Revenue period end, the company takes its NetIncome period ends.",
+  "description": "NetIncome adds the period ends after the latest Revenue period end of a block only if its latest period end lies more than 400 days later. A gap of 91 days adds nothing. A gap of four quarters from 2023-09-30 to 2024-09-30, 366 days with 29 February, adds nothing. A gap of 548 days adds both later quarters. In a block without a Revenue period end, the company takes its NetIncome period ends.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

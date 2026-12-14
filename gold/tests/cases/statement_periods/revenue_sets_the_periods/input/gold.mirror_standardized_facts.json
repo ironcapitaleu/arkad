@@ -110,8 +110,8 @@
   {
     "cik": "0001000005",
     "concept": "Revenue",
-    "period_start": "2024-07-01",
-    "period_end": "2024-09-30",
+    "period_start": "2023-07-01",
+    "period_end": "2023-09-30",
     "quarters": 1,
     "unit": "USD",
     "value": 8000000,
@@ -122,8 +122,8 @@
   {
     "cik": "0001000005",
     "concept": "NetIncome",
-    "period_start": "2025-07-01",
-    "period_end": "2025-09-30",
+    "period_start": "2024-07-01",
+    "period_end": "2024-09-30",
     "quarters": 1,
     "unit": "USD",
     "value": 600000,
