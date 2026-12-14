@@ -1,5 +1,5 @@
 {
-  "description": "A quarterly period end needs a one-quarter Revenue value. A half-year Revenue value, an instant, and a one-quarter value of another concept give no period end.",
+  "description": "A quarterly period end needs a one-quarter Revenue value. A half-year Revenue value, an instant, and a one-quarter CostOfRevenue value give no period end.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

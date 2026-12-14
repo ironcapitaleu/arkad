@@ -33,9 +33,13 @@ WITH
     FROM flows
     WHERE quarters = 1
   )
--- The Revenue values set the period ends of a block. A company without a Revenue period end in a
--- block takes the NetIncome period ends of that block.
-SELECT DISTINCT cik, block, period_end
+-- The Revenue values set the period ends of a block. A NetIncome period end after the latest
+-- Revenue period end of the company in the block adds a period end. So a company without Revenue,
+-- or one that stopped tagging it, still gets its latest periods.
+SELECT cik, block, period_end
 FROM candidates
 QUALIFY concept = 'Revenue'
-  OR COUNTIF(concept = 'Revenue') OVER (PARTITION BY cik, block) = 0
+  OR period_end > IFNULL(
+    MAX(IF(concept = 'Revenue', period_end, NULL)) OVER (PARTITION BY cik, block),
+    DATE '0001-01-01'
+  )

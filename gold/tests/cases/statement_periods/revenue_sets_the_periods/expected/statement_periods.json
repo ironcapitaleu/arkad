@@ -8,5 +8,10 @@
     "cik": "0001000002",
     "block": "quarterly",
     "period_end": "2025-03-31"
+  },
+  {
+    "cik": "0001000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30"
   }
 ]

@@ -1,5 +1,5 @@
 {
-  "description": "A company with a Revenue period end in a block keeps only its Revenue period ends there. A NetIncome value at another end adds no period end. In a block without a Revenue period end, the company takes its NetIncome period ends.",
+  "description": "A NetIncome value before the latest Revenue period end of a block adds no period end. A NetIncome value after it adds one. In a block without a Revenue period end, the company takes its NetIncome period ends.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

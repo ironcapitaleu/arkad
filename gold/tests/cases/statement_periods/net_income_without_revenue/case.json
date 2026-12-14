@@ -1,5 +1,5 @@
 {
-  "description": "A company without a Revenue value takes its period ends from NetIncome: a one-quarter value gives a quarterly period end, and a one-year value within 7 days of an annual report gives an annual one. A half-year NetIncome value gives none.",
+  "description": "A company without a Revenue value takes its period ends from NetIncome: a one-quarter value gives a quarterly period end, and a one-year value within 7 days of an annual report gives an annual one. A half-year NetIncome value gives none. A later Revenue value of another company changes none of its period ends.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}
