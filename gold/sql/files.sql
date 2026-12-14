@@ -15,9 +15,8 @@
 -- The tables tickers and split_events reach the files through companies, shares, and
 -- per_share_lines, so this file does not read them.
 WITH
--- `companies.json` has schema version 2. `screener.json` has schema version 3, which adds the
--- columns `active` and `latest_filed`. The company files have schema version 3, which adds the
--- axes `product` and `subsegment` and `parent_member`.
+-- `companies.json` has schema version 2. `screener.json` and the company files have schema
+-- version 3.
 contract AS (
   SELECT 2 AS schema_version, 3 AS screener_schema_version, 3 AS company_schema_version
 ),
@@ -404,9 +403,8 @@ companies_file AS (
 ),
 
 -- Each company of gold.companies gets an entry. A company without a screener row gets nulls.
--- A company is active if its latest filing date lies on or after as_of minus 15 months. DATE_SUB
--- moves a day that the month lacks to the last day of the month. gold/DESIGN.md, "Companies the
--- Screener Shows", holds the rule.
+-- A company is active if its latest filing date lies on or after as_of minus 15 months
+-- (gold/DESIGN.md, "Companies the Screener Shows"). A company without a filing date fails the step.
 screener_entries AS (
   SELECT
     companies.cik,
@@ -414,8 +412,11 @@ screener_entries AS (
     companies.name,
     companies.currency,
     screener.latest_quarter_end,
-    IFNULL(companies.latest_filed >= DATE_SUB(header.as_of, INTERVAL 15 MONTH), FALSE) AS active,
-    companies.latest_filed,
+    companies.latest_filed >= DATE_SUB(header.as_of, INTERVAL 15 MONTH) AS active,
+    IFNULL(
+      companies.latest_filed,
+      ERROR(CONCAT('gold.companies has no latest_filed for the CIK ', companies.cik))
+    ) AS latest_filed,
     IFNULL(CAST(screener.revenue_ttm AS STRING), 'null') AS revenue_ttm,
     IF(screener.revenue_growth_ttm IS NULL OR IS_NAN(screener.revenue_growth_ttm) OR IS_INF(screener.revenue_growth_ttm), 'null', CAST(screener.revenue_growth_ttm AS STRING)) AS revenue_growth_ttm,
     IF(screener.gross_margin_ttm IS NULL OR IS_NAN(screener.gross_margin_ttm) OR IS_INF(screener.gross_margin_ttm), 'null', CAST(screener.gross_margin_ttm AS STRING)) AS gross_margin_ttm,

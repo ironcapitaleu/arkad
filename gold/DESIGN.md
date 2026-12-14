@@ -42,8 +42,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version. A reader that finds an unknown version shows an error and no data. The current version
-  is 2 for `companies.json`, 3 for `screener.json`, which holds `active` and `latest_filed`, and 3
-  for the company files
+  is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and
