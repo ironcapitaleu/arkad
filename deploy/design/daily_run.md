@@ -53,7 +53,8 @@ Each step runs only after the step before it succeeded, with one exception for `
 - `daily-filings` exits with code 3 if each failure of its run is a date that failed with
   `MissingDailyIndex`, and with code 1 on every other failure. A date whose quarter listing names
   other daily files but not `index.YYYYMMDD.json` fails with `UnexpectedDailyIndexFormat`, so it
-  exits with code 1 and fails the run before silver. The step `daily_filings` catches the
+  exits with code 1 and fails the run before silver
+  ([ADR 0125](../../docs/adr/0125-unexpected-daily-index-format-fails-the-run.md)). The step `daily_filings` catches the
   error of the connector. It lists the tasks of the failed execution through the Cloud Run Admin
   API v2 and reads `lastAttemptResult.exitCode` of the one task. A task without an exit code, such
   as one that never started, gets -1. On every code but 3, and on an error without an execution,

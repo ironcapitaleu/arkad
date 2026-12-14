@@ -11,8 +11,6 @@
 //!   state fails with [`MissingDailyIndex`], and a later run retries the date. A listed date means
 //!   the file exists, so the 403 or 404 came from a refused request, for example at the SEC rate
 //!   limit.
-//! - If the listing names no `index.YYYYMMDD.json` at all, the state fails with
-//!   [`MissingDailyIndex`].
 //! - If the listing names another daily file of the date, such as `company.YYYYMMDD.idx`, the SEC
 //!   publishes the day in a format that the state does not read. The state fails with
 //!   [`UnexpectedDailyIndexFormat`]. A rerun reads the same files, so this error is not pending.
@@ -616,9 +614,8 @@ mod tests {
                 QTR1_LISTING_URL,
                 200,
                 JSON,
-                &listing(&["form.20240330.idx", "form.20240401.idx"]),
-            )
-            .route(QTR2_LISTING_URL, 404, JSON, b"");
+                &listing(&["form.20240329.idx", "form.20240330.idx"]),
+            );
 
         let expected_result = Err(MissingDailyIndex::new(STATE_NAME, index_date()).into());
 

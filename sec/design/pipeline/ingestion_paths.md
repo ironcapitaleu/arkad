@@ -1085,11 +1085,9 @@ below. The state applies these cases in order:
 - If the listing names another daily file of the date, such as `company.YYYYMMDD.idx`, the SEC
   publishes the day in a format that the job does not read. The date fails with
   `UnexpectedDailyIndexFormat`, which is never pending, so `daily-filings` exits with code 1 and
-  `daily-run` fails. A rerun reads the same files. Decided by the lead on 2026-12-13 (STA-814). The
-  check comes before the next case, so a change of format cannot pass as a day without filings.
-  The SEC wrote `company.YYYYMMDD.idx` and `index.YYYYMMDD.json` within one second of each other
-  on each day from 2026-12-07 to 2026-12-11, by the `last-modified` field of the listing, read on
-  2026-12-14. So a run does not see the one file without the other.
+  `daily-run` fails. A rerun reads the same files. The check comes before the next case, so a
+  change of format cannot pass as a day without filings
+  ([ADR 0125](../../../docs/adr/0125-unexpected-daily-index-format-fails-the-run.md)).
 - If the listing has an index for a later date, the day had no filings. The result is an empty
   list.
 - Otherwise, once the next quarter has started, any index in its listing shows that the day had no
@@ -1099,9 +1097,7 @@ below. The state applies these cases in order:
 
 This rule needs no list of SEC holidays. The listings of the quarters before 2026 Q4 name no
 `index.YYYYMMDD.json`, so for a date in those quarters a 403 or 404 always fails with
-`MissingDailyIndex`. A change of format in the first days of a quarter, before the listing names
-any `index.YYYYMMDD.json`, also gives `MissingDailyIndex`. It is pending for up to 3 days, and
-then fails the run.
+`MissingDailyIndex`.
 
 ### Daily Index Storage
 
