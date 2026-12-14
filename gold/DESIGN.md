@@ -172,6 +172,13 @@ ratio that needs a price, such as the price-to-earnings ratio.
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
+  - `NetIncome` values add period ends by the same rules after the latest `Revenue` period end of
+    the company in the block. They do so if the company has no `Revenue` there, or if its latest
+    `NetIncome` period end lies more than 400 days after its latest `Revenue` period end: five
+    quarters or two years. A bank, a fund, or a company without sales reports net income but no
+    revenue, and some companies stop tagging revenue. Their periods then hold their net income,
+    cash, debt, and equity. Their revenue, margins, and revenue growth stay `null` in a period
+    without `Revenue`.
 - **`lines`**: one array per standard concept, keyed by its name, such as `Revenue`.
   [`xbrl/DESIGN.md`, "Standard Concept Set"](../xbrl/DESIGN.md#standard-concept-set) lists the
   standard concepts and the statement of each. A line holds the current standardized facts of the
