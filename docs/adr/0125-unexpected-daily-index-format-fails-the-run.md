@@ -51,7 +51,7 @@ Measured on 2026-12-14 from the `last-modified` field of the
 
 | Option | A change of format | A throttled 403 on a date before 2026 Q4 | A run between two files of one day |
 | ------ | ------------------ | ---------------------------------------- | ---------------------------------- |
-| **A: hard error, JSON listings only (chosen)** | Fails the run at once, except in the first days of a quarter | `MissingDailyIndex` | Fails, but no such window was seen: the files of a day came within 1 second |
+| **A: hard error, JSON listings only (chosen)** | Fails the run at once, except in the first days of a quarter | `MissingDailyIndex` | Fails. From 2026-12-07 on, the files of a day came within 1 second |
 | B: hard error on every listing | Fails the run at once | `UnexpectedDailyIndexFormat`, though the JSON file exists | As A |
 | C: pending error | Passes for up to 3 days, then fails | `MissingDailyIndex` | Passes, and a later run reads the day |
 | D: no check | Passes as a day without filings once a later JSON file exists | `MissingDailyIndex` | Passes |
