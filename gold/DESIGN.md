@@ -29,6 +29,14 @@ The files cover every company with a 10-K or a 10-Q in silver. A transition repo
 `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 such companies.
 
+### Companies the Screener Shows
+
+A company is **active** if its latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one, has a
+filing date on or after `as_of` minus 15 months
+([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), "Amendment 1"). The
+cutoff is `DATE_SUB(as_of, INTERVAL 15 MONTH)`: if the day does not exist in the month, it moves to
+the last day of the month.
+
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
