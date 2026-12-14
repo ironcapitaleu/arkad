@@ -15,31 +15,39 @@
 -- The tables tickers and split_events reach the files through companies, shares, and
 -- per_share_lines, so this file does not read them.
 WITH
--- The list files `companies.json` and `screener.json` have schema version 2. The company files
--- have schema version 3, which adds the axes `product` and `subsegment` and `parent_member`.
+-- `companies.json` has schema version 2. `screener.json` has schema version 3, which adds the
+-- columns `active` and `latest_filed`. The company files have schema version 3, which adds the
+-- axes `product` and `subsegment` and `parent_member`.
 contract AS (
-  SELECT 2 AS schema_version, 3 AS company_schema_version
+  SELECT 2 AS schema_version, 3 AS screener_schema_version, 3 AS company_schema_version
 ),
 
 -- `as_of` of the latest run, by started_at. If no run exists, or the latest run has no as_of, the
 -- step fails.
 run AS (
-  SELECT
-    IFNULL(
-      (
-        SELECT IF(as_of IS NULL, NULL, TO_JSON_STRING(as_of))
-        FROM `${gold}.build_runs`
-        ORDER BY started_at DESC, build_id DESC
-        LIMIT 1
-      ),
-      ERROR('gold.build_runs has no run, or its latest run has no as_of')
-    ) AS as_of_json
+  SELECT as_of, TO_JSON_STRING(as_of) AS as_of_json
+  FROM (
+    SELECT
+      IFNULL(
+        (
+          SELECT as_of
+          FROM `${gold}.build_runs`
+          ORDER BY started_at DESC, build_id DESC
+          LIMIT 1
+        ),
+        ERROR('gold.build_runs has no run, or its latest run has no as_of')
+      ) AS as_of
+  )
 ),
 
 header AS (
   SELECT
+    run.as_of,
     contract.schema_version,
     CONCAT('"schema_version":', CAST(contract.schema_version AS STRING), ',"as_of":', run.as_of_json) AS fields_json,
+    contract.screener_schema_version,
+    CONCAT('"schema_version":', CAST(contract.screener_schema_version AS STRING), ',"as_of":', run.as_of_json)
+      AS screener_fields_json,
     contract.company_schema_version,
     CONCAT('"schema_version":', CAST(contract.company_schema_version AS STRING), ',"as_of":', run.as_of_json)
       AS company_fields_json
@@ -396,6 +404,9 @@ companies_file AS (
 ),
 
 -- Each company of gold.companies gets an entry. A company without a screener row gets nulls.
+-- A company is active if its latest filing date lies on or after as_of minus 15 months. DATE_SUB
+-- moves a day that the month lacks to the last day of the month. gold/DESIGN.md, "Companies the
+-- Screener Shows", holds the rule.
 screener_entries AS (
   SELECT
     companies.cik,
@@ -403,6 +414,8 @@ screener_entries AS (
     companies.name,
     companies.currency,
     screener.latest_quarter_end,
+    IFNULL(companies.latest_filed >= DATE_SUB(header.as_of, INTERVAL 15 MONTH), FALSE) AS active,
+    companies.latest_filed,
     IFNULL(CAST(screener.revenue_ttm AS STRING), 'null') AS revenue_ttm,
     IF(screener.revenue_growth_ttm IS NULL OR IS_NAN(screener.revenue_growth_ttm) OR IS_INF(screener.revenue_growth_ttm), 'null', CAST(screener.revenue_growth_ttm AS STRING)) AS revenue_growth_ttm,
     IF(screener.gross_margin_ttm IS NULL OR IS_NAN(screener.gross_margin_ttm) OR IS_INF(screener.gross_margin_ttm), 'null', CAST(screener.gross_margin_ttm AS STRING)) AS gross_margin_ttm,
@@ -419,6 +432,7 @@ screener_entries AS (
     IFNULL(CAST(screener.shares_outstanding AS STRING), 'null') AS shares_outstanding,
     IF(screener.shares_change_1y IS NULL OR IS_NAN(screener.shares_change_1y) OR IS_INF(screener.shares_change_1y), 'null', CAST(screener.shares_change_1y AS STRING)) AS shares_change_1y
   FROM `${gold}.companies` AS companies
+  CROSS JOIN header
   LEFT JOIN `${gold}.screener` AS screener
     USING (cik)
 ),
@@ -428,9 +442,9 @@ screener_file AS (
     'screener.json' AS path,
     CAST(NULL AS STRING) AS cik,
     'screener' AS kind,
-    header.schema_version,
+    header.screener_schema_version AS schema_version,
     CONCAT(
-      '{', header.fields_json,
+      '{', header.screener_fields_json,
       ',"columns":{', lists.columns_json,
       '}}'
     ) AS body
@@ -443,6 +457,8 @@ screener_file AS (
         '],"name":[', IFNULL(STRING_AGG(TO_JSON_STRING(name), ',' ORDER BY cik), ''),
         '],"currency":[', IFNULL(STRING_AGG(TO_JSON_STRING(currency), ',' ORDER BY cik), ''),
         '],"latest_quarter_end":[', IFNULL(STRING_AGG(TO_JSON_STRING(latest_quarter_end), ',' ORDER BY cik), ''),
+        '],"active":[', IFNULL(STRING_AGG(TO_JSON_STRING(active), ',' ORDER BY cik), ''),
+        '],"latest_filed":[', IFNULL(STRING_AGG(TO_JSON_STRING(latest_filed), ',' ORDER BY cik), ''),
         '],"revenue_ttm":[', IFNULL(STRING_AGG(revenue_ttm, ',' ORDER BY cik), ''),
         '],"revenue_growth_ttm":[', IFNULL(STRING_AGG(revenue_growth_ttm, ',' ORDER BY cik), ''),
         '],"gross_margin_ttm":[', IFNULL(STRING_AGG(gross_margin_ttm, ',' ORDER BY cik), ''),

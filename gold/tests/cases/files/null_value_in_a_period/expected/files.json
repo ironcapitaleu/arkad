@@ -8,8 +8,8 @@
   {
     "path": "screener.json",
     "kind": "screener",
-    "schema_version": 2,
-    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000004\"],\"ticker\":[\"DLT\"],\"name\":[\"Delta & Sons\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[1250.5],\"shares_outstanding\":[24000000000],\"shares_change_1y\":[null]}}"
+    "schema_version": 3,
+    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000004\"],\"ticker\":[\"DLT\"],\"name\":[\"Delta & Sons\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"active\":[true],\"latest_filed\":[\"2026-02-01\"],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[1250.5],\"shares_outstanding\":[24000000000],\"shares_change_1y\":[null]}}"
   },
   {
     "path": "companies/0000000004.json",

@@ -32,7 +32,7 @@ RUNNER = ROOT / "gold" / "tests" / "run.py"
 AS_OF = "2026-12-04"
 PER_SHARE_CONCEPTS = {"EarningsPerShareBasic", "EarningsPerShareDiluted"}
 AMOUNT_METRICS = {"free_cash_flow", "shareholder_returns", "cash_and_investments"}
-SCREENER_SKIPPED = {"cik", "ticker", "name", "currency"}
+SCREENER_SKIPPED = {"cik", "ticker", "name", "currency", "active", "latest_filed"}
 
 
 def main():
@@ -101,9 +101,13 @@ def list_inputs(companies, screener):
     """Returns the rows of `companies`, `screener`, and `build_runs` for the two list files."""
     columns = companies["columns"]
     company_rows = [
-        {"cik": cik, "name": name, "tickers": tickers, "currency": currency}
-        for cik, name, tickers, currency in zip(
-            columns["cik"], columns["name"], columns["tickers"], screener["columns"]["currency"]
+        {"cik": cik, "name": name, "tickers": tickers, "currency": currency, "latest_filed": latest_filed}
+        for cik, name, tickers, currency, latest_filed in zip(
+            columns["cik"],
+            columns["name"],
+            columns["tickers"],
+            screener["columns"]["currency"],
+            screener["columns"]["latest_filed"],
         )
     ]
     return {
