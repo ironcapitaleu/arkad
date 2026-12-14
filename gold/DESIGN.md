@@ -35,13 +35,14 @@ A company is **active** if its latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendme
 filing date on or after `as_of` minus 15 months
 ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), "Amendment 1"). The
 cutoff is `DATE_SUB(as_of, INTERVAL 15 MONTH)`: if the day does not exist in the month, it moves to
-the last day of the month.
+the last day of the month. `files.sql` applies the rule and writes `active` and `latest_filed` to
+`screener.json`.
 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version. A reader that finds an unknown version shows an error and no data. The current version
-  is 2 for `companies.json` and `screener.json`, and 3 for the company files
+  is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and
@@ -134,6 +135,8 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
 | `latest_quarter_end` | The end of the latest quarter of the company file |
+| `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
+| `latest_filed` | The filing date of the latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one |
 | `revenue_ttm` | TTM `Revenue` |
 | `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
 | `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says |
@@ -467,7 +470,7 @@ The other files of `sql/` name only standard concepts, such as `Revenue` and
 ## Fixtures
 
 [`fixtures/`](fixtures/) holds the files for Apple, Microsoft, Alphabet, Amazon, Meta, and NVIDIA,
-with `schema_version` 3. They come from silver in dev on 2026-12-04, from the queries of the
+with the current `schema_version` of each file. They come from silver in dev on 2026-12-04, from the queries of the
 prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed
 2026-12-04). The frontend builds and tests against them.
 

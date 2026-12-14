@@ -1,0 +1,6 @@
+{
+  "description": "A company is active if its latest filing date lies on or after as_of minus 15 months. With as_of 2026-05-31, the cut-off moves to 2025-02-28, the last day of that month. A filing on that day is active, and a filing one day earlier is not.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}
