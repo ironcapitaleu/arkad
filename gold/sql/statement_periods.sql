@@ -32,14 +32,24 @@ WITH
     SELECT cik, 'quarterly' AS block, concept, period_end
     FROM flows
     WHERE quarters = 1
+  ),
+  latest_ends AS (
+    SELECT
+      *,
+      MAX(IF(concept = 'Revenue', period_end, NULL)) OVER company_block AS latest_revenue_end,
+      MAX(IF(concept = 'NetIncome', period_end, NULL)) OVER company_block AS latest_net_income_end
+    FROM candidates
+    WINDOW company_block AS (PARTITION BY cik, block)
   )
--- The Revenue values set the period ends of a block. A NetIncome period end after the latest
--- Revenue period end of the company in the block adds a period end. So a company without Revenue,
--- or one that stopped tagging it, still gets its latest periods.
+-- The Revenue values set the period ends of a block. The NetIncome values add the period ends after
+-- the latest Revenue period end if the company has no Revenue in the block, or if its latest
+-- NetIncome period end lies more than 365 days after its latest Revenue period end. A shorter gap
+-- adds nothing, so a quarter whose Revenue is late does not empty the TTM values.
 SELECT cik, block, period_end
-FROM candidates
-QUALIFY concept = 'Revenue'
-  OR period_end > IFNULL(
-    MAX(IF(concept = 'Revenue', period_end, NULL)) OVER (PARTITION BY cik, block),
-    DATE '0001-01-01'
+FROM latest_ends
+WHERE concept = 'Revenue'
+  OR latest_revenue_end IS NULL
+  OR (
+    period_end > latest_revenue_end
+    AND DATE_DIFF(latest_net_income_end, latest_revenue_end, DAY) > 365
   )
