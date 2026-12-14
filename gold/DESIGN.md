@@ -29,6 +29,19 @@ The files cover every company with a 10-K or a 10-Q in silver. A transition repo
 `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 such companies.
 
+### Companies the Screener Shows
+
+A company is **active** if its latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one, has a
+filing date on or after `as_of` minus 15 months. The screener shows only the active companies by
+default. A switch, off by default, adds the others
+([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), "Amendment 1").
+`screener.json` keeps a row for every company, and `companies.json` and the company files keep
+every company too.
+
+[STA-842](https://linear.app/state-machine/issue/STA-842) (accessed 2026-12-14) adds the columns
+`active` and `latest_filed` to `screener.json`. Until it lands, the file does not mark the active
+companies.
+
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
