@@ -37,8 +37,8 @@ Date: 2026-12-14. Ticket: [STA-838](https://linear.app/state-machine/issue/STA-8
 2026-12-14.
 
 **Reason.** The decision above keeps each company that stopped filing in `screener.json`. Measured
-on 2026-12-14 in the dev release `2026-12-13-81d8a466`: 9,168 of the 15,303 rows have no 10-K or
-10-Q filed since 2025-09-13. So the screener lists more companies that stopped filing than
+on 2026-12-14 in the dev release `2026-12-13-81d8a466`: 9,168 of the 15,303 rows have no filing of
+these forms since 2025-09-13: 10-K, 10-Q, 10-KT, 10-QT, or an amendment of one. So the screener lists more companies that stopped filing than
 companies that file now.
 
 **Active**: a company whose latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one, has a
