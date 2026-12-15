@@ -41,6 +41,6 @@ run "should_create_the_secret_in_the_region_with_deletion_protection_for_the_api
 
   assert {
     condition     = "${google_secret_manager_secret.api_database_url.secret_id} ${google_secret_manager_secret.api_database_url.replication[0].user_managed[0].replicas[0].location} ${google_secret_manager_secret.api_database_url.deletion_protection}" == "api-database-url europe-west6 true"
-    error_message = "Got '${google_secret_manager_secret.api_database_url.secret_id} ${google_secret_manager_secret.api_database_url.deletion_protection}'."
+    error_message = "Got '${google_secret_manager_secret.api_database_url.secret_id} ${google_secret_manager_secret.api_database_url.replication[0].user_managed[0].replicas[0].location} ${google_secret_manager_secret.api_database_url.deletion_protection}'."
   }
 }

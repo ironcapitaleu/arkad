@@ -37,6 +37,9 @@ the project has the defaults of Supabase.
 No variable has a default. An empty string fails the plan with the name of the variable, and so
 does a `database_password_version` below 1.
 
+The table holds the current `database_password_version` of each environment. A raise changes the
+table in a pull request before the apply. Any other value sets a new password.
+
 ## Token
 
 The `supabase` provider reads a personal access token from `SUPABASE_ACCESS_TOKEN`. Create the
@@ -54,7 +57,8 @@ project and the version of the secret, take the variable `database_password_vers
   apply sets the new password on the project and replaces the version of the secret. The new
   version exists before the old one goes. Each new connection of `api` fails until `api` starts
   again and reads the new version.
-- If an apply creates the project but fails before it writes the secret, the password is lost.
+- If an apply sets a password on the project but fails before it writes the secret, the password
+  is lost. A plain apply then writes a secret with a new password that the project does not have.
   Raise `database_password_version` of that environment and apply again.
 
 The connection string uses the shared pooler in transaction mode, port 6543, with

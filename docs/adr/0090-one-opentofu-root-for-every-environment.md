@@ -125,8 +125,8 @@ fails.
 - The root of GCP applies before the provider root. Until then, the plan of the provider root fails
   at the data source of the secret.
 - A provider root that writes a version needs a login of GCP that can add a version to the secret.
-- `deploy/tofu/supabase/` writes the versions of `api-database-url`. No other secret has a writer
-  outside the root of GCP.
+- `deploy/tofu/supabase/` writes the versions of `api-database-url`. No other OpenTofu root writes
+  a version of a secret.
 
 ## Options Considered
 

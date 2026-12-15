@@ -59,7 +59,8 @@ with its values, and no change to the code
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
 
 - **One root configuration per provider**: GCP in `deploy/tofu/`, Cloudflare in
-  `deploy/tofu/cloudflare/`, Supabase in `deploy/tofu/supabase/` (Amendment 2 of ADR 0090). No folder or file exists per environment.
+  `deploy/tofu/cloudflare/`, Supabase in `deploy/tofu/supabase/` (Amendment 2 of ADR 0090). The
+  root of Supabase also writes the versions of one secret of the root of GCP (Amendment 3). No folder or file exists per environment.
 - **The git ref picks the GitHub environment.** CD uses the GitHub environment `development` on
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
