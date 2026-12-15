@@ -52,7 +52,8 @@ Facts of the Free plan, read on 2026-12-15:
 - The account holds no third active Free project, so the two projects made by hand must go before
   the first apply.
 - The numbers of connections in [ADR 0076](0076-tokio-postgres-with-unnamed-statements.md) are for
-  the size `small`. `nano` holds fewer.
+  the size `small`. `nano` takes 60 direct connections and 200 pooler clients. Each instance of
+  `api` holds at most 10 connections, so the pooler of one project holds 20 instances.
 
 ## Open Questions
 
@@ -64,6 +65,10 @@ Facts of the Free plan, read on 2026-12-15:
 
 - [Billing FAQ](https://supabase.com/docs/guides/platform/billing-faq), accessed 2026-12-15: two
   active Free projects, the pause after a week of low activity, no pause on a paid plan.
+- [Compute and Disk](https://supabase.com/docs/guides/platform/compute-and-disk), accessed
+  2026-12-15: 60 direct connections and 200 pooler clients for `nano`.
+- `DATABASE_POOL_SIZE` in `api/src/config/mod.rs` at commit `50895269`: 10 connections per
+  instance.
 - [Is there a free hosted Postgres database I can use for a side project?](https://supabase.com/kb/faqs/platform/free-postgres-for-side-projects),
   accessed 2026-12-15: 500 MB of storage per Free project.
 - Schema of `supabase/supabase` 1.12.1, read with `tofu providers schema -json` on 2026-12-15:

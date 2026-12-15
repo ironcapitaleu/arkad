@@ -69,7 +69,8 @@ The connection string uses the shared pooler in transaction mode, port 6543, wit
 The owner applies by hand, with the login of `gcloud` that "First Apply" of
 [`../README.md`](../README.md) uses. It needs OpenTofu 1.11.0 or later. The root of GCP in
 [`../`](../README.md) must have applied first, because it creates the secret `api-database-url`.
-Until then, the plan fails at the secret. Run the commands in `deploy/tofu/supabase/`.
+Until then, the plan fails at the secret. If Supabase paused the project, restore it in the
+dashboard before you apply. Run the commands in `deploy/tofu/supabase/`.
 
 1. Connect the configuration to the state bucket of the project of the environment. The state
    sits under the prefix `supabase`, next to the state of `deploy/tofu/`:
