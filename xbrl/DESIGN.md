@@ -1740,12 +1740,14 @@ pub struct ComponentMember {
 
 A filing can report the shares outstanding only per class of stock, or only on an equity
 component. `core::share_total::add_share_totals` runs after `resolve_aliases` and gives one
-candidate of `SharesOutstanding` without dimensions per entity and date that has none:
+candidate of `SharesOutstanding` without dimensions per entity and date that has none
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)):
 
-1. The value without dimensions from the alias list wins, also a blocked one. The rule adds nothing.
+1. The value without dimensions from the alias list wins, even if the alias rule blocks it. The
+   rule adds nothing.
 2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
    `core/share-total/class-sum@1`, confidence `Computed`, and the key of each class in `inputs`. A
-   conflict on a class blocks the sum.
+   conflict on a class blocks the sum, also if no class is free of conflicts.
 3. Else the equity component of the first `ComponentRole` gives its value, with the rule
    `core/share-total/common-stock@1` and confidence `Synonym`.
 
