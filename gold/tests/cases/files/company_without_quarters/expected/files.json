@@ -8,8 +8,8 @@
   {
     "path": "screener.json",
     "kind": "screener",
-    "schema_version": 2,
-    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000002\",\"0000000003\"],\"ticker\":[null,\"GAM\"],\"name\":[\"Beta Holdings\",\"Gamma Inc.\"],\"currency\":[\"EUR\",\"USD\"],\"latest_quarter_end\":[null,null],\"revenue_ttm\":[null,null],\"revenue_growth_ttm\":[null,null],\"gross_margin_ttm\":[null,null],\"operating_margin_ttm\":[null,null],\"net_income_ttm\":[null,null],\"net_margin_ttm\":[null,null],\"research_development_share_ttm\":[null,null],\"free_cash_flow_ttm\":[null,null],\"free_cash_flow_margin_ttm\":[null,null],\"cash_and_investments\":[null,null],\"long_term_debt\":[null,null],\"net_debt\":[null,null],\"equity\":[null,null],\"shares_outstanding\":[null,null],\"shares_change_1y\":[null,null]}}"
+    "schema_version": 3,
+    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000002\",\"0000000003\"],\"ticker\":[null,\"GAM\"],\"name\":[\"Beta Holdings\",\"Gamma Inc.\"],\"currency\":[\"EUR\",\"USD\"],\"latest_quarter_end\":[null,null],\"active\":[true,true],\"latest_filed\":[\"2026-02-01\",\"2026-02-01\"],\"revenue_ttm\":[null,null],\"revenue_growth_ttm\":[null,null],\"gross_margin_ttm\":[null,null],\"operating_margin_ttm\":[null,null],\"net_income_ttm\":[null,null],\"net_margin_ttm\":[null,null],\"research_development_share_ttm\":[null,null],\"free_cash_flow_ttm\":[null,null],\"free_cash_flow_margin_ttm\":[null,null],\"cash_and_investments\":[null,null],\"long_term_debt\":[null,null],\"net_debt\":[null,null],\"equity\":[null,null],\"shares_outstanding\":[null,null],\"shares_change_1y\":[null,null]}}"
   },
   {
     "path": "companies/0000000002.json",

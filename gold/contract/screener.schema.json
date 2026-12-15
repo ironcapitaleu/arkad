@@ -6,7 +6,7 @@
   "required": ["schema_version", "as_of", "columns"],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": 2 },
+    "schema_version": { "const": 3 },
     "as_of": { "$ref": "#/$defs/date" },
     "columns": {
       "type": "object",
@@ -16,6 +16,8 @@
         "name",
         "currency",
         "latest_quarter_end",
+        "active",
+        "latest_filed",
         "revenue_ttm",
         "revenue_growth_ttm",
         "gross_margin_ttm",
@@ -44,6 +46,8 @@
             "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }]
           }
         },
+        "active": { "type": "array", "items": { "type": "boolean" } },
+        "latest_filed": { "type": "array", "items": { "$ref": "#/$defs/date" } },
         "revenue_ttm": { "$ref": "#/$defs/values" },
         "revenue_growth_ttm": { "$ref": "#/$defs/values" },
         "gross_margin_ttm": { "$ref": "#/$defs/values" },

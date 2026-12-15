@@ -380,7 +380,7 @@ mod tests {
             BTreeMap::from([
                 ("companies".to_owned(), 2),
                 ("company".to_owned(), 3),
-                ("screener".to_owned(), 2),
+                ("screener".to_owned(), 3),
             ]),
             "2026-12-04".to_owned(),
             "run_1".to_owned(),
@@ -758,14 +758,14 @@ mod tests {
     #[tokio::test]
     async fn should_fail_when_the_schema_version_of_the_row_differs_from_the_body() {
         let mut rows = fixture_rows();
-        row_with_path(&mut rows, "screener.json").schema_version = Some(3);
+        row_with_path(&mut rows, "screener.json").schema_version = Some(4);
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
 
         let expected_result = Err(ExportError::FailedFileCheck {
             path: "screener.json".to_owned(),
             check: FileCheck::SchemaVersion,
-            reason: "The row has the schema version 3 and the body 2".to_owned(),
+            reason: "The row has the schema version 4 and the body 3".to_owned(),
         });
 
         let result = export(&source, &store, &build_id()).await;

@@ -1,0 +1,11 @@
+[
+  {
+    "cik": "0000000006",
+    "name": "Undated Inc.",
+    "tickers": ["UND"],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": null
+  }
+]
