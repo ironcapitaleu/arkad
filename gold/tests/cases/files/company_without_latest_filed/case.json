@@ -1,0 +1,7 @@
+{
+  "description": "If a company of gold.companies has no latest_filed, the step fails and names the CIK. screener.json needs a filing date for each company.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {},
+  "error": "gold.companies has no latest_filed for the CIK 0000000006"
+}

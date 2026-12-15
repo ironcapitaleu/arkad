@@ -225,6 +225,28 @@ mod tests {
     }
 
     #[test]
+    fn should_fail_the_schema_check_when_the_screener_has_no_active_column() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!("../../fixtures/screener.json"))
+            .expect(
+                "Given the screener fixture, which is valid JSON, the parse should always succeed",
+            );
+        body["columns"]
+            .as_object_mut()
+            .expect("Given the screener fixture, its columns should always be an object")
+            .remove("active");
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Screener, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_pass_the_schema_check_when_a_part_names_its_parent_member() {
         let contract = Contract::new();
         let mut body: Value = serde_json::from_str(include_str!(
