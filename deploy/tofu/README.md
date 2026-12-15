@@ -2,7 +2,7 @@
 
 This folder holds the root configuration of OpenTofu for GCP in every environment
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). `cloudflare/` holds
-the root configuration for Cloudflare. No file holds a
+the root configuration for Cloudflare, and `supabase/` the one for Supabase. No file holds a
 project ID or a value of one environment. Each value comes from a variable.
 [`../design/environments.md`](../design/environments.md) describes the environments, the layout,
 and the state.
@@ -27,6 +27,7 @@ and the state.
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
+| `supabase/` | The root configuration of Supabase: the project of the environment and the connection string of `api` ([`supabase/README.md`](supabase/README.md)) |
 
 ## Variables
 
