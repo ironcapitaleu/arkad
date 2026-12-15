@@ -21,6 +21,8 @@ use self::reference::{CalculationTree, ConceptAliases, ElementReference};
 use super::concept::ConceptName;
 use super::release::TaxonomyRelease;
 
+// Stays above the module declarations: `segment` and `share_class` use it, and `macro_rules!`
+// scope follows the order of the text.
 /// Defines an enum whose variants each have a snake case name.
 ///
 /// The input is the enum with its attributes, and each variant with its attributes and its name.

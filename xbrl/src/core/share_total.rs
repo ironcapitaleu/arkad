@@ -10,9 +10,7 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use bigdecimal::BigDecimal;
-
-use super::alias::FilingCandidates;
+use super::alias::{FilingCandidates, computed_sum};
 use super::candidate::{Candidate, CandidateValue};
 use super::confidence::Confidence;
 use super::dedup::Copies;
@@ -36,7 +34,7 @@ pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 /// A fact counts if the plug-in that resolves its concept lists the concept for the shares
 /// outstanding, if its unit is the unit of the shares outstanding, and if the fact has exactly one
 /// dimension, on an axis of [`ShareClassAxes::share_class_axes`] of that plug-in. The candidates of `resolved` stay as they
-/// are, so a value without dimensions always wins, also a blocked one.
+/// are, so a value without dimensions always wins, even if the alias rule blocks it.
 ///
 /// For an entity and date without such a candidate:
 ///
@@ -46,8 +44,9 @@ pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 /// 2. Else the fact of the first [`ComponentRole`] in [`ComponentRole::ALL`] gives its value, with
 ///    the rule [`COMMON_STOCK`] and confidence [`Confidence::Synonym`].
 ///
-/// A conflict on a class fact blocks the sum, and `inputs` then names each rank of each class
-/// with a conflict. A conflict on a component fact leaves that fact out.
+/// A conflict on a class fact blocks the sum, also if no class is free of conflicts. `inputs` then
+/// names each rank of each class with a conflict, sorted. A conflict on a component fact leaves
+/// that fact out.
 #[must_use]
 pub fn add_share_totals(
     resolved: FilingCandidates,
@@ -64,7 +63,7 @@ pub fn add_share_totals(
     for ranks in &copies.conflicts {
         if let Some((key, Place::Class)) = share_place(ranks[0], element, registry) {
             let group = groups.entry(key).or_default();
-            group.conflicts.extend(ranks.iter().map(|rank| rank.key()));
+            group.conflicts.extend(ranks.iter().copied());
         }
     }
     let mut candidates = resolved.candidates;
@@ -107,7 +106,7 @@ enum Place {
 struct Group<'a> {
     classes: Vec<&'a AsIsFact>,
     components: Vec<(ComponentRole, &'a AsIsFact)>,
-    conflicts: Vec<FactKey>,
+    conflicts: Vec<&'a AsIsFact>,
 }
 
 impl<'a> Group<'a> {
@@ -121,34 +120,21 @@ impl<'a> Group<'a> {
     /// Returns the total of the group by the rules of [`add_share_totals`], or `None` if the
     /// group has no class and no component.
     fn total(&self, element: CanonicalElementKind, registry: &Registry<'_>) -> Option<Candidate> {
-        if !self.conflicts.is_empty() {
-            let first = self.classes.first().copied()?;
+        if let Some(first) = self.conflicts.first().copied() {
+            let mut inputs: Vec<FactKey> = self.conflicts.iter().map(|rank| rank.key()).collect();
+            inputs.sort();
             return candidate(
                 first,
                 element,
                 registry,
                 CandidateValue::Blocked,
                 CLASS_SUM,
-                self.conflicts.clone(),
+                inputs,
             );
         }
         if let Some(first) = self.classes.first().copied() {
-            let mut sum = BigDecimal::from(0);
-            let mut decimals = first.decimals;
-            for class in &self.classes {
-                let FactValue::Numeric(value) = &class.value else {
-                    return None;
-                };
-                sum += value;
-                decimals = decimals
-                    .zip(class.decimals)
-                    .map(|(left, right)| left.min(right));
-            }
-            let value = CandidateValue::Reported {
-                value: sum,
-                decimals,
-                confidence: Confidence::Computed,
-            };
+            // `share_place` keeps only numeric facts, so the sum always has a value.
+            let value = computed_sum(self.classes.iter().copied())?;
             let mut inputs: Vec<FactKey> = self.classes.iter().map(|class| class.key()).collect();
             inputs.sort();
             return candidate(first, element, registry, value, CLASS_SUM, inputs);
@@ -158,6 +144,7 @@ impl<'a> Group<'a> {
                 .iter()
                 .find(|(component_role, _)| component_role == role)
         })?;
+        // `share_place` keeps only numeric facts, so this branch always runs.
         let FactValue::Numeric(value) = &component.value else {
             return None;
         };
@@ -264,12 +251,13 @@ fn candidate(
 mod tests {
     use std::str::FromStr;
 
+    use bigdecimal::BigDecimal;
     use pretty_assertions::assert_eq;
 
     use super::*;
     use crate::core::alias::resolve_aliases;
     use crate::core::dedup::more_precise;
-    use crate::core::fact::FilingSource;
+    use crate::core::fact::{Decimals, FilingSource};
     use crate::core::taxonomy::registry::Plugin;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
@@ -317,7 +305,7 @@ mod tests {
     fn reported(value: i64, confidence: Confidence) -> CandidateValue {
         CandidateValue::Reported {
             value: BigDecimal::from(value),
-            decimals: fact(&filing(), "Revenues", "1").decimals,
+            decimals: Some(Decimals::Finite(-6)),
             confidence,
         }
     }
@@ -434,6 +422,116 @@ mod tests {
         ];
 
         let expected_result = vec![(CLASS_SUM.to_owned(), CandidateValue::Blocked)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_the_sum_when_the_only_class_has_a_conflict() {
+        let filing = filing();
+        let class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        let mut other_rank = class_a.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            class_a,
+            other_rank,
+            shares(&filing, "EquityComponents", "CommonStock", "1400000000"),
+        ];
+
+        let expected_result = vec![(CLASS_SUM.to_owned(), CandidateValue::Blocked)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_each_rank_in_the_inputs_when_the_sum_is_blocked() {
+        let filing = filing();
+        let class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        let mut other_rank = class_a.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![class_a.clone(), other_rank.clone()];
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+        let copies = more_precise(&facts);
+        let resolved = resolve_aliases(&copies, &registry);
+
+        let mut expected_result = vec![class_a.key(), other_rank.key()];
+        expected_result.sort();
+
+        let result: Vec<FactKey> = add_share_totals(resolved, &copies, &registry)
+            .candidates
+            .into_iter()
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_least_precise_decimals_when_the_classes_differ_in_precision() {
+        let filing = filing();
+        let class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        let mut class_c = shares(&filing, "ClassOfStock", "CommonClassC", "5468000000");
+        class_c.decimals = Some(Decimals::Finite(-9));
+        let facts = vec![class_a, class_c];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            CandidateValue::Reported {
+                value: BigDecimal::from(11_301_000_000_i64),
+                decimals: Some(Decimals::Finite(-9)),
+                confidence: Confidence::Computed,
+            },
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_blocked_plain_value_when_the_filing_reports_classes() {
+        let filing = filing();
+        let plain = shares(&filing, "", "", "12000000000");
+        let mut other_rank = plain.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(11_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            plain,
+            other_rank,
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+        ];
+
+        let expected_result = vec![(
+            "us-gaap/alias/shares-outstanding@1".to_owned(),
+            CandidateValue::Blocked,
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_total_when_the_unit_is_not_shares() {
+        let filing = filing();
+        let mut class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        class_a.unit = Some(
+            Unit::from_str("USD")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+        let facts = vec![class_a];
+
+        let expected_result: Vec<(String, CandidateValue)> = Vec::new();
 
         let result = totals(&facts);
 
