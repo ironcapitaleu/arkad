@@ -188,6 +188,22 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_name_the_share_class_axes_of_us_gaap_for_the_us_gaap_registry() {
+        let family = NamespaceFamily::new("us-gaap")
+            .expect("Given a hardcoded family, the creation should always succeed");
+
+        // `UsGaap` names 2 share-class axes: `ClassOfStock` and `EquityComponents`.
+        let expected_result = Some(2);
+
+        let result = RegistryHandle::us_gaap()
+            .registry()
+            .share_class_axes(&family)
+            .map(|plugin| plugin.share_class_axes().len());
+
+        assert_eq!(result, expected_result);
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_filing_context() {

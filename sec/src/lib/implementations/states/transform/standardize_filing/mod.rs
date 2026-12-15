@@ -177,8 +177,10 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::ConceptName;
-    use xbrl::core::fact::FactValue;
+    use xbrl::core::elements::ShareCountConcept;
+    use xbrl::core::fact::{Dimensions, FactValue};
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::share_total::CLASS_SUM;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
     use super::*;
@@ -249,6 +251,26 @@ mod tests {
             "Given a hardcoded local name without whitespace, the creation should always succeed",
         );
         parsed.facts.push(bucket);
+        parsed
+    }
+
+    /// Replaces the shares outstanding without dimensions of the 10-Q fixture filing with two
+    /// classes of stock, `CommonClassA` and `CommonClassB`, on the same dates.
+    async fn parsed_filing_with_share_classes() -> ParsedFiling {
+        let mut parsed = fixture_parsed_filing().await;
+        let (plain, others): (Vec<_>, Vec<_>) = parsed.facts.into_iter().partition(|fact| {
+            fact.concept.local_name() == "CommonStockSharesOutstanding"
+                && fact.context.dimensions.is_empty()
+        });
+        parsed.facts = others;
+        for fact in plain {
+            for member in ["CommonClassA", "CommonClassB"] {
+                let mut class = fact.clone();
+                class.context.dimensions = Dimensions::new([("ClassOfStock", member)])
+                    .expect("Given one hardcoded pair, the creation should always succeed");
+                parsed.facts.push(class);
+            }
+        }
         parsed
     }
 
@@ -337,6 +359,27 @@ mod tests {
         let expected_result = 107;
 
         let result = output_of(input).await.candidates.len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_class_sum_when_the_filing_reports_the_shares_only_per_class() {
+        let input = parsed_filing_with_share_classes().await;
+
+        // The fixture 10-Q reports the shares outstanding at 2 dates.
+        let expected_result = vec![CLASS_SUM.to_owned(), CLASS_SUM.to_owned()];
+
+        let result: Vec<String> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| {
+                candidate.concept == ShareCountConcept::SharesOutstanding.element()
+                    && candidate.dimensions.is_empty()
+            })
+            .map(|candidate| candidate.rule.as_str().to_owned())
+            .collect();
 
         assert_eq!(result, expected_result);
     }
