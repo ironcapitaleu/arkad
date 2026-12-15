@@ -788,6 +788,24 @@ mod tests {
     }
 
     #[test]
+    fn should_return_share_class_axes_of_us_gaap_when_registered_with_segment_axes() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+        let us_gaap_family = family("us-gaap");
+
+        let expected_result = Some(SHARE_CLASS_AXES);
+
+        let result = registry
+            .share_class_axes(&us_gaap_family)
+            .map(ShareClassAxes::share_class_axes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_an_equity_component_axis_for_every_component_member_of_us_gaap() {
         let us_gaap = UsGaap::new();
 

@@ -276,8 +276,8 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
 /// The error of [`Registry::new`], [`Registry::with_plugins`], and
 /// [`Registry::with_share_class_axes`].
 ///
-/// The declarations of the plug-ins conflict, or the share-class axes are no plug-in of the
-/// registry or come twice.
+/// The declarations of the plug-ins conflict, the share-class axes are not a plug-in of the
+/// registry, or the axes are attached twice.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum RegistryError {
@@ -320,9 +320,9 @@ pub enum RegistryError {
         second: NamespaceFamily,
     },
 
-    /// The share-class axes are no plug-in of the registry, so no family routes to them.
+    /// The share-class axes are not a plug-in of the registry, so no family routes to them.
     #[error(
-        "[MissingShareClassPlugin] The share-class axes of release '{release}' are no plug-in of the registry"
+        "[MissingShareClassPlugin] The share-class axes of release '{release}' are not a plug-in of the registry"
     )]
     MissingShareClassPlugin {
         /// The release of the share-class axes.
@@ -536,12 +536,25 @@ mod tests {
     }
 
     #[test]
-    fn should_print_the_release_when_the_share_class_axes_are_no_plugin() {
+    fn should_print_the_release_when_the_share_class_axes_are_not_a_plugin() {
         let error = RegistryError::MissingShareClassPlugin {
             release: release_id("srt/2026"),
         };
 
-        let expected_result = "[MissingShareClassPlugin] The share-class axes of release 'srt/2026' are no plug-in of the registry";
+        let expected_result = "[MissingShareClassPlugin] The share-class axes of release 'srt/2026' are not a plug-in of the registry";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_release_when_the_share_class_axes_are_attached_twice() {
+        let error = RegistryError::DuplicateShareClassAxes {
+            release: release_id("us-gaap/2026"),
+        };
+
+        let expected_result = "[DuplicateShareClassAxes] The share-class axes of release 'us-gaap/2026' were attached twice";
 
         let result = error.to_string();
 
