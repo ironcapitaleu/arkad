@@ -39,13 +39,12 @@ variable "supabase_region" {
 }
 
 variable "instance_size" {
-  description = "The compute size of the project, such as `micro` or `small`."
+  description = "The compute size of the project: `nano` on the Free plan, or a paid size such as `micro` or `small`."
   type        = string
 
-  # `nano` is the size of the Free plan, which a paid organization cannot create.
   validation {
-    condition     = contains(["micro", "small", "medium", "large", "xlarge", "2xlarge", "4xlarge", "8xlarge", "12xlarge", "16xlarge"], var.instance_size)
-    error_message = "The variable `instance_size` must be a paid compute size, such as `micro` or `small`. Got '${var.instance_size}'."
+    condition     = contains(["nano", "micro", "small", "medium", "large", "xlarge", "2xlarge", "4xlarge", "8xlarge", "12xlarge", "16xlarge"], var.instance_size)
+    error_message = "The variable `instance_size` must be a compute size of Supabase, such as `nano` or `micro`. Got '${var.instance_size}'."
   }
 }
 

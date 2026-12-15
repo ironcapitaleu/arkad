@@ -32,7 +32,7 @@ variables {
   project_id      = "arkad-prod"
   organization_id = "zyxwvutsrqponmlkjihg"
   supabase_region = "eu-central-2"
-  instance_size   = "small"
+  instance_size   = "nano"
 
   database_password_version = 1
 }
@@ -59,7 +59,7 @@ run "should_create_the_project_with_the_instance_size" {
   command = plan
 
   assert {
-    condition     = supabase_project.this.instance_size == "small"
+    condition     = supabase_project.this.instance_size == "nano"
     error_message = "The project must have `instance_size`."
   }
 }
@@ -82,11 +82,11 @@ run "should_point_the_supabase_url_to_the_project" {
   }
 }
 
-run "should_reject_the_size_of_the_free_plan" {
+run "should_reject_an_invalid_instance_size" {
   command = plan
 
   variables {
-    instance_size = "nano"
+    instance_size = "tiny"
   }
 
   expect_failures = [var.instance_size]

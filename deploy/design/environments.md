@@ -493,8 +493,8 @@ lists the values.
 
 | Environment | Project | Supabase region | Compute size |
 | ----------- | ------- | --------------- | ------------ |
-| `development` | `arkad-development` | `eu-central-2` (Zürich) | `micro` |
-| `production` | `arkad-production` | `eu-central-2` (Zürich) | `small` |
+| `development` | `arkad-development` | `eu-central-2` (Zürich) | `nano` |
+| `production` | `arkad-production` | `eu-central-2` (Zürich) | `nano` |
 
 - **OpenTofu creates the project, and `supabase/config.toml` holds its settings.** `supabase
   config push` writes them, such as Auth and the mail templates. No OpenTofu root sets a setting of
@@ -511,6 +511,9 @@ lists the values.
   key that stays in Supabase. `api` fetches the public keys from the project URL, so the URL is the
   only value of the signing that `api` needs. The output `supabase_url` holds it.
 - **The project has `prevent_destroy`.** A plan that deletes the project fails.
+- **Both projects run on the Free plan** ([ADR 0127](../../docs/adr/0127-supabase-free-plan.md)).
+  Supabase pauses a Free project after a week of low database activity. A paused project answers
+  no request until a person restores it in the dashboard.
 
 ## Open Points
 

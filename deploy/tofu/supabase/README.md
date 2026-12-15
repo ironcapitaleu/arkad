@@ -31,7 +31,7 @@ the project has the defaults of Supabase.
 | `project_id` | `arkad-dev-516509` | `arkad-prod` | The GCP project whose secret `api-database-url` takes the connection string |
 | `organization_id` | `<organization_id>` | The same | The Supabase organization of both projects |
 | `supabase_region` | `eu-central-2` | `eu-central-2` | The Supabase region of the project, Zürich |
-| `instance_size` | `micro` | `small` | The compute size of the project ([STA-280](https://linear.app/state-machine/issue/STA-280), accessed 2026-12-15) |
+| `instance_size` | `nano` | `nano` | The compute size of the project. `nano` is the only size of the Free plan ([ADR 0127](../../../docs/adr/0127-supabase-free-plan.md)) |
 | `database_password_version` | `1` | `1` | The version of the database password. Raise it to set a new password in this environment |
 
 No variable has a default. An empty string fails the plan with the name of the variable, and so
@@ -110,7 +110,8 @@ Until then, the plan fails at the secret. Run the commands in `deploy/tofu/supab
    ```
 
 The project has `prevent_destroy`, so a plan that deletes the project fails. An apply resizes the
-project in place after a change of `instance_size`. The provider cannot move a project, so an apply
+project in place after a change of `instance_size`. Supabase sets `nano` only when it creates a
+project, so a resize from `nano` needs a paid plan, and a resize back to `nano` fails. The provider cannot move a project, so an apply
 after a change of `supabase_region` or `organization_id` fails.
 
 ## Provider Upgrade
