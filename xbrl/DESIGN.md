@@ -1729,8 +1729,8 @@ pub struct ComponentMember {
 
 - `ShareClassAxes` is a subtrait of `Taxonomy`, for the reason `SegmentAxes` is. It is not a
   subtrait of `SegmentAxes`: a plug-in can have share classes and no segments.
-- `Plugin` does not change. `Registry::with_share_class_axes` attaches the axes to the plug-in of
-  the same release, and `Registry::share_class_axes` returns the axes of the plug-in that resolves
+- `Plugin` does not change. `Registry::with_share_class_axes` attaches the axes to the plug-in that
+  is the same object, and `Registry::share_class_axes` returns the axes of the plug-in that resolves
   a family, or `None`.
 - Each `ComponentMember` names an axis of `share_class_axes` of kind `EquityComponents`. A test of
   each plug-in checks this.
