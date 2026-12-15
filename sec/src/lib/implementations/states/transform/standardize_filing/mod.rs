@@ -4,8 +4,8 @@
 //! into a [`StandardizedFiling`].
 //!
 //! The state runs four rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the total of shares from the share classes, and the
-//! cadence filter with the filing. It keeps the
+//! aliases with the registry of the context, the share total, and the cadence filter with the
+//! filing. It keeps the
 //! candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
 //! error, since the rules return none.
 //!
@@ -72,8 +72,8 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the share total, and the cadence filter, and stores the
-    /// [`StandardizedFiling`] as output.
+    /// Runs the dedup, the resolution of aliases, the share total, and the cadence filter, and
+    /// stores the [`StandardizedFiling`] as output.
     ///
     /// # Errors
     ///
@@ -367,10 +367,13 @@ mod tests {
     async fn should_add_the_class_sum_when_the_filing_reports_the_shares_only_per_class() {
         let input = parsed_filing_with_share_classes().await;
 
-        // The fixture 10-Q reports the shares outstanding at 2 dates.
-        let expected_result = vec![CLASS_SUM.to_owned(), CLASS_SUM.to_owned()];
+        // The fixture 10-Q reports 150,000,000 shares at 2 dates, so each date sums two classes.
+        let expected_result = vec![
+            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
+            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
+        ];
 
-        let result: Vec<String> = output_of(input)
+        let result: Vec<(String, Option<BigDecimal>)> = output_of(input)
             .await
             .candidates
             .iter()
@@ -378,7 +381,13 @@ mod tests {
                 candidate.concept == ShareCountConcept::SharesOutstanding.element()
                     && candidate.dimensions.is_empty()
             })
-            .map(|candidate| candidate.rule.as_str().to_owned())
+            .map(|candidate| {
+                let value = match &candidate.value {
+                    CandidateValue::Reported { value, .. } => Some(value.clone()),
+                    CandidateValue::Blocked => None,
+                };
+                (candidate.rule.as_str().to_owned(), value)
+            })
             .collect();
 
         assert_eq!(result, expected_result);

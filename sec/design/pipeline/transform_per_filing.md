@@ -313,9 +313,9 @@ pub struct FilingRows {
 - `StandardizeFiling` adds one candidate of `SharesOutstanding` per date for a filing that reports
   the shares only per class of stock or on an equity component, after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
-  class sum from a common-stock component. The rule came with `TRANSFORM_VERSION` 5. New filings
-  get the total from the next run. Older filings get it from a full replay with `ARKAD_UNITS=all`,
-  which a person starts ("Replays" of the job design).
+  class sum from a common-stock component. A unit of `transform_version` 5 or later holds the
+  total. A unit of an older version gets it from a full replay with `ARKAD_UNITS=all`, which a
+  person starts ("Replays" of the job design).
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
