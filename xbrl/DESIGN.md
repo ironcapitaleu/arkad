@@ -59,6 +59,7 @@ xbrl/
         registry.rs        <- Registry, Plugin, RegistryError
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
+        share_class.rs     <- trait ShareClassAxes, ShareClassAxis, ComponentMember
       fact_set.rs          <- working set of resolution for one entity and one period
       graph.rs             <- resolution and validation engine
       alias.rs             <- tiers 1 and 2 on one filing
@@ -1698,6 +1699,41 @@ pub struct MemberRole {
   axes and members are data of the plug-in.
 - A name in `dimensions` has no prefix. So the axes of a fact come from the plug-in of its concept,
   never from a search over all plug-ins.
+
+### The `ShareClassAxes` Trait
+
+A plug-in that knows the share-class axes of its taxonomy implements this trait next to
+`Taxonomy`. The total of shares outstanding of a filing reads it
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)).
+
+```rust
+/// The axes whose members split the shares of a company, and the role of each equity component.
+pub trait ShareClassAxes: Taxonomy {
+    /// Each share-class axis, as written in `dimensions`, with its kind.
+    fn share_class_axes(&self) -> &[ShareClassAxis];
+    /// Each member of an axis of kind `EquityComponents` that can hold the total of shares.
+    fn component_members(&self) -> &[ComponentMember];
+}
+
+pub struct ShareClassAxis {
+    name: &'static str,          // "ClassOfStock"
+    kind: ShareClassAxisKind,    // ClassOfStock | EquityComponents
+}
+
+pub struct ComponentMember {
+    axis: &'static str,          // "EquityComponents"
+    member: &'static str,        // "CommonStock"
+    role: ComponentRole,         // CommonStock | CommonStockWithCapital, in priority order
+}
+```
+
+- `ShareClassAxes` is a subtrait of `Taxonomy`, for the reason `SegmentAxes` is. It is not a
+  subtrait of `SegmentAxes`: a plug-in can have share classes and no segments.
+- `Plugin` does not change. `Registry::with_share_class_axes` attaches the axes to the plug-in of
+  the same release, and `Registry::share_class_axes` returns the axes of the plug-in that resolves
+  a family, or `None`.
+- Each `ComponentMember` names an axis of `share_class_axes` of kind `EquityComponents`. A test of
+  each plug-in checks this.
 
 ### Namespace
 

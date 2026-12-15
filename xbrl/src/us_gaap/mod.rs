@@ -35,6 +35,9 @@ use crate::core::taxonomy::removed::{RemovedElement, RemovedElements};
 use crate::core::taxonomy::segment::{
     MemberRole, ReconciliationRole, SegmentAxes, SegmentAxis, SegmentAxisKind,
 };
+use crate::core::taxonomy::share_class::{
+    ComponentMember, ComponentRole, ShareClassAxes, ShareClassAxis, ShareClassAxisKind,
+};
 
 // rustdoc sees the generator too, so the doc check covers it. A normal build leaves it out.
 #[cfg(any(doc, feature = "generator"))]
@@ -74,6 +77,29 @@ const SEGMENT_AXES: &[SegmentAxis] = &[
     SegmentAxis::new(
         "SubsegmentsConsolidationItems",
         SegmentAxisKind::SubsegmentConsolidationItems,
+    ),
+];
+
+/// The axis of kind [`ShareClassAxisKind::EquityComponents`].
+const EQUITY_COMPONENTS_AXIS: &str = "EquityComponents";
+
+/// The share-class axes of the plug-in, as written in `dimensions`.
+const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
+    ShareClassAxis::new("ClassOfStock", ShareClassAxisKind::ClassOfStock),
+    ShareClassAxis::new(EQUITY_COMPONENTS_AXIS, ShareClassAxisKind::EquityComponents),
+];
+
+/// The members of [`EQUITY_COMPONENTS_AXIS`] that can hold the total of shares.
+const COMPONENT_MEMBERS: &[ComponentMember] = &[
+    ComponentMember::new(
+        EQUITY_COMPONENTS_AXIS,
+        "CommonStock",
+        ComponentRole::CommonStock,
+    ),
+    ComponentMember::new(
+        EQUITY_COMPONENTS_AXIS,
+        "CommonStockIncludingAdditionalPaidInCapital",
+        ComponentRole::CommonStockWithCapital,
     ),
 ];
 
@@ -374,6 +400,16 @@ impl SegmentAxes for UsGaap {
 
     fn member_roles(&self) -> &[MemberRole] {
         MEMBER_ROLES
+    }
+}
+
+impl ShareClassAxes for UsGaap {
+    fn share_class_axes(&self) -> &[ShareClassAxis] {
+        SHARE_CLASS_AXES
+    }
+
+    fn component_members(&self) -> &[ComponentMember] {
+        COMPONENT_MEMBERS
     }
 }
 
@@ -729,6 +765,45 @@ mod tests {
         let result = registry
             .segment_axes(&us_gaap_family)
             .map(SegmentAxes::segment_axes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_share_class_axes_of_us_gaap_when_registered_with_share_class_axes() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+        let us_gaap_family = family("us-gaap");
+
+        let expected_result = Some(SHARE_CLASS_AXES);
+
+        let result = registry
+            .share_class_axes(&us_gaap_family)
+            .map(ShareClassAxes::share_class_axes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_equity_component_axis_for_every_component_member_of_us_gaap() {
+        let us_gaap = UsGaap::new();
+
+        let expected_result: Vec<&str> = vec![];
+
+        let result: Vec<&str> = us_gaap
+            .component_members()
+            .iter()
+            .filter(|component| {
+                !us_gaap.share_class_axes().iter().any(|axis| {
+                    axis.name() == component.axis()
+                        && axis.kind() == ShareClassAxisKind::EquityComponents
+                })
+            })
+            .map(ComponentMember::member)
+            .collect();
 
         assert_eq!(result, expected_result);
     }

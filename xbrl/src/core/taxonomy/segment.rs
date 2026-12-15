@@ -8,46 +8,6 @@
 
 use super::Taxonomy;
 
-/// Defines an enum whose variants each have a snake case name.
-///
-/// The input is the enum with its attributes, and each variant with its attributes and its name.
-/// The macro writes the enum, `ALL`, and `as_str()` from this one list, so `ALL` holds every
-/// variant.
-macro_rules! named_variants {
-    (
-        $(#[$meta:meta])*
-        pub enum $name:ident {
-            $(
-                $(#[$variant_meta:meta])*
-                $variant:ident => $text:literal
-            ),+ $(,)?
-        }
-        all: $all_doc:literal,
-        as_str: $as_str_doc:literal,
-    ) => {
-        $(#[$meta])*
-        pub enum $name {
-            $(
-                $(#[$variant_meta])*
-                $variant,
-            )+
-        }
-
-        impl $name {
-            #[doc = $all_doc]
-            pub const ALL: [Self; [$($text),+].len()] = [$(Self::$variant),+];
-
-            #[doc = $as_str_doc]
-            #[must_use]
-            pub const fn as_str(self) -> &'static str {
-                match self {
-                    $(Self::$variant => $text,)+
-                }
-            }
-        }
-    };
-}
-
 /// The axes whose members split a company, and the role of each member in the reconciliation.
 ///
 /// A plug-in without segment data implements only [`Taxonomy`]. Each [`MemberRole`] names an axis
