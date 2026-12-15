@@ -44,9 +44,9 @@ pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 /// 2. Else the fact of the first [`ComponentRole`] in [`ComponentRole::ALL`] gives its value, with
 ///    the rule [`COMMON_STOCK`] and confidence [`Confidence::Synonym`].
 ///
-/// A conflict on a class fact blocks the sum, also if no class is free of conflicts. `inputs` then
-/// names each rank of each class with a conflict, sorted. A conflict on a component fact leaves
-/// that fact out.
+/// A conflict on a class fact blocks the sum, even if every class has a conflict. A conflict on the
+/// component of the first role blocks the total in the same way, and the next role does not fill
+/// in. `inputs` of a blocked total names each rank with a conflict, sorted.
 #[must_use]
 pub fn add_share_totals(
     resolved: FilingCandidates,
@@ -61,9 +61,14 @@ pub fn add_share_totals(
         }
     }
     for ranks in &copies.conflicts {
-        if let Some((key, Place::Class)) = share_place(ranks[0], element, registry) {
+        if let Some((key, place)) = share_place(ranks[0], element, registry) {
             let group = groups.entry(key).or_default();
-            group.conflicts.extend(ranks.iter().copied());
+            match place {
+                Place::Class => group.conflicts.extend(ranks.iter().copied()),
+                Place::Component(role) => group
+                    .component_conflicts
+                    .extend(ranks.iter().map(|rank| (role, *rank))),
+            }
         }
     }
     let mut candidates = resolved.candidates;
@@ -107,6 +112,7 @@ struct Group<'a> {
     classes: Vec<&'a AsIsFact>,
     components: Vec<(ComponentRole, &'a AsIsFact)>,
     conflicts: Vec<&'a AsIsFact>,
+    component_conflicts: Vec<(ComponentRole, &'a AsIsFact)>,
 }
 
 impl<'a> Group<'a> {
@@ -139,11 +145,34 @@ impl<'a> Group<'a> {
             inputs.sort();
             return candidate(first, element, registry, value, CLASS_SUM, inputs);
         }
-        let (_, component) = ComponentRole::ALL.iter().find_map(|role| {
+        let role = ComponentRole::ALL.into_iter().find(|role| {
             self.components
                 .iter()
-                .find(|(component_role, _)| component_role == role)
+                .chain(&self.component_conflicts)
+                .any(|(component_role, _)| component_role == role)
         })?;
+        let ranks: Vec<&AsIsFact> = self
+            .component_conflicts
+            .iter()
+            .filter(|(component_role, _)| *component_role == role)
+            .map(|(_, rank)| *rank)
+            .collect();
+        if let Some(first) = ranks.first().copied() {
+            let mut inputs: Vec<FactKey> = ranks.iter().map(|rank| rank.key()).collect();
+            inputs.sort();
+            return candidate(
+                first,
+                element,
+                registry,
+                CandidateValue::Blocked,
+                COMMON_STOCK,
+                inputs,
+            );
+        }
+        let (_, component) = self
+            .components
+            .iter()
+            .find(|(component_role, _)| *component_role == role)?;
         // `share_place` keeps only numeric facts, so this branch always runs.
         let FactValue::Numeric(value) = &component.value else {
             return None;
@@ -464,8 +493,7 @@ mod tests {
         let copies = more_precise(&facts);
         let resolved = resolve_aliases(&copies, &registry);
 
-        let mut expected_result = vec![class_a.key(), other_rank.key()];
-        expected_result.sort();
+        let expected_result = vec![class_a.key(), other_rank.key()];
 
         let result: Vec<FactKey> = add_share_totals(resolved, &copies, &registry)
             .candidates
@@ -532,6 +560,47 @@ mod tests {
         let facts = vec![class_a];
 
         let expected_result: Vec<(String, CandidateValue)> = Vec::new();
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_the_total_when_the_first_component_has_a_conflict() {
+        let filing = filing();
+        let common_stock = shares(&filing, "EquityComponents", "CommonStock", "1400000000");
+        let mut other_rank = common_stock.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(1_300_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            common_stock,
+            other_rank,
+            shares(
+                &filing,
+                "EquityComponents",
+                "CommonStockIncludingAdditionalPaidInCapital",
+                "1500000000",
+            ),
+        ];
+
+        let expected_result = vec![(COMMON_STOCK.to_owned(), CandidateValue::Blocked)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_the_total_when_the_only_component_has_a_conflict() {
+        let filing = filing();
+        let common_stock = shares(&filing, "EquityComponents", "CommonStock", "1400000000");
+        let mut other_rank = common_stock.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(1_300_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![common_stock, other_rank];
+
+        let expected_result = vec![(COMMON_STOCK.to_owned(), CandidateValue::Blocked)];
 
         let result = totals(&facts);
 

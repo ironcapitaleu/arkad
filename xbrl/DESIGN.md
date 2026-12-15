@@ -1747,9 +1747,10 @@ candidate of `SharesOutstanding` without dimensions per entity and date that has
    rule adds nothing.
 2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
    `core/share-total/class-sum@1`, confidence `Computed`, and the key of each class in `inputs`. A
-   conflict on a class blocks the sum, also if no class is free of conflicts.
+   conflict on a class blocks the sum, even if every class has a conflict.
 3. Else the equity component of the first `ComponentRole` gives its value, with the rule
-   `core/share-total/common-stock@1` and confidence `Synonym`.
+   `core/share-total/common-stock@1` and confidence `Synonym`. A conflict on that component
+   blocks the total, and the next role does not fill in.
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
 it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis or member.
