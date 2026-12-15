@@ -14,8 +14,8 @@ projects.
 | `providers.tf` | The `gcs` backend, under the prefix `supabase`, and the providers |
 | `variables.tf` | The inputs, with their validations |
 | `project.tf` | The Supabase project, its database password, and its shared pooler |
-| `secrets.tf` | The secret `api-database-url` in Secret Manager, with the connection string of `api` |
-| `outputs.tf` | The reference and the URL of the project, and the name of the secret |
+| `secrets.tf` | The version of the secret `api-database-url`, with the connection string of `api`. The root of GCP creates the secret |
+| `outputs.tf` | The reference and the URL of the project |
 | `tests/` | The `tofu test` files, with mock providers. Run `tofu init -backend=false` and `tofu test` |
 
 The configuration sets no setting of the project, such as Auth or the network. `supabase/config.toml`
@@ -28,32 +28,34 @@ the project has the defaults of Supabase.
 | Variable | Development | Production | Meaning |
 | -------- | ----------- | ---------- | ------- |
 | `environment` | `development` | `production` | The name of the environment. Only resource names read it |
-| `project_id` | `arkad-dev-516509` | `arkad-prod` | The GCP project whose Secret Manager holds the connection string |
-| `region` | `europe-west6` | `europe-west6` | The GCP region of the secret |
+| `project_id` | `arkad-dev-516509` | `arkad-prod` | The GCP project whose secret `api-database-url` takes the connection string |
 | `organization_id` | `<organization_id>` | The same | The Supabase organization of both projects |
 | `supabase_region` | `eu-central-2` | `eu-central-2` | The Supabase region of the project, Zürich |
 | `instance_size` | `micro` | `small` | The compute size of the project ([STA-280](https://linear.app/state-machine/issue/STA-280), accessed 2026-12-15) |
+| `database_password_version` | `1` | `1` | The version of the database password. Raise it to set a new password in this environment |
 
-No variable has a default. An empty string fails the plan with the name of the variable.
+No variable has a default. An empty string fails the plan with the name of the variable, and so
+does a `database_password_version` below 1.
 
 ## Token
 
 The `supabase` provider reads a personal access token from `SUPABASE_ACCESS_TOKEN`. Create the
 token in the account settings of a member who can create projects in the organization. The
-`google` provider uses the login of `gcloud`.
+`google` provider uses the login of `gcloud`, which must be able to add a version to the secret.
 
 ## Database Password
 
 OpenTofu creates the password, and it never enters the state or a plan. The provider sends a
 write-only value only when its version number changes. Both write-only values, the password of the
-project and the secret, take `database_password_version` of `project.tf`:
+project and the version of the secret, take the variable `database_password_version`:
 
 - The first apply creates the project and writes the connection string with the same password.
-- To set a new password, raise `database_password_version` and apply. The apply sets the new
-  password on the project and adds a new version of the secret. A client keeps the old password
-  until it reads the secret again.
+- To set a new password in one environment, raise its `database_password_version` and apply. The
+  apply sets the new password on the project and replaces the version of the secret. The new
+  version exists before the old one goes. Each new connection of `api` fails until `api` starts
+  again and reads the new version.
 - If an apply creates the project but fails before it writes the secret, the password is lost.
-  Raise `database_password_version` and apply again.
+  Raise `database_password_version` of that environment and apply again.
 
 The connection string uses the shared pooler in transaction mode, port 6543, with
 `sslmode=require`, as `DATABASE_URL` of `api` expects it.
@@ -61,8 +63,9 @@ The connection string uses the shared pooler in transaction mode, port 6543, wit
 ## Apply
 
 The owner applies by hand, with the login of `gcloud` that "First Apply" of
-[`../README.md`](../README.md) uses. It needs OpenTofu 1.11.0 or later. Run the commands in
-`deploy/tofu/supabase/`.
+[`../README.md`](../README.md) uses. It needs OpenTofu 1.11.0 or later. The root of GCP in
+[`../`](../README.md) must have applied first, because it creates the secret `api-database-url`.
+Until then, the plan fails at the secret. Run the commands in `deploy/tofu/supabase/`.
 
 1. Connect the configuration to the state bucket of the project of the environment. The state
    sits under the prefix `supabase`, next to the state of `deploy/tofu/`:
@@ -78,7 +81,7 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
    ```
 
    ```bash
-   export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_region=<region>
+   export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_database_password_version=<database_password_version>
    ```
 
    ```bash

@@ -202,7 +202,8 @@ variable names. The configuration adds the prefix of the pool to the claim
 - **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
   `pages-deploy-hook` holds the URL of the deploy hook of the Pages project. OpenTofu creates it
   without a value, in `region`, with deletion protection. The secret `api-database-url` holds the
-  connection string of `api` to the Supabase project of the environment.
+  connection string of `api` to the Supabase project of the environment. OpenTofu creates it the
+  same way, and `deploy/tofu/supabase/` writes its versions.
 - No configuration holds a secret value, and no state holds one. A secret enters Secret Manager by
   hand, or as a write-only value of OpenTofu, as "Supabase Projects" describes.
 
@@ -498,12 +499,13 @@ lists the values.
   config push` writes them, such as Auth and the mail templates. No OpenTofu root sets a setting of
   a project ([ADR 0126](../../docs/adr/0126-supabase-settings-from-config-toml.md)).
 - **OpenTofu creates the database password as a write-only value.** It sets the password on the
-  project and writes the connection string to the secret `api-database-url` in the GCP project of
-  the environment. No state and no plan holds the password. Write-only values need OpenTofu 1.11.0
-  or later, so this root requires that version.
+  project and writes the connection string as a version of the secret `api-database-url`. The
+  root of GCP owns the secret, and this root writes only its versions, in the same apply as the
+  password ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md),
+  Amendment 3). No state and no plan holds the password. No account has access to the secret yet.
+- **Write-only values need OpenTofu 1.11.0 or later**, so this root requires that version.
 - **The connection string uses the shared pooler** in transaction mode, port 6543, with
   `sslmode=require` ([ADR 0123](../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
-  No account has access to the secret yet.
 - **The project URL is an output, not a secret.** Supabase signs each login token with a private
   key that stays in Supabase. `api` fetches the public keys from the project URL, so the URL is the
   only value of the signing that `api` needs. The output `supabase_url` holds it.

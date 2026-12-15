@@ -1,9 +1,3 @@
-locals {
-  # Raise the number to set a new database password. The project and the secret then both take
-  # the new password in one apply.
-  database_password_version = 1
-}
-
 # A new value on each run. Only a create or a raised `database_password_version` sends it, so the
 # value of the last such apply stays in use. No state and no plan holds it.
 ephemeral "random_password" "database" {
@@ -21,7 +15,7 @@ resource "supabase_project" "this" {
   instance_size   = var.instance_size
 
   database_password_wo         = ephemeral.random_password.database.result
-  database_password_wo_version = local.database_password_version
+  database_password_wo_version = var.database_password_version
 
   # The project holds the database.
   lifecycle {

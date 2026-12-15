@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02). Amendment 2: Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04) |
+| Status | Accepted by the owner on 2026-12-02 ([STA-320 comment `c59c8b17`](https://linear.app/state-machine/issue/STA-320#comment-c59c8b17), accessed 2026-12-02). The owner accepted option D and the consequence on empty values on 2026-12-02 ([STA-320 comment `fc0ea957`](https://linear.app/state-machine/issue/STA-320#comment-fc0ea957), accessed 2026-12-02). Amendment 1: Accepted by the owner on 2026-12-02 ([STA-320 comment `ba0fd12c`](https://linear.app/state-machine/issue/STA-320#comment-ba0fd12c), accessed 2026-12-02). Amendment 2: Accepted by the owner on 2026-12-04 ([STA-696 comment `4a12b850`](https://linear.app/state-machine/issue/STA-696#comment-4a12b850), accessed 2026-12-04). Amendment 3: Accepted by the owner on 2026-12-15 ([STA-323 comment `d90b9d43`](https://linear.app/state-machine/issue/STA-323#comment-d90b9d43), accessed 2026-12-15) |
 | Date | 2026-12-02 |
 | Deciders | The owner |
 | Ticket | [STA-320](https://linear.app/state-machine/issue/STA-320), accessed 2026-12-02 |
@@ -95,6 +95,38 @@ error of the Cloudflare API fails the deploy of the jobs.
   state.
 - CD does not plan or apply `deploy/tofu/cloudflare/` yet. Until a workflow does, the owner
   applies it by hand, as its `README.md` says.
+
+## Amendment 3: A Provider Root Writes a Secret Version of the GCP Root
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the owner on 2026-12-15 ([STA-323 comment `d90b9d43`](https://linear.app/state-machine/issue/STA-323#comment-d90b9d43), accessed 2026-12-15) |
+| Date | 2026-12-15 |
+
+**Reason.** [STA-323](https://linear.app/state-machine/issue/STA-323) (accessed 2026-12-15) adds
+the root `deploy/tofu/supabase/`. It creates the database password of the Supabase project as a
+write-only value, which no state holds. The connection string of `api` holds that password, and it
+must reach Secret Manager of the GCP project in the same apply. A later apply cannot read the
+password again. Amendment 2 gives each provider its own root, so the GCP resources belong to
+`deploy/tofu/`.
+
+**Decision.** The root of GCP creates each secret, without a value. A provider root that creates a
+credential can add versions to such a secret with the `google` provider, and it reads the secret
+with a data source. It creates no other GCP resource. The grants on the secret stay in the root of
+GCP.
+
+**Options.** On 2026-12-15 the owner chose the secret in the root of GCP over the secret in
+`deploy/tofu/supabase/`. With the secret in `deploy/tofu/supabase/`, the grant of `api` in the root
+of GCP names a secret that another state owns, and an apply of the root of GCP before that root
+fails.
+
+**Consequences.**
+
+- The root of GCP applies before the provider root. Until then, the plan of the provider root fails
+  at the data source of the secret.
+- A provider root that writes a version needs a login of GCP that can add a version to the secret.
+- `deploy/tofu/supabase/` writes the versions of `api-database-url`. No other secret has a writer
+  outside the root of GCP.
 
 ## Options Considered
 
