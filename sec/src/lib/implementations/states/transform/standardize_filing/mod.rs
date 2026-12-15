@@ -3,8 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs three rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, and the cadence filter with the filing. It keeps the
+//! The state runs four rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the total of shares from the share classes, and the
+//! cadence filter with the filing. It keeps the
 //! candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
 //! error, since the rules return none.
 //!
@@ -27,6 +28,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::share_total::add_share_totals;
 
 use crate::error::State as StateError;
 use crate::shared::filing_context::FilingContext;
@@ -70,7 +72,7 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, and the cadence filter, and stores the
+    /// Runs the dedup, the resolution of aliases, the share total, and the cadence filter, and stores the
     /// [`StandardizedFiling`] as output.
     ///
     /// # Errors
@@ -78,8 +80,10 @@ impl State for StandardizeFiling {
     /// Never returns an error.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let copies = more_precise(&self.input.facts);
-        let resolved = resolve_aliases(&copies, self.context.registry.registry());
-        let kept = keep_by_cadence(resolved, &self.input.filing);
+        let registry = self.context.registry.registry();
+        let resolved = resolve_aliases(&copies, registry);
+        let totaled = add_share_totals(resolved, &copies, registry);
+        let kept = keep_by_cadence(totaled, &self.input.filing);
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,

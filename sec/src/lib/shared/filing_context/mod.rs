@@ -31,11 +31,13 @@ impl RegistryHandle {
         Self(registry)
     }
 
-    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes.
+    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes and its
+    /// share-class axes.
     ///
     /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
     /// of its axes as a segment axis. The product-total rule marks a value only if the registry
-    /// names the segment axes of its family. A transform task and a series task take this
+    /// names the segment axes of its family. The share-total rule adds a total only if the registry
+    /// names the share-class axes of its family. A transform task and a series task take this
     /// registry. The function leaks the plug-in and the registry, so call it once per task.
     ///
     /// # Panics
@@ -45,7 +47,11 @@ impl RegistryHandle {
     pub fn us_gaap() -> Self {
         let plugin: &'static UsGaap = Box::leak(Box::new(UsGaap::new()));
         let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(plugin)])
-            .expect("Given the us-gaap plug-in alone, the families of the registry are distinct");
+            .expect("Given the us-gaap plug-in alone, the families of the registry are distinct")
+            .with_share_class_axes(plugin)
+            .expect(
+                "Given the axes of the one plug-in of the registry, the attach always succeeds",
+            );
         Self(Box::leak(Box::new(registry)))
     }
 
