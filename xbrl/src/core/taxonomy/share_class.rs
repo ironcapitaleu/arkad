@@ -31,8 +31,7 @@ named_variants! {
     #[non_exhaustive]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub enum ShareClassAxisKind {
-        /// Classes of stock, such as class A and class C. The total of shares is the sum of the
-        /// classes.
+        /// Classes of stock, such as class A and class C.
         ClassOfStock => "class_of_stock",
         /// Components of equity. One component, such as common stock, holds the total of shares.
         EquityComponents => "equity_components",

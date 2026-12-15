@@ -16,8 +16,8 @@ computes the total of shares outstanding of a filing and date itself, in `shares
 `CommonStockIncludingAdditionalPaidInCapital`. So gold names two axes and two members.
 
 The `xbrl` crate must give one total per filing and date, and silver must keep the rule that gave
-each total. Gold then reads the total (STA-772). STA-770 later drops a duplicate extension class
-from the sum.
+each total. Gold then reads the total (STA-772). STA-770 decides how the sum drops a duplicate
+extension class.
 
 **Share-class axis**: an axis whose members split the shares of a company, of kind class of stock
 or equity components. The trait `ShareClassAxes` names them per plug-in.
@@ -34,8 +34,8 @@ filing, in the transform state `StandardizeFiling`.
 2. **The fields that every standardized fact has keep the rule.** `rule` names the rule that gave
    the total, `confidence` its tier, and `inputs` the keys of the class or component facts. Silver
    needs no new column and no new table.
-3. **A plain value wins over the classes and the component**, also a plain value that the alias
-   rule blocks. The component with the first `ComponentRole` wins over the second.
+3. **A plain value wins over the classes and the component.** This holds also if the alias rule
+   blocks the plain value. The component with the first `ComponentRole` wins over the second.
 4. **The transform runs again.** The rule runs in `StandardizeFiling`, so `TRANSFORM_VERSION` goes
    up by one in the PR that wires the rule.
 
