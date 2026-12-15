@@ -19,7 +19,7 @@ flate2 = "1"
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }
 # No default features: the schemas of `gold/contract/` reference no remote or local file, so the
 # validator needs no HTTP client and no TLS backend.
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.65", default-features = false }
 # No default features: TLS goes through `rustls`, and `query` builds the query strings of the
 # BigQuery and GCS requests.
 reqwest = { version = "0.13", default-features = false, features = ["http2", "query", "rustls"] }
