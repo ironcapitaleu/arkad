@@ -37,8 +37,8 @@ the project has the defaults of Supabase.
 No variable has a default. An empty string fails the plan with the name of the variable, and so
 does a `database_password_version` below 1.
 
-The table holds the current `database_password_version` of each environment. A raise changes the
-table in a pull request before the apply. Any other value sets a new password.
+The table holds the current `database_password_version` of each environment. Before you raise it,
+change the table in a pull request. A value other than the one in the table sets a new password.
 
 ## Token
 
