@@ -91,7 +91,7 @@ job each. The variable `images` of the module pins the image of each binary by d
 
 | Job | Image | Account | Memory | CPU | Parallel tasks | Task timeout | Attempts |
 | --- | ----- | ------- | ------ | --- | -------------- | ------------ | -------- |
-| `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB | 1 | 1 | 10 minutes | 1 |
+| `<kind>-plan` | `transform` or `series` | `transform-runtime` | 512 MiB, 2 GiB for `series-plan` ([ADR 0130](../docs/adr/0130-memory-of-the-series-plan-step.md)) | 1 | 1 | 10 minutes | 1 |
 | `<kind>-work` | `transform` or `series` | `transform-runtime` | "Job Kinds" | 1, or 2 if the memory is more than 4 GiB. `transform-notes-work` has 2 | "Job Kinds" | "Job Kinds" | "Job Kinds" |
 | `backfill` | `backfill` | `extract-runtime` | 8 GiB | 2 | 1 | 12 hours | 2 |
 | `daily-filings` | `daily-filings` | `extract-runtime` | 1 GiB | 1 | 1 | 30 minutes | 2 |
