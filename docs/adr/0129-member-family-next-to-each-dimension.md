@@ -50,10 +50,9 @@ Date: 2026-12-16.
 
 ### Why
 
-Decision 3 puts the family into the struct of `dimensions`. A new field in that struct changes the
-bytes of every query and view that reads `dimensions`. Gold builds keys with
-`TO_JSON_STRING(dimensions)` in `mirror_standardized_facts.sql`, so each key would change, and
-`segments.sql` reads the struct as well.
+Decision 3 puts the family into the struct of `dimensions`. `refresh_mirror.sql` copies that
+struct into the table `mirror_as_is_facts`, whose schema fixes the fields of `dimensions`. A new
+field would change that table, and `shares.sql` and `split_events.sql` read it.
 
 ### Decision
 
