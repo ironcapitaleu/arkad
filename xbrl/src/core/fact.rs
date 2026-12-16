@@ -148,6 +148,11 @@ impl MemberFamilies {
     pub fn get(&self, axis: &str) -> Option<&NamespaceFamily> {
         self.0.get(axis)
     }
+
+    /// Returns the axis and family pairs, sorted by axis.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &NamespaceFamily)> {
+        self.0.iter().map(|(axis, family)| (axis.as_str(), family))
+    }
 }
 
 /// The value of a fact: a decimal number, a text, or nil.
