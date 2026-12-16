@@ -18,14 +18,15 @@ use self::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 use crate::adapter::edgar::as_is::{
     Candidate, NumberedCopies, number_copies, undeclared_families, unsplit_namespace,
 };
-use crate::core::concept::ConceptName;
+use crate::core::concept::{ConceptName, NamespaceFamily};
 use crate::core::fact::{
-    AsIsFact, Context, Decimals, Dimensions, FactValue, FilingSource, TaxonomyVersion,
+    AsIsFact, Context, Decimals, Dimensions, FactValue, FilingSource, MemberFamilies,
+    TaxonomyVersion,
 };
 use crate::core::filing::Filing;
 use crate::core::finding::Finding;
 use crate::core::invalid_value::InvalidValue;
-use crate::core::member_label::{LabelRole, MemberLabel};
+use crate::core::member_label::{LabelRole, MEMBER_SUFFIXES, MemberLabel};
 use crate::core::period::Period;
 use crate::core::taxonomy::registry::Registry;
 use crate::core::unit::Unit;
@@ -106,6 +107,11 @@ pub fn parse(rows: &NotesFiling, registry: &Registry<'_>) -> Result<NotesFacts, 
             .filter(|tag| tag.is_per_share())
             .map(|tag| (tag.tag.as_str(), tag.version.as_str()))
             .collect(),
+        member_families: HashMap::new(),
+    };
+    let parser = Parser {
+        member_families: member_families(&rows.members, &parser),
+        ..parser
     };
     let mut findings = Vec::new();
     let mut candidates = Vec::new();
@@ -152,12 +158,33 @@ fn member_labels(members: &[MemberTagRow]) -> Vec<MemberLabel> {
         .collect()
 }
 
+/// Returns the namespace family of each member row, under the member name that the `dim` rows
+/// hold: the tag without its suffix `Member` or `Domain`. A row of the filing gives the filing ID.
+/// A row whose `version` the registry does not split keeps its full `version`.
+fn member_families(
+    members: &[MemberTagRow],
+    parser: &Parser<'_>,
+) -> HashMap<String, NamespaceFamily> {
+    members
+        .iter()
+        .filter_map(|row| {
+            let member = MEMBER_SUFFIXES
+                .iter()
+                .find_map(|suffix| row.tag.strip_suffix(suffix))
+                .unwrap_or(&row.tag);
+            let (family, _) = parser.family(&row.version, row.is_custom()).ok()?;
+            Some((member.to_owned(), family))
+        })
+        .collect()
+}
+
 struct Parser<'a> {
     filing: &'a Filing,
     adsh: &'a str,
     registry: &'a Registry<'a>,
     dims: HashMap<&'a str, &'a DimRow>,
     per_share: HashSet<(&'a str, &'a str)>,
+    member_families: HashMap<String, NamespaceFamily>,
 }
 
 impl Parser<'_> {
@@ -168,6 +195,13 @@ impl Parser<'_> {
         let (concept, taxonomy_version) = self.concept(row)?;
         let per_share = self.per_share.contains(&(row.tag(), row.version()));
         let (unit, value, decimals) = row.content(per_share)?;
+        let dimensions = row.dimensions(&self.dims)?;
+        let member_families =
+            MemberFamilies::new(dimensions.iter().filter_map(|(axis, member)| {
+                self.member_families
+                    .get(member)
+                    .map(|family| (axis, family.clone()))
+            }));
         let fact = AsIsFact {
             source: FilingSource {
                 filing: self.filing.id.clone(),
@@ -177,7 +211,8 @@ impl Parser<'_> {
             context: Context {
                 entity: self.filing.entity.clone(),
                 period: row.period()?,
-                dimensions: row.dimensions(&self.dims)?,
+                dimensions,
+                member_families,
             },
             concept,
             taxonomy_version: Some(taxonomy_version),
@@ -195,11 +230,21 @@ impl Parser<'_> {
     }
 
     fn concept(&self, row: &dyn FactRow) -> Result<(ConceptName, TaxonomyVersion), InvalidValue> {
-        let (family, version) = match self.registry.split_notes_version(row.version()) {
-            Some(split) => split,
-            None => unsplit_namespace(row.version(), row.version() == self.adsh, &self.filing.id)?,
-        };
+        let (family, version) = self.family(row.version(), row.version() == self.adsh)?;
         Ok((ConceptName::new(family, row.tag())?, version))
+    }
+
+    /// Splits a Notes `version` into a family and a taxonomy version. An extension gives the
+    /// filing ID as both.
+    fn family(
+        &self,
+        version: &str,
+        is_extension: bool,
+    ) -> Result<(NamespaceFamily, TaxonomyVersion), InvalidValue> {
+        match self.registry.split_notes_version(version) {
+            Some(split) if !is_extension => Ok(split),
+            _ => unsplit_namespace(version, is_extension, &self.filing.id),
+        }
     }
 
     fn unmapped(&self, row: &dyn FactRow, reason: InvalidValue) -> Finding {
@@ -551,6 +596,82 @@ mod tests {
         let result = parse(&rows, &registry)
             .expect("Given a valid sub row, the parse should always succeed")
             .member_labels;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_each_member_its_family_when_the_filing_has_member_rows() {
+        let num = vec![
+            NumRow {
+                dimh: "0x0000000a".to_owned(),
+                ..num_row("CommonStockSharesOutstanding", "us-gaap/2026", "0", "100")
+            },
+            NumRow {
+                dimh: "0x0000000b".to_owned(),
+                ..num_row("CommonStockSharesOutstanding", "us-gaap/2026", "0", "100")
+            },
+            NumRow {
+                dimh: "0x0000000c".to_owned(),
+                ..num_row("CommonStockSharesOutstanding", "us-gaap/2026", "0", "200")
+            },
+        ];
+        let dim = vec![
+            DimRow {
+                dimh: "0x0000000a".to_owned(),
+                segments: "ClassOfStock=CapitalClassC;".to_owned(),
+                segt: "0".to_owned(),
+            },
+            DimRow {
+                dimh: "0x0000000b".to_owned(),
+                segments: "ClassOfStock=CommonClassC;".to_owned(),
+                segt: "0".to_owned(),
+            },
+            DimRow {
+                dimh: "0x0000000c".to_owned(),
+                segments: "ClassOfStock=UnlistedClass;".to_owned(),
+                segt: "0".to_owned(),
+            },
+        ];
+        let members = vec![
+            MemberTagRow {
+                tag: "CapitalClassCMember".to_owned(),
+                version: ADSH.to_owned(),
+                custom: "1".to_owned(),
+                tlabel: "Capital Class C".to_owned(),
+            },
+            MemberTagRow {
+                tag: "CommonClassCMember".to_owned(),
+                version: "us-gaap/2026".to_owned(),
+                custom: "0".to_owned(),
+                tlabel: "Common Class C".to_owned(),
+            },
+        ];
+        let rows = NotesFiling {
+            dim,
+            members,
+            ..notes_filing(num)
+        };
+        let plugin = us_gaap();
+        let registry = registry(&plugin);
+
+        let expected_result = vec![
+            Some(filing_id().to_string()),
+            Some("us-gaap".to_owned()),
+            None,
+        ];
+
+        let result: Vec<Option<String>> = parse(&rows, &registry)
+            .expect("Given a valid sub row, the parse should always succeed")
+            .facts
+            .iter()
+            .map(|fact| {
+                fact.context
+                    .member_families
+                    .get("ClassOfStock")
+                    .map(ToString::to_string)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

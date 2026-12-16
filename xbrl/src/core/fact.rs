@@ -11,7 +11,7 @@ use bigdecimal::BigDecimal;
 use jiff::Timestamp;
 use jiff::civil::Date;
 
-use super::concept::ConceptName;
+use super::concept::{ConceptName, NamespaceFamily};
 use super::filing::{EntityId, FilingId};
 use super::invalid_value::{InvalidValue, InvalidValueReason, require_token};
 use super::period::Period;
@@ -119,6 +119,37 @@ impl Dimensions {
     }
 }
 
+/// The namespace family of the member on each axis of a fact, such as `us-gaap` for
+/// `CommonClassC` or the filing ID for a member that the filer defines.
+///
+/// An axis is absent if the parser cannot tell the family, as for a typed member. The families are
+/// not part of the value key of a fact.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, serde::Serialize)]
+pub struct MemberFamilies(BTreeMap<String, NamespaceFamily>);
+
+impl MemberFamilies {
+    /// Creates [`MemberFamilies`] from axis and family pairs in any order. A later pair of one axis
+    /// replaces an earlier one.
+    pub fn new<I, A>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (A, NamespaceFamily)>,
+        A: Into<String>,
+    {
+        Self(
+            pairs
+                .into_iter()
+                .map(|(axis, family)| (axis.into(), family))
+                .collect(),
+        )
+    }
+
+    /// Returns the family of the member on `axis`, or `None` if the parser could not tell it.
+    #[must_use]
+    pub fn get(&self, axis: &str) -> Option<&NamespaceFamily> {
+        self.0.get(axis)
+    }
+}
+
 /// The value of a fact: a decimal number, a text, or nil.
 ///
 /// A decimal holds every digit the source writes, with no limit on the scale. Measured values have
@@ -212,6 +243,8 @@ pub struct Context {
     pub period: Period,
     /// The axis and member pairs. Empty for a consolidated fact.
     pub dimensions: Dimensions,
+    /// The namespace family of the member on each axis of `dimensions`.
+    pub member_families: MemberFamilies,
 }
 
 /// One reported value with the filing it came from, as the source reports it.
@@ -340,6 +373,7 @@ mod tests {
                         .expect("Given an end after the start, the creation should always succeed"),
                 ),
                 dimensions: Dimensions::default(),
+                member_families: MemberFamilies::default(),
             },
             concept: concept("Revenues"),
             taxonomy_version: Some(TaxonomyVersion::new("us-gaap/2024").expect(
@@ -354,6 +388,48 @@ mod tests {
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    fn family_of(text: &str) -> NamespaceFamily {
+        NamespaceFamily::new(text).expect(
+            "Given a hardcoded family without whitespace, the creation should always succeed",
+        )
+    }
+
+    #[test]
+    fn should_return_the_family_of_the_axis_when_member_families_hold_it() {
+        let families = MemberFamilies::new([("ClassOfStock", family_of("us-gaap"))]);
+
+        let expected_result = Some(family_of("us-gaap"));
+
+        let result = families.get("ClassOfStock").cloned();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_family_when_member_families_lack_the_axis() {
+        let families = MemberFamilies::new([("ClassOfStock", family_of("us-gaap"))]);
+
+        let expected_result = None;
+
+        let result = families.get("EquityComponents");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_later_family_when_two_pairs_name_one_axis() {
+        let families = MemberFamilies::new([
+            ("ClassOfStock", family_of("us-gaap")),
+            ("ClassOfStock", family_of("srt")),
+        ]);
+
+        let expected_result = Some(family_of("srt"));
+
+        let result = families.get("ClassOfStock").cloned();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     const fn should_implement_auto_traits_for_as_is_fact() {
         implements_auto_traits::<AsIsFact>();

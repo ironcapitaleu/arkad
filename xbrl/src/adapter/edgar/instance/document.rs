@@ -13,7 +13,7 @@ use roxmltree::Node;
 
 use crate::adapter::edgar::company_facts::CIK_SCHEME;
 use crate::adapter::edgar::notes::row::without_prefix;
-use crate::core::fact::{Context, Dimensions};
+use crate::core::fact::{Context, Dimensions, MemberFamilies};
 use crate::core::filing::EntityId;
 use crate::core::invalid_value::{InvalidValue, InvalidValueReason};
 use crate::core::member_label::MEMBER_SUFFIXES;
@@ -100,7 +100,7 @@ const WORD_SEPARATOR: &str = " ";
 /// The contexts, the units, the footnotes, and the extension namespace of one instance document.
 pub struct Document<'a, 'input> {
     root: Node<'a, 'input>,
-    contexts: HashMap<&'a str, Result<Context, InvalidValue>>,
+    contexts: HashMap<&'a str, Result<ReadContext, InvalidValue>>,
     units: HashMap<&'a str, Result<Unit, InvalidValue>>,
     footnotes: HashMap<&'a str, Vec<String>>,
     extension: Option<&'a str>,
@@ -156,6 +156,22 @@ impl<'a, 'input> Document<'a, 'input> {
     /// Returns [`InvalidValue`] if no context has the ID, or if the context breaks a rule of a core
     /// type.
     pub fn context(&self, id: &str) -> Result<&Context, InvalidValue> {
+        self.read_context(id).map(|read| &read.context)
+    }
+
+    /// Returns the axis and the namespace URI of the member on each explicit axis of the context
+    /// with the ID, in axis order. A typed member has no namespace and no entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvalidValue`] if no context has the ID, or if the context breaks a rule of a core
+    /// type.
+    pub fn member_namespaces(&self, id: &str) -> Result<&[(String, String)], InvalidValue> {
+        self.read_context(id)
+            .map(|read| read.member_namespaces.as_slice())
+    }
+
+    fn read_context(&self, id: &str) -> Result<&ReadContext, InvalidValue> {
         self.contexts.get(id).map_or_else(
             || Err(missing_element(name::CONTEXT, id)),
             |context| context.as_ref().map_err(Clone::clone),
@@ -208,7 +224,14 @@ pub fn text(node: Node<'_, '_>) -> String {
         .collect()
 }
 
-fn context(node: Node<'_, '_>) -> Result<Context, InvalidValue> {
+/// A context with the namespace URI of the member on each explicit axis. The parser turns each URI
+/// into a family with the registry.
+struct ReadContext {
+    context: Context,
+    member_namespaces: Vec<(String, String)>,
+}
+
+fn context(node: Node<'_, '_>) -> Result<ReadContext, InvalidValue> {
     let entity = required_child(node, name::ENTITY)?;
     let identifier = required_child(entity, name::IDENTIFIER)?;
     let pairs = [child(entity, name::SEGMENT), child(node, name::SCENARIO)]
@@ -217,13 +240,22 @@ fn context(node: Node<'_, '_>) -> Result<Context, InvalidValue> {
         .flat_map(|container| container.children().filter(Node::is_element))
         .map(dimension)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Context {
+    let member_namespaces = pairs
+        .iter()
+        .filter_map(|(axis, _, namespace)| Some((axis.clone(), namespace.clone()?)))
+        .collect();
+    let context = Context {
         entity: entity_id(
             identifier.attribute(name::SCHEME).unwrap_or_default(),
             text(identifier).trim(),
         )?,
         period: period(required_child(node, name::PERIOD)?)?,
-        dimensions: Dimensions::new(pairs)?,
+        dimensions: Dimensions::new(pairs.into_iter().map(|(axis, member, _)| (axis, member)))?,
+        member_families: MemberFamilies::default(),
+    };
+    Ok(ReadContext {
+        context,
+        member_namespaces,
     })
 }
 
@@ -254,7 +286,7 @@ fn period(node: Node<'_, '_>) -> Result<Period, InvalidValue> {
 /// An explicit axis loses a leading `Statement` and a trailing `Axis`, and its member loses a
 /// trailing `Member` or `Domain`. A typed axis loses only a trailing `Axis`. A typed member keeps
 /// its content, without the prefix of a qualified name, as the Notes parser reads it.
-fn dimension(node: Node<'_, '_>) -> Result<(String, String), InvalidValue> {
+fn dimension(node: Node<'_, '_>) -> Result<(String, String, Option<String>), InvalidValue> {
     let axis = local_name(
         node.attribute(name::DIMENSION)
             .ok_or_else(|| missing_part(name::DIMENSION, node))?,
@@ -265,12 +297,18 @@ fn dimension(node: Node<'_, '_>) -> Result<(String, String), InvalidValue> {
         return Ok((
             axis_name.to_owned(),
             without_prefix(content.trim()).to_owned(),
+            None,
         ));
     }
     if !node.has_tag_name((XBRLDI_NAMESPACE, name::EXPLICIT_MEMBER)) {
         return Err(missing_part(name::EXPLICIT_MEMBER, node));
     }
     let member_text = text(node);
+    let member_namespace = member_text
+        .trim()
+        .split_once(PREFIX_SEPARATOR)
+        .and_then(|(prefix, _)| node.lookup_namespace_uri(Some(prefix)))
+        .map(str::to_owned);
     let member = local_name(member_text.trim());
     let member_name = MEMBER_SUFFIXES
         .iter()
@@ -282,6 +320,7 @@ fn dimension(node: Node<'_, '_>) -> Result<(String, String), InvalidValue> {
             .unwrap_or(axis_name)
             .to_owned(),
         member_name.to_owned(),
+        member_namespace,
     ))
 }
 

@@ -23,8 +23,10 @@ use self::document::{Document, PREFIX_SEPARATOR, XML_TRUE, name as xml_name};
 use crate::adapter::edgar::as_is::{
     Candidate, NumberedCopies, number_copies, undeclared_families, unsplit_namespace,
 };
-use crate::core::concept::ConceptName;
-use crate::core::fact::{AsIsFact, Decimals, FactValue, FilingSource, TaxonomyVersion};
+use crate::core::concept::{ConceptName, NamespaceFamily};
+use crate::core::fact::{
+    AsIsFact, Decimals, FactValue, FilingSource, MemberFamilies, TaxonomyVersion,
+};
 use crate::core::filing::{Filing, FilingId};
 use crate::core::finding::Finding;
 use crate::core::invalid_value::{InvalidValue, InvalidValueReason};
@@ -174,10 +176,9 @@ impl<'a, 'input> Parser<'_, 'a, 'input> {
         element: Node<'a, 'input>,
     ) -> Result<Candidate<CopyOrder, Node<'a, 'input>>, InvalidValue> {
         let (concept, taxonomy_version) = self.concept(element)?;
-        let context = self
-            .document
-            .context(element.attribute(xml_name::CONTEXT_REF).unwrap_or_default())?
-            .clone();
+        let context_id = element.attribute(xml_name::CONTEXT_REF).unwrap_or_default();
+        let mut context = self.document.context(context_id)?.clone();
+        context.member_families = self.member_families(context_id)?;
         let (unit, value, decimals) = self.content(element)?;
         let order = CopyOrder::new(decimals, &context.period);
         let fact = AsIsFact {
@@ -198,6 +199,30 @@ impl<'a, 'input> Parser<'_, 'a, 'input> {
             row: element,
             fact,
         })
+    }
+
+    /// Returns the family of the member on each explicit axis of the context, from its namespace
+    /// URI as [`Self::concept`] splits the namespace of a concept.
+    fn member_families(&self, context_id: &str) -> Result<MemberFamilies, InvalidValue> {
+        let families = self
+            .document
+            .member_namespaces(context_id)?
+            .iter()
+            .map(|(axis, namespace)| Ok((axis.as_str(), self.family(namespace)?)))
+            .collect::<Result<Vec<_>, InvalidValue>>()?;
+        Ok(MemberFamilies::new(families))
+    }
+
+    fn family(&self, namespace: &str) -> Result<NamespaceFamily, InvalidValue> {
+        let (family, _) = match self.registry.split_uri(namespace) {
+            Some(split) => split,
+            None => unsplit_namespace(
+                namespace,
+                self.document.is_extension(namespace),
+                &self.source.filing,
+            )?,
+        };
+        Ok(family)
     }
 
     fn concept(
@@ -450,6 +475,62 @@ mod tests {
                     .collect()
             })
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the family of the member on `axis` of each fact, as text.
+    fn member_families(body: &str, axis: &str) -> Vec<Option<String>> {
+        facts(body)
+            .iter()
+            .map(|fact| {
+                fact.context
+                    .member_families
+                    .get(axis)
+                    .map(ToString::to_string)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_give_the_filing_id_as_family_when_the_filer_defines_the_member() {
+        let body = r#"<context id="c"><entity><identifier scheme="http://www.sec.gov/CIK">1</identifier>
+            <segment><xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis">abc:CapitalClassCMember</xbrldi:explicitMember></segment></entity>
+            <period><instant>2026-09-30</instant></period></context>
+            <us-gaap:Assets contextRef="c" unitRef="usd" decimals="-6">100</us-gaap:Assets>"#;
+
+        let expected_result = vec![Some(filing_id().to_string())];
+
+        let result = member_families(body, "ClassOfStock");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_family_of_the_taxonomy_when_the_member_is_standard() {
+        let body = r#"<context id="c"><entity><identifier scheme="http://www.sec.gov/CIK">1</identifier>
+            <segment><xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis">us-gaap:CommonClassCMember</xbrldi:explicitMember></segment></entity>
+            <period><instant>2026-09-30</instant></period></context>
+            <us-gaap:Assets contextRef="c" unitRef="usd" decimals="-6">100</us-gaap:Assets>"#;
+
+        let expected_result = vec![Some("us-gaap".to_owned())];
+
+        let result = member_families(body, "ClassOfStock");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_family_when_the_member_is_typed() {
+        let body = r#"<context id="t"><entity><identifier scheme="http://www.sec.gov/CIK">1</identifier>
+            <segment><xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+            <us-gaap:QName.domain>us-gaap:LaborAndRelatedExpense</us-gaap:QName.domain></xbrldi:typedMember></segment></entity>
+            <period><instant>2026-09-30</instant></period></context>
+            <us-gaap:Assets contextRef="t" unitRef="usd" decimals="-6">100</us-gaap:Assets>"#;
+
+        let expected_result = vec![None];
+
+        let result = member_families(body, "StatementOfIncomeLocationBalance");
 
         assert_eq!(result, expected_result);
     }

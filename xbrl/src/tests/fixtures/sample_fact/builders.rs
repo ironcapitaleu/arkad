@@ -14,7 +14,8 @@ use crate::core::concept::{ConceptName, NamespaceFamily};
 use crate::core::confidence::Confidence;
 use crate::core::elements::IncomeStatementConcept;
 use crate::core::fact::{
-    AsIsFact, Context, Decimals, Dimensions, FactValue, FilingSource, TaxonomyVersion,
+    AsIsFact, Context, Decimals, Dimensions, FactValue, FilingSource, MemberFamilies,
+    TaxonomyVersion,
 };
 use crate::core::filing::{CompanyAttributes, EntityId, Filing, FilingId};
 use crate::core::fiscal_year_end::FiscalYearEnd;
@@ -116,6 +117,7 @@ pub fn fact(source: &FilingSource, local_name: &str, value: &str) -> AsIsFact {
             entity: apple(),
             period: fiscal_year_2024(),
             dimensions: Dimensions::default(),
+            member_families: MemberFamilies::default(),
         },
         concept: concept(local_name),
         taxonomy_version: Some(

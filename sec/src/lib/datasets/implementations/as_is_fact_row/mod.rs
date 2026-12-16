@@ -12,7 +12,9 @@ use arrow::array::{
 };
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
 use xbrl::core::concept::{ConceptName, NamespaceFamily};
-use xbrl::core::fact::{AsIsFact, Context, FactValue, FilingSource, TaxonomyVersion};
+use xbrl::core::fact::{
+    AsIsFact, Context, FactValue, FilingSource, MemberFamilies, TaxonomyVersion,
+};
 use xbrl::core::filing::{EntityId, FilingId};
 use xbrl::core::invalid_value::InvalidValue;
 use xbrl::core::unit::Unit;
@@ -327,6 +329,8 @@ impl<'a> FactColumns<'a> {
                     .map_err(invalid("entity_id"))?,
                 period,
                 dimensions: dimensions_at(self.dimensions, row).map_err(invalid("dimensions"))?,
+                // `as_is_facts` holds no member family, so a fact read back has none.
+                member_families: MemberFamilies::default(),
             },
             concept: ConceptName::new(
                 NamespaceFamily::new(self.concept_families.value(row))
@@ -414,6 +418,7 @@ mod tests {
                 ),
                 dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
                     .expect(parse),
+                member_families: MemberFamilies::default(),
             },
             concept: ConceptName::new(NamespaceFamily::new("us-gaap").expect(parse), "Revenues")
                 .expect(parse),
