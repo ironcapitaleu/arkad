@@ -316,8 +316,8 @@ pub struct FilingRows {
   class sum from a common-stock component. A unit of `transform_version` 6 or later holds the
   total with the rule `class-sum@2`, which counts a class that a filing reports twice only once
   ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
-  version gets it from a full replay with `ARKAD_UNITS=all`. Silver must run again for the history
-  this way, and the project lead decides when ("Replays" of the job design).
+  version gets it from a full replay with `ARKAD_UNITS=all`. The history needs this replay. The
+  project lead decides when it runs ("Replays" of the job design).
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

@@ -27,11 +27,11 @@ use super::taxonomy::share_class::{ComponentRole, ShareClassAxes, ShareClassAxis
 /// The rule ID of a total from the sum over the classes of stock.
 pub const CLASS_SUM: &str = "core/share-total/class-sum@2";
 
-/// The word before the letter of a class in a member name.
-const CLASS_WORD: &str = "Class";
-
 /// The rule ID of a total from the equity component that holds the common stock.
 pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
+
+/// The word before the letter of a class in a member name.
+const CLASS_WORD: &str = "Class";
 
 /// Adds one candidate of the shares outstanding without dimensions for each entity and date of
 /// the filing that has none.
@@ -269,16 +269,16 @@ const fn numeric(class: &AsIsFact) -> Option<&BigDecimal> {
     }
 }
 
-/// Returns the class letter of a member: the capital right after `Class`, if a capital, a digit,
-/// or the end of the name follows it. `CommonClassC` and `CapitalClassC` give `C`, and
-/// `ClassACommonStock` gives `A`.
+/// Returns the class letter of a member: the capital right after `Class`, if a capital or the end
+/// of the name follows it. `CommonClassC` and `CapitalClassC` give `C`, and `ClassACommonStock`
+/// gives `A`. `CommonClassB1` gives no letter, so a class `B1` never matches a class `B`.
 fn class_letter(member: &str) -> Option<char> {
     member.match_indices(CLASS_WORD).find_map(|(index, _)| {
         let mut rest = member[index + CLASS_WORD.len()..].chars();
         let letter = rest.next().filter(char::is_ascii_uppercase)?;
         match rest.next() {
             None => Some(letter),
-            Some(next) if next.is_ascii_uppercase() || next.is_ascii_digit() => Some(letter),
+            Some(next) if next.is_ascii_uppercase() => Some(letter),
             Some(_) => None,
         }
     })
@@ -750,7 +750,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns `shares` with the family of its member: `us-gaap`, or the filing for an extension.
+    /// Returns `fact` with the family of its member: `us-gaap`, or the filing for an extension.
     fn with_family(mut fact: AsIsFact, family: &str) -> AsIsFact {
         let axis = fact
             .context
@@ -869,6 +869,54 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_extension_class_when_a_digit_follows_its_letter() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassB", "10000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "ClassB1CommonStock", "10000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(20_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_extension_class_when_its_member_has_no_class_letter() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalStock", "5468000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(10_936_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_class_when_its_member_has_no_family() {
         let filing = filing();
         let facts = vec![
@@ -929,9 +977,10 @@ mod tests {
             "CommonClassB1",
             "Classic",
             "CommonStock",
+            "ClassOfStockClassB",
         ];
 
-        let expected_result = vec![Some('C'), Some('C'), Some('A'), Some('B'), None, None];
+        let expected_result = vec![Some('C'), Some('C'), Some('A'), None, None, None, Some('B')];
 
         let result: Vec<Option<char>> = members.into_iter().map(class_letter).collect();
 
