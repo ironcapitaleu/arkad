@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-772 comment `6e16928d`](https://linear.app/state-machine/issue/STA-772#comment-6e16928d), accessed 2026-12-16) |
+| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-772 comment `6e16928d`](https://linear.app/state-machine/issue/STA-772#comment-6e16928d), accessed 2026-12-16), with decision 3 as corrected ([STA-772 comment `38f69ed2`](https://linear.app/state-machine/issue/STA-772#comment-38f69ed2), accessed 2026-12-16) |
 | Date | 2026-12-15 |
 | Deciders | The project lead |
 | Ticket | [STA-769](https://linear.app/state-machine/issue/STA-769), accessed 2026-12-15 |
@@ -56,8 +56,10 @@ of each filing. `silver.candidates` holds it, with `rule`, `inputs`, `filing_id`
 1. Gold reads the candidates of `SharesOutstanding` without dimensions and without a scope.
 2. The step `refresh_mirror` copies them into the table `mirror_share_totals`, by the units of the
    dataset `candidates`. The table replaces `mirror_as_is_facts`, which held the share facts.
-3. The first gold run after the change runs in the mode `full`, because the ledger `built_units`
-   then names units of `candidates` in place of units of `as_is_facts`.
+3. The next run in the mode `daily` moves the ledger `built_units` from units of `as_is_facts` to
+   units of `candidates`. The old ledger rows are all in the delete set, and every candidate unit
+   is in the insert set: 0.68 GB of files on 2026-12-16, under the guard of 2 GB. No run in the
+   mode `full` is needed.
 
 ### Consequences
 

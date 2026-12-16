@@ -10,5 +10,41 @@
     "accepted": "2026-12-03T21:30:00Z",
     "source": "instance",
     "unit_key": "2026-12-02"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "cik": "0000320193",
+    "period_end": "2026-10-17",
+    "value": 300,
+    "rule": "core/share-total/class-sum@2",
+    "input_members": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      },
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      }
+    ],
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000011",
+    "cik": "0000320193",
+    "period_end": "2026-09-27",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
   }
 ]

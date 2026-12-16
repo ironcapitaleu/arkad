@@ -106,7 +106,9 @@ SELECT
   rule,
   ARRAY(
     SELECT dimension
-    FROM UNNEST(inputs) AS input, UNNEST(input.item.dimensions) AS dimension
+    FROM UNNEST(inputs) AS input WITH OFFSET AS input_offset,
+      UNNEST(input.item.dimensions) AS dimension WITH OFFSET AS dimension_offset
+    ORDER BY input_offset, dimension_offset
   ) AS input_members,
   filed,
   accepted,
@@ -129,7 +131,8 @@ FROM (
 WHERE concept = 'SharesOutstanding'
   AND ARRAY_LENGTH(dimensions) = 0
   AND scope IS NULL
-  AND quarters IS NULL;
+  AND quarters = 0
+  AND period_start IS NULL;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)

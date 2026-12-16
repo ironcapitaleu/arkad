@@ -453,7 +453,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 The files of `sql/` name no US GAAP element, axis, or member. They name only standard concepts,
 such as `Revenue`, `EarningsPerShareBasic`, and `SharesOutstanding`. These names belong to the
-contract of the files.
+contract of the files. [ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md)
+records why gold reads standardized values from silver.
 
 ## Fixtures
 

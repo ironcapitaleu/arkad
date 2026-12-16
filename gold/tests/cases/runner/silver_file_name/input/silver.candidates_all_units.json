@@ -9,9 +9,10 @@
     "source": "instance",
     "unit_key": "2026-12-03",
     "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/part-a.parquet",
-    "quarters": null,
+    "quarters": 0,
     "scope": null,
-    "inputs": []
+    "inputs": [],
+    "period_start": null
   },
   {
     "filing_id": "0000320193-26-000001",
@@ -23,9 +24,10 @@
     "source": "instance",
     "unit_key": "2026-12-03",
     "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/part-b.parquet",
-    "quarters": null,
+    "quarters": 0,
     "scope": null,
-    "inputs": []
+    "inputs": [],
+    "period_start": null
   },
   {
     "filing_id": "0000789019-26-000002",
@@ -37,8 +39,9 @@
     "source": "instance",
     "unit_key": "2026-12-02",
     "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-02/part-b.parquet",
-    "quarters": null,
+    "quarters": 0,
     "scope": null,
-    "inputs": []
+    "inputs": [],
+    "period_start": null
   }
 ]

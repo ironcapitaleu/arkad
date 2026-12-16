@@ -285,10 +285,10 @@ A daily read of the full view `candidates` costs more than the read of the units
 
 `mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
 `input_members`, `filed`, `accepted`, `source`, and `unit_key`. A candidate of silver enters the
-table if its concept is `SharesOutstanding`, with no dimensions, no scope, and no `quarters`: the
-total of shares of a filing and date ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md),
+table if its concept is `SharesOutstanding` at an instant (`quarters` 0 and no `period_start`), with no
+dimensions and no scope: the total of shares of a filing and date ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md),
 Amendment 1). `value` is null for a blocked total. `input_members` holds the axis and member pairs
-of the inputs of the candidate, in their order. It keeps the shape of silver: a repeated record
+of the inputs of the candidate, in the order of the inputs and of their dimensions. It keeps the shape of silver: a repeated record
 `item` with `axis` and `member`
 ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
 
@@ -320,9 +320,7 @@ candidate units of `silver.unit_manifests` with the snapshot:
 In the mode `full`, `refresh_mirror` empties `mirror_share_totals` and the ledger, and every current
 candidate unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
 with the argument `full: true` of `gold-daily`. The first run needs it, because the empty ledger
-puts every candidate unit, about 0.7 GB of files on 2026-12-16, in the insert set. The first run after
-the ledger changed its dataset runs in the mode `full` too
-([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1).
+puts every candidate unit, about 0.7 GB of files on 2026-12-16, in the insert set.
 
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
@@ -646,8 +644,8 @@ The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-0
 `mirror_standardized_facts` also holds the one-year `Revenue` and `OperatingIncome` values with
 dimensions: about 1 million rows, about 0.2 GB more. This is an estimate from 14,991 rows in 1 of 64
 buckets ([ADR 0113](../../docs/adr/0113-gold-reads-standardized-values-from-silver.md)).
-`mirror_share_totals` holds one row per filing, date, and unit. The share facts without dimensions
-or with one dimension gave 904,248 such rows in `mirror_as_is_facts` on 2026-12-16, so the table
+`mirror_share_totals` holds one row per filing, date, and unit. The share facts of the as-is units
+with zero or one dimension gave 904,248 such rows on 2026-12-16, so the table
 holds about 0.9 million rows of about 150 bytes, about 0.14 GB. This is an estimate.
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of

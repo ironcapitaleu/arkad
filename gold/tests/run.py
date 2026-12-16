@@ -8,8 +8,9 @@ BigQuery script: one temp table per input table, the SQL file under test, and on
 that returns each expected table as JSON. The script reads no real table and writes no table.
 
 Before the cases, the runner checks the filter of each file of `gold/sql/` that reads a silver
-external table of all units, such as `candidates_all_units`. Only `unit_key IN UNNEST(...)` makes BigQuery skip the folders of the other
-units. A filter on `(source, unit_key)` or on a `STRUCT(...)` with `unit_key` reads every unit.
+external table of all units, such as `candidates_all_units`. Only `unit_key IN UNNEST(...)` makes
+BigQuery skip the folders of the other units. A filter on `(source, unit_key)` or on a
+`STRUCT(...)` with `unit_key` reads every unit.
 
 The runner exits with status 1 if a check or a case fails. See `gold/tests/README.md`.
 """
