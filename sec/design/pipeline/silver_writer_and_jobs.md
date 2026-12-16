@@ -501,7 +501,8 @@ that the replay drops gets `removed` rows. The plan step reads the entities of a
 `entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`. It reads
 each unit of "now" once, and each unit of "then" that is not in "now". It keeps two sets: the
 entities of all current units, and the entities of the changed units. An entity is in many units,
-so the memory of the step grows with the count of entities, not with the count of units.
+so the memory of the step grows with the count of entities, not with the count of units
+([ADR 0130, Amendment 1](../../../docs/adr/0130-memory-of-the-series-plan-step.md#amendment-1-the-plan-step-holds-no-series-inputs-and-one-entity-set)).
 
 Each unit with a `written_at` after the `computed_at` of the latest run that counts is in "now" and
 not in "then". So the set holds every unit that the contract asks for. It also holds a unit whose

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-16 ([STA-772 comment `ed2e9f7b`](https://linear.app/state-machine/issue/STA-772#comment-ed2e9f7b), accessed 2026-12-16) |
+| Status | Accepted by the project lead on 2026-12-16 ([STA-772 comment `ed2e9f7b`](https://linear.app/state-machine/issue/STA-772#comment-ed2e9f7b), accessed 2026-12-16). Amendment 1 proposed on 2026-12-16. The project lead confirms it |
 | Date | 2026-12-16 |
 | Deciders | The project lead |
 | Ticket | [STA-772](https://linear.app/state-machine/issue/STA-772), accessed 2026-12-16 |
@@ -32,6 +32,64 @@ builds no gold.
 
 1. **A task of `series-plan` has 2 GiB.** The CPU, the timeout, and the attempts stay.
 2. **The plan steps of `transform` keep 512 MiB.** None of them ran out of memory.
+
+## Amendment 1: The Plan Step Holds No Series Inputs and One Entity Set
+
+Date: 2026-12-16. Ticket: [STA-852](https://linear.app/state-machine/issue/STA-852), accessed
+2026-12-16.
+
+### Reason
+
+The open question of this ADR asks why the plan needs more than 283 MiB. On 2026-12-16, a copy of
+the inputs of `series-plan-6grmv` on a local disk answered it. The copy held the `unit_manifests`
+of `arkad-dev-516509`, the `candidates` parts of the current units and of the plan
+`2026-12-16T163014.544Z`, and that plan. The binary `series` with `ARKAD_JOB_STEP=plan` ran on it,
+and `VmHWM` of `/proc` gave the peak resident memory:
+
+| Binary | Peak resident memory | Plan |
+| ------ | -------------------- | ---- |
+| Commit `bbb99a1d` | 626 MiB | Delta, 4,998 entities, 50 tasks |
+| With decision 3 only | 443 to 462 MiB | The same plan |
+| With decisions 3 and 4 | 98 to 120 MiB | The same plan |
+
+Two parts of the step grow with the history of the store, not with the entities of the run:
+
+- Each read of `unit_manifests` decoded the rows of every list file before it filtered them. The
+  step keeps every current series unit: 523 of `standardized_facts` and 523 of `findings`. A series
+  task names each part that it read in the `inputs` of its unit. On 2026-12-16 the current units
+  of each series dataset named 237,551 inputs, with 27.5 MB of key text. Each series run adds to
+  them.
+- The step held the entities of each `candidates` unit up to three times. The 115 current units
+  hold 47.8 million rows in 474 parts, and most entities are in many units.
+
+The Cloud Run metric `container/memory/utilizations` of `series-plan`, as the 99th percentile per
+minute, read on 2026-12-16, shows the growth. From 2026-12-10 to 2026-12-16 every plan peaked at
+60% to 84% of 512 MiB, a delta of 59 entities included. The delta after the replay did not cause
+the peak. It only went past the limit.
+
+Option C of this ADR reads only 2 columns of each part. The step already decodes only
+`entity_scheme` and `entity_id`, and the largest part has 2.3 MiB. So option C does not reach the
+cause.
+
+### Decision
+
+3. **The plan step keeps one set of the entities of all current `candidates` units, and one set of
+   the entities of the changed units.** Its memory grows with the count of entities, not with the
+   count of units.
+4. **The plan step reads every unit with no `inputs`, and decodes one list file at a time.** The
+   plan names no `inputs`.
+5. **A task of `series-plan` keeps 2 GiB.** Decision 1 stands. The base runs and the lookbacks of
+   the next days show the peak in Cloud Run. A later amendment can lower the memory on that
+   measurement.
+
+### Consequences
+
+- The test `sec/tests/series_plan_peak_memory.rs` fails if the peak of the step grows by more than
+  half when the store holds four times the `candidates` units and four times the older series
+  units.
+- The worker step of `series` still reads the series units with their `inputs`. This amendment
+  does not change it.
+- A plan that fails after it takes the lease still keeps the lease until it expires.
 
 ## Options Considered
 
