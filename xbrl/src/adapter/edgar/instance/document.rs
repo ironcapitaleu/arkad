@@ -160,7 +160,7 @@ impl<'a, 'input> Document<'a, 'input> {
     }
 
     /// Returns the axis and the namespace URI of the member on each explicit axis of the context
-    /// with the ID, in axis order. A typed member has no namespace and no entry.
+    /// with the ID, in document order. A typed member has no namespace and no entry.
     ///
     /// # Errors
     ///

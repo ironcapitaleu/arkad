@@ -203,7 +203,7 @@ impl<'a, 'input> Parser<'_, 'a, 'input> {
 
     /// Returns the family of the member on each explicit axis of the context, from its namespace
     /// URI as [`Self::concept`] splits the namespace of a concept. A namespace that gives no family
-    /// leaves its axis out, as the Notes parser does, and keeps the fact.
+    /// leaves its axis out and keeps the fact.
     fn member_families(&self, context_id: &str) -> Result<MemberFamilies, InvalidValue> {
         let families = self
             .document
@@ -530,6 +530,20 @@ mod tests {
         let expected_result = vec![None];
 
         let result = member_families(body, "StatementOfIncomeLocationBalance");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_fact_without_a_family_when_the_member_namespace_holds_whitespace() {
+        let body = r#"<context id="c" xmlns:bad="http://x y"><entity><identifier scheme="http://www.sec.gov/CIK">1</identifier>
+            <segment><xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis">bad:OtherClassMember</xbrldi:explicitMember></segment></entity>
+            <period><instant>2026-09-30</instant></period></context>
+            <us-gaap:Assets contextRef="c" unitRef="usd" decimals="-6">100</us-gaap:Assets>"#;
+
+        let expected_result = vec![None];
+
+        let result = member_families(body, "ClassOfStock");
 
         assert_eq!(result, expected_result);
     }
