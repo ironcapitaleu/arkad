@@ -423,6 +423,26 @@ mod tests {
     }
 
     #[test]
+    fn should_return_the_pairs_sorted_by_axis_when_member_families_hold_two_axes() {
+        let families = MemberFamilies::new([
+            ("ZAxis", family_of("sec:0000320193-26-000001")),
+            ("AAxis", family_of("us-gaap")),
+        ]);
+
+        let expected_result = vec![
+            ("AAxis".to_owned(), family_of("us-gaap")),
+            ("ZAxis".to_owned(), family_of("sec:0000320193-26-000001")),
+        ];
+
+        let result: Vec<(String, NamespaceFamily)> = families
+            .iter()
+            .map(|(axis, family)| (axis.to_owned(), family.clone()))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_later_family_when_two_pairs_name_one_axis() {
         let families = MemberFamilies::new([
             ("ClassOfStock", family_of("us-gaap")),
