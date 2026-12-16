@@ -159,8 +159,9 @@ fn member_labels(members: &[MemberTagRow]) -> Vec<MemberLabel> {
 }
 
 /// Returns the namespace family of each member row, under the member name that the `dim` rows
-/// hold: the tag without its suffix `Member` or `Domain`, as `member_name` gives it. A row of the filing gives the filing ID.
-/// A row whose `version` the registry does not split keeps its full `version`.
+/// hold: the tag without its suffix `Member` or `Domain`, as [`member_name`] gives it. A tag
+/// without such a suffix gives no family. A row of the filing gives the filing ID. A row whose
+/// `version` the registry does not split keeps its full `version`.
 fn member_families(
     members: &[MemberTagRow],
     parser: &Parser<'_>,

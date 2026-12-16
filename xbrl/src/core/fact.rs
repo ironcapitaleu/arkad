@@ -237,7 +237,8 @@ pub struct FilingSource {
     pub accepted: Option<Timestamp>,
 }
 
-/// What a fact is about: the entity, the period, and the axis and member pairs.
+/// What a fact is about: the entity, the period, the axis and member pairs, and the family of each
+/// member.
 ///
 /// This is the context of a fact, as XBRL defines it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
