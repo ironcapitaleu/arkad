@@ -10,6 +10,8 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
+use bigdecimal::BigDecimal;
+
 use super::alias::{FilingCandidates, computed_sum};
 use super::candidate::{Candidate, CandidateValue};
 use super::confidence::Confidence;
@@ -23,7 +25,10 @@ use super::taxonomy::registry::Registry;
 use super::taxonomy::share_class::{ComponentRole, ShareClassAxes, ShareClassAxisKind};
 
 /// The rule ID of a total from the sum over the classes of stock.
-pub const CLASS_SUM: &str = "core/share-total/class-sum@1";
+pub const CLASS_SUM: &str = "core/share-total/class-sum@2";
+
+/// The word before the letter of a class in a member name.
+const CLASS_WORD: &str = "Class";
 
 /// The rule ID of a total from the equity component that holds the common stock.
 pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
@@ -40,7 +45,10 @@ pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 ///
 /// 1. The facts on an axis of kind [`ShareClassAxisKind::ClassOfStock`] give their sum, with the
 ///    rule [`CLASS_SUM`], confidence [`Confidence::Computed`], the least precise `decimals`, and
-///    the value key of each class in `inputs`.
+///    the value key of each summed class in `inputs`. An extension class drops out if a standard
+///    class has the same class letter and the same value. A class is an extension if the family of
+///    its member is one that the registry does not declare, and standard if the registry declares
+///    it. A class without a family, or without a letter, stays.
 /// 2. Else the fact of the first [`ComponentRole`] in [`ComponentRole::ALL`] gives its value, with
 ///    the rule [`COMMON_STOCK`] and confidence [`Confidence::Synonym`].
 ///
@@ -138,10 +146,11 @@ impl<'a> Group<'a> {
                 inputs,
             );
         }
-        if let Some(first) = self.classes.first().copied() {
+        let classes = without_copied_classes(&self.classes, registry);
+        if let Some(first) = classes.first().copied() {
             // `share_place` keeps only numeric facts, so the sum always has a value.
-            let value = computed_sum(self.classes.iter().copied())?;
-            let mut inputs: Vec<FactKey> = self.classes.iter().map(|class| class.key()).collect();
+            let value = computed_sum(classes.iter().copied())?;
+            let mut inputs: Vec<FactKey> = classes.iter().map(|class| class.key()).collect();
             inputs.sort();
             return candidate(first, element, registry, value, CLASS_SUM, inputs);
         }
@@ -191,6 +200,88 @@ impl<'a> Group<'a> {
             vec![component.key()],
         )
     }
+}
+
+/// Returns the classes without each extension class that copies a standard class: same class
+/// letter, same value.
+fn without_copied_classes<'a>(
+    classes: &[&'a AsIsFact],
+    registry: &Registry<'_>,
+) -> Vec<&'a AsIsFact> {
+    let standard: Vec<(char, &BigDecimal)> = classes
+        .iter()
+        .filter(|class| member_kind(class, registry) == Some(MemberKind::Standard))
+        .filter_map(|class| Some((class_letter(member_of(class)?)?, numeric(class)?)))
+        .collect();
+    classes
+        .iter()
+        .copied()
+        .filter(|class| {
+            if member_kind(class, registry) != Some(MemberKind::Extension) {
+                return true;
+            }
+            let copy = member_of(class)
+                .and_then(class_letter)
+                .zip(numeric(class))
+                .is_some_and(|(letter, value)| {
+                    standard.iter().any(|(standard_letter, standard_value)| {
+                        *standard_letter == letter && *standard_value == value
+                    })
+                });
+            !copy
+        })
+        .collect()
+}
+
+/// Whether the member of a class belongs to a taxonomy that the registry declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MemberKind {
+    Standard,
+    Extension,
+}
+
+/// Returns the kind of the member of the one pair of `class`, or `None` if it has no family.
+fn member_kind(class: &AsIsFact, registry: &Registry<'_>) -> Option<MemberKind> {
+    let (axis, _) = class.context.dimensions.iter().next()?;
+    let family = class.context.member_families.get(axis)?;
+    Some(if registry.declaration(family).is_some() {
+        MemberKind::Standard
+    } else {
+        MemberKind::Extension
+    })
+}
+
+/// Returns the member of the one pair of `class`.
+fn member_of(class: &AsIsFact) -> Option<&str> {
+    class
+        .context
+        .dimensions
+        .iter()
+        .next()
+        .map(|(_, member)| member)
+}
+
+/// Returns the value of `class`, or `None` if it is not numeric.
+const fn numeric(class: &AsIsFact) -> Option<&BigDecimal> {
+    match &class.value {
+        FactValue::Numeric(value) => Some(value),
+        FactValue::Text(_) | FactValue::Nil => None,
+    }
+}
+
+/// Returns the class letter of a member: the capital right after `Class`, if a capital, a digit,
+/// or the end of the name follows it. `CommonClassC` and `CapitalClassC` give `C`, and
+/// `ClassACommonStock` gives `A`.
+fn class_letter(member: &str) -> Option<char> {
+    member.match_indices(CLASS_WORD).find_map(|(index, _)| {
+        let mut rest = member[index + CLASS_WORD.len()..].chars();
+        let letter = rest.next().filter(char::is_ascii_uppercase)?;
+        match rest.next() {
+            None => Some(letter),
+            Some(next) if next.is_ascii_uppercase() || next.is_ascii_digit() => Some(letter),
+            Some(_) => None,
+        }
+    })
 }
 
 /// Returns the group and the place of `fact` if it is a share fact of `element`.
@@ -285,8 +376,9 @@ mod tests {
 
     use super::*;
     use crate::core::alias::resolve_aliases;
+    use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
-    use crate::core::fact::{Decimals, FilingSource};
+    use crate::core::fact::{Decimals, FilingSource, MemberFamilies};
     use crate::core::taxonomy::registry::Plugin;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
@@ -658,11 +750,199 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns `shares` with the family of its member: `us-gaap`, or the filing for an extension.
+    fn with_family(mut fact: AsIsFact, family: &str) -> AsIsFact {
+        let axis = fact
+            .context
+            .dimensions
+            .iter()
+            .next()
+            .map(|(axis, _)| axis.to_owned())
+            .expect("Given a class fact, the fact should always have one pair");
+        let family = NamespaceFamily::new(family).expect(
+            "Given a hardcoded family without whitespace, the creation should always succeed",
+        );
+        fact.context.member_families = MemberFamilies::new([(axis, family)]);
+        fact
+    }
+
+    const EXTENSION: &str = "sec:0001652044-24-000079";
+
+    #[test]
+    fn should_drop_the_extension_class_when_it_copies_a_standard_class() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(11_301_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_extension_class_when_its_value_differs_from_the_standard_class() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalClassC", "100000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(5_568_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_extension_class_when_the_standard_class_has_another_letter() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassA", "5468000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalClassB", "5468000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(10_936_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_standard_classes_when_they_share_a_letter_and_a_value() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassA", "100000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "ClassACommonStock", "100000000"),
+                "us-gaap",
+            ),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(200_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_class_when_its_member_has_no_family() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(10_936_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_only_the_summed_classes_in_the_inputs_when_a_class_drops_out() {
+        let filing = filing();
+        let class_c = with_family(
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+            "us-gaap",
+        );
+        let copy = with_family(
+            shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+            EXTENSION,
+        );
+        let facts = vec![class_c.clone(), copy];
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+        let copies = more_precise(&facts);
+        let resolved = resolve_aliases(&copies, &registry);
+
+        let expected_result = vec![class_c.key()];
+
+        let result: Vec<FactKey> = add_share_totals(resolved, &copies, &registry)
+            .candidates
+            .into_iter()
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_letter_after_class_for_each_member_name() {
+        let members = [
+            "CommonClassC",
+            "CapitalClassC",
+            "ClassACommonStock",
+            "CommonClassB1",
+            "Classic",
+            "CommonStock",
+        ];
+
+        let expected_result = vec![Some('C'), Some('C'), Some('A'), Some('B'), None, None];
+
+        let result: Vec<Option<char>> = members.into_iter().map(class_letter).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_parse_each_rule_id_of_the_module() {
         let texts = [CLASS_SUM, COMMON_STOCK];
 
-        let expected_result = vec![1, 1];
+        let expected_result = vec![2, 1];
 
         let result: Vec<u32> = texts
             .iter()

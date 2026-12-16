@@ -1746,8 +1746,11 @@ candidate of `SharesOutstanding` without dimensions per entity and date that has
 1. The value without dimensions from the alias list wins, even if the alias rule blocks it. The
    rule adds nothing.
 2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
-   `core/share-total/class-sum@1`, confidence `Computed`, and the key of each class in `inputs`. A
-   conflict on a class blocks the sum, even if every class has a conflict.
+   `core/share-total/class-sum@2`, confidence `Computed`, and the key of each class in `inputs`. A
+   conflict on a class blocks the sum, even if every class has a conflict. An extension class drops out if a
+   standard class has the same class letter and the same value, as Alphabet reports `CapitalClassC`
+   next to `CommonClassC`. The family of each member tells an extension from a standard class
+   ([ADR 0129](../docs/adr/0129-member-family-next-to-each-dimension.md)).
 3. Else the equity component of the first `ComponentRole` gives its value, with the rule
    `core/share-total/common-stock@1` and confidence `Synonym`. A conflict on that component
    blocks the total, and the next role does not fill in.
