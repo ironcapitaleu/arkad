@@ -10,6 +10,7 @@ use thiserror::Error;
 use super::Taxonomy;
 use super::family::FamilyDeclaration;
 use super::segment::SegmentAxes;
+use super::share_class::ShareClassAxes;
 use crate::core::concept::NamespaceFamily;
 use crate::core::fact::TaxonomyVersion;
 use crate::core::release::TaxonomyReleaseId;
@@ -32,6 +33,7 @@ use crate::core::release::TaxonomyReleaseId;
 pub struct Registry<'a> {
     plugins: Vec<Plugin<'a>>,
     families: BTreeMap<NamespaceFamily, Entry>,
+    share_class_axes: BTreeMap<usize, &'a dyn ShareClassAxes>,
 }
 
 /// One plug-in of a [`Registry`], with or without segment axes.
@@ -87,7 +89,40 @@ impl<'a> Registry<'a> {
             }
         }
         reject_overlap(&families)?;
-        Ok(Self { plugins, families })
+        Ok(Self {
+            plugins,
+            families,
+            share_class_axes: BTreeMap::new(),
+        })
+    }
+
+    /// Returns the registry with the share-class axes of one of its plug-ins.
+    ///
+    /// `axes` must be the same object as a plug-in of the registry, so the axes and the alias lists
+    /// of a family always come from one taxonomy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RegistryError::MissingShareClassPlugin`] if no plug-in of the registry is `axes`,
+    /// and [`RegistryError::DuplicateShareClassAxes`] if the plug-in has share-class axes already.
+    pub fn with_share_class_axes(
+        mut self,
+        axes: &'a dyn ShareClassAxes,
+    ) -> Result<Self, RegistryError> {
+        let taxonomy: &dyn Taxonomy = axes;
+        let index = self
+            .plugins
+            .iter()
+            .position(|plugin| std::ptr::addr_eq(plugin.taxonomy(), taxonomy))
+            .ok_or_else(|| RegistryError::MissingShareClassPlugin {
+                release: axes.release().id.clone(),
+            })?;
+        if self.share_class_axes.insert(index, axes).is_some() {
+            return Err(RegistryError::DuplicateShareClassAxes {
+                release: axes.release().id.clone(),
+            });
+        }
+        Ok(self)
     }
 
     /// Returns the plug-in that resolves the family, or `None` if no plug-in resolves it.
@@ -106,6 +141,14 @@ impl<'a> Registry<'a> {
             Plugin::WithSegmentAxes(plugin) => Some(plugin),
             Plugin::Taxonomy(_) => None,
         }
+    }
+
+    /// Returns the share-class axes of the plug-in that resolves the family, or `None` if no
+    /// plug-in resolves it or the resolver has no share-class axes.
+    #[must_use]
+    pub fn share_class_axes(&self, family: &NamespaceFamily) -> Option<&'a dyn ShareClassAxes> {
+        let index = self.families.get(family)?.resolver?;
+        self.share_class_axes.get(&index).copied()
     }
 
     /// Returns the release IDs of the plug-ins, in the order the registry received them.
@@ -230,7 +273,11 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
     plugins[index].taxonomy().release().id.clone()
 }
 
-/// The error of [`Registry::new`] and [`Registry::with_plugins`] when the declarations of the plug-ins conflict.
+/// The error of [`Registry::new`], [`Registry::with_plugins`], and
+/// [`Registry::with_share_class_axes`].
+///
+/// The declarations of the plug-ins conflict, the share-class axes are not a plug-in of the
+/// registry, or the axes are attached twice.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum RegistryError {
@@ -271,6 +318,24 @@ pub enum RegistryError {
         first: NamespaceFamily,
         /// The second family, in sort order.
         second: NamespaceFamily,
+    },
+
+    /// The share-class axes are not a plug-in of the registry, so no family routes to them.
+    #[error(
+        "[MissingShareClassPlugin] The share-class axes of release '{release}' are not a plug-in of the registry"
+    )]
+    MissingShareClassPlugin {
+        /// The release of the share-class axes.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The share-class axes of one plug-in were attached twice.
+    #[error(
+        "[DuplicateShareClassAxes] The share-class axes of release '{release}' were attached twice"
+    )]
+    DuplicateShareClassAxes {
+        /// The release of the plug-in.
+        release: TaxonomyReleaseId,
     },
 
     /// One plug-in declares one family twice.
@@ -355,6 +420,162 @@ mod tests {
         let expected_result = vec![release_id("us-gaap/2026"), release_id("srt/2026")];
 
         let result: Vec<TaxonomyReleaseId> = registry.release_ids().cloned().collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_share_class_axes_when_none_are_attached() {
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = None;
+
+        let result = registry
+            .share_class_axes(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_share_class_axes_of_the_resolver_when_attached_by_release() {
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+
+        let expected_result = Some(release_id("us-gaap/2026"));
+
+        let result = registry
+            .share_class_axes(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_share_class_axes_when_another_plugin_resolves_the_family() {
+        let us_gaap = us_gaap();
+        let srt = plugin(
+            "srt/2026",
+            vec![declaration("srt", "http://fasb.org/srt/{release}", true)],
+        );
+        let registry = Registry::new(vec![&us_gaap, &srt])
+            .expect("Given two plug-ins with distinct families, the creation should always succeed")
+            .with_share_class_axes(&us_gaap)
+            .expect(
+                "Given the axes of a plug-in of the registry, the registry should always take them",
+            );
+
+        let expected_result = None;
+
+        let result = registry
+            .share_class_axes(&family("srt"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_share_class_axes_of_the_second_plugin_when_attached_to_it() {
+        let us_gaap = us_gaap();
+        let srt = plugin(
+            "srt/2026",
+            vec![declaration("srt", "http://fasb.org/srt/{release}", true)],
+        );
+        let registry = Registry::new(vec![&us_gaap, &srt])
+            .expect("Given two plug-ins with distinct families, the creation should always succeed")
+            .with_share_class_axes(&srt)
+            .expect(
+                "Given the axes of a plug-in of the registry, the registry should always take them",
+            );
+
+        let expected_result = Some(release_id("srt/2026"));
+
+        let result = registry
+            .share_class_axes(&family("srt"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_share_class_plugin_when_another_object_has_the_release() {
+        let other_build = us_gaap();
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = Err(RegistryError::MissingShareClassPlugin {
+            release: release_id("us-gaap/2026"),
+        });
+
+        let result = registry.with_share_class_axes(&other_build).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_duplicate_share_class_axes_when_attached_twice() {
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+
+        let expected_result = Err(RegistryError::DuplicateShareClassAxes {
+            release: release_id("us-gaap/2026"),
+        });
+
+        let result = registry.with_share_class_axes(&us_gaap).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_release_when_the_share_class_axes_are_not_a_plugin() {
+        let error = RegistryError::MissingShareClassPlugin {
+            release: release_id("srt/2026"),
+        };
+
+        let expected_result = "[MissingShareClassPlugin] The share-class axes of release 'srt/2026' are not a plug-in of the registry";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_release_when_the_share_class_axes_are_attached_twice() {
+        let error = RegistryError::DuplicateShareClassAxes {
+            release: release_id("us-gaap/2026"),
+        };
+
+        let expected_result = "[DuplicateShareClassAxes] The share-class axes of release 'us-gaap/2026' were attached twice";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_share_class_plugin_when_no_plugin_has_the_release() {
+        let us_gaap = us_gaap();
+        let srt = plugin(
+            "srt/2026",
+            vec![declaration("srt", "http://fasb.org/srt/{release}", true)],
+        );
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = Err(RegistryError::MissingShareClassPlugin {
+            release: release_id("srt/2026"),
+        });
+
+        let result = registry.with_share_class_axes(&srt).map(|_| ());
 
         assert_eq!(result, expected_result);
     }
