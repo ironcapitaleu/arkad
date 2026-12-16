@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-16 ([STA-770 comment `5f4d567c`](https://linear.app/state-machine/issue/STA-770#comment-5f4d567c), accessed 2026-12-16) |
+| Status | Accepted by the project lead on 2026-12-16 ([STA-770 comment `5f4d567c`](https://linear.app/state-machine/issue/STA-770#comment-5f4d567c), accessed 2026-12-16). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-770 comment `05facc4f`](https://linear.app/state-machine/issue/STA-770#comment-05facc4f), accessed 2026-12-16) |
 | Date | 2026-12-16 |
 | Deciders | The project lead |
 | Ticket | [STA-770](https://linear.app/state-machine/issue/STA-770), accessed 2026-12-16 |
@@ -43,6 +43,29 @@ row gives its `version`.
    `core/share-total/class-sum@2`.
 5. **The transform runs again.** `TRANSFORM_VERSION` goes up by one. A full replay gives older
    filings the family and the new sum. The project lead decides when the replay runs.
+
+## Amendment 1: The Family Sits in Its Own Column
+
+Date: 2026-12-16.
+
+### Why
+
+Decision 3 puts the family into the struct of `dimensions`. A new field in that struct changes the
+bytes of every query and view that reads `dimensions`. Gold builds keys with
+`TO_JSON_STRING(dimensions)` in `mirror_standardized_facts.sql`, so each key would change, and
+`segments.sql` reads the struct as well.
+
+### Decision
+
+`as_is_facts` holds the family in its own column, `member_families:
+list<struct<axis: utf8, family: utf8>>`, next to `dimensions`. An axis without a family has no
+pair. The struct of `dimensions` does not change. Decision 3 holds in every other part: no other
+dataset changes.
+
+### Consequences
+
+- Gold and the views that read `dimensions` keep their bytes.
+- A reader that needs the family of a member joins the two lists on `axis`.
 
 ## Options Considered
 
