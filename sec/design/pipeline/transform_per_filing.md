@@ -265,7 +265,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::cadence_filter::keep_by_cadence` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::cadence_filter::keep_by_cadence` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -310,6 +310,12 @@ pub struct FilingRows {
   ([ADR 0043](../../../docs/adr/0043-standardize-filing-once-per-source.md)). An instance unit and
   a Notes unit of one filing each write their own `candidates` rows. "Current Facts" of the
   contract picks one unit per filing at read time.
+- `StandardizeFiling` adds one candidate of `SharesOutstanding` per date for a filing that reports
+  the shares only per class of stock or on an equity component, after the alias rule
+  ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
+  class sum from a common-stock component. A unit of `transform_version` 5 or later holds the
+  total. A unit of an older version gets it from a full replay with `ARKAD_UNITS=all`, which a
+  person starts ("Replays" of the job design).
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
