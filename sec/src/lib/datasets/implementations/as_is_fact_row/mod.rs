@@ -43,18 +43,14 @@ pub struct AsIsFactRow {
 
 impl ArrowRow for AsIsFactRow {
     const DATASET: &'static str = "as_is_facts";
-    const SCHEMA_VERSION: u16 = 2;
+    const SCHEMA_VERSION: u16 = 1;
 
     fn schema(version: u16) -> Option<SchemaRef> {
-        match version {
-            1 => Some(schema_v1()),
-            2 => Some(schema_v2()),
-            _ => None,
-        }
+        (version == 1).then(schema_v1)
     }
 
     fn to_batch(rows: &[Self]) -> Result<RecordBatch, ArrowRowError> {
-        let schema = schema_v2();
+        let schema = schema_v1();
         let facts = || rows.iter().map(|row| &row.fact);
         let text = |value: fn(&AsIsFact) -> Option<String>| -> ArrayRef {
             Arc::new(StringArray::from_iter(facts().map(value)))
@@ -118,7 +114,7 @@ impl ArrowRow for AsIsFactRow {
     fn from_batch(batch: &RecordBatch, version: u16) -> Result<Vec<Self>, ArrowRowError> {
         let columns = BatchColumns::check::<Self>(batch, version)?;
         let provenances = Provenance::read(&columns)?;
-        let reader = FactColumns::new(&columns, version)?;
+        let reader = FactColumns::new(&columns)?;
         provenances
             .into_iter()
             .enumerate()
@@ -211,26 +207,6 @@ impl DigestRow for AsIsFactRow {
     }
 }
 
-/// Returns the schema of version 2: the columns of version 1, with `member_families` after
-/// `dimensions`.
-fn schema_v2() -> SchemaRef {
-    let v1 = schema_v1();
-    let mut fields: Vec<Arc<Field>> = v1.fields().iter().cloned().collect();
-    let place = fields
-        .iter()
-        .position(|field| field.name() == "dimensions")
-        .map_or(fields.len(), |index| index + 1);
-    fields.insert(
-        place,
-        Arc::new(Field::new(
-            "member_families",
-            DataType::List(member_families_item()),
-            false,
-        )),
-    );
-    Arc::new(Schema::new(fields))
-}
-
 /// Returns the schema of version 1.
 fn schema_v1() -> SchemaRef {
     let text = |name: &str, nullable: bool| Field::new(name, DataType::Utf8, nullable);
@@ -247,6 +223,11 @@ fn schema_v1() -> SchemaRef {
         Field::new("quarters", DataType::UInt16, false),
         text("unit", true),
         Field::new("dimensions", DataType::List(dimensions_item()), false),
+        Field::new(
+            "member_families",
+            DataType::List(member_families_item()),
+            false,
+        ),
         text("value_kind", false),
         Field::new(
             "value_numeric",
@@ -279,7 +260,7 @@ struct FactColumns<'a> {
     quarters: &'a UInt16Array,
     units: &'a StringArray,
     dimensions: &'a ListArray,
-    member_families: Option<&'a ListArray>,
+    member_families: &'a ListArray,
     value_kinds: &'a StringArray,
     value_numerics: &'a Decimal128Array,
     value_texts: &'a StringArray,
@@ -293,7 +274,7 @@ struct FactColumns<'a> {
 
 impl<'a> FactColumns<'a> {
     /// Takes the arrays of the fact columns from a batch that passed the schema check.
-    fn new(columns: &BatchColumns<'a>, version: u16) -> Result<Self, ArrowRowError> {
+    fn new(columns: &BatchColumns<'a>) -> Result<Self, ArrowRowError> {
         Ok(Self {
             dataset: columns.dataset(),
             filing_ids: columns.get("filing_id")?,
@@ -307,11 +288,7 @@ impl<'a> FactColumns<'a> {
             quarters: columns.get("quarters")?,
             units: columns.get("unit")?,
             dimensions: columns.get("dimensions")?,
-            member_families: if version >= 2 {
-                Some(columns.get("member_families")?)
-            } else {
-                None
-            },
+            member_families: columns.get("member_families")?,
             value_kinds: columns.get("value_kind")?,
             value_numerics: columns.get("value_numeric")?,
             value_texts: columns.get("value_text")?,
@@ -360,13 +337,8 @@ impl<'a> FactColumns<'a> {
                     .map_err(invalid("entity_id"))?,
                 period,
                 dimensions: dimensions_at(self.dimensions, row).map_err(invalid("dimensions"))?,
-                // A unit of schema version 1 holds no member family.
-                member_families: self
-                    .member_families
-                    .map(|array| member_families_at(array, row))
-                    .transpose()
-                    .map_err(invalid("member_families"))?
-                    .unwrap_or_default(),
+                member_families: member_families_at(self.member_families, row)
+                    .map_err(invalid("member_families"))?,
             },
             concept: ConceptName::new(
                 NamespaceFamily::new(self.concept_families.value(row))
@@ -435,6 +407,7 @@ mod tests {
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
+    use crate::datasets::columns::string_struct_array;
     use crate::datasets::implementations::provenance::sample_provenance;
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
 
@@ -491,6 +464,7 @@ mod tests {
             end: date(2026, 9, 26),
         };
         empty.context.dimensions = Dimensions::default();
+        empty.context.member_families = MemberFamilies::default();
         empty.taxonomy_version = None;
         empty.unit = None;
         empty.footnotes = Vec::new();
@@ -576,17 +550,6 @@ mod tests {
     }
 
     #[test]
-    fn should_match_the_checked_in_snapshot_for_the_schema_of_version_2() {
-        let schema = AsIsFactRow::schema(2).expect("Given version 2, the schema should exist");
-
-        let expected_result = include_str!("schema_v2.txt");
-
-        let result = schema_text(&schema);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
     fn should_name_no_field_after_a_folder_label_for_as_is_facts() {
         let schema = AsIsFactRow::schema(AsIsFactRow::SCHEMA_VERSION)
             .expect("Given the version that `to_batch` writes, the schema should exist");
@@ -610,34 +573,10 @@ mod tests {
 
         let expected_result = Err(ArrowRowError::UnknownSchemaVersion {
             dataset: "as_is_facts",
-            version: 3,
+            version: 2,
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 3);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_read_no_member_family_when_the_unit_has_schema_version_1() {
-        let batch = AsIsFactRow::to_batch(&sample_rows()[..1])
-            .expect("Given rows whose values fit their columns, the batch should always build");
-        let place = batch
-            .schema()
-            .index_of("member_families")
-            .expect("Given a batch of schema version 2, the batch should always hold the column");
-        let mut batch_v1 = batch;
-        batch_v1.remove_column(place);
-
-        let expected_result = vec![MemberFamilies::default()];
-
-        let result: Vec<MemberFamilies> = AsIsFactRow::from_batch(&batch_v1, 1)
-            .expect(
-                "Given a batch of the fields of schema version 1, the read should always succeed",
-            )
-            .into_iter()
-            .map(|row| row.fact.context.member_families)
-            .collect();
+        let result = AsIsFactRow::from_batch(&batch, 2);
 
         assert_eq!(result, expected_result);
     }
@@ -655,7 +594,7 @@ mod tests {
 
         let expected_result = Err(ArrowRowError::UnexpectedSchema {
             dataset: "as_is_facts",
-            version: 2,
+            version: 1,
             reason: "expected field 'entity_scheme: utf8', found 'none'".to_owned(),
         });
 
@@ -717,6 +656,22 @@ mod tests {
         second.write_row(&mut result);
 
         assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_other_digest_bytes_when_only_the_member_families_differ() {
+        let first = sample_rows().remove(0);
+        let mut second = first.clone();
+        second.fact.context.member_families = MemberFamilies::default();
+        let mut first_bytes = ByteForm::new();
+        first.write_row(&mut first_bytes);
+
+        let expected_result = first_bytes;
+
+        let mut result = ByteForm::new();
+        second.write_row(&mut result);
+
+        assert_ne!(result, expected_result);
     }
 
     #[test]
@@ -978,6 +933,28 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_column_when_a_member_family_is_empty() {
+        let item = member_families_item();
+        let pairs = string_struct_array(
+            &item,
+            vec![
+                StringArray::from(vec!["ClassOfStock"]),
+                StringArray::from(vec![""]),
+            ],
+        );
+        let batch = batch_with("member_families", list_array(item, vec![1], pairs));
+
+        let expected_result = Some("member_families");
+
+        let result = match AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION) {
+            Err(ArrowRowError::InvalidColumnValue { column, .. }) => Some(column),
+            _ => None,
+        };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_the_column_when_the_source_sha256_is_not_a_digest() {
         let batch = batch_with("source_sha256", Arc::new(StringArray::from(vec!["abc"])));
 
@@ -1000,7 +977,7 @@ mod tests {
 
         let expected_result = Err(ArrowRowError::UnexpectedSchema {
             dataset: "as_is_facts",
-            version: 2,
+            version: 1,
             reason: "column 'filing_id' holds another array type".to_owned(),
         });
 

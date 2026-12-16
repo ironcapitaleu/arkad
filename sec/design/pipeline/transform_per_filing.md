@@ -313,7 +313,7 @@ pub struct FilingRows {
 - `StandardizeFiling` adds one candidate of `SharesOutstanding` per date for a filing that reports
   the shares only per class of stock or on an equity component, after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
-  class sum from a common-stock component. A unit of `transform_version` 7 or later holds the
+  class sum from a common-stock component. A unit of `transform_version` 6 or later holds the
   total with the rule `class-sum@2`, which counts a class that a filing reports twice only once
   ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
   version gets it from a full replay with `ARKAD_UNITS=all`. Silver must run again for the history

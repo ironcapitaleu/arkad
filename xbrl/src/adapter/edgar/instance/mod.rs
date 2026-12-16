@@ -202,27 +202,33 @@ impl<'a, 'input> Parser<'_, 'a, 'input> {
     }
 
     /// Returns the family of the member on each explicit axis of the context, from its namespace
-    /// URI as [`Self::concept`] splits the namespace of a concept.
+    /// URI as [`Self::concept`] splits the namespace of a concept. A namespace that gives no family
+    /// leaves its axis out, as the Notes parser does, and keeps the fact.
     fn member_families(&self, context_id: &str) -> Result<MemberFamilies, InvalidValue> {
         let families = self
             .document
             .member_namespaces(context_id)?
             .iter()
-            .map(|(axis, namespace)| Ok((axis.as_str(), self.family(namespace)?)))
-            .collect::<Result<Vec<_>, InvalidValue>>()?;
+            .filter_map(|(axis, namespace)| {
+                let (family, _) = self.split(namespace).ok()?;
+                Some((axis.as_str(), family))
+            });
         Ok(MemberFamilies::new(families))
     }
 
-    fn family(&self, namespace: &str) -> Result<NamespaceFamily, InvalidValue> {
-        let (family, _) = match self.registry.split_uri(namespace) {
-            Some(split) => split,
-            None => unsplit_namespace(
-                namespace,
-                self.document.is_extension(namespace),
-                &self.source.filing,
-            )?,
-        };
-        Ok(family)
+    /// Splits a namespace URI into a family and a version. The extension namespace gives the
+    /// filing ID as both.
+    fn split(&self, namespace: &str) -> Result<(NamespaceFamily, TaxonomyVersion), InvalidValue> {
+        self.registry.split_uri(namespace).map_or_else(
+            || {
+                unsplit_namespace(
+                    namespace,
+                    self.document.is_extension(namespace),
+                    &self.source.filing,
+                )
+            },
+            Ok,
+        )
     }
 
     fn concept(
@@ -237,14 +243,7 @@ impl<'a, 'input> Parser<'_, 'a, 'input> {
                 tag.name(),
             )
         })?;
-        let (family, version) = match self.registry.split_uri(namespace) {
-            Some(split) => split,
-            None => unsplit_namespace(
-                namespace,
-                self.document.is_extension(namespace),
-                &self.source.filing,
-            )?,
-        };
+        let (family, version) = self.split(namespace)?;
         Ok((ConceptName::new(family, tag.name())?, version))
     }
 

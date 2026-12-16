@@ -2114,6 +2114,7 @@ AsIsFact {
         entity:        EntityId          // XBRL entity identifier: scheme and id (CIK, LEI)
         period:        Period            // Instant { end } | Duration { start, end, quarters }
         dimensions:    Dimensions        // sorted axis and member pairs, legal entity axis included
+        member_families: MemberFamilies  // axis → family of its member, not in the value key
     }
     concept:           ConceptName       // namespace family and local name
     taxonomy_version:  Option<TaxonomyVersion> // "us-gaap/2026", the filing for an extension, None from adapter::edgar
