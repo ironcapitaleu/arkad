@@ -146,7 +146,7 @@ mod tests {
 
     use super::*;
     use crate::core::concept::ConceptName;
-    use crate::core::fact::{Context, Dimensions, FactValue, FilingSource};
+    use crate::core::fact::{Context, Dimensions, FactValue, FilingSource, MemberFamilies};
     use crate::core::filing::EntityId;
     use crate::core::period::Period;
 
@@ -172,6 +172,7 @@ mod tests {
                     ),
                     period: Period::Instant { end: date },
                     dimensions: Dimensions::default(),
+                    member_families: MemberFamilies::default(),
                 },
                 concept: ConceptName::new(family, "Assets").expect(
                     "Given a hardcoded local name without a colon, the creation should always succeed",

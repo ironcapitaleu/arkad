@@ -2111,6 +2111,7 @@ AsIsFact {
         entity:        EntityId          // XBRL entity identifier: scheme and id (CIK, LEI)
         period:        Period            // Instant { end } | Duration { start, end, quarters }
         dimensions:    Dimensions        // sorted axis and member pairs, legal entity axis included
+        member_families: MemberFamilies  // axis → family of its member, not in the value key
     }
     concept:           ConceptName       // namespace family and local name
     taxonomy_version:  Option<TaxonomyVersion> // "us-gaap/2026", the filing for an extension, None from adapter::edgar
@@ -2957,6 +2958,7 @@ Where each field of `AsIsFact` comes from:
 | `period` | The end is `ddate` minus `datp`. The start is the end minus `round((qtrs − durp) × 91.25)` days, and the length in quarters follows from the start and the end. `qtrs` 0 is an instant only if `durp` is 0, so a duration whose start equals its end becomes an instant | The period of the context |
 | `unit` | `num.uom`, with `/shares` restored if `tag.datatype` is `perShare`. `None` for a `txt` row | The unit of the fact |
 | `dimensions` | `dim.segments` through `dimh`, and `coreg`. A lowercase prefix before a capitalized name is stripped. A typed member such as `abc:Def` loses its prefix too. A row with `segt` 1 is cut and gives a finding | The members of the context, without prefixes. An explicit axis loses a leading `Statement` and a trailing `Axis`, and its member loses a trailing `Member` or `Domain`. A typed axis loses only a trailing `Axis`. A typed member keeps its content, and loses a prefix by the Notes rule |
+| `member_families` | The `tag` row of each member: a row of the filing gives the filing ID, a standard row the family of its `version`. A member without a `tag` row has no family | The prefix of each explicit member, resolved to its namespace and split as the namespace of a concept. The extension namespace gives the filing ID. A typed member has no family ([ADR 0129](../docs/adr/0129-member-family-next-to-each-dimension.md)) |
 | `value` | `num.value` or `txt.value`. An empty `num.value` is nil. An empty `txt.value` is nil only if `txt.srclen` is 0, else an empty text. The parser drops `txt.lang`, which is not part of the key of `txt`. Every `txt` row of `2026_10` is `en-US` | The content of the fact, or `xsi:nil` |
 | `decimals` | `num.dcml`. 32767 is `Infinite`. -32768, which only nil rows carry, is `None`. `None` for a `txt` row | The `decimals` attribute |
 | `copy_rank` | Assigned by the parser in the order of `iprx`, over the `num` and `txt` rows | Assigned by the parser in the SEC order of `iprx`: higher `decimals` first, then the length nearer a full quarter, then document order. The facts of one key share one exact end, so the distance to a month end never decides |

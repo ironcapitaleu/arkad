@@ -33,7 +33,9 @@ use jiff::civil::Date;
 
 use crate::core::concept::{ConceptName, NamespaceFamily};
 use crate::core::entity_name::EntityName;
-use crate::core::fact::{AsIsFact, Context, Dimensions, FactKey, FactValue, FilingSource};
+use crate::core::fact::{
+    AsIsFact, Context, Dimensions, FactKey, FactValue, FilingSource, MemberFamilies,
+};
 use crate::core::filing::{CompanyAttributes, EntityId, Filing, FilingId};
 use crate::core::fiscal_period::FiscalPeriod;
 use crate::core::fiscal_year::FiscalYear;
@@ -291,6 +293,7 @@ impl Parser {
                 entity: self.entity.clone(),
                 period,
                 dimensions: Dimensions::default(),
+                member_families: MemberFamilies::default(),
             },
             concept: concept.clone(),
             taxonomy_version: None,
