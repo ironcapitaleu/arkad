@@ -276,7 +276,7 @@ locals {
       env        = merge(local.silver_store_env, { ARKAD_STORAGE_ROOT = local.raw_mount_path, ARKAD_JOB_KIND = "transform-daily", ARKAD_JOB_STEP = "work" })
     }
     series-plan = {
-      image      = "series", runtime = "transform", cpu = "1", memory = "512Mi", parallelism = 1, timeout = "600s", attempts = 1
+      image      = "series", runtime = "transform", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "600s", attempts = 1
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "plan" })
     }
