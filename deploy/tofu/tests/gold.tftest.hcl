@@ -107,7 +107,7 @@ run "should_create_one_table_for_every_schema_file_of_bigquery_gold" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "files", "filings", "metrics", "mirror_as_is_facts", "mirror_company_tickers", "mirror_filings", "mirror_member_labels", "mirror_segment_axes", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
+    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "files", "filings", "metrics", "mirror_company_tickers", "mirror_filings", "mirror_member_labels", "mirror_segment_axes", "mirror_share_totals", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
     error_message = "Got '${jsonencode(sort(keys(google_bigquery_table.gold)))}'."
   }
 }
@@ -125,7 +125,7 @@ run "should_cluster_by_the_columns_of_its_schema_file_for_every_table" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], files = ["cik"], filings = ["cik"], metrics = ["cik"], mirror_as_is_facts = ["cik", "concept_name"], mirror_company_tickers = [], mirror_filings = ["cik"], mirror_member_labels = ["cik"], mirror_segment_axes = [], mirror_standardized_facts = ["cik", "concept"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
+    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], files = ["cik"], filings = ["cik"], metrics = ["cik"], mirror_company_tickers = [], mirror_filings = ["cik"], mirror_member_labels = ["cik"], mirror_segment_axes = [], mirror_share_totals = ["cik"], mirror_standardized_facts = ["cik", "concept"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
     error_message = "Got '${jsonencode({ for name, table in google_bigquery_table.gold : name => table.clustering })}'."
   }
 }

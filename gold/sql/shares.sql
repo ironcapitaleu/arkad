@@ -1,90 +1,48 @@
--- Table: shares. Inputs: gold.mirror_as_is_facts, gold.mirror_filings, gold.split_events. Ticket: STA-709.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events. Tickets: STA-709, STA-772.
 -- One row per count of shares outstanding of a company: per CIK and period end.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
 WITH
-  -- One value per filing, date, and member. A filing can sit in an instance unit and in a Notes
-  -- file. The row of the instance unit wins, then the row of the latest unit. An amendment counts
-  -- for nothing: it can refile a count from before a later split.
+  -- One total per filing and date. A filing can sit in an instance unit and in a Notes file. The
+  -- total of the instance unit wins, then the total of the latest unit. A blocked total has no
+  -- value. An amendment counts for nothing: it can refile a count from before a later split.
   facts AS (
     SELECT
-      fact.cik,
-      fact.filing_id,
-      fact.filed,
-      fact.accepted,
-      fact.period_end,
-      dimension.item.axis AS axis,
-      dimension.item.member AS member,
-      fact.value_numeric AS value
-    FROM `${gold}.mirror_as_is_facts` AS fact
-    LEFT JOIN UNNEST(fact.dimensions) AS dimension
-    WHERE fact.concept_name = 'CommonStockSharesOutstanding'
-      AND fact.copy_rank = 0
-      AND IFNULL(fact.quarters, 0) = 0
-      AND ARRAY_LENGTH(fact.dimensions) <= 1
-      AND fact.value_numeric IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1
-        FROM `${gold}.mirror_filings` AS filing
-        WHERE filing.filing_id = fact.filing_id
-          AND filing.is_amendment
-      )
+      share_total.cik,
+      share_total.filing_id,
+      share_total.filed,
+      share_total.accepted,
+      share_total.period_end,
+      share_total.value AS total,
+      -- Two totals of one rule over the same members have the same `basis`, in any order of the
+      -- members.
+      CONCAT(
+        share_total.rule,
+        ' ',
+        TO_JSON_STRING(
+          ARRAY(
+            SELECT member.item
+            FROM UNNEST(share_total.input_members) AS member
+            ORDER BY member.item.axis, member.item.member
+          )
+        )
+      ) AS basis
+    FROM `${gold}.mirror_share_totals` AS share_total
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM `${gold}.mirror_filings` AS filing
+      WHERE filing.filing_id = share_total.filing_id
+        AND filing.is_amendment
+    )
     QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY fact.cik, fact.filing_id, fact.period_end, dimension.item.axis, dimension.item.member
-      ORDER BY IF(fact.source = 'instance', 0, 1), fact.unit_key DESC
+      PARTITION BY share_total.cik, share_total.filing_id, share_total.period_end
+      ORDER BY IF(share_total.source = 'instance', 0, 1), share_total.unit_key DESC
     ) = 1
   ),
-  -- If a filing reports both `CommonClassC` and `CapitalClassC` for a date, only `CommonClassC`
-  -- counts.
-  classes AS (
-    SELECT
-      *,
-      IFNULL(axis = 'ClassOfStock', FALSE)
-        AND NOT (
-          member = 'CapitalClassC'
-          AND LOGICAL_OR(IFNULL(axis = 'ClassOfStock' AND member = 'CommonClassC', FALSE))
-            OVER (PARTITION BY cik, filing_id, period_end)
-        ) AS is_counted_class
-    FROM facts
-  ),
-  reported AS (
-    SELECT
-      cik,
-      filing_id,
-      period_end,
-      MAX(filed) AS filed,
-      MAX(accepted) AS accepted,
-      MAX(IF(axis IS NULL, value, NULL)) AS plain_value,
-      SUM(IF(is_counted_class, value, NULL)) AS class_value,
-      STRING_AGG(IF(is_counted_class, member, NULL), '+' ORDER BY member) AS class_members,
-      MAX(IF(axis = 'EquityComponents' AND member = 'CommonStock', value, NULL)) AS common_stock_value,
-      MAX(
-        IF(axis = 'EquityComponents' AND member = 'CommonStockIncludingAdditionalPaidInCapital', value, NULL)
-      ) AS common_stock_with_capital_value
-    FROM classes
-    GROUP BY cik, filing_id, period_end
-  ),
-  -- The total of one filing for one date, and the rule it comes from. Two totals of one rule
-  -- have the same `basis`.
   totals AS (
-    SELECT
-      cik,
-      filing_id,
-      filed,
-      accepted,
-      period_end,
-      CASE
-        WHEN plain_value IS NOT NULL THEN plain_value
-        WHEN class_value IS NOT NULL THEN class_value
-        ELSE IFNULL(common_stock_value, common_stock_with_capital_value)
-      END AS total,
-      CASE
-        WHEN plain_value IS NOT NULL THEN ''
-        WHEN class_value IS NOT NULL THEN CONCAT('ClassOfStock=', class_members)
-        WHEN common_stock_value IS NOT NULL THEN 'EquityComponents=CommonStock'
-        ELSE 'EquityComponents=CommonStockIncludingAdditionalPaidInCapital'
-      END AS basis
-    FROM reported
+    SELECT *
+    FROM facts
+    WHERE total IS NOT NULL
   ),
   -- The total of the latest filing for each date.
   latest AS (
