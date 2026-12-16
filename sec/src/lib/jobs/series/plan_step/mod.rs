@@ -43,9 +43,6 @@ pub struct WrittenSeriesPlan {
 }
 
 /// The entities that decide a plan.
-///
-/// The step keeps one set of each, not a set per unit. An entity is in many `candidates` units, so
-/// sets per unit would hold it once for each of its units.
 #[derive(Debug, Default)]
 struct PlanEntities {
     /// The entities of the current `candidates` units.

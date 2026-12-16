@@ -463,7 +463,6 @@ mod tests {
     const BASE: UnitKind = UnitKind::SeriesBase;
     const DELTA: UnitKind = UnitKind::SeriesDelta;
 
-    /// Returns the `unit_key` of each unit of `series_units`.
     /// Returns `unit` with one input, a part of another dataset.
     fn with_one_input(unit: UnitManifestRow) -> UnitManifestRow {
         let key = "candidates/source=notes/unit_key=2024q1/part-0.parquet";
@@ -533,6 +532,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the `unit_key` of each unit of `series_units`.
     async fn series_keys<S>(store: &S) -> Vec<String>
     where
         S: ReadRepository<Key = DocumentKey, Record = Blob>

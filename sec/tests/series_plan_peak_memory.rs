@@ -10,9 +10,9 @@
 //!   unit, and decodes one list file at a time.
 //!
 //! So the peak of the step grows with the count of entities and with the widest list file, not
-//! with the count of units, and the two peaks stay within 50%. The peaks of the two stores differ
-//! by less than 2%. A step that kept a set of entities per unit, or the `inputs` of every unit,
-//! has a peak at least three times as high on the second store.
+//! with the count of units, and the two peaks stay within 50%. A step that kept a set of entities
+//! per unit, or the `inputs` of every unit, has a peak at least three times as high on the second
+//! store.
 //!
 //! A global allocator applies to a whole test binary, so this file holds one test.
 //!

@@ -227,10 +227,9 @@ mod tests {
     use std::collections::BTreeSet;
 
     use pretty_assertions::assert_eq;
-
-    use super::{SeriesMode, changed_units, plan_id, run_tasks, series_mode, unit_keys};
     use xbrl::core::filing::EntityId;
 
+    use super::{SeriesMode, changed_units, plan_id, run_tasks, series_mode, unit_keys};
     use crate::datasets::implementations::UnitKind;
     use crate::datasets::unit_reader::fixtures::{cik, series_unit, time};
     use crate::datasets::{CurrentUnits, UnitManifestRow};
