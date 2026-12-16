@@ -74,6 +74,30 @@
     ]
   },
   {
+    "name": "member_families",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "item",
+        "type": "RECORD",
+        "mode": "NULLABLE",
+        "fields": [
+          {
+            "name": "axis",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          },
+          {
+            "name": "family",
+            "type": "STRING",
+            "mode": "NULLABLE"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "value_kind",
     "type": "STRING",
     "mode": "NULLABLE"

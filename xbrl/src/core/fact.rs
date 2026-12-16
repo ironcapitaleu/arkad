@@ -148,6 +148,11 @@ impl MemberFamilies {
     pub fn get(&self, axis: &str) -> Option<&NamespaceFamily> {
         self.0.get(axis)
     }
+
+    /// Returns the axis and family pairs, sorted by axis.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &NamespaceFamily)> {
+        self.0.iter().map(|(axis, family)| (axis.as_str(), family))
+    }
 }
 
 /// The value of a fact: a decimal number, a text, or nil.
@@ -413,6 +418,26 @@ mod tests {
         let expected_result = None;
 
         let result = families.get("EquityComponents");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_pairs_sorted_by_axis_when_member_families_hold_two_axes() {
+        let families = MemberFamilies::new([
+            ("ZAxis", family_of("sec:0000320193-26-000001")),
+            ("AAxis", family_of("us-gaap")),
+        ]);
+
+        let expected_result = vec![
+            ("AAxis".to_owned(), family_of("us-gaap")),
+            ("ZAxis".to_owned(), family_of("sec:0000320193-26-000001")),
+        ];
+
+        let result: Vec<(String, NamespaceFamily)> = families
+            .iter()
+            .map(|(axis, family)| (axis.to_owned(), family.clone()))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

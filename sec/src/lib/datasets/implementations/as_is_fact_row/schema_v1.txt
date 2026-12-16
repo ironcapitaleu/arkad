@@ -9,6 +9,7 @@ period_start: date32 nullable
 quarters: uint16
 unit: utf8 nullable
 dimensions: list<item: struct<axis: utf8, member: utf8>>
+member_families: list<item: struct<axis: utf8, family: utf8>>
 value_kind: utf8
 value_numeric: decimal128(38, 10) nullable
 value_text: utf8 nullable

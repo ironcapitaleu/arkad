@@ -18,8 +18,9 @@ use bigdecimal::num_bigint::BigInt;
 use jiff::civil::{Date, date};
 use jiff::{Span, Timestamp};
 use storage::implementations::repository::filesystem::IngestionMode;
+use xbrl::core::concept::NamespaceFamily;
 use xbrl::core::confidence::Confidence;
-use xbrl::core::fact::{Decimals, Dimensions};
+use xbrl::core::fact::{Decimals, Dimensions, MemberFamilies};
 use xbrl::core::invalid_value::InvalidValue;
 use xbrl::core::period::{Duration, Period};
 
@@ -89,6 +90,52 @@ pub fn write_dimensions(byte_form: &mut ByteForm, dimensions: &Dimensions) {
     byte_form.list(dimensions.iter().count());
     for (axis, member) in dimensions.iter() {
         byte_form.struct_(2).utf8(axis).utf8(member);
+    }
+}
+
+/// Returns the item field of a `member_families` column: a struct of `axis` and `family`.
+pub fn member_families_item() -> FieldRef {
+    let text = |name| Field::new(name, DataType::Utf8, false);
+    let pair = Fields::from(vec![text("axis"), text("family")]);
+    Arc::new(Field::new_list_field(DataType::Struct(pair), false))
+}
+
+/// Returns a `member_families` array whose row `n` holds the pairs of the `n`-th value.
+pub fn member_families_array<'f>(
+    values: impl Iterator<Item = &'f MemberFamilies> + Clone,
+) -> ArrayRef {
+    let item = member_families_item();
+    let lengths = values.clone().map(|value| value.iter().count()).collect();
+    let (axes, families): (Vec<&str>, Vec<&str>) = values
+        .flat_map(|value| value.iter().map(|(axis, family)| (axis, family.as_str())))
+        .unzip();
+    let pairs = string_struct_array(
+        &item,
+        vec![StringArray::from(axes), StringArray::from(families)],
+    );
+    list_array(item, lengths, pairs)
+}
+
+/// Reads the axis and family pairs of row `row` of a `member_families` column.
+pub fn member_families_at(array: &ListArray, row: usize) -> Result<MemberFamilies, InvalidValue> {
+    let pairs = string_struct_list(array, row)
+        .into_iter()
+        .map(|pair| {
+            let mut fields = pair.into_iter();
+            // Both fields are not null in the schema, so the defaults never apply.
+            let axis = fields.next().flatten().unwrap_or_default();
+            let family = NamespaceFamily::new(fields.next().flatten().unwrap_or_default())?;
+            Ok((axis, family))
+        })
+        .collect::<Result<Vec<_>, InvalidValue>>()?;
+    Ok(MemberFamilies::new(pairs))
+}
+
+/// Appends the axis and family pairs as a list of structs.
+pub fn write_member_families(byte_form: &mut ByteForm, families: &MemberFamilies) {
+    byte_form.list(families.iter().count());
+    for (axis, family) in families.iter() {
+        byte_form.struct_(2).utf8(axis).utf8(family.as_str());
     }
 }
 

@@ -180,6 +180,7 @@ fields of the as-is fact model.
 | `quarters` | `uint16` | 0 for an instant or a duration under about 45 days. Notes `qtrs` reaches 4,007 in `2024q1` (measured), so `uint8` is too small |
 | `unit` | `utf8`, nullable | Canonical text, for example `USD/shares`. Null for text |
 | `dimensions` | `list<struct<axis: utf8, member: utf8>>` | Sorted pairs, legal entity axis included |
+| `member_families` | `list<struct<axis: utf8, family: utf8>>` | `AsIsFact::context.member_families`: the family of the member on each axis, such as `us-gaap`, or the filing ID for a member of the filing. An axis without a family has no pair. Not a key field ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)) |
 | `value_kind` | `utf8` | `numeric`, `text`, or `nil` |
 | `value_numeric` | `decimal128(38, 10)`, nullable | `FactValue::Numeric` |
 | `value_text` | `utf8`, nullable | `FactValue::Text` |
