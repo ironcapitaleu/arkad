@@ -141,5 +141,55 @@
     "accepted": "2020-11-01T21:00:00Z",
     "source": "instance",
     "unit_key": "2020-11-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000001",
+    "cik": "0000000004",
+    "period_end": "2019-12-31",
+    "value": 1000000000,
+    "rule": "core/share-total/class-sum@2",
+    "input_members": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      },
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      }
+    ],
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-02-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000002",
+    "cik": "0000000004",
+    "period_end": "2019-12-31",
+    "value": 2000000000,
+    "rule": "core/share-total/class-sum@2",
+    "input_members": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      },
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      }
+    ],
+    "filed": "2020-11-01",
+    "accepted": "2020-11-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-11-01"
   }
 ]

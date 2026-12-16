@@ -45,5 +45,17 @@
     "accepted": "2021-05-01T21:00:00Z",
     "source": "instance",
     "unit_key": "2021-05-01"
+  },
+  {
+    "filing_id": "sec:0000000001-21-000002",
+    "cik": "0000000001",
+    "period_end": "2021-03-31",
+    "value": 1010000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2021-05-01",
+    "accepted": "2021-05-01T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2021q2"
   }
 ]

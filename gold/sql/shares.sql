@@ -14,8 +14,19 @@ WITH
       share_total.accepted,
       share_total.period_end,
       share_total.value AS total,
-      -- Two totals of one rule over the same members have the same `basis`.
-      CONCAT(share_total.rule, ' ', TO_JSON_STRING(share_total.input_members)) AS basis
+      -- Two totals of one rule over the same members have the same `basis`, in any order of the
+      -- members.
+      CONCAT(
+        share_total.rule,
+        ' ',
+        TO_JSON_STRING(
+          ARRAY(
+            SELECT member.item
+            FROM UNNEST(share_total.input_members) AS member
+            ORDER BY member.item.axis, member.item.member
+          )
+        )
+      ) AS basis
     FROM `${gold}.mirror_share_totals` AS share_total
     WHERE NOT EXISTS (
       SELECT 1

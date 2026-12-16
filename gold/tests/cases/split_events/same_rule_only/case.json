@@ -1,5 +1,5 @@
 {
-  "description": "A jump between totals of two rules is no split, and neither is a jump between two class sums over other classes. A jump between two class sums over the same classes is a split.",
+  "description": "A jump between totals of two rules is no split, and neither is a jump between two class sums over other classes. A jump between two class sums over the same classes is a split. The order of the classes does not matter.",
   "sql": "split_events.sql",
   "mode": "select",
   "args": {}

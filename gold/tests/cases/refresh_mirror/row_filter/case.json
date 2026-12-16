@@ -1,5 +1,5 @@
 {
-  "description": "A new unit holds share totals, a share count with a dimension, a total over a quarter, a total with a scope, and segment values. Only a candidate of SharesOutstanding at an instant, without dimensions and without a scope, enters mirror_share_totals: a class sum with its input members in input order, and a blocked total with no value.",
+  "description": "A new unit holds share totals, a share count with a dimension, a total over a quarter, a total over 30 days, a total with a scope, and segment values. Only a candidate of SharesOutstanding at an instant, without dimensions and without a scope, enters mirror_share_totals: a class sum with its input members in input order, and a blocked total with no value.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

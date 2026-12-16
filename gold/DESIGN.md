@@ -282,9 +282,9 @@ The values come from `mirror_share_totals`: the total of shares outstanding that
 each filing and date, a candidate of `SharesOutstanding` without dimensions
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1). Its `rule` says
 how silver got it: the value without dimensions, the sum over the classes of stock, or an equity
-component (`xbrl/DESIGN.md`, "Share Total"). A blocked total has no value and does not count. A
-total of a filing can sit in an instance unit and in a Notes file. It counts once, with the total
-of the instance unit. The latest filing for a date has the latest filing date, then the latest
+component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
+file. It counts once, with the total of the instance unit. A blocked total has no value and does
+not count, and the Notes total of the same filing does not fill in for it. The latest filing for a date has the latest filing date, then the latest
 acceptance time, then the largest filing ID.
 
 An amendment counts neither for a split nor for a value. An amendment is a filing that

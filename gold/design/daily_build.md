@@ -319,8 +319,9 @@ candidate units of `silver.unit_manifests` with the snapshot:
 
 In the mode `full`, `refresh_mirror` empties `mirror_share_totals` and the ledger, and every current
 candidate unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
-with the argument `full: true` of `gold-daily`. The first run needs it, because the empty ledger
-puts every candidate unit, about 0.7 GB of files on 2026-12-16, in the insert set.
+with the argument `full: true` of `gold-daily`. A run with an empty ledger puts every candidate
+unit in the insert set: about 0.7 GB of files on 2026-12-16, under the guard of 2 GB, so the mode
+`daily` can build it.
 
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
