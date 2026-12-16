@@ -65,7 +65,8 @@ Two parts of the step grow with the history of the store, not with the entities 
 The Cloud Run metric `container/memory/utilizations` of `series-plan`, as the 99th percentile per
 minute, read on 2026-12-16, shows the growth. From 2026-12-10 to 2026-12-16 every plan peaked at
 60% to 84% of 512 MiB, a delta of 59 entities included. The delta after the replay did not cause
-the peak. It only went past the limit.
+the peak. It added the last MiB that pushed the step past the
+limit.
 
 Option C of this ADR reads only 2 columns of each part. The step already decodes only
 `entity_scheme` and `entity_id`, and the largest part has 2.3 MiB. So option C does not reach the
