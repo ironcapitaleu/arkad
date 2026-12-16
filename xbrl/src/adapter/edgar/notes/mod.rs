@@ -26,7 +26,7 @@ use crate::core::fact::{
 use crate::core::filing::Filing;
 use crate::core::finding::Finding;
 use crate::core::invalid_value::InvalidValue;
-use crate::core::member_label::{LabelRole, MEMBER_SUFFIXES, MemberLabel};
+use crate::core::member_label::{LabelRole, MemberLabel, member_name};
 use crate::core::period::Period;
 use crate::core::taxonomy::registry::Registry;
 use crate::core::unit::Unit;
@@ -159,7 +159,7 @@ fn member_labels(members: &[MemberTagRow]) -> Vec<MemberLabel> {
 }
 
 /// Returns the namespace family of each member row, under the member name that the `dim` rows
-/// hold: the tag without its suffix `Member` or `Domain`. A row of the filing gives the filing ID.
+/// hold: the tag without its suffix `Member` or `Domain`, as `member_name` gives it. A row of the filing gives the filing ID.
 /// A row whose `version` the registry does not split keeps its full `version`.
 fn member_families(
     members: &[MemberTagRow],
@@ -168,10 +168,7 @@ fn member_families(
     members
         .iter()
         .filter_map(|row| {
-            let member = MEMBER_SUFFIXES
-                .iter()
-                .find_map(|suffix| row.tag.strip_suffix(suffix))
-                .unwrap_or(&row.tag);
+            let member = member_name(&row.tag)?;
             let (family, _) = parser.family(&row.version, row.is_custom()).ok()?;
             Some((member.to_owned(), family))
         })
