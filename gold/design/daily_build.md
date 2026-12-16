@@ -22,9 +22,9 @@ Four ADRs hold the decisions behind this design:
   `unit_key`, and its Parquet files. `sec/design/pipeline/silver_writer_and_jobs.md` defines it.
 - **Staging table**: a native table of the dataset `gold` that holds a copy of the silver rows
   that gold reads. Its name starts with `mirror_`.
-- **As-is unit**: a unit of the dataset `as_is_facts`.
-- **Ledger**: the table `gold.built_units`. It lists each as-is unit whose rows
-  `mirror_as_is_facts` holds.
+- **Candidate unit**: a unit of the dataset `candidates`.
+- **Ledger**: the table `gold.built_units`. It lists each candidate unit whose share totals
+  `mirror_share_totals` holds.
 - **Output table**: a table that holds values of the files. The SQL of one output table reads only
   tables of `gold`.
 - **Release**: one archive of all gold files of one build, with a manifest.
@@ -45,7 +45,7 @@ flowchart TD
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: views silver.standardized_facts, silver.findings<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
-        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_as_is_facts, built_units, build_lock, build_runs"]
+        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units, built_units, build_lock<br/>out: mirror_share_totals, built_units, build_lock, build_runs"]
         rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: view silver.member_labels, mirror_standardized_facts<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> tick["Step 7<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
@@ -53,8 +53,8 @@ flowchart TD
         comp --> fil["Step 9<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
         fil --> sp["Step 10<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
         sp --> sl["Step 11<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
-        sl --> se["Step 12<br/>build_split_events<br/>in: mirror_as_is_facts, mirror_filings<br/>out: split_events"]
-        se --> sh["Step 13<br/>build_shares<br/>in: mirror_as_is_facts, mirror_filings, split_events<br/>out: shares"]
+        sl --> se["Step 12<br/>build_split_events<br/>in: mirror_share_totals, mirror_filings<br/>out: split_events"]
+        se --> sh["Step 13<br/>build_shares<br/>in: mirror_share_totals, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 14<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 15<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 16<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
@@ -93,7 +93,7 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | Views `silver.standardized_facts` and `silver.findings` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_as_is_facts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | View `silver.member_labels`, `mirror_standardized_facts` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 5 GB |
@@ -101,8 +101,8 @@ is a UUID, so neither can hold a quote.
 | 9 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
 | 10 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
 | 11 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
-| 12 | `CALL gold.build_split_events()` | `mirror_as_is_facts`, `mirror_filings` | `split_events` | 5 GB |
-| 13 | `CALL gold.build_shares()` | `mirror_as_is_facts`, `mirror_filings`, `split_events` | `shares` | 5 GB |
+| 12 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_filings` | `split_events` | 5 GB |
+| 13 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 14 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 15 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 16 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
@@ -157,11 +157,11 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 | ----- | ---------- | ---- | ------------ |
 | `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the view `silver.findings` names | `cik`, `concept` |
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
-| `mirror_as_is_facts` | `refresh_mirror.sql` | Rows of the as-is units in the ledger that gold reads | `cik`, `concept_name` |
+| `mirror_share_totals` | `refresh_mirror.sql` | One total of shares outstanding per filing and date, of the candidate units in the ledger | `cik` |
 | `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the view `silver.member_labels`, for the members of `mirror_standardized_facts` | `cik` |
 | `mirror_segment_axes` | `mirror_segment_axes.sql` | One row per segment axis and one row per member with a role, of the view `silver.segment_axes` | None |
 | `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
-| `built_units` | `refresh_mirror.sql` | One row per as-is unit whose rows `mirror_as_is_facts` holds | None |
+| `built_units` | `refresh_mirror.sql` | One row per candidate unit whose share totals `mirror_share_totals` holds | None |
 | `build_lock` | `refresh_mirror.sql` | One lock row, or more after first builds that overlap | None |
 | `build_runs` | `refresh_mirror.sql` | One row per run of `gold-daily` | None |
 
@@ -201,7 +201,7 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 
 Five SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirror_filings.sql`,
 `refresh_mirror.sql`, `mirror_member_labels.sql`, and `mirror_segment_axes.sql`. All but
-`refresh_mirror.sql` read a full silver view each day. `refresh_mirror.sql` reads only the changed as-is units, through the ledger.
+`refresh_mirror.sql` read a full silver view each day. `refresh_mirror.sql` reads only the changed candidate units, through the ledger.
 
 ### Full Reads of the Views
 
@@ -214,8 +214,7 @@ current units only. Each procedure replaces all rows of its table with `TRUNCATE
 
 `mirror_standardized_facts` has the columns `cik`, `concept`, `period_start`, `period_end`,
 `quarters`, `unit`, `dimensions`, `value`, `rule`, `restated`, `filing_id`, and `computed_at`.
-`filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver,
-as in `mirror_as_is_facts`. A row of the view enters the table if all of these hold:
+`filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver. A row of the view enters the table if all of these hold:
 
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
@@ -278,48 +277,52 @@ Silver holds no file of `segment_axes` until the release job runs once. Then the
 the error "matched no files" and leaves `mirror_segment_axes` empty, as "Labels of Members" says
 for `mirror_member_labels`.
 
-### The Ledger of As-Is Units
+### The Ledger of Candidate Units
 
-`as_is_facts` is about 98 GB, so a daily read of the full view costs too much. `refresh_mirror`
-reads only the as-is units that changed since the last run. The ledger `built_units` holds the
-units that `mirror_as_is_facts` holds.
+A daily read of the full view `candidates` costs more than the read of the units that changed.
+`refresh_mirror` reads only the candidate units that changed since the last run. The ledger
+`built_units` holds the units that `mirror_share_totals` holds.
 
-`mirror_as_is_facts` has the columns `filing_id`, `cik`, `concept_name`, `period_start`,
-`period_end`, `quarters`, `unit`, `dimensions`, `value_numeric`, `copy_rank`, `filed`, `accepted`,
-`source`, and `unit_key`. `dimensions` keeps the shape of silver: a repeated record `item` with
-`axis` and `member` ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
-A row of silver enters the table if its concept is `CommonStockSharesOutstanding`, with any
-dimensions. The segment values come from `mirror_standardized_facts`.
+`mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
+`input_members`, `filed`, `accepted`, `source`, and `unit_key`. A candidate of silver enters the
+table if its concept is `SharesOutstanding`, with no dimensions, no scope, and no `quarters`: the
+total of shares of a filing and date ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md),
+Amendment 1). `value` is null for a blocked total. `input_members` holds the axis and member pairs
+of the inputs of the candidate, in their order. It keeps the shape of silver: a repeated record
+`item` with `axis` and `member`
+([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
 
 `refresh_mirror` first copies the ledger into a temporary table, the snapshot. Then it compares the
-as-is units of `silver.unit_manifests` with the snapshot:
+candidate units of `silver.unit_manifests` with the snapshot:
 
-1. **Insert set.** A current as-is unit with no ledger row of the same `dataset`, `source`,
+1. **Insert set.** A current candidate unit with no ledger row of the same `dataset`, `source`,
    `unit_kind`, `unit_key`, `execution_id`, and `written_at`. A new filing day, a new Notes file,
    and a retry that replaces a unit land here.
 2. **Delete set.** A ledger row with no current unit. A replaced unit lands here.
 3. **Guard.** In the mode `daily`, if the Parquet files of the insert set hold more than 2 GB,
-   `refresh_mirror` raises an error before it reads an as-is fact. It changes nothing. The files
+   `refresh_mirror` raises an error before it reads a candidate. It changes nothing. The files
    of a unit list their bytes in `unit_manifests`. A person starts the mode `full` for a larger
    read.
 4. **Read.** Read the rows of the insert set into a temporary table, before the transaction.
-5. **Delete.** In the transaction, delete the rows of `mirror_as_is_facts` whose `source` and
+5. **Delete.** In the transaction, delete the rows of `mirror_share_totals` whose `source` and
    `unit_key` belong to the delete set or the insert set. A replaced unit keeps its `unit_key`, so
    its old version is in the delete set and its new version is in the insert set. This `DELETE` bills the size of the
-   whole table, 0.51 GB on 2026-12-09, as "Cost" says. If both sets are empty, the mode `daily` skips
+   whole table, as "Cost" says. If both sets are empty, the mode `daily` skips
    the `DELETE` and the `INSERT` of step 6.
 6. **Insert.** Insert the rows of the temporary table.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
    `build_id`.
 8. **Run.** Insert the row of `build_runs`.
 
-In the mode `full`, `refresh_mirror` empties `mirror_as_is_facts` and the ledger, and every current
-as-is unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
+In the mode `full`, `refresh_mirror` empties `mirror_share_totals` and the ledger, and every current
+candidate unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
 with the argument `full: true` of `gold-daily`. The first run needs it, because the empty ledger
-puts every as-is unit, about 12 GB of files, in the insert set.
+puts every candidate unit, about 0.7 GB of files on 2026-12-16, in the insert set. The first run after
+the ledger changed its dataset runs in the mode `full` too
+([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1).
 
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
@@ -347,24 +350,24 @@ transaction started, because a transaction reads the tables as they were when it
 covers a run that commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
-2026-12-04). A failed transaction leaves `mirror_as_is_facts`, the ledger, and `build_runs` as the
+2026-12-04). A failed transaction leaves `mirror_share_totals`, the ledger, and `build_runs` as the
 last good run wrote them. No test covers the lock. A case needs a pause between the read and the
 transaction, and a test with two overlapping runs needs the procedure in development.
 
 ### The Read of the Insert Set
 
 The read of step 4 filters on the Hive columns `source` and `unit_key` of
-`silver.as_is_facts_all_units`, so BigQuery reads only the folders of those units. The filter
+`silver.candidates_all_units`, so BigQuery reads only the folders of those units. The filter
 takes its keys from a script variable:
 
 ```sql
 SET (..., instance_keys, notes_keys, insert_paths) = (SELECT AS STRUCT ... FROM refresh_insert_set);
-SELECT * FROM `${silver}.as_is_facts_all_units`
+SELECT * FROM `${silver}.candidates_all_units`
 WHERE source = 'instance'
   AND unit_key IN UNNEST(instance_keys)
   AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 UNION ALL
-SELECT * FROM `${silver}.as_is_facts_all_units`
+SELECT * FROM `${silver}.candidates_all_units`
 WHERE source = 'notes' AND ...
 ```
 
@@ -377,18 +380,17 @@ only `${gold}` and `${silver}`, not the bucket, so the filter drops the bucket f
 One `SET` statement fills all variables of the script, because each statement bills at least 10 MB
 for each table it reads.
 
-Measured on 2026-12-04, for the filing day 2026-12-03: the read processed 6.5 MB and billed 10 MB,
-the minimum of a query. The statement that set the keys billed 10 MB too. A filter on `STRUCT(source, unit_key)`
-skips no folder: the same read of all current units billed 136 GB. A filter outside a silver view
-also scans the whole view. So `refresh_mirror` reads the external table, never the view
-`as_is_facts`.
+The sizes of the candidate units, from `silver.unit_manifests` on 2026-12-16: 35 filing days of 0.02
+GB in all, at most 2 MB each, and 80 Notes units of 0.66 GB in all, at most 12 MB each. A read
+bills at least 10 MB per table, so the read of a filing day bills 10 MB, and the read of a Notes
+unit about 12 MB.
 
-Measured on 2026-12-04, for the monthly Notes unit `2026_10`: the read of
-`refresh_mirror.sql`, with the filters above, read 3 files and returned 5,886 rows. It processed
-265 MB and billed 265 MB. The `SET` of its variables billed 10 MB.
+A filter on `STRUCT(source, unit_key)` skips no folder: on 2026-12-04, such a read of all current
+units of `as_is_facts` billed 136 GB. A filter outside a silver view also scans the whole view. So
+`refresh_mirror` reads the external table, never the view `candidates`.
 
-The filter on `_FILE_NAME` skips files. Measured on 2026-12-04, for the filing day 2026-12-03,
-whose folder held the file of its current version and the file of an older one:
+The filter on `_FILE_NAME` skips files. Measured on 2026-12-04 on `as_is_facts`, for the filing day
+2026-12-03, whose folder held the file of its current version and the file of an older one:
 
 | Read | Files | Rows | Processed | Billed |
 | ---- | ----- | ---- | --------- | ------ |
@@ -401,7 +403,7 @@ Without the filter, the read returns each row of the unit twice.
 
 `build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
 `inserted_units`, `deleted_units`, and `as_of`. `as_of` is the date of the latest `written_at`
-among the current units of `standardized_facts`, `as_is_facts`, and `filings` in
+among the current units of `standardized_facts`, `candidates`, and `filings` in
 `silver.unit_manifests`. `files.sql` writes it into each file.
 
 Only `daily-run` starts the job `gold-export`. A run of `gold-daily` that a person starts, such as
@@ -484,8 +486,8 @@ Hive folders and no Parquet files. So the runner does not test whether the read 
 folders by `source` and `unit_key`, or files by `_FILE_NAME`. STA-713 measures the bytes of that
 read in development.
 
-Before the cases, the runner checks the filter on the as-is units. A file of `gold/sql/` fails the
-run if one of its statements reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`. It
+Before the cases, the runner checks the filter on the silver units. A file of `gold/sql/` fails the
+run if one of its statements reads a table `<dataset>_all_units` and holds no `unit_key IN UNNEST(`. It
 also fails if it holds `(source, unit_key)`, `(unit_key, source)`, or a `STRUCT(` with `unit_key`. Only `unit_key IN UNNEST(...)` skips
 the folders of the other units, as "The Read of the Insert Set" says.
 
@@ -634,7 +636,6 @@ The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-0
 | ----- | ---- | ---- |
 | `mirror_standardized_facts` | 14,785,382 | 2.38 GB |
 | `statement_lines` | 12,071,333 | 1.41 GB |
-| `mirror_as_is_facts` | 2,481,332 | 0.51 GB |
 | `files` | 15,301 | 0.25 GB |
 | `metrics` | 2,001,431 | 0.13 GB |
 | `mirror_filings` | 416,618 | 0.06 GB |
@@ -645,8 +646,9 @@ The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-0
 `mirror_standardized_facts` also holds the one-year `Revenue` and `OperatingIncome` values with
 dimensions: about 1 million rows, about 0.2 GB more. This is an estimate from 14,991 rows in 1 of 64
 buckets ([ADR 0113](../../docs/adr/0113-gold-reads-standardized-values-from-silver.md)).
-`mirror_as_is_facts` holds only the share facts, so it shrinks once a run in the mode `full`
-removes its segment facts.
+`mirror_share_totals` holds one row per filing, date, and unit. The share facts without dimensions
+or with one dimension gave 904,248 such rows in `mirror_as_is_facts` on 2026-12-16, so the table
+holds about 0.9 million rows of about 150 bytes, about 0.14 GB. This is an estimate.
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
 each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on 2026-12-08. The run
@@ -658,26 +660,26 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 1. Load of the tickers | 0 | Measured | None |
 | 2. `build_mirror_standardized_facts` | 9.07 GB | 8.76 GB measured for `silver.standardized_facts`. The read of 11 columns of `silver.findings`, for all kinds, needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.7 GB on a day with one, and about 0.9 GB on the day of a Notes file | Measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of As-Is Units", the size of `mirror_as_is_facts`, 0.51 GB, and the read of the changed units: 10 MB for a filing day, about 270 MB for a Notes unit. No measured run had a changed unit | 20 GB |
-| 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of `mirror_as_is_facts`. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.3 GB on a day with one | 0.15 GB measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of Candidate Units", the size of `mirror_share_totals`, an estimated 0.14 GB, and the read of the changed units: 10 MB for a filing day, about 12 MB for a Notes unit. Not measured | 20 GB |
+| 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of the share facts of the as-is units. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 0.02 GB | Measured | 5 GB |
 | 8. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 9. `build_filings` | 0.05 GB | Measured | 5 GB |
 | 10. `build_statement_periods` | 1.26 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 11. `build_statement_lines` | 2.39 GB | Measured. The segment rows add an estimated 0.2 GB | 5 GB |
-| 12. `build_split_events` | 0.50 GB | Measured | 5 GB |
-| 13. `build_shares` | 0.50 GB | Measured | 5 GB |
+| 12. `build_split_events` | About 0.15 GB | It reads `mirror_share_totals`, an estimated 0.14 GB, and `mirror_filings`. Not measured | 5 GB |
+| 13. `build_shares` | About 0.15 GB | As step 12. Not measured | 5 GB |
 | 14. `build_per_share_lines` | 1.08 GB | Measured | 5 GB |
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |
 | 16. `build_screener` | 1.01 GB | Measured | 5 GB |
-| 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. It billed 0.51 GB when it read `mirror_as_is_facts` | 5 GB |
+| 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
 | 18. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB. In the
-mode `full`, `refresh_mirror` reads every current as-is unit. It billed 85.5 GB in the run
-`9edea746` on 2026-12-07, under its cap of 120 GB. If a step passes its cap, BigQuery cancels the
+mode `full`, `refresh_mirror` reads every current candidate unit: the columns it selects of about
+0.7 GB of files, so at most about 1 GB. Not measured. If a step passes its cap, BigQuery cancels the
 step, and the run fails.
 
 The measured runs billed 22.5 GB on a day without a changed unit, and about 23 GB on a day with
@@ -718,7 +720,7 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Cost of a changed unit.** No measured daily run had a changed as-is unit. The bytes of
+- **Cost of a changed unit.** No measured daily run had a changed candidate unit. The bytes of
   `refresh_mirror` on such a day are an estimate.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.

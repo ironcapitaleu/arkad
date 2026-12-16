@@ -1,0 +1,40 @@
+[
+  {
+    "filing_id": "sec:0000320193-26-000001",
+    "entity_id": "320193",
+    "concept": "SharesOutstanding",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": null,
+    "unit": "shares",
+    "value": 14900000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-02",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-02/v-a/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0000789019-26-000002",
+    "entity_id": "0000789019",
+    "concept": "SharesOutstanding",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-27",
+    "quarters": null,
+    "unit": "shares",
+    "value": 7410000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-c/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  }
+]

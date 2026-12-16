@@ -1,0 +1,6 @@
+{
+  "description": "A total counts whatever rule of silver gave it: a value without dimensions, a sum over the classes of stock, or an equity component.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

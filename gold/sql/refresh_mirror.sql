@@ -1,6 +1,6 @@
--- Table: mirror_as_is_facts, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Ticket: STA-713.
+-- Table: mirror_share_totals, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
--- It replaces the rows of the changed as-is units in `mirror_as_is_facts` and writes one row of
+-- It replaces the rows of the changed candidate units in `mirror_share_totals` and writes one row of
 -- `build_runs`. `gold/design/daily_build.md`, "Staging", describes each step.
 
 -- The tables have columns named `mode` and `build_id`. In a query, a column name wins over a
@@ -35,14 +35,14 @@ FROM `${gold}.built_units`;
 CREATE OR REPLACE TEMP TABLE refresh_current_units AS
 SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, files
 FROM `${silver}.unit_manifests`
-WHERE dataset IN ('standardized_facts', 'as_is_facts', 'filings');
+WHERE dataset IN ('standardized_facts', 'candidates', 'filings');
 
--- Insert set: each current as-is unit with no ledger row of the same version. In the mode `full`,
--- every current as-is unit.
+-- Insert set: each current candidate unit with no ledger row of the same version. In the mode
+-- `full`, every current candidate unit.
 CREATE OR REPLACE TEMP TABLE refresh_insert_set AS
 SELECT unit.*
 FROM refresh_current_units AS unit
-WHERE unit.dataset = 'as_is_facts'
+WHERE unit.dataset = 'candidates'
   AND (
     run_mode = 'full'
     OR NOT EXISTS (
@@ -88,10 +88,10 @@ SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths, changed_u
     (SELECT COUNT(*) FROM refresh_insert_set) + (SELECT COUNT(*) FROM refresh_delete_set)
 );
 
--- Guard: a daily run reads at most 2 GB of Parquet files. It fails before it reads an as-is fact.
+-- Guard: a daily run reads at most 2 GB of Parquet files. It fails before it reads a candidate.
 IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   RAISE USING MESSAGE = FORMAT(
-    "[UnexpectedInsertSize] The changed as-is units hold more than 2 GB of files, run the mode 'full', Reason: '%d bytes'",
+    "[UnexpectedInsertSize] The changed candidate units hold more than 2 GB of files, run the mode 'full', Reason: '%d bytes'",
     insert_bytes
   );
 END IF;
@@ -101,32 +101,35 @@ CREATE OR REPLACE TEMP TABLE refresh_new_rows AS
 SELECT
   filing_id,
   LPAD(entity_id, 10, '0') AS cik,
-  concept_name,
-  period_start,
   period_end,
-  quarters,
-  unit,
-  dimensions,
-  value_numeric,
-  copy_rank,
+  value,
+  rule,
+  ARRAY(
+    SELECT dimension
+    FROM UNNEST(inputs) AS input, UNNEST(input.item.dimensions) AS dimension
+  ) AS input_members,
   filed,
   accepted,
   source,
   unit_key
 FROM (
   SELECT *
-  FROM `${silver}.as_is_facts_all_units`
+  FROM `${silver}.candidates_all_units`
   WHERE source = 'instance'
     AND unit_key IN UNNEST(instance_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
   UNION ALL
   SELECT *
-  FROM `${silver}.as_is_facts_all_units`
+  FROM `${silver}.candidates_all_units`
   WHERE source = 'notes'
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
-WHERE concept_name = 'CommonStockSharesOutstanding';
+-- The total of shares of a filing and date: a candidate of `SharesOutstanding` without dimensions.
+WHERE concept = 'SharesOutstanding'
+  AND ARRAY_LENGTH(dimensions) = 0
+  AND scope IS NULL
+  AND quarters IS NULL;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)
@@ -174,7 +177,7 @@ BEGIN
   -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. The
   -- `DELETE` bills the size of the whole table, so a run without a changed unit skips it.
   IF run_mode = 'full' OR changed_units > 0 THEN
-    DELETE FROM `${gold}.mirror_as_is_facts` AS fact
+    DELETE FROM `${gold}.mirror_share_totals` AS fact
     WHERE run_mode = 'full'
       OR EXISTS (
         SELECT 1
@@ -187,13 +190,10 @@ BEGIN
           AND changed.unit_key = fact.unit_key
       );
 
-    INSERT INTO `${gold}.mirror_as_is_facts` (
-      filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
-      value_numeric, copy_rank, filed, accepted, source, unit_key
+    INSERT INTO `${gold}.mirror_share_totals` (
+      filing_id, cik, period_end, value, rule, input_members, filed, accepted, source, unit_key
     )
-    SELECT
-      filing_id, cik, concept_name, period_start, period_end, quarters, unit, dimensions,
-      value_numeric, copy_rank, filed, accepted, source, unit_key
+    SELECT filing_id, cik, period_end, value, rule, input_members, filed, accepted, source, unit_key
     FROM refresh_new_rows;
   END IF;
 

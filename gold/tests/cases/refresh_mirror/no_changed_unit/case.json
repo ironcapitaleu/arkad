@@ -1,5 +1,5 @@
 {
-  "description": "The ledger holds every current as-is unit, so the script reads no as-is fact. A file that no manifest lists stays out. mirror_as_is_facts keeps its rows.",
+  "description": "The ledger holds every current candidate unit, so the script reads no candidate. A file that no manifest lists stays out. mirror_share_totals keeps its rows.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

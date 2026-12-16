@@ -1,5 +1,5 @@
 {
-  "description": "A new unit holds share counts and segment values among other facts. Only share counts, with any dimensions, enter mirror_as_is_facts.",
+  "description": "A new unit holds a share total, a share count with a dimension, and segment values among other candidates. Only a candidate of SharesOutstanding without dimensions enters mirror_share_totals.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

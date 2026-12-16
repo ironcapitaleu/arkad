@@ -1,0 +1,74 @@
+[
+  {
+    "filing_id": "sec:0000000001-14-000001",
+    "cik": "0000000001",
+    "period_end": "2014-03-31",
+    "value": 1000000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2014-04-25",
+    "accepted": "2014-04-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2014-04-25"
+  },
+  {
+    "filing_id": "sec:0000000001-14-000002",
+    "cik": "0000000001",
+    "period_end": "2014-06-30",
+    "value": 1000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2014-07-25",
+    "accepted": "2014-07-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2014-07-25"
+  },
+  {
+    "filing_id": "sec:0000000001-14-000003",
+    "cik": "0000000001",
+    "period_end": "2014-09-30",
+    "value": 1010000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2014-10-25",
+    "accepted": "2014-10-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2014-10-25"
+  },
+  {
+    "filing_id": "sec:0000000001-15-000001",
+    "cik": "0000000001",
+    "period_end": "2014-12-31",
+    "value": 1020000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-01-25",
+    "accepted": "2015-01-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2015-01-25"
+  },
+  {
+    "filing_id": "sec:0000000001-15-000002",
+    "cik": "0000000001",
+    "period_end": "2015-03-31",
+    "value": 1030000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-04-25",
+    "accepted": "2015-04-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2015-04-25"
+  },
+  {
+    "filing_id": "sec:0000000001-15-000002",
+    "cik": "0000000001",
+    "period_end": "2014-09-30",
+    "value": 1010000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-04-25",
+    "accepted": "2015-04-25T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2015-04-25"
+  }
+]

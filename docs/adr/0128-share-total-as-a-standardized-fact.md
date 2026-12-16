@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15) |
+| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-772 comment `6e16928d`](https://linear.app/state-machine/issue/STA-772#comment-6e16928d), accessed 2026-12-16) |
 | Date | 2026-12-15 |
 | Deciders | The project lead |
 | Ticket | [STA-769](https://linear.app/state-machine/issue/STA-769), accessed 2026-12-15 |
@@ -38,6 +38,31 @@ filing, in the transform state `StandardizeFiling`.
    blocks the plain value. The component with the first `ComponentRole` wins over the second.
 4. **The transform runs again.** The rule runs in `StandardizeFiling`, so `TRANSFORM_VERSION` goes
    up by one in the PR that wires the rule.
+
+## Amendment 1: Gold Reads the Total from the Candidates
+
+Date: 2026-12-16.
+
+### Why
+
+"Consequences" says that gold reads the total from the standardized facts. `silver.standardized_facts`
+holds one current value per entity, concept, period, unit, and dimensions, with no value per
+filing. Gold finds a stock split from the totals of two filings for one date, so it needs the total
+of each filing. `silver.candidates` holds it, with `rule`, `inputs`, `filing_id`, `filed`, and
+`accepted`.
+
+### Decision
+
+1. Gold reads the candidates of `SharesOutstanding` without dimensions and without a scope.
+2. The step `refresh_mirror` copies them into the table `mirror_share_totals`, by the units of the
+   dataset `candidates`. The table replaces `mirror_as_is_facts`, which held the share facts.
+3. The first gold run after the change runs in the mode `full`, because the ledger `built_units`
+   then names units of `candidates` in place of units of `as_is_facts`.
+
+### Consequences
+
+- `shares.sql` and `split_events.sql` name no element, axis, or member of US GAAP.
+- A blocked candidate has no value, so its filing gives no total for that date.
 
 ## Options Considered
 
