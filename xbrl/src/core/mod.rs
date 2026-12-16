@@ -41,6 +41,7 @@
 //! - [`scope`]: The part of a standard concept that a value covers.
 //! - [`segment`]: The segment reconciliation of one filing.
 //! - [`series`]: The rules that run on every filing of one entity.
+//! - [`share_total`]: The total of shares outstanding of one filing from its share classes.
 //! - [`standardized`]: One value of one standard concept.
 //! - [`statement`]: The financial statements, laid out by their roll-up trees.
 //! - [`sum_check`]: The checks of the sums of disclosures on a standardized series.
@@ -81,6 +82,7 @@ pub mod rule;
 pub mod scope;
 pub mod segment;
 pub mod series;
+pub mod share_total;
 pub mod standardized;
 pub mod statement;
 pub mod sum_check;
