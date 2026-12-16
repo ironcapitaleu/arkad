@@ -1,6 +1,6 @@
 //! # Series Plan
 //!
-//! Provides the decisions of the plan of a series run: [`series_mode()`], [`delta_entities()`],
+//! Provides the decisions of the plan of a series run: [`series_mode()`], [`changed_units()`],
 //! [`run_tasks()`], [`unit_keys()`], and [`plan_id()`].
 //!
 //! Each decision is a function of values that the plan step reads. The functions read no store and
@@ -35,27 +35,18 @@ pub enum SeriesMode {
     Delta,
 }
 
-/// The entities of one `candidates` unit.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnitEntities {
-    /// The paths of the files of the unit. A plan names a unit by these paths in its `inputs`.
-    pub files: Vec<String>,
-    /// The entities of the rows of the unit, from its `entity_scheme` and `entity_id` columns.
-    pub entities: BTreeSet<EntityId>,
-}
-
 /// Returns the mode of a series run.
 ///
 /// The mode is [`SeriesMode::Base`] if one of these holds, and [`SeriesMode::Delta`] otherwise:
 ///
 /// - `series_units` holds no `series_base` unit.
 /// - The newest `series_base` unit of `series_units` has another `transform_version`.
-/// - `delta` holds more than half of the entities of `now`.
+/// - `delta` holds more than half of the entities of `current`.
 /// - `operator_asks_for_base` is true.
 ///
 /// `series_units` holds the units that [`series_units()`](crate::datasets::series_units) returns,
-/// so only runs that count enter. `delta` is the result of [`delta_entities()`], and `now` holds
-/// the current `candidates` units.
+/// so only runs that count enter. `delta` holds the entities of the units that
+/// [`changed_units()`] marks, and `current` the entities of the current `candidates` units.
 ///
 /// # Examples
 ///
@@ -67,7 +58,13 @@ pub struct UnitEntities {
 ///
 /// let expected_result = SeriesMode::Base;
 ///
-/// let result = series_mode(&series_units, TRANSFORM_VERSION, &Default::default(), &[], false);
+/// let result = series_mode(
+///     &series_units,
+///     TRANSFORM_VERSION,
+///     &Default::default(),
+///     &Default::default(),
+///     false,
+/// );
 ///
 /// assert_eq!(result, expected_result);
 /// ```
@@ -76,7 +73,7 @@ pub fn series_mode(
     series_units: &[UnitManifestRow],
     transform_version: u32,
     delta: &BTreeSet<EntityId>,
-    now: &[UnitEntities],
+    current: &BTreeSet<EntityId>,
     operator_asks_for_base: bool,
 ) -> SeriesMode {
     let base_version = series_units
@@ -84,7 +81,6 @@ pub fn series_mode(
         .filter(|unit| unit.unit_kind == UnitKind::SeriesBase)
         .max_by_key(|unit| unit.computed_at)
         .map(|unit| unit.transform_version);
-    let current: BTreeSet<&EntityId> = now.iter().flat_map(|unit| &unit.entities).collect();
     let delta_covers_most = delta.len() * 2 > current.len();
     if operator_asks_for_base || base_version != Some(transform_version) || delta_covers_most {
         SeriesMode::Base
@@ -93,53 +89,39 @@ pub fn series_mode(
     }
 }
 
-/// Returns the entities that a delta run computes.
+/// Returns, for each unit of `units`, whether no unit of `other` holds the same file paths in the
+/// same order.
 ///
-/// `now` holds the current `candidates` units. `then` holds the `candidates` units in the `inputs`
-/// of the plan of the latest run that counts. Two units are the same unit if they hold the same
-/// file paths in the same order. The set holds the entities of each unit in `now` and not in `then`, and of each unit in
-/// `then` and not in `now`. The second part holds the entities of a unit that a replay replaced,
-/// so an entity that the replay drops gets `removed` rows.
+/// A unit is a list of file paths, as a plan names a unit in its `inputs`. A delta run computes the
+/// entities of each current `candidates` unit that the plan of the latest run that counts does not
+/// name, and of each unit of that plan that is not current. So the plan step calls this function
+/// twice, with "now" and "then" swapped. The second call finds a unit that a replay replaced, so an
+/// entity that the replay drops gets `removed` rows.
 ///
 /// # Examples
 ///
 /// ```rust
-/// use std::collections::BTreeSet;
+/// use sec::datasets::series_plan::changed_units;
 ///
-/// use sec::datasets::series_plan::{UnitEntities, delta_entities};
-/// use xbrl::core::filing::EntityId;
+/// let now = vec![
+///     vec!["candidates/2026q2/part-0.parquet".to_owned()],
+///     vec!["candidates/2026q3/part-0.parquet".to_owned()],
+/// ];
+/// let then = vec![vec!["candidates/2026q2/part-0.parquet".to_owned()]];
 ///
-/// let entity = EntityId::new("http://www.sec.gov/CIK", "0000320193")
-///     .expect("Given a hardcoded valid CIK, the creation should always succeed");
-/// let new_unit = UnitEntities {
-///     files: vec!["candidates/2026q3/part-0.parquet".to_owned()],
-///     entities: BTreeSet::from([entity.clone()]),
-/// };
-/// let now = vec![new_unit];
+/// let expected_result = vec![false, true];
 ///
-/// let expected_result = BTreeSet::from([entity]);
-///
-/// let result = delta_entities(&now, &[]);
+/// let result = changed_units(&now, &then);
 ///
 /// assert_eq!(result, expected_result);
 /// ```
 #[must_use]
-pub fn delta_entities(now: &[UnitEntities], then: &[UnitEntities]) -> BTreeSet<EntityId> {
-    only_in(now, then)
-        .chain(only_in(then, now))
-        .flat_map(|unit| unit.entities.iter().cloned())
-        .collect()
-}
-
-/// Returns the units of `units` whose files no unit of `other` has.
-fn only_in<'a>(
-    units: &'a [UnitEntities],
-    other: &'a [UnitEntities],
-) -> impl Iterator<Item = &'a UnitEntities> {
-    let known: HashSet<&[String]> = other.iter().map(|unit| unit.files.as_slice()).collect();
+pub fn changed_units(units: &[Vec<String>], other: &[Vec<String>]) -> Vec<bool> {
+    let known: HashSet<&[String]> = other.iter().map(Vec::as_slice).collect();
     units
         .iter()
-        .filter(move |unit| !known.contains(unit.files.as_slice()))
+        .map(|unit| !known.contains(unit.as_slice()))
+        .collect()
 }
 
 /// Returns the task count of a series run with `entities` entities to compute.
@@ -246,30 +228,28 @@ mod tests {
 
     use pretty_assertions::assert_eq;
 
-    use super::{
-        SeriesMode, UnitEntities, delta_entities, plan_id, run_tasks, series_mode, unit_keys,
-    };
+    use super::{SeriesMode, changed_units, plan_id, run_tasks, series_mode, unit_keys};
+    use xbrl::core::filing::EntityId;
+
     use crate::datasets::implementations::UnitKind;
     use crate::datasets::unit_reader::fixtures::{cik, series_unit, time};
     use crate::datasets::{CurrentUnits, UnitManifestRow};
 
     const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
 
-    fn unit(file: &str, ids: &[&str]) -> UnitEntities {
-        UnitEntities {
-            files: vec![file.to_owned()],
-            entities: ids.iter().map(|id| cik(id)).collect(),
-        }
+    /// Returns a unit of one file at `path`.
+    fn unit(path: &str) -> Vec<String> {
+        vec![path.to_owned()]
     }
 
-    /// Returns four current units of one entity each: `0000000001` to `0000000004`.
-    fn four_units() -> Vec<UnitEntities> {
-        vec![
-            unit("a", &["0000000001"]),
-            unit("b", &["0000000002"]),
-            unit("c", &["0000000003"]),
-            unit("d", &["0000000004"]),
-        ]
+    /// Returns four current entities: `0000000001` to `0000000004`.
+    fn four_entities() -> BTreeSet<EntityId> {
+        BTreeSet::from([
+            cik("0000000001"),
+            cik("0000000002"),
+            cik("0000000003"),
+            cik("0000000004"),
+        ])
     }
 
     /// Returns the units of one run that counts, with one `series_base` unit of version 1.
@@ -302,13 +282,13 @@ mod tests {
             COMPUTED_AT,
             1,
         )];
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::new();
         let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &current, false);
 
         assert_eq!(result, expected_result);
     }
@@ -325,13 +305,13 @@ mod tests {
             1,
         );
         let series_units = vec![older, newest];
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::new();
         let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &current, false);
 
         assert_eq!(result, expected_result);
     }
@@ -339,13 +319,13 @@ mod tests {
     #[test]
     fn should_pick_base_when_the_delta_covers_more_than_half_of_the_entities() {
         let series_units = one_base();
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002"), cik("0000000003")]);
         let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &current, false);
 
         assert_eq!(result, expected_result);
     }
@@ -353,13 +333,13 @@ mod tests {
     #[test]
     fn should_pick_base_when_the_operator_asks_for_a_base() {
         let series_units = one_base();
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::new();
         let transform_version = 1;
 
         let expected_result = SeriesMode::Base;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, true);
+        let result = series_mode(&series_units, transform_version, &delta, &current, true);
 
         assert_eq!(result, expected_result);
     }
@@ -367,13 +347,13 @@ mod tests {
     #[test]
     fn should_pick_delta_when_the_delta_covers_half_of_the_entities() {
         let series_units = one_base();
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::from([cik("0000000001"), cik("0000000002")]);
         let transform_version = 1;
 
         let expected_result = SeriesMode::Delta;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &current, false);
 
         assert_eq!(result, expected_result);
     }
@@ -390,69 +370,61 @@ mod tests {
         );
         older.transform_version = 2;
         let series_units = vec![older, newest];
-        let now = four_units();
+        let current = four_entities();
         let delta = BTreeSet::new();
         let transform_version = 1;
 
         let expected_result = SeriesMode::Delta;
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = series_mode(&series_units, transform_version, &delta, &current, false);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_count_each_entity_once_when_it_is_in_many_units() {
-        let series_units = one_base();
-        let later_filings = vec![
-            unit("e", &["0000000001"]),
-            unit("f", &["0000000002"]),
-            unit("g", &["0000000003"]),
-            unit("h", &["0000000004"]),
-        ];
-        let now = [four_units(), later_filings].concat();
-        let delta = BTreeSet::from([cik("0000000001"), cik("0000000002"), cik("0000000003")]);
-        let transform_version = 1;
+    fn should_mark_a_new_unit_when_then_lacks_it() {
+        let then = vec![unit("a")];
+        let now = vec![unit("a"), unit("b")];
 
-        let expected_result = SeriesMode::Base;
+        let expected_result = vec![false, true];
 
-        let result = series_mode(&series_units, transform_version, &delta, &now, false);
+        let result = changed_units(&now, &then);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_take_the_entities_of_a_new_unit_when_then_lacks_it() {
-        let then = vec![unit("a", &["0000000001"])];
-        let now = vec![unit("a", &["0000000001"]), unit("b", &["0000000002"])];
+    fn should_mark_the_replaced_unit_when_a_replay_replaced_a_unit() {
+        let then = vec![unit("a-old")];
+        let now = vec![unit("a-new")];
 
-        let expected_result = BTreeSet::from([cik("0000000002")]);
+        let expected_result = vec![true];
 
-        let result = delta_entities(&now, &then);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_take_the_entities_of_both_units_when_a_replay_replaced_a_unit() {
-        let then = vec![unit("a-old", &["0000000001", "0000000002"])];
-        let now = vec![unit("a-new", &["0000000001"])];
-
-        let expected_result = BTreeSet::from([cik("0000000001"), cik("0000000002")]);
-
-        let result = delta_entities(&now, &then);
+        let result = changed_units(&then, &now);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_take_no_entity_when_now_and_then_hold_the_same_units() {
-        let then = four_units();
-        let now = four_units();
+    fn should_mark_a_unit_when_another_unit_holds_its_files_in_another_order() {
+        let then = vec![vec!["part-1".to_owned(), "part-0".to_owned()]];
+        let now = vec![vec!["part-0".to_owned(), "part-1".to_owned()]];
 
-        let expected_result = BTreeSet::new();
+        let expected_result = vec![true];
 
-        let result = delta_entities(&now, &then);
+        let result = changed_units(&now, &then);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_no_unit_when_now_and_then_hold_the_same_units() {
+        let then = vec![unit("a"), unit("b")];
+        let now = vec![unit("a"), unit("b")];
+
+        let expected_result = vec![false, false];
+
+        let result = changed_units(&now, &then);
 
         assert_eq!(result, expected_result);
     }
@@ -558,10 +530,5 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_series_mode() {
         implements_auto_traits::<SeriesMode>();
-    }
-
-    #[test]
-    const fn should_implement_auto_traits_for_unit_entities() {
-        implements_auto_traits::<UnitEntities>();
     }
 }

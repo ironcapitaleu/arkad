@@ -8,7 +8,7 @@
 //!
 //! - [`plan_step_error`]: The [`SeriesPlanStepError`] of the step.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use jiff::Timestamp;
 use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
@@ -19,12 +19,11 @@ use storage::{
 use xbrl::core::filing::EntityId;
 
 use crate::datasets::implementations::UnitFile;
-use crate::datasets::series_plan::{
-    SeriesMode, UnitEntities, delta_entities, run_tasks, series_mode, unit_keys,
-};
+use crate::datasets::series_plan::{SeriesMode, changed_units, run_tasks, series_mode, unit_keys};
 use crate::datasets::{
     ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
-    UnitManifestRow, UnitReadError, current_units, read_entities, series_units,
+    UnitManifestRow, UnitReadError, current_units_without_inputs, read_entities,
+    series_units_without_inputs,
 };
 use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -43,8 +42,17 @@ pub struct WrittenSeriesPlan {
     pub plan: SeriesPlan,
 }
 
-/// The entities of each unit that the step read, by the paths of the files of the unit.
-type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
+/// The entities that decide a plan.
+///
+/// The step keeps one set of each, not a set per unit. An entity is in many `candidates` units, so
+/// sets per unit would hold it once for each of its units.
+#[derive(Debug, Default)]
+struct PlanEntities {
+    /// The entities of the current `candidates` units.
+    current: BTreeSet<EntityId>,
+    /// The entities of the units that [`changed_units`] marks, in "now" and in "then".
+    delta: BTreeSet<EntityId>,
+}
 
 /// Writes the plan of one run of the series job `kind`.
 ///
@@ -55,11 +63,11 @@ type EntitiesByFiles = BTreeMap<Vec<String>, BTreeSet<EntityId>>;
 ///    the start of the lease.
 /// 2. It reads the current `candidates`, `filings`, and `findings` units of both sources, and the
 ///    units of the series runs that count. The `findings` units hold the `Conflict` rows that the
-///    tasks copy.
+///    tasks copy. It reads every unit with no `inputs`, which the plan does not name.
 /// 3. "Then" is the `candidates` units in the `inputs` of the plan of the latest run that counts.
 ///    The plan ID of that plan is the `computed_at` of the run.
-/// 4. It reads the entities of each `candidates` unit of "now" and "then". A unit in both is read
-///    once.
+/// 4. It reads the entities of each `candidates` unit of "now", and of each unit of "then" that is
+///    not in "now". It keeps the entities of all current units, and those of the changed units.
 /// 5. It decides the mode, the entities, and the task count through
 ///    [`series_plan`](crate::datasets::series_plan). `operator_asks_for_base` forces a base run.
 /// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give from the
@@ -118,23 +126,20 @@ where
         .map_err(SeriesPlanStepError::FailedUnitRead)?;
     let then_inputs = then_candidates(control, kind, &counted).await?;
 
-    let mut read = EntitiesByFiles::new();
     let now_files: Vec<&[UnitFile]> = candidates.iter().map(|unit| &unit.files[..]).collect();
     let then_files: Vec<&[UnitFile]> = then_inputs.iter().map(|unit| &unit.files[..]).collect();
-    let now = unit_entities(data, &now_files, &mut read).await?;
-    let then = unit_entities(data, &then_files, &mut read).await?;
+    let PlanEntities { current, delta } = plan_entities(data, &now_files, &then_files).await?;
 
-    let delta = delta_entities(&now, &then);
     let mode = series_mode(
         &counted,
         TRANSFORM_VERSION,
         &delta,
-        &now,
+        &current,
         operator_asks_for_base,
     );
-    let entities: BTreeSet<&EntityId> = match mode {
-        SeriesMode::Base => now.iter().flat_map(|unit| &unit.entities).collect(),
-        SeriesMode::Delta => delta.iter().collect(),
+    let entities = match mode {
+        SeriesMode::Base => current,
+        SeriesMode::Delta => delta,
     };
     let run_tasks = run_tasks(mode, entities.len());
 
@@ -176,7 +181,7 @@ where
                 .chain(&counted)
                 .map(InputUnit::from)
                 .collect(),
-            entities: entities.into_iter().map(PlannedEntity::from).collect(),
+            entities: entities.iter().map(PlannedEntity::from).collect(),
         };
         write_plan(control, kind, plan_id, &plan)
             .await
@@ -207,7 +212,7 @@ where
 {
     let mut units = Vec::new();
     for source in [SourceKind::Notes, SourceKind::Instance] {
-        let current = current_units(data, dataset, Some(source))
+        let current = current_units_without_inputs(data, dataset, Some(source))
             .await
             .map_err(SeriesPlanStepError::FailedUnitRead)?;
         units.extend(current.into_values());
@@ -224,7 +229,7 @@ where
 {
     let mut units = Vec::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let counted = series_units(data, dataset).await?;
+        let counted = series_units_without_inputs(data, dataset).await?;
         units.extend(counted);
     }
     Ok(units)
@@ -239,7 +244,7 @@ where
 {
     let mut units = CurrentUnits::new();
     for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        units.extend(current_units(data, dataset, None).await?);
+        units.extend(current_units_without_inputs(data, dataset, None).await?);
     }
     Ok(units)
 }
@@ -269,34 +274,46 @@ where
         .collect())
 }
 
-/// Returns the entities of each unit, in the order of `units`. A unit whose files are in `read`
-/// takes its entities from there. The step reads every other unit and adds it to `read`.
-async fn unit_entities<D>(
+/// Returns the entities of the current `candidates` units `now`, and the entities of the delta
+/// between `now` and `then`.
+///
+/// Reads each unit of `now` once, and each unit of `then` that is not in `now`. Between two reads it
+/// holds the two sets of [`PlanEntities`], so its memory grows with the count of entities, not with
+/// the count of units.
+async fn plan_entities<D>(
     data: &D,
-    units: &[&[UnitFile]],
-    read: &mut EntitiesByFiles,
-) -> Result<Vec<UnitEntities>, SeriesPlanStepError>
+    now: &[&[UnitFile]],
+    then: &[&[UnitFile]],
+) -> Result<PlanEntities, SeriesPlanStepError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
-    let mut entities = Vec::with_capacity(units.len());
-    for files in units {
-        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
-        let unit = if let Some(known) = read.get(&paths) {
-            known.clone()
-        } else {
-            let fresh = read_entities(data, files)
+    let now_paths: Vec<Vec<String>> = now.iter().map(|files| file_paths(files)).collect();
+    let then_paths: Vec<Vec<String>> = then.iter().map(|files| file_paths(files)).collect();
+    let mut entities = PlanEntities::default();
+    for (files, changed) in now.iter().zip(changed_units(&now_paths, &then_paths)) {
+        let unit = read_entities(data, files)
+            .await
+            .map_err(SeriesPlanStepError::FailedUnitRead)?;
+        if changed {
+            entities.delta.extend(unit.iter().cloned());
+        }
+        entities.current.extend(unit);
+    }
+    for (files, changed) in then.iter().zip(changed_units(&then_paths, &now_paths)) {
+        if changed {
+            let unit = read_entities(data, files)
                 .await
                 .map_err(SeriesPlanStepError::FailedUnitRead)?;
-            read.insert(paths.clone(), fresh.clone());
-            fresh
-        };
-        entities.push(UnitEntities {
-            files: paths,
-            entities: unit,
-        });
+            entities.delta.extend(unit);
+        }
     }
     Ok(entities)
+}
+
+/// Returns the paths of the files of a unit, in their order.
+fn file_paths(files: &[UnitFile]) -> Vec<String> {
+    files.iter().map(|file| file.path.clone()).collect()
 }
 
 #[cfg(test)]

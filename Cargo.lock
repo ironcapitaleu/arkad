@@ -2787,6 +2787,7 @@ dependencies = [
  "bigdecimal",
  "bytes",
  "csv",
+ "dhat",
  "fastrand",
  "flate2",
  "futures-core",
