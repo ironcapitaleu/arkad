@@ -40,8 +40,9 @@ The GitHub environments `development` and `production` hold the values. `../run.
 No variable has a default. An empty string fails the plan with the name of the variable, and so
 does a `database_password_version` below 1.
 
-`SUPABASE_DATABASE_PASSWORD_VERSION` holds the current version of each environment. A value other
-than that one sets a new password, so raise the GitHub variable before you apply a new password.
+`SUPABASE_DATABASE_PASSWORD_VERSION` holds the current version of each environment. To set a new
+password, raise the GitHub variable and apply. Any other change of the value also sets a new
+password.
 
 ## Token
 
@@ -56,13 +57,14 @@ write-only value only when its version number changes. Both write-only values, t
 project and the version of the secret, take the variable `database_password_version`:
 
 - The first apply creates the project and writes the connection string with the same password.
-- To set a new password in one environment, raise its `database_password_version` and apply. The
+- To set a new password in one environment, raise its `SUPABASE_DATABASE_PASSWORD_VERSION` and
+  apply. The
   apply sets the new password on the project and replaces the version of the secret. The new
   version exists before the old one goes. Each new connection of `api` fails until `api` starts
   again and reads the new version.
 - If an apply sets a password on the project but fails before it writes the secret, the password
   is lost. A plain apply then writes a secret with a new password that the project does not have.
-  Raise `database_password_version` of that environment and apply again.
+  Raise `SUPABASE_DATABASE_PASSWORD_VERSION` of that environment and apply again.
 
 The connection string uses the shared pooler in transaction mode, port 6543, with
 `sslmode=require`, as `DATABASE_URL` of `api` expects it.
