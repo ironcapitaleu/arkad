@@ -89,8 +89,8 @@ tofu -chdir="${directory}" init -input=false -reconfigure -backend-config="bucke
 # `images` is the output of the build, not a setting, so no GitHub variable holds it. An apply by
 # hand keeps the images of the last apply.
 if [ "${root}" = gcp ] && [ -z "${TF_VAR_images:-}" ]; then
-  if ! TF_VAR_images="$(tofu -chdir="${directory}" output -json images 2> /dev/null)"; then
-    echo "The state of '${environment}' has no output images. Export TF_VAR_images with the images of '${environment}'" >&2
+  if ! TF_VAR_images="$(tofu -chdir="${directory}" output -json images)"; then
+    echo "If the state of '${environment}' has no output images, export TF_VAR_images (see deploy/tofu/README.md, \"Apply by Hand\")" >&2
     exit 1
   fi
   export TF_VAR_images

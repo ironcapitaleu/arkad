@@ -208,10 +208,18 @@ deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
 - The script exports each variable of the root as `TF_VAR_*`, and runs `tofu init -reconfigure`
   with `STATE_BUCKET` of the environment. Then it runs `tofu` with the arguments.
 - For `gcp`, `images` comes from the output `images` of the state, so an apply by hand keeps the
-  images of the last apply. To deploy other images, export `TF_VAR_images` first. If the state
-  has no output `images`, the script stops, and `TF_VAR_images` must hold the images of the
-  environment.
+  images of the last apply. To deploy other images, export `TF_VAR_images` first.
+- If the state has no output `images`, the script stops. Then build `TF_VAR_images` from the
+  images of the jobs in the state, and export it. The plan must show no change of an image. After
+  the apply, the state holds the output `images`, so later runs need no export.
 - A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
+
+The command that builds `TF_VAR_images` from the jobs in the state, after `run.sh` connected
+`deploy/tofu/` to the state of the environment:
+
+```bash
+export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job") | .values.template[0].template[0].containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"
+```
 
 For example, to plan the root of GCP in production:
 
