@@ -208,7 +208,9 @@ deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
 - The script exports each variable of the root as `TF_VAR_*`, and runs `tofu init -reconfigure`
   with `STATE_BUCKET` of the environment. Then it runs `tofu` with the arguments.
 - For `gcp`, `images` comes from the output `images` of the state, so an apply by hand keeps the
-  images of the last apply. To deploy other images, export `TF_VAR_images` first.
+  images of the last apply. To deploy other images, export `TF_VAR_images` first. If the state
+  has no output `images`, the script stops, and `TF_VAR_images` must hold the images of the
+  environment.
 - A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
 
 For example, to plan the root of GCP in production:
