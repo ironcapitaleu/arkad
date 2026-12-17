@@ -651,6 +651,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_give_one_rounded_value_finding_when_two_copies_file_the_same_long_value() {
+        let (mut input, index) = fixture_with_first_numeric_value("0.0833333333333333").await;
+        let mut copy = input.parsed.facts[index].clone();
+        copy.copy_rank = 1;
+        input.parsed.facts.push(copy);
+        let filed = BigDecimal::from_str("0.0833333333333333")
+            .expect("Given a hardcoded decimal text, the parse should always succeed");
+        let run = RunColumns {
+            transform_version: 1,
+            execution_id: Uuid::nil(),
+            loaded_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = vec![FindingRow::rounded_value(
+            &input.parsed.filing.entity,
+            &input.parsed.facts[index].key(),
+            &filed,
+            run,
+        )];
+
+        let result = output_of(input).await.findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_round_the_candidate_value_when_it_has_more_than_10_digits_after_the_point() {
         let mut input = fixture_standardized_filing().await;
         let index = input

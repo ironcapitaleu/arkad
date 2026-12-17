@@ -580,9 +580,9 @@ mod tests {
 
     #[test]
     fn should_round_half_to_even_when_the_11th_digit_is_a_tie() {
-        let filed = number("0.00000000035");
+        let filed = number("0.00000000025");
 
-        let expected_result = Some(number("0.0000000004"));
+        let expected_result = Some(number("0.0000000002"));
 
         let result = round_to_decimal_scale(&filed);
 
