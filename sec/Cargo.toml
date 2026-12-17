@@ -60,6 +60,8 @@ tracing-logging = ["tracing", "tracing-appender", "tracing-subscriber"]
 test-fixtures = ["http", "http-body", "tokio/io-util", "tokio/net"]
 
 [dev-dependencies]
+# The test of the peak memory of the series plan step measures the heap.
+dhat = "0.3.3"
 http = "1"
 http-body = "1"
 pretty_assertions = "1"

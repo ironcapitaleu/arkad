@@ -4,6 +4,8 @@
 //! unit key, [`current_units_as_of()`], the units as the store held them at a time,
 //! [`series_units()`], the units of a series dataset, [`read_rows()`] and [`read_files()`], the
 //! rows of one unit, and [`read_entities()`], the entities of the rows of one unit.
+//! [`current_units_without_inputs()`] and [`series_units_without_inputs()`] read the units with no
+//! `inputs`, for a caller that does not read them.
 //!
 //! The reader finds units through the `unit_manifests` list files only. It never lists a folder of
 //! a dataset, because a listing also finds the parts of replaced units and of failed attempts.
@@ -141,12 +143,73 @@ where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
+    current_units_trimmed(store, dataset, source, as_of, keep_every_field).await
+}
+
+/// Returns the current unit of each unit key of the dataset and the source, each with no `inputs`.
+///
+/// Works as [`current_units()`], and empties the `inputs` of each row as it reads the row. The
+/// `inputs` of a series unit name every part that its task read, so the rows of many series runs
+/// take tens of MiB. A caller that does not read `inputs`, such as the plan step of a series run,
+/// reads through this function to hold less memory.
+///
+/// # Errors
+///
+/// Returns the errors of [`current_units()`].
+///
+/// # Examples
+///
+/// ```rust
+/// use sec::datasets::current_units_without_inputs;
+/// use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+///
+/// let directory = tempfile::tempdir()
+///     .expect("Given a writable temporary folder, the creation should always succeed");
+/// let store = WriteOnceFilesystemRepository::new(directory.path());
+///
+/// let expected_result = 0;
+///
+/// let runtime = tokio::runtime::Runtime::new()
+///     .expect("Given a fresh process, the creation of a runtime should always succeed");
+/// let units = runtime
+///     .block_on(current_units_without_inputs(&store, "standardized_facts", None))
+///     .expect("Given an empty store, the read should always succeed");
+/// let result = units.len();
+///
+/// assert_eq!(result, expected_result);
+/// ```
+pub async fn current_units_without_inputs<S>(
+    store: &S,
+    dataset: &str,
+    source: Option<SourceKind>,
+) -> Result<CurrentUnits, UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    current_units_trimmed(store, dataset, source, Timestamp::MAX, drop_inputs).await
+}
+
+/// Returns the units of [`current_units_as_of()`], each passed through `trim` as it is read.
+async fn current_units_trimmed<S>(
+    store: &S,
+    dataset: &str,
+    source: Option<SourceKind>,
+    as_of: Timestamp,
+    trim: fn(&mut UnitManifestRow),
+) -> Result<CurrentUnits, UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
     let mut units = CurrentUnits::new();
-    for row in manifest_rows(store).await? {
+    for_each_manifest_row(store, |mut row| {
         if row.dataset == dataset && row.source == source && row.written_at <= as_of {
+            trim(&mut row);
             keep_latest(&mut units, (row.unit_kind, row.unit_key.clone()), row);
         }
-    }
+    })
+    .await?;
     Ok(units)
 }
 
@@ -195,14 +258,71 @@ where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
+    series_units_trimmed(store, dataset, keep_every_field).await
+}
+
+/// Returns the units of a series dataset that a read of its current rows takes, each with no
+/// `inputs`.
+///
+/// Works as [`series_units()`], and empties the `inputs` of each row as it reads the row, as
+/// [`current_units_without_inputs()`] does.
+///
+/// # Errors
+///
+/// Returns the errors of [`current_units()`].
+///
+/// # Examples
+///
+/// ```rust
+/// use sec::datasets::series_units_without_inputs;
+/// use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+///
+/// let directory = tempfile::tempdir()
+///     .expect("Given a writable temporary folder, the creation should always succeed");
+/// let store = WriteOnceFilesystemRepository::new(directory.path());
+///
+/// let expected_result = 0;
+///
+/// let runtime = tokio::runtime::Runtime::new()
+///     .expect("Given a fresh process, the creation of a runtime should always succeed");
+/// let units = runtime
+///     .block_on(series_units_without_inputs(&store, "standardized_facts"))
+///     .expect("Given an empty store, the read should always succeed");
+/// let result = units.len();
+///
+/// assert_eq!(result, expected_result);
+/// ```
+pub async fn series_units_without_inputs<S>(
+    store: &S,
+    dataset: &str,
+) -> Result<Vec<UnitManifestRow>, UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
+    series_units_trimmed(store, dataset, drop_inputs).await
+}
+
+/// Returns the units of [`series_units()`], each passed through `trim` as it is read.
+async fn series_units_trimmed<S>(
+    store: &S,
+    dataset: &str,
+    trim: fn(&mut UnitManifestRow),
+) -> Result<Vec<UnitManifestRow>, UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>
+        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+{
     let mut runs: BTreeMap<Option<Timestamp>, BTreeMap<String, UnitManifestRow>> = BTreeMap::new();
-    for row in manifest_rows(store).await? {
+    for_each_manifest_row(store, |mut row| {
         let is_series = matches!(row.unit_kind, UnitKind::SeriesBase | UnitKind::SeriesDelta);
         if row.dataset == dataset && is_series {
+            trim(&mut row);
             let run = runs.entry(row.computed_at).or_default();
             keep_latest(run, row.unit_key.clone(), row);
         }
-    }
+    })
+    .await?;
     let mut units: Vec<UnitManifestRow> = runs
         .into_values()
         .filter(run_counts)
@@ -235,6 +355,14 @@ fn run_counts(run: &BTreeMap<String, UnitManifestRow>) -> bool {
     })
 }
 
+/// Keeps every field of the row.
+const fn keep_every_field(_row: &mut UnitManifestRow) {}
+
+/// Empties the `inputs` of the row.
+fn drop_inputs(row: &mut UnitManifestRow) {
+    row.inputs = Vec::new();
+}
+
 /// Puts the row under the key, unless the map holds a row of the key with a later `written_at`.
 fn keep_latest<K: Ord>(units: &mut BTreeMap<K, UnitManifestRow>, key: K, row: UnitManifestRow) {
     match units.entry(key) {
@@ -249,11 +377,15 @@ fn keep_latest<K: Ord>(units: &mut BTreeMap<K, UnitManifestRow>, key: K, row: Un
     }
 }
 
-/// Returns the rows of every list file below `unit_manifests/`.
-async fn manifest_rows<S>(store: &S) -> Result<Vec<UnitManifestRow>, UnitReadError>
+/// Passes each row of every list file below `unit_manifests/` to `visit`.
+///
+/// Decodes one list file at a time, and passes its rows before it reads the next. So the caller
+/// keeps only the rows it needs, and the read holds the rows of one list file, not of all.
+async fn for_each_manifest_row<S, F>(store: &S, mut visit: F) -> Result<(), UnitReadError>
 where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+    F: FnMut(UnitManifestRow),
 {
     let folder = DocumentKey::new(UnitManifestRow::DATASET)
         .expect("Given the fixed name of the dataset, the key should always build");
@@ -262,7 +394,6 @@ where
         .try_collect()
         .await
         .map_err(|source| UnitReadError::FailedManifestListing { source })?;
-    let mut rows = Vec::new();
     for key in keys {
         let path = key.as_path().to_string_lossy().into_owned();
         let blob = store
@@ -273,9 +404,11 @@ where
                 source,
             })?
             .ok_or_else(|| UnitReadError::MissingManifestFile { path: path.clone() })?;
-        rows.extend(decode_manifest(&path, blob.bytes)?);
+        decode_manifest(&path, blob.bytes)?
+            .into_iter()
+            .for_each(&mut visit);
     }
-    Ok(rows)
+    Ok(())
 }
 
 /// Decodes the rows of one list file, with the schema version that its footer names.
@@ -325,9 +458,79 @@ mod tests {
 
     use super::fixtures::{DATASET, notes_unit, series_unit, store, time, write_units};
     use super::*;
+    use crate::datasets::implementations::UnitInput;
 
     const BASE: UnitKind = UnitKind::SeriesBase;
     const DELTA: UnitKind = UnitKind::SeriesDelta;
+
+    /// Returns `unit` with one input, a part of another dataset.
+    fn with_one_input(unit: UnitManifestRow) -> UnitManifestRow {
+        let key = "candidates/source=notes/unit_key=2024q1/part-0.parquet";
+        UnitManifestRow {
+            inputs: vec![UnitInput {
+                key: key.to_owned(),
+                sha256: storage::shared::Sha256Digest::of(key),
+                requested_url: None,
+                produced_at: None,
+            }],
+            ..unit
+        }
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_inputs_when_reading_the_current_units() {
+        let (_directory, store) = store();
+        let unit = with_one_input(notes_unit("2024q1", 1));
+        write_units(&store, 0, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+
+        let expected_result = vec![1];
+
+        let result: Vec<usize> = current_units(&store, DATASET, Some(SourceKind::Notes))
+            .await
+            .expect("Given list files that the writer wrote, the read should always succeed")
+            .values()
+            .map(|unit| unit.inputs.len())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_inputs_when_reading_the_current_units_without_inputs() {
+        let (_directory, store) = store();
+        let unit = with_one_input(notes_unit("2024q1", 1));
+        write_units(&store, 0, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+
+        let expected_result = vec![0];
+
+        let result: Vec<usize> =
+            current_units_without_inputs(&store, DATASET, Some(SourceKind::Notes))
+                .await
+                .expect("Given list files that the writer wrote, the read should always succeed")
+                .values()
+                .map(|unit| unit.inputs.len())
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_inputs_when_reading_the_series_units_without_inputs() {
+        let (_directory, store) = store();
+        let unit = with_one_input(series_unit(BASE, "base-t0", 1, "2026-11-28T06:00:00Z", 1));
+        write_units(&store, 0, 0, vec![unit], "2026-11-28T06:10:00Z").await;
+
+        let expected_result = vec![0];
+
+        let result: Vec<usize> = series_units_without_inputs(&store, DATASET)
+            .await
+            .expect("Given list files that the writer wrote, the read should always succeed")
+            .iter()
+            .map(|unit| unit.inputs.len())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
 
     /// Returns the `unit_key` of each unit of `series_units`.
     async fn series_keys<S>(store: &S) -> Vec<String>
