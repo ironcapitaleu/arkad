@@ -35,7 +35,7 @@ The GitHub environments `development` and `production` hold the values. `../run.
 | `organization_id` | `SUPABASE_ORGANIZATION_ID` | `<organization_id>` | The same | The Supabase organization of both projects |
 | `supabase_region` | `SUPABASE_REGION` | `eu-central-2` | `eu-central-2` | The Supabase region of the project, Zürich |
 | `instance_size` | `SUPABASE_INSTANCE_SIZE` | `nano` | `nano` | The compute size of the project. `nano` is the only size of the Free plan ([ADR 0127](../../../docs/adr/0127-supabase-free-plan.md)) |
-| `database_password_version` | `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` | `1` | The version of the database password. Raise it to set a new password in this environment |
+| `database_password_version` | `SUPABASE_DATABASE_PASSWORD_VERSION` | The GitHub variable | The GitHub variable | The version of the database password, `1` on the first apply. Raise it to set a new password in this environment |
 
 No variable has a default. An empty string fails the plan with the name of the variable, and so
 does a `database_password_version` below 1.
@@ -72,10 +72,9 @@ The connection string uses the shared pooler in transaction mode, port 6543, wit
 The owner applies by hand with `../run.sh`, as "Apply by Hand" of [`../README.md`](../README.md)
 says. It needs OpenTofu 1.11.0 or later. The root of GCP in [`../`](../README.md) must have
 applied first, because it creates the secret `api-database-url`. Until then, the plan fails at the
-secret. If Supabase paused the project, restore it in the dashboard before you apply. Run the
-commands from the root of the repository.
+secret. If Supabase paused the project, restore it in the dashboard before you apply.
 
-1. Export the token. The script reads it from the shell, never from GitHub:
+1. Export the token:
 
    ```bash
    export SUPABASE_ACCESS_TOKEN=<token>

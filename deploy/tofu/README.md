@@ -182,7 +182,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `SUPABASE_ORGANIZATION_ID` | `organization_id` of [`supabase/README.md`](supabase/README.md), "Variables" |
 | `SUPABASE_REGION` | `supabase_region` of the same table |
 | `SUPABASE_INSTANCE_SIZE` | `instance_size` of the same table |
-| `SUPABASE_DATABASE_PASSWORD_VERSION` | `database_password_version` of the same table |
+| `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` on the first apply, then the current version of the password (see [`supabase/README.md`](supabase/README.md), "Variables") |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
 `v*` as deployment refs. `development` has no protection rule, because the plan of a pull request

@@ -62,7 +62,9 @@ esac
 # Run from the root of the repository, so the paths above hold wherever the script starts.
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
-variables="$(gh variable list --env "${environment}" --json name,value)"
+# `gh` picks the repository from the git remotes unless `--repo` names it, and a fork has none of
+# these variables.
+variables="$(gh variable list --repo ironcapitaleu/arkad --env "${environment}" --json name,value)"
 
 # Prints the value of the GitHub variable `$1`, or fails with its name. A caller assigns the output
 # before it uses it, because `set -e` ignores a failed substitution inside `export` or an argument.
@@ -82,8 +84,7 @@ for pair in "${pairs[@]}"; do
 done
 
 state_bucket="$(github_variable STATE_BUCKET)"
-export TF_INPUT=false
-tofu -chdir="${directory}" init -reconfigure -backend-config="bucket=${state_bucket}" > /dev/null
+tofu -chdir="${directory}" init -input=false -reconfigure -backend-config="bucket=${state_bucket}" > /dev/null
 
 # `images` is the output of the build, not a setting, so no GitHub variable holds it. An apply by
 # hand keeps the images of the last apply.
