@@ -1,8 +1,10 @@
 //! # Filing Finding
 //!
-//! Provides [`FindingRow::from_filing_finding`], the row of a finding of one filing.
+//! Provides [`FindingRow::from_filing_finding`], the row of a finding of one filing, and
+//! [`FindingRow::rounded_value`], the row of a value that the row build rounds.
 
-use xbrl::core::fact::Dimensions;
+use bigdecimal::BigDecimal;
+use xbrl::core::fact::{Dimensions, FactKey};
 use xbrl::core::filing::EntityId;
 use xbrl::core::finding::Finding;
 
@@ -86,6 +88,39 @@ impl FindingRow {
                 ..row(FindingKind::Conflict, conflict_entity)
             }),
             _ => None,
+        }
+    }
+
+    /// Returns the `RoundedValue` row of the fact with the value key `key`, whose filed value
+    /// `filed` has more than 10 digits after the point.
+    ///
+    /// `concepts` holds the as-is concept, and `subject` the filed value. `periods`, `unit`, and
+    /// `dimensions` hold those of the value key, as for a `Conflict`.
+    #[must_use]
+    pub fn rounded_value(
+        entity: &EntityId,
+        key: &FactKey,
+        filed: &BigDecimal,
+        run: RunColumns,
+    ) -> Self {
+        Self {
+            kind: FindingKind::RoundedValue,
+            entity: entity.clone(),
+            concepts: vec![key.concept.to_string()],
+            periods: vec![FindingPeriod {
+                period_end: key.period_end,
+                quarters: key.quarters,
+                period_start: None,
+            }],
+            unit: key.unit.clone(),
+            dimensions: key.dimensions.clone(),
+            subject: Some(filed.to_string()),
+            reason: None,
+            filing: Some(key.filing.clone()),
+            confirmed_by: None,
+            confidence: None,
+            step: FindingStep::Filing,
+            run,
         }
     }
 }
@@ -252,6 +287,32 @@ mod tests {
 
         let result = FindingRow::from_filing_finding(&finding, &other_entity, sample_run_columns())
             .map(|row| row.entity);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_as_is_concept_and_the_filed_value_for_a_rounded_value() {
+        let Finding::Conflict { key, .. } = conflict(false) else {
+            unreachable!("Given `conflict`, the finding is always a `Conflict`")
+        };
+        let filed = BigDecimal::from_str("0.0833333333333333").expect(PARSE);
+
+        let expected_result = FindingRow {
+            concepts: vec!["us-gaap:Revenues".to_owned()],
+            periods: vec![FindingPeriod {
+                period_end: date(2026, 9, 26),
+                quarters: 4,
+                period_start: None,
+            }],
+            unit: Some(Unit::from_str("USD").expect(PARSE)),
+            dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
+                .expect(PARSE),
+            subject: Some("0.0833333333333333".to_owned()),
+            ..filing_row(FindingKind::RoundedValue)
+        };
+
+        let result = FindingRow::rounded_value(&entity(), &key, &filed, sample_run_columns());
 
         assert_eq!(result, expected_result);
     }

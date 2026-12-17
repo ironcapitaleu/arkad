@@ -322,6 +322,10 @@ pub struct FilingRows {
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
   document.
+- `BuildFilingRows` rounds a numeric value of an as-is fact or a candidate with more than 10
+  digits after the point half to even to 10 digits, so the value fits `decimal128(38, 10)`. Each
+  rounded as-is fact gives one `RoundedValue` row in `findings` with `step = filing`
+  ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)).
 - The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
   `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
