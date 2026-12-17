@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Runs `tofu` in a root configuration with the values of a GitHub environment, for an apply by hand.
+#
+# Usage: deploy/tofu/run.sh <root> <environment> <tofu arguments>
+#
+#   root         `gcp` for `deploy/tofu/`, or `supabase` for `deploy/tofu/supabase/`
+#   environment  the GitHub environment that holds the values, such as `development`
+#
+# Example: deploy/tofu/run.sh supabase development plan -out=tfplan
+#
+# The script reads the variables of the GitHub environment with `gh`, exports each one that the
+# root reads as `TF_VAR_<name>`, and connects the root to the state bucket of the environment. A
+# token never comes from GitHub: the Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
+set -euo pipefail
+
+usage() {
+  echo "Usage: deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>" >&2
+  exit 2
+}
+
+[ "$#" -ge 3 ] || usage
+readonly root="$1" environment="$2"
+shift 2
+
+# Each pair is `<variable of the root>:<variable of the GitHub environment>`. The pairs of `gcp`
+# are the `TF_VAR_*` of the plan job in `.github/workflows/deploy-tofu.yml`.
+case "${root}" in
+  gcp)
+    readonly directory=deploy/tofu
+    readonly pairs=(
+      environment:ENVIRONMENT
+      project_id:PROJECT_ID
+      region:REGION
+      github_repository:REPOSITORY_NAME
+      github_repository_id:REPOSITORY_ID
+      planner_principal_set:PLANNER_PRINCIPAL_SET
+      deployer_principal_set:DEPLOYER_PRINCIPAL_SET
+      agent_members:AGENT_MEMBERS
+      sec_user_agent:SEC_USER_AGENT
+    )
+    ;;
+  supabase)
+    readonly directory=deploy/tofu/supabase
+    readonly pairs=(
+      environment:ENVIRONMENT
+      project_id:PROJECT_ID
+      organization_id:SUPABASE_ORGANIZATION_ID
+      supabase_region:SUPABASE_REGION
+      instance_size:SUPABASE_INSTANCE_SIZE
+      database_password_version:SUPABASE_DATABASE_PASSWORD_VERSION
+    )
+    if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+      echo "Set SUPABASE_ACCESS_TOKEN to a personal access token of Supabase" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    usage
+    ;;
+esac
+
+# Run from the root of the repository, so the paths above hold wherever the script starts.
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+
+variables="$(gh variable list --env "${environment}" --json name,value)"
+
+# Prints the value of the GitHub variable `$1`, or fails with its name. A caller assigns the output
+# before it uses it, because `set -e` ignores a failed substitution inside `export` or an argument.
+github_variable() {
+  local value
+  value="$(jq --raw-output --arg name "$1" '.[] | select(.name == $name) | .value' <<< "${variables}")"
+  if [ -z "${value}" ]; then
+    echo "The GitHub environment '${environment}' has no variable $1" >&2
+    exit 1
+  fi
+  printf '%s' "${value}"
+}
+
+for pair in "${pairs[@]}"; do
+  value="$(github_variable "${pair#*:}")"
+  export "TF_VAR_${pair%%:*}=${value}"
+done
+
+state_bucket="$(github_variable STATE_BUCKET)"
+export TF_INPUT=false
+tofu -chdir="${directory}" init -reconfigure -backend-config="bucket=${state_bucket}" > /dev/null
+
+# `images` is the output of the build, not a setting, so no GitHub variable holds it. An apply by
+# hand keeps the images of the last apply.
+if [ "${root}" = gcp ] && [ -z "${TF_VAR_images:-}" ]; then
+  TF_VAR_images="$(tofu -chdir="${directory}" output -json images)"
+  export TF_VAR_images
+fi
+
+exec tofu -chdir="${directory}" "$@"

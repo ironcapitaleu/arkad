@@ -25,20 +25,23 @@ the project has the defaults of Supabase.
 
 ## Variables
 
-| Variable | Development | Production | Meaning |
-| -------- | ----------- | ---------- | ------- |
-| `environment` | `development` | `production` | The name of the environment. Only resource names read it |
-| `project_id` | `arkad-dev-516509` | `arkad-prod` | The GCP project whose secret `api-database-url` takes the connection string |
-| `organization_id` | `<organization_id>` | The same | The Supabase organization of both projects |
-| `supabase_region` | `eu-central-2` | `eu-central-2` | The Supabase region of the project, Zürich |
-| `instance_size` | `nano` | `nano` | The compute size of the project. `nano` is the only size of the Free plan ([ADR 0127](../../../docs/adr/0127-supabase-free-plan.md)) |
-| `database_password_version` | `1` | `1` | The version of the database password. Raise it to set a new password in this environment |
+The GitHub environments `development` and `production` hold the values. `../run.sh` reads them
+(see "Apply").
+
+| Variable | GitHub variable | Development | Production | Meaning |
+| -------- | --------------- | ----------- | ---------- | ------- |
+| `environment` | `ENVIRONMENT` | `development` | `production` | The name of the environment. Only resource names read it |
+| `project_id` | `PROJECT_ID` | `arkad-dev-516509` | `arkad-prod` | The GCP project whose secret `api-database-url` takes the connection string |
+| `organization_id` | `SUPABASE_ORGANIZATION_ID` | `<organization_id>` | The same | The Supabase organization of both projects |
+| `supabase_region` | `SUPABASE_REGION` | `eu-central-2` | `eu-central-2` | The Supabase region of the project, Zürich |
+| `instance_size` | `SUPABASE_INSTANCE_SIZE` | `nano` | `nano` | The compute size of the project. `nano` is the only size of the Free plan ([ADR 0127](../../../docs/adr/0127-supabase-free-plan.md)) |
+| `database_password_version` | `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` | `1` | The version of the database password. Raise it to set a new password in this environment |
 
 No variable has a default. An empty string fails the plan with the name of the variable, and so
 does a `database_password_version` below 1.
 
-The table holds the current `database_password_version` of each environment. Before you raise it,
-change the table in a pull request. A value other than the one in the table sets a new password.
+`SUPABASE_DATABASE_PASSWORD_VERSION` holds the current version of each environment. A value other
+than that one sets a new password, so raise the GitHub variable before you apply a new password.
 
 ## Token
 
@@ -66,54 +69,39 @@ The connection string uses the shared pooler in transaction mode, port 6543, wit
 
 ## Apply
 
-The owner applies by hand, with the login of `gcloud` that "First Apply" of
-[`../README.md`](../README.md) uses. It needs OpenTofu 1.11.0 or later. The root of GCP in
-[`../`](../README.md) must have applied first, because it creates the secret `api-database-url`.
-Until then, the plan fails at the secret. If Supabase paused the project, restore it in the
-dashboard before you apply. Run the commands in `deploy/tofu/supabase/`.
+The owner applies by hand with `../run.sh`, as "Apply by Hand" of [`../README.md`](../README.md)
+says. It needs OpenTofu 1.11.0 or later. The root of GCP in [`../`](../README.md) must have
+applied first, because it creates the secret `api-database-url`. Until then, the plan fails at the
+secret. If Supabase paused the project, restore it in the dashboard before you apply. Run the
+commands from the root of the repository.
 
-1. Connect the configuration to the state bucket of the project of the environment. The state
-   sits under the prefix `supabase`, next to the state of `deploy/tofu/`:
-
-   ```bash
-   tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
-   ```
-
-2. Export the token and the values of "Variables":
+1. Export the token. The script reads it from the shell, never from GitHub:
 
    ```bash
    export SUPABASE_ACCESS_TOKEN=<token>
    ```
 
-   ```bash
-   export TF_VAR_environment=<environment> TF_VAR_project_id=<project_id> TF_VAR_database_password_version=<database_password_version>
-   ```
-
-   ```bash
-   export TF_VAR_organization_id=<organization_id> TF_VAR_supabase_region=<supabase_region> TF_VAR_instance_size=<instance_size>
-   ```
-
-3. Write the plan, read it, and apply it. A new project takes a few minutes, and the apply waits
+2. Write the plan, read it, and apply it. A new project takes a few minutes, and the apply waits
    until the project is ready:
 
    ```bash
-   tofu plan -out=tfplan
+   deploy/tofu/run.sh supabase <environment> plan -out=tfplan
    ```
 
    ```bash
-   tofu apply tfplan
+   deploy/tofu/run.sh supabase <environment> apply tfplan
    ```
 
-4. Read the reference and the URL of the project:
+3. Read the reference and the URL of the project:
 
    ```bash
-   tofu output
+   deploy/tofu/run.sh supabase <environment> output
    ```
 
 The project has `prevent_destroy`, so a plan that deletes the project fails. An apply resizes the
 project in place after a change of `instance_size`. Supabase sets `nano` only when it creates a
-project, so a resize from `nano` needs a paid plan, and a resize back to `nano` fails. The provider cannot move a project, so an apply
-after a change of `supabase_region` or `organization_id` fails.
+project, so a resize from `nano` needs a paid plan, and a resize back to `nano` fails. The provider
+cannot move a project, so an apply after a change of `supabase_region` or `organization_id` fails.
 
 ## Provider Upgrade
 
