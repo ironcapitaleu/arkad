@@ -2,7 +2,7 @@
 
 This folder holds the root configuration of OpenTofu for GCP in every environment
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)). `cloudflare/` holds
-the root configuration for Cloudflare. No file holds a
+the root configuration for Cloudflare, and `supabase/` the one for Supabase. No file holds a
 project ID or a value of one environment. Each value comes from a variable.
 [`../design/environments.md`](../design/environments.md) describes the environments, the layout,
 and the state.
@@ -21,12 +21,14 @@ and the state.
 | `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
 | `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
 | `bigquery.tf` | The BigQuery dataset `silver`, one external table `<dataset>_all_units` over every unit of each silver dataset, one view `<dataset>` over its current units, the view `segments` over the segment values of `standardized_facts`, and the views `income_statements`, `balance_sheets`, and `cash_flow_statements` over its consolidated values ([`environments.md`](../design/environments.md), "Data Path from Bronze to Silver"). The tables and the views hold no data and have no deletion protection |
+| `api.tf` | The secret `api-database-url` without a value, in `region`, with deletion protection. `supabase/` writes its versions, with the connection string of `api` to the Supabase project of the environment |
 | `gold.tf` | The BigQuery dataset `gold` with one table per file of `bigquery/gold/`, one procedure `build_<table>` per file of [`../../gold/sql/`](../../gold/sql) but `refresh_mirror.sql`, and the procedure `refresh_mirror(mode, build_id)`. Also the bucket `<project_id>-gold-files` with public read, the secret `pages-deploy-hook` without a value, and the dataset, bucket, and secret roles of the gold build ([`daily_build.md`](../../gold/design/daily_build.md)). The tables have no deletion protection, so a change of a schema file that replaces a table applies. A run of `gold-daily` with `full: true` writes the rows of a replaced table again. The secret has deletion protection, because a person sets its value |
 | `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, the queries of the views, the schema of each gold table in `bigquery/gold/`, and the body of a gold build procedure |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, and `gold-export`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
+| `supabase/` | The root configuration of Supabase: the project of the environment and the connection string of `api` ([`supabase/README.md`](supabase/README.md)) |
 
 ## Variables
 

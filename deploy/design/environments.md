@@ -2,8 +2,8 @@
 
 This document describes the two cloud environments of Arkad, `development` and `production`, and
 the path from a merge to a running job. It covers the data path from the raw store (bronze) to the
-datasets (silver), and the domains of the frontend on Cloudflare. The `api` service and Supabase
-follow in their own tickets and extend this document.
+datasets (silver), the domains of the frontend on Cloudflare, and the Supabase projects. The `api`
+service follows in its own ticket and extends this document.
 
 ## Overview
 
@@ -59,7 +59,8 @@ with its values, and no change to the code
 ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md)):
 
 - **One root configuration per provider**: GCP in `deploy/tofu/`, Cloudflare in
-  `deploy/tofu/cloudflare/` (Amendment 2 of ADR 0090). No folder or file exists per environment.
+  `deploy/tofu/cloudflare/`, Supabase in `deploy/tofu/supabase/` (Amendment 2 of ADR 0090). The
+  root of Supabase also writes the versions of one secret of the root of GCP (Amendment 3). No folder or file exists per environment.
 - **The git ref picks the GitHub environment.** CD uses the GitHub environment `development` on
   `main` and `production` on a tag.
 - **The GitHub environment holds every value.** Its variables hold the settings, such as the
@@ -96,6 +97,7 @@ deploy/
 │   ├── locals.tf                 the names built from the variables
 │   ├── storage.tf, iam.tf, …     one file per kind of resource
 │   ├── cloudflare/               the root configuration of Cloudflare, see "Domains of the Frontend"
+│   ├── supabase/                 the root configuration of Supabase, see "Supabase Projects"
 │   └── modules/                  a module only where a kind of resource repeats
 └── workflows/                    the Cloud Workflows files (ADR 0084)
 ```
@@ -200,9 +202,11 @@ variable names. The configuration adds the prefix of the pool to the claim
   of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
 - **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
   `pages-deploy-hook` holds the URL of the deploy hook of the Pages project. OpenTofu creates it
-  without a value, in `region`, with deletion protection.
-- The configuration holds no secret value. A secret enters Secret Manager by hand or from its own
-  source, and the configuration grants the access only.
+  without a value, in `region`, with deletion protection. The secret `api-database-url` holds the
+  connection string of `api` to the Supabase project of the environment. OpenTofu creates it the
+  same way, and `deploy/tofu/supabase/` writes its versions.
+- No configuration holds a secret value, and no state holds one. A secret enters Secret Manager by
+  hand, or as a write-only value of OpenTofu, as "Supabase Projects" describes.
 
 ## Images
 
@@ -481,10 +485,41 @@ flowchart LR
 - The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
   exist outside OpenTofu. The configuration reads the zones by name.
 
+## Supabase Projects
+
+Each environment has one Supabase project. It holds the database of `api` and Supabase Auth. The
+root configuration `deploy/tofu/supabase/` creates it. Its [`README.md`](../tofu/supabase/README.md)
+lists the values.
+
+| Environment | Project | Supabase region | Compute size |
+| ----------- | ------- | --------------- | ------------ |
+| `development` | `arkad-development` | `eu-central-2` (Zürich) | `nano` |
+| `production` | `arkad-production` | `eu-central-2` (Zürich) | `nano` |
+
+- **OpenTofu creates the project, and `supabase/config.toml` holds its settings.** `supabase
+  config push` writes them, such as Auth and the mail templates. No OpenTofu root sets a setting of
+  a project ([ADR 0126](../../docs/adr/0126-supabase-settings-from-config-toml.md)).
+- **OpenTofu creates the database password as a write-only value.** It sets the password on the
+  project and writes the connection string as a version of the secret `api-database-url`. The
+  root of GCP owns the secret, and this root writes only its versions, in the same apply as the
+  password ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md),
+  Amendment 3). No state and no plan holds the password. No account has access to the secret yet.
+- **Write-only values need OpenTofu 1.11.0 or later**, so this root requires that version.
+- **The connection string uses the shared pooler** in transaction mode, port 6543, with
+  `sslmode=require` ([ADR 0123](../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
+- **The project URL is an output, not a secret.** Supabase signs each login token with a private
+  key that stays in Supabase. `api` fetches the public keys from the project URL, so the URL is the
+  only value of the signing that `api` needs. The output `supabase_url` holds it.
+- **The project has `prevent_destroy`.** A plan that deletes the project fails.
+- **Both projects run on the Free plan** ([ADR 0127](../../docs/adr/0127-supabase-free-plan.md)).
+  Supabase pauses a Free project after a week of low database activity. A paused project answers
+  no request until a person restores it in the dashboard.
+
 ## Open Points
 
-- **The deploy of Cloudflare.** CD does not plan or apply `deploy/tofu/cloudflare/`. The owner
-  applies it by hand, as its `README.md` says, until a workflow does.
+- **The deploy of Cloudflare and Supabase.** CD does not plan or apply `deploy/tofu/cloudflare/`
+  or `deploy/tofu/supabase/`. The owner applies each by hand, as its `README.md` says, until a
+  workflow does.
 - **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
   list above. A missing role fails the apply and names the
   permission.
