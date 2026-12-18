@@ -325,7 +325,9 @@ pub struct FilingRows {
 - `BuildFilingRows` rounds a numeric value of an as-is fact or a candidate with more than 10
   digits after the point half to even to 10 digits, so the value fits `decimal128(38, 10)`. Each
   rounded as-is fact gives one `RoundedValue` row in `findings` with `step = filing`
-  ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)).
+  ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)). A unit of
+  `transform_version` 7 or later rounds. In an older unit, such a filing is rejected. A run of the
+  filed days of that unit, with `ARKAD_FROM` and `ARKAD_TO`, writes the unit again with the filing.
 - The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
   `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
