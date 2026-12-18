@@ -326,8 +326,10 @@ pub struct FilingRows {
   digits after the point half to even to 10 digits, so the value fits `decimal128(38, 10)`. Each
   rounded as-is fact gives one `RoundedValue` row in `findings` with `step = filing`
   ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)). A unit of
-  `transform_version` 7 or later rounds. In an older unit, such a filing is rejected. A run of the
-  filed days of that unit, with `ARKAD_FROM` and `ARKAD_TO`, writes the unit again with the filing.
+  `transform_version` 7 or later holds the rounded value. A unit of an older version lacks the
+  filing, because that version rejected it. The next `transform-notes` run writes each Notes unit
+  again. For an instance unit, a `transform-daily` run with `ARKAD_FROM` and `ARKAD_TO` on its
+  filed days writes it again.
 - The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
   `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
