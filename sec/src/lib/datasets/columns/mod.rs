@@ -13,8 +13,8 @@ use arrow::array::{
 use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{DataType, Field, FieldRef, Fields, Schema, TimeUnit};
 use arrow::error::ArrowError;
-use bigdecimal::BigDecimal;
 use bigdecimal::num_bigint::BigInt;
+use bigdecimal::{BigDecimal, RoundingMode};
 use jiff::civil::{Date, date};
 use jiff::{Span, Timestamp};
 use storage::implementations::repository::filesystem::IngestionMode;
@@ -214,6 +214,31 @@ pub fn number_from_decimal128(digits: i128) -> BigDecimal {
     } else {
         number
     }
+}
+
+/// Returns the number rounded half to even to 10 digits after the point, or `None` if the number
+/// has no other digit after the 10th.
+///
+/// A `decimal128(38, 10)` column holds 10 digits after the point, so the row build rounds a longer
+/// value with this function first.
+///
+/// # Examples
+///
+/// ```
+/// use std::str::FromStr;
+///
+/// use bigdecimal::BigDecimal;
+/// use sec::datasets::round_to_decimal_scale;
+///
+/// let parse = |text| BigDecimal::from_str(text).expect("Given a hardcoded decimal text, the parse should always succeed");
+///
+/// assert_eq!(round_to_decimal_scale(&parse("0.0833333333333333")), Some(parse("0.0833333333")));
+/// assert_eq!(round_to_decimal_scale(&parse("6.11")), None);
+/// ```
+#[must_use]
+pub fn round_to_decimal_scale(number: &BigDecimal) -> Option<BigDecimal> {
+    let rounded = number.with_scale_round(DECIMAL_SCALE.into(), RoundingMode::HalfEven);
+    (&rounded != number).then_some(rounded)
 }
 
 /// Returns the unscaled digits of a number in `decimal128(38, 10)`.
@@ -531,9 +556,72 @@ fn string_column(array: &ArrayRef) -> &StringArray {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    fn number(text: &str) -> BigDecimal {
+        BigDecimal::from_str(text)
+            .expect("Given a hardcoded decimal text, the parse should always succeed")
+    }
+
+    #[test]
+    fn should_round_to_10_digits_when_a_number_has_more_after_the_point() {
+        let filed = number("0.0833333333333333");
+
+        let expected_result = Some(number("0.0833333333"));
+
+        let result = round_to_decimal_scale(&filed);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_round_half_to_even_when_the_11th_digit_is_a_tie() {
+        let filed = number("0.00000000025");
+
+        let expected_result = Some(number("0.0000000002"));
+
+        let result = round_to_decimal_scale(&filed);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_round_a_number_of_exponent_form_when_it_has_more_than_10_digits_after_the_point() {
+        let filed = number("4.081632653E-7");
+
+        let expected_result = Some(number("0.0000004082"));
+
+        let result = round_to_decimal_scale(&filed);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_when_the_digits_after_the_10th_are_zeros() {
+        let filed = number("6.110000000000000");
+
+        let expected_result = None;
+
+        let result = round_to_decimal_scale(&filed);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fit_the_column_when_a_rounded_number_is_built() {
+        let rounded = round_to_decimal_scale(&number("0.0833333333333333"))
+            .expect("Given 16 digits after the point, the number should always round");
+
+        let expected_result = Ok(833_333_333);
+
+        let result = decimal128(&rounded);
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_count_days_from_1970_when_a_date_is_later() {

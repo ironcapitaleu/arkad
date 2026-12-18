@@ -61,6 +61,7 @@ pub mod unit_write_error;
 pub mod unit_writer;
 
 pub use arrow_row_error::ArrowRowError;
+pub use columns::round_to_decimal_scale;
 pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
 pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
 pub use implementations::{

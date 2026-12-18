@@ -6,8 +6,10 @@
 //! The state adds the run columns of the context to each row, and the ingestion provenance of the
 //! raw document to each row of `as_is_facts`, `filings`, and `member_labels`. It computes the entity bucket of each
 //! candidate, and turns the parser findings and the `Conflict` findings into rows with
-//! `step = filing`. It then builds the record batch of each dataset once, so a value that does not
-//! fit its column fails the filing here and not the write of the unit.
+//! `step = filing`. It rounds a numeric value with more than 10 digits after the point half to
+//! even, and gives a `RoundedValue` finding row for each such as-is fact. It then builds the
+//! record batch of each dataset once, so a value that does not fit its column fails the filing
+//! here and not the write of the unit.
 //!
 //! ## Modules
 //!
@@ -22,13 +24,16 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use bigdecimal::BigDecimal;
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
+use xbrl::core::candidate::{Candidate, CandidateValue};
+use xbrl::core::fact::{AsIsFact, FactKey, FactValue};
 
 use crate::datasets::{
     ArrowRow, ArrowRowError, AsIsFactRow, CandidateRow, FilingRow, FindingRow, MemberLabelRow,
-    Provenance, RunColumns, SicSource,
+    Provenance, RunColumns, SicSource, round_to_decimal_scale,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::failed_row_build::FailedRowBuild;
@@ -86,13 +91,13 @@ impl BuildFilingRows {
             run,
         };
         let entity = &parsed.filing.entity;
+        let (as_is_facts, rounded_values) = rounded_facts(&parsed.facts);
         FilingRows {
             filing_id: parsed.filing.id.clone(),
-            as_is_facts: parsed
-                .facts
-                .iter()
+            as_is_facts: as_is_facts
+                .into_iter()
                 .map(|fact| AsIsFactRow {
-                    fact: fact.clone(),
+                    fact,
                     provenance: provenance.clone(),
                 })
                 .collect(),
@@ -121,7 +126,7 @@ impl BuildFilingRows {
                 .iter()
                 .map(|candidate| CandidateRow {
                     entity_bucket: entity_bucket(&candidate.entity),
-                    candidate: candidate.clone(),
+                    candidate: rounded_candidate(candidate),
                     run,
                 })
                 .collect(),
@@ -130,10 +135,61 @@ impl BuildFilingRows {
                 .iter()
                 .chain(&self.input.conflicts)
                 .filter_map(|finding| FindingRow::from_filing_finding(finding, entity, run))
+                .chain(
+                    rounded_values
+                        .iter()
+                        .map(|(key, filed)| FindingRow::rounded_value(entity, key, filed, run)),
+                )
                 .collect(),
             counts: parsed.counts.clone(),
         }
     }
+}
+
+/// Returns the facts with each numeric value rounded to the digits after the point of a decimal
+/// column, and the value key and the filed value of each fact it rounds.
+///
+/// Two copies with one value key and one filed value give one pair, so the `findings` key of
+/// each pair is unique.
+fn rounded_facts(facts: &[AsIsFact]) -> (Vec<AsIsFact>, Vec<(FactKey, BigDecimal)>) {
+    let mut rounded_values: Vec<(FactKey, BigDecimal)> = Vec::new();
+    let facts = facts
+        .iter()
+        .map(|fact| {
+            let mut fact = fact.clone();
+            if let FactValue::Numeric(value) = &mut fact.value
+                && let Some(rounded) = round_to_decimal_scale(value)
+            {
+                let filed = std::mem::replace(value, rounded);
+                let pair = (
+                    FactKey {
+                        copy_rank: 0,
+                        ..fact.key()
+                    },
+                    filed,
+                );
+                if !rounded_values.contains(&pair) {
+                    rounded_values.push(pair);
+                }
+            }
+            fact
+        })
+        .collect();
+    (facts, rounded_values)
+}
+
+/// Returns the candidate with its value rounded to the digits after the point of a decimal column.
+///
+/// A candidate takes its value from an as-is fact, so the `RoundedValue` finding of that fact
+/// names the rounding.
+fn rounded_candidate(candidate: &Candidate) -> Candidate {
+    let mut candidate = candidate.clone();
+    if let CandidateValue::Reported { value, .. } = &mut candidate.value
+        && let Some(rounded) = round_to_decimal_scale(value)
+    {
+        *value = rounded;
+    }
+    candidate
 }
 
 /// Builds the record batch of each dataset of `rows`, and drops it.
@@ -158,7 +214,7 @@ impl State for BuildFilingRows {
     /// # Errors
     ///
     /// Returns [`StateError::FailedRowBuild`] if a value does not fit its column, for example a
-    /// decimal with more than 38 digits.
+    /// decimal with more than 28 digits before the point.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let rows = self.rows();
         check_arrow_form(&rows)
@@ -257,12 +313,15 @@ impl Serialize for BuildFilingRows {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use bigdecimal::BigDecimal;
     use jiff::Timestamp;
     use pretty_assertions::assert_eq;
     use storage::Sha256Digest;
     use storage::implementations::repository::filesystem::IngestionMode;
     use uuid::Uuid;
+    use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::NamespaceFamily;
     use xbrl::core::fact::FactValue;
     use xbrl::core::filing::EntityId;
@@ -271,7 +330,7 @@ mod tests {
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
     use super::*;
-    use crate::datasets::{FindingKind, SourceKind};
+    use crate::datasets::{FindingKind, FindingPeriod, FindingStep, SourceKind};
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
     use crate::implementations::states::transform::standardize_filing::StandardizeFiling;
     use crate::shared::filing_input::{NotesFilingInput, StoredIndustry};
@@ -509,6 +568,136 @@ mod tests {
         )));
 
         let result = state.compute_output_data_async().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the fixture filing with `value` as the value of its first numeric fact, and the
+    /// index of that fact.
+    async fn fixture_with_first_numeric_value(value: &str) -> (StandardizedFiling, usize) {
+        let mut input = fixture_standardized_filing().await;
+        let index = input
+            .parsed
+            .facts
+            .iter()
+            .position(|fact| matches!(fact.value, FactValue::Numeric(_)))
+            .expect("Given the fixture 10-Q, the filing should always hold a numeric fact");
+        input.parsed.facts[index].value = FactValue::Numeric(
+            BigDecimal::from_str(value)
+                .expect("Given a hardcoded decimal text, the parse should always succeed"),
+        );
+        (input, index)
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_filing_when_a_fact_value_has_more_than_10_digits_after_the_point() {
+        let (input, _) = fixture_with_first_numeric_value("0.0833333333333333").await;
+        let mut state = BuildFilingRows::new(input, us_gaap_context());
+
+        let expected_result = Ok(());
+
+        let result = state.compute_output_data_async().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_round_half_to_even_when_a_fact_value_has_more_than_10_digits_after_the_point() {
+        let (input, index) = fixture_with_first_numeric_value("0.00000000025").await;
+
+        let expected_result = FactValue::Numeric(
+            BigDecimal::from_str("0.0000000002")
+                .expect("Given a hardcoded decimal text, the parse should always succeed"),
+        );
+
+        let result = output_of(input).await.as_is_facts[index].fact.value.clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_a_rounded_value_finding_when_a_fact_value_has_more_than_10_digits_after_the_point()
+     {
+        let (input, index) = fixture_with_first_numeric_value("0.0833333333333333").await;
+        let key = input.parsed.facts[index].key();
+
+        let expected_result = vec![FindingRow {
+            kind: FindingKind::RoundedValue,
+            entity: input.parsed.filing.entity.clone(),
+            concepts: vec![key.concept.to_string()],
+            periods: vec![FindingPeriod {
+                period_end: key.period_end,
+                quarters: key.quarters,
+                period_start: None,
+            }],
+            unit: key.unit.clone(),
+            dimensions: key.dimensions.clone(),
+            subject: Some("0.0833333333333333".to_owned()),
+            reason: None,
+            filing: Some(key.filing.clone()),
+            confirmed_by: None,
+            confidence: None,
+            step: FindingStep::Filing,
+            run: RunColumns {
+                transform_version: 1,
+                execution_id: Uuid::nil(),
+                loaded_at: Timestamp::UNIX_EPOCH,
+            },
+        }];
+
+        let result = output_of(input).await.findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_one_rounded_value_finding_when_two_copies_file_the_same_long_value() {
+        let (mut input, index) = fixture_with_first_numeric_value("0.0833333333333333").await;
+        let mut copy = input.parsed.facts[index].clone();
+        copy.copy_rank = 1;
+        input.parsed.facts.push(copy);
+        let filed = BigDecimal::from_str("0.0833333333333333")
+            .expect("Given a hardcoded decimal text, the parse should always succeed");
+        let run = RunColumns {
+            transform_version: 1,
+            execution_id: Uuid::nil(),
+            loaded_at: Timestamp::UNIX_EPOCH,
+        };
+
+        let expected_result = vec![FindingRow::rounded_value(
+            &input.parsed.filing.entity,
+            &input.parsed.facts[index].key(),
+            &filed,
+            run,
+        )];
+
+        let result = output_of(input).await.findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_round_the_candidate_value_when_it_has_more_than_10_digits_after_the_point() {
+        let mut input = fixture_standardized_filing().await;
+        let index = input
+            .candidates
+            .iter()
+            .position(|candidate| matches!(candidate.value, CandidateValue::Reported { .. }))
+            .expect("Given the fixture 10-Q, the filing should always hold a reported candidate");
+        if let CandidateValue::Reported { value, .. } = &mut input.candidates[index].value {
+            *value = BigDecimal::from_str("0.0833333333333333")
+                .expect("Given a hardcoded decimal text, the parse should always succeed");
+        }
+
+        let expected_result = Some(
+            BigDecimal::from_str("0.0833333333")
+                .expect("Given a hardcoded decimal text, the parse should always succeed"),
+        );
+
+        let result = match &output_of(input).await.candidates[index].candidate.value {
+            CandidateValue::Reported { value, .. } => Some(value.clone()),
+            CandidateValue::Blocked => None,
+        };
 
         assert_eq!(result, expected_result);
     }
