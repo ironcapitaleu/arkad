@@ -59,6 +59,7 @@ xbrl/
         registry.rs        <- Registry, Plugin, RegistryError
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
+        share_class.rs     <- trait ShareClassAxes, ShareClassAxis, ComponentMember
       fact_set.rs          <- working set of resolution for one entity and one period
       graph.rs             <- resolution and validation engine
       alias.rs             <- tiers 1 and 2 on one filing
@@ -1699,6 +1700,64 @@ pub struct MemberRole {
 - A name in `dimensions` has no prefix. So the axes of a fact come from the plug-in of its concept,
   never from a search over all plug-ins.
 
+### The `ShareClassAxes` Trait
+
+A plug-in that knows the share-class axes of its taxonomy implements this trait next to
+`Taxonomy`. The total of shares outstanding of a filing reads it
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)).
+
+```rust
+/// The axes whose members split the shares of a company, and the role of each equity component.
+pub trait ShareClassAxes: Taxonomy {
+    /// Each share-class axis, as written in `dimensions`, with its kind.
+    fn share_class_axes(&self) -> &[ShareClassAxis];
+    /// Each member of an axis of kind `EquityComponents` that can hold the total of shares.
+    fn component_members(&self) -> &[ComponentMember];
+}
+
+pub struct ShareClassAxis {
+    name: &'static str,          // "ClassOfStock"
+    kind: ShareClassAxisKind,    // ClassOfStock | EquityComponents
+}
+
+pub struct ComponentMember {
+    axis: &'static str,          // "EquityComponents"
+    member: &'static str,        // "CommonStock"
+    role: ComponentRole,         // CommonStock | CommonStockWithCapital, in priority order
+}
+```
+
+- `ShareClassAxes` is a subtrait of `Taxonomy`, for the reason `SegmentAxes` is. It is not a
+  subtrait of `SegmentAxes`: a plug-in can have share classes and no segments.
+- `Plugin` does not change. A variant per set of axes would need a variant for each combination,
+  such as segments and share classes for US GAAP. So `Registry::with_share_class_axes` attaches
+  the axes to the plug-in that is the same object, and `Registry::share_class_axes` returns the axes of the plug-in that resolves
+  a family, or `None`.
+- Each `ComponentMember` names an axis of `share_class_axes` of kind `EquityComponents`. A test of
+  each plug-in checks this.
+
+### Share Total
+
+A filing can report the shares outstanding only per class of stock, or only on an equity
+component. `core::share_total::add_share_totals` runs after `resolve_aliases` and gives one
+candidate of `SharesOutstanding` without dimensions per entity and date that has none
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)):
+
+1. The value without dimensions from the alias list wins, even if the alias rule blocks it. The
+   rule adds nothing.
+2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
+   `core/share-total/class-sum@2`, confidence `Computed`, and the key of each summed class in `inputs`. A
+   conflict on a class blocks the sum, even if every class has a conflict. An extension class drops out if a
+   standard class has the same class letter and the same value, as Alphabet reports `CapitalClassC`
+   next to `CommonClassC`. The family of each member tells an extension from a standard class
+   ([ADR 0129](../docs/adr/0129-member-family-next-to-each-dimension.md)).
+3. Else the equity component of the first `ComponentRole` gives its value, with the rule
+   `core/share-total/common-stock@1` and confidence `Synonym`. A conflict on that component
+   blocks the total, and the next role does not fill in.
+
+A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
+it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis or member.
+
 ### Namespace
 
 `Namespace` is an open value type: a prefix and a URI, as an instance declares it. Every filer adds
@@ -2055,6 +2114,7 @@ AsIsFact {
         entity:        EntityId          // XBRL entity identifier: scheme and id (CIK, LEI)
         period:        Period            // Instant { end } | Duration { start, end, quarters }
         dimensions:    Dimensions        // sorted axis and member pairs, legal entity axis included
+        member_families: MemberFamilies  // axis → family of its member, not in the value key
     }
     concept:           ConceptName       // namespace family and local name
     taxonomy_version:  Option<TaxonomyVersion> // "us-gaap/2026", the filing for an extension, None from adapter::edgar
@@ -2901,6 +2961,7 @@ Where each field of `AsIsFact` comes from:
 | `period` | The end is `ddate` minus `datp`. The start is the end minus `round((qtrs − durp) × 91.25)` days, and the length in quarters follows from the start and the end. `qtrs` 0 is an instant only if `durp` is 0, so a duration whose start equals its end becomes an instant | The period of the context |
 | `unit` | `num.uom`, with `/shares` restored if `tag.datatype` is `perShare`. `None` for a `txt` row | The unit of the fact |
 | `dimensions` | `dim.segments` through `dimh`, and `coreg`. A lowercase prefix before a capitalized name is stripped. A typed member such as `abc:Def` loses its prefix too. A row with `segt` 1 is cut and gives a finding | The members of the context, without prefixes. An explicit axis loses a leading `Statement` and a trailing `Axis`, and its member loses a trailing `Member` or `Domain`. A typed axis loses only a trailing `Axis`. A typed member keeps its content, and loses a prefix by the Notes rule |
+| `member_families` | The `tag` row of each member: a row of the filing gives the filing ID, a standard row the family of its `version`. A member without a `tag` row has no family | The prefix of each explicit member, resolved to its namespace and split as the namespace of a concept. The extension namespace gives the filing ID. A typed member has no family ([ADR 0129](../docs/adr/0129-member-family-next-to-each-dimension.md)) |
 | `value` | `num.value` or `txt.value`. An empty `num.value` is nil. An empty `txt.value` is nil only if `txt.srclen` is 0, else an empty text. The parser drops `txt.lang`, which is not part of the key of `txt`. Every `txt` row of `2026_10` is `en-US` | The content of the fact, or `xsi:nil` |
 | `decimals` | `num.dcml`. 32767 is `Infinite`. -32768, which only nil rows carry, is `None`. `None` for a `txt` row | The `decimals` attribute |
 | `copy_rank` | Assigned by the parser in the order of `iprx`, over the `num` and `txt` rows | Assigned by the parser in the SEC order of `iprx`: higher `decimals` first, then the length nearer a full quarter, then document order. The facts of one key share one exact end, so the distance to a month end never decides |

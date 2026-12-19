@@ -274,6 +274,11 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   `computed_at` and a `run_tasks` equal to the count of its unit keys. If no `series_base` run
   counts, the call returns no unit
   ([ADR 0095](../../../docs/adr/0095-series-run-is-the-units-of-one-computed-at.md)).
+- Each of these calls decodes one list file at a time and keeps only the rows it returns.
+  `current_units_without_inputs(dataset, source)` and `series_units_without_inputs(dataset)` work as
+  `current_units` and `series_units`, and empty the `inputs` of each row as they read it. A series
+  unit names every part that its task read, so the `inputs` of many series runs take tens of MiB.
+  The series plan step reads no `inputs` and reads through these calls.
 - `read_entities(files)` reads each part whole, checks its size and CRC32C against its entry, and
   decodes only the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
@@ -445,9 +450,10 @@ the inner error. An error before `acquire` holds no generation, because the step
 
 `sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
 fails with `InvalidSeriesPlan` if `unit_keys` does not hold `run_tasks` keys.
-`sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `delta_entities`,
+`sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `changed_units`,
 `run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
-it read and the entities of each `candidates` unit.
+it read, the file paths of the `candidates` units, and the entity sets of
+[Entity Set of a Delta](#entity-set-of-a-delta).
 
 Every task reads the plan, not `unit_manifests`. So every task of a run reads the same units, even if
 a transform run writes during the series run.
@@ -492,7 +498,11 @@ The plan step compares two sets of `candidates` units:
 The entity set is the entities of each unit in "now" and not in "then", plus the entities of each
 unit in "then" and not in "now". The second part covers a unit that a replay replaced, so an entity
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
-`entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`.
+`entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`. It reads
+each unit of "now" once, and each unit of "then" that is not in "now". It keeps two sets: the
+entities of all current units, and the entities of the changed units. An entity is in many units,
+so the memory of the step grows with the count of entities, not with the count of units
+([ADR 0130, Amendment 1](../../../docs/adr/0130-memory-of-the-series-plan-step.md#amendment-1-the-plan-step-holds-no-series-inputs-and-one-entity-set)).
 
 Each unit with a `written_at` after the `computed_at` of the latest run that counts is in "now" and
 not in "then". So the set holds every unit that the contract asks for. It also holds a unit whose
@@ -906,7 +916,7 @@ holds the measurement.
 | `transform`, Notes | 1 hour | 4 GiB and 2 CPU ([ADR 0098, Amendment 3](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-3-eight-notes-tasks-of-4-gib)). Measured peak 3.1 GiB on Cloud Run, and 2.65 GiB locally on `2021q1` with parts of 64 MB. Tasks of 2 GiB ran out of memory on the full history | 8 |
 | `transform`, days | 1 hour | 4 GiB ([ADR 0105](../../../docs/adr/0105-memory-of-a-transform-daily-task.md)). Tasks of 1 GiB ran out of memory on the peak days of 10-Q filings | 4 |
 | `series`, work | 30 minutes | 8 GiB and 2 CPU ([ADR 0081, Amendment 1](../../../docs/adr/0081-memory-of-a-series-task.md#amendment-1-a-series-task-gets-8-gib-and-2-cpu)). Measured peak about 2.7 GiB for a base task on real data. Delta tasks of 4 GiB ran out of memory | 4 ([ADR 0098, Amendment 2](../../../docs/adr/0098-eight-parallel-series-tasks.md#amendment-2-four-series-tasks-of-8-gib)) |
-| Plan steps | 10 minutes | 512 MiB. Measured peak 283 MiB for `plan_series` | 1 |
+| Plan steps | 10 minutes | 512 MiB for `transform`. 2 GiB for `series` ([ADR 0130](../../../docs/adr/0130-memory-of-the-series-plan-step.md)). Measured peak 98 to 120 MiB for the `series` plan step on a copy of the dev store of 2026-12-16 | 1 |
 
 ## Failure Handling
 

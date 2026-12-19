@@ -13,17 +13,62 @@
 //! - [`removed`]: The [`removed::RemovedElements`] trait that gives the elements a release removed.
 //! - [`registry`]: Routes a fact to the plug-in that resolves its family, and splits namespaces.
 //! - [`segment`]: The [`segment::SegmentAxes`] trait that names the axes whose members split a company.
+//! - [`share_class`]: The [`share_class::ShareClassAxes`] trait that names the axes whose members
+//!   split the shares of a company.
 
 use self::family::FamilyDeclaration;
 use self::reference::{CalculationTree, ConceptAliases, ElementReference};
 use super::concept::ConceptName;
 use super::release::TaxonomyRelease;
 
+// Stays above the module declarations: `segment` and `share_class` use it, and `macro_rules!`
+// scope follows the order of the text.
+/// Defines an enum whose variants each have a snake case name.
+///
+/// The input is the enum with its attributes, and each variant with its attributes and its name.
+/// The macro writes the enum, `ALL`, and `as_str()` from this one list, so `ALL` holds every
+/// variant.
+macro_rules! named_variants {
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $(
+                $(#[$variant_meta:meta])*
+                $variant:ident => $text:literal
+            ),+ $(,)?
+        }
+        all: $all_doc:literal,
+        as_str: $as_str_doc:literal,
+    ) => {
+        $(#[$meta])*
+        pub enum $name {
+            $(
+                $(#[$variant_meta])*
+                $variant,
+            )+
+        }
+
+        impl $name {
+            #[doc = $all_doc]
+            pub const ALL: [Self; [$($text),+].len()] = [$(Self::$variant),+];
+
+            #[doc = $as_str_doc]
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $text,)+
+                }
+            }
+        }
+    };
+}
+
 pub mod family;
 pub mod reference;
 pub mod registry;
 pub mod removed;
 pub mod segment;
+pub mod share_class;
 
 /// The knowledge of one taxonomy, for example US GAAP.
 ///

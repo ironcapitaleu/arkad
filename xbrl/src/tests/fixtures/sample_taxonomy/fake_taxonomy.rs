@@ -9,11 +9,27 @@ use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::reference::{CalculationTree, ConceptAliases, ElementReference};
 use crate::core::taxonomy::segment::{MemberRole, SegmentAxes, SegmentAxis, SegmentAxisKind};
+use crate::core::taxonomy::share_class::{
+    ComponentMember, ComponentRole, ShareClassAxes, ShareClassAxis, ShareClassAxisKind,
+};
 
 /// The segment axis of every [`FakeTaxonomy`]: `BusinessSegments`.
 const SEGMENT_AXES: &[SegmentAxis] = &[SegmentAxis::new(
     "BusinessSegments",
     SegmentAxisKind::BusinessSegment,
+)];
+
+/// The share-class axes of every [`FakeTaxonomy`]: `ClassOfStock` and `EquityComponents`.
+const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
+    ShareClassAxis::new("ClassOfStock", ShareClassAxisKind::ClassOfStock),
+    ShareClassAxis::new("EquityComponents", ShareClassAxisKind::EquityComponents),
+];
+
+/// The equity component of every [`FakeTaxonomy`] that holds the total of shares: `CommonStock`.
+const COMPONENT_MEMBERS: &[ComponentMember] = &[ComponentMember::new(
+    "EquityComponents",
+    "CommonStock",
+    ComponentRole::CommonStock,
 )];
 
 /// A plug-in with a release, family declarations, and alias lists, and with no tree or elements.
@@ -60,6 +76,16 @@ impl SegmentAxes for FakeTaxonomy {
 
     fn member_roles(&self) -> &[MemberRole] {
         &[]
+    }
+}
+
+impl ShareClassAxes for FakeTaxonomy {
+    fn share_class_axes(&self) -> &[ShareClassAxis] {
+        SHARE_CLASS_AXES
+    }
+
+    fn component_members(&self) -> &[ComponentMember] {
+        COMPONENT_MEMBERS
     }
 }
 

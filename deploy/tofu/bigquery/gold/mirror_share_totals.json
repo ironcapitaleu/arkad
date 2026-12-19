@@ -1,0 +1,90 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per total of shares outstanding of a filing and date, from the candidates of silver",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the total"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date of the count"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The total of shares outstanding, null if the transform blocked it"
+    },
+    {
+      "name": "rule",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The rule that gave the total, such as `core/share-total/class-sum@2`"
+    },
+    {
+      "name": "input_members",
+      "type": "RECORD",
+      "mode": "REPEATED",
+      "description": "The axis and member pairs of the inputs of the total, in the order of the inputs. Empty for a value without dimensions",
+      "fields": [
+        {
+          "name": "item",
+          "type": "RECORD",
+          "mode": "NULLABLE",
+          "description": "One axis and its member",
+          "fields": [
+            {
+              "name": "axis",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The axis, such as `ClassOfStock`"
+            },
+            {
+              "name": "member",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The member of the axis"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date the SEC received the filing"
+    },
+    {
+      "name": "accepted",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the SEC accepted the filing"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the silver unit, such as `instance`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the silver unit that holds the total"
+    }
+  ]
+}

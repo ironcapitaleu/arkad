@@ -18,6 +18,8 @@
 //!   their readers.
 //! - [`sample_raw_store`]: [`store_raw_file`](sample_raw_store::store_raw_file), which stores a
 //!   file in a raw store under a temp root.
+//! - [`sample_series_store`]: A data store and a control store in which a series run counts, with
+//!   older series units that name many `inputs`.
 //! - [`sample_source_document`]: The raw documents of one sample Notes file and one sample
 //!   instance.
 //! - [`sample_sec_state`]: A minimal sample [`State`](crate::traits::state_machine::state::State).
@@ -33,6 +35,7 @@ pub mod sample_rate_limiter;
 pub mod sample_raw_store;
 pub mod sample_request;
 pub mod sample_response;
+pub mod sample_series_store;
 pub mod sample_server;
 pub mod sample_source_document;
 

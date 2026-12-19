@@ -18,9 +18,9 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
 
 ## What It Does
 
-1. It checks the filter on the as-is units in each file of `gold/sql/`. A file fails the run in
+1. It checks the filter on the silver units in each file of `gold/sql/`. A file fails the run in
    one of these cases:
-   - A statement reads `as_is_facts_all_units` and holds no `unit_key IN UNNEST(`.
+   - A statement reads a table `<dataset>_all_units` and holds no `unit_key IN UNNEST(`.
    - It holds `(source, unit_key)` or `(unit_key, source)`.
    - It holds a `STRUCT(` with `unit_key` in its arguments.
 
@@ -34,7 +34,7 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
    - In mode `select`: `CREATE TEMP TABLE _result AS <sql>`. If the table has a schema in
      `deploy/tofu/bigquery/gold/`, the script also inserts the rows into a temp table of that
      schema, and the runner checks the column names and their order.
-   - A silver external table, such as `as_is_facts_all_units`, gets a column `file_name`. It stands
+   - A silver external table, such as `candidates_all_units`, gets a column `file_name`. It stands
      for the pseudo column `_FILE_NAME`, and the runner rewrites `_FILE_NAME` in the SQL to
      `file_name`.
    - In mode `script`: the file inside `BEGIN … END`, after one `DECLARE` per entry of `args`.
@@ -82,8 +82,8 @@ The cases:
 
 - `example/` runs its own file `example.sql` on four rows of `gold.statement_lines`.
 - `runner/silver_file_name/` runs its own script `file_name.sql`. The script reads
-  `silver.as_is_facts_all_units` with a filter on `unit_key` and `_FILE_NAME`, and writes the rows
-  of one file into `gold.mirror_as_is_facts`.
+  `silver.candidates_all_units` with a filter on `unit_key` and `_FILE_NAME`, and writes the rows
+  of one file into `gold.mirror_share_totals`.
 - `statement_periods/columns_match_schema/` runs the stub `statement_periods.sql`. It checks the
   column names, their order, and their types against the schema of `statement_periods`. The stub
   returns no rows for any input, so the case gives no input and expects no rows.

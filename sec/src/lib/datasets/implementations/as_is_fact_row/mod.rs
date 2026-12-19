@@ -21,9 +21,10 @@ use self::constants::{VALUE_KIND_NIL, VALUE_KIND_NUMERIC, VALUE_KIND_TEXT};
 use crate::datasets::columns::{
     BatchColumns, date_from_days, date32, decimal128_array, decimals_arrays, decimals_from_columns,
     dimensions_array, dimensions_at, dimensions_item, failed_batch, list_array, list_item,
-    list_type, nullable, number_from_decimal128, period_from_columns, string_list, timestamp_array,
+    list_type, member_families_array, member_families_at, member_families_item, nullable,
+    number_from_decimal128, period_from_columns, string_list, timestamp_array,
     timestamp_from_milliseconds, timestamp_type, unexpected_value, utf8_or_null, write_decimals,
-    write_dimensions,
+    write_dimensions, write_member_families,
 };
 use crate::datasets::constants::{DECIMAL_PRECISION, DECIMAL_SCALE};
 use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, Provenance};
@@ -83,6 +84,7 @@ impl ArrowRow for AsIsFactRow {
             )),
             text(|fact| fact.unit.as_ref().map(ToString::to_string)),
             dimensions_array(facts().map(|fact| &fact.context.dimensions)),
+            member_families_array(facts().map(|fact| &fact.context.member_families)),
             text(|fact| Some(value_kind(&fact.value).to_owned())),
             numbers,
             text(|fact| match &fact.value {
@@ -184,6 +186,7 @@ impl DigestRow for AsIsFactRow {
             fact.unit.as_ref().map(ToString::to_string).as_deref(),
         );
         write_dimensions(byte_form, &fact.context.dimensions);
+        write_member_families(byte_form, &fact.context.member_families);
         byte_form.utf8(value_kind(&fact.value));
         match &fact.value {
             FactValue::Numeric(number) => byte_form.decimal(number).null(),
@@ -220,6 +223,11 @@ fn schema_v1() -> SchemaRef {
         Field::new("quarters", DataType::UInt16, false),
         text("unit", true),
         Field::new("dimensions", DataType::List(dimensions_item()), false),
+        Field::new(
+            "member_families",
+            DataType::List(member_families_item()),
+            false,
+        ),
         text("value_kind", false),
         Field::new(
             "value_numeric",
@@ -252,6 +260,7 @@ struct FactColumns<'a> {
     quarters: &'a UInt16Array,
     units: &'a StringArray,
     dimensions: &'a ListArray,
+    member_families: &'a ListArray,
     value_kinds: &'a StringArray,
     value_numerics: &'a Decimal128Array,
     value_texts: &'a StringArray,
@@ -279,6 +288,7 @@ impl<'a> FactColumns<'a> {
             quarters: columns.get("quarters")?,
             units: columns.get("unit")?,
             dimensions: columns.get("dimensions")?,
+            member_families: columns.get("member_families")?,
             value_kinds: columns.get("value_kind")?,
             value_numerics: columns.get("value_numeric")?,
             value_texts: columns.get("value_text")?,
@@ -327,6 +337,8 @@ impl<'a> FactColumns<'a> {
                     .map_err(invalid("entity_id"))?,
                 period,
                 dimensions: dimensions_at(self.dimensions, row).map_err(invalid("dimensions"))?,
+                member_families: member_families_at(self.member_families, row)
+                    .map_err(invalid("member_families"))?,
             },
             concept: ConceptName::new(
                 NamespaceFamily::new(self.concept_families.value(row))
@@ -390,11 +402,12 @@ mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
-    use xbrl::core::fact::{Decimals, Dimensions};
+    use xbrl::core::fact::{Decimals, Dimensions, MemberFamilies};
     use xbrl::core::invalid_value::InvalidValueReason;
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
+    use crate::datasets::columns::string_struct_array;
     use crate::datasets::implementations::provenance::sample_provenance;
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
 
@@ -414,6 +427,10 @@ mod tests {
                 ),
                 dimensions: Dimensions::new([("StatementBusinessSegmentsAxis", "IPhoneMember")])
                     .expect(parse),
+                member_families: MemberFamilies::new([(
+                    "StatementBusinessSegmentsAxis",
+                    NamespaceFamily::new("sec:0000320193-26-000001").expect(parse),
+                )]),
             },
             concept: ConceptName::new(NamespaceFamily::new("us-gaap").expect(parse), "Revenues")
                 .expect(parse),
@@ -447,6 +464,7 @@ mod tests {
             end: date(2026, 9, 26),
         };
         empty.context.dimensions = Dimensions::default();
+        empty.context.member_families = MemberFamilies::default();
         empty.taxonomy_version = None;
         empty.unit = None;
         empty.footnotes = Vec::new();
@@ -580,7 +598,7 @@ mod tests {
             reason: "expected field 'entity_scheme: utf8', found 'none'".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -641,6 +659,22 @@ mod tests {
     }
 
     #[test]
+    fn should_write_other_digest_bytes_when_only_the_member_families_differ() {
+        let first = sample_rows().remove(0);
+        let mut second = first.clone();
+        second.fact.context.member_families = MemberFamilies::default();
+        let mut first_bytes = ByteForm::new();
+        first.write_row(&mut first_bytes);
+
+        let expected_result = first_bytes;
+
+        let mut result = ByteForm::new();
+        second.write_row(&mut result);
+
+        assert_ne!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_no_rows_when_the_batch_holds_no_rows() {
         let rows: Vec<AsIsFactRow> = Vec::new();
 
@@ -690,7 +724,7 @@ mod tests {
             reason: "a finite value with 'decimals_infinite' true".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -706,7 +740,7 @@ mod tests {
             reason: "unknown kind 'ratio'".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -722,7 +756,7 @@ mod tests {
             reason: "the dates give '4' quarters".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -738,7 +772,7 @@ mod tests {
             source: InvalidValue::new("Unit", InvalidValueReason::Empty, ""),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -754,7 +788,7 @@ mod tests {
             reason: "not 'notes' or 'instance'".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -826,7 +860,7 @@ mod tests {
             reason: "kind 'numeric' without a value in its column".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -847,7 +881,7 @@ mod tests {
             ),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -863,7 +897,7 @@ mod tests {
             reason: "not 'backfill' or 'incremental'".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -879,7 +913,7 @@ mod tests {
             reason: "not a base-10 number".to_owned(),
         });
 
-        let result = AsIsFactRow::from_batch(&batch, 1);
+        let result = AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION);
 
         assert_eq!(result, expected_result);
     }
@@ -890,8 +924,30 @@ mod tests {
 
         let expected_result = Some("execution_id");
 
-        let result = match AsIsFactRow::from_batch(&batch, 1) {
+        let result = match AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION) {
             Err(ArrowRowError::UnexpectedColumnValue { column, .. }) => Some(column),
+            _ => None,
+        };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_a_member_family_is_empty() {
+        let item = member_families_item();
+        let pairs = string_struct_array(
+            &item,
+            vec![
+                StringArray::from(vec!["ClassOfStock"]),
+                StringArray::from(vec![""]),
+            ],
+        );
+        let batch = batch_with("member_families", list_array(item, vec![1], pairs));
+
+        let expected_result = Some("member_families");
+
+        let result = match AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION) {
+            Err(ArrowRowError::InvalidColumnValue { column, .. }) => Some(column),
             _ => None,
         };
 
@@ -904,7 +960,7 @@ mod tests {
 
         let expected_result = Some("source_sha256");
 
-        let result = match AsIsFactRow::from_batch(&batch, 1) {
+        let result = match AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION) {
             Err(ArrowRowError::UnexpectedColumnValue { column, .. }) => Some(column),
             _ => None,
         };
@@ -916,7 +972,7 @@ mod tests {
     fn should_fail_when_a_column_is_read_as_another_array_type() {
         let batch = AsIsFactRow::to_batch(&sample_rows()[..1])
             .expect("Given rows whose values fit their columns, the batch should always build");
-        let columns = BatchColumns::check::<AsIsFactRow>(&batch, 1)
+        let columns = BatchColumns::check::<AsIsFactRow>(&batch, AsIsFactRow::SCHEMA_VERSION)
             .expect("Given a batch that `to_batch` built, the schema check should always pass");
 
         let expected_result = Err(ArrowRowError::UnexpectedSchema {
@@ -939,7 +995,7 @@ mod tests {
 
         let expected_result = Some("loaded_at");
 
-        let result = match AsIsFactRow::from_batch(&batch, 1) {
+        let result = match AsIsFactRow::from_batch(&batch, AsIsFactRow::SCHEMA_VERSION) {
             Err(ArrowRowError::UnexpectedColumnValue { column, .. }) => Some(column),
             _ => None,
         };

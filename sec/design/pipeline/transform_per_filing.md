@@ -265,7 +265,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::cadence_filter::keep_by_cadence` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::cadence_filter::keep_by_cadence` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -310,10 +310,26 @@ pub struct FilingRows {
   ([ADR 0043](../../../docs/adr/0043-standardize-filing-once-per-source.md)). An instance unit and
   a Notes unit of one filing each write their own `candidates` rows. "Current Facts" of the
   contract picks one unit per filing at read time.
+- `StandardizeFiling` adds one candidate of `SharesOutstanding` per date for a filing that reports
+  the shares only per class of stock or on an equity component, after the alias rule
+  ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
+  class sum from a common-stock component. A unit of `transform_version` 6 or later holds the
+  total with the rule `class-sum@2`, which counts a class that a filing reports twice only once
+  ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
+  version gets it from a full replay with `ARKAD_UNITS=all`. The history needs this replay. The
+  project lead decides when it runs ("Replays" of the job design).
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
   document.
+- `BuildFilingRows` rounds a numeric value of an as-is fact or a candidate with more than 10
+  digits after the point half to even to 10 digits, so the value fits `decimal128(38, 10)`. Each
+  rounded as-is fact gives one `RoundedValue` row in `findings` with `step = filing`
+  ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)). A unit of
+  `transform_version` 7 or later holds the rounded value. A unit of an older version lacks the
+  filing, because that version rejected it. The next `transform-notes` run writes each older Notes
+  unit again. For an instance unit, a `transform-daily` run with `ARKAD_FROM` and `ARKAD_TO` on its
+  filed days writes it again.
 - The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
   `InvalidLabelFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the

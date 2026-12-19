@@ -496,28 +496,42 @@ fn add_lines(
         .flatten()
         .collect();
     let (value, inputs) = if conflicts.is_empty() {
-        let mut sum = BigDecimal::from(0);
-        let mut decimals = first.decimals;
-        for line in &lines {
-            let fact = line.first();
-            let FactValue::Numeric(value) = &fact.value else {
-                return None;
-            };
-            sum += value;
-            decimals = decimals
-                .zip(fact.decimals)
-                .map(|(left, right)| left.min(right));
-        }
-        let value = CandidateValue::Reported {
-            value: sum,
-            decimals,
-            confidence: Confidence::Computed,
-        };
+        let value = computed_sum(lines.iter().map(|line| line.first()))?;
         (value, lines.iter().map(|line| line.first().key()).collect())
     } else {
         (CandidateValue::Blocked, conflicts)
     };
     candidate(plugin, aliases, first, value, &total.rule, inputs, None)
+}
+
+/// Returns the sum of the values of `facts`, with confidence [`Confidence::Computed`] and the
+/// least precise `decimals` of the facts, or `None` if `facts` is empty or a fact is not numeric.
+///
+/// A fact without `decimals` gives the sum no `decimals`.
+pub(crate) fn computed_sum<'a>(
+    facts: impl IntoIterator<Item = &'a AsIsFact>,
+) -> Option<CandidateValue> {
+    let mut facts = facts.into_iter();
+    let first = facts.next()?;
+    let FactValue::Numeric(first_value) = &first.value else {
+        return None;
+    };
+    let mut sum = first_value.clone();
+    let mut decimals = first.decimals;
+    for fact in facts {
+        let FactValue::Numeric(value) = &fact.value else {
+            return None;
+        };
+        sum += value;
+        decimals = decimals
+            .zip(fact.decimals)
+            .map(|(left, right)| left.min(right));
+    }
+    Some(CandidateValue::Reported {
+        value: sum,
+        decimals,
+        confidence: Confidence::Computed,
+    })
 }
 
 /// Returns the value key of each rank of a conflict.

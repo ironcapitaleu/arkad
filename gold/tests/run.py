@@ -7,9 +7,10 @@ Without a case folder, the runner runs every case under `gold/tests/cases/`. Eac
 BigQuery script: one temp table per input table, the SQL file under test, and one final SELECT
 that returns each expected table as JSON. The script reads no real table and writes no table.
 
-Before the cases, the runner checks the filter of each file of `gold/sql/` that reads
-`as_is_facts_all_units`. Only `unit_key IN UNNEST(...)` makes BigQuery skip the folders of the other
-units. A filter on `(source, unit_key)` or on a `STRUCT(...)` with `unit_key` reads every unit.
+Before the cases, the runner checks the filter of each file of `gold/sql/` that reads a silver
+external table of all units, such as `candidates_all_units`. Only `unit_key IN UNNEST(...)` makes
+BigQuery skip the folders of the other units. A filter on `(source, unit_key)` or on a
+`STRUCT(...)` with `unit_key` reads every unit.
 
 The runner exits with status 1 if a check or a case fails. See `gold/tests/README.md`.
 """
@@ -73,6 +74,7 @@ REFERENCE = re.compile(r"`?\$\{(gold|silver)\}\.(\w+)`?")
 FILE_NAME = re.compile(r"\b_FILE_NAME\b", re.IGNORECASE)
 STRUCT_CALL = re.compile(r"\bSTRUCT\s*\(", re.IGNORECASE)
 UNIT_KEY_IN_UNNEST = re.compile(r"\bunit_key\s+IN\s+UNNEST\s*\(", re.IGNORECASE)
+ALL_UNITS_TABLE = re.compile(r"\b\w+_all_units\b")
 TUPLE_OF_UNIT_KEY = re.compile(
     r"\(\s*(?:source\s*,\s*unit_key|unit_key\s*,\s*source)\s*\)", re.IGNORECASE
 )
@@ -117,7 +119,7 @@ def find_cases():
 
 
 def lint_sql_files():
-    """Returns the count of files of `gold/sql/` whose filter on the as-is units reads every unit."""
+    """Returns the count of files of `gold/sql/` whose filter on the silver units reads every unit."""
     failures = 0
     for path in sorted(GOLD_SQL.glob("*.sql")):
         reason = lint_unit_filter(strip_comments(path.read_text()))
@@ -128,11 +130,12 @@ def lint_sql_files():
 
 
 def lint_unit_filter(text):
-    """Returns why the text reads every as-is unit, or `None`."""
+    """Returns why the text reads every silver unit, or `None`."""
     for statement in text.split(";"):
-        if "as_is_facts_all_units" in statement and not UNIT_KEY_IN_UNNEST.search(statement):
+        table = ALL_UNITS_TABLE.search(statement)
+        if table and not UNIT_KEY_IN_UNNEST.search(statement):
             return (
-                "a statement reads `as_is_facts_all_units` with no `unit_key IN UNNEST(`, "
+                f"a statement reads `{table.group(0)}` with no `unit_key IN UNNEST(`, "
                 "so it reads every unit"
             )
     for match in STRUCT_CALL.finditer(text):

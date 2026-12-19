@@ -56,8 +56,8 @@ pub struct FindingRow {
     /// The axis and member pairs of the values of the finding. Empty for a value without
     /// dimensions and for the kinds without values.
     pub dimensions: Dimensions,
-    /// The family or the row of a parser finding, or the fiscal period of a `MissingReport`.
-    /// `None` for the other kinds.
+    /// The family or the row of a parser finding, the filed value of a `RoundedValue`, or the
+    /// fiscal period of a `MissingReport`. `None` for the other kinds.
     pub subject: Option<String>,
     /// The cause of the finding, for example `FiscalYearChange`.
     pub reason: Option<String>,
@@ -83,6 +83,8 @@ pub enum FindingKind {
     UnmappedRow,
     /// A label file that is not UTF-8 or not XML.
     InvalidLabelFile,
+    /// A filed value with more than 10 digits after the point, stored rounded.
+    RoundedValue,
     /// Copies of one value key with different values.
     Conflict,
     /// A period without a value in a series.
@@ -115,10 +117,11 @@ pub enum FindingKind {
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
         Self::InvalidLabelFile,
+        Self::RoundedValue,
         Self::Conflict,
         Self::Gap,
         Self::Overlap,
@@ -142,6 +145,7 @@ impl FindingKind {
             Self::UndeclaredFamily => "UndeclaredFamily",
             Self::UnmappedRow => "UnmappedRow",
             Self::InvalidLabelFile => "InvalidLabelFile",
+            Self::RoundedValue => "RoundedValue",
             Self::Conflict => "Conflict",
             Self::Gap => "Gap",
             Self::Overlap => "Overlap",
@@ -173,6 +177,7 @@ impl FindingKind {
             Self::UndeclaredFamily
             | Self::UnmappedRow
             | Self::InvalidLabelFile
+            | Self::RoundedValue
             | Self::Conflict
             | Self::Gap
             | Self::Overlap
@@ -205,8 +210,8 @@ pub struct FindingPeriod {
     /// The quarters of the period, 0 for an instant and for a short duration.
     pub quarters: u16,
     /// The exact start of a value of a short duration, 45 days or less. `None` for every other
-    /// period, and for `Conflict`, `SuspiciousPeriod`, `Gap`, `MissingRequired`, `MissingReport`,
-    /// and `MixedStarts`.
+    /// period, and for `Conflict`, `RoundedValue`, `SuspiciousPeriod`, `Gap`, `MissingRequired`,
+    /// `MissingReport`, and `MixedStarts`.
     pub period_start: Option<Date>,
 }
 
@@ -886,6 +891,17 @@ mod tests {
         let name = "RollForwardMismatch";
 
         let expected_result = Some(FindingKind::RollForwardMismatch);
+
+        let result = FindingKind::from_name(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_rounded_value_kind_when_its_name_is_given() {
+        let name = "RoundedValue";
+
+        let expected_result = Some(FindingKind::RoundedValue);
 
         let result = FindingKind::from_name(name);
 

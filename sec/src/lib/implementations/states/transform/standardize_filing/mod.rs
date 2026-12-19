@@ -3,8 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs three rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, and the cadence filter with the filing. It keeps the
+//! The state runs four rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the share total, and the cadence filter with the
+//! filing. It keeps the
 //! candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
 //! error, since the rules return none.
 //!
@@ -27,6 +28,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::share_total::add_share_totals;
 
 use crate::error::State as StateError;
 use crate::shared::filing_context::FilingContext;
@@ -70,16 +72,18 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, and the cadence filter, and stores the
-    /// [`StandardizedFiling`] as output.
+    /// Runs the dedup, the resolution of aliases, the share total, and the cadence filter, and
+    /// stores the [`StandardizedFiling`] as output.
     ///
     /// # Errors
     ///
     /// Never returns an error.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
         let copies = more_precise(&self.input.facts);
-        let resolved = resolve_aliases(&copies, self.context.registry.registry());
-        let kept = keep_by_cadence(resolved, &self.input.filing);
+        let registry = self.context.registry.registry();
+        let resolved = resolve_aliases(&copies, registry);
+        let totaled = add_share_totals(resolved, &copies, registry);
+        let kept = keep_by_cadence(totaled, &self.input.filing);
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
@@ -173,8 +177,10 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::ConceptName;
-    use xbrl::core::fact::FactValue;
+    use xbrl::core::elements::ShareCountConcept;
+    use xbrl::core::fact::{Dimensions, FactValue};
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::share_total::CLASS_SUM;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
     use super::*;
@@ -245,6 +251,26 @@ mod tests {
             "Given a hardcoded local name without whitespace, the creation should always succeed",
         );
         parsed.facts.push(bucket);
+        parsed
+    }
+
+    /// Replaces the shares outstanding without dimensions of the 10-Q fixture filing with two
+    /// classes of stock, `CommonClassA` and `CommonClassB`, on the same dates.
+    async fn parsed_filing_with_share_classes() -> ParsedFiling {
+        let mut parsed = fixture_parsed_filing().await;
+        let (plain, others): (Vec<_>, Vec<_>) = parsed.facts.into_iter().partition(|fact| {
+            fact.concept.local_name() == "CommonStockSharesOutstanding"
+                && fact.context.dimensions.is_empty()
+        });
+        parsed.facts = others;
+        for fact in plain {
+            for member in ["CommonClassA", "CommonClassB"] {
+                let mut class = fact.clone();
+                class.context.dimensions = Dimensions::new([("ClassOfStock", member)])
+                    .expect("Given one hardcoded pair, the creation should always succeed");
+                parsed.facts.push(class);
+            }
+        }
         parsed
     }
 
@@ -333,6 +359,36 @@ mod tests {
         let expected_result = 107;
 
         let result = output_of(input).await.candidates.len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_class_sum_when_the_filing_reports_the_shares_only_per_class() {
+        let input = parsed_filing_with_share_classes().await;
+
+        // The fixture 10-Q reports 150,000,000 shares at 2 dates, so each date sums two classes.
+        let expected_result = vec![
+            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
+            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
+        ];
+
+        let result: Vec<(String, Option<BigDecimal>)> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| {
+                candidate.concept == ShareCountConcept::SharesOutstanding.element()
+                    && candidate.dimensions.is_empty()
+            })
+            .map(|candidate| {
+                let value = match &candidate.value {
+                    CandidateValue::Reported { value, .. } => Some(value.clone()),
+                    CandidateValue::Blocked => None,
+                };
+                (candidate.rule.as_str().to_owned(), value)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
