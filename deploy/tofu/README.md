@@ -10,6 +10,7 @@ and the state.
 | File | Holds |
 | ---- | ----- |
 | `bootstrap.sh` | The script that prepares a project, one run per project |
+| `run.sh` | The script that runs `tofu` in a root with the values of a GitHub environment, for an apply by hand |
 | `versions.tf` | The OpenTofu version and the provider versions |
 | `.terraform.lock.hcl` | The checksums of the providers from the OpenTofu registry |
 | `providers.tf` | The `gcs` backend and the `google` provider |
@@ -178,6 +179,10 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
 | `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
 | `IMAGE_REPOSITORY` | `image_repository` of `tofu output` |
+| `SUPABASE_ORGANIZATION_ID` | `organization_id` of [`supabase/README.md`](supabase/README.md), "Variables" |
+| `SUPABASE_REGION` | `supabase_region` of the same table |
+| `SUPABASE_INSTANCE_SIZE` | `instance_size` of the same table |
+| `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` on the first apply, then the current version of the password (see [`supabase/README.md`](supabase/README.md), "Variables") |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
 `v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
@@ -187,6 +192,39 @@ To set a variable, run this command on a machine with a `gh` login as an admin o
 
 ```bash
 gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
+```
+
+## Apply by Hand
+
+After the first apply, `run.sh` runs `tofu` with the values of a GitHub environment, so nobody
+types them. It needs `gh` with a login that reads the variables of the environment, `jq`, and the
+login of `gcloud` of "First Apply". Run it from the root of the repository:
+
+```bash
+deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
+```
+
+- `gcp` runs in `deploy/tofu/`, and `supabase` runs in `deploy/tofu/supabase/`.
+- The script exports each variable of the root as `TF_VAR_*`, and runs `tofu init -reconfigure`
+  with `STATE_BUCKET` of the environment. Then it runs `tofu` with the arguments.
+- For `gcp`, `images` comes from the output `images` of the state, so an apply by hand keeps the
+  images of the last apply. To deploy other images, export `TF_VAR_images` first.
+- If the state has no output `images`, the script stops. Then build `TF_VAR_images` from the
+  images of the jobs in the state, and export it. The plan must show no change of an image. After
+  the apply, the state holds the output `images`, so later runs need no export.
+- A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
+
+The command that builds `TF_VAR_images` from the jobs in the state, after `run.sh` connected
+`deploy/tofu/` to the state of the environment:
+
+```bash
+export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job") | .values.template[0].template[0].containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"
+```
+
+For example, to plan the root of GCP in production:
+
+```bash
+deploy/tofu/run.sh gcp production plan -out=tfplan
 ```
 
 ## Provider Upgrade
