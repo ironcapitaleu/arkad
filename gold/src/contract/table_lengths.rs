@@ -17,7 +17,8 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 ///
 /// The tables of a list file are the arrays of `columns`. The tables of a company file are
 /// `financials.annual` and `financials.quarterly` (`period_ends` and every array of `lines`,
-/// `derived`, and `metrics`), `shares`, `segments` (`fiscal_year_ends` and the `revenue` and
+/// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
+/// the `shares_outstanding` of each class), `segments` (`fiscal_year_ends` and the `revenue` and
 /// `operating_income` of each segment), and `filings`.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
@@ -48,7 +49,19 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
                 }
                 tables.push((format!("financials.{block}"), arrays));
             }
-            tables.push(("shares".to_owned(), columns(&body["shares"], "period_ends")));
+            let shares = &body["shares"];
+            let mut arrays = vec![("period_ends".to_owned(), &shares["period_ends"])];
+            for column in ["shares_outstanding", "split_factor"] {
+                arrays.push((column.to_owned(), &shares[column]));
+            }
+            let classes = shares["classes"].as_array().into_iter().flatten();
+            for (index, class) in classes.enumerate() {
+                arrays.push((
+                    format!("classes.{index}.shares_outstanding"),
+                    &class["shares_outstanding"],
+                ));
+            }
+            tables.push(("shares".to_owned(), arrays));
             let segments = &body["segments"];
             let mut arrays = vec![("fiscal_year_ends".to_owned(), &segments["fiscal_year_ends"])];
             let entries = segments["segments"].as_array().into_iter().flatten();
@@ -165,6 +178,36 @@ mod tests {
         let expected_result = Err(CheckFailure::new(
             FileCheck::TableLengths,
             "Table 'segments' has 2 entries in 'fiscal_year_ends' and 1 in 'segments.0.operating_income'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_class_when_a_class_has_fewer_counts_than_period_ends() {
+        let body = json!({
+            "financials": {
+                "annual": {"period_ends": [], "lines": {}, "derived": {}, "metrics": {}},
+                "quarterly": {"period_ends": [], "lines": {}, "derived": {}, "metrics": {}}
+            },
+            "shares": {
+                "period_ends": ["2025-06-30", "2025-09-30"],
+                "shares_outstanding": [1500, 1510],
+                "split_factor": [1, 1],
+                "classes": [
+                    {"member": "A", "name": "Class A", "shares_outstanding": [1000, null]},
+                    {"member": "B", "name": "Class B", "shares_outstanding": [500]}
+                ]
+            },
+            "segments": {"fiscal_year_ends": [], "segments": []},
+            "filings": {"accession_number": [], "form": []}
+        });
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'shares' has 2 entries in 'period_ends' and 1 in 'classes.1.shares_outstanding'",
         ));
 
         let result = check_table_lengths(FileKind::Company, &body);
