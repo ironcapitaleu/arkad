@@ -80,7 +80,7 @@ async fn should_return_sec_response_when_executing_valid_sec_request() {
 }
 
 #[tokio::test]
-#[ignore = "Calls the live SEC API"]
+#[ignore = "Probes Notes files on the live SEC archive"]
 async fn should_succeed_when_probing_a_published_notes_file() {
     let client = sec_client();
     let period = NotesPeriod::new("2025q3").expect("A hardcoded period should always be valid");
@@ -97,9 +97,10 @@ async fn should_succeed_when_probing_a_published_notes_file() {
 }
 
 // Early warning for `MERGE_WAIT_MONTHS` in `published_periods`: if the SEC stops merging, or merges
-// later, this test fails months before a backfill run counts a missing quarter as merged.
+// later, a run of the ignored tests fails months before a backfill run counts a missing quarter as
+// merged.
 #[tokio::test]
-#[ignore = "Calls the live SEC API"]
+#[ignore = "Probes Notes files on the live SEC archive"]
 async fn should_find_the_quarterly_file_of_the_last_quarter_that_ended_16_months_or_more_ago() {
     let client = sec_client();
     let months_ago = TimeZone::UTC
@@ -123,7 +124,7 @@ async fn should_find_the_quarterly_file_of_the_last_quarter_that_ended_16_months
 }
 
 #[tokio::test]
-#[ignore = "Calls the live SEC API"]
+#[ignore = "Probes Notes files on the live SEC archive"]
 async fn should_report_not_found_when_probing_an_unpublished_month() {
     let client = sec_client();
     let period = NotesPeriod::new("2099_12").expect("A hardcoded period should always be valid");
