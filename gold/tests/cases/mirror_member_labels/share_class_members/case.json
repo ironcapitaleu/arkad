@@ -1,0 +1,6 @@
+{
+  "description": "Checks that the label of a member counts if a class of `mirror_share_totals` of the same filing names it. A member that only a class of another filing names does not count.",
+  "sql": "mirror_member_labels.sql",
+  "mode": "select",
+  "args": {}
+}

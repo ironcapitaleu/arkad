@@ -240,7 +240,8 @@ as "Tickers" says.
 
 `build_mirror_member_labels` reads the view `silver.member_labels` in full each day, after
 `refresh_mirror`. It keeps the rows with the role `label` or `terseLabel` whose filing and member a
-fact of `mirror_standardized_facts` names. So the table holds the labels of the segment members.
+fact of `mirror_standardized_facts` or a class of `mirror_share_totals` names. So the table holds
+the labels of the segment members and of the classes of stock.
 It picks one row per filing, member, and role, as
 [`../DESIGN.md`, "Current Rows"](../DESIGN.md#current-rows) says.
 
@@ -284,13 +285,22 @@ A daily read of the full view `candidates` costs more than the read of the units
 `built_units` holds the units that `mirror_share_totals` holds.
 
 `mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
-`input_members`, `filed`, `accepted`, `source`, and `unit_key`. A candidate of silver enters the
+`input_members`, `filed`, `accepted`, `source`, `unit_key`, and `classes`. A candidate of silver enters the
 table if its concept is `SharesOutstanding` at an instant (`quarters` 0 and no `period_start`), with no
 dimensions and no scope: the total of shares of a filing and date ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md),
 Amendment 1). `value` is null for a blocked total. `input_members` holds the axis and member pairs
 of the inputs of the candidate, in the order of the inputs and of their dimensions. It keeps the shape of silver: a repeated record
 `item` with `axis` and `member`
 ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
+
+`classes` holds the count of each class of stock that silver gives for the filing and date of the
+total: the candidates of `SharesOutstanding` of a class rule `core/share-total/class@<version>`,
+with one pair ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment
+2). A class enters the row of the total with the same filing, entity, date, unit, `source`, and
+`unit_key`. Each entry holds `axis`, `member`, and `value`, sorted by axis and member. `value` is
+null for a blocked class. A class without a total of its filing and date does not enter. A total
+without a class holds an empty list. The class candidates sit in the same candidate units as the
+totals. The read of step 4 reads the same files and one more column: `unit`.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.

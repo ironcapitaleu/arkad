@@ -1,0 +1,23 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "cik": "0001652044",
+    "member": "CommonClassA",
+    "role": "label",
+    "label": "Class A Common Stock"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "cik": "0001652044",
+    "member": "CommonClassA",
+    "role": "terseLabel",
+    "label": "Class A"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "cik": "0001652044",
+    "member": "CommonClassC",
+    "role": "label",
+    "label": "Class C Capital Stock"
+  }
+]

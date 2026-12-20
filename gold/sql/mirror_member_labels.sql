@@ -1,6 +1,7 @@
--- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts. Ticket: STA-764.
+-- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts, gold.mirror_share_totals. Tickets: STA-764, STA-848.
 -- One row per filing, member, and label role, for each member that a fact of
--- `mirror_standardized_facts` names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
+-- `mirror_standardized_facts` or a class of `mirror_share_totals` names. The rule of one row is in
+-- `gold/DESIGN.md`, "Current Rows".
 SELECT
   labels.filing_id,
   LPAD(labels.entity_id, 10, '0') AS cik,
@@ -10,11 +11,19 @@ SELECT
 FROM `${silver}.member_labels` AS labels
 -- Silver writes only these two roles. The filter keeps any other role out of `segments.sql`.
 WHERE labels.role IN ('label', 'terseLabel')
-  AND EXISTS (
-    SELECT 1
-    FROM `${gold}.mirror_standardized_facts` AS facts, UNNEST(facts.dimensions) AS dimension
-    WHERE facts.filing_id = labels.filing_id
-      AND dimension.item.member = labels.member
+  AND (
+    EXISTS (
+      SELECT 1
+      FROM `${gold}.mirror_standardized_facts` AS facts, UNNEST(facts.dimensions) AS dimension
+      WHERE facts.filing_id = labels.filing_id
+        AND dimension.item.member = labels.member
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM `${gold}.mirror_share_totals` AS share_total, UNNEST(share_total.classes) AS class
+      WHERE share_total.filing_id = labels.filing_id
+        AND class.member = labels.member
+    )
   )
 -- The row of the instance document wins over a Notes row. On a tie of `loaded_at`, the latest
 -- `unit_key` wins, so each rebuild picks the same row.
