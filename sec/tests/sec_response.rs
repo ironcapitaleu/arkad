@@ -8,6 +8,9 @@
 //! - `jsonplaceholder.typicode.com` — JSON responses with `application/json` content type
 //! - `example.com` — HTML responses with `text/html` content type (IANA-maintained, stable)
 //! - `mock.codes` — Canned HTTP status code responses
+//!
+//! The tests call live services, so they are `#[ignore]`. Run them with
+//! `cargo test -p sec --test sec_response -- --ignored`.
 
 use pretty_assertions::assert_eq;
 use reqwest::{Method, Request};
@@ -29,6 +32,7 @@ fn test_client() -> reqwest::Client {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service jsonplaceholder.typicode.com"]
 async fn should_create_sec_response_when_response_is_valid_json_with_success_status() {
     let client = test_client();
     let url = "https://jsonplaceholder.typicode.com/posts/1"; // Returns 200 OK with application/json content type and valid JSON body
@@ -47,6 +51,7 @@ async fn should_create_sec_response_when_response_is_valid_json_with_success_sta
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service jsonplaceholder.typicode.com"]
 async fn should_return_json_content_type_when_sec_response_is_created_successfully() {
     let client = test_client();
     let url = "https://jsonplaceholder.typicode.com/posts/1";
@@ -69,6 +74,7 @@ async fn should_return_json_content_type_when_sec_response_is_created_successful
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service jsonplaceholder.typicode.com"]
 async fn should_return_ok_status_code_when_sec_response_is_created_successfully() {
     let client = test_client();
     let url = "https://jsonplaceholder.typicode.com/posts/1";
@@ -91,6 +97,7 @@ async fn should_return_ok_status_code_when_sec_response_is_created_successfully(
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_fail_with_invalid_status_code_when_response_is_not_success() {
     let client = test_client();
     let url = "https://mock.codes/404"; // Returns 404 Not Found
@@ -115,6 +122,7 @@ async fn should_fail_with_invalid_status_code_when_response_is_not_success() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service example.com"]
 async fn should_fail_with_invalid_content_type_when_response_is_not_json() {
     let client = test_client();
     let url = "https://example.com"; // Returns 200 OK with text/html content type

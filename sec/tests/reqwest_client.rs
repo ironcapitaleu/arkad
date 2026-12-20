@@ -6,6 +6,9 @@
 //! ## External Dependencies
 //!
 //! - `mock.codes` — Canned HTTP status code responses
+//!
+//! The tests call a live service, so they are `#[ignore]`. Run them with
+//! `cargo test -p sec --test reqwest_client -- --ignored`.
 
 use pretty_assertions::assert_eq;
 use reqwest::Request;
@@ -22,6 +25,7 @@ fn test_client() -> reqwest::Client {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_ok_status_code_when_request_is_valid() {
     let client = test_client();
     let url = "https://mock.codes/200"; // Returns canned response with 200 OK status code
@@ -42,6 +46,7 @@ async fn should_return_ok_status_code_when_request_is_valid() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_created_status_code_when_resource_is_created() {
     let client = test_client();
     let url = "https://mock.codes/201"; // Returns canned response with 201 Created status code
@@ -62,6 +67,7 @@ async fn should_return_created_status_code_when_resource_is_created() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_bad_request_status_code_when_request_is_invalid() {
     let client = test_client();
     let url = "https://mock.codes/400"; // Returns canned response with 400 Bad Request status code
@@ -82,6 +88,7 @@ async fn should_return_bad_request_status_code_when_request_is_invalid() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_unauthorized_status_code_when_not_authorized() {
     let client = test_client();
     let url = "https://mock.codes/401"; // Returns canned response with 401 Unauthorized status code
@@ -102,6 +109,7 @@ async fn should_return_unauthorized_status_code_when_not_authorized() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_forbidden_status_code_when_resource_is_forbidden() {
     let client = test_client();
     let url = "https://mock.codes/403"; // Returns canned response with 403 Forbidden status code
@@ -122,6 +130,7 @@ async fn should_return_forbidden_status_code_when_resource_is_forbidden() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_not_found_status_code_when_resource_is_not_found() {
     let client = test_client();
     let url = "https://mock.codes/404"; // Returns canned response with 404 Not Found status code
@@ -142,6 +151,7 @@ async fn should_return_not_found_status_code_when_resource_is_not_found() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_too_many_requests_status_code_when_rate_limited() {
     let client = test_client();
     let url = "https://mock.codes/429"; // Returns canned response with 429 Too Many Requests status code
@@ -162,6 +172,7 @@ async fn should_return_too_many_requests_status_code_when_rate_limited() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_internal_server_error_status_code_when_server_error_occurs() {
     let client = test_client();
     let url = "https://mock.codes/500"; // Returns canned response with 500 Internal Server Error status code
@@ -182,6 +193,7 @@ async fn should_return_internal_server_error_status_code_when_server_error_occur
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_service_unavailable_status_code_when_service_is_unavailable() {
     let client = test_client();
     let url = "https://mock.codes/503"; // Returns canned response with 503 Service Unavailable status code

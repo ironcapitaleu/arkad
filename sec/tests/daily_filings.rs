@@ -7,6 +7,9 @@
 //!
 //! - `www.sec.gov` and `data.sec.gov`: the daily index of [`live::DATE`], and the folders and the
 //!   `submissions` files of its filings
+//!
+//! The live test is `#[ignore]`. Run it with
+//! `cargo test -p sec --test daily_filings -- --ignored`.
 
 /// Runs the facade offline, with a fake SEC client and stores in a temp dir.
 mod run_loop {
@@ -1317,6 +1320,7 @@ mod live {
     }
 
     #[tokio::test]
+    #[ignore = "Runs a date against the live SEC archive and API"]
     async fn should_store_filings_and_submissions_files_when_a_past_weekday_runs_live() {
         let root = TempDir::new().expect(
             "Given a writable system temp directory, creating a directory in it should always succeed",
