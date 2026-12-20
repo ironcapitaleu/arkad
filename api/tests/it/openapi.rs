@@ -8,7 +8,7 @@
 //! If a change to a route changes the spec, write the file again and commit it:
 //!
 //! ```sh
-//! UPDATE_OPENAPI=1 cargo test -p api --test openapi
+//! UPDATE_OPENAPI=1 cargo test -p api --test it -- openapi::
 //! ```
 
 use std::env;

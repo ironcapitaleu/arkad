@@ -10,7 +10,7 @@
 //! - `mock.codes` — Canned HTTP status code responses
 //!
 //! The tests call live services, so they are `#[ignore]`. Run them with
-//! `cargo test -p sec --test sec_response -- --ignored`.
+//! `cargo test -p sec --test it -- sec_response:: --ignored`.
 
 use pretty_assertions::assert_eq;
 use reqwest::{Method, Request};

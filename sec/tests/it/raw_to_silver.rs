@@ -11,7 +11,7 @@
 //!
 //! Both runs happen once per test binary. Each test checks one dataset of the rows they wrote.
 //! Where both tests cover the same facts, the expected values match
-//! `xbrl/tests/dedup_real_filing.rs`.
+//! `xbrl/tests/it/dedup_real_filing.rs`.
 //!
 //! ## External Dependencies
 //!
@@ -696,7 +696,7 @@ fn should_write_the_standardized_facts_for_the_fixture_filing() {
 fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_facts() {
     let (first, _) = &*SILVER;
 
-    // The value matches the revenue of Q3 2026 in `xbrl/tests/dedup_real_filing.rs`. The series
+    // The value matches the revenue of Q3 2026 in `xbrl/tests/it/dedup_real_filing.rs`. The series
     // keeps the instance unit of the filing, so the input is the instance fact.
     let expected_result = vec![
         "entity: 0002082247",

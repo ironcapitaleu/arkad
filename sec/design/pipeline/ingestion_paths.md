@@ -436,7 +436,7 @@ A Notes-only copy of `notes_backfill` is in `sec/examples/` (ticket 6, STA-416).
 there too (ticket 7, STA-358). Each gets a header comment that marks it deprecated. CI runs `cargo clippy --workspace --all-targets
 --all-features`, which compiles the examples, so the build keeps them on the current facade.
 `cargo test` in CI does not build them. They are the reference for a run of one source against the live SEC. The hermetic
-integration tests of the facade go in `sec/tests/`, with the fake SEC clients of `sec::tests`.
+integration tests of the facade go in `sec/tests/it/`, with the fake SEC clients of `sec::tests`.
 
 - The examples load `sec_client.rs` and `storage_root.rs` through `#[path]`. From `sec/examples/`,
   the paths change. Each example gets an `[[example]]` entry with
@@ -444,7 +444,7 @@ integration tests of the facade go in `sec/tests/`, with the fake SEC clients of
   optional dependencies behind that feature, because `backfill` and `daily_filings` need them.
 - No container image holds an example. The `Dockerfile` builds only `backfill` and
   `daily_filings` (STA-431).
-- `sec/tests/notes_backfill.rs` calls the facade (STA-414). `sec/tests/daily_filings.rs` calls
+- `sec/tests/it/notes_backfill.rs` calls the facade (STA-414). `sec/tests/it/daily_filings.rs` calls
   the facade too (STA-415).
 - `stream_etl` builds its machines with `backfill().company_facts().cik(c)`, from one handle per
   run (decision of the lead, 2026-10-29). It keeps its own loop and its own logs.
@@ -1011,7 +1011,7 @@ quarantines the row or the filing, and the file goes on.
   `40-F` are kept. `8-K` and `10-KT` are dropped.
 - `SelectFilingDocuments`: the fallback rule without `_htm.xml`, a filing without `_lab.xml`, and a
   filing without an instance.
-- No state or SuperState test downloads from the SEC. The integration test `sec/tests/notes_backfill.rs`
+- No state or SuperState test downloads from the SEC. The integration test `sec/tests/it/notes_backfill.rs`
   downloads the two smallest Notes files, 2009q1 and 2009q2, as the other integration tests in
   `sec/tests/` call live services (lead, 2026-10-29).
 
@@ -1258,7 +1258,7 @@ folder answered 200 in the same minutes. The data cover one CIK and 16 minutes.
   sees a missing folder as absent on one request and as a server failure on the next.
 - `daily_filings` retries a filing that fails with a 503 and never counts it as absent. It finds
   the 503 with `FailedSecRequest::is_transient`. See [Daily Run](#daily-run).
-- The live test in `sec/tests/extract_filing.rs` accepts both codes for a missing folder. Any
+- The live test in `sec/tests/it/extract_filing.rs` accepts both codes for a missing folder. Any
   other status code or a network error fails it.
 
 STA-390 proposes design 5: the client runs each request kind through its own implementation. The
@@ -1828,7 +1828,7 @@ feature, and stays in `[dev-dependencies]` for the library's own unit tests. `Ro
 answers each URL with one fixed response. PR 2 adds a route that serves a list of responses in
 order, for the test of a 503 followed by a 200. `sec` names itself as a dev-dependency with the
 feature, so the integration tests and the unit tests of the binaries enable it. CI runs the tests
-of `dates.rs` with `cargo test --bins --features tracing-logging`. `sec/tests/daily_filings.rs`
+of `dates.rs` with `cargo test --bins --features tracing-logging`. `sec/tests/it/daily_filings.rs`
 runs the facade offline and live.
 
 - `dates.rs`: `yesterday` alone, `yesterday-3`, a range, one day, `ARKAD_FROM` unset, a value
@@ -1852,7 +1852,7 @@ runs the facade offline and live.
   hold, which the second run fetches again (STA-413); a stored label file that is missing, and
   one that fails the SHA-256 check, both of which the second run fetches again; and a filing
   without a label file, whose second run sends no folder request.
-- Live against `www.sec.gov`, in `sec/tests/daily_filings.rs`, as `sec/tests/extract_filing.rs`
+- Live against `www.sec.gov`, in `sec/tests/it/daily_filings.rs`, as `sec/tests/it/extract_filing.rs`
   does: one past weekday, which stores the daily index, at least one filing, and its
   `submissions` file.
 
@@ -1861,7 +1861,7 @@ runs the facade offline and live.
 Three PRs, each at most 400 reviewable lines:
 
 1. `dates.rs` with its tests, `constants.rs` with the variable names, the dependency `jiff`,
-   and `sec/tests/daily_filings.rs`.
+   and `sec/tests/it/daily_filings.rs`.
 2. The feature `test-fixtures` with the route of several responses, `FailedSecRequest::is_unavailable`,
    `run.rs` with the retry, the outcomes, the summary, and the offline tests, and the constants
    `IN_FLIGHT` and `PENDING_DAYS`.
@@ -2326,11 +2326,11 @@ Moved code does not count toward the 400 lines.
    `IngestionMode::Backfill`. The mode constants go away (STA-363).
 2. FEATURE: `RunEvent`, `ErrorKind`, the capped loop, and `backfill().notes().periods(…).run()`.
    `NotesRunSummary` has `cut_over_date()`. `backfill.rs` moves from `notes_backfill` into the
-   facade, and `sec/tests/notes_backfill.rs` calls the facade (STA-414).
+   facade, and `sec/tests/it/notes_backfill.rs` calls the facade (STA-414).
 3. FEATURE: the handle `Incremental` with `daily_index()`, `filing()`, and `submissions()` for one
    unit (STA-363).
 4. FEATURE: `incremental().daily_filings().dates(…).run()`. `run.rs` moves from `daily_filings`
-   into the facade. `daily_filings` and `sec/tests/daily_filings.rs` call it (STA-415).
+   into the facade. `daily_filings` and `sec/tests/it/daily_filings.rs` call it (STA-415).
 5. FEATURE: `backfill().submissions().ciks(…).run()` and the pipeline `backfill().all()`, which
    passes on `cut_over_date()`. The CIKs come from `sub.tsv` of each stored Notes file (STA-377).
 6. FEATURE: the binary `backfill` with its two calls. Its first call is `backfill().notes()`. It

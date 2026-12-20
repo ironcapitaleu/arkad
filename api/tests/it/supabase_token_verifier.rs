@@ -2,7 +2,7 @@
 //!
 //! The test against the local Supabase stack needs `supabase start`, `SUPABASE_URL`, and
 //! `SUPABASE_SECRET_KEY`. CI starts no Supabase, so the test is `#[ignore]`. Run it with
-//! `cargo test -p api --test supabase_token_verifier -- --ignored`.
+//! `cargo test -p api --test it -- supabase_token_verifier:: --ignored`.
 
 use api::implementations::SupabaseTokenVerifier;
 use api::shared::account_id::AccountId;

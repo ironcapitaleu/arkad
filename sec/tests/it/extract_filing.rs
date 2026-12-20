@@ -10,7 +10,7 @@
 //!   The tests of a missing folder use a fake SEC client, except one live test.
 //!
 //! The tests against the live SEC archive are `#[ignore]`. Run them with
-//! `cargo test -p sec --test extract_filing -- --ignored`.
+//! `cargo test -p sec --test it -- extract_filing:: --ignored`.
 
 use std::path::Path;
 use std::time::Duration;
