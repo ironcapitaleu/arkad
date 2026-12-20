@@ -98,7 +98,9 @@ END IF;
 
 -- A manifest lists a path below the bucket, and `_FILE_NAME` starts with `gs://<bucket>/`.
 CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
-SELECT *
+SELECT
+  filing_id, entity_id, period_end, unit, value, rule, dimensions, inputs, filed, accepted,
+  source, unit_key
 FROM (
   SELECT *
   FROM `${silver}.candidates_all_units`

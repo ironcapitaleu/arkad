@@ -300,7 +300,8 @@ with one pair ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact
 `unit_key`. Each entry holds `axis`, `member`, and `value`, sorted by axis and member. `value` is
 null for a blocked class. A class without a total of its filing and date does not enter. A total
 without a class holds an empty list. The class candidates sit in the same candidate units as the
-totals, so the read of step 4 bills no more bytes.
+totals. So the read of step 4 reads the same files and two more columns: `unit` and
+`dimensions`.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.

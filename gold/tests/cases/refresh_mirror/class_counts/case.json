@@ -1,5 +1,5 @@
 {
-  "description": "A new unit holds the share totals of two filings and the class candidates of silver. The class-sum total of one filing gets its two classes, sorted by member. The plain total of the other filing gets its classes too, also a blocked class with no value. A class candidate of another date, of another filing, or of a rule other than a class rule does not attach. A total without class candidates gets an empty list.",
+  "description": "A new instance unit and a new Notes unit hold the share totals of two filings and the class candidates of silver. The class-sum total of one filing gets its two classes, sorted by member. The plain total of the other filing gets its classes too, also a blocked class with no value. The Notes total of that filing gets only the class of its own unit. A class candidate of another date, of another filing, or of a rule other than a class rule does not attach. A total without class candidates gets an empty list.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {
