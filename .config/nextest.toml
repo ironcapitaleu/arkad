@@ -9,8 +9,17 @@
 #
 # Doctests run with `cargo test --doc`, because nextest does not run them.
 
+# The Postgres tests of `api` share one database. `DATABASE_LOCK` of `api` runs them one at a time inside one
+# process, but nextest runs each test in its own process, so this group does it across processes.
+[test-groups]
+postgres = { max-threads = 1 }
+
 [profile.default]
 fail-fast = false
+
+[[profile.default.overrides]]
+filter = "package(api) & test(/^implementations::pg_/)"
+test-group = "postgres"
 
 # A pipeline test runs a reader thread, two filing workers, and the writer: four busy threads.
 # nextest gives each such test four slots, so it never shares a CPU with another test. Every profile
