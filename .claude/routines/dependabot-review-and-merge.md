@@ -30,7 +30,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
-  - `ci` (ubuntu-22.04) passes when the jobs `lint` and `tests` pass.
+  - `ci` (ubuntu-22.04) passes when each of the jobs `lint`, `tests`, `e2e`, and `migrations` passes or is skipped. `e2e` and `migrations` run only on the label `full-ci` or a change to the paths of `E2E_PATHS` in `ci.yaml`, such as `ci.yaml` itself.
   - `lint`: "Rust Version Check" (the `Dockerfile` build stage uses the same version), "Code Formatting Check" (`cargo fmt --check`), "Security Check" (`cargo audit`), "Documentation Check" (`cargo doc --all-features`), "Linting" (`cargo clippy --all-features`).
   - `tests`: "Tests" (`cargo nextest run --workspace --all-features --profile ci`), "Documentation Tests" (`cargo test --doc --workspace --all-features`).
   - The `Claude` workflow skips Dependabot PRs. It is not a merge gate here.
@@ -62,7 +62,7 @@ A PR may merge through the bypass while `Security Check` is red, but only when a
 
 1. Every advisory that fails the audit on the PR head also fails on `main`. The PR adds no new advisory. Confirm from the `Security Check` log on the head against the latest run on `main` (or run `cargo audit --json` on both).
 2. Each of those remaining advisories has no fix: no patched version, or the fix needs a semver-major bump or source changes.
-3. Every other step of `ci` and every other required check is green on the head. Read the `ci` job log to confirm that `Security Check` is the only failing step and that the later steps ran and passed.
+3. Every other step of `lint`, every step of `tests`, and every other required check is green on the head. Read the `lint` job log to confirm that `Security Check` is the only failing step and that the later steps ran and passed.
 
 Any other failing step or check, any new advisory, or any pending check blocks the merge. The bypass never excuses those.
 

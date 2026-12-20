@@ -30,7 +30,7 @@ Make `ironcapitaleu/arkad` as secure as possible. Find RUSTSEC vulnerability adv
 - Tooling: Rust with Cargo. Install `cargo-audit` if it is missing (`cargo install cargo-audit --locked`).
 - Lockfile: `Cargo.lock`.
 - CI (`.github/workflows/ci.yaml`) runs on every PR into `main` and nightly at 00:17 UTC. A new advisory against a pinned dependency turns the scheduled run red with no code change. This routine is what acts on it.
-- Required check on the fix PR: `ci` (ubuntu-22.04). It passes when the jobs `lint` ("Rust Version Check", fmt, `cargo audit` as "Security Check", doc, clippy) and `tests` (nextest with the profile `ci`, doc tests) pass. CI runs on ubuntu-22.04 and reads the Rust version from the `channel` of `rust-toolchain.toml`.
+- Required check on the fix PR: `ci` (ubuntu-22.04). It passes when each of the jobs `lint` ("Rust Version Check", fmt, `cargo audit` as "Security Check", doc, clippy), `tests` (nextest with the profile `ci`, doc tests), `e2e`, and `migrations` passes or is skipped. CI runs on ubuntu-22.04 and reads the Rust version from the `channel` of `rust-toolchain.toml`.
 - Claude review (`claude-auto-review` job in the `Claude` workflow) is advisory. It runs once, when a PR is opened. If it posts findings, fix the real defects before merging. If the job fails, times out, or never runs, that does not block the merge. Note it in the report and go on.
 - `Security Check` exists to show which dependencies currently fail the audit. It stays red while any unfixable advisory remains. That is expected. Never change it to make CI green.
 - `rustup` reads `rust-toolchain.toml`, so a local `cargo` uses the CI version. If `rustc --version` shows another version, local results can differ from CI. Some `sec` crate tests need SEC API network access and fail in the sandbox. Baseline against an unmodified `main` before blaming a bump, and treat PR CI as the real proof.
@@ -56,7 +56,7 @@ A PR may merge through the bypass while `Security Check` is red, but only when a
 
 1. Every advisory that fails the audit on the PR head also fails on `main`. The PR adds no new advisory. Confirm by comparing `cargo audit --json` on the head and on `main`.
 2. Each of those remaining advisories has no fix this PR could apply: no patched version, or the fix needs a semver-major bump or source changes.
-3. Every other step of `ci` and every other required check is green on the head. Read the `ci` job log to confirm that `Security Check` is the only failing step and that the later steps ran and passed.
+3. Every other step of `lint`, every step of `tests`, and every other required check is green on the head. Read the `lint` job log to confirm that `Security Check` is the only failing step and that the later steps ran and passed.
 
 Any other failing step or required check, any new advisory, or any pending required check blocks the merge. The bypass never excuses those.
 

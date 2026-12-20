@@ -122,7 +122,8 @@ jobs:
       run: cargo test --doc --workspace --all-features
 
   # The ruleset of `main` requires the check `ci (ubuntu-22.04)`. This job gives it. It passes if
-  # each job of the PR passes or is skipped. So a PR that runs the end-to-end lane also needs it green.
+  # each job of the run passes or is skipped. So if a PR runs the end-to-end lane, `e2e` and
+  # `migrations` must also pass.
   ci:
     name: ci (ubuntu-22.04)
     needs: [changes, lint, tests, e2e, migrations]

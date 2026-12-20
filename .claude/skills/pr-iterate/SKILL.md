@@ -36,8 +36,8 @@ not, because `synchronize` is not in the list. A comment starts a review through
 which is what option 1 below uses.
 
 `ci.yaml` behaves differently. Its type list includes `synchronize`. The PR's next push fires it,
-if the PR targets `main` or `master`, the only bases `ci.yaml`'s `branches:` filter allows. That is why CI can come back on a PR where the auto-review
-never does.
+if the PR targets `main` or `master`, the only bases `ci.yaml`'s `branches:` filter allows. That
+is why CI can come back on a PR where the auto-review never does.
 
 Two ways to recover, in order:
 

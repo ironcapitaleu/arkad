@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-12-20 ([STA-859 comment `e92d5deb`](https://linear.app/state-machine/issue/STA-859#comment-e92d5deb), accessed 2026-12-20) |
+| Status | Accepted by the project owner on 2026-12-20 ([STA-859 comment `e92d5deb`](https://linear.app/state-machine/issue/STA-859#comment-e92d5deb), accessed 2026-12-20). Amendment 1 accepted by the project owner on 2026-12-20 ([STA-859 comment `1a17e659`](https://linear.app/state-machine/issue/STA-859#comment-1a17e659), accessed 2026-12-20) |
 | Date | 2026-12-20 |
 | Deciders | The project owner |
 | Ticket | [STA-859](https://linear.app/state-machine/issue/STA-859), accessed 2026-12-20 |
@@ -45,6 +45,19 @@ The choice binds `.github/workflows/ci.yaml`, `.config/nextest.toml`, the profil
    reports a test over 1 s and fails a test at 5 s. Doctests run with `cargo test --doc`.
 5. **A red nightly run opens a GitHub issue that names the commit.** A second red run on the same
    commit opens no second issue.
+
+## Amendment 1: A PR That Runs the End-to-End Lane Waits for It
+
+Date: 2026-12-20. Reason: on PR ironcapitaleu/arkad#941 (accessed 2026-12-20), a red end-to-end job
+left the required check `ci (ubuntu-22.04)` green. A PR that changes `supabase/` could merge with a
+broken migration.
+
+1. **The check `ci (ubuntu-22.04)` needs the end-to-end jobs too.** If a PR runs the end-to-end
+   lane, through the label `full-ci` or a path of decision 1, a red end-to-end job blocks the
+   merge. A PR that skips the lane still merges on the PR lane alone.
+
+Consequences: a PR that runs the end-to-end lane waits for it, about 6 to 8 minutes in the runs of
+#941. The first two points of "Consequences" below hold only for a PR that skips the lane.
 
 ## Options Considered
 
