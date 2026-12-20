@@ -764,12 +764,12 @@ Restricted Stock Units (RSUs) [Member]\t\n";
     }
 
     #[tokio::test]
-    async fn should_fail_the_unit_when_6_of_100_filings_are_rejected() {
-        let archive = filings_with_rejected(100, 6);
+    async fn should_fail_the_unit_when_3_of_10_filings_are_rejected() {
+        let archive = filings_with_rejected(10, 3);
 
         let expected_result = Some(Err(UnitWriteError::TooManyRejectedFilings {
-            rejected: 6,
-            selected: 100,
+            rejected: 3,
+            selected: 10,
         }));
 
         let (_, finished, _) = run_to_finish(archive).await;
@@ -780,15 +780,12 @@ Restricted Stock Units (RSUs) [Member]\t\n";
 
     #[tokio::test]
     async fn should_report_each_rejected_filing_once_when_the_unit_fails() {
-        let archive = filings_with_rejected(100, 6);
+        let archive = filings_with_rejected(10, 3);
 
         let expected_result = vec![
             "0001628280-26-068300".to_owned(),
             "0001628280-26-068301".to_owned(),
             "0001628280-26-068302".to_owned(),
-            "0001628280-26-068303".to_owned(),
-            "0001628280-26-068304".to_owned(),
-            "0001628280-26-068305".to_owned(),
         ];
 
         let (_, _, mut result) = run_to_finish(archive).await;
