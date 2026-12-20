@@ -298,7 +298,10 @@ end-to-end tier must run nightly.
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
 - Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
-  once. This is the local run. Its command is `cargo test --workspace --all-features`.
+  once. This is the local run. Its command is
+  `cargo nextest run --workspace --all-features && cargo test --doc --workspace --all-features`.
+  `.config/nextest.toml` holds a profile per tier
+  ([ADR 0133](docs/adr/0133-test-tiers-and-a-nightly-end-to-end-run.md)).
 - The Test Plan of the PR names the command of the local run and its result line.
 
 The `testing` skill, "Test Tiers", says how to place a test in a tier.

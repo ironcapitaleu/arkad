@@ -1,0 +1,104 @@
+# ADR 0133: Two Test Tiers in CI, and a Nightly End-to-End Run
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted by the project owner on 2026-12-20 ([STA-859 comment `e92d5deb`](https://linear.app/state-machine/issue/STA-859#comment-e92d5deb), accessed 2026-12-20). Amendment 1 accepted by the project owner on 2026-12-20 ([STA-859 comment `1a17e659`](https://linear.app/state-machine/issue/STA-859#comment-1a17e659), accessed 2026-12-20) |
+| Date | 2026-12-20 |
+| Deciders | The project owner |
+| Ticket | [STA-859](https://linear.app/state-machine/issue/STA-859), accessed 2026-12-20 |
+
+## Context
+
+CI runs every test on every PR. A PR waits 469 s for CI at the median and 704 s at p90, over the
+30 latest green PR runs. The goal is under 180 s at p90.
+
+In the PR run of 2026-12-19, the job `integration-tests` took 400 s for its integration tests: 191 s
+to compile 61 test binaries, and about 209 s to run them one after another. Five test binaries took
+141 s of the 209 s. The GCS emulator tests took 89 s, 72 s of it to compile `sec` again with other
+flags. The job `migrations` started the Supabase stack on every PR, about 190 s, also on a PR that
+changes no file of `supabase/`.
+
+Terms:
+
+- **PR lane:** the tests that run on every PR.
+- **End-to-end tier:** the tests that read or decompress the fixture corpus, measure memory, or
+  call a service. A test that reads one fixture file is not in it.
+
+The choice binds `.github/workflows/ci.yaml`, `.config/nextest.toml`, the profile `e2e` of the root
+`Cargo.toml`, and where each later test runs.
+
+## Decision
+
+1. **CI runs the tests in two tiers.** The PR lane runs on every PR that changes a file outside
+   Markdown, `docs/`, and `.claude/`. The end-to-end tier runs nightly on `main`, on a PR with the
+   label `full-ci`, and on a PR that changes the code under test of a service: `supabase/`, the
+   GCS and Postgres code of `storage`, the Postgres adapters of `api`, `.config/nextest.toml`, or
+   `ci.yaml`.
+2. **The end-to-end tier runs nightly, not weekly.** The nightly run replaces the weekly run of
+   `CI` on Sunday at 00:00 UTC. It also runs the PR lane, so `cargo audit` sees each new advisory
+   within a day.
+3. **The end-to-end tier holds these tests:** the binaries `acceptance_*`,
+   `series_plan_peak_memory`, `listing_peak_memory`, `raw_to_silver`, and `silver_run`, the test of
+   `fixture_set` that checks the SHA-256 of every fixture file, the 36 tests of `sec` that call the
+   live SEC or another live service, and the Supabase and Postgres checks.
+4. **cargo-nextest runs the tests, with one profile per tier.** The profile `ci` of the PR lane
+   reports a test over 1 s and fails a test at 5 s. Doctests run with `cargo test --doc`.
+5. **A red nightly run opens a GitHub issue that names the commit.** A second red run on the same
+   commit opens no second issue.
+
+## Amendment 1: A PR That Runs the End-to-End Lane Waits for It
+
+Date: 2026-12-20. Reason: the review of
+[ironcapitaleu/arkad#941](https://github.com/ironcapitaleu/arkad/pull/941) (accessed 2026-12-20)
+found that `ci (ubuntu-22.04)` did not need the end-to-end jobs. A PR that changed `supabase/`
+could merge with a red `migrations` job.
+
+1. **The check `ci (ubuntu-22.04)` needs the end-to-end jobs too.** If a PR runs the end-to-end
+   lane, through the label `full-ci` or a path of decision 1, a red end-to-end job blocks the
+   merge. A PR that skips the lane still merges on the PR lane alone.
+
+Consequences: a PR that runs the end-to-end lane waits for it, about 6 to 8 minutes in the runs of
+that PR. The first two points of "Consequences" below hold only for a PR that skips the lane.
+
+## Options Considered
+
+How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
+
+| Option | A break shows within | Runner time |
+| ------ | -------------------- | ----------- |
+| **A (chosen): nightly on `main`** | 1 day | about 25 min a day |
+| B: weekly, as the run of Sunday | 7 days | about 25 min a week |
+| C: on every PR, as before | the PR | about 8 min of wait per PR |
+
+- A finds a break within a day, when the commit that caused it is still easy to find.
+- B lets up to a week of merges pile on a break.
+- C keeps the wait that the goal removes.
+
+## Consequences
+
+- A PR waits for the PR lane only. The corpus, memory, and service tests no longer run on a PR
+  unless it has the label `full-ci` or changes a path of decision 1.
+- A PR that breaks an end-to-end test merges green. The nightly run finds the break the next day
+  and opens an issue.
+- A critical rule, such as the balance sheet identity, needs unit tests on the PR lane. The 43 unit
+  tests of `xbrl/src/core/roll_up_check.rs` guard the roll-up checks.
+- nextest runs each test in its own process. A test binary that computes a value once for all its
+  tests computes it once per test. `raw_to_silver` runs its pipeline once per test.
+- A new label on a PR starts a new run of the PR lane.
+- Not covered: the two ignored tests of `sec/tests/pipeline_coverage`, the ignored test of
+  `api/tests/supabase_token_verifier.rs`, and the live test of `extract_filing` for a missing
+  folder. No CI run starts them.
+
+## Open Questions
+
+- The p90 of the PR lane after this change. The PR of STA-859 measures it. STA-861, one test binary
+  per crate, cuts the compile time further.
+- If the nightly run stays red for more than a few days in a row, reopen the decision and compare
+  option C for the tests that broke.
+
+## Sources
+
+- [STA-859](https://linear.app/state-machine/issue/STA-859), accessed 2026-12-20: the CI times of
+  30 green PR runs and the step times of the run of 2026-12-19.
+- The step times of the CI run `50495975266` of 2026-12-19, from `gh api
+  repos/ironcapitaleu/arkad/actions/runs/50495975266/jobs`, read on 2026-12-20.

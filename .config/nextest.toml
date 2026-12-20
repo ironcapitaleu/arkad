@@ -1,0 +1,68 @@
+# The test tiers of `AGENTS.md`, "Fast Tests". One profile per tier:
+#
+# - `default`: the local run. Every test that needs no service.
+#   `cargo nextest run --workspace --all-features`
+# - `ci`: the PR lane. Every test that is not an end-to-end test.
+#   `cargo nextest run --workspace --all-features --profile ci`
+# - `e2e`: the end-to-end tier, nightly. It builds with `[profile.e2e]` of the root `Cargo.toml`.
+#   `cargo nextest run --workspace --all-features --profile e2e --cargo-profile e2e --run-ignored all`
+#
+# Doctests run with `cargo test --doc`, because nextest does not run them.
+
+# The Postgres tests of `api` share one database. `DATABASE_LOCK` of `api` runs them one at a time
+# inside one process. nextest runs each test in its own process, so this group does it across
+# processes.
+[test-groups]
+postgres = { max-threads = 1 }
+
+[profile.default]
+fail-fast = false
+
+[[profile.default.overrides]]
+filter = "package(api) & test(/^implementations::pg_/)"
+test-group = "postgres"
+
+# A pipeline test runs a reader thread, two filing workers, and the writer: four busy threads.
+# nextest counts each such test as four of its test threads. Every profile takes the overrides of
+# `default`.
+[[profile.default.overrides]]
+filter = "package(sec) & test(/^jobs::transform::(notes_pipeline|filing_day_pipeline)::tests::/)"
+threads-required = 4
+
+[profile.ci]
+fail-fast = false
+# Each test in this list reads or decompresses the fixture corpus, measures memory with `dhat`, or
+# runs the pipeline on stores on disk. The `e2e` profile runs them. The other tests of `fixture_set`
+# read one fixture file each, so they stay on the PR lane.
+default-filter = """
+not (
+    binary(/^acceptance_/)
+    | (binary(=fixture_set) & test(=should_match_the_sha256_of_the_manifest_for_every_fixture_file))
+    | binary(=series_plan_peak_memory)
+    | binary(=listing_peak_memory)
+    | binary(=raw_to_silver)
+    | binary(=silver_run)
+)
+"""
+# Report a test over 1 s, and fail it at 5 s.
+slow-timeout = { period = "1s", terminate-after = 5 }
+
+[profile.e2e]
+fail-fast = false
+# The end-to-end binaries of the `ci` profile, and the six binaries of `sec` whose ignored tests
+# call the live SEC or another live service. With `--run-ignored all`, the ignored tests run too.
+# The PR lane also runs the tests of those six binaries that are not ignored.
+#
+# The live test of a missing folder stays out: the SEC archive answers it with 404 or 503.
+default-filter = """
+(
+    binary(/^acceptance_/)
+    | (binary(=fixture_set) & test(=should_match_the_sha256_of_the_manifest_for_every_fixture_file))
+    | binary(=series_plan_peak_memory)
+    | binary(=listing_peak_memory)
+    | binary(=raw_to_silver)
+    | binary(=silver_run)
+    | (package(sec) & binary(/^(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings|extract_filing)$/))
+)
+& not test(=should_end_with_a_missing_folder_status_of_the_folder_index_request_when_the_live_filing_does_not_exist)
+"""

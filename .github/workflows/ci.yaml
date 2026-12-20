@@ -1,25 +1,72 @@
 name: CI
 
+# Two test tiers (`.config/nextest.toml`):
+# - The PR lane runs on every PR: the jobs `lint` and `tests`. The job `ci` reports the result of
+#   every job of the run.
+# - The end-to-end lane runs nightly on `main`, on a PR with the label `full-ci`, and on a PR that
+#   changes the code its services test: the jobs `e2e` and `migrations`.
+# The nightly run also runs the PR lane, so `cargo audit` sees each new advisory within a day.
 on:
   pull_request:
     branches:
       - main
       - master
+    types: [opened, synchronize, reopened, labeled]
   schedule:
-    - cron: "0 0 * * 0" # Weekly on Sundays at midnight
+    - cron: "17 0 * * *" # Nightly at 00:17 UTC
 
 permissions:
   contents: read
+
+# A new push, or the label `full-ci`, cancels the run that is still going on the PR. Any other label
+# starts a run in a group of its own, so it cancels nothing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: 'always'
 
 jobs:
-  ci:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-22.04]
+  # Decides which lanes run. A PR that changes only Markdown, `docs/`, or `.claude/` runs no Rust
+  # job. The end-to-end lane runs on the label `full-ci`, or on a change to a path in `E2E_PATHS`.
+  changes:
+    runs-on: ubuntu-22.04
+    permissions:
+      pull-requests: read
+    outputs:
+      rust: ${{ steps.lanes.outputs.rust }}
+      e2e: ${{ steps.lanes.outputs.e2e }}
+    steps:
+    - name: Choose the Lanes
+      id: lanes
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        DOCS_PATHS: '\.md$|^docs/|^\.claude/'
+        E2E_PATHS: >-
+          ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
+      run: |
+        if [ "$EVENT" = schedule ]; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+          echo "e2e=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate --jq '.[].filename')
+        echo "$files"
+        rust=false
+        if echo "$files" | grep -qvE "$DOCS_PATHS"; then rust=true; fi
+        e2e=$FULL_CI
+        if echo "$files" | grep -qE "$E2E_PATHS"; then e2e=true; fi
+        echo "rust=$rust" >> "$GITHUB_OUTPUT"
+        echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-22.04
 
     steps:
     - uses: actions/checkout@v7
@@ -40,26 +87,21 @@ jobs:
       run: cargo fmt --check
     - name: Security Check
       run: cargo audit
-    - name: Code Compilation Check
-      run: cargo check --workspace --all-targets
     - name: Documentation Check
       run: cargo doc --no-deps --document-private-items --workspace --all-features
       env:
         RUSTDOCFLAGS: "-D warnings"
+    # Clippy compiles every target, so it also fails on a compile error.
     - name: Linting
       run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-    - name: Unit Tests
-      run: cargo test --lib --all-features
-    - name: Binary Unit Tests
-      run: cargo test --bins --features tracing-logging
-    - name: Documentation Tests
-      run: cargo test --doc --all-features
 
-  integration-tests:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-22.04]
+  tests:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-22.04
+    env:
+      # CI links many test binaries and debugs none, so it builds them without debug info.
+      CARGO_PROFILE_DEV_DEBUG: 0
 
     steps:
     - uses: actions/checkout@v7
@@ -70,8 +112,56 @@ jobs:
       with:
         toolchain: ${{ steps.toolchain.outputs.version }}
     - uses: Swatinem/rust-cache@v2
-    - name: Integration Tests
-      run: cargo test --test '*'
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-nextest
+    # The unit tests, the tests of the binaries, and the integration tests of the PR lane.
+    - name: Tests
+      run: cargo nextest run --workspace --all-features --profile ci
+    - name: Documentation Tests
+      run: cargo test --doc --workspace --all-features
+
+  # The ruleset of `main` requires the check `ci (ubuntu-22.04)`. This job gives it. It passes if
+  # each job of the run passes or is skipped. So if a PR runs the end-to-end lane, `e2e` and
+  # `migrations` must also pass.
+  ci:
+    name: ci (ubuntu-22.04)
+    needs: [changes, lint, tests, e2e, migrations]
+    if: always()
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Check the Jobs
+      env:
+        RESULTS: ${{ join(needs.*.result, ' ') }}
+      run: |
+        echo "$RESULTS"
+        for result in $RESULTS; do
+          case "$result" in
+            success|skipped) ;;
+            *) exit 1 ;;
+          esac
+        done
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_PROFILE_E2E_DEBUG: 0
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Read the Rust Version
+      id: toolchain
+      run: echo "version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: ${{ steps.toolchain.outputs.version }}
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-nextest
     # fake-gcs-server 1.56.1 honors `ifGenerationMatch` on an upload, which the write-once store needs.
     - name: Start the GCS Emulator
       run: |
@@ -79,16 +169,17 @@ jobs:
           fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
           -scheme http -port 4443 -backend memory -public-host localhost:4443
         timeout 30 bash -c 'until curl -sf http://localhost:4443/storage/v1/b; do sleep 0.5; done'
-    - name: GCS Emulator Tests
-      run: cargo test -p sec --test silver_run -- --ignored
+    # The corpus and memory tests, the tests against the GCS emulator, and the tests that call the
+    # live SEC and other live services.
+    - name: End-to-End Tests
+      run: cargo nextest run --workspace --all-features --profile e2e --cargo-profile e2e --run-ignored all
       env:
         ARKAD_GCS_STORAGE_URL: http://localhost:4443
 
   migrations:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-22.04]
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-22.04
 
     steps:
     - uses: actions/checkout@v7
@@ -144,12 +235,40 @@ jobs:
       with:
         toolchain: ${{ steps.toolchain.outputs.version }}
     - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-nextest
     # The ignored tests of the Postgres client in `storage` and of the Postgres adapters in `api`.
     # They run through the transaction pooler, so a named statement fails here as it fails in
     # production.
     - name: Postgres Tests
-      run: |
-        cargo test -p storage --features postgres --lib -- --ignored repository::postgres::
-        cargo test -p api --lib -- --ignored implementations::pg_
+      run: >
+        cargo nextest run -p storage -p api --features storage/postgres --lib
+        --cargo-profile e2e --run-ignored only
+        -E '(package(storage) & test(/repository::postgres::/)) | (package(api) & test(/implementations::pg_/))'
       env:
+        CARGO_PROFILE_E2E_DEBUG: 0
         DATABASE_URL: postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable
+
+  # A red nightly run opens an issue that names the commit. A second red run on the same commit
+  # opens no second issue.
+  nightly-issue:
+    needs: [ci]
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-22.04
+    permissions:
+      issues: write
+
+    steps:
+    - name: Open an Issue for the Red Nightly Run
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        title="Nightly CI failed on ${GITHUB_SHA::7}"
+        open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+          --jq ".[] | select(.title == \"$title\") | .number")
+        if [ -n "$open" ]; then echo "An open issue already names ${GITHUB_SHA::7}"; exit 0; fi
+        gh api "repos/$GITHUB_REPOSITORY/issues" \
+          -f title="$title" \
+          -f body="The nightly run of CI failed on commit $GITHUB_SHA. Run: $RUN_URL"

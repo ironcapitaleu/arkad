@@ -209,7 +209,7 @@ Each table comes from a migration in `supabase/migrations/`
 | Where | How the database gets its tables |
 | ----- | -------------------------------- |
 | Laptop | `supabase start` applies every migration. `supabase migration up` applies a new one |
-| CI | The job `migrations` of `.github/workflows/ci.yaml` installs the Supabase CLI and starts the database, Auth, PostgREST, Kong, and Supavisor. The start applies every migration. The job then checks that a rerun applies nothing, that the Data API refuses the schema `access`, and that the retention job holds its schedule and its rights. Last, it runs the Postgres tests of `api` through the pooler |
+| CI | The job `migrations` of `.github/workflows/ci.yaml` runs in the end-to-end lane: nightly, on a PR with the label `full-ci`, and on a PR that changes `supabase/` or the Postgres code ([ADR 0133](../../../docs/adr/0133-test-tiers-and-a-nightly-end-to-end-run.md)). It installs the Supabase CLI and starts the database, Auth, PostgREST, Kong, and Supavisor. The start applies every migration. The job then checks that a rerun applies nothing, that the Data API refuses the schema `access`, and that the retention job holds its schedule and its rights. Last, it runs the Postgres tests of `storage` and `api` through the pooler |
 | Hosted project | A CD step runs `supabase db push`. No ticket owns it yet |
 
 The local pooler is Supavisor, the same pooler as the shared pooler of hosted Supabase. The tests
