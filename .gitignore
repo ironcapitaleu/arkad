@@ -28,6 +28,7 @@ rust_out
 .claude/*
 !.claude/skills/
 !.claude/routines/
+!.claude/settings.json
 
 # Python bytecode of skill scripts
 __pycache__/
