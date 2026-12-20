@@ -12,6 +12,13 @@
 [profile.default]
 fail-fast = false
 
+# A pipeline test runs a reader thread, two filing workers, and the writer: four busy threads.
+# nextest gives each such test four slots, so it never shares a CPU with another test. Every profile
+# takes the overrides of `default`.
+[[profile.default.overrides]]
+filter = "package(sec) & test(/^jobs::transform::(notes_pipeline|filing_day_pipeline)::tests::/)"
+threads-required = 4
+
 [profile.ci]
 fail-fast = false
 # Each test in this list reads or decompresses the fixture corpus, measures memory with `dhat`, or
