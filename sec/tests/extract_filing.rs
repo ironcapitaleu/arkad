@@ -7,7 +7,7 @@
 //! ## External Dependencies
 //!
 //! - `www.sec.gov`: the folder index, the XBRL instance, and the label file of each filing below.
-//!   The tests of a missing folder use a fake SEC client.
+//!   The tests of a missing folder use a fake SEC client, except one live test.
 //!
 //! The tests against the live SEC archive are `#[ignore]`. Run them with
 //! `cargo test -p sec --test extract_filing -- --ignored`.
