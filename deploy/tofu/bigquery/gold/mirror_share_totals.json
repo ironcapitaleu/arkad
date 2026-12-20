@@ -90,7 +90,7 @@
       "name": "classes",
       "type": "RECORD",
       "mode": "REPEATED",
-      "description": "The count of each class of stock of the same filing, date, and silver unit, from the class candidates of silver, sorted by axis and member. Empty if silver gives no class",
+      "description": "The count of each class of stock of the same filing, entity, date, unit, and silver unit, from the class candidates of silver, sorted by axis and member. Empty if silver gives no class",
       "fields": [
         {
           "name": "axis",
