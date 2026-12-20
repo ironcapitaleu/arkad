@@ -287,16 +287,16 @@ Use `thiserror` with `#[error("...")]` and `#[source]` for deriving `Display` an
 #### Fast Tests
 
 Tests follow the F.I.R.S.T. rules of *Clean Code*, chapter 9: fast, independent, repeatable,
-self-validating, and timely. Tests run in two tiers. The PR lane runs on every PR. The end-to-end
-tier runs nightly.
+self-validating, and timely. Tests run in two tiers. The PR lane must run on every PR. The
+end-to-end tier must run nightly.
 
 - A unit test runs in milliseconds. It reads no file, opens no socket, starts no process, and
   builds its input in memory.
 - A test that reads a fixture corpus, decompresses files, or calls a service is an end-to-end test.
-  It runs nightly, never on the PR lane.
+  It must run nightly, never on the PR lane.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
-- CI reports every PR-lane test over 1 s and fails one over 5 s.
+- CI must report every PR-lane test over 1 s and fail one over 5 s.
 - Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
   once. This is the local run. Its command is `cargo test --workspace --all-features`.
 - The Test Plan of the PR names the command of the local run and its result line.

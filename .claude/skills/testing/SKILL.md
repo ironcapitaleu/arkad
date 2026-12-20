@@ -208,12 +208,13 @@ Ask what the test does when it runs, not where its file is.
 | Builds its input in memory and calls a function | PR lane, unit test |
 | Calls a trait through a fake | PR lane, unit test |
 | Lives in `tests/`, builds its input in memory, and runs in milliseconds | PR lane, integration test |
+| Lives in `tests/`, reads one fixture file, and runs in milliseconds | PR lane, integration test |
 | Reads the fixture corpus, such as every Notes filing of the fixture set | End-to-end |
 | Decompresses files | End-to-end |
 | Measures memory, such as with `dhat` | End-to-end |
 | Calls a service, such as the SEC API, the GCS emulator, or Postgres | End-to-end, marked `#[ignore]` |
 
-A test that calls a service carries `#[ignore = "..."]`, as "Long-running tests: use `#[ignore]`"
+A test that calls a service carries `#[ignore = "..."]`, as "Tests that call a service: use `#[ignore]`"
 below says. Then the local run leaves it out, because the local run needs no service. An
 end-to-end test that needs no service carries no `#[ignore]`, so the local run covers it.
 
@@ -230,8 +231,9 @@ It takes 36 to 39 s in a debug build, so it is an end-to-end test. The unit test
 
 ### Review
 
-- A new PR-lane test that reads a file, opens a socket, or starts a process is a 🟡 finding. The fix
-  builds the input in memory, or moves the test to the end-to-end tier.
+- A new unit test that reads a file is a 🟡 finding. So is a new PR-lane test that reads the fixture
+  corpus, opens a socket, or starts a process. The fix builds the input in memory, or moves the
+  test to the end-to-end tier.
 - A critical rule that only an end-to-end test guards is a 🔴 finding. The fix adds unit tests on
   the PR lane.
 
@@ -594,7 +596,7 @@ When integration tests need a live HTTP endpoint, prefer these (in order of reli
 
 Avoid `httpbin.org` — it frequently returns 502/503 in CI environments.
 
-### Long-running tests: use `#[ignore]`
+### Tests that call a service: use `#[ignore]`
 
 Tests that call a service, such as a rate-limited live API, must be marked `#[ignore]` with a reason:
 
