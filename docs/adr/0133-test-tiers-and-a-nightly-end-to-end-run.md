@@ -62,12 +62,13 @@ that PR. The first two points of "Consequences" below hold only for a PR that sk
 
 ## Options Considered
 
-How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
+How often the end-to-end tier runs. Runner time measured on 2026-12-20, in the CI run `50688300333`
+of all jobs: 798 s, or 17 billed minutes with each job rounded up to a full minute.
 
 | Option | A break shows within | Runner time |
 | ------ | -------------------- | ----------- |
-| **A (chosen): nightly on `main`** | 1 day | about 25 min a day |
-| B: weekly, as the run of Sunday | 7 days | about 25 min a week |
+| **A (chosen): nightly on `main`** | 1 day | about 13 min a day |
+| B: weekly, as the run of Sunday | 7 days | about 13 min a week |
 | C: on every PR, as before | the PR | about 8 min of wait per PR |
 
 - A finds a break within a day, when the commit that caused it is still easy to find.
@@ -102,3 +103,5 @@ How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
   30 green PR runs and the step times of the run of 2026-12-19.
 - The step times of the CI run `50495975266` of 2026-12-19, from `gh api
   repos/ironcapitaleu/arkad/actions/runs/50495975266/jobs`, read on 2026-12-20.
+- The job times of the CI run `50688300333` of 2026-12-20, which ran every job, from `gh api
+  repos/ironcapitaleu/arkad/actions/runs/50688300333/jobs`, read on 2026-12-20.
