@@ -7,7 +7,7 @@ description: >
   "design a domain concept", "implement a shared type", or "add dependency injection". Covers
   where the concept lives, its layout of traits, implementations, constants, and errors, its
   fakes, and its tests.
-version: 0.2.0
+version: 0.2.1
 argument-hint: "[concept-name]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion]
 ---
@@ -383,6 +383,7 @@ fn test_client() -> reqwest::Client {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_ok_status_code_when_request_is_valid() {
     let client = test_client();
     let url = "https://mock.codes/200";
@@ -485,6 +486,7 @@ fn test_client() -> reqwest::Client {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_ok_status_code_when_request_is_valid() {
     let client = test_client();
     let url = "https://mock.codes/200";

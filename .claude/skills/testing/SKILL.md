@@ -653,6 +653,7 @@ async fn should_pace_requests_to_configured_rate_when_acquiring_permits() {
 
 ```rust
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_ok_status_code_when_request_is_valid() {
     let client = test_client();
     let url = "https://mock.codes/200";
