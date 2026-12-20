@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per total of shares outstanding of a filing and date, from the candidates of silver",
+  "description": "One row per total of shares outstanding of a filing and date, with the count of each class of stock, from the candidates of silver",
   "schema": [
     {
       "name": "filing_id",
@@ -85,6 +85,32 @@
       "type": "STRING",
       "mode": "NULLABLE",
       "description": "The key of the silver unit that holds the total"
+    },
+    {
+      "name": "classes",
+      "type": "RECORD",
+      "mode": "REPEATED",
+      "description": "The count of each class of stock of the same filing, date, and silver unit, from the class candidates of silver, sorted by axis and member. Empty if silver gives no class",
+      "fields": [
+        {
+          "name": "axis",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The axis of the class, such as `ClassOfStock`"
+        },
+        {
+          "name": "member",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The member of the class"
+        },
+        {
+          "name": "value",
+          "type": "BIGNUMERIC",
+          "mode": "NULLABLE",
+          "description": "The count of shares of the class, null if the transform blocked it"
+        }
+      ]
     }
   ]
 }

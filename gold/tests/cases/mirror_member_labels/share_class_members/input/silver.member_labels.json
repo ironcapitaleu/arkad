@@ -1,0 +1,42 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "CommonClassA",
+    "role": "label",
+    "label": "Class A Common Stock",
+    "source": "instance",
+    "unit_key": "2026-10-29",
+    "loaded_at": "2026-10-30T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "CommonClassA",
+    "role": "terseLabel",
+    "label": "Class A",
+    "source": "instance",
+    "unit_key": "2026-10-29",
+    "loaded_at": "2026-10-30T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "CommonClassC",
+    "role": "label",
+    "label": "Class C Capital Stock",
+    "source": "instance",
+    "unit_key": "2026-10-29",
+    "loaded_at": "2026-10-30T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000071",
+    "entity_id": "1652044",
+    "member": "CommonClassA",
+    "role": "label",
+    "label": "Class A Common Stock",
+    "source": "instance",
+    "unit_key": "2026-10-29",
+    "loaded_at": "2026-10-30T06:00:00Z"
+  }
+]

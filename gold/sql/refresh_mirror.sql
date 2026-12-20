@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772.
+-- Table: mirror_share_totals, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed candidate units in `mirror_share_totals` and writes one row of
 -- `build_runs`. `gold/design/daily_build.md`, "Staging", describes each step.
@@ -97,23 +97,8 @@ IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
 END IF;
 
 -- A manifest lists a path below the bucket, and `_FILE_NAME` starts with `gs://<bucket>/`.
-CREATE OR REPLACE TEMP TABLE refresh_new_rows AS
-SELECT
-  filing_id,
-  LPAD(entity_id, 10, '0') AS cik,
-  period_end,
-  value,
-  rule,
-  ARRAY(
-    SELECT dimension
-    FROM UNNEST(inputs) AS input WITH OFFSET AS input_offset,
-      UNNEST(input.item.dimensions) AS dimension WITH OFFSET AS dimension_offset
-    ORDER BY input_offset, dimension_offset
-  ) AS input_members,
-  filed,
-  accepted,
-  source,
-  unit_key
+CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
+SELECT *
 FROM (
   SELECT *
   FROM `${silver}.candidates_all_units`
@@ -128,11 +113,62 @@ FROM (
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
 -- The total of shares of a filing and date: a candidate of `SharesOutstanding` without dimensions.
+-- The count of one class of stock: a candidate of `SharesOutstanding` of a class rule, with the
+-- one pair of the class.
 WHERE concept = 'SharesOutstanding'
-  AND ARRAY_LENGTH(dimensions) = 0
+  AND (
+    ARRAY_LENGTH(dimensions) = 0
+    OR (ARRAY_LENGTH(dimensions) = 1 AND STARTS_WITH(rule, 'core/share-total/class@'))
+  )
   AND scope IS NULL
   AND quarters = 0
   AND period_start IS NULL;
+
+-- Each total, with the classes of the same filing, entity, date, unit, and silver unit.
+CREATE OR REPLACE TEMP TABLE refresh_new_rows AS
+WITH
+  classes AS (
+    SELECT
+      filing_id,
+      entity_id,
+      period_end,
+      unit,
+      source,
+      unit_key,
+      ARRAY_AGG(
+        STRUCT(dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member, value)
+        ORDER BY dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member
+      ) AS classes
+    FROM refresh_share_rows
+    WHERE ARRAY_LENGTH(dimensions) = 1
+    GROUP BY filing_id, entity_id, period_end, unit, source, unit_key
+  )
+SELECT
+  total.filing_id,
+  LPAD(total.entity_id, 10, '0') AS cik,
+  total.period_end,
+  total.value,
+  total.rule,
+  ARRAY(
+    SELECT dimension
+    FROM UNNEST(total.inputs) AS input WITH OFFSET AS input_offset,
+      UNNEST(input.item.dimensions) AS dimension WITH OFFSET AS dimension_offset
+    ORDER BY input_offset, dimension_offset
+  ) AS input_members,
+  IFNULL(classes.classes, []) AS classes,
+  total.filed,
+  total.accepted,
+  total.source,
+  total.unit_key
+FROM refresh_share_rows AS total
+LEFT JOIN classes
+  ON classes.filing_id = total.filing_id
+  AND classes.entity_id = total.entity_id
+  AND classes.period_end = total.period_end
+  AND classes.unit = total.unit
+  AND classes.source = total.source
+  AND classes.unit_key = total.unit_key
+WHERE ARRAY_LENGTH(total.dimensions) = 0;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)
@@ -194,9 +230,12 @@ BEGIN
       );
 
     INSERT INTO `${gold}.mirror_share_totals` (
-      filing_id, cik, period_end, value, rule, input_members, filed, accepted, source, unit_key
+      filing_id, cik, period_end, value, rule, input_members, classes, filed, accepted, source,
+      unit_key
     )
-    SELECT filing_id, cik, period_end, value, rule, input_members, filed, accepted, source, unit_key
+    SELECT
+      filing_id, cik, period_end, value, rule, input_members, classes, filed, accepted, source,
+      unit_key
     FROM refresh_new_rows;
   END IF;
 

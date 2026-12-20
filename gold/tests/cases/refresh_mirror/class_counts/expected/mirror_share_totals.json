@@ -1,0 +1,80 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "cik": "0001652044",
+    "period_end": "2026-09-30",
+    "value": "12294000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": "5888000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassB",
+        "value": "827000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassC"
+      }
+    ],
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001067983-26-000040",
+    "cik": "0001067983",
+    "period_end": "2026-10-20",
+    "value": "1600000",
+    "rule": "core/share-total/class-sum@2",
+    "input_members": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      },
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      }
+    ],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": "100000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassB",
+        "value": "1500000"
+      }
+    ],
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0000320193-26-000010",
+    "cik": "0000320193",
+    "period_end": "2026-10-17",
+    "value": "14900000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

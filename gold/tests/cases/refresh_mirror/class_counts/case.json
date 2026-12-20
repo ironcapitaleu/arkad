@@ -1,0 +1,9 @@
+{
+  "description": "A new unit holds the share totals of two filings and the class candidates of silver. The class-sum total of one filing gets its two classes, sorted by member. The plain total of the other filing gets its classes too, also a blocked class with no value. A class candidate of another date, of another filing, or of a rule other than a class rule does not attach. A total without class candidates gets an empty list.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  }
+}

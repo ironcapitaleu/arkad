@@ -1,0 +1,26 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "cik": "0001652044",
+    "period_end": "2026-09-30",
+    "value": 12294000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": 5888000000
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassC",
+        "value": 5578000000
+      }
+    ],
+    "filed": "2026-10-29",
+    "accepted": "2026-10-29T20:00:00Z",
+    "source": "instance",
+    "unit_key": "2026-10-29"
+  }
+]
