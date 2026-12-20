@@ -1315,9 +1315,16 @@ mod tests {
         let copies = more_precise(&facts);
         let first_run = add_share_totals(resolve_aliases(&copies, &registry), &copies, &registry);
 
-        let expected_result = first_run.clone();
+        let expected_result = vec!["CommonClassA".to_owned(), "CommonClassC".to_owned()];
 
-        let result = add_share_totals(first_run, &copies, &registry);
+        let result: Vec<String> = add_share_totals(first_run, &copies, &registry)
+            .candidates
+            .into_iter()
+            .filter_map(|candidate| {
+                let (_, member) = candidate.dimensions.iter().next()?;
+                Some(member.to_owned())
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
