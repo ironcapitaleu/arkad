@@ -208,9 +208,8 @@ Ask what the test does when it runs, not where its file is.
 | Builds its input in memory and calls a function | PR lane, unit test |
 | Calls a trait through a fake | PR lane, unit test |
 | Lives in `tests/`, builds its input in memory, and runs in milliseconds | PR lane, integration test |
-| Lives in `tests/`, reads one fixture file, and runs in milliseconds | PR lane, integration test |
-| Reads the fixture corpus, such as every Notes filing of the fixture set | End-to-end |
-| Decompresses files | End-to-end |
+| Lives in `tests/`, reads one fixture file (plain or `.gz`), and runs in milliseconds | PR lane, integration test |
+| Reads or decompresses the fixture corpus, such as every Notes filing of the fixture set | End-to-end |
 | Measures memory, such as with `dhat` | End-to-end |
 | Calls a service, such as the SEC API, the GCS emulator, or Postgres | End-to-end, marked `#[ignore]` |
 

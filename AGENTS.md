@@ -292,7 +292,7 @@ end-to-end tier must run nightly.
 
 - A unit test runs in milliseconds. It reads no file, opens no socket, starts no process, and
   builds its input in memory.
-- A test that reads a fixture corpus, decompresses files, or calls a service is an end-to-end test.
+- A test that reads or decompresses a fixture corpus, or calls a service, is an end-to-end test.
   It must run nightly, never on the PR lane.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
