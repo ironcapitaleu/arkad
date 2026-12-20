@@ -7,9 +7,10 @@
 //! ## External Dependencies
 //!
 //! - `www.sec.gov`: the folder index, the XBRL instance, and the label file of each filing below.
-//!   The tests of a missing folder use a fake SEC client. The live test of a missing folder is
-//!   `#[ignore]`. Run it with
-//!   `cargo test -p sec --test extract_filing -- --ignored`.
+//!   The tests of a missing folder use a fake SEC client.
+//!
+//! The tests against the live SEC archive are `#[ignore]`. Run them with
+//! `cargo test -p sec --test extract_filing -- --ignored`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -137,6 +138,7 @@ fn stored_size_and_sha256(root: &Path, folder: &str, file_name: &str) -> (usize,
 }
 
 #[tokio::test]
+#[ignore = "Extracts a real filing from the live SEC archive"]
 async fn should_return_the_filing_documents_ref_when_extracting_an_inline_xbrl_10q() {
     let root = temporary_root();
     let filing = inline_xbrl_10q();
@@ -152,6 +154,7 @@ async fn should_return_the_filing_documents_ref_when_extracting_an_inline_xbrl_1
 }
 
 #[tokio::test]
+#[ignore = "Extracts a real filing from the live SEC archive"]
 async fn should_store_the_htm_xml_instance_when_extracting_an_inline_xbrl_10q() {
     let root = temporary_root();
     let filing = inline_xbrl_10q();
@@ -171,6 +174,7 @@ async fn should_store_the_htm_xml_instance_when_extracting_an_inline_xbrl_10q() 
 }
 
 #[tokio::test]
+#[ignore = "Extracts a real filing from the live SEC archive"]
 async fn should_store_the_label_file_when_extracting_an_inline_xbrl_10q() {
     let root = temporary_root();
     let filing = inline_xbrl_10q();
@@ -190,6 +194,7 @@ async fn should_store_the_label_file_when_extracting_an_inline_xbrl_10q() {
 }
 
 #[tokio::test]
+#[ignore = "Extracts a real filing from the live SEC archive"]
 async fn should_store_the_plain_xml_instance_when_the_filing_has_no_inline_xbrl() {
     let root = temporary_root();
     let filing = plain_xbrl_10k();
@@ -211,6 +216,7 @@ async fn should_store_the_plain_xml_instance_when_the_filing_has_no_inline_xbrl(
 }
 
 #[tokio::test]
+#[ignore = "Extracts a real filing from the live SEC archive"]
 async fn should_store_the_label_file_when_the_filing_has_no_inline_xbrl() {
     let root = temporary_root();
     let filing = plain_xbrl_10k();

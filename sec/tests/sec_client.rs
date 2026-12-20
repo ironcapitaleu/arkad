@@ -7,6 +7,9 @@
 //!
 //! - `data.sec.gov` — Live SEC EDGAR API (JSON company filings)
 //! - `www.sec.gov` — Live Notes files, asked for with `HEAD` requests
+//!
+//! The tests call the live SEC, so they are `#[ignore]`. Run them with
+//! `cargo test -p sec --test sec_client -- --ignored`.
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -63,6 +66,7 @@ fn sec_client() -> SecClient {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_sec_response_when_executing_valid_sec_request() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -76,6 +80,7 @@ async fn should_return_sec_response_when_executing_valid_sec_request() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_succeed_when_probing_a_published_notes_file() {
     let client = sec_client();
     let period = NotesPeriod::new("2025q3").expect("A hardcoded period should always be valid");
@@ -94,6 +99,7 @@ async fn should_succeed_when_probing_a_published_notes_file() {
 // Early warning for `MERGE_WAIT_MONTHS` in `published_periods`: if the SEC stops merging, or merges
 // later, this test fails months before a backfill run counts a missing quarter as merged.
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_find_the_quarterly_file_of_the_last_quarter_that_ended_16_months_or_more_ago() {
     let client = sec_client();
     let months_ago = TimeZone::UTC
@@ -117,6 +123,7 @@ async fn should_find_the_quarterly_file_of_the_last_quarter_that_ended_16_months
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_report_not_found_when_probing_an_unpublished_month() {
     let client = sec_client();
     let period = NotesPeriod::new("2099_12").expect("A hardcoded period should always be valid");
@@ -137,6 +144,7 @@ async fn should_report_not_found_when_probing_an_unpublished_month() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_json_content_type_when_sec_request_succeeds() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -154,6 +162,7 @@ async fn should_return_json_content_type_when_sec_request_succeeds() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_non_empty_json_body_when_sec_request_succeeds() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -172,6 +181,7 @@ async fn should_return_non_empty_json_body_when_sec_request_succeeds() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_fail_with_invalid_response_when_cik_does_not_exist() {
     let client = sec_client();
     let cik = Cik::new("0000000000").expect("A hardcoded CIK should always be valid");
@@ -194,6 +204,7 @@ async fn should_fail_with_invalid_response_when_cik_does_not_exist() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_expected_cik_when_retrieving_berkshire_company_facts() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -212,6 +223,7 @@ async fn should_return_expected_cik_when_retrieving_berkshire_company_facts() {
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_expected_entity_name_when_retrieving_berkshire_company_facts() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -230,6 +242,7 @@ async fn should_return_expected_entity_name_when_retrieving_berkshire_company_fa
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_expected_top_level_keys_when_retrieving_berkshire_company_facts() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");
@@ -254,6 +267,7 @@ async fn should_return_expected_top_level_keys_when_retrieving_berkshire_company
 }
 
 #[tokio::test]
+#[ignore = "Calls the live SEC API"]
 async fn should_return_expected_facts_keys_when_retrieving_berkshire_company_facts() {
     let client = sec_client();
     let cik = Cik::new("1067983").expect("A hardcoded CIK should always be valid");

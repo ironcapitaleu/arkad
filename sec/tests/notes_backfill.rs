@@ -6,6 +6,9 @@
 //! ## External Dependencies
 //!
 //! - `www.sec.gov`: the Notes files of 2009q1 (28 KB) and 2009q2 (534 KB)
+//!
+//! The tests call the live SEC, so they are `#[ignore]`. Run them with
+//! `cargo test -p sec --test notes_backfill -- --ignored`.
 
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
@@ -50,6 +53,7 @@ async fn run_backfill(periods: &[&str]) -> NotesRunSummary {
 }
 
 #[tokio::test]
+#[ignore = "Downloads Notes files from the live SEC archive"]
 async fn should_list_each_stored_file_with_its_size_and_sha256_when_backfilling_published_periods()
 {
     let periods = ["2009q1", "2009q2"];
@@ -77,6 +81,7 @@ async fn should_list_each_stored_file_with_its_size_and_sha256_when_backfilling_
 }
 
 #[tokio::test]
+#[ignore = "Downloads Notes files from the live SEC archive"]
 async fn should_store_the_other_periods_when_one_period_fails() {
     let periods = ["2009q1", UNPUBLISHED_PERIOD, "2009q2"];
 
@@ -102,6 +107,7 @@ async fn should_store_the_other_periods_when_one_period_fails() {
 }
 
 #[tokio::test]
+#[ignore = "Downloads Notes files from the live SEC archive"]
 async fn should_return_failed_backfill_when_one_period_is_unpublished() {
     let periods = ["2009q1", UNPUBLISHED_PERIOD, "2009q2"];
 
@@ -116,6 +122,7 @@ async fn should_return_failed_backfill_when_one_period_is_unpublished() {
 }
 
 #[tokio::test]
+#[ignore = "Downloads Notes files from the live SEC archive"]
 async fn should_count_the_stored_periods_when_one_period_is_unpublished() {
     let periods = ["2009q1", UNPUBLISHED_PERIOD, "2009q2"];
 
@@ -127,6 +134,7 @@ async fn should_count_the_stored_periods_when_one_period_is_unpublished() {
 }
 
 #[tokio::test]
+#[ignore = "Downloads Notes files from the live SEC archive"]
 async fn should_return_ok_when_every_period_is_stored() {
     let periods = ["2009q1"];
 
