@@ -17,6 +17,8 @@
 
 <!-- How was this tested? How can a reviewer verify? -->
 
+- Local run (`AGENTS.md`, "Fast Tests"): `<command>`, result: `<result line>`
+
 ## Checklist
 
 - [ ] The [Software Development Guidelines](../AGENTS.md) are followed

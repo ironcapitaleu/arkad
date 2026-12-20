@@ -6,7 +6,7 @@ description: >
   to enter a tight iterate-on-PR-feedback workflow. It drives the cycle of: request a review on
   the current head → implement valid feedback → request a fresh review → repeat until nothing new
   → then notify the human.
-version: 0.4.0
+version: 0.5.0
 argument-hint: "[PR number or URL]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion, Agent]
 ---
@@ -94,6 +94,17 @@ for the run as the procedure above says.
 - **Proactive re-review:** After implementing a batch of changes, comment `@claude review the
   latest changes, applying the PR Review Guidelines in AGENTS.md` on the PR to trigger a new review
   cycle. The `claude` job has no review prompt of its own, so the comment carries the contract.
+
+## Before the PR Opens
+
+Run the local run of `AGENTS.md`, "Fast Tests", once, before you open the PR. It covers the PR lane
+plus every end-to-end test that needs no service.
+
+1. Run the command that "Fast Tests" names. If a test fails, fix it and run the command again.
+2. Copy the result line into the Test Plan of the PR, next to the command. If the command prints one
+   result line per test binary, add the counts into one line.
+
+Do not run it again in each review round. CI runs the PR lane on every push.
 
 ## Workflow
 
