@@ -1,7 +1,8 @@
 //! # Share Total
 //!
 //! Provides [`add_share_totals`], which gives one candidate of the shares outstanding per filing
-//! and date when the filing reports the shares only per share class or per equity component.
+//! and date when the filing reports the shares only per share class or per equity component, and
+//! one candidate per class of stock.
 //!
 //! The axis kind and the component role come from
 //! [`ShareClassAxes`] of the plug-in that resolves
@@ -30,11 +31,14 @@ pub const CLASS_SUM: &str = "core/share-total/class-sum@2";
 /// The rule ID of a total from the equity component that holds the common stock.
 pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 
+/// The rule ID of the count of one class of stock.
+pub const CLASS: &str = "core/share-total/class@1";
+
 /// The word before the letter of a class in a member name.
 const CLASS_WORD: &str = "Class";
 
 /// Adds one candidate of the shares outstanding without dimensions for each entity and date of
-/// the filing that has none.
+/// the filing that has none, and one candidate per class of stock.
 ///
 /// A fact counts if the plug-in that resolves its concept lists the concept for the shares
 /// outstanding, if its unit is the unit of the shares outstanding, and if the fact has exactly one
@@ -55,6 +59,14 @@ const CLASS_WORD: &str = "Class";
 /// A conflict on a class fact blocks the sum, even if every class has a conflict. A conflict on the
 /// component of the first role blocks the total in the same way, and the next role does not fill
 /// in. `inputs` of a blocked total names each rank with a conflict, sorted.
+///
+/// Each entity and date also gets one candidate per class of stock, whichever rule gives the total:
+/// the class fact with its one pair, the rule [`CLASS`], confidence [`Confidence::Synonym`], and its
+/// value key in `inputs`. A copied extension class drops out as for the sum. Here a rank of a class
+/// with a conflict counts too: an extension class drops out if one of its ranks has the letter and
+/// the value of a rank of a standard class. A conflict on a class blocks only the candidate of that
+/// class, and its `inputs` names each rank, sorted. A class that
+/// already has a candidate of the same entity, date, and pair gets no second one.
 #[must_use]
 pub fn add_share_totals(
     resolved: FilingCandidates,
@@ -87,11 +99,19 @@ pub fn add_share_totals(
                 && candidate.entity == key.entity
                 && candidate.period == key.period
         });
-        if has_total {
-            continue;
-        }
-        if let Some(total) = group.total(element, registry) {
+        if !has_total && let Some(total) = group.total(element, registry) {
             candidates.push(total);
+        }
+        for class in group.class_candidates(element, registry) {
+            let has_class = candidates.iter().any(|candidate| {
+                candidate.concept == element
+                    && candidate.dimensions == class.dimensions
+                    && candidate.entity == class.entity
+                    && candidate.period == class.period
+            });
+            if !has_class {
+                candidates.push(class);
+            }
         }
     }
     FilingCandidates {
@@ -200,6 +220,69 @@ impl<'a> Group<'a> {
             vec![component.key()],
         )
     }
+
+    /// Returns one candidate per class of stock of the group, by the rules of
+    /// [`add_share_totals`].
+    fn class_candidates(
+        &self,
+        element: CanonicalElementKind,
+        registry: &Registry<'_>,
+    ) -> Vec<Candidate> {
+        let every_rank: Vec<&AsIsFact> = self
+            .classes
+            .iter()
+            .chain(&self.conflicts)
+            .copied()
+            .collect();
+        let reported = self
+            .classes
+            .iter()
+            .copied()
+            .filter(|class| !is_copied_class(class, &every_rank, registry))
+            .filter_map(|class| {
+                let value = CandidateValue::Reported {
+                    value: numeric(class)?.clone(),
+                    decimals: class.decimals,
+                    confidence: Confidence::Synonym,
+                };
+                class_candidate(class, element, registry, value, vec![class.key()])
+            });
+        let mut conflicts: BTreeMap<&Dimensions, Vec<&AsIsFact>> = BTreeMap::new();
+        for rank in &self.conflicts {
+            conflicts
+                .entry(&rank.context.dimensions)
+                .or_default()
+                .push(rank);
+        }
+        let blocked = conflicts
+            .into_values()
+            .filter(|ranks| {
+                !ranks
+                    .iter()
+                    .any(|rank| is_copied_class(rank, &every_rank, registry))
+            })
+            .filter_map(|ranks| {
+                let mut inputs: Vec<FactKey> = ranks.iter().map(|rank| rank.key()).collect();
+                inputs.sort();
+                class_candidate(ranks[0], element, registry, CandidateValue::Blocked, inputs)
+            });
+        reported.chain(blocked).collect()
+    }
+}
+
+/// Returns the candidate of the class of `fact`: the pair of `fact`, and the rule [`CLASS`].
+fn class_candidate(
+    fact: &AsIsFact,
+    element: CanonicalElementKind,
+    registry: &Registry<'_>,
+    value: CandidateValue,
+    inputs: Vec<FactKey>,
+) -> Option<Candidate> {
+    let class = candidate(fact, element, registry, value, CLASS, inputs)?;
+    Some(Candidate {
+        dimensions: fact.context.dimensions.clone(),
+        ..class
+    })
 }
 
 /// Returns the classes without each extension class that copies a standard class: same class
@@ -208,29 +291,27 @@ fn without_copied_classes<'a>(
     classes: &[&'a AsIsFact],
     registry: &Registry<'_>,
 ) -> Vec<&'a AsIsFact> {
-    let standard: Vec<(char, &BigDecimal)> = classes
-        .iter()
-        .filter(|class| member_kind(class, registry) == Some(MemberKind::Standard))
-        .filter_map(|class| Some((class_letter(member_of(class)?)?, numeric(class)?)))
-        .collect();
     classes
         .iter()
         .copied()
-        .filter(|class| {
-            if member_kind(class, registry) != Some(MemberKind::Extension) {
-                return true;
-            }
-            let copy = member_of(class)
-                .and_then(class_letter)
-                .zip(numeric(class))
-                .is_some_and(|(letter, value)| {
-                    standard.iter().any(|(standard_letter, standard_value)| {
-                        *standard_letter == letter && *standard_value == value
-                    })
-                });
-            !copy
-        })
+        .filter(|class| !is_copied_class(class, classes, registry))
         .collect()
+}
+
+/// Whether `class` is an extension class with the class letter and the value of a standard class
+/// in `classes`.
+fn is_copied_class(class: &AsIsFact, classes: &[&AsIsFact], registry: &Registry<'_>) -> bool {
+    if member_kind(class, registry) != Some(MemberKind::Extension) {
+        return false;
+    }
+    let Some((letter, value)) = member_of(class).and_then(class_letter).zip(numeric(class)) else {
+        return false;
+    };
+    classes.iter().any(|standard| {
+        member_kind(standard, registry) == Some(MemberKind::Standard)
+            && member_of(standard).and_then(class_letter) == Some(letter)
+            && numeric(standard) == Some(value)
+    })
 }
 
 /// Whether the member of a class belongs to a taxonomy that the registry declares.
@@ -406,8 +487,9 @@ mod tests {
         source("0001652044-24-000079", date(2024, 10, 30))
     }
 
-    /// Runs tiers 1 and 2 and the share total on `facts` with the US GAAP plug-in.
-    fn totals(facts: &[AsIsFact]) -> Vec<(String, CandidateValue)> {
+    /// Runs tiers 1 and 2 and the share total on `facts` with the US GAAP plug-in, and returns the
+    /// candidates of the shares outstanding.
+    fn share_candidates(facts: &[AsIsFact]) -> Vec<Candidate> {
         let us_gaap = UsGaap::new();
         let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
             .expect("Given one plug-in with distinct families, the registry should always start")
@@ -419,7 +501,30 @@ mod tests {
             .candidates
             .into_iter()
             .filter(|candidate| candidate.concept == ShareCountConcept::SharesOutstanding.element())
+            .collect()
+    }
+
+    /// Returns the rule and the value of each total without dimensions of `facts`.
+    fn totals(facts: &[AsIsFact]) -> Vec<(String, CandidateValue)> {
+        share_candidates(facts)
+            .into_iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
             .map(|candidate| (candidate.rule.as_str().to_owned(), candidate.value))
+            .collect()
+    }
+
+    /// Returns the member, the rule, and the value of each class candidate of `facts`.
+    fn classes(facts: &[AsIsFact]) -> Vec<(String, String, CandidateValue)> {
+        share_candidates(facts)
+            .into_iter()
+            .filter_map(|candidate| {
+                let (_, member) = candidate.dimensions.iter().next()?;
+                Some((
+                    member.to_owned(),
+                    candidate.rule.as_str().to_owned(),
+                    candidate.value,
+                ))
+            })
             .collect()
     }
 
@@ -590,6 +695,7 @@ mod tests {
         let result: Vec<FactKey> = add_share_totals(resolved, &copies, &registry)
             .candidates
             .into_iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
             .flat_map(|candidate| candidate.inputs)
             .collect();
 
@@ -962,6 +1068,7 @@ mod tests {
         let result: Vec<FactKey> = add_share_totals(resolved, &copies, &registry)
             .candidates
             .into_iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
             .flat_map(|candidate| candidate.inputs)
             .collect();
 
@@ -988,10 +1095,245 @@ mod tests {
     }
 
     #[test]
-    fn should_parse_each_rule_id_of_the_module() {
-        let texts = [CLASS_SUM, COMMON_STOCK];
+    fn should_add_a_candidate_per_class_when_the_filing_reports_a_plain_value_and_classes() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "", "", "12000000000"),
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+        ];
 
-        let expected_result = vec![2, 1];
+        let expected_result = vec![
+            (
+                "CommonClassA".to_owned(),
+                CLASS.to_owned(),
+                reported(5_833_000_000, Confidence::Synonym),
+            ),
+            (
+                "CommonClassC".to_owned(),
+                CLASS.to_owned(),
+                reported(5_468_000_000, Confidence::Synonym),
+            ),
+        ];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_a_candidate_per_class_when_the_filing_reports_only_classes() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+        ];
+
+        let expected_result = vec![
+            (
+                "CommonClassA".to_owned(),
+                CLASS.to_owned(),
+                reported(5_833_000_000, Confidence::Synonym),
+            ),
+            (
+                "CommonClassC".to_owned(),
+                CLASS.to_owned(),
+                reported(5_468_000_000, Confidence::Synonym),
+            ),
+        ];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_class_candidate_when_the_filing_reports_only_equity_components() {
+        let filing = filing();
+        let facts = vec![shares(
+            &filing,
+            "EquityComponents",
+            "CommonStock",
+            "1400000000",
+        )];
+
+        let expected_result: Vec<(String, String, CandidateValue)> = Vec::new();
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_only_the_class_with_a_conflict_when_a_class_has_a_conflict() {
+        let filing = filing();
+        let class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        let mut other_rank = class_a.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            class_a,
+            other_rank,
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+        ];
+
+        let expected_result = vec![
+            (
+                "CommonClassC".to_owned(),
+                CLASS.to_owned(),
+                reported(5_468_000_000, Confidence::Synonym),
+            ),
+            (
+                "CommonClassA".to_owned(),
+                CLASS.to_owned(),
+                CandidateValue::Blocked,
+            ),
+        ];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_each_rank_in_the_inputs_when_a_class_is_blocked() {
+        let filing = filing();
+        let class_a = shares(&filing, "ClassOfStock", "CommonClassA", "5833000000");
+        let mut other_rank = class_a.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![other_rank.clone(), class_a.clone()];
+
+        let expected_result = vec![class_a.key(), other_rank.key()];
+
+        let result: Vec<FactKey> = share_candidates(&facts)
+            .into_iter()
+            .filter(|candidate| !candidate.dimensions.is_empty())
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_class_candidate_when_an_extension_class_copies_a_standard_class() {
+        let filing = filing();
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            "CommonClassC".to_owned(),
+            CLASS.to_owned(),
+            reported(5_468_000_000, Confidence::Synonym),
+        )];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_class_candidate_when_an_extension_class_copies_a_rank_of_a_standard_class() {
+        let filing = filing();
+        let class_c = with_family(
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+            "us-gaap",
+        );
+        let mut other_rank = class_c.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            class_c,
+            other_rank,
+            with_family(
+                shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+                EXTENSION,
+            ),
+        ];
+
+        let expected_result = vec![(
+            "CommonClassC".to_owned(),
+            CLASS.to_owned(),
+            CandidateValue::Blocked,
+        )];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_class_candidate_when_a_rank_of_an_extension_class_copies_a_standard_class() {
+        let filing = filing();
+        let copy = with_family(
+            shares(&filing, "ClassOfStock", "CapitalClassC", "5468000000"),
+            EXTENSION,
+        );
+        let mut other_rank = copy.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(5_000_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            with_family(
+                shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+                "us-gaap",
+            ),
+            copy,
+            other_rank,
+        ];
+
+        let expected_result = vec![(
+            "CommonClassC".to_owned(),
+            CLASS.to_owned(),
+            reported(5_468_000_000, Confidence::Synonym),
+        )];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_second_class_candidate_when_the_candidates_already_hold_the_class() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+            shares(&filing, "ClassOfStock", "CommonClassC", "5468000000"),
+        ];
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_share_class_axes(&us_gaap)
+            .expect("Given the axes of the one plug-in, the registry should always take them");
+        let copies = more_precise(&facts);
+        let first_run = add_share_totals(resolve_aliases(&copies, &registry), &copies, &registry);
+
+        let expected_result = vec!["CommonClassA".to_owned(), "CommonClassC".to_owned()];
+
+        let result: Vec<String> = add_share_totals(first_run, &copies, &registry)
+            .candidates
+            .into_iter()
+            .filter_map(|candidate| {
+                let (_, member) = candidate.dimensions.iter().next()?;
+                Some(member.to_owned())
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_parse_each_rule_id_of_the_module() {
+        let texts = [CLASS_SUM, COMMON_STOCK, CLASS];
+
+        let expected_result = vec![2, 1, 1];
 
         let result: Vec<u32> = texts
             .iter()

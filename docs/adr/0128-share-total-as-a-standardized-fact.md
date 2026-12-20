@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-772 comment `6e16928d`](https://linear.app/state-machine/issue/STA-772#comment-6e16928d), accessed 2026-12-16), with decision 3 as corrected ([STA-772 comment `38f69ed2`](https://linear.app/state-machine/issue/STA-772#comment-38f69ed2), accessed 2026-12-16) |
+| Status | Accepted by the project lead on 2026-12-15 ([STA-769 comment `81dc8cc1`](https://linear.app/state-machine/issue/STA-769#comment-81dc8cc1), accessed 2026-12-15). Amendment 1 accepted by the project lead on 2026-12-16 ([STA-772 comment `6e16928d`](https://linear.app/state-machine/issue/STA-772#comment-6e16928d), accessed 2026-12-16), with decision 3 as corrected ([STA-772 comment `38f69ed2`](https://linear.app/state-machine/issue/STA-772#comment-38f69ed2), accessed 2026-12-16). Amendment 2 accepted by the project lead on 2026-12-20 ([STA-857 comment `89010760`](https://linear.app/state-machine/issue/STA-857#comment-89010760), accessed 2026-12-20) |
 | Date | 2026-12-15 |
 | Deciders | The project lead |
 | Ticket | [STA-769](https://linear.app/state-machine/issue/STA-769), accessed 2026-12-15 |
@@ -65,6 +65,58 @@ of each filing. `silver.candidates` holds it, with `rule`, `inputs`, `filing_id`
 
 - `shares.sql` and `split_events.sql` name no element, axis, or member of US GAAP.
 - A blocked candidate has no value, so its filing gives no total for that date.
+
+## Amendment 2: A Candidate for Each Class of Stock
+
+Date: 2026-12-20. Ticket: [STA-857](https://linear.app/state-machine/issue/STA-857), accessed
+2026-12-20.
+
+### Why
+
+The company file must show the count of each class of stock per date (STA-848). Decision 3 lets a
+plain value win, so a total of the alias rule names no class in `inputs`. On 2026-12-20,
+`gold.mirror_share_totals` held 81,016 totals of the class sum and 622,420 of the alias rule.
+Alphabet reports a plain total and each class in its filing `0001652044-26-000084` for 2026-09-30.
+Its total has the alias rule, so following `inputs` gives no class.
+
+The value of a class lives only in `as_is_facts`. A read of the key columns and `value_numeric` of
+all current as-is units needs about 47 GB: 7.6 GB of instance units and 39 GB of Notes units. One
+monthly Notes unit needs 1.1 GB. The bytes come from the refusal of each query under a cap of 1
+byte, on 2026-12-20. The step `refresh_mirror` reads the candidate units, about 1 GB of files,
+under a cap of 20 GB.
+
+### Decision
+
+1. **Each class of stock is a candidate of `SharesOutstanding` with one dimension**, its class. A
+   class counts by the same test as for the class sum, and a copied extension class drops out in
+   the same way. The rule is `core/share-total/class@1`, the confidence `Synonym`, and `inputs` the
+   key of the class fact.
+2. **The class candidates do not depend on the total.** A filing gives them for each date with a
+   class fact, whichever rule gives the total. Decision 3 still picks the total.
+3. **A conflict on a class blocks only the candidate of that class.** Its `inputs` names each rank,
+   sorted.
+4. **Silver needs no new column**, so the schema of `candidates` stays at version 1. The transform
+   runs again.
+
+### Consequences
+
+- Gold reads the classes from the same candidate units as the totals, with no read of
+  `as_is_facts` (STA-848).
+- `silver.standardized_facts` also holds the classes. Gold copies a fact with dimensions only for
+  `Revenue` and `OperatingIncome`, so no gold file changes.
+- A class reported only under a concept that the alias list of `SharesOutstanding` leaves out, such
+  as `dei:EntityCommonStockSharesOutstanding`, gives no candidate.
+
+### Options Considered
+
+| Option | Classes of alias totals | Bytes of gold per full run | Schema change |
+| ------ | ----------------------- | -------------------------- | ------------- |
+| **A (chosen): a candidate per class** | Yes | No more than today | None |
+| B: a column `input_values` next to `inputs` | No | No more than today | `candidates` version 2 |
+| C: gold reads the classes from `as_is_facts` | No | About 47 GB more | None |
+
+- B gives the value of each input, but an alias total has no class input.
+- C breaks the cap of `refresh_mirror`, and a full run then bills about 47 GB more.
 
 ## Options Considered
 
