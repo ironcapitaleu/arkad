@@ -1,0 +1,6 @@
+{
+  "description": "A company with classes of stock gets one entry per class, sorted by member. Each entry has a count for each period end of shares, and null where the date has no count of the class.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

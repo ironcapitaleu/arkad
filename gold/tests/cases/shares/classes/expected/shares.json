@@ -1,0 +1,45 @@
+[
+  {
+    "cik": "0000000001",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 600000000,
+    "split_factor": 2,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Class A",
+        "shares": 200000000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 400000000
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2020-09-30",
+    "shares_outstanding": 620000000,
+    "split_factor": 1,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Class A",
+        "shares": 210000000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 410000000
+      }
+    ]
+  },
+  {
+    "cik": "0000000002",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 500000000,
+    "split_factor": 1,
+    "classes": []
+  }
+]

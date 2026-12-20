@@ -14,6 +14,7 @@ WITH RECURSIVE
       share_total.accepted,
       share_total.period_end,
       share_total.value AS total,
+      share_total.classes,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
       -- members.
       CONCAT(

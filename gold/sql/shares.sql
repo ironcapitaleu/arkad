@@ -1,4 +1,4 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events. Tickets: STA-709, STA-772.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848.
 -- One row per count of shares outstanding of a company: per CIK and period end.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
@@ -14,6 +14,7 @@ WITH
       share_total.accepted,
       share_total.period_end,
       share_total.value AS total,
+      share_total.classes,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
       -- members.
       CONCAT(
@@ -89,13 +90,14 @@ WITH
       AND split_events.filed > filings.filed
     GROUP BY filings.cik, filings.filed
   ),
-  -- For each date: the total and the filing date of the latest filing, and the first filing date.
+  -- For each date: the total, the classes, and the filing date of the latest filing, and the first
+  -- filing date.
   dates AS (
     SELECT
       cik,
       period_end,
       ARRAY_AGG(
-        STRUCT(total, filed)
+        STRUCT(total, classes, filed)
         ORDER BY filed DESC, accepted DESC, filing_id DESC
         LIMIT 1
       )[OFFSET(0)] AS latest,
@@ -109,7 +111,13 @@ WITH
       dates.cik,
       dates.period_end,
       dates.latest.total * latest_factors.factor AS shares,
-      CAST(first_factors.factor AS FLOAT64) AS split_factor
+      CAST(first_factors.factor AS FLOAT64) AS split_factor,
+      -- A blocked class has no value and drops out.
+      ARRAY(
+        SELECT AS STRUCT class.axis, class.member, class.value * latest_factors.factor AS shares
+        FROM UNNEST(dates.latest.classes) AS class
+        WHERE class.value IS NOT NULL
+      ) AS classes
     FROM dates
     JOIN factors AS latest_factors
       ON latest_factors.cik = dates.cik
@@ -125,16 +133,88 @@ WITH
       LEAD(shares) OVER by_date AS next_shares
     FROM adjusted
     WINDOW by_date AS (PARTITION BY cik ORDER BY period_end)
+  ),
+  -- An incomplete total: more than 25% below the value at each neighboring date.
+  complete AS (
+    SELECT *
+    FROM neighbors
+    WHERE NOT (
+      (previous_shares IS NOT NULL OR next_shares IS NOT NULL)
+      AND (previous_shares IS NULL OR shares < previous_shares * 0.75)
+      AND (next_shares IS NULL OR shares < next_shares * 0.75)
+    )
+  ),
+  -- One class per member and date. A member on two axes keeps the axis that sorts first.
+  class_counts AS (
+    SELECT complete.cik, complete.period_end, class.member, class.shares
+    FROM complete, UNNEST(complete.classes) AS class
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY complete.cik, complete.period_end, class.member
+      ORDER BY class.axis
+    ) = 1
+  ),
+  -- The label of each class: the label of the latest filing that reports the class and gives the
+  -- member a label. In that filing, `terseLabel` wins over `label`. A final ` [Member]` is dropped.
+  filed_labels AS (
+    SELECT cik, member, label
+    FROM (
+      SELECT
+        scaled.cik,
+        class.member,
+        scaled.filed,
+        scaled.accepted,
+        scaled.filing_id,
+        labels.role,
+        NULLIF(TRIM(REGEXP_REPLACE(labels.label, r'\s*\[(Member|Domain)\]$', '')), '') AS label
+      FROM scaled, UNNEST(scaled.classes) AS class
+      JOIN `${gold}.mirror_member_labels` AS labels
+        ON labels.filing_id = scaled.filing_id
+        AND labels.member = class.member
+    )
+    WHERE label IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, member
+      ORDER BY filed DESC, accepted DESC, filing_id DESC, role = 'terseLabel' DESC
+    ) = 1
+  ),
+  -- The name of each class: its filed label, else the words of the member: `Member` at the end is
+  -- dropped, and a space goes between a lowercase and an uppercase letter.
+  named_classes AS (
+    SELECT
+      class_counts.cik,
+      class_counts.period_end,
+      ARRAY_AGG(
+        STRUCT(
+          class_counts.member,
+          COALESCE(
+            filed_labels.label,
+            REGEXP_REPLACE(
+              REGEXP_REPLACE(
+                REGEXP_REPLACE(
+                  COALESCE(NULLIF(REGEXP_REPLACE(class_counts.member, r'Member$', ''), ''), class_counts.member),
+                  r'([a-z])([A-Z])',
+                  r'\1 \2'
+                ),
+                r'([A-Z]{2,})([A-Z][a-z])',
+                r'\1 \2'
+              ),
+              r'([A-Za-z])([0-9])',
+              r'\1 \2'
+            )
+          ) AS name,
+          CAST(ROUND(class_counts.shares) AS INT64) AS shares
+        )
+        ORDER BY class_counts.member
+      ) AS classes
+    FROM class_counts
+    LEFT JOIN filed_labels USING (cik, member)
+    GROUP BY class_counts.cik, class_counts.period_end
   )
 SELECT
-  cik,
-  period_end,
-  CAST(ROUND(shares) AS INT64) AS shares_outstanding,
-  split_factor
-FROM neighbors
--- An incomplete total: more than 25% below the value at each neighboring date.
-WHERE NOT (
-  (previous_shares IS NOT NULL OR next_shares IS NOT NULL)
-  AND (previous_shares IS NULL OR shares < previous_shares * 0.75)
-  AND (next_shares IS NULL OR shares < next_shares * 0.75)
-)
+  complete.cik,
+  complete.period_end,
+  CAST(ROUND(complete.shares) AS INT64) AS shares_outstanding,
+  complete.split_factor,
+  IFNULL(named_classes.classes, []) AS classes
+FROM complete
+LEFT JOIN named_classes USING (cik, period_end)

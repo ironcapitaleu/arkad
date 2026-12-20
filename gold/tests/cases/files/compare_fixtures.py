@@ -186,8 +186,20 @@ def financial_rows(cik, financials):
 
 def share_rows(cik, shares):
     return [
-        {"cik": cik, "period_end": end, "shares_outstanding": count, "split_factor": factor}
-        for end, count, factor in zip(shares["period_ends"], shares["shares_outstanding"], shares["split_factor"])
+        {
+            "cik": cik,
+            "period_end": end,
+            "shares_outstanding": count,
+            "split_factor": factor,
+            "classes": [
+                {"member": entry["member"], "name": entry["name"], "shares": entry["shares_outstanding"][index]}
+                for entry in shares.get("classes", [])
+                if entry["shares_outstanding"][index] is not None
+            ],
+        }
+        for index, (end, count, factor) in enumerate(
+            zip(shares["period_ends"], shares["shares_outstanding"], shares["split_factor"])
+        )
     ]
 
 

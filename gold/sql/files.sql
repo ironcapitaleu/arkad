@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments. Ticket: STA-719.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments. Tickets: STA-719, STA-848.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -234,7 +234,7 @@ financials AS (
 
 -- Shares, segments, filings --------------------------------------------------------------------
 
-shares AS (
+share_columns AS (
   SELECT
     cik,
     CONCAT(
@@ -244,8 +244,8 @@ shares AS (
         IF(split_factor IS NULL OR IS_NAN(split_factor) OR IS_INF(split_factor), 'null', CAST(split_factor AS STRING)),
         ',' ORDER BY period_end
       ),
-      ']}'
-    ) AS shares_json
+      ']'
+    ) AS columns_json
   FROM `${gold}.shares`
   GROUP BY cik
   HAVING IF(
@@ -253,6 +253,50 @@ shares AS (
     ERROR(CONCAT('gold.shares holds two rows of one period end for ', cik)),
     TRUE
   )
+),
+
+-- One entry per class of stock of a company, by member, with its count at each period end of
+-- `shares`. A period end without a count of the class shows null.
+share_class_arrays AS (
+  SELECT
+    members.cik,
+    members.member,
+    CONCAT(
+      '{"member":', TO_JSON_STRING(members.member),
+      ',"name":', TO_JSON_STRING(ANY_VALUE(members.name)),
+      ',"shares_outstanding":[', STRING_AGG(
+        IFNULL(
+          CAST((SELECT class.shares FROM UNNEST(shares.classes) AS class WHERE class.member = members.member) AS STRING),
+          'null'
+        ),
+        ',' ORDER BY shares.period_end
+      ),
+      ']}'
+    ) AS entry_json
+  FROM (
+    SELECT DISTINCT shares.cik, class.member, class.name
+    FROM `${gold}.shares` AS shares, UNNEST(shares.classes) AS class
+  ) AS members
+  JOIN `${gold}.shares` AS shares USING (cik)
+  GROUP BY members.cik, members.member
+  HAVING IF(
+    COUNT(*) > COUNT(DISTINCT shares.period_end),
+    ERROR(CONCAT('gold.shares holds two names of one class for ', members.cik, ', ', members.member)),
+    TRUE
+  )
+),
+
+shares AS (
+  SELECT
+    share_columns.cik,
+    CONCAT(
+      share_columns.columns_json,
+      ',"classes":[', IFNULL(STRING_AGG(share_class_arrays.entry_json, ',' ORDER BY share_class_arrays.member), ''),
+      ']}'
+    ) AS shares_json
+  FROM share_columns
+  LEFT JOIN share_class_arrays USING (cik)
+  GROUP BY share_columns.cik, share_columns.columns_json
 ),
 
 segment_years AS (
@@ -361,7 +405,7 @@ company_files AS (
       ',"fiscal_year_end_month":', TO_JSON_STRING(companies.fiscal_year_end_month),
       ',"sic":', TO_JSON_STRING(companies.sic),
       '},"financials":', financials.financials_json,
-      ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[]}'),
+      ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
       ',"filings":', IFNULL(
         filings.filings_json,

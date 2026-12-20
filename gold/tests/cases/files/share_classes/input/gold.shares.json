@@ -1,0 +1,40 @@
+[
+  {
+    "cik": "0000000001",
+    "period_end": "2025-03-31",
+    "shares_outstanding": 1500,
+    "split_factor": 1,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Class A",
+        "shares": 1000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 500
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2025-06-30",
+    "shares_outstanding": 1510,
+    "split_factor": 1,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Class A",
+        "shares": 1010
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2025-09-30",
+    "shares_outstanding": 1520,
+    "split_factor": 1,
+    "classes": []
+  }
+]
