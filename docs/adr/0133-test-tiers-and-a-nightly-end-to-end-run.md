@@ -48,16 +48,17 @@ The choice binds `.github/workflows/ci.yaml`, `.config/nextest.toml`, the profil
 
 ## Amendment 1: A PR That Runs the End-to-End Lane Waits for It
 
-Date: 2026-12-20. Reason: on PR ironcapitaleu/arkad#941 (accessed 2026-12-20), a red end-to-end job
-left the required check `ci (ubuntu-22.04)` green. A PR that changes `supabase/` could merge with a
-broken migration.
+Date: 2026-12-20. Reason: the review of
+[ironcapitaleu/arkad#941](https://github.com/ironcapitaleu/arkad/pull/941) (accessed 2026-12-20)
+found that `ci (ubuntu-22.04)` did not need the end-to-end jobs. A PR that changed `supabase/`
+could merge with a red `migrations` job.
 
 1. **The check `ci (ubuntu-22.04)` needs the end-to-end jobs too.** If a PR runs the end-to-end
    lane, through the label `full-ci` or a path of decision 1, a red end-to-end job blocks the
    merge. A PR that skips the lane still merges on the PR lane alone.
 
 Consequences: a PR that runs the end-to-end lane waits for it, about 6 to 8 minutes in the runs of
-#941. The first two points of "Consequences" below hold only for a PR that skips the lane.
+that PR. The first two points of "Consequences" below hold only for a PR that skips the lane.
 
 ## Options Considered
 
