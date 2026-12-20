@@ -318,6 +318,11 @@ pub struct FilingRows {
   ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
   version gets it from a full replay with `ARKAD_UNITS=all`. The history needs this replay. The
   project lead decides when it runs ("Replays" of the job design).
+- `StandardizeFiling` also adds one candidate of `SharesOutstanding` per class of stock and date,
+  with the one dimension of the class and the rule `core/share-total/class@1`, whichever rule gives
+  the total ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md),
+  Amendment 2). A unit of `transform_version` 8 or later holds them. A unit of an older version
+  gets them from a full replay with `ARKAD_UNITS=all`, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
