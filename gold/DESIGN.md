@@ -41,7 +41,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version. A reader that finds an unknown version shows an error and no data. The current version
+  version, except an optional key that an ADR names: `classes` of `shares` is optional at version
+  3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)). A reader that finds
+  an unknown version shows an error and no data. The current version
   is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -272,6 +274,12 @@ The common shares outstanding at each balance sheet date, adjusted for stock spl
   filing for the date. `1` if none. The value of that first filing is `shares_outstanding` over
   `split_factor`. So `split_factor` changes only where a split lies between two dates: it falls
   at a split and rises at a reverse split.
+- **`classes`**: one entry per class of stock of the company, sorted by `member`. Each entry
+  holds `member`, `name`, and `shares_outstanding`, a count for each entry of `period_ends`. A
+  count comes from the filing of the total of the date and has the same split adjustment. It is
+  `null` where that filing gives no count of the class. A company without classes has an empty
+  list. The schema lists `classes` as optional, so a company file of an earlier build stays valid
+  at `schema_version` 3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)).
 
 The ratio of a split is the number of new shares per old share. A split of 4 for 1 has the ratio
 4. A reverse split of 1 for 10 has the ratio 0.1. So before a reverse split, `split_factor` is
@@ -328,6 +336,18 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
 
 Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
 2014-01-01.
+
+The classes come from the column `classes` of `mirror_share_totals`: the count of each class of
+stock that silver gives next to the total
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 2). They come with
+any `rule` of the total, so a company that files a plain total and counts per class also gets its
+classes. A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
+filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
+the axis that sorts first. The `name` of a class is the label of the latest filing that reports
+the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final
+` [Member]` or ` [Domain]` is dropped. A member without a label gets its own words: a space goes before an
+uppercase letter that follows a lowercase letter, and before a word that follows a capital. So
+`CommonClassA` gives `Common Class A`, and `SeriesAPreferred` gives `Series A Preferred`.
 
 [`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
 [`sql/shares.sql`](sql/shares.sql) computes the values.

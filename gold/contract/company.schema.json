@@ -37,7 +37,29 @@
       "properties": {
         "period_ends": { "$ref": "#/$defs/dates" },
         "shares_outstanding": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
-        "split_factor": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 } }
+        "split_factor": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "classes": {
+          "description": "The classes of stock of the company, by member. Gold writes the key in each file, as an empty list for a company without classes. A file without the key has no classes. gold/DESIGN.md, `shares`, gives the rules.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["member", "name", "shares_outstanding"],
+            "additionalProperties": false,
+            "properties": {
+              "member": { "type": "string", "minLength": 1 },
+              "name": {
+                "description": "The label that the company filed for the member, else a name built from the member.",
+                "type": "string",
+                "minLength": 1
+              },
+              "shares_outstanding": {
+                "description": "The count of the class at each entry of `period_ends`, adjusted for stock splits like `shares_outstanding`. Null where the filing of the date gives no count of the class.",
+                "type": "array",
+                "items": { "type": ["integer", "null"], "minimum": 0 }
+              }
+            }
+          }
+        }
       }
     },
     "segments": {

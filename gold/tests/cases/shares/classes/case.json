@@ -1,0 +1,6 @@
+{
+  "description": "Each date shows the classes of the filing whose total it shows, adjusted for later splits. A blocked class drops out. A member on two axes counts once, with the axis that sorts first. A class takes the label of the latest filing that labels it, with a terse label first within one filing, else the words of its member. A later filing without classes gives a date no classes.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

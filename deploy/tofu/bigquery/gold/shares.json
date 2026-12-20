@@ -27,6 +27,32 @@
       "type": "FLOAT",
       "mode": "NULLABLE",
       "description": "The product of the ratios of the later splits"
+    },
+    {
+      "name": "classes",
+      "type": "RECORD",
+      "mode": "REPEATED",
+      "description": "The count of each class of stock at the date, from the filing of `shares_outstanding`, adjusted for later splits. Empty if that filing gives no class",
+      "fields": [
+        {
+          "name": "member",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The member of the class, without `Member`, such as `CommonClassA`"
+        },
+        {
+          "name": "name",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The label of the latest filing that gives the member one, else the words of the member, such as `Common Class A`"
+        },
+        {
+          "name": "shares",
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "The count of shares outstanding of the class, adjusted for later splits"
+        }
+      ]
     }
   ]
 }
