@@ -1,7 +1,8 @@
 name: CI
 
 # Two test tiers (`.config/nextest.toml`):
-# - The PR lane runs on every PR: the jobs `lint` and `tests`. The job `ci` reports their result.
+# - The PR lane runs on every PR: the jobs `lint` and `tests`. The job `ci` reports the result of
+#   every job of the run.
 # - The end-to-end lane runs nightly on `main`, on a PR with the label `full-ci`, and on a PR that
 #   changes the code its services test: the jobs `e2e` and `migrations`.
 # The nightly run also runs the PR lane, so `cargo audit` sees each new advisory within a day.
@@ -17,9 +18,10 @@ on:
 permissions:
   contents: read
 
-# A new push or a new label on a PR cancels the run that is still going on it.
+# A new push, or the label `full-ci`, cancels the run that is still going on the PR. Any other label
+# starts a run in a group of its own, so it cancels nothing.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -120,15 +122,15 @@ jobs:
       run: cargo test --doc --workspace --all-features
 
   # The ruleset of `main` requires the check `ci (ubuntu-22.04)`. This job gives it. It passes if
-  # `lint` and `tests` pass, or if both are skipped because the PR changes only docs.
+  # each job of the PR passes or is skipped. So a PR that runs the end-to-end lane also needs it green.
   ci:
     name: ci (ubuntu-22.04)
-    needs: [changes, lint, tests]
+    needs: [changes, lint, tests, e2e, migrations]
     if: always()
     runs-on: ubuntu-22.04
 
     steps:
-    - name: Check the PR Lane
+    - name: Check the Jobs
       env:
         RESULTS: ${{ join(needs.*.result, ' ') }}
       run: |
@@ -250,7 +252,7 @@ jobs:
   # A red nightly run opens an issue that names the commit. A second red run on the same commit
   # opens no second issue.
   nightly-issue:
-    needs: [ci, e2e, migrations]
+    needs: [ci]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-22.04
     permissions:
@@ -263,9 +265,9 @@ jobs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         title="Nightly CI failed on ${GITHUB_SHA::7}"
-        open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-          --jq "[.[] | select(.title == \"$title\")] | length")
-        if [ "$open" != 0 ]; then echo "An open issue already names ${GITHUB_SHA::7}"; exit 0; fi
+        open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+          --jq ".[] | select(.title == \"$title\") | .number")
+        if [ -n "$open" ]; then echo "An open issue already names ${GITHUB_SHA::7}"; exit 0; fi
         gh api "repos/$GITHUB_REPOSITORY/issues" \
           -f title="$title" \
           -f body="The nightly run of CI failed on commit $GITHUB_SHA. Run: $RUN_URL"
