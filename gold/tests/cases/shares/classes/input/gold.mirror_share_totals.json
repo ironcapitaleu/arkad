@@ -20,6 +20,11 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassC"
+      },
+      {
+        "axis": "StatementClassOfStock",
+        "member": "CommonClassA",
+        "value": "999"
       }
     ],
     "filed": "2020-02-01",
@@ -44,6 +49,11 @@
         "axis": "ClassOfStock",
         "member": "CommonClassB",
         "value": "410000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "SeriesAPreferred",
+        "value": "5000"
       }
     ],
     "filed": "2020-11-01",

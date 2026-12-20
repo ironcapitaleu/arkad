@@ -177,8 +177,10 @@ WITH
       ORDER BY filed DESC, accepted DESC, filing_id DESC, role = 'terseLabel' DESC
     ) = 1
   ),
-  -- The name of each class: its filed label, else the words of the member: `Member` at the end is
-  -- dropped, and a space goes between a lowercase and an uppercase letter.
+  -- The name of each class: its filed label, else the words of the member. A space goes before an
+  -- uppercase letter that follows a lowercase letter, and before a word that follows a capital, so
+  -- `SeriesAPreferred` gives `Series A Preferred`. The segment rule needs two capitals there, but a
+  -- class member often names a one-letter class.
   named_classes AS (
     SELECT
       class_counts.cik,
@@ -191,11 +193,11 @@ WITH
             REGEXP_REPLACE(
               REGEXP_REPLACE(
                 REGEXP_REPLACE(
-                  COALESCE(NULLIF(REGEXP_REPLACE(class_counts.member, r'Member$', ''), ''), class_counts.member),
+                  class_counts.member,
                   r'([a-z])([A-Z])',
                   r'\1 \2'
                 ),
-                r'([A-Z]{2,})([A-Z][a-z])',
+                r'([A-Z])([A-Z][a-z])',
                 r'\1 \2'
               ),
               r'([A-Za-z])([0-9])',

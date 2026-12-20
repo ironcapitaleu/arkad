@@ -281,7 +281,7 @@ share_class_arrays AS (
   GROUP BY members.cik, members.member
   HAVING IF(
     COUNT(*) > COUNT(DISTINCT shares.period_end),
-    ERROR(CONCAT('gold.shares holds two names of one class for ', members.cik, ', ', members.member)),
+    ERROR(CONCAT('gold.shares holds two rows of one class and date for ', members.cik, ', ', members.member)),
     TRUE
   )
 ),

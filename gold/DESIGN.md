@@ -41,8 +41,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version. The optional key `classes` of `shares` came at version 3
-  ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)). A reader that finds
+  version, except an optional key that an ADR names: `classes` of `shares` is optional at version
+  3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
@@ -341,12 +341,13 @@ The classes come from the column `classes` of `mirror_share_totals`: the count o
 stock that silver gives next to the total
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 2). They come with
 any `rule` of the total, so a company that files a plain total and counts per class also gets its
-classes. A blocked class has no value and does not count. A member on two axes counts once, with
+classes. A blocked class has no value and does not count. The scale check of step 1 runs on the totals only, so a class
+that a filing gives at a wrong scale, such as in thousands, shows at that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final
-` [Member]` or ` [Domain]` is dropped. A member without a label gets its own words: `Member` at the
-end is dropped, and a space goes between a lowercase and an uppercase letter, so `CommonClassA`
-gives `Common Class A`.
+` [Member]` or ` [Domain]` is dropped. A member without a label gets its own words: a space goes before an
+uppercase letter that follows a lowercase letter, and before a word that follows a capital. So
+`CommonClassA` gives `Common Class A`, and `SeriesAPreferred` gives `Series A Preferred`.
 
 [`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
 [`sql/shares.sql`](sql/shares.sql) computes the values.

@@ -7,7 +7,7 @@
     "classes": [
       {
         "member": "CommonClassA",
-        "name": "Class A",
+        "name": "Class A Common",
         "shares": 200000000
       },
       {
@@ -25,13 +25,18 @@
     "classes": [
       {
         "member": "CommonClassA",
-        "name": "Class A",
+        "name": "Class A Common",
         "shares": 210000000
       },
       {
         "member": "CommonClassB",
         "name": "Common Class B",
         "shares": 410000000
+      },
+      {
+        "member": "SeriesAPreferred",
+        "name": "Series A Preferred",
+        "shares": 5000
       }
     ]
   },
