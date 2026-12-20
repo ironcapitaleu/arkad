@@ -217,6 +217,10 @@ A test that calls a service carries `#[ignore = "..."]`, as "Tests that call a s
 below says. Then the local run leaves it out, because the local run needs no service. An
 end-to-end test that needs no service carries no `#[ignore]`, so the local run covers it.
 
+`.config/nextest.toml` lists the end-to-end tests in the `default-filter` of the profiles `ci` and
+`e2e`. If you add an end-to-end test in a new binary, add the binary to both filters. Otherwise the
+PR lane runs it and fails it at 5 s.
+
 ### Guard a Critical Rule on the PR Lane
 
 A critical rule is a rule whose break gives wrong data, such as the balance sheet identity or a

@@ -29,9 +29,10 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). There are no groups, so expect one package per PR. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
-  - Both jobs read the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
-  - `ci` (ubuntu-22.04): "Rust Version Check" (the `Dockerfile` build stage uses the same version), "Code Formatting Check" (`cargo fmt --check`), "Security Check" (`cargo audit`), "Code Compilation Check" (`cargo check --workspace --all-targets`), "Documentation Check" (`cargo doc --all-features`), "Linting" (`cargo clippy --all-features`), "Unit Tests" (`cargo test --lib --all-features`), "Binary Unit Tests" (`cargo test --bins --features tracing-logging`), "Documentation Tests" (`cargo test --doc --all-features`).
-  - `integration-tests` (ubuntu-22.04): "Integration Tests" (`cargo test --test '*'`).
+  - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
+  - `ci` (ubuntu-22.04) passes when the jobs `lint` and `tests` pass.
+  - `lint`: "Rust Version Check" (the `Dockerfile` build stage uses the same version), "Code Formatting Check" (`cargo fmt --check`), "Security Check" (`cargo audit`), "Documentation Check" (`cargo doc --all-features`), "Linting" (`cargo clippy --all-features`).
+  - `tests`: "Tests" (`cargo nextest run --workspace --all-features --profile ci`), "Documentation Tests" (`cargo test --doc --workspace --all-features`).
   - The `Claude` workflow skips Dependabot PRs. It is not a merge gate here.
   - Confirm these names against the check runs on the PR head. If branch protection lists other required checks, those win.
 - `Security Check` exists to show which dependencies currently fail the audit. It stays red while any unfixable advisory remains. The security routine handles advisories. Unfixable advisories never hold back a safe update.
