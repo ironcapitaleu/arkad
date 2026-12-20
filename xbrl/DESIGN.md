@@ -1758,8 +1758,9 @@ candidate of `SharesOutstanding` without dimensions per entity and date that has
 Each entity and date also gets one candidate of `SharesOutstanding` per class of stock, whichever
 rule gives the total (ADR 0128, Amendment 2). The candidate has the one dimension of the class, its
 value, the rule `core/share-total/class@1`, confidence `Synonym`, and its key in `inputs`. A copied
-extension class drops out as in step 2. A conflict on a class blocks only the candidate of that
-class.
+extension class drops out as in step 2. The ranks of a class with a conflict count too: an
+extension class drops out if one of its ranks has the letter and the value of a rank of a standard
+class. A conflict on a class blocks only the candidate of that class.
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
 it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis or member.
