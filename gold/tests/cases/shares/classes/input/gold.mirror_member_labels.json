@@ -18,6 +18,13 @@
     "cik": "0000000001",
     "member": "CommonClassA",
     "role": "label",
+    "label": "Class A Common Stock [Member]"
+  },
+  {
+    "filing_id": "sec:0000000001-20-000002",
+    "cik": "0000000001",
+    "member": "CommonClassA",
+    "role": "terseLabel",
     "label": "Class A Common [Member]"
   }
 ]

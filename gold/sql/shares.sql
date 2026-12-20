@@ -154,7 +154,8 @@ WITH
     ) = 1
   ),
   -- The label of each class: the label of the latest filing that reports the class and gives the
-  -- member a label. In that filing, `terseLabel` wins over `label`. A final ` [Member]` is dropped.
+  -- member a label. In that filing, `terseLabel` wins over `label`. A final ` [Member]` or
+  -- ` [Domain]` is dropped.
   filed_labels AS (
     SELECT cik, member, label
     FROM (

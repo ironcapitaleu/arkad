@@ -341,8 +341,8 @@ The classes come from the column `classes` of `mirror_share_totals`: the count o
 stock that silver gives next to the total
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 2). They come with
 any `rule` of the total, so a company that files a plain total and counts per class also gets its
-classes. A blocked class has no value and does not count. The scale check of step 1 runs on the totals only, so a class
-that a filing gives at a wrong scale, such as in thousands, shows at that scale. A member on two axes counts once, with
+classes. A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
+filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final
 ` [Member]` or ` [Domain]` is dropped. A member without a label gets its own words: a space goes before an
