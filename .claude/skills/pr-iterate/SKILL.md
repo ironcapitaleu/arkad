@@ -100,9 +100,8 @@ for the run as the procedure above says.
 Run the local run of `AGENTS.md`, "Fast Tests", once, before you open the PR. It covers the PR lane
 plus every end-to-end test that needs no service.
 
-1. Run the command that "Fast Tests" names. If a test that the PR changes fails, fix it and run the
-   command again. If a test that the PR does not touch fails, name it in the Test Plan, and fix it in
-   its own PR.
+1. Run the command that "Fast Tests" names. If a test fails on `main` too, name it in the Test Plan,
+   and fix it in its own PR. If a test fails only on the branch, fix it and run the command again.
 2. Copy the result line into the Test Plan of the PR, next to the command. If the command prints one
    result line per test binary, add the counts into one line.
 
