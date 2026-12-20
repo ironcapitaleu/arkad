@@ -62,8 +62,8 @@ that PR. The first two points of "Consequences" below hold only for a PR that sk
 
 ## Options Considered
 
-How often the end-to-end tier runs. Runner time measured on 2026-12-20, in the CI run `50688300333`
-of all jobs: 798 s, or 17 billed minutes with each job rounded up to a full minute.
+How often the end-to-end tier runs. The runner time comes from the CI run `50688300333` of
+2026-12-20. It ran every job on the last commit of ironcapitaleu/arkad#941 and took 798 s.
 
 | Option | A break shows within | Runner time |
 | ------ | -------------------- | ----------- |
