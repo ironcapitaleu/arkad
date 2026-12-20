@@ -63,14 +63,14 @@ that PR. The first two points of "Consequences" below hold only for a PR that sk
 ## Amendment 2: The End-to-End Run Takes About 13 Runner Minutes
 
 Date: 2026-12-20. Reason: "Options Considered" gives about 25 min, an estimate from before the
-first run. The jobs of the CI run `50688300333` of 2026-12-20, a PR run of every job on the last
-commit of ironcapitaleu/arkad#941, used 798 s of runner time.
+first run. The CI run `50688300333` of 2026-12-20 ran every job on the last commit of
+ironcapitaleu/arkad#941. Its jobs used 798 s of runner time.
 
 1. **Options A and B each cost about 13 runner minutes per run.** The decision stays: A still finds
    a break within a day.
 
 Consequences: the nightly run costs about 13 runner minutes a day. The sample is one PR run. The
-first nightly runs on `main` confirm it.
+first nightly runs on `main` will confirm it.
 
 ## Options Considered
 
