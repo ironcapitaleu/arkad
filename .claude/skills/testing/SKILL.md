@@ -5,7 +5,7 @@ description: >
   "write integration tests", "add boilerplate tests", "review testing strategy", "fix a bug",
   "address a review finding", or needs to write, review, or improve unit tests or integration tests
   for a module, component, package, or crate.
-version: 0.4.0
+version: 0.5.0
 argument-hint: "[module-or-file-path]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion]
 ---
@@ -193,6 +193,48 @@ let result = Cik::new(cik_str);
 
 assert!(result.is_err());
 ```
+
+## Test Tiers
+
+`AGENTS.md`, "Fast Tests", holds the rules of the two tiers, the time limits, and the local run.
+This section says how to apply them.
+
+### Place a Test in a Tier
+
+Ask what the test does when it runs, not where its file is.
+
+| The test | Tier |
+| -------- | ---- |
+| Builds its input in memory and calls a function | PR lane, unit test |
+| Calls a trait through a fake | PR lane, unit test |
+| Lives in `tests/`, builds its input in memory, and runs in milliseconds | PR lane, integration test |
+| Lives in `tests/`, reads one fixture file (plain or `.gz`), and runs in milliseconds | PR lane, integration test |
+| Reads or decompresses the fixture corpus, such as every Notes filing of the fixture set | End-to-end |
+| Measures memory, such as with `dhat` | End-to-end |
+| Calls a service, such as the SEC API, the GCS emulator, or Postgres | End-to-end, marked `#[ignore]` |
+
+A test that calls a service carries `#[ignore = "..."]`, as "Tests that call a service: use `#[ignore]`"
+below says. Then the local run leaves it out, because the local run needs no service. An
+end-to-end test that needs no service carries no `#[ignore]`, so the local run covers it.
+
+### Guard a Critical Rule on the PR Lane
+
+A critical rule is a rule whose break gives wrong data, such as the balance sheet identity or a
+roll-up check. Before you write an end-to-end test for such a rule, write unit tests that build the
+input in memory and check the rule.
+
+Example: `xbrl/tests/acceptance_balance_sheet_identity.rs` decompresses every Notes filing of the
+fixture set, resolves each with all rules, and runs the roll-up checks, in one test on one thread.
+It takes 36 to 39 s in a debug build, so it is an end-to-end test. The unit tests in
+`xbrl/src/core/roll_up_check.rs` build a series in memory and guard the identity on the PR lane.
+
+### Review
+
+- A new unit test that reads a file is a 🟡 finding. So is a new PR-lane test that reads the fixture
+  corpus, opens a socket, or starts a process. The fix builds the input in memory, or moves the
+  test to the end-to-end tier.
+- A critical rule that only an end-to-end test guards is a 🔴 finding. The fix adds unit tests on
+  the PR lane.
 
 ## Boilerplate Tests (apply to ALL domain types and state structs)
 
@@ -553,9 +595,9 @@ When integration tests need a live HTTP endpoint, prefer these (in order of reli
 
 Avoid `httpbin.org` — it frequently returns 502/503 in CI environments.
 
-### Long-running tests: use `#[ignore]`
+### Tests that call a service: use `#[ignore]`
 
-Tests that take significant time or hit rate-limited live APIs must be marked `#[ignore]` with a reason:
+Tests that call a service, such as a rate-limited live API, must be marked `#[ignore]` with a reason:
 
 ```rust
 #[tokio::test(flavor = "multi_thread")]
@@ -578,8 +620,8 @@ Add a module-level docstring explaining how to run ignored tests:
 
 ### When NOT to use `#[ignore]`
 
-- Tests that complete in under ~5 seconds (like `reqwest_client.rs` against mock.codes)
-- Tests that use local fixtures or local test servers instead of live endpoints
+- Tests that need no service, such as a test that reads the fixture corpus. The local run must
+  cover them (see [Test Tiers](#test-tiers))
 - Tests that validate logic without I/O
 
 ### Integration test example — rate limiter timing
@@ -612,6 +654,7 @@ async fn should_pace_requests_to_configured_rate_when_acquiring_permits() {
 
 ```rust
 #[tokio::test]
+#[ignore = "Calls the live service mock.codes"]
 async fn should_return_ok_status_code_when_request_is_valid() {
     let client = test_client();
     let url = "https://mock.codes/200";

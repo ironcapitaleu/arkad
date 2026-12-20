@@ -221,7 +221,8 @@ Final checks:
 | State compute (happy path) | Same file, `#[cfg(test)]` | Fake/fixture context |
 | State compute (errors) | Same file, `#[cfg(test)]` | Fake/fixture context |
 | Transitions | SuperState test module | Previous state fixture |
-| Integration (end-to-end) | `tests/` directory | Real or fake external deps |
+| Integration | `tests/` directory | Fake external deps |
+| End-to-end (fixture corpus, service) | `tests/` directory | Real data or services (`AGENTS.md`, "Fast Tests") |
 
 ## Domain Error Pattern
 

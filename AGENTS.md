@@ -284,6 +284,25 @@ Use `thiserror` with `#[error("...")]` and `#[source]` for deriving `Display` an
   - Good: `.expect("Given a valid hardcoded CIK, the creation of a CIK object should always succeed")`
   - Capitalize the first word. Do **NOT** end with a period.
 
+#### Fast Tests
+
+Tests follow the F.I.R.S.T. rules of *Clean Code*, chapter 9: fast, independent, repeatable,
+self-validating, and timely. Tests run in two tiers. The PR lane must run on every PR. The
+end-to-end tier must run nightly.
+
+- A unit test runs in milliseconds. It reads no file, opens no socket, starts no process, and
+  builds its input in memory.
+- A test that reads or decompresses a fixture corpus, or calls a service, is an end-to-end test.
+  It must run nightly, never on the PR lane.
+- A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
+  guards a rule alone.
+- CI must report every PR-lane test over 1 s and fail one over 5 s.
+- Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
+  once. This is the local run. Its command is `cargo test --workspace --all-features`.
+- The Test Plan of the PR names the command of the local run and its result line.
+
+The `testing` skill, "Test Tiers", says how to place a test in a tier.
+
 ---
 
 ## Application Code
@@ -521,7 +540,8 @@ When creating a pull request, always use the repository's PR template located at
 1. **Description** — what changed and why
 2. **Related** — link to tickets, issues, or prior PRs
 3. **Type of change** — check the appropriate box
-4. **Test Plan** — how was this tested, how can a reviewer verify
+4. **Test Plan** — how was this tested, how can a reviewer verify. It names the command of the
+   local run and its result line (see "Fast Tests")
 5. **Checklist** — confirm guidelines are followed
 
 Never use a freeform PR body or a different structure.
