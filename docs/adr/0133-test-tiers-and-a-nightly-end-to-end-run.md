@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project owner on 2026-12-20 ([STA-859 comment `e92d5deb`](https://linear.app/state-machine/issue/STA-859#comment-e92d5deb), accessed 2026-12-20). Amendment 1 accepted by the project owner on 2026-12-20 ([STA-859 comment `1a17e659`](https://linear.app/state-machine/issue/STA-859#comment-1a17e659), accessed 2026-12-20) |
+| Status | Accepted by the project owner on 2026-12-20 ([STA-859 comment `e92d5deb`](https://linear.app/state-machine/issue/STA-859#comment-e92d5deb), accessed 2026-12-20). Amendment 1 accepted by the project owner on 2026-12-20 ([STA-859 comment `1a17e659`](https://linear.app/state-machine/issue/STA-859#comment-1a17e659), accessed 2026-12-20). Amendment 2 accepted by the project owner on 2026-12-20 ([STA-859 comment `e1a1ace9`](https://linear.app/state-machine/issue/STA-859#comment-e1a1ace9), accessed 2026-12-20) |
 | Date | 2026-12-20 |
 | Deciders | The project owner |
 | Ticket | [STA-859](https://linear.app/state-machine/issue/STA-859), accessed 2026-12-20 |
@@ -60,6 +60,18 @@ could merge with a red `migrations` job.
 Consequences: a PR that runs the end-to-end lane waits for it, about 6 to 8 minutes in the runs of
 that PR. The first two points of "Consequences" below hold only for a PR that skips the lane.
 
+## Amendment 2: The End-to-End Run Takes About 13 Runner Minutes
+
+Date: 2026-12-20. Reason: "Options Considered" gives about 25 min, an estimate from before the
+first run. The CI run `50688300333` of 2026-12-20 ran every job on the last commit of
+ironcapitaleu/arkad#941. Its jobs used 798 s of runner time.
+
+1. **Options A and B each cost about 13 runner minutes per run.** The decision stays: A still finds
+   a break within a day.
+
+Consequences: the nightly run costs about 13 runner minutes a day. The sample is one PR run. The
+first nightly runs on `main` will confirm it.
+
 ## Options Considered
 
 How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
@@ -102,3 +114,5 @@ How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
   30 green PR runs and the step times of the run of 2026-12-19.
 - The step times of the CI run `50495975266` of 2026-12-19, from `gh api
   repos/ironcapitaleu/arkad/actions/runs/50495975266/jobs`, read on 2026-12-20.
+- The job times of the CI run `50688300333` of 2026-12-20, from `gh api
+  repos/ironcapitaleu/arkad/actions/runs/50688300333/jobs`, read on 2026-12-20.
