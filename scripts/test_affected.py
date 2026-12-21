@@ -9,10 +9,10 @@ from unittest import mock
 from affected import (
     ALL,
     Crate,
+    base_images,
     clippy_commands,
     crates_from_metadata,
     doc_commands,
-    base_images,
     format_selection,
     git_object_id,
     image_input_paths,

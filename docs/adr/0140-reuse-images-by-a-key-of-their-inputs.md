@@ -51,7 +51,7 @@ Terms:
 3. **The key covers the current digests of the base images.** A new digest of a base image, such
    as a fix of the CA certificates of distroless, builds the images again on the next merge.
 4. **A build pushes `<binary>:<sha>` first, and then tags `inputs-<key>`.** Builds of different
-   commits run in parallel, as before. If two runs with one key build at once, the second tag of
+   commits run in parallel. If two runs with one key build at once, the second tag of
    `inputs-<key>` fails. That run keeps its own `<sha>` and deploys its own digest.
 5. **On reuse, `SEC_GIT_COMMIT` names the commit that built the image.** That commit has the same
    image inputs as the deployed commit, so it names the same code.
@@ -79,9 +79,12 @@ be lower.
 ## Consequences
 
 - A merge that changes no image input finishes CD without the build step, about 420 s sooner.
-- A merge that changes an image input builds as before, plus the key step of a few seconds.
+- A merge that changes an image input builds all images, plus the key step of a few seconds.
 - Each commit whose job `images` succeeds has `<binary>:<sha>`, so STA-680 can copy the digests
   of a tagged commit.
+- A run that reuses its images can reach the deploy before an older run that builds. The deploy
+  of the older run then finds a newer head of `main` and skips, as `deploy-tofu.yml` does for each
+  run that is not the head. So a slow build never deploys over a newer merge.
 - Two runs with one key that build at once both pay the full build. One of them owns
   `inputs-<key>`.
 - If a binary starts to read a file outside the image inputs, CD can reuse an image built without
