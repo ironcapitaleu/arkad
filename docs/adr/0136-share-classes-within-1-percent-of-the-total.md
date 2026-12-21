@@ -3,8 +3,8 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-21 |
-| Decided by | The project lead, in the chat of the STA-848 session |
-| Ticket | [STA-848](https://linear.app/state-machine/issue/STA-848) |
+| Decided by | The project lead, in the chat of the STA-848 session. ironcapitaleu/arkad#954 ([PR](https://github.com/ironcapitaleu/arkad/pull/954), accessed 2026-12-21) quotes the question and the answer |
+| Ticket | [STA-848](https://linear.app/state-machine/issue/STA-848), accessed 2026-12-21 |
 
 ## Context
 
@@ -21,8 +21,9 @@ The company file and the Share Classes card of the frontend show the result.
 ## Assumptions
 
 - A restatement of a total by less than 1% is a correction of the count, not a change in the
-  classes. If restatements of more than 0.1% turn out common, the size of the tolerance is open
-  again.
+  classes. The one restatement measured, Meta at 2018-09-30, is 0.035%. If many restatements fall
+  between 0.1% and 1%, the classes of many dates differ from their total in a chart, and the size
+  of the tolerance is open again.
 - The frontend draws the classes as filed and does not require them to add up to the total.
 
 ## Decision
