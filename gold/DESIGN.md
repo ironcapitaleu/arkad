@@ -483,7 +483,7 @@ with the current `schema_version` of each file. They come from silver in dev on 
 prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed
 2026-12-04). The frontend builds and tests against them.
 
-The fixtures follow the rules of this document. Five facts describe their data:
+The fixtures follow the rules of this document. Six facts describe their data:
 
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
 - The segment names are names that a person chose, not the filed labels of "Segment Labels". A
@@ -496,3 +496,7 @@ The fixtures follow the rules of this document. Five facts describe their data:
   Amazon, Meta, and Alphabet in every period, and `OperatingExpenses` of Microsoft in the periods
   where Microsoft reports none.
 - Amazon reports no `ResearchDevelopment` line, so its `research_development_share` is `null`.
+- The `classes` of `shares` come from `gold.shares` in dev on 2026-12-21. Only Alphabet and Meta
+  have classes. Alphabet files its class C under `CapitalClassC` at most dates and under
+  `CommonClassC` at three dates from 2025-12-31. No date has both, so the file holds two class C
+  entries.
