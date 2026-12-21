@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push:*)",
+      "mcp__Linear__save_issue",
+      "mcp__Linear__save_comment",
+      "mcp__Linear__save_document",
+      "mcp__claude-code-remote__send_later",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__delete_trigger",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__add_repo",
+      "mcp__claude-code-remote__register_repo_root",
+      "mcp__claude-code-remote__get_environment",
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "mcp__claude-code-remote__unsubscribe_pr_activity",
+      "mcp__ccd_session__spawn_task",
+      "mcp__ccd_session__dismiss_task"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --delete:*)",
+      "Bash(git push origin --delete:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push -d:*)",
+      "Bash(git push origin -d:*)",
+      "Bash(git push origin --force:*)",
+      "Bash(git push origin -f:*)"
+    ]
+  }
+}
