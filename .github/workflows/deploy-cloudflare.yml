@@ -1,8 +1,8 @@
 name: Deploy Cloudflare
 
 # Plans and applies `deploy/tofu/cloudflare/` in one GitHub environment, with the Cloudflare token
-# of that environment. The caller sets the concurrency group of the environment, so one deploy runs
-# at a time.
+# of that environment. The caller passes `secrets: inherit`, or the job reads an empty token. The
+# caller sets the concurrency group of the environment, so one deploy runs at a time.
 on:
   workflow_call:
     inputs:
@@ -55,7 +55,7 @@ jobs:
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
-          echo "::warning::The GitHub environment '${{ inputs.environment }}' has no secret CLOUDFLARE_API_TOKEN, so CD skips deploy/tofu/cloudflare/"
+          echo "::warning::The job reads no secret CLOUDFLARE_API_TOKEN. Either the GitHub environment '${{ inputs.environment }}' has none, or the caller passes no secrets, so CD skips deploy/tofu/cloudflare/"
           echo "deploy=false" >> "${GITHUB_OUTPUT}"
           exit 0
         fi

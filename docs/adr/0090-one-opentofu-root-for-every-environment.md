@@ -164,6 +164,38 @@ The frontend then fails every Turnstile check until the owner copies the new sec
 - The bindings and secrets of the Pages project stay steps in the dashboard
   ([ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md)).
 
+## Amendment 5: CD Passes the Secrets to the Cloudflare Deploy
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-21 |
+| Decided by | Claude, within its task: `secrets: inherit` on the call, after the first CD run read an empty token |
+
+**Reason.** A called workflow reads only the secret names that its caller passes. The GitHub
+environment of the job then supplies the value for those names. The first CD run after
+Amendment 4 passed no secrets, so the job read an empty `CLOUDFLARE_API_TOKEN` and skipped the
+apply, although the environment `development` holds the secret
+([CD run 50804973249](https://github.com/ironcapitaleu/arkad/actions/runs/50804973249), accessed
+2026-12-21).
+
+**Decision.** `cd.yaml` calls `deploy-cloudflare.yml` with `secrets: inherit`, as it calls
+`supabase-config.yml`. This replaces the words "never from a secret of the repository" in
+Decision 1 of Amendment 4: the environment secret wins whenever it exists, and a repository secret
+`CLOUDFLARE_API_TOKEN` fills in only when the environment has none.
+
+**Options.** The called workflow can declare `CLOUDFLARE_API_TOKEN` under `on.workflow_call`, and
+the caller passes only that name. It narrows what the job receives, but `cd.yaml` would then use
+two patterns for one need. The risk of `inherit` is low, because the called workflow lives in this
+repository and reads one secret.
+
+**Consequences.**
+
+- Every caller of `deploy-cloudflare.yml`, such as a later production deploy, passes
+  `secrets: inherit`. The header of the called workflow says so.
+- A repository secret `CLOUDFLARE_API_TOKEN` would stand in for a deleted environment secret.
+  Claude could not list the repository secrets on 2026-12-21, so the owner removes such a secret if
+  one exists, and adds none.
+
 ## Options Considered
 
 Compared on 2026-12-02.
