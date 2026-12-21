@@ -215,8 +215,8 @@ Then:
 1. Check that the required check `ci (ubuntu-22.04)` is green on the head, and that no 🔴 or 🟡
    finding is open. Note the head SHA. If CI still runs, wait for its event. If the check is red,
    fix it and return to Step 5.
-2. If the brief says "report, do not merge", skip to item 4. If the PR changes `deploy/tofu/` or a
-   migration, follow `AGENTS.md`, "Pull Request Creation", on the plan.
+2. If the brief says "report, do not merge", skip to item 4. If the PR changes a resource in
+   `deploy/tofu/` that holds data, ask the owner as `AGENTS.md`, "Pull Request Creation", says.
 3. Squash-merge the head you checked:
    `gh api -X PUT repos/{owner}/{repo}/pulls/{pr_number}/merge -f merge_method=squash -f sha=<head SHA>`.
    If GitHub answers 409, the head moved: return to Step 2. If GitHub refuses the merge for
@@ -259,7 +259,7 @@ items you did not address.
 
 - **Never force-push** during iteration
 - **Never resolve a comment without implementing it** (or explicitly explaining why it was skipped)
-- **Max 3 autonomous iterations** before consulting the human. A round with only 🟣 findings does
+- **Max 3 iterations**, then stop and report to the human without a merge. A round with only 🟣 findings does
   not count. After 2 such rounds in a row, fix the correct nits and push, request no review, and
   merge as Step 8 says. List the fixes no review saw
 - **Never change the PR scope** — if feedback suggests new features or large refactors, flag

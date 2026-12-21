@@ -540,9 +540,10 @@ approving review, and no one approves the PR of an agent. The merge passes throu
 bypass of the owner's token, so GitHub logs it as a bypass.
 
 A merge to `main` starts CD, which builds the images and applies `deploy/tofu/` in `development`.
-This deploy to dev needs no question. If the PR changes `deploy/tofu/` or a migration, read the
-plan first. If the plan deletes or replaces a resource that holds data, ask the owner before you
-merge.
+This deploy to dev needs no question. If the PR changes or removes a resource in `deploy/tofu/`
+that holds data, such as a bucket, a BigQuery dataset or table, or the image registry, ask the
+owner before you merge. CD stops a delete of a bucket or the registry, but not of a dataset or a
+table.
 
 Open a PR only when the task changes files in the repository. A ticket whose output lives outside
 the repository gets no PR. For example, a SPIKE that ends in a Linear document reports its findings

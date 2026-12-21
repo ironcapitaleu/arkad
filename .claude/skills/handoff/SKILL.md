@@ -125,9 +125,9 @@ that changes a rule of `pr-iterate`, such as "A 🟣 finding never starts a push
   another branch, such as `claude/*`, never push to it. If the push to `<branch name>` fails, stop
   and report the blocker.
 - <If the end is a PR:> If "In flight" names an open PR for the branch, push to it and open no new
-  PR. Otherwise, you must open the PR against `main` without asking. Then run `pr-iterate`. When
-  a review finds nothing new and CI is green, merge it and report. <Only if the user wants to
-  review the PR first:> Report, do not merge.
+  PR. Otherwise, you must open the PR against `main` without asking. Then run `pr-iterate`, which
+  merges the PR at its Step 8 and reports. <Only if the user wants to review the PR first:>
+  Report, do not merge.
   <If the end is a document, a branch, or a report:> Open no PR.
 
 # Reporting
