@@ -149,7 +149,7 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
      tofu output -raw turnstile_secret | pbcopy
      ```
 
-   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC of the visitor ID
+   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC that makes the visitor ID
      ([ADR 0139](../../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A new key starts every
      count at zero:
 

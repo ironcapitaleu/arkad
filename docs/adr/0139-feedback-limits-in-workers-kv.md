@@ -76,8 +76,8 @@ Rate Limiting binding.
   get a refused write. Decision 4 covers it.
 - The owner generates `FEEDBACK_HASH_KEY` once per environment, with `openssl rand -hex 32`, and
   sets it in the Pages project. A new key starts every count at zero.
-- A window starts at a fixed time, so a visitor can send 10 reports in 2 minutes around the full
-  hour, and 40 around 00:00 UTC.
+- A window starts at a fixed time. So a visitor can send 10 reports in 2 minutes around the full
+  hour, and 40 in about 6 hours around 00:00 UTC.
 - Visitors behind one IPv4 address, such as an office, share one count.
 - A preview of a branch binds the namespace of development, but its Turnstile check fails, because
   the widget does not allow `pages.dev`.
