@@ -94,7 +94,7 @@ This file or the skill that holds the rule is its record.
 - A design doc explains how the code works. An ADR explains why one option won. Link from the
   design doc to the ADR. Do not copy the decision into the design doc.
 - Never rewrite an ADR on `main`. Add an amendment to it, or write a new ADR that supersedes it.
-  Before the merge, fix the ADR in its own PR.
+  Before the merge, fix the ADR in the PR that adds it.
 
 The **[`adr` skill](.claude/skills/adr/SKILL.md)** holds the template and the procedure. Read it
 before you write or amend an ADR.

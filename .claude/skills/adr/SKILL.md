@@ -140,9 +140,9 @@ add sections, as `docs/adr/0001-mvp-database.md` does.
 
 - One ADR holds one decision. Two decisions that can change apart from each other get two ADRs.
 - An ADR records the thinking at its date. Never rewrite an ADR on `main`. Amend it or supersede
-  it. Before the merge, fix the ADR in its own PR.
+  it. Before the merge, fix the ADR in the PR that adds it.
 - An ADR has no approval step. Never ask a person to accept an ADR.
-- ADRs up to 0134 have a `Status` row with "Proposed" or "Accepted". Read the row as history. Each
+- ADRs up to 0134 have a `Status` row. Read the row as history. Each
   of them binds later work, as an ADR with a `Decided by` row does, unless it is superseded. Do
   not change the row, and do not add one to a new ADR.
 - Every count, size, and time has a date and a source. Every link to a page or an item outside the
