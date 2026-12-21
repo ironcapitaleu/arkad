@@ -168,10 +168,9 @@ jobs:
     # The summary lists the outputs that the frontend copies, such as the ID of the KV namespace, so
     # nobody looks them up in the dashboard. `tofu output -json` prints a sensitive value in clear
     # text, so the filter keeps only the outputs that are not sensitive.
-    # `shell: bash` sets `pipefail`, and the outputs are read before the table, so a failed
-    # `tofu output` fails the step rather than writing an empty table.
+    # The step reads the outputs before it writes the table. If `tofu output` fails, `-e` stops the
+    # step, so the summary never shows an empty table.
     - name: List the Outputs
-      shell: bash
       env:
         ENVIRONMENT_NAME: ${{ inputs.environment }}
       run: |
