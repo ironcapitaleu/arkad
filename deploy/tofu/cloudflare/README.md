@@ -142,10 +142,18 @@ commands in `deploy/tofu/cloudflare/`.
      ```
 
    - Set the secret `TURNSTILE_SECRET_KEY`. The output is sensitive, so pipe it to the clipboard
-     rather than the terminal:
+     rather than the terminal. On Linux, use `xclip -selection clipboard` in place of `pbcopy`:
 
      ```bash
      tofu output -raw turnstile_secret | pbcopy
+     ```
+
+   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC of the IP
+     ([ADR 0139](../../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A new key starts every
+     count at zero:
+
+     ```bash
+     openssl rand -hex 32 | pbcopy
      ```
 
 ## Provider Upgrade
