@@ -9,7 +9,7 @@
 //! - `www.sec.gov` — Live Notes files, asked for with `HEAD` requests
 //!
 //! The tests call the live SEC, so they are `#[ignore]`. Run them with
-//! `cargo test -p sec --test sec_client -- --ignored`.
+//! `cargo test -p sec --test it -- sec_client:: --ignored`.
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;

@@ -8,7 +8,7 @@
 //! - `www.sec.gov`: the Notes files of 2009q1 (28 KB) and 2009q2 (534 KB)
 //!
 //! The tests call the live SEC, so they are `#[ignore]`. Run them with
-//! `cargo test -p sec --test notes_backfill -- --ignored`.
+//! `cargo test -p sec --test it -- notes_backfill:: --ignored`.
 
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};

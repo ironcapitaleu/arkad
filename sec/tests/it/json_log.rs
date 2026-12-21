@@ -9,8 +9,8 @@
 
 // The tests write to a buffer, not to stdout, so `init_logger` would fire `dead_code`.
 #[expect(dead_code)]
-#[path = "../src/bin/shared/json_log.rs"]
-mod json_log;
+#[path = "../../src/bin/shared/json_log.rs"]
+mod shared_json_log;
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
@@ -19,7 +19,7 @@ use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use tracing_subscriber::fmt::MakeWriter;
 
-use json_log::json_subscriber;
+use shared_json_log::json_subscriber;
 
 const LOCK_EXPECT: &str =
     "Given a writer that never panics while it holds the lock, the lock should never be poisoned";

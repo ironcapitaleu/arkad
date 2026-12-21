@@ -61,7 +61,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `
   - A call past the daily limit gets `429` with the code `quota_exceeded`. A call past the per-minute limit gets `429` with the code `rate_limited`. Both carry `Retry-After` with the `t` of that window, and the problem body names the window in `policy` and its reset in `resets_at`. The call does not count, and the handler does not run.
   - A failed count gets `500`, and the handler does not run.
 
-The repository holds the spec in `api/openapi.json`, and a test fails if the generated spec differs from it. If you change a route, write the file again and commit it: `UPDATE_OPENAPI=1 cargo test -p api --test openapi`.
+The repository holds the spec in `api/openapi.json`, and a test fails if the generated spec differs from it. If you change a route, write the file again and commit it: `UPDATE_OPENAPI=1 cargo test -p api --test it -- openapi::`.
 
 The workflow `.github/workflows/openapi.yaml` checks `api/openapi.json` on each PR with two jobs:
 
@@ -695,7 +695,7 @@ test user on the local stack and checks the token. CI starts no Supabase, so the
 
 ```bash
 SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SECRET_KEY=<secret key> \
-  cargo test -p api --test supabase_token_verifier -- --ignored
+  cargo test -p api --test it -- supabase_token_verifier:: --ignored
 ```
 
 Stop the stack with `supabase stop`.

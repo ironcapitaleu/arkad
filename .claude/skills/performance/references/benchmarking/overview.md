@@ -35,7 +35,7 @@ These are conclusions from measurement, not preferences. Each one rules out an o
   `MIN_REQUEST_INTERVAL`, a config constant, plus the SEC network latency. A deliberate config change
   then looks like a regression. A real code regression hides under the pacing floor.
 - **A test already guards the pacing constant, and no benchmark is needed.**
-  `sec/tests/rate_limiter.rs` asserts that N permits take at least (N − 1) times the interval. It
+  `sec/tests/it/rate_limiter.rs` asserts that N permits take at least (N − 1) times the interval. It
   reads real wall-clock through `Instant::now()`, which does not contradict the bullet above. Every
   assertion in that file is a **lower bound**. A leaky-bucket limiter can never release permits
   faster than its configured rate. Runner noise can only push the elapsed time up, never below the

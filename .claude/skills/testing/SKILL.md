@@ -15,7 +15,7 @@ allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion]
 ## Purpose
 
 Write, review, and improve tests for any part of the codebase. Covers unit tests (in-file),
-integration tests (`tests/` directory), and boilerplate trait-compliance tests. Proactively
+integration tests (`tests/it/`), and boilerplate trait-compliance tests. Proactively
 suggests meaningful tests and applies boilerplate tests wherever they're missing.
 
 ## Context Gathering
@@ -62,7 +62,7 @@ Based on this reasoning, suggest what tests to write/review and let the user con
   - Name the test after the type it passes to the helper, not after its module or the trait.
   - When two tests in one module differ only by a type parameter, that parameter names the test, as in `should_be_thread_safe_for_validate_cik_format_super_state`.
   - Always snake_case. Verbose names are fine.
-- **Location:** Unit tests in same file under `#[cfg(test)]`; integration tests in `tests/` directory
+- **Location:** Unit tests in same file under `#[cfg(test)]`; integration tests in `tests/it/`, as modules of `tests/it/main.rs`
 - **Assertions:** Use `pretty_assertions` (`assert_eq!`, `assert_ne!`)
 - **`.expect()` messages:** Explain WHY the operation should not fail in that context. Capitalize the first word. Do **NOT** end with a period
 - **No section-label comments:** Avoid `// Arrange` / `// Act` / `// Assert` markers — the structure speaks for itself
@@ -218,8 +218,10 @@ below says. Then the local run leaves it out, because the local run needs no ser
 end-to-end test that needs no service carries no `#[ignore]`, so the local run covers it.
 
 `.config/nextest.toml` lists the end-to-end tests in the `default-filter` of the profiles `ci` and
-`e2e`. If you add an end-to-end test in a new binary, add the binary to both filters. Otherwise the
-PR lane runs it and fails it at 5 s.
+`e2e`. A filter selects an integration test by its module in the binary `it`, such as
+`binary(=it) & test(/^silver_run::/)`. If you add an end-to-end test as a module of `it`, add
+`test(/^<module>::/)` to both filters. If it sets its own `#[global_allocator]`, add
+`binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
 
 ### Guard a Critical Rule on the PR Lane
 
@@ -227,7 +229,7 @@ A critical rule is a rule whose break gives wrong data, such as the balance shee
 roll-up check. Before you write an end-to-end test for such a rule, write unit tests that build the
 input in memory and check the rule.
 
-Example: `xbrl/tests/acceptance_balance_sheet_identity.rs` decompresses every Notes filing of the
+Example: `xbrl/tests/it/acceptance_balance_sheet_identity.rs` decompresses every Notes filing of the
 fixture set, resolves each with all rules, and runs the roll-up checks, in one test on one thread.
 It takes 36 to 39 s in a debug build, so it is an end-to-end test. The unit tests in
 `xbrl/src/core/roll_up_check.rs` build a series in memory and guard the identity on the PR lane.
@@ -555,18 +557,26 @@ async fn should_return_expected_success_response_for_fake_sec_client() {
 
 ### Structure
 
-Integration tests live in the crate's `tests/` directory, one file per component or concern:
+Each crate builds one integration test binary, `it`. Its tests live in `tests/it/`, one module per
+component or concern. `tests/it/main.rs` declares each module:
 
 ```
-sec/tests/
+sec/tests/it/
+├── main.rs                 # mod reqwest_client; mod sec_client; ...
 ├── reqwest_client.rs       # HTTP client against mock.codes
 ├── sec_client.rs           # SEC client against SEC EDGAR
 ├── sec_response.rs         # Response parsing with real data
-└── pipeline_coverage/      # Multi-file pipeline test
-    ├── main.rs
+└── pipeline_coverage/      # Module of several files
+    ├── mod.rs
     ├── builder.rs
     └── constants.rs
 ```
+
+To add a test file, create `tests/it/<name>.rs` and add `mod <name>;` to `tests/it/main.rs`. A test
+in it has the path `<name>::<test>`, so `cargo test -p sec --test it -- <name>::` runs the module.
+
+A binary holds one `#[global_allocator]`. A test that sets its own, such as a peak-memory test,
+stays its own binary in `tests/`, as `sec/tests/series_plan_peak_memory.rs` does.
 
 ### External dependencies documentation
 
@@ -618,7 +628,7 @@ Add a module-level docstring explaining how to run ignored tests:
 //!
 //! ## Running
 //! ```sh
-//! cargo test --test pipeline_coverage -- --ignored --nocapture --test-threads=1
+//! cargo test -p sec --test it -- pipeline_coverage:: --ignored --nocapture --test-threads=1
 //! ```
 ```
 
