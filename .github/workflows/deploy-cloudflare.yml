@@ -32,7 +32,8 @@ jobs:
       run:
         working-directory: deploy/tofu/cloudflare
     # `vars` and `secrets` hold the values of the GitHub environment only inside a job of that
-    # environment. `deploy/tofu/cloudflare/README.md`, "Variables", lists the values.
+    # environment, and `secrets` holds only the names the caller passes.
+    # `deploy/tofu/cloudflare/README.md`, "Variables", lists the values.
     env:
       STATE_BUCKET: ${{ vars.STATE_BUCKET }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -55,7 +56,7 @@ jobs:
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
         if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
-          echo "::warning::The job reads no secret CLOUDFLARE_API_TOKEN. Either the GitHub environment '${{ inputs.environment }}' has none, or the caller passes no secrets, so CD skips deploy/tofu/cloudflare/"
+          echo "::warning::The job reads no secret CLOUDFLARE_API_TOKEN, so CD skips deploy/tofu/cloudflare/. Check the secret of the GitHub environment '${{ inputs.environment }}' and the 'secrets: inherit' of the caller"
           echo "deploy=false" >> "${GITHUB_OUTPUT}"
           exit 0
         fi
