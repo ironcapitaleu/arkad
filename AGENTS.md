@@ -564,14 +564,15 @@ Never use a freeform PR body or a different structure.
 
 ## Working on Your Own
 
-An agent works from its brief and does not wait for the owner. It decides each open choice alone, records the reason in the PR description or
-in an ADR, and names the choice in its report.
+An agent works from its brief and does not wait for the owner. It decides each open choice alone,
+records the reason in the PR description or in an ADR, and names the choice in its report.
 
 An agent asks the owner first only for these actions:
 
 - A deploy to prod.
 - A deletion of stored data, in dev or in prod.
-- An action that costs money, such as a BigQuery query or a cloud job in dev.
+- An action that costs money, such as a BigQuery query or a cloud job in dev. The deploy to dev
+  that CD starts after a merge is not such an action ("Pull Request Creation").
 
 If a brief forbids an action, the brief wins.
 
