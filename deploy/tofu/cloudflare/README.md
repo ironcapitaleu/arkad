@@ -79,9 +79,10 @@ GitHub environment:
 
 It also reads `ENVIRONMENT`, `STATE_BUCKET`, `WORKLOAD_IDENTITY_PROVIDER`, and `DEPLOYER_EMAIL`,
 which [`../README.md`](../README.md) sets. Without `CLOUDFLARE_API_TOKEN`, the job stops with a
-warning. A plan that deletes a resource fails the job, and the owner applies it by hand, as
-"Apply" says. Step 5 and step 6 of "Apply" stay steps in the dashboard after each apply that
-creates or replaces the widget or the namespace.
+warning. A plan that deletes or replaces a resource fails the job, and the owner applies it by
+hand, as "Apply" says. After CD creates the widget or the namespace, the owner runs step 5 and
+step 6 of "Apply". If no one has applied development by hand, run step 3 of "Apply" before you
+set the token.
 
 ## Apply
 
