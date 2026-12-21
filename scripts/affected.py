@@ -307,10 +307,20 @@ def git(*arguments):
 
 def git_files():
     """Return the pairs of path and git object ID of every file of `HEAD`."""
+    return parse_ls_tree(git("ls-tree", "-r", "-z", "--full-tree", "HEAD"))
+
+
+def parse_ls_tree(output):
+    """Return the pairs of path and object ID from the output of `git ls-tree -r -z`.
+
+    `-z` ends each entry with NUL and keeps each path as it is, so a path with a tab, a quote, or
+    a byte outside ASCII stays in the key.
+    """
     files = []
-    for line in git("ls-tree", "-r", "--full-tree", "HEAD").splitlines():
-        meta, path = line.split("\t", 1)
-        files.append((path, meta.split()[2]))
+    for entry in output.split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            files.append((path, meta.split()[2]))
     return files
 
 

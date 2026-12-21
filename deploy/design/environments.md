@@ -220,8 +220,8 @@ development. Each job pins its image by digest.
 release combines it with the config
 ([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
 
-- **On a merge,** CD checks for `<binary>:<sha>` in development first. If the image exists, as on
-  a re-run, CD reuses its digest. Next CD checks for `<binary>:inputs-<key>`. The key of an image
+- **On a merge,** CD checks for `<image>:<sha>` in development first. If the image exists, as on
+  a re-run, CD reuses its digest. Next CD checks for `<image>:inputs-<key>`. The key of an image
   is a hash of the files its binary is built from and of the digests of the base images, which
   `python3 scripts/affected.py image-keys` prints
   ([ADR 0140](../../docs/adr/0140-reuse-images-by-a-key-of-their-inputs.md),
@@ -230,8 +230,8 @@ release combines it with the config
   `BINARIES`, so the build stage compiles only their binaries. It pushes each as
   `transform:<sha>`, and then tags its digest as `transform:inputs-<key>`. Then CD passes the
   references.
-- **On a tag,** CD checks for `<binary>:vX.Y.Z` in production first. If the image exists, as on a
-  rollback, CD reuses its digest. Otherwise CD resolves `<binary>:<sha>` of the tagged commit in
+- **On a tag,** CD checks for `<image>:vX.Y.Z` in production first. If the image exists, as on a
+  rollback, CD reuses its digest. Otherwise CD resolves `<image>:<sha>` of the tagged commit in
   development, copies that digest to production, and tags it with the git tag, such as
   `transform:v1.4.0`. Then CD passes the references in production. If a binary has neither image,
   the copy fails.
@@ -259,7 +259,7 @@ SBOM attestations, so the digest names one image manifest.
 
 The repository of each environment has immutable tags on, so a tag such as `transform:v1.4.0`
 always names the same digest. The repository `ironcapitaleu/arkad` has a tag ruleset with no bypass
-actor. It blocks the update and the deletion of tags `v*`. So `<binary>:vX.Y.Z` in production
+actor. It blocks the update and the deletion of tags `v*`. So `<image>:vX.Y.Z` in production
 always belongs to the commit of the git tag.
 
 ## Data Path from Bronze to Silver
@@ -455,7 +455,7 @@ reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job.
 sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
 `cancel-in-progress: false`. So the plan and the apply of one run hold one slot, and one deploy of an
 environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
-cancels the waiting one, and applies every change. Every merge still leaves `<binary>:<sha>` in development.
+cancels the waiting one, and applies every change. Every merge still leaves `<image>:<sha>` in development.
 
 ## Domains of the Frontend
 

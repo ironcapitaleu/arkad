@@ -17,6 +17,7 @@ from affected import (
     image_input_files,
     image_key,
     main,
+    parse_ls_tree,
     parse_selection,
     select,
     test_commands,
@@ -465,6 +466,8 @@ class BaseImagesTest(unittest.TestCase):
 FILES = [
     ("Cargo.lock", "o1"),
     (".cargo/config.toml", "o2"),
+    (".cargo-x/a", "o19"),
+    ("Dockerfile", "o20"),
     ("README.md", "o3"),
     ("api/Cargo.toml", "o4"),
     ("api/src/lib.rs", "o5"),
@@ -473,7 +476,9 @@ FILES = [
     ("gold/contract/company.schema.json", "o8"),
     ("gold/design/export.md", "o9"),
     ("gold/src/lib.rs", "o10"),
+    ("gold/src/notes.md", "o21"),
     ("gold/tests/it/main.rs", "o11"),
+    ("golden/x.rs", "o22"),
     ("sec/Cargo.toml", "o12"),
     ("sec/src/lib/lib.rs", "o13"),
     ("sec/src/tests/fixture.rs", "o14"),
@@ -491,6 +496,7 @@ class ImageInputFilesTest(unittest.TestCase):
         expected_result = [
             (".cargo/config.toml", "o2"),
             ("Cargo.lock", "o1"),
+            ("Dockerfile", "o20"),
             ("api/Cargo.toml", "o4"),
             ("gold/Cargo.toml", "o7"),
             ("gold/contract/company.schema.json", "o8"),
@@ -510,6 +516,7 @@ class ImageInputFilesTest(unittest.TestCase):
         expected_result = [
             (".cargo/config.toml", "o2"),
             ("Cargo.lock", "o1"),
+            ("Dockerfile", "o20"),
             ("api/Cargo.toml", "o4"),
             ("gold/Cargo.toml", "o7"),
             ("sec/Cargo.toml", "o12"),
@@ -521,6 +528,20 @@ class ImageInputFilesTest(unittest.TestCase):
         ]
 
         result = image_input_files(package, WORKSPACE, FILES)
+
+        self.assertEqual(result, expected_result)
+
+
+class ParseLsTreeTest(unittest.TestCase):
+    def test_should_keep_a_path_with_a_tab_and_bytes_outside_ascii(self):
+        output = (
+            "100644 blob aaa\tsec/src/\u00fc.rs\0"
+            "100644 blob bbb\tsec/src/a\tb.rs\0"
+        )
+
+        expected_result = [("sec/src/\u00fc.rs", "aaa"), ("sec/src/a\tb.rs", "bbb")]
+
+        result = parse_ls_tree(output)
 
         self.assertEqual(result, expected_result)
 
