@@ -168,13 +168,18 @@ jobs:
     # The summary lists the outputs that the frontend copies, such as the ID of the KV namespace, so
     # nobody looks them up in the dashboard. `tofu output -json` prints a sensitive value in clear
     # text, so the filter keeps only the outputs that are not sensitive.
+    # `shell: bash` sets `pipefail`, and the outputs are read before the table, so a failed
+    # `tofu output` fails the step rather than writing an empty table.
     - name: List the Outputs
+      shell: bash
+      env:
+        ENVIRONMENT_NAME: ${{ inputs.environment }}
       run: |
+        outputs="$(tofu output -json)"
         {
-          echo "### Outputs of ${{ inputs.environment }}"
+          echo "### Outputs of ${ENVIRONMENT_NAME}"
           echo
           echo "| Output | Value |"
           echo "| ------ | ----- |"
-          tofu output -json \
-            | jq -r 'to_entries[] | select(.value.sensitive == false) | "| `\(.key)` | `\(.value.value)` |"'
+          jq -r 'to_entries[] | select(.value.sensitive == false) | "| `\(.key)` | `\(.value.value)` |"' <<< "${outputs}"
         } >> "${GITHUB_STEP_SUMMARY}"
