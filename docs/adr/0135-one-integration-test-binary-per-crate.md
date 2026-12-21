@@ -3,8 +3,8 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-21 |
-| Decided by | The project owner, in the chat of STA-861 ([STA-861 comment `e0e15e7f`](https://linear.app/state-machine/issue/STA-861#comment-e0e15e7f), accessed 2026-12-21) |
-| Ticket | [STA-861](https://linear.app/state-machine/issue/STA-861), accessed 2026-12-21 |
+| Decided by | The project owner, in ([STA-861 comment `e0e15e7f`](https://linear.app/state-machine/issue/STA-861#comment-e0e15e7f), accessed 2026-12-21) |
+| Ticket | ([STA-861](https://linear.app/state-machine/issue/STA-861), accessed 2026-12-21) |
 
 ## Context
 
@@ -51,9 +51,10 @@ In CI, with a warm cache, the `Tests` step built in 53.6 s with 21 binaries at `
 (2026-12-21). At `63da58d` (2026-12-20) it built in 61 s with 62 binaries.
 
 - A spends 30 s less CPU on the integration test targets, and 32 s less in all.
-- In CI, A builds 7 s faster. In the local session, the wall times of A and B lie within 3 s of
-  each other. The critical path is the unit test binary of `sec`, which takes 40 s and does not
-  change. The integration test targets compile next to it.
+- The wall time of the build drops by less than the spread of the runs. In the local session, A
+  and B lie within 3 s of each other. In CI, one run each, on different commits, gave 53.6 s for A
+  and 61 s for B. The critical path is the unit test binary of `sec`, which takes 40 s and does
+  not change. The integration test targets compile next to it.
 - nextest starts each test in its own process with A and with B, so the run time does not change.
 
 ## Consequences
@@ -66,13 +67,13 @@ In CI, with a warm cache, the `Tests` step built in 53.6 s with 21 binaries at `
 - The profile `e2e` no longer runs the 116 unit tests of the binary target `daily_filings` of `sec`.
   Its old filter matched them by binary name. The PR lane still runs them. Profile `e2e` lists 211
   tests, not 327.
+- STA-863, a CI that tests only the crates a PR changes, builds on this layout.
 - Not covered: the two peak-memory tests stay two more binaries.
 
 ## Open Questions
 
-- If a runner with more vCPUs makes the integration test targets the critical path, the gain in
-  wall time grows.
-- STA-863, a CI that tests only the crates a PR changes, builds on this layout.
+- A runner with more vCPUs can make the integration test targets the critical path. Then the
+  wall-time gain grows. A measurement on such a runner answers it.
 
 ## Sources
 
