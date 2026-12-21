@@ -2,19 +2,27 @@
 
 import contextlib
 import io
+import subprocess
 import unittest
+from unittest import mock
 
 from affected import (
     ALL,
     Crate,
+    base_images,
     clippy_commands,
     crates_from_metadata,
     doc_commands,
     format_selection,
+    git_object_id,
+    image_input_paths,
+    image_key,
+    image_packages,
     main,
     parse_selection,
     select,
     test_commands,
+    with_dependencies,
 )
 
 # The workspace graph: `gold` depends on `storage`, `api` on `storage` and `xbrl`, and `sec` on
@@ -364,6 +372,174 @@ class CommandsTest(unittest.TestCase):
         ]
 
         result = doc_commands(selection)
+
+        self.assertEqual(result, expected_result)
+
+
+class WithDependenciesTest(unittest.TestCase):
+    def test_should_return_each_dependency_at_any_depth_for_sec(self):
+        names = {"sec"}
+
+        expected_result = {"sec", "state_maschine", "storage", "xbrl"}
+
+        result = with_dependencies(names, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_return_the_crate_alone_when_it_has_no_dependency(self):
+        names = {"storage"}
+
+        expected_result = {"storage"}
+
+        result = with_dependencies(names, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+
+class ImagePackagesTest(unittest.TestCase):
+    def test_should_read_each_package_flag_across_continued_lines(self):
+        dockerfile = (
+            "# linked by `cargo zigbuild`, built with `docker build -t arkad .`\n"
+            "RUN cargo zigbuild --release --locked -p sec \\\n"
+            "        -p gold --features tracing-logging \\\n"
+            "        --target x86_64-unknown-linux-musl\n"
+            "RUN mkdir -p /out/home/arkad\n"
+        )
+
+        expected_result = {"gold", "sec"}
+
+        result = image_packages(dockerfile)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_read_the_long_package_flag_in_both_forms(self):
+        dockerfile = "RUN cargo zigbuild --release -p sec --package gold --package=storage\n"
+
+        expected_result = {"gold", "sec", "storage"}
+
+        result = image_packages(dockerfile)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_fail_when_the_dockerfile_has_no_zigbuild_instruction(self):
+        dockerfile = "# built by `cargo zigbuild -p sec`\nRUN cargo build -p sec\n"
+
+        with self.assertRaises(ValueError):
+            image_packages(dockerfile)
+
+    def test_should_fail_when_the_zigbuild_instruction_has_no_package_flag(self):
+        dockerfile = "RUN cargo zigbuild --release --workspace\n"
+
+        with self.assertRaises(ValueError):
+            image_packages(dockerfile)
+
+
+class BaseImagesTest(unittest.TestCase):
+    def test_should_list_each_pulled_image_once_and_skip_the_stages(self):
+        dockerfile = (
+            "FROM --platform=linux/amd64 gcr.io/distroless/static-debian13 AS distroless\n"
+            "FROM --platform=linux/amd64 rust:1.99.1-trixie AS build\n"
+            "FROM distroless AS runtime\n"
+            "FROM runtime AS backfill\n"
+            "FROM rust:1.99.1-trixie\n"
+        )
+
+        expected_result = ["gcr.io/distroless/static-debian13", "rust:1.99.1-trixie"]
+
+        result = base_images(dockerfile)
+
+        self.assertEqual(result, expected_result)
+
+
+class ImageInputPathsTest(unittest.TestCase):
+    def test_should_list_built_folders_other_manifests_and_root_files_for_sec_and_gold(self):
+        packages = {"sec", "gold"}
+
+        expected_result = [
+            ".cargo",
+            ".dockerignore",
+            ".github/workflows/cd.yaml",
+            "Cargo.lock",
+            "Cargo.toml",
+            "Dockerfile",
+            "api/Cargo.toml",
+            "gold",
+            "rust-toolchain.toml",
+            "sec",
+            "state_maschine",
+            "storage",
+            "xbrl",
+        ]
+
+        result = image_input_paths(packages, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_list_the_manifest_of_every_crate_outside_the_build_for_gold(self):
+        packages = {"gold"}
+
+        expected_result = [
+            ".cargo",
+            ".dockerignore",
+            ".github/workflows/cd.yaml",
+            "Cargo.lock",
+            "Cargo.toml",
+            "Dockerfile",
+            "api/Cargo.toml",
+            "gold",
+            "rust-toolchain.toml",
+            "sec/Cargo.toml",
+            "state_maschine/Cargo.toml",
+            "storage",
+            "xbrl/Cargo.toml",
+        ]
+
+        result = image_input_paths(packages, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+
+class ImageKeyTest(unittest.TestCase):
+    def test_should_hash_one_line_per_path_and_object_id_and_per_base_image(self):
+        objects = [("Cargo.lock", "aaa"), ("sec", "bbb")]
+        bases = [("rust:1", "sha256:ccc")]
+
+        expected_result = "7fe65fe411c19f29acafacca86c21332595600db203450181beaea9d140437e4"
+
+        result = image_key(objects, bases)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_change_the_key_when_a_base_image_moves(self):
+        objects = [("Cargo.lock", "aaa"), ("sec", "bbb")]
+        bases = [("rust:1", "sha256:ddd")]
+
+        expected_result = "5423917e0e0154b8e82810abcb83fe451b0fb2540678300085596531e8e97a70"
+
+        result = image_key(objects, bases)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_change_the_key_when_one_object_id_changes(self):
+        objects = [("Cargo.lock", "aaa"), ("sec", "eee")]
+        bases = [("rust:1", "sha256:ccc")]
+
+        expected_result = "4991f079c185f2de98212b9f5b9ac2d2de372051858564d32918cbe61d9cbf03"
+
+        result = image_key(objects, bases)
+
+        self.assertEqual(result, expected_result)
+
+
+class GitObjectIdTest(unittest.TestCase):
+    def test_should_return_absent_when_the_commit_does_not_hold_the_path(self):
+        path = ".cargo"
+        missing = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="")
+
+        expected_result = "absent"
+
+        with mock.patch("affected.subprocess.run", return_value=missing):
+            result = git_object_id(path)
 
         self.assertEqual(result, expected_result)
 
