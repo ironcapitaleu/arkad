@@ -314,8 +314,8 @@ pub struct FilingRows {
   the shares only per class of stock or on an equity component, after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
   class sum from a common-stock component. A unit of `transform_version` 6 or later holds the
-  total with the rule `class-sum`, which counts a class that a filing reports twice only once
-  ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
+  total with the rule `core/share-total/class-sum`, which counts a class that a filing reports
+  twice only once ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
   version gets it from a full replay with `ARKAD_UNITS=all`. The history needs this replay. The
   project lead decides when it runs ("Replays" of the job design).
 - `StandardizeFiling` also adds one candidate of `SharesOutstanding` per class of stock and date,
@@ -324,8 +324,8 @@ pub struct FilingRows {
   Amendment 2). A unit of `transform_version` 8 or later holds them. A unit of an older version
   gets them from a full replay with `ARKAD_UNITS=all`, which the project lead starts.
 - A member of the class-of-stock axis that is other stock, such as preferred or treasury stock,
-  counts in neither the class sum nor the class candidates. The rules are `class-sum@3` and
-  `core/share-total/class@2`
+  counts in neither the class sum nor the class candidates. The rules are
+  `core/share-total/class-sum@3` and `core/share-total/class@2`
   ([ADR 0140](../../../docs/adr/0140-only-common-share-classes-count.md)). A unit of
   `transform_version` 9 or later follows this rule. A unit of an older version follows it after a
   full replay with `ARKAD_UNITS=all`, which the project lead starts.
