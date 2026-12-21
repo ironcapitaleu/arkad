@@ -217,6 +217,7 @@ Then:
    fix it and return to Step 5.
 2. If the brief says "report, do not merge", skip to item 4. If the PR changes a resource in
    `deploy/tofu/` that holds data, ask the owner as `AGENTS.md`, "Pull Request Creation", says.
+   Merge only if the owner agrees. Otherwise, skip to item 4.
 3. Squash-merge the head you checked:
    `gh api -X PUT repos/{owner}/{repo}/pulls/{pr_number}/merge -f merge_method=squash -f sha=<head SHA>`.
    If GitHub answers 409, the head moved: return to Step 2. If GitHub refuses the merge for
