@@ -164,3 +164,17 @@ jobs:
       run: |
         gcloud storage cp "${PLAN_OBJECT}" tfplan
         tofu apply tfplan > /dev/null
+
+    # The summary lists the outputs that the frontend copies, such as the ID of the KV namespace, so
+    # nobody looks them up in the dashboard. `tofu output -json` prints a sensitive value in clear
+    # text, so the filter keeps only the outputs that are not sensitive.
+    - name: List the Outputs
+      run: |
+        {
+          echo "### Outputs of ${{ inputs.environment }}"
+          echo
+          echo "| Output | Value |"
+          echo "| ------ | ----- |"
+          tofu output -json \
+            | jq -r 'to_entries[] | select(.value.sensitive == false) | "| `\(.key)` | `\(.value.value)` |"'
+        } >> "${GITHUB_STEP_SUMMARY}"
