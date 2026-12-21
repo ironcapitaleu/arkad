@@ -1,5 +1,5 @@
 {
-  "description": "Each date shows the classes of the filing whose total it shows, adjusted for later splits. A blocked class drops out. A member on two axes counts once, with the axis that sorts first. A class takes the label of the latest filing that labels it, with a terse label first within one filing, else the words of its member. A later filing that repeats the total of a date without its classes keeps the classes of the earlier filing, also across a split. The classes also stay if the later total differs by less than 1%, and drop out if it differs by more.",
+  "description": "Each date shows the classes of the latest filing that counts a class at the date, adjusted for the splits after that filing, if the total of that filing is within 1% of the total of the date. A blocked class drops out. A member on two axes counts once, with the axis that sorts first. A class takes the label of the latest filing that labels it, with a terse label first within one filing, else the words of its member. A later filing that repeats the total of a date without its classes keeps the classes of the earlier filing, also across a split. The classes also stay if the later total differs by less than 1%, and drop out if it differs by 1% or more.",
   "sql": "shares.sql",
   "mode": "select",
   "args": {}

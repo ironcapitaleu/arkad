@@ -124,7 +124,7 @@ WITH
       dates.latest.total * latest_factors.factor AS shares,
       CAST(first_factors.factor AS FLOAT64) AS split_factor,
       -- The classes count only if the total of their filing, after splits, is within 1% of the
-      -- total of the date. A later filing can restate a total by a few shares. A blocked class has
+      -- total of the date. A later filing can restate a total by a small amount. A blocked class has
       -- no value and drops out.
       IF(
         ABS(
