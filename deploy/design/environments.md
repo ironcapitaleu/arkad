@@ -483,7 +483,7 @@ flowchart LR
 - The Turnstile widget of an environment allows only its canonical domain. Its site key is the
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
   under "Preview" for development.
-- The KV namespace `arkad-frontend-feedback-limits-<environment>` counts the feedback reports of
+- The KV namespace `arkadic-frontend-feedback-limits-<environment>` counts the feedback reports of
   each visitor ([ADR 0139](../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A KV key holds
   the visitor ID and the number of its window of 1 hour or 1 day, never the IP. The visitor ID is
   an HMAC, with the secret `FEEDBACK_HASH_KEY`, of the IPv4 address or of the IPv6 `/64`. A KV key

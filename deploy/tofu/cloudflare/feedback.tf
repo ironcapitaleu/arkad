@@ -2,5 +2,5 @@
 # the frontend can limit them. The Pages project binds it as `FEEDBACK_LIMITS`.
 resource "cloudflare_workers_kv_namespace" "feedback_limits" {
   account_id = var.account_id
-  title      = "arkad-frontend-feedback-limits-${var.environment}"
+  title      = "arkadic-frontend-feedback-limits-${var.environment}"
 }

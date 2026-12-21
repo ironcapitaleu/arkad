@@ -34,7 +34,7 @@ address after it expands `::`.
    page.** No second widget exists. The widget allows only the canonical domain, so the check holds
    on `arkadic.dev` and `arkadic.com`, not on the `pages.dev` preview of a branch.
 2. **The function counts the reports of each visitor in the KV namespace
-   `arkad-frontend-feedback-limits-<environment>`, bound as `FEEDBACK_LIMITS`.** It allows 5
+   `arkadic-frontend-feedback-limits-<environment>`, bound as `FEEDBACK_LIMITS`.** It allows 5
    reports an hour and 20 a day.
 3. **A KV key holds the visitor ID and the number of its window, never the IP.** A key of the hour
    is `hour:<visitor ID>:<floor(unix seconds / 3600)>`, and a key of the day is
