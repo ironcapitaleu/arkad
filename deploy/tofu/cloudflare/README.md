@@ -61,10 +61,34 @@ permissions:
 
 Limit the token to the account and the zones of the environment.
 
+## CD
+
+On each push to `main`, `.github/workflows/deploy-cloudflare.yml` plans and applies this
+configuration in `development`, next to the deploy of `deploy/tofu/`. It reads these values of the
+GitHub environment:
+
+| Name | Kind | Value |
+| ---- | ---- | ----- |
+| `CLOUDFLARE_API_TOKEN` | Secret | The token of "Token" |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | `account_id` of "Variables" |
+| `PAGES_PROJECT` | Variable | `pages_project` |
+| `PAGES_TARGET` | Variable | `pages_target` |
+| `CANONICAL_DOMAIN` | Variable | `canonical_domain` |
+| `REDIRECT_HOSTS` | Variable | `redirect_hosts`, as a JSON list |
+| `REDIRECT_LIST_ID` | Variable | `redirect_list_id` |
+
+It also reads `ENVIRONMENT`, `STATE_BUCKET`, `WORKLOAD_IDENTITY_PROVIDER`, and `DEPLOYER_EMAIL`,
+which [`../README.md`](../README.md) sets. Without `CLOUDFLARE_API_TOKEN`, the job stops with a
+warning. A plan that deletes or replaces a resource fails the job, and the owner applies it by
+hand, as "Apply" says. After CD creates the widget or the namespace, the owner runs step 5 and
+step 6 of "Apply". If no one has applied development by hand, run step 3 of "Apply" before you
+set the token.
+
 ## Apply
 
-The owner applies by hand, with the login of `gcloud` that "First Apply" of
-[`../README.md`](../README.md) uses. Run the commands in `deploy/tofu/cloudflare/`.
+The owner applies by hand in production. In development, the owner runs step 3 before the first
+CD run, and applies by hand a plan that deletes or replaces a resource. Use the login of `gcloud` that
+"First Apply" of [`../README.md`](../README.md) uses. Run the commands in `deploy/tofu/cloudflare/`.
 
 1. Connect the configuration to the state bucket of the project of the environment. The state
    sits under the prefix `cloudflare`, next to the state of `deploy/tofu/`:

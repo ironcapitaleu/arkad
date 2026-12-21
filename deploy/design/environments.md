@@ -525,9 +525,10 @@ lists the values.
 
 ## Open Points
 
-- **The deploy of Cloudflare and Supabase.** CD does not plan or apply `deploy/tofu/cloudflare/`
-  or `deploy/tofu/supabase/`. The owner applies each by hand, as its `README.md` says, until a
-  workflow does.
+- **The deploy of Supabase.** CD does not plan or apply `deploy/tofu/supabase/`. The owner applies
+  it by hand, as its `README.md` says, until a workflow does.
+- **The deploy of Cloudflare in production.** CD applies `deploy/tofu/cloudflare/` only in
+  `development` (Amendment 4 of ADR 0090). The owner applies production by hand.
 - **The roles of `deployer`.** No apply has run as `deployer` yet. The first CD apply checks the
   list above. A missing role fails the apply and names the
   permission.

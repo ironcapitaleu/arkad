@@ -128,6 +128,42 @@ fails.
 - `deploy/tofu/supabase/` writes the versions of `api-database-url`. No other OpenTofu root writes
   a version of a secret.
 
+## Amendment 4: CD Applies the Cloudflare Root in Development
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-21 |
+| Decided by | The owner, in the chat: CD applies `deploy/tofu/cloudflare/`. Claude, within its task: the skip without a token and the gate on a delete or replace |
+
+**Reason.** Amendment 2 left `deploy/tofu/cloudflare/` to a hand apply until a workflow plans and
+applies it. The feedback panel of the frontend adds a KV namespace to that root
+([ADR 0139](0139-feedback-limits-in-workers-kv.md)), and the owner asked on 2026-12-21 that CD
+apply it.
+
+**Decision.**
+
+1. **On each push to `main`, `.github/workflows/deploy-cloudflare.yml` plans and applies
+   `deploy/tofu/cloudflare/` in `development`.** It reads the token from the secret
+   `CLOUDFLARE_API_TOKEN` of the GitHub environment, never from a secret of the repository.
+2. **Without the token, the job stops with a warning,** so CD stays green until the owner sets up
+   the environment.
+3. **A plan that deletes or replaces a resource fails the job.** The owner applies it by hand. A
+   replaced Turnstile widget gets a new secret that the Pages project does not hold yet, and a
+   deleted record takes a domain offline.
+
+**Options.** A gate on a delete of data only, as `deploy-tofu.yml` has, lets CD replace the widget.
+The frontend then fails every Turnstile check until the owner copies the new secret.
+
+**Consequences.**
+
+- The owner no longer applies `development` by hand, except step 3 of "Apply" in
+  `deploy/tofu/cloudflare/README.md` before the first run, and a plan that deletes or replaces a
+  resource.
+- Production stays a hand apply, because CD deploys only `development`.
+- A missing variable of the environment fails the plan, so CD turns red until the owner sets it.
+- The bindings and secrets of the Pages project stay steps in the dashboard
+  ([ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md)).
+
 ## Options Considered
 
 Compared on 2026-12-02.
