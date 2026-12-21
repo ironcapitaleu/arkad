@@ -53,6 +53,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The later builds reuse the cached build stage, so the binaries compile once.
+      - name: Build First Image With Cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: backfill
+          load: true
+          tags: arkad-backfill
+          cache-from: type=gha,scope=measure-chef
+          cache-to: type=gha,mode=max,scope=measure-chef
+
       - name: Build Images
         run: |
           docker build --load --target backfill -t arkad-backfill .

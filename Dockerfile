@@ -17,7 +17,7 @@ FROM --platform=linux/amd64 gcr.io/distroless/static-debian13 AS distroless
 
 # The build stage compiles every binary in one call. Every target shares its cache.
 # The tag names the version of `rust-toolchain.toml`. CI fails if the two differ.
-FROM --platform=linux/amd64 rust:1.99.1-trixie AS build
+FROM --platform=linux/amd64 rust:1.99.1-trixie AS toolchain
 ARG ZIGLANG_VERSION=0.17.0
 # The SHA-256 of the manylinux x86_64 wheel of `ziglang` ${ZIGLANG_VERSION}, from the PyPI JSON API.
 # Change it together with ZIGLANG_VERSION.
@@ -33,7 +33,18 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
     && chmod +x /opt/ziglang/zig \
     && ln -s /opt/ziglang/zig /usr/local/bin/zig \
     && cargo install --locked "cargo-zigbuild@${CARGO_ZIGBUILD_VERSION}" \
-    && rustup target add x86_64-unknown-linux-musl
+    && rustup target add x86_64-unknown-linux-musl \
+    && cargo install --locked cargo-chef@0.1.78
+WORKDIR /arkad
+
+FROM toolchain AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM toolchain AS build
+COPY --from=planner /arkad/recipe.json recipe.json
+RUN cargo chef cook --release --zigbuild --locked -p sec -p gold --features tracing-logging \
+        --target x86_64-unknown-linux-musl --recipe-path recipe.json
 # The binaries to compile, separated by spaces. The default compiles every binary. CD passes only
 # the binaries of the images it builds, so one build compiles each crate once.
 ARG BINARIES="backfill daily_filings gold-export series taxonomy_elements transform"
