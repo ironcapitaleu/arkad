@@ -498,7 +498,8 @@ lists the values.
 
 - **OpenTofu creates the project, and `supabase/config.toml` holds its settings.** `supabase
   config push` writes them, such as Auth and the mail templates. No OpenTofu root sets a setting of
-  a project ([ADR 0126](../../docs/adr/0126-supabase-settings-from-config-toml.md)).
+  a project ([ADR 0126](../../docs/adr/0126-supabase-settings-from-config-toml.md)). A merge to
+  `main` pushes them to `development`, as [`README.md`](../README.md), "Supabase Settings", says.
 - **OpenTofu creates the database password as a write-only value.** It sets the password on the
   project and writes the connection string as a version of the secret `api-database-url`. The
   root of GCP owns the secret, and this root writes only its versions, in the same apply as the

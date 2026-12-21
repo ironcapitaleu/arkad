@@ -258,12 +258,12 @@ sender_name = "env(SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME)"
 # Supabase sends "Confirm signup" to a new email and "Magic link" to a known one. Both mails hold
 # the code and the link to the confirm page of the frontend.
 [auth.email.template.confirmation]
-subject = "Your sign-in code"
-content_path = "./supabase/templates/sign_in.html"
+subject = "Your Arkadic sign-in code"
+content_path = "./supabase/templates/confirm-sign-up.html"
 
 [auth.email.template.magic_link]
-subject = "Your sign-in code"
-content_path = "./supabase/templates/sign_in.html"
+subject = "Your Arkadic sign-in code"
+content_path = "./supabase/templates/magic-link.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

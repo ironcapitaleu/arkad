@@ -1,0 +1,140 @@
+name: Supabase Config
+
+# Compares `supabase/config.toml` and the mail templates with the Supabase project of a GitHub
+# environment. With `apply`, it then pushes them (ADR 0126). A pull request that changes either
+# gets the comparison only, against `development`.
+on:
+  pull_request_target:
+    paths:
+      - supabase/config.toml
+      - supabase/templates/**
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub environment that holds the values, such as `development`.
+        required: true
+        type: string
+      apply:
+        description: Whether the job pushes the config after the comparison.
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  config:
+    name: ${{ inputs.apply && 'Push' || 'Compare' }} Supabase Config
+    # `pull_request_target` also gives the secrets to a pull request from a fork. Only a branch of
+    # this repository gets the access token.
+    if: >-
+      github.event_name != 'pull_request_target'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment || 'development' }}
+    # One push per environment runs at a time, and a newer push cancels a waiting one. Each
+    # comparison runs in its own group.
+    concurrency:
+      group: ${{ inputs.apply && format('supabase-config-{0}', inputs.environment) || format('supabase-config-{0}', github.run_id) }}
+      cancel-in-progress: false
+    # `config.toml` reads the Auth values with `env()`. The CLI reads the token from
+    # `SUPABASE_ACCESS_TOKEN`.
+    env:
+      ENVIRONMENT_NAME: ${{ inputs.environment || 'development' }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_AUTH_SITE_URL: ${{ vars.SUPABASE_AUTH_SITE_URL }}
+      SUPABASE_AUTH_REDIRECT_URL: ${{ vars.SUPABASE_AUTH_REDIRECT_URL }}
+      SUPABASE_AUTH_EMAIL_SMTP_ENABLED: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_ENABLED }}
+      SUPABASE_AUTH_EMAIL_SMTP_HOST: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_HOST }}
+      SUPABASE_AUTH_EMAIL_SMTP_USER: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_USER }}
+      SUPABASE_AUTH_EMAIL_SMTP_PASS: ${{ secrets.SUPABASE_AUTH_EMAIL_SMTP_PASS }}
+      SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL }}
+      SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME }}
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
+      SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID }}
+      SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET }}
+
+    steps:
+    # The job checks out only `config.toml` and the templates, as data. On a pull request it takes
+    # them from the head of the pull request. No code of the pull request runs with the token.
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        persist-credentials: false
+        sparse-checkout: |
+          /supabase/config.toml
+          /supabase/templates/
+        sparse-checkout-cone-mode: false
+
+    # On a pull request, `config.toml` comes from the pull request. A path in it, or a link in the
+    # checkout, could point the CLI at a file of the runner, such as `/proc/self/environ`. The
+    # comparison prints the content of a template, so it would print that file. A key that ends in
+    # `url_path` names a path of a URL, not a file.
+    - name: Check the Paths
+      if: github.event_name == 'pull_request_target'
+      shell: python3 -I {0}
+      run: |
+        import os
+        import sys
+        import tomllib
+
+        links = [
+            os.path.join(directory, name)
+            for directory, directories, files in os.walk("supabase")
+            for name in directories + files
+            if os.path.islink(os.path.join(directory, name))
+        ]
+        with open("supabase/config.toml", "rb") as file:
+            config = tomllib.load(file)
+
+        bad = []
+
+        def check(node, key):
+            if isinstance(node, dict):
+                for name, value in node.items():
+                    check(value, f"{key}.{name}" if key else name)
+            elif isinstance(node, list):
+                for value in node:
+                    check(value, key)
+            elif isinstance(node, str) and not key.endswith("url_path"):
+                parts = node.replace("\\", "/").split("/")
+                file_key = key.endswith(("path", "paths", "entrypoint", "import_map", "static_files"))
+                if node.startswith(("/", "~")) or ".." in parts or (file_key and "env(" in node):
+                    bad.append(f"{key} = '{node}'")
+
+        check(config, "")
+        for link in links:
+            print(f"::error::The pull request adds a link: {link}")
+        for item in bad:
+            print(f"::error::config.toml names a path outside the checkout: {item}")
+        sys.exit(1 if links or bad else 0)
+
+    # The CLI accepts an unset URL and would push it. An unset boolean fails the CLI with a message
+    # that does not name the GitHub environment.
+    - name: Check the Values
+      run: |
+        missing=0
+        for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_AUTH_SITE_URL \
+            SUPABASE_AUTH_REDIRECT_URL SUPABASE_AUTH_EMAIL_SMTP_ENABLED; do
+          if [ -z "${!name}" ]; then
+            echo "::error::The GitHub environment '${ENVIRONMENT_NAME}' has no value for ${name}"
+            missing=1
+          fi
+        done
+        exit "${missing}"
+
+    # The same version as the local stack of `ci.yaml`.
+    - uses: supabase/setup-cli@v3
+      with:
+        version: 3.2.0
+
+    # Read-only: prints each setting that differs. The project reports a secret only as a digest,
+    # so the log names a changed secret and never shows its value.
+    - name: Compare
+      run: supabase config diff --remote "${SUPABASE_PROJECT_REF}"
+
+    - name: Push
+      if: inputs.apply
+      run: supabase config push --remote "${SUPABASE_PROJECT_REF}" --yes

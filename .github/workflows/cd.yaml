@@ -92,6 +92,16 @@ jobs:
         done
         echo "images=${images}" >> "${GITHUB_OUTPUT}"
 
+  # The settings of the Supabase project need no image, so the push runs next to the build.
+  supabase:
+    name: Supabase Config of development
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/supabase-config.yml
+    with:
+      environment: development
+      apply: true
+    secrets: inherit
+
   deploy:
     name: Deploy development
     needs: images

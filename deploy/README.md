@@ -384,3 +384,74 @@ level `warn` or `error`:
 ```bash
 gcloud logging read 'resource.type="cloud_run_job" AND (jsonPayload.event=("unit_written" OR "unit_skipped" OR "unit_failed" OR "series_task_finished" OR "series_task_failed") OR jsonPayload.level=("warn" OR "error"))' --freshness=1h --format=json
 ```
+
+## Supabase Settings
+
+`.github/workflows/supabase-config.yml` pushes `supabase/config.toml` and the mail templates of
+`supabase/templates/` to the Supabase project of an environment, with `supabase config push`.
+OpenTofu creates the project and sets none of its settings
+([ADR 0126](../docs/adr/0126-supabase-settings-from-config-toml.md)).
+
+- **On a merge to `main`**, `cd.yaml` runs the push against `development`. The job runs
+  `supabase config diff`, then `supabase config push --yes`. The CLI documents that a push with no
+  change asks nothing and writes nothing.
+- **On a pull request** that changes `config.toml` or a template, the job runs only
+  `supabase config diff` against `development`. Its log shows each setting that the merge would
+  change.
+- **`production`** has no push yet. It follows with the deploy path of `production`
+  ([STA-327](https://linear.app/state-machine/issue/STA-327), accessed 2026-12-21).
+
+The push writes the sections that `config push` can write: `[api]`, `[db.settings]`,
+`[db.network_restrictions]`, `[db.ssl_enforcement]`, `[auth]` with the mail templates, and
+`[storage]`. It writes only what `config.toml` declares. The shared pooler keeps the defaults of
+Supabase, because `config push` cannot write `[db.pooler]`.
+
+### Values
+
+The job reads these values of the GitHub environment. `config.toml` reads each `SUPABASE_AUTH_*`
+value with `env()`.
+
+| Name | Kind | Meaning |
+| ---- | ---- | ------- |
+| `SUPABASE_ACCESS_TOKEN` | Secret | A personal access token of Supabase, of a member of the organization |
+| `SUPABASE_PROJECT_REF` | Variable | The reference of the project, the output `project_ref` of [`tofu/supabase/`](tofu/supabase/README.md) |
+| `SUPABASE_AUTH_SITE_URL` | Variable | The site URL, such as `https://arkadic.dev`. The mails link to `<site URL>/auth/confirm` |
+| `SUPABASE_AUTH_REDIRECT_URL` | Variable | The allowed redirect URL, such as `https://arkadic.dev/**` |
+| `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true` to send through `SUPABASE_AUTH_EMAIL_SMTP_*`, `false` for the mail server of Supabase |
+| `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server, when SMTP is on |
+| `SUPABASE_AUTH_EMAIL_SMTP_PASS` | Secret | The password of the mail server, when SMTP is on |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client of each OAuth app |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The secret of each OAuth app |
+
+- The first five values are required. If one is empty, the job fails and names it, before the
+  CLI runs.
+- The CLI sends a secret only if its section is on. Google and GitHub are off in `config.toml`, so
+  their secrets stay unsent while they are empty.
+- The project reports each secret only as a digest. So the log names a changed secret and never
+  shows its value.
+
+To set a value, run this command on a machine with a `gh` login as an admin of the repository. Use
+`gh secret set` for a secret:
+
+```bash
+gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
+```
+
+### The Comparison on a Pull Request
+
+The comparison needs the access token, which can change and delete projects. So the job runs on
+`pull_request_target`:
+
+- GitHub runs the workflow file of `main`, not the one of the pull request.
+- The job checks out only `config.toml` and `supabase/templates/` of the pull request, as data.
+  No code of the pull request runs with the token.
+- Before the CLI runs, the job checks each path in `config.toml`. It fails on a path that starts
+  with `/` or `~`, holds `..`, or takes a file path from `env()`. It also fails if the checkout
+  holds a link. Otherwise a template path such as `/proc/self/environ` makes the comparison print
+  the environment of the job. A key that ends in `url_path` names a path of a URL, and the check
+  skips it.
+- A pull request from a fork gets no comparison, because the job skips it.
+- GitHub masks the token in the log, also where `config.toml` names it in `env()`.
+
+A change to `supabase-config.yml` itself takes effect on a pull request only after it reaches
+`main`.

@@ -27,6 +27,53 @@ Some company mail servers run one.
    link carries the token hash. The page checks the hash only after the user clicks a button.
 2. **"Confirm signup" and "Magic link" use the same template**, `supabase/templates/sign_in.html`.
 
+## Amendment 1: Two Templates, Copied from the Frontend
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-21 |
+| Decided by | The project lead, in the chat of [STA-586](https://linear.app/state-machine/issue/STA-586) (accessed 2026-12-21) |
+
+**Reason.** The frontend renders the sign-in mails in its brand frame since 2026-12-12
+([STA-834](https://linear.app/state-machine/issue/STA-834), accessed 2026-12-21). Its React
+components in `src/emails/` render two mails, one per template of Supabase Auth.
+`npm run emails:export` writes them as `confirm-sign-up.html` and `magic-link.html`. The frontend
+does not commit the export. [STA-586](https://linear.app/state-machine/issue/STA-586) (accessed
+2026-12-21) pushes `supabase/config.toml` with `supabase config push`, which reads each template
+from a file of this repository.
+
+**Decision.**
+
+1. **"Confirm signup" and "Magic link" each have their own template**, `confirm-sign-up.html`
+   and `magic-link.html`. This replaces Decision 2. Decision 1 stays: both mails hold the code
+   and the link to `/auth/confirm`.
+2. **`supabase/templates/` holds a committed copy of the export of the frontend.** The frontend
+   holds the design. A change of a mail is a change of the component, an export, and a pull
+   request here that replaces both files.
+
+**Options.** On 2026-12-21 the owner chose the committed copy.
+
+| Option | How the HTML reaches `config push` | Template change in the preview of a pull request | Push depends on the frontend |
+| ------ | ---------------------------------- | ------------------------------------------------- | ---------------------------- |
+| **A (chosen): committed copy** | A pull request copies the export into `supabase/templates/` | Yes | No |
+| B: CD fetches the export | The frontend serves the export under `/email/` of each domain, and CD downloads it before the push | No | Yes: the live frontend of the environment |
+| C: the frontend pushes the templates | The CD of the frontend writes the templates to Supabase | No | Not applicable |
+
+- A keeps the push and its preview inside this repository.
+- B keeps one copy, but a push fails while the frontend does not serve the files. The frontend
+  also needs a step that publishes the export.
+- C makes a second tool write the Auth settings, which
+  [ADR 0126](0126-supabase-settings-from-config-toml.md) rules out, and the frontend needs the
+  Supabase token.
+
+**Consequences.**
+
+- The copy drifts from the design until a pull request replaces it.
+  `supabase/templates/README.md` names the commit of the frontend that the copy comes from.
+- Both mails load their images and their font from `https://arkadic.com/email/`, in each
+  environment. On 2026-12-21 the three files answered `200`.
+- The local stack sends the same two mails, so a local sign-in shows the brand frame.
+
 ## Options Considered
 
 Checked on 2026-11-18 on the local stack, Supabase CLI 3.2.0, on top of `main` at `68a45cf`.
