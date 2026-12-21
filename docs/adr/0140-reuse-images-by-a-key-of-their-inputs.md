@@ -109,3 +109,11 @@ be lower.
   ([create.go](https://github.com/docker/buildx/blob/v0.39.0/util/imagetools/create.go), accessed
   2026-12-21).
 - The cleanup policies: `deploy/tofu/registry.tf` at `f2b14a8`.
+
+## Amendment 1: One Key per Crate
+
+Date: 2026-12-21. Reason: a change to one crate built every image.
+[ADR 0141](0141-one-image-key-per-crate.md) gives each image its own key and builds only the stale
+images. It replaces the single key of decision 1 and the inputs of decision 2. The tags, the
+base digests, and the order of `<sha>` and `inputs-<key>` stay as decided here. The command is
+`python3 scripts/affected.py image-keys`.

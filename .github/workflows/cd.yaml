@@ -62,38 +62,43 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    # The key is a hash of every file the images are built from and of the digests of the base
-    # images (ADR 0140). The runner's stable cargo reads the workspace, so the job installs no
-    # toolchain.
-    - name: Compute Image Key
-      id: key
+    # Each image has a key: a hash of every file its binary is built from and of the digests of the
+    # base images (ADR 0140, ADR 0141). The runner's stable cargo reads the workspace, so the job
+    # installs no toolchain.
+    - name: Compute Image Keys
       env:
         RUSTUP_TOOLCHAIN: stable
       run: |
-        key="$(python3 scripts/affected.py image-key)"
-        echo "Image key: ${key}" | tee --append "${GITHUB_STEP_SUMMARY}"
-        echo "key=${key}" >> "${GITHUB_OUTPUT}"
+        python3 scripts/affected.py image-keys > "${RUNNER_TEMP}/image-keys.txt"
+        sed 's/^/Image key: /' "${RUNNER_TEMP}/image-keys.txt" | tee --append "${GITHUB_STEP_SUMMARY}"
 
-    # Each tag is immutable. A re-run of a commit reuses `<binary>:<sha>`. A commit with the key of
-    # an earlier build reuses `<binary>:inputs-<key>` and tags its digest with `<sha>`, so each
-    # commit names its images. A build pushes `<sha>` first and then tags `inputs-<key>`. If two
-    # runs with one key build at once, the second tag fails, and that run keeps its own `<sha>`. The builds share one builder, so the build stage compiles the
-    # binaries once. The step writes the map `images` of OpenTofu, from image name to reference
-    # (ADR 0097).
+    # Each tag is immutable. A re-run of a commit reuses `<image>:<sha>`. An image with the key of
+    # an earlier build reuses `<image>:inputs-<key>` and tags its digest with `<sha>`, so each
+    # commit names its images. The step builds the other images with one set of binaries, so the
+    # build stage runs once and compiles only the crates those binaries need. A build pushes
+    # `<sha>` first and then tags `inputs-<key>`. If two runs with one key build at once, the
+    # second tag fails, and that run keeps its own `<sha>`. The step writes the map `images` of
+    # OpenTofu, from image name to reference (ADR 0097).
     - name: Build and Push Images
       id: build
-      env:
-        KEY: ${{ steps.key.outputs.key }}
       run: |
         inspect() {
           docker buildx imagetools inspect "$1" --format '{{ .Manifest.Digest }}' 2> /dev/null
         }
-        images='{}'
-        for binary in backfill daily-filings transform series gold-export; do
-          image="${IMAGE_REPOSITORY}/${binary}"
+        declare -A binary_of key_of digest_of
+        while read -r name binary key; do
+          binary_of["${name}"]="${binary}"
+          key_of["${name}"]="${key}"
+        done < "${RUNNER_TEMP}/image-keys.txt"
+
+        names=(backfill daily-filings transform series gold-export)
+        stale=()
+        for name in "${names[@]}"; do
+          image="${IMAGE_REPOSITORY}/${name}"
+          key="${key_of[${name}]:?no key for ${name}}"
           if digest="$(inspect "${image}:${GITHUB_SHA}")"; then
             echo "Reused ${image}:${GITHUB_SHA}"
-          elif digest="$(inspect "${image}:inputs-${KEY}")"; then
+          elif digest="$(inspect "${image}:inputs-${key}")"; then
             # `--prefer-index=false` copies the manifest as it is, so the digest stays the same.
             docker buildx imagetools create --prefer-index=false \
               --tag "${image}:${GITHUB_SHA}" "${image}@${digest}"
@@ -102,31 +107,50 @@ jobs:
               echo "::error::${image}:${GITHUB_SHA} names ${tagged}, not ${digest}"
               exit 1
             fi
-            echo "Reused ${image}:inputs-${KEY}"
+            echo "Reused ${image}:inputs-${key}"
           else
-            # The file stays outside the build context, so the next build reuses the build stage.
-            metadata="${RUNNER_TEMP}/metadata-${binary}.json"
-            docker buildx build . --target "${binary}" --tag "${image}:${GITHUB_SHA}" --push \
-              --provenance=false --sbom=false --metadata-file "${metadata}"
-            digest="$(jq --raw-output '."containerimage.digest"' "${metadata}")"
-            echo "Pushed ${image}:${GITHUB_SHA}"
-            if ! docker buildx imagetools create --prefer-index=false \
-              --tag "${image}:inputs-${KEY}" "${image}@${digest}"; then
-              # Another run with the same key tagged its own build first.
-              if ! inspect "${image}:inputs-${KEY}" > /dev/null; then
-                echo "::error::Failed to tag ${image}:inputs-${KEY}"
-                exit 1
-              fi
-              echo "Kept ${image}:inputs-${KEY} of another run"
-            fi
+            stale+=("${name}")
+            continue
           fi
+          digest_of["${name}"]="${digest}"
+        done
+
+        binaries=""
+        for name in "${stale[@]}"; do
+          binaries="${binaries:+${binaries} }${binary_of[${name}]}"
+        done
+        for name in "${stale[@]}"; do
+          image="${IMAGE_REPOSITORY}/${name}"
+          key="${key_of[${name}]}"
+          # The file stays outside the build context, so the next build reuses the build stage.
+          metadata="${RUNNER_TEMP}/metadata-${name}.json"
+          docker buildx build . --target "${name}" --build-arg "BINARIES=${binaries}" \
+            --tag "${image}:${GITHUB_SHA}" --push \
+            --provenance=false --sbom=false --metadata-file "${metadata}"
+          digest="$(jq --raw-output '."containerimage.digest"' "${metadata}")"
+          echo "Pushed ${image}:${GITHUB_SHA}"
+          if ! docker buildx imagetools create --prefer-index=false \
+            --tag "${image}:inputs-${key}" "${image}@${digest}"; then
+            # Another run with the same key tagged its own build first.
+            if ! inspect "${image}:inputs-${key}" > /dev/null; then
+              echo "::error::Failed to tag ${image}:inputs-${key}"
+              exit 1
+            fi
+            echo "Kept ${image}:inputs-${key} of another run"
+          fi
+          digest_of["${name}"]="${digest}"
+        done
+
+        images='{}'
+        for name in "${names[@]}"; do
+          digest="${digest_of[${name}]}"
           case "${digest}" in
             sha256:*) ;;
-            *) echo "::error::No digest for ${image}, got '${digest}'"; exit 1 ;;
+            *) echo "::error::No digest for ${name}, got '${digest}'"; exit 1 ;;
           esac
-          reference="${image}@${digest}"
-          echo "${binary}: ${reference}" | tee --append "${GITHUB_STEP_SUMMARY}"
-          images="$(jq --compact-output --arg name "${binary}" --arg reference "${reference}" \
+          reference="${IMAGE_REPOSITORY}/${name}@${digest}"
+          echo "${name}: ${reference}" | tee --append "${GITHUB_STEP_SUMMARY}"
+          images="$(jq --compact-output --arg name "${name}" --arg reference "${reference}" \
             '. + {($name): $reference}' <<< "${images}")"
         done
         echo "images=${images}" >> "${GITHUB_OUTPUT}"

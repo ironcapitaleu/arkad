@@ -221,13 +221,15 @@ release combines it with the config
 ([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
 
 - **On a merge,** CD checks for `<binary>:<sha>` in development first. If the image exists, as on
-  a re-run, CD reuses its digest. Next CD checks for `<binary>:inputs-<key>`. The key is a hash of
-  the files the images are built from and of the digests of the base images, which
-  `python3 scripts/affected.py image-key` prints
-  ([ADR 0140](../../docs/adr/0140-reuse-images-by-a-key-of-their-inputs.md)). If that image
-  exists, CD reuses its digest and tags it with the commit SHA. Otherwise CD builds and pushes the
-  image as `transform:<sha>`, and then tags its digest as `transform:inputs-<key>`. Then CD passes
-  the references.
+  a re-run, CD reuses its digest. Next CD checks for `<binary>:inputs-<key>`. The key of an image
+  is a hash of the files its binary is built from and of the digests of the base images, which
+  `python3 scripts/affected.py image-keys` prints
+  ([ADR 0140](../../docs/adr/0140-reuse-images-by-a-key-of-their-inputs.md),
+  [ADR 0141](../../docs/adr/0141-one-image-key-per-crate.md)). If that image exists, CD reuses
+  its digest and tags it with the commit SHA. CD builds the other images with the build argument
+  `BINARIES`, so the build stage compiles only their binaries. It pushes each as
+  `transform:<sha>`, and then tags its digest as `transform:inputs-<key>`. Then CD passes the
+  references.
 - **On a tag,** CD checks for `<binary>:vX.Y.Z` in production first. If the image exists, as on a
   rollback, CD reuses its digest. Otherwise CD resolves `<binary>:<sha>` of the tagged commit in
   development, copies that digest to production, and tags it with the git tag, such as
