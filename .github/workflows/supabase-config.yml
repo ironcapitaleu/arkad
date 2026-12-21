@@ -100,7 +100,8 @@ jobs:
                     check(value, key)
             elif isinstance(node, str) and not key.endswith("url_path"):
                 parts = node.replace("\\", "/").split("/")
-                if node.startswith(("/", "~")) or ".." in parts or (key.endswith("path") and "env(" in node):
+                file_key = key.endswith(("path", "paths", "entrypoint", "import_map", "static_files"))
+                if node.startswith(("/", "~")) or ".." in parts or (file_key and "env(" in node):
                     bad.append(f"{key} = '{node}'")
 
         check(config, "")
