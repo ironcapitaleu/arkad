@@ -64,8 +64,10 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 
 ### Architecture Decision Records
 
-An ADR records one decision that later work must follow, with the facts behind it. ADRs live in
-`docs/adr/` as `NNNN-<short-description>.md`.
+An ADR records one decision that later work must follow, with the facts and assumptions behind it
+at its date. It tells a later agent or person why the project took a direction. ADRs live in
+`docs/adr/` as `NNNN-<short-description>.md`, and a search of that folder answers "why is the code
+like this".
 
 **Check for an ADR when you make a decision, not when a person asks.** When a task makes you choose
 between options, run this test before you write the code. If a person questions a choice, run the
@@ -86,16 +88,13 @@ This file or the skill that holds the rule is its record.
 - If the test says ADR, write the ADR in the PR that first acts on the decision. A decision from a
   ticket without a PR, such as a SPIKE, gets its ADR in the first PR that changes the code. If the
   choice is already on `main`, write the ADR in the PR where a person questions it.
-- Set the status of a new ADR to "Proposed" and say who confirms it. If the decider is in the
-  chat, ask with a form whether they accept it now, and recommend an option. Do the same for an
-  amendment. If they accept, record it in the same PR, as the `adr` skill says. An agent never
-  accepts an ADR on its own.
-- If the test is unclear, name the decision and both options in the PR description, and ask the
-  owner.
+- An ADR has no approval step. The agent or person who makes the decision writes the ADR, names
+  who decided, and ships it in the PR. Never ask a person to accept an ADR.
+- If the test is unclear, write the ADR.
 - A design doc explains how the code works. An ADR explains why one option won. Link from the
   design doc to the ADR. Do not copy the decision into the design doc.
-- Never change the decision of an accepted ADR. Add an amendment to it, or write a new ADR that
-  supersedes it.
+- Never rewrite an ADR on `main`. Add an amendment to it, or write a new ADR that supersedes it.
+  Before the merge, fix the ADR in the PR that adds it.
 
 The **[`adr` skill](.claude/skills/adr/SKILL.md)** holds the template and the procedure. Read it
 before you write or amend an ADR.
