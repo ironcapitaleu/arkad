@@ -26,7 +26,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - Human owner: `@DeCa09`. This routine acts as that account, so GitHub does not notify them of its comments. A push notification is what reaches them.
 - Order: this routine runs daily at 02:47 Zurich time, before the security audit at 09:17 (`.claude/routines/security-audit.md`). So the security audit starts from a `main` that holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Base branch for Dependabot PRs: `main`. The repo uses one branch. There is no `dev` and no release step.
-- `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). For `cargo`, the group `cargo-patch` puts the patch updates of a week into one PR. Each minor or major update gets its own PR. Expect one package per PR for `github-actions` and for a security update. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
+- `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). For `cargo`, the group `cargo-minor-and-patch` puts the minor and patch updates of a week into one PR. Each major update gets its own PR. Expect one package per PR for `github-actions` and for a security update. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
@@ -75,7 +75,7 @@ Any other failing step or check, any new advisory, or any pending check blocks t
 4. For each PR, read the diff with `get_files`.
    - Allowed: `Cargo.toml` files, `Cargo.lock`, and version pins in `.github/workflows/*`.
    - Anything else (source, workflow logic, config): do not merge. Hand it off.
-5. Check the bump type of every crate and action in the PR. Patch or minor only: continue. Any major: do not approve and do not merge. Hand it off with the names and versions. For crates at 0.x, a bump of the first non-zero number (0.4 -> 0.5, or 0.0.3 -> 0.0.4) counts as major.
+5. Check the bump type of every crate and action in the PR. Patch or minor only: continue. Any major: do not approve and do not merge. Hand it off with the names and versions. A major bump changes the first number of a version at 1.0 or later, such as 1.4 -> 2.0. A bump of a version below 1.0, such as 0.4 -> 0.5, counts as minor. Step 9 still reads its release notes for breaking changes.
 6. If the branch is behind `main`, or its checks ran before the latest `main` commit, call `update_pull_request_branch` before reading CI.
 7. If the branch has conflicts, comment `@dependabot rebase`. Re-check it next run.
 8. Read the required checks with `get_check_runs` on the current head.

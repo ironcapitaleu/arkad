@@ -16,12 +16,13 @@ updates:
     commit-message:
       prefix: "build(deps)"
     # Each update PR changes `Cargo.lock`, so a merge makes Dependabot rebase every other open PR.
-    # One PR for the patch updates of a week removes those rebases. A minor or major update keeps
-    # a PR of its own (docs/adr/0138-group-the-patch-updates-of-cargo.md).
+    # One PR for the minor and patch updates of a week removes those rebases. A major update keeps
+    # a PR of its own (docs/adr/0138-group-the-minor-and-patch-updates-of-cargo.md).
     groups:
-      cargo-patch:
+      cargo-minor-and-patch:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
+          - "minor"
           - "patch"
