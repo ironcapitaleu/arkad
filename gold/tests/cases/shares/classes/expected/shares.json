@@ -45,6 +45,49 @@
     "period_end": "2019-12-31",
     "shares_outstanding": 500000000,
     "split_factor": 1,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Common Class A",
+        "shares": 300000000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 200000000
+      }
+    ]
+  },
+  {
+    "cik": "0000000003",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 480000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000000004",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 502000000,
+    "split_factor": 1,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Common Class A",
+        "shares": 300000000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 200000000
+      }
+    ]
+  },
+  {
+    "cik": "0000000005",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 505050506,
+    "split_factor": 1,
     "classes": []
   }
 ]

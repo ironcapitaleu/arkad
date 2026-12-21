@@ -62,6 +62,19 @@
     "unit_key": "2020-11-01"
   },
   {
+    "filing_id": "sec:0000000001-20-000003",
+    "cik": "0000000001",
+    "period_end": "2019-12-31",
+    "value": "600000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2020-08-01",
+    "accepted": "2020-08-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-08-01"
+  },
+  {
     "filing_id": "sec:0000000002-20-000001",
     "cik": "0000000002",
     "period_end": "2019-12-31",
@@ -90,6 +103,117 @@
     "cik": "0000000002",
     "period_end": "2019-12-31",
     "value": "500000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2020-05-01",
+    "accepted": "2020-05-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000003-20-000001",
+    "cik": "0000000003",
+    "period_end": "2019-12-31",
+    "value": "500000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": "300000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassB",
+        "value": "200000000"
+      }
+    ],
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-02-01"
+  },
+  {
+    "filing_id": "sec:0000000003-20-000002",
+    "cik": "0000000003",
+    "period_end": "2019-12-31",
+    "value": "480000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2020-05-01",
+    "accepted": "2020-05-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000001",
+    "cik": "0000000004",
+    "period_end": "2019-12-31",
+    "value": "500000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": "300000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassB",
+        "value": "200000000"
+      }
+    ],
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-02-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000002",
+    "cik": "0000000004",
+    "period_end": "2019-12-31",
+    "value": "502000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2020-05-01",
+    "accepted": "2020-05-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000005-20-000001",
+    "cik": "0000000005",
+    "period_end": "2019-12-31",
+    "value": "500000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassA",
+        "value": "300000000"
+      },
+      {
+        "axis": "ClassOfStock",
+        "member": "CommonClassB",
+        "value": "200000000"
+      }
+    ],
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-02-01"
+  },
+  {
+    "filing_id": "sec:0000000005-20-000002",
+    "cik": "0000000005",
+    "period_end": "2019-12-31",
+    "value": "505050506",
     "rule": "us-gaap/alias/shares-outstanding@1",
     "input_members": [],
     "classes": [],

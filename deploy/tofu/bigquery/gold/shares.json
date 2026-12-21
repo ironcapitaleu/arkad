@@ -32,7 +32,7 @@
       "name": "classes",
       "type": "RECORD",
       "mode": "REPEATED",
-      "description": "The count of each class of stock at the date, from the filing of `shares_outstanding`, adjusted for later splits. Empty if that filing gives no class",
+      "description": "The count of each class of stock at the date, from the latest filing that counts a class at the date, adjusted for later splits. Empty if no filing counts a class, or if the total of that filing differs from `shares_outstanding` by 1% or more",
       "fields": [
         {
           "name": "member",
