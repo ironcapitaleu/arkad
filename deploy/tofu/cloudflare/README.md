@@ -17,11 +17,12 @@ describes the domains.
 | `zones.tf` | The zones, read by name, and their settings: SSL `strict`, and HTTPS always on |
 | `pages.tf` | The custom domain of the environment on the Pages project, and its CNAME record |
 | `redirects.tf` | A proxied record for each redirect host, one redirect ruleset per zone, and the item of the Bulk Redirect list that sends `pages_target` to the canonical domain |
-| `turnstile.tf` | The Turnstile widget of the contact page |
-| `outputs.tf` | The URL of the frontend and the site key of the Turnstile widget |
+| `turnstile.tf` | The Turnstile widget of the contact page and the feedback panel |
+| `feedback.tf` | The KV namespace that counts the feedback reports of each visitor |
+| `outputs.tf` | The URL of the frontend, the site key and the secret of the Turnstile widget, and the ID of the KV namespace |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 
-The configuration manages none of the zones, not the Pages project, and not the Bulk Redirect list
+The configuration manages none of the zones, not the Pages project or its bindings and variables, and not the Bulk Redirect list
 `arkad_frontend` or its account rule. The zones exist in the
 account, and both environments share the Pages project
 ([ADR 0107](../../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)).
@@ -51,6 +52,7 @@ permissions:
 | ----- | ---------- |
 | Account | Cloudflare Pages: Edit |
 | Account | Turnstile: Edit |
+| Account | Workers KV Storage: Edit |
 | Account | Account Filter Lists: Edit |
 | Zone | Zone: Read |
 | Zone | Zone Settings: Edit |
@@ -107,6 +109,29 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
    ```bash
    tofu output turnstile_sitekey
    ```
+
+6. Set the values of the feedback function in the Pages project, under the same section as the
+   site key. Then redeploy the branch.
+   - Bind the KV namespace as `FEEDBACK_LIMITS`. Its ID:
+
+     ```bash
+     tofu output feedback_limits_namespace_id
+     ```
+
+   - Set the secret `TURNSTILE_SECRET_KEY`. The output is sensitive, so pipe it to the clipboard
+     rather than the terminal. On Linux, use `xclip -selection clipboard` in place of `pbcopy`:
+
+     ```bash
+     tofu output -raw turnstile_secret | pbcopy
+     ```
+
+   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC that makes the visitor ID
+     ([ADR 0139](../../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A new key starts every
+     count at zero:
+
+     ```bash
+     openssl rand -hex 32 | pbcopy
+     ```
 
 ## Provider Upgrade
 

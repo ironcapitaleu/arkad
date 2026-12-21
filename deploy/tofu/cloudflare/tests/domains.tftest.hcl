@@ -1,6 +1,6 @@
-# Checks the records, the custom domain, the redirect rules, and the Turnstile widget. The mock
-# provider needs no credentials: run `tofu init -backend=false` and `tofu test` in
-# `deploy/tofu/cloudflare/`.
+# Checks the records, the custom domain, the redirect rules, the Turnstile widget, and the KV
+# namespace of the feedback reports. The mock provider needs no credentials: run
+# `tofu init -backend=false` and `tofu test` in `deploy/tofu/cloudflare/`.
 
 mock_provider "cloudflare" {
   mock_data "cloudflare_zone" {
@@ -179,4 +179,13 @@ run "should_reject_an_empty_canonical_domain" {
   }
 
   expect_failures = [var.canonical_domain]
+}
+
+run "should_name_the_feedback_namespace_after_the_environment" {
+  command = plan
+
+  assert {
+    condition     = cloudflare_workers_kv_namespace.feedback_limits.title == "arkadic-frontend-feedback-limits-production"
+    error_message = "The feedback namespace must carry the name of the environment."
+  }
 }
