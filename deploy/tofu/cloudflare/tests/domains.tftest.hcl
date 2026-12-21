@@ -1,5 +1,5 @@
-# Checks the records, the custom domain, the redirect rules, and the Turnstile widget. The mock
-# provider needs no credentials: run `tofu init -backend=false` and `tofu test` in
+# Checks the records, the custom domain, the redirect rules, the Turnstile widget, and the KV
+# namespace of the feedback reports. The mock provider needs no credentials: run `tofu init -backend=false` and `tofu test` in
 # `deploy/tofu/cloudflare/`.
 
 mock_provider "cloudflare" {
