@@ -128,7 +128,6 @@ fails.
 - `deploy/tofu/supabase/` writes the versions of `api-database-url`. No other OpenTofu root writes
   a version of a secret.
 
-
 ## Amendment 4: CD Applies the Cloudflare Root in Development
 
 | Field | Value |
@@ -163,6 +162,7 @@ The frontend then fails every Turnstile check until the owner copies the new sec
 - A missing variable of the environment fails the plan, so CD turns red until the owner sets it.
 - The bindings and secrets of the Pages project stay steps in the dashboard
   ([ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md)).
+
 ## Options Considered
 
 Compared on 2026-12-02.
