@@ -393,7 +393,8 @@ OpenTofu creates the project and sets none of its settings
 ([ADR 0126](../docs/adr/0126-supabase-settings-from-config-toml.md)).
 
 - **On a merge to `main`**, `cd.yaml` runs the push against `development`. The job runs
-  `supabase config diff`, then `supabase config push --yes`. A push with no change writes nothing.
+  `supabase config diff`, then `supabase config push --yes`. The CLI documents that a push with no
+  change asks nothing and writes nothing.
 - **On a pull request** that changes `config.toml` or a template, the job runs only
   `supabase config diff` against `development`. Its log shows each setting that the merge would
   change.
@@ -444,6 +445,10 @@ The comparison needs the access token, which can change and delete projects. So 
 - GitHub runs the workflow file of `main`, not the one of the pull request.
 - The job checks out only `config.toml` and `supabase/templates/` of the pull request, as data.
   No code of the pull request runs with the token.
+- Before the CLI runs, the job fails if `config.toml` names a path that starts with `/` or `~`,
+  holds `..`, or takes a file path from `env()`, or if the checkout holds a link. Otherwise a
+  template path such as `/proc/self/environ` makes the comparison print the environment of the job.
+  A key that ends in `url_path` names a path of a URL, and the check skips it.
 - A pull request from a fork gets no comparison, because the job skips it.
 - GitHub masks the token in the log, also where `config.toml` names it in `env()`.
 

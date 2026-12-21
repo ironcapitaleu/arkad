@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-11-21 ([STA-312 comment `cfd106ee`](https://linear.app/state-machine/issue/STA-312#comment-cfd106ee)). Amendment 1: Accepted by the project lead on 2026-12-21 ([STA-586 comment `834e36ed`](https://linear.app/state-machine/issue/STA-586#comment-834e36ed), accessed 2026-12-21) |
+| Status | Accepted by the project lead on 2026-11-21 ([STA-312 comment `cfd106ee`](https://linear.app/state-machine/issue/STA-312#comment-cfd106ee)) |
 | Date | 2026-11-18 |
 | Deciders | The project lead |
 | Ticket | [STA-312](https://linear.app/state-machine/issue/STA-312) |
@@ -31,8 +31,8 @@ Some company mail servers run one.
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the project lead on 2026-12-21 ([STA-586 comment `834e36ed`](https://linear.app/state-machine/issue/STA-586#comment-834e36ed), accessed 2026-12-21) |
 | Date | 2026-12-21 |
+| Decided by | The project lead, in the chat of [STA-586](https://linear.app/state-machine/issue/STA-586) (accessed 2026-12-21) |
 
 **Reason.** The frontend renders the sign-in mails in its brand frame since 2026-12-12
 ([STA-834](https://linear.app/state-machine/issue/STA-834), accessed 2026-12-21). Its React

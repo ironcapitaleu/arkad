@@ -68,6 +68,48 @@ jobs:
           /supabase/templates/
         sparse-checkout-cone-mode: false
 
+    # On a pull request, `config.toml` comes from the pull request. A path in it, or a link in the
+    # checkout, could point the CLI at a file of the runner, such as `/proc/self/environ`. The
+    # comparison prints the content of a template, so it would print that file. A key that ends in
+    # `url_path` names a path of a URL, not a file.
+    - name: Check the Paths
+      if: github.event_name == 'pull_request_target'
+      shell: python3 -I {0}
+      run: |
+        import os
+        import sys
+        import tomllib
+
+        links = [
+            os.path.join(directory, name)
+            for directory, directories, files in os.walk("supabase")
+            for name in directories + files
+            if os.path.islink(os.path.join(directory, name))
+        ]
+        with open("supabase/config.toml", "rb") as file:
+            config = tomllib.load(file)
+
+        bad = []
+
+        def check(node, key):
+            if isinstance(node, dict):
+                for name, value in node.items():
+                    check(value, f"{key}.{name}" if key else name)
+            elif isinstance(node, list):
+                for value in node:
+                    check(value, key)
+            elif isinstance(node, str) and not key.endswith("url_path"):
+                parts = node.replace("\\", "/").split("/")
+                if node.startswith(("/", "~")) or ".." in parts or (key.endswith("path") and "env(" in node):
+                    bad.append(f"{key} = '{node}'")
+
+        check(config, "")
+        for link in links:
+            print(f"::error::The pull request adds a link: {link}")
+        for item in bad:
+            print(f"::error::config.toml names a path outside the checkout: {item}")
+        sys.exit(1 if links or bad else 0)
+
     # The CLI accepts an unset URL and would push it. An unset boolean fails the CLI with a message
     # that does not name the GitHub environment.
     - name: Check the Values
