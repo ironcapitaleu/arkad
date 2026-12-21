@@ -27,10 +27,12 @@ nightly run.
 
 ## Assumptions
 
-- More than 29 % of the runs of the end-to-end tier build cold. Each scheduled run of `ci.yaml` on
-  2026-12-13, 2026-12-20 and 2026-12-21 found no cache. GitHub evicts a cache after 7 days without
-  use, so each weekly run built cold. The nightly run of 2026-12-21 was the first with new cache
-  keys.
+- More than 29 % of the runs of the end-to-end tier build cold. No nightly run with stable cache
+  keys has run yet, so no run has measured this. Each scheduled run on 2026-12-13, 2026-12-20 and
+  2026-12-21 found no cache. The first two ran weekly, and GitHub evicts a cache after 7 days
+  without use. The run of 2026-12-21 had new cache keys. A nightly run builds cold after a change
+  to `Cargo.lock` or the toolchain, or when GitHub evicts the cache past the 10 GB limit of the
+  repository.
 - The CI runner has 4 vCPUs.
 
 ## Decision
@@ -50,7 +52,7 @@ had 2 cold builds and 3 warm builds.
 | ------ | ---------------------- | ---------------------- | -------------------- | -------- | -------- |
 | **A (chosen): `dev`** | 136.7 s / 142.6 s | 15.6 s / 16.6 s | 135.2 s / 135.6 s | 272 s | 151 s |
 | B: `opt-level = 2` for all, ADR 0134 | 471.2 s / 471.6 s | 14.0 s / 14.3 s | 40.2 s / 40.8 s | 511 s | 54 s |
-| C: `opt-level = 2` for the workspace only | 410 s | 24 s | not measured as a whole | | |
+| C: `opt-level = 2` for the workspace only | 410 s | 24 s | not measured as a whole | not measured | not measured |
 
 Latency of one test over 865 runs: A has a mean of 3.07 s and a p95 of 26.7 s. B has a mean of
 0.91 s and a p95 of 7.6 s. The slowest tests are those of `raw_to_silver` and
