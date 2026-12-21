@@ -21,6 +21,12 @@ jobs:
     # `deployer` trusts only `refs/heads/main` (ADR 0093). A manual run on another ref stops here.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    # Two commits with one key would both build, and the second push of `inputs-<key>` would fail.
+    # So one build runs at a time, and the next one reuses the images. A newer run cancels a
+    # waiting one, and the deploy of the newest commit applies every change.
+    concurrency:
+      group: images-development
+      cancel-in-progress: false
     # The GitHub environment holds the values of the GCP project (ADR 0090).
     environment: development
     env:
@@ -62,30 +68,59 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    # A re-run of the same commit reuses `<binary>:<sha>`, because each tag is immutable. The
-    # builds share one builder, so the build stage compiles the binaries once.
-    # The step writes the map `images` of OpenTofu, from image name to reference (ADR 0097).
+    # The key is a hash of every file the images are built from (ADR 0140). The runner's stable
+    # cargo reads the workspace, so the job installs no toolchain.
+    - name: Compute Image Key
+      id: key
+      env:
+        RUSTUP_TOOLCHAIN: stable
+      run: |
+        key="$(python3 scripts/affected.py image-key)"
+        echo "Image key: ${key}" | tee --append "${GITHUB_STEP_SUMMARY}"
+        echo "key=${key}" >> "${GITHUB_OUTPUT}"
+
+    # Each tag is immutable. A re-run of a commit reuses `<binary>:<sha>`. A commit with the key of
+    # an earlier build reuses `<binary>:inputs-<key>` and tags its digest with `<sha>`, so each
+    # commit names its images. The builds share one builder, so the build stage compiles the
+    # binaries once. The step writes the map `images` of OpenTofu, from image name to reference
+    # (ADR 0097).
     - name: Build and Push Images
       id: build
+      env:
+        KEY: ${{ steps.key.outputs.key }}
       run: |
+        inspect() {
+          docker buildx imagetools inspect "$1" --format '{{ .Manifest.Digest }}' 2> /dev/null
+        }
         images='{}'
         for binary in backfill daily-filings transform series gold-export; do
-          image="${IMAGE_REPOSITORY}/${binary}:${GITHUB_SHA}"
-          if digest="$(docker buildx imagetools inspect "${image}" --format '{{ .Manifest.Digest }}' 2> /dev/null)"; then
-            echo "Reused ${image}"
+          image="${IMAGE_REPOSITORY}/${binary}"
+          if digest="$(inspect "${image}:${GITHUB_SHA}")"; then
+            echo "Reused ${image}:${GITHUB_SHA}"
+          elif digest="$(inspect "${image}:inputs-${KEY}")"; then
+            # `--prefer-index=false` copies the manifest as it is, so the digest stays the same.
+            docker buildx imagetools create --prefer-index=false \
+              --tag "${image}:${GITHUB_SHA}" "${image}@${digest}"
+            tagged="$(inspect "${image}:${GITHUB_SHA}")"
+            if [ "${tagged}" != "${digest}" ]; then
+              echo "::error::${image}:${GITHUB_SHA} names ${tagged}, not ${digest}"
+              exit 1
+            fi
+            echo "Reused ${image}:inputs-${KEY}"
           else
             # The file stays outside the build context, so the next build reuses the build stage.
             metadata="${RUNNER_TEMP}/metadata-${binary}.json"
-            docker buildx build . --target "${binary}" --tag "${image}" --push \
+            docker buildx build . --target "${binary}" \
+              --tag "${image}:inputs-${KEY}" --tag "${image}:${GITHUB_SHA}" --push \
               --provenance=false --sbom=false --metadata-file "${metadata}"
             digest="$(jq --raw-output '."containerimage.digest"' "${metadata}")"
-            echo "Pushed ${image}"
+            echo "Pushed ${image}:${GITHUB_SHA}"
           fi
           case "${digest}" in
             sha256:*) ;;
             *) echo "::error::No digest for ${image}, got '${digest}'"; exit 1 ;;
           esac
-          reference="${IMAGE_REPOSITORY}/${binary}@${digest}"
+          reference="${image}@${digest}"
           echo "${binary}: ${reference}" | tee --append "${GITHUB_STEP_SUMMARY}"
           images="$(jq --compact-output --arg name "${binary}" --arg reference "${reference}" \
             '. + {($name): $reference}' <<< "${images}")"

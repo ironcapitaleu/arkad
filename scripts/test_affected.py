@@ -11,10 +11,14 @@ from affected import (
     crates_from_metadata,
     doc_commands,
     format_selection,
+    image_input_paths,
+    image_key,
+    image_packages,
     main,
     parse_selection,
     select,
     test_commands,
+    with_dependencies,
 )
 
 # The workspace graph: `gold` depends on `storage`, `api` on `storage` and `xbrl`, and `sec` on
@@ -364,6 +368,123 @@ class CommandsTest(unittest.TestCase):
         ]
 
         result = doc_commands(selection)
+
+        self.assertEqual(result, expected_result)
+
+
+class WithDependenciesTest(unittest.TestCase):
+    def test_should_return_each_dependency_at_any_depth_for_sec(self):
+        names = {"sec"}
+
+        expected_result = {"sec", "state_maschine", "storage", "xbrl"}
+
+        result = with_dependencies(names, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_return_the_crate_alone_when_it_has_no_dependency(self):
+        names = {"storage"}
+
+        expected_result = {"storage"}
+
+        result = with_dependencies(names, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+
+class ImagePackagesTest(unittest.TestCase):
+    def test_should_read_each_package_flag_across_continued_lines(self):
+        dockerfile = (
+            "# linked by `cargo zigbuild`, built with `docker build -t arkad .`\n"
+            "RUN cargo zigbuild --release --locked -p sec \\\n"
+            "        -p gold --features tracing-logging \\\n"
+            "        --target x86_64-unknown-linux-musl\n"
+            "RUN mkdir -p /out/home/arkad\n"
+        )
+
+        expected_result = {"gold", "sec"}
+
+        result = image_packages(dockerfile)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_fail_when_the_dockerfile_has_no_zigbuild_instruction(self):
+        dockerfile = "# built by `cargo zigbuild -p sec`\nRUN cargo build -p sec\n"
+
+        with self.assertRaises(ValueError):
+            image_packages(dockerfile)
+
+    def test_should_fail_when_the_zigbuild_instruction_has_no_package_flag(self):
+        dockerfile = "RUN cargo zigbuild --release --workspace\n"
+
+        with self.assertRaises(ValueError):
+            image_packages(dockerfile)
+
+
+class ImageInputPathsTest(unittest.TestCase):
+    def test_should_list_built_folders_other_manifests_and_root_files_for_sec_and_gold(self):
+        packages = {"sec", "gold"}
+
+        expected_result = [
+            ".cargo",
+            ".dockerignore",
+            ".github/workflows/cd.yaml",
+            "Cargo.lock",
+            "Cargo.toml",
+            "Dockerfile",
+            "api/Cargo.toml",
+            "gold",
+            "rust-toolchain.toml",
+            "sec",
+            "state_maschine",
+            "storage",
+            "xbrl",
+        ]
+
+        result = image_input_paths(packages, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_list_the_manifest_of_every_crate_outside_the_build_for_gold(self):
+        packages = {"gold"}
+
+        expected_result = [
+            ".cargo",
+            ".dockerignore",
+            ".github/workflows/cd.yaml",
+            "Cargo.lock",
+            "Cargo.toml",
+            "Dockerfile",
+            "api/Cargo.toml",
+            "gold",
+            "rust-toolchain.toml",
+            "sec/Cargo.toml",
+            "state_maschine/Cargo.toml",
+            "storage",
+            "xbrl/Cargo.toml",
+        ]
+
+        result = image_input_paths(packages, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+
+class ImageKeyTest(unittest.TestCase):
+    def test_should_hash_one_line_per_path_and_object_id(self):
+        objects = [("Cargo.lock", "aaa"), ("sec", "bbb")]
+
+        expected_result = "08f0401fc3cf9825fc1ae2f95c9b5039c79783cf0f0de189ae817c6b566eea0b"
+
+        result = image_key(objects)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_change_the_key_when_one_object_id_changes(self):
+        objects = [("Cargo.lock", "aaa"), ("sec", "ccc")]
+
+        expected_result = "865a4d52af7e407563ec1a667cc734a14466846918644bb5e98f4144986adff6"
+
+        result = image_key(objects)
 
         self.assertEqual(result, expected_result)
 

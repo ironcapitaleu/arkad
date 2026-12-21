@@ -12,18 +12,24 @@ A selection is one of three values:
   them, directly or through another crate.
 - empty: no file of the change feeds Rust code, for example a change to Markdown only.
 
+The script also prints the input key of the images. The key is a hash of every file that the
+images are built from, so two commits with the same key build the same binaries. CD reuses the
+images of a key that the registry holds.
+
 Commands:
 
     python3 scripts/affected.py select [--files-from FILE] [--base REF]
     python3 scripts/affected.py test [--profile NAME] [--crates SELECTION] [--base REF]
     python3 scripts/affected.py clippy [--crates SELECTION] [--base REF]
     python3 scripts/affected.py doc [--crates SELECTION] [--base REF]
+    python3 scripts/affected.py image-key
 
 Without `--crates`, a command selects the crates from the files that differ from the merge base
 with `--base` (default `origin/main`): committed, staged, unstaged, and untracked files.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -47,6 +53,21 @@ FULL_RUN_PATHS = re.compile(
 
 # A change to one of these files changes no Rust code and no test.
 NO_RUST_PATHS = re.compile(r"\.md$|^docs/|^\.claude/")
+
+# The files outside the crate folders that the images are built from. `cd.yaml` holds the flags
+# of `docker buildx build`.
+IMAGE_ROOT_PATHS = (
+    ".cargo",
+    ".dockerignore",
+    ".github/workflows/cd.yaml",
+    "Cargo.lock",
+    "Cargo.toml",
+    "Dockerfile",
+    "rust-toolchain.toml",
+)
+
+# A package flag of the instruction `RUN cargo zigbuild` of the `Dockerfile`, such as `-p sec`.
+PACKAGE_FLAG = re.compile(r"(?<![\w-])-p\s+([\w-]+)")
 
 
 @dataclass(frozen=True)
@@ -123,6 +144,51 @@ def with_dependents(names, crates):
     return selected
 
 
+def with_dependencies(names, crates):
+    """Return the crates named, and each workspace crate they depend on, at any depth."""
+    dependencies = {crate.name: crate.dependencies for crate in crates}
+    selected = set(names)
+    queue = deque(names)
+    while queue:
+        for dependency in dependencies[queue.popleft()]:
+            if dependency not in selected:
+                selected.add(dependency)
+                queue.append(dependency)
+    return selected
+
+
+def image_packages(dockerfile):
+    """Return the packages that the instruction `RUN cargo zigbuild` of the `Dockerfile` builds."""
+    command = re.search(r"^RUN cargo zigbuild(?:[^\n]*\\\n)*[^\n]*", dockerfile, re.MULTILINE)
+    if command is None:
+        raise ValueError("the Dockerfile has no instruction `RUN cargo zigbuild`")
+    packages = PACKAGE_FLAG.findall(command.group(0))
+    if not packages:
+        raise ValueError("the `cargo zigbuild` command of the Dockerfile has no `-p` flag")
+    return set(packages)
+
+
+def image_input_paths(packages, crates):
+    """Return the paths the images are built from, sorted.
+
+    The paths are the folders of the packages and of their dependencies, the manifest of every
+    other crate, which cargo reads to load the workspace, and `IMAGE_ROOT_PATHS`.
+    """
+    built = with_dependencies(packages, crates)
+    folders = [crate.folder for crate in crates if crate.name in built]
+    manifests = [f"{crate.folder}/Cargo.toml" for crate in crates if crate.name not in built]
+    return sorted([*folders, *manifests, *IMAGE_ROOT_PATHS])
+
+
+def image_key(objects):
+    """Return the SHA-256 of the pairs of path and git object ID, as 64 hex digits.
+
+    A path that the commit does not hold has the object ID `absent`.
+    """
+    lines = "".join(f"{path} {object_id}\n" for path, object_id in objects)
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
 def format_selection(selection):
     """Write a selection as one line: `all`, the crate names separated by spaces, or nothing."""
     if selection == ALL:
@@ -178,6 +244,24 @@ def changed_files_from_git(base):
 def git(*arguments):
     """Run git and return its output."""
     return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True).stdout
+
+
+def git_object_id(path):
+    """Return the git object ID of the path in `HEAD`, or `absent`."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"HEAD:{path}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip() if result.returncode == 0 else "absent"
+
+
+def image_key_of_head():
+    """Return the input key of the images of `HEAD`."""
+    dockerfile = git("show", "HEAD:Dockerfile")
+    paths = image_input_paths(image_packages(dockerfile), workspace_crates())
+    return image_key((path, git_object_id(path)) for path in paths)
 
 
 def workspace_crates():
@@ -239,7 +323,12 @@ def main(argv=None):
         if name == "test":
             command_parser.add_argument("--profile", default="default")
 
+    subcommands.add_parser("image-key", help="print the input key of the images of HEAD")
+
     arguments = parser.parse_args(argv)
+    if arguments.command == "image-key":
+        print(image_key_of_head())
+        return 0
     if getattr(arguments, "crates", None) is not None and not arguments.crates.strip():
         parser.error("--crates is empty: pass 'all' or crate names")
     selection = resolve_selection(arguments)

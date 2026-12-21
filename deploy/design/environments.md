@@ -221,8 +221,12 @@ release combines it with the config
 ([ADR 0090, Amendment 1](../../docs/adr/0090-one-opentofu-root-for-every-environment.md#amendment-1-images-come-from-the-build)):
 
 - **On a merge,** CD checks for `<binary>:<sha>` in development first. If the image exists, as on
-  a re-run, CD reuses its digest. Otherwise CD builds and pushes the image and tags it with the
-  commit SHA, such as `transform:<sha>`. Then CD passes the references.
+  a re-run, CD reuses its digest. Next CD checks for `<binary>:inputs-<key>`. The key is a hash of
+  the files the images are built from, which `python3 scripts/affected.py image-key` prints
+  ([ADR 0140](../../docs/adr/0140-reuse-images-by-a-key-of-their-inputs.md)). If that image
+  exists, CD reuses its digest and tags it with the commit SHA. Otherwise CD builds and pushes the
+  image with both tags, such as `transform:inputs-<key>` and `transform:<sha>`. Then CD passes the
+  references.
 - **On a tag,** CD checks for `<binary>:vX.Y.Z` in production first. If the image exists, as on a
   rollback, CD reuses its digest. Otherwise CD resolves `<binary>:<sha>` of the tagged commit in
   development, copies that digest to production, and tags it with the git tag, such as
@@ -244,7 +248,8 @@ reads three of its variables:
 | `DEPLOYER_EMAIL` | The output `deployer_email` |
 | `IMAGE_REPOSITORY` | The output `image_repository` |
 
-It logs in as `deployer`, builds each image that has no tag `<sha>`, and pushes it. The job
+It logs in as `deployer`, builds each image that has neither tag `<sha>` nor tag `inputs-<key>`,
+and pushes it. One image build runs at a time. The job
 summary lists the reference of each image, pinned by digest. The job builds the map `images` from
 these references and passes it to the deploy job. Each build turns off provenance and
 SBOM attestations, so the digest names one image manifest.
