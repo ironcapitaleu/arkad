@@ -53,7 +53,7 @@ ironcapitaleu/arkad#954 ([PR](https://github.com/ironcapitaleu/arkad/pull/954), 
 
 - A chart of the classes can differ from the total by up to 1%. At Meta 2018-09-30 the classes
   add up to 2873M and the total is 2874M.
-- If the only filing with classes is off by 1% or more, the date shows no classes, even if an
+- If the latest filing with classes is off by 1% or more, the date shows no classes, even if an
   older filing has classes that match the total.
 
 ## Sources
