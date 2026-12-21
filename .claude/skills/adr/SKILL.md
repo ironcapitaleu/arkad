@@ -33,8 +33,6 @@ for when a decision needs an ADR.
   it passes and no ADR holds it, write the ADR in the same PR. Set `Date` to the date of the
   decision, and name the source of that date. The source is a command, such as
   `git log -S '<text>' -- <file>`, or a ticket comment, never the document itself.
-- **If a later engineer will question an architecture decision** and the test does not say ADR,
-  write the ADR anyway. An ADR costs a few minutes, and a missing reason costs a later reader more.
 
 To write an ADR:
 
@@ -46,7 +44,8 @@ To write an ADR:
    - If the decision changes as a whole, write a new ADR that supersedes the old one.
 3. **Collect the facts before you write.** Measure each option that you can measure. Write down
    the command or the source, the date, and the result. A reason without a number, a source, or a
-   mechanism is an opinion. Leave it out, or state it as an assumption.
+   mechanism is an opinion. Leave it out, or list it under "Open Questions". An assumption names
+   what would show it to be false.
 4. **Pick the number.** Find the highest number in `docs/adr/` on `main`. Check each open PR that
    adds a file to `docs/adr/` for a higher number, because `main` does not show it yet. Add 1,
    and use four digits. Name the file `NNNN-<short-description>.md`, with a few kebab-case
@@ -134,15 +133,18 @@ add sections, as `docs/adr/0001-mvp-database.md` does.
   is an amendment too.
 - **Supersede** when the decision changes as a whole. Write a new ADR, and name the old ADR in its
   "Context". Add the row `| Superseded by | ADR NNNN |` to the table of the old ADR, and change
-  nothing else in it.
+  nothing else in it. ADRs up to 0134 mark it in the `Status` row, as ADR 0005 does, so search for
+  both forms.
 
 ## Critical Invariants
 
 - One ADR holds one decision. Two decisions that can change apart from each other get two ADRs.
-- An ADR records the thinking at its date. Never rewrite it. Amend it or supersede it.
+- An ADR records the thinking at its date. Never rewrite an ADR on `main`. Amend it or supersede
+  it. Before the merge, fix the ADR in its own PR.
 - An ADR has no approval step. Never ask a person to accept an ADR.
-- Older ADRs, such as ADR 0133, have a `Status` row with "Proposed" or "Accepted". Read the row as
-  history. Do not change it, and do not add one to a new ADR.
+- ADRs up to 0134 have a `Status` row with "Proposed" or "Accepted". Read the row as history. Each
+  of them binds later work, as an ADR with a `Decided by` row does, unless it is superseded. Do
+  not change the row, and do not add one to a new ADR.
 - Every count, size, and time has a date and a source. Every link to a page or an item outside the
   repository names the date you read it (`DOCUMENTATION.md`, "External Links and References").
 - If an ADR links a Linear item, the link text names the item: a ticket by its ID, a comment by its
