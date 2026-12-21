@@ -116,8 +116,9 @@ jobs:
       images: ${{ needs.images.outputs.images }}
 
   # The Cloudflare side of the frontend needs no image, so it deploys next to the build, with its
-  # own lock on its own state (ADR 0090, Amendment 4). The called jobs read the token of the GitHub
-  # environment, so the call passes no secret.
+  # own lock on its own state (ADR 0090, Amendment 4). A called workflow sees no secret that its
+  # caller does not pass, even a secret of the GitHub environment of its job. So the call inherits
+  # the secrets, as the Supabase call does.
   cloudflare:
     name: Deploy Cloudflare of development
     if: github.ref == 'refs/heads/main'
@@ -127,3 +128,4 @@ jobs:
     uses: ./.github/workflows/deploy-cloudflare.yml
     with:
       environment: development
+    secrets: inherit
