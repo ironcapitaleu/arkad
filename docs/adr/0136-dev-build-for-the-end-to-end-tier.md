@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-21 |
-| Decided by | The project owner, in the chat of STA-864 |
+| Decided by | The project owner, in ([STA-864 comment `c7163bdd`](https://linear.app/state-machine/issue/STA-864#comment-c7163bdd), accessed 2026-12-21) |
 | Ticket | ([STA-864](https://linear.app/state-machine/issue/STA-864), accessed 2026-12-21) |
 
 ## Context
