@@ -758,8 +758,9 @@ When presenting issues to the user, show: identifier, title, status, assignee, a
 
 To change the status, assignee, priority, or description, use `mcp__Linear__save_issue` with the
 `id` of the issue and `state`, `assignee`, `priority`, or `description`. Change a status, an
-assignee, or a relation without a question if a fact proves the change, such as a merged PR. Ask
-the user before you rewrite the description or the title.
+assignee, a relation, a link, or the box of a Definition of Done item without a question if a fact
+proves the change, such as a merged PR. To check a box, change only `- [ ]` to `- [x]`. Ask the user
+before you change the priority, or before you rewrite the description or the title.
 
 ## Workflow: Comments
 

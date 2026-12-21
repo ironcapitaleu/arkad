@@ -574,8 +574,9 @@ An agent asks the owner first only for these actions:
 - An action that costs money, such as a BigQuery query or a cloud job in dev. The deploy to dev
   that CD starts after a merge is not such an action ("Pull Request Creation").
 
-If a brief forbids an action, the brief wins. If a skill names a question, such as the reopen of a
-PR in `pr-iterate`, the skill wins.
+If a brief forbids an action, the brief wins. If a skill asks before an action, such as the reopen
+of a PR in `pr-iterate`, the skill wins. If a skill opens with a questionnaire, an agent that runs
+from a brief answers it from the brief and the code, and asks nothing.
 
 ---
 
