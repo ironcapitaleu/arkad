@@ -4,7 +4,7 @@
 | ----- | ----- |
 | Date | 2026-12-21 |
 | Decided by | The owner asked for grouped Dependabot updates of `cargo` in the chat. The agent of the follow-up to STA-863 chose to group the patch updates only. |
-| Ticket | [STA-863](https://linear.app/state-machine/issue/STA-863/implementation-faster-pr-lane-affected-only-tests-cache-warm-up-and) |
+| Ticket | [STA-863](https://linear.app/state-machine/issue/STA-863/implementation-faster-pr-lane-affected-only-tests-cache-warm-up-and), accessed 2026-12-21 |
 
 ## Context
 
@@ -25,8 +25,8 @@ The choice binds `.github/dependabot.yaml` and the routine, which reads the grou
   because the repository is public.
 - Dependabot counts a semver patch bump as `patch` for 0.x and for 1.x and later. In `cargo`,
   each such bump is semver-compatible, so the routine merges it without a hand-off.
-- The share of 0.x minor bumps stays near the share of 2026-12. If most bumps become patch bumps,
-  a group of minor updates loses its cost, and the decision is open again.
+- The share of 0.x minor bumps stays near the share of 2026-12. If 0.x minor bumps become rare,
+  option B no longer blocks patch updates, and the decision is open again.
 
 ## Decision
 
@@ -63,7 +63,8 @@ commit `9773163`.
 - The routine updates the branch of an open PR each night when `main` moved. So the grouped PR
   can still run CI more than once a week.
 - A failing patch update in the group blocks the other patch updates of that week. A person can
-  take it out of the group with `@dependabot ignore <crate> patch version`.
+  take it out of the group with `@dependabot ignore <crate> patch version`. The rule stays until
+  `@dependabot unignore <crate>`, so run that once a fixed version exists.
 
 ## Open Questions
 
