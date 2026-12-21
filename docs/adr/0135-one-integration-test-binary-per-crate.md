@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Proposed. The project owner confirms |
+| Status | Accepted by the project owner on 2026-12-21 ([STA-861 comment `e0e15e7f`](https://linear.app/state-machine/issue/STA-861#comment-e0e15e7f), accessed 2026-12-21) |
 | Date | 2026-12-21 |
 | Deciders | The project owner |
 | Ticket | [STA-861](https://linear.app/state-machine/issue/STA-861), accessed 2026-12-21 |
