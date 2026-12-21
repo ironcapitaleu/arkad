@@ -24,7 +24,9 @@
       "Bash(git push origin --delete:*)",
       "Bash(git push origin main:*)",
       "Bash(git push -d:*)",
-      "Bash(git push origin -d:*)"
+      "Bash(git push origin -d:*)",
+      "Bash(git push origin --force:*)",
+      "Bash(git push origin -f:*)"
     ]
   }
 }
