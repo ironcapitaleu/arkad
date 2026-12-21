@@ -34,13 +34,16 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
     && ln -s /opt/ziglang/zig /usr/local/bin/zig \
     && cargo install --locked "cargo-zigbuild@${CARGO_ZIGBUILD_VERSION}" \
     && rustup target add x86_64-unknown-linux-musl
+# The binaries to compile, separated by spaces. The default compiles every binary. CD passes only
+# the binaries of the images it builds, so one build compiles each crate once.
+ARG BINARIES="backfill daily_filings gold-export series taxonomy_elements transform"
 WORKDIR /arkad
 COPY . .
 # `--features` applies to each selected package that declares the feature, so only `sec` gets
-# `tracing-logging`.
+# `tracing-logging`. Both packages stay selected for any set of binaries, so cargo resolves the
+# same features, and each binary is the same whichever others compile with it.
 RUN cargo zigbuild --release --locked -p sec -p gold --features tracing-logging \
-        --bin backfill --bin daily_filings --bin series --bin taxonomy_elements --bin transform \
-        --bin gold-export \
+        $(printf -- '--bin %s ' ${BINARIES}) \
         --target x86_64-unknown-linux-musl
 # An empty home directory to copy with its owner into the runtime stage.
 RUN mkdir -p /out/home/arkad

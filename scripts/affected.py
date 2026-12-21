@@ -12,10 +12,11 @@ A selection is one of three values:
   them, directly or through another crate.
 - empty: no file of the change feeds Rust code, for example a change to Markdown only.
 
-The script also prints the input key of the images. The key is a hash of every file that the
-images are built from and of the digests of the base images, so two commits with the same key
-build the same images. CD reuses the images of a key that the registry holds. The command
-`image-key` needs `docker buildx` and access to the registries of the base images.
+The script also prints the input key of each image. The key is a hash of every file that the
+binary of the image is built from and of the digests of the base images. So two commits with the
+same key build the same image, and a change to one crate keeps the key of an image that does not
+depend on it. CD reuses the image of a key that the registry holds. The command `image-keys`
+needs `docker buildx` and access to the registries of the base images.
 
 Commands:
 
@@ -23,7 +24,7 @@ Commands:
     python3 scripts/affected.py test [--profile NAME] [--crates SELECTION] [--base REF]
     python3 scripts/affected.py clippy [--crates SELECTION] [--base REF]
     python3 scripts/affected.py doc [--crates SELECTION] [--base REF]
-    python3 scripts/affected.py image-key
+    python3 scripts/affected.py image-keys
 
 Without `--crates`, a command selects the crates from the files that differ from the merge base
 with `--base` (default `origin/main`): committed, staged, unstaged, and untracked files.
@@ -55,8 +56,8 @@ FULL_RUN_PATHS = re.compile(
 # A change to one of these files changes no Rust code and no test.
 NO_RUST_PATHS = re.compile(r"\.md$|^docs/|^\.claude/")
 
-# The files outside the crate folders that the images are built from. `cd.yaml` holds the flags
-# of `docker buildx build`.
+# The files and folders outside the crate folders that every image is built from. `cd.yaml` holds
+# the flags of `docker buildx build`.
 IMAGE_ROOT_PATHS = (
     ".cargo",
     ".dockerignore",
@@ -67,9 +68,12 @@ IMAGE_ROOT_PATHS = (
     "rust-toolchain.toml",
 )
 
-# A package flag of the instruction `RUN cargo zigbuild` of the `Dockerfile`, such as `-p sec`,
-# `--package sec`, or `--package=sec`.
-PACKAGE_FLAG = re.compile(r"(?<![\w-])(?:-p\s*|--package(?:=|\s+))([\w-]+)")
+# The paths in a crate folder that no binary is built from: tests, benchmarks, examples, design
+# documents, and Markdown. The path is relative to the crate folder.
+NO_BUILD_PATHS = re.compile(r"^(?:tests|benches|examples|design)/|\.md$")
+
+# An instruction of the `Dockerfile` that copies a binary from the build stage into an image.
+COPY_BINARY = re.compile(r"^COPY\s+--from=build\s+\S*/release/([\w-]+)\s", re.IGNORECASE)
 
 # An instruction `FROM` of the `Dockerfile`: its image and its stage name, if any.
 FROM_INSTRUCTION = re.compile(
@@ -164,15 +168,34 @@ def with_dependencies(names, crates):
     return selected
 
 
-def image_packages(dockerfile):
-    """Return the packages that the instruction `RUN cargo zigbuild` of the `Dockerfile` builds."""
-    command = re.search(r"^RUN cargo zigbuild(?:[^\n]*\\\n)*[^\n]*", dockerfile, re.MULTILINE)
-    if command is None:
-        raise ValueError("the Dockerfile has no instruction `RUN cargo zigbuild`")
-    packages = PACKAGE_FLAG.findall(command.group(0))
-    if not packages:
-        raise ValueError("the `cargo zigbuild` command of the Dockerfile has no `-p` flag")
-    return set(packages)
+def image_binaries(dockerfile):
+    """Return the pairs of image and binary of the `Dockerfile`, in order.
+
+    An image is a stage that copies one binary from the stage `build`.
+    """
+    pairs = []
+    stage = None
+    for line in dockerfile.splitlines():
+        instruction = FROM_INSTRUCTION.match(line)
+        if instruction:
+            stage = instruction.group(2)
+            continue
+        copy = COPY_BINARY.match(line)
+        if copy and stage:
+            pairs.append((stage, copy.group(1)))
+    if not pairs:
+        raise ValueError("the Dockerfile has no stage that copies a binary from the stage `build`")
+    return pairs
+
+
+def binary_packages(metadata):
+    """Return the package of each binary of the workspace, from `cargo metadata --no-deps`."""
+    return {
+        target["name"]: package["name"]
+        for package in metadata["packages"]
+        for target in package["targets"]
+        if "bin" in target["kind"]
+    }
 
 
 def base_images(dockerfile):
@@ -190,23 +213,35 @@ def base_images(dockerfile):
     return images
 
 
-def image_input_paths(packages, crates):
-    """Return the paths the images are built from, sorted.
+def image_input_files(package, crates, files):
+    """Return the files that the binaries of the package are built from, sorted by path.
 
-    The paths are the folders of the packages and of their dependencies, the manifest of every
-    other crate, which cargo reads to load the workspace, and `IMAGE_ROOT_PATHS`.
+    `files` holds pairs of path and git object ID of every file of the commit. The result keeps
+    the files of the package and of its dependencies, except `NO_BUILD_PATHS`, the manifest of
+    every other crate, which cargo reads to load the workspace, and `IMAGE_ROOT_PATHS`.
     """
-    built = with_dependencies(packages, crates)
+    built = with_dependencies({package}, crates)
     folders = [crate.folder for crate in crates if crate.name in built]
-    manifests = [f"{crate.folder}/Cargo.toml" for crate in crates if crate.name not in built]
-    return sorted([*folders, *manifests, *IMAGE_ROOT_PATHS])
+    manifests = {f"{crate.folder}/Cargo.toml" for crate in crates if crate.name not in built}
+
+    def feeds_the_build(path):
+        if path in manifests:
+            return True
+        if any(path == root or path.startswith(root + "/") for root in IMAGE_ROOT_PATHS):
+            return True
+        for folder in folders:
+            if path.startswith(folder + "/"):
+                return not NO_BUILD_PATHS.search(path[len(folder) + 1 :])
+        return False
+
+    return sorted((path, object_id) for path, object_id in files if feeds_the_build(path))
 
 
 def image_key(objects, bases):
     """Return the SHA-256 of the image inputs and the base images, as 64 hex digits.
 
-    `objects` holds pairs of path and git object ID. A path that the commit does not hold has the
-    object ID `absent`. `bases` holds pairs of base image and the digest it resolves to.
+    `objects` holds pairs of path and git object ID. `bases` holds pairs of base image and the
+    digest it resolves to.
     """
     lines = "".join(f"{path} {object_id}\n" for path, object_id in objects)
     lines += "".join(f"FROM {image} {digest}\n" for image, digest in bases)
@@ -270,15 +305,23 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True).stdout
 
 
-def git_object_id(path):
-    """Return the git object ID of the path in `HEAD`, or `absent`."""
-    result = subprocess.run(
-        ["git", "rev-parse", "--verify", "--quiet", f"HEAD:{path}"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout.strip() if result.returncode == 0 else "absent"
+def git_files():
+    """Return the pairs of path and git object ID of every file of `HEAD`."""
+    return parse_ls_tree(git("ls-tree", "-r", "-z", "--full-tree", "HEAD"))
+
+
+def parse_ls_tree(output):
+    """Return the pairs of path and object ID from the output of `git ls-tree -r -z`.
+
+    `-z` ends each entry with NUL and leaves each path unquoted, so a path with a tab, a quote, or
+    a character outside ASCII comes out as it is in the tree.
+    """
+    files = []
+    for entry in output.split("\0"):
+        if entry:
+            meta, path = entry.split("\t", 1)
+            files.append((path, meta.split()[2]))
+    return files
 
 
 def base_image_digest(image):
@@ -291,24 +334,34 @@ def base_image_digest(image):
     ).stdout.strip()
 
 
-def image_key_of_head():
-    """Return the input key of the images of `HEAD`, with the current digests of the base images."""
+def image_keys_of_head():
+    """Return the image, the binary, and the input key of each image of `HEAD`."""
     dockerfile = git("show", "HEAD:Dockerfile")
-    paths = image_input_paths(image_packages(dockerfile), workspace_crates())
-    objects = [(path, git_object_id(path)) for path in paths]
+    metadata = workspace_metadata()
+    crates = crates_from_metadata(metadata)
+    packages = binary_packages(metadata)
+    files = git_files()
     bases = [(image, base_image_digest(image)) for image in base_images(dockerfile)]
-    return image_key(objects, bases)
+    return [
+        (image, binary, image_key(image_input_files(packages[binary], crates, files), bases))
+        for image, binary in image_binaries(dockerfile)
+    ]
 
 
-def workspace_crates():
-    """Read the workspace crates from `cargo metadata`."""
+def workspace_metadata():
+    """Return the output of `cargo metadata --no-deps`."""
     output = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--no-deps"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    return crates_from_metadata(json.loads(output))
+    return json.loads(output)
+
+
+def workspace_crates():
+    """Read the workspace crates from `cargo metadata`."""
+    return crates_from_metadata(workspace_metadata())
 
 
 def resolve_selection(arguments):
@@ -359,11 +412,14 @@ def main(argv=None):
         if name == "test":
             command_parser.add_argument("--profile", default="default")
 
-    subcommands.add_parser("image-key", help="print the input key of the images of HEAD")
+    subcommands.add_parser(
+        "image-keys", help="print the image, the binary, and the input key of each image of HEAD"
+    )
 
     arguments = parser.parse_args(argv)
-    if arguments.command == "image-key":
-        print(image_key_of_head())
+    if arguments.command == "image-keys":
+        for image, binary, key in image_keys_of_head():
+            print(f"{image} {binary} {key}")
         return 0
     if getattr(arguments, "crates", None) is not None and not arguments.crates.strip():
         parser.error("--crates is empty: pass 'all' or crate names")

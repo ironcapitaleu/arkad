@@ -2,23 +2,22 @@
 
 import contextlib
 import io
-import subprocess
 import unittest
-from unittest import mock
 
 from affected import (
     ALL,
     Crate,
     base_images,
+    binary_packages,
     clippy_commands,
     crates_from_metadata,
     doc_commands,
     format_selection,
-    git_object_id,
-    image_input_paths,
+    image_binaries,
+    image_input_files,
     image_key,
-    image_packages,
     main,
+    parse_ls_tree,
     parse_selection,
     select,
     test_commands,
@@ -396,42 +395,54 @@ class WithDependenciesTest(unittest.TestCase):
         self.assertEqual(result, expected_result)
 
 
-class ImagePackagesTest(unittest.TestCase):
-    def test_should_read_each_package_flag_across_continued_lines(self):
+class ImageBinariesTest(unittest.TestCase):
+    def test_should_pair_each_image_stage_with_the_binary_it_copies(self):
         dockerfile = (
-            "# linked by `cargo zigbuild`, built with `docker build -t arkad .`\n"
-            "RUN cargo zigbuild --release --locked -p sec \\\n"
-            "        -p gold --features tracing-logging \\\n"
-            "        --target x86_64-unknown-linux-musl\n"
-            "RUN mkdir -p /out/home/arkad\n"
+            "FROM --platform=linux/amd64 rust:1 AS build\n"
+            "COPY . .\n"
+            "FROM distroless AS runtime\n"
+            "COPY --from=build /out/etc/passwd /etc/\n"
+            "FROM runtime AS daily-filings\n"
+            "COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/daily_filings "
+            "/usr/local/bin/daily_filings\n"
+            "FROM runtime AS gold-export\n"
+            "COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/gold-export "
+            "/usr/local/bin/gold-export\n"
         )
 
-        expected_result = {"gold", "sec"}
+        expected_result = [("daily-filings", "daily_filings"), ("gold-export", "gold-export")]
 
-        result = image_packages(dockerfile)
-
-        self.assertEqual(result, expected_result)
-
-    def test_should_read_the_long_package_flag_in_both_forms(self):
-        dockerfile = "RUN cargo zigbuild --release -p sec --package gold --package=storage\n"
-
-        expected_result = {"gold", "sec", "storage"}
-
-        result = image_packages(dockerfile)
+        result = image_binaries(dockerfile)
 
         self.assertEqual(result, expected_result)
 
-    def test_should_fail_when_the_dockerfile_has_no_zigbuild_instruction(self):
-        dockerfile = "# built by `cargo zigbuild -p sec`\nRUN cargo build -p sec\n"
+    def test_should_fail_when_no_stage_copies_a_binary(self):
+        dockerfile = "FROM rust:1 AS build\nRUN cargo build\n"
 
         with self.assertRaises(ValueError):
-            image_packages(dockerfile)
+            image_binaries(dockerfile)
 
-    def test_should_fail_when_the_zigbuild_instruction_has_no_package_flag(self):
-        dockerfile = "RUN cargo zigbuild --release --workspace\n"
 
-        with self.assertRaises(ValueError):
-            image_packages(dockerfile)
+class BinaryPackagesTest(unittest.TestCase):
+    def test_should_map_each_binary_to_its_package_and_skip_libraries(self):
+        metadata = {
+            "packages": [
+                {"name": "gold", "targets": [
+                    {"name": "gold", "kind": ["lib"]},
+                    {"name": "gold-export", "kind": ["bin"]},
+                ]},
+                {"name": "sec", "targets": [
+                    {"name": "build-script-build", "kind": ["custom-build"]},
+                    {"name": "transform", "kind": ["bin"]},
+                ]},
+            ],
+        }
+
+        expected_result = {"gold-export": "gold", "transform": "sec"}
+
+        result = binary_packages(metadata)
+
+        self.assertEqual(result, expected_result)
 
 
 class BaseImagesTest(unittest.TestCase):
@@ -451,50 +462,86 @@ class BaseImagesTest(unittest.TestCase):
         self.assertEqual(result, expected_result)
 
 
-class ImageInputPathsTest(unittest.TestCase):
-    def test_should_list_built_folders_other_manifests_and_root_files_for_sec_and_gold(self):
-        packages = {"sec", "gold"}
+# One file per kind of path that the key of an image keeps or drops.
+FILES = [
+    ("Cargo.lock", "o1"),
+    (".cargo/config.toml", "o2"),
+    (".cargo-x/a", "o19"),
+    ("Dockerfile", "o20"),
+    ("README.md", "o3"),
+    ("api/Cargo.toml", "o4"),
+    ("api/src/lib.rs", "o5"),
+    ("deploy/workflows/silver-daily.yaml", "o6"),
+    ("gold/Cargo.toml", "o7"),
+    ("gold/contract/company.schema.json", "o8"),
+    ("gold/design/export.md", "o9"),
+    ("gold/src/lib.rs", "o10"),
+    ("gold/src/notes.md", "o21"),
+    ("gold/tests/it/main.rs", "o11"),
+    ("golden/x.rs", "o22"),
+    ("sec/Cargo.toml", "o12"),
+    ("sec/src/lib/lib.rs", "o13"),
+    ("sec/src/tests/fixture.rs", "o14"),
+    ("storage/benches/write.rs", "o15"),
+    ("storage/src/lib.rs", "o16"),
+    ("xbrl/Cargo.toml", "o17"),
+    ("xbrl/src/lib.rs", "o18"),
+]
+
+
+class ImageInputFilesTest(unittest.TestCase):
+    def test_should_keep_gold_and_storage_sources_and_the_other_manifests_for_gold(self):
+        package = "gold"
 
         expected_result = [
-            ".cargo",
-            ".dockerignore",
-            ".github/workflows/cd.yaml",
-            "Cargo.lock",
-            "Cargo.toml",
-            "Dockerfile",
-            "api/Cargo.toml",
-            "gold",
-            "rust-toolchain.toml",
-            "sec",
-            "state_maschine",
-            "storage",
-            "xbrl",
+            (".cargo/config.toml", "o2"),
+            ("Cargo.lock", "o1"),
+            ("Dockerfile", "o20"),
+            ("api/Cargo.toml", "o4"),
+            ("gold/Cargo.toml", "o7"),
+            ("gold/contract/company.schema.json", "o8"),
+            ("gold/src/lib.rs", "o10"),
+            ("sec/Cargo.toml", "o12"),
+            ("storage/src/lib.rs", "o16"),
+            ("xbrl/Cargo.toml", "o17"),
         ]
 
-        result = image_input_paths(packages, WORKSPACE)
+        result = image_input_files(package, WORKSPACE, FILES)
 
         self.assertEqual(result, expected_result)
 
-    def test_should_list_the_manifest_of_every_crate_outside_the_build_for_gold(self):
-        packages = {"gold"}
+    def test_should_keep_the_sources_of_sec_and_its_dependencies_for_sec(self):
+        package = "sec"
 
         expected_result = [
-            ".cargo",
-            ".dockerignore",
-            ".github/workflows/cd.yaml",
-            "Cargo.lock",
-            "Cargo.toml",
-            "Dockerfile",
-            "api/Cargo.toml",
-            "gold",
-            "rust-toolchain.toml",
-            "sec/Cargo.toml",
-            "state_maschine/Cargo.toml",
-            "storage",
-            "xbrl/Cargo.toml",
+            (".cargo/config.toml", "o2"),
+            ("Cargo.lock", "o1"),
+            ("Dockerfile", "o20"),
+            ("api/Cargo.toml", "o4"),
+            ("gold/Cargo.toml", "o7"),
+            ("sec/Cargo.toml", "o12"),
+            ("sec/src/lib/lib.rs", "o13"),
+            ("sec/src/tests/fixture.rs", "o14"),
+            ("storage/src/lib.rs", "o16"),
+            ("xbrl/Cargo.toml", "o17"),
+            ("xbrl/src/lib.rs", "o18"),
         ]
 
-        result = image_input_paths(packages, WORKSPACE)
+        result = image_input_files(package, WORKSPACE, FILES)
+
+        self.assertEqual(result, expected_result)
+
+
+class ParseLsTreeTest(unittest.TestCase):
+    def test_should_keep_a_path_with_a_tab_and_bytes_outside_ascii(self):
+        output = (
+            "100644 blob aaa\tsec/src/\u00fc.rs\0"
+            "100644 blob bbb\tsec/src/a\tb.rs\0"
+        )
+
+        expected_result = [("sec/src/\u00fc.rs", "aaa"), ("sec/src/a\tb.rs", "bbb")]
+
+        result = parse_ls_tree(output)
 
         self.assertEqual(result, expected_result)
 
@@ -527,19 +574,6 @@ class ImageKeyTest(unittest.TestCase):
         expected_result = "4991f079c185f2de98212b9f5b9ac2d2de372051858564d32918cbe61d9cbf03"
 
         result = image_key(objects, bases)
-
-        self.assertEqual(result, expected_result)
-
-
-class GitObjectIdTest(unittest.TestCase):
-    def test_should_return_absent_when_the_commit_does_not_hold_the_path(self):
-        path = ".cargo"
-        missing = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="")
-
-        expected_result = "absent"
-
-        with mock.patch("affected.subprocess.run", return_value=missing):
-            result = git_object_id(path)
 
         self.assertEqual(result, expected_result)
 
