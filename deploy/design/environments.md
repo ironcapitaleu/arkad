@@ -484,9 +484,9 @@ flowchart LR
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
   under "Preview" for development.
 - The KV namespace `arkad-frontend-feedback-limits-<environment>` counts the feedback reports of
-  each visitor ([ADR 0139](../../docs/adr/0139-feedback-limits-in-workers-kv.md)). Its key is an
-  HMAC of the IP with the secret `FEEDBACK_HASH_KEY`, never the IP, and each key expires with its
-  window of 1 hour or 1 day. The Pages project binds the namespace as `FEEDBACK_LIMITS`, and holds
+  each visitor ([ADR 0139](../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A KV key holds
+  an HMAC of the IP, with the secret `FEEDBACK_HASH_KEY`, and the number of its window of 1 hour
+  or 1 day, never the IP. A key expires one window after it is written. The Pages project binds the namespace as `FEEDBACK_LIMITS`, and holds
   `TURNSTILE_SECRET_KEY` and `FEEDBACK_HASH_KEY`, in the same section as the site key.
 - The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
   exist outside OpenTofu. The configuration reads the zones by name.

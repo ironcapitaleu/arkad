@@ -17,8 +17,15 @@ The choice binds `deploy/tofu/cloudflare/`, the Pages project `arkad-frontend`, 
 function of `ironcapitaleu/frontend`, which reads the binding `FEEDBACK_LIMITS` and the secrets
 `TURNSTILE_SECRET_KEY` and `FEEDBACK_HASH_KEY`.
 
-**Visitor key**: the HMAC-SHA-256 of the IP of a request, from the header `CF-Connecting-IP`, with
-the secret `FEEDBACK_HASH_KEY` of the Pages project.
+**Visitor ID**: the HMAC-SHA-256, with the secret `FEEDBACK_HASH_KEY` of the Pages project, of the
+IPv4 address of a request, or of the first 64 bits of its IPv6 address. The function reads the
+address from the header `CF-Connecting-IP`.
+
+## Assumptions
+
+- The Cloudflare account stays on the free tier.
+- The reports stay under about 500 a day.
+- Abuse comes from one script on one line, not from many lines at once.
 
 ## Decision
 
@@ -28,8 +35,11 @@ the secret `FEEDBACK_HASH_KEY` of the Pages project.
 2. **The function counts the reports of each visitor in the KV namespace
    `arkad-frontend-feedback-limits-<environment>`, bound as `FEEDBACK_LIMITS`.** It allows 5
    reports an hour and 20 a day.
-3. **A key holds the visitor key, never the IP.** A key of the hour expires after 1 hour, and a key
-   of the day after 1 day, through `expirationTtl`. The namespace holds no other data.
+3. **A KV key holds the visitor ID and the number of its window, never the IP.** A key of the hour
+   is `hour:<visitor ID>:<floor(unix time / 3600)>`, and a key of the day is
+   `day:<visitor ID>:<floor(unix time / 86400)>`. Each write sets `expirationTtl` to the length of
+   the window. So each window has its own count, and a key ends at most one window after its
+   window. The namespace holds no other data.
 4. **The limit is soft.** KV has no atomic increment, so parallel requests of one visitor can pass
    it by a few reports. A write that KV refuses does not block a report.
 
@@ -52,6 +62,8 @@ Rate Limiting binding.
 - D cannot express 5 an hour or 20 a day.
 - An unsalted SHA-256 of an IPv4 address is reversible by trying all 2³² addresses. An HMAC with a
   secret is not, as long as the secret stays in the Pages project.
+- A line with IPv6 usually gets a whole `/64`. A visitor ID of the full IPv6 address lets a script
+  pick a new address for each report, so the visitor ID takes the first 64 bits only.
 
 ## Consequences
 
@@ -63,6 +75,7 @@ Rate Limiting binding.
   get a refused write. Decision 4 covers it.
 - The owner generates `FEEDBACK_HASH_KEY` once per environment, with `openssl rand -hex 32`, and
   sets it in the Pages project. A new key starts every count at zero.
+- Visitors behind one IPv4 address, such as an office, share one count.
 - A preview of a branch binds the namespace of development, but its Turnstile check fails, because
   the widget does not allow `pages.dev`.
 
