@@ -156,8 +156,9 @@ The frontend then fails every Turnstile check until the owner copies the new sec
 
 **Consequences.**
 
-- The owner no longer applies `development` by hand, except step 3 of "Apply" before the first
-  run, and a plan that deletes or replaces a resource.
+- The owner no longer applies `development` by hand, except step 3 of "Apply" in
+  `deploy/tofu/cloudflare/README.md` before the first run, and a plan that deletes or replaces a
+  resource.
 - Production stays a hand apply, because CD deploys only `development`.
 - A missing variable of the environment fails the plan, so CD turns red until the owner sets it.
 - The bindings and secrets of the Pages project stay steps in the dashboard
