@@ -127,7 +127,7 @@ that changes a rule of `pr-iterate`, such as "A 🟣 finding never starts a push
 - <If the end is a PR:> If "In flight" names an open PR for the branch, push to it and open no new
   PR. Otherwise, you must open the PR against `main` without asking. Then run `pr-iterate`. When
   a review finds nothing new and CI is green, merge it and report. <Only if the user wants to
-  review the PR first:> Report the PR as ready, and do not merge it.
+  review the PR first:> Report, do not merge.
   <If the end is a document, a branch, or a report:> Open no PR.
 
 # Reporting
