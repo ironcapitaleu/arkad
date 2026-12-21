@@ -13,8 +13,9 @@ A selection is one of three values:
 - empty: no file of the change feeds Rust code, for example a change to Markdown only.
 
 The script also prints the input key of the images. The key is a hash of every file that the
-images are built from, so two commits with the same key build the same binaries. CD reuses the
-images of a key that the registry holds.
+images are built from and of the digests of the base images, so two commits with the same key
+build the same images. CD reuses the images of a key that the registry holds. The command
+`image-key` needs `docker buildx` and access to the registries of the base images.
 
 Commands:
 
@@ -66,8 +67,14 @@ IMAGE_ROOT_PATHS = (
     "rust-toolchain.toml",
 )
 
-# A package flag of the instruction `RUN cargo zigbuild` of the `Dockerfile`, such as `-p sec`.
-PACKAGE_FLAG = re.compile(r"(?<![\w-])-p\s+([\w-]+)")
+# A package flag of the instruction `RUN cargo zigbuild` of the `Dockerfile`, such as `-p sec`,
+# `--package sec`, or `--package=sec`.
+PACKAGE_FLAG = re.compile(r"(?<![\w-])(?:-p\s*|--package(?:=|\s+))([\w-]+)")
+
+# An instruction `FROM` of the `Dockerfile`: its image and its stage name, if any.
+FROM_INSTRUCTION = re.compile(
+    r"^FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.MULTILINE | re.IGNORECASE
+)
 
 
 @dataclass(frozen=True)
@@ -168,6 +175,21 @@ def image_packages(dockerfile):
     return set(packages)
 
 
+def base_images(dockerfile):
+    """Return the images that the `FROM` instructions of the `Dockerfile` pull, in order.
+
+    A `FROM` that names an earlier stage pulls no image.
+    """
+    stages = set()
+    images = []
+    for image, stage in FROM_INSTRUCTION.findall(dockerfile):
+        if image not in stages and image not in images:
+            images.append(image)
+        if stage:
+            stages.add(stage)
+    return images
+
+
 def image_input_paths(packages, crates):
     """Return the paths the images are built from, sorted.
 
@@ -180,12 +202,14 @@ def image_input_paths(packages, crates):
     return sorted([*folders, *manifests, *IMAGE_ROOT_PATHS])
 
 
-def image_key(objects):
-    """Return the SHA-256 of the pairs of path and git object ID, as 64 hex digits.
+def image_key(objects, bases):
+    """Return the SHA-256 of the image inputs and the base images, as 64 hex digits.
 
-    A path that the commit does not hold has the object ID `absent`.
+    `objects` holds pairs of path and git object ID. A path that the commit does not hold has the
+    object ID `absent`. `bases` holds pairs of base image and the digest it resolves to.
     """
     lines = "".join(f"{path} {object_id}\n" for path, object_id in objects)
+    lines += "".join(f"FROM {image} {digest}\n" for image, digest in bases)
     return hashlib.sha256(lines.encode("utf-8")).hexdigest()
 
 
@@ -257,11 +281,23 @@ def git_object_id(path):
     return result.stdout.strip() if result.returncode == 0 else "absent"
 
 
+def base_image_digest(image):
+    """Return the digest that the registry resolves the base image to now."""
+    return subprocess.run(
+        ["docker", "buildx", "imagetools", "inspect", image, "--format", "{{ .Manifest.Digest }}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
 def image_key_of_head():
-    """Return the input key of the images of `HEAD`."""
+    """Return the input key of the images of `HEAD`, with the current digests of the base images."""
     dockerfile = git("show", "HEAD:Dockerfile")
     paths = image_input_paths(image_packages(dockerfile), workspace_crates())
-    return image_key((path, git_object_id(path)) for path in paths)
+    objects = [(path, git_object_id(path)) for path in paths]
+    bases = [(image, base_image_digest(image)) for image in base_images(dockerfile)]
+    return image_key(objects, bases)
 
 
 def workspace_crates():

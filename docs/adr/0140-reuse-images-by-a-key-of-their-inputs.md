@@ -23,18 +23,23 @@ Terms:
   packages that the `Dockerfile` builds with `-p` and of their workspace dependencies, the
   manifest of every other workspace crate, `.cargo/`, `.dockerignore`, `.github/workflows/cd.yaml`,
   `Cargo.lock`, `Cargo.toml`, `Dockerfile`, and `rust-toolchain.toml`.
-- **Key:** the SHA-256 of one line per image input: its path and its git object ID in the commit.
+- **Base images:** the images that the `FROM` instructions of the `Dockerfile` pull, such as
+  `gcr.io/distroless/static-debian13`. Their tags move, so the same tag can name a new digest.
+- **Key:** the SHA-256 of one line per image input, its path and its git object ID in the commit,
+  and one line per base image, its name and the digest it resolves to at the time of the run.
   `python3 scripts/affected.py image-key` prints it.
 
 ## Assumptions
 
-- Two commits with the same image inputs build the same binaries, except for `SEC_GIT_COMMIT`.
+- Two commits with the same image inputs and the same base digests build the same images, except
+  for `SEC_GIT_COMMIT`.
 - No code of a built crate outside its tests reads a file outside the image inputs. Today the
   tests of `sec` read `deploy/workflows/`, and no binary does.
 - The registry keeps an image that CD reuses. A keep policy holds the 10 most recent versions of
   each image, and a delete policy removes versions older than 30 days.
 - `docker buildx imagetools create --prefer-index=false` with one source pushes the bytes of the
-  source manifest, so the new tag names the same digest. CD checks the digest after each such tag.
+  source manifest, so the new tag names the same digest. CD checks the digest of each `<sha>` tag
+  it adds this way.
 
 ## Decision
 
@@ -43,16 +48,20 @@ Terms:
    both tags. A re-run of a commit reuses `<binary>:<sha>` first.
 2. **The script derives the image inputs from the `Dockerfile` and `cargo metadata`.** A new
    package or dependency of the build changes the inputs without an edit to the script.
-3. **One image build of `development` runs at a time.** Two runs with one key would both build,
-   and the second push of the immutable tag `inputs-<key>` would fail. So the second run waits
-   and reuses the images.
-4. **On reuse, `SEC_GIT_COMMIT` names the commit that built the image.** That commit has the same
+3. **The key covers the current digests of the base images.** A new digest of a base image, such
+   as a fix of the CA certificates of distroless, builds the images again on the next merge.
+4. **A build pushes `<binary>:<sha>` first, and then tags `inputs-<key>`.** Builds of different
+   commits run in parallel, as before. If two runs with one key build at once, the second tag of
+   `inputs-<key>` fails. That run keeps its own `<sha>` and deploys its own digest.
+5. **On reuse, `SEC_GIT_COMMIT` names the commit that built the image.** That commit has the same
    image inputs as the deployed commit, so it names the same code.
 
 ## Options Considered
 
 Counted on 2026-12-21 over the last 60 merges to `main`, up to `f2b14a8`, by a comparison of the
-key of each merge with the key of its parent.
+key of each merge with the key of its parent. The count leaves out the base images, because git
+holds no history of their digests. A new base digest makes a merge build, so the real count can
+be lower.
 
 | Option | Merges that skip the build | Risk of a stale image |
 | ------ | -------------------------- | --------------------- |
@@ -71,9 +80,10 @@ key of each merge with the key of its parent.
 
 - A merge that changes no image input finishes CD without the build step, about 420 s sooner.
 - A merge that changes an image input builds as before, plus the key step of a few seconds.
-- Each commit still has `<binary>:<sha>`, so STA-680 can copy the digests of a tagged commit.
-- Image builds of different commits no longer run in parallel. A newer run cancels a waiting run.
-  The deploy of the newest commit applies every change, as the deploy job already does.
+- Each commit whose job `images` succeeds has `<binary>:<sha>`, so STA-680 can copy the digests
+  of a tagged commit.
+- Two runs with one key that build at once both pay the full build. One of them owns
+  `inputs-<key>`.
 - If a binary starts to read a file outside the image inputs, CD can reuse an image built without
   that file. The script then needs the file in `IMAGE_ROOT_PATHS`.
 - If CD reuses an image older than 30 days that is not among the 10 most recent versions, the
