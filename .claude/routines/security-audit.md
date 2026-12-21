@@ -72,7 +72,7 @@ Any other failing step or required check, any new advisory, or any pending requi
 8. Verify:
    - `git diff --name-only` lists only `Cargo.lock`, plus `Cargo.toml` files if step 7 needed a constraint change. Nothing else.
    - Re-run `cargo audit --json` and compare with step 2. The fixed advisories are gone, and no new advisory appears.
-   - Run every `run` command of the jobs `lint` and `tests` of `.github/workflows/ci.yaml`, with its flags and `env`. Skip the "Read the Rust Version" steps, and the steps of the `lint` job up to and including "Security Check". Install `cargo-nextest` if it is missing (`cargo install cargo-nextest --locked`). Read the commands from the file, not from this prompt. Run them on `main` too, and compare the failures. Only network-dependent `sec` failures that also fail on `main` are allowed.
+   - Run every `run` command of the jobs `lint` and `tests` of `.github/workflows/ci.yaml`, with its flags and `env`. Skip the "Read the Rust Version" steps, and the steps of the `lint` job up to and including "Security Check". Install `cargo-nextest` if it is missing (`cargo install cargo-nextest --locked`). Set `CRATES=all` for the commands that read it, because a fix changes `Cargo.lock` and CI then checks the whole workspace. Read the commands from the file, not from this prompt. Run them on `main` too, and compare the failures. Only network-dependent `sec` failures that also fail on `main` are allowed.
    - If a check fails that passes on `main`, drop the bump that caused it and treat that advisory as unfixable.
 9. Commit: `chore(deps): bump <crate> to <version> for <RUSTSEC-id>` (list several in the body if the PR covers several). End the commit with:
    Co-Authored-By: Claude <noreply@anthropic.com>

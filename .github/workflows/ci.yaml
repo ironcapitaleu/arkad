@@ -1,8 +1,8 @@
 name: CI
 
 # Two test tiers (`.config/nextest.toml`):
-# - The PR lane runs on every PR: the jobs `lint` and `tests`. The job `ci` reports the result of
-#   every job of the run.
+# - The PR lane runs on every PR: the jobs `lint` and `tests`. They check the crates that the job
+#   `changes` selects. The job `ci` reports the result of every job of the run.
 # - The end-to-end lane runs nightly on `main`, on a PR with the label `full-ci`, and on a PR that
 #   changes the code its services test: the jobs `e2e` and `migrations`.
 # The nightly run also runs the PR lane, so `cargo audit` sees each new advisory within a day.
@@ -28,16 +28,24 @@ env:
   CARGO_TERM_COLOR: 'always'
 
 jobs:
-  # Decides which lanes run. A PR that changes only Markdown, `docs/`, or `.claude/` runs no Rust
-  # job. The end-to-end lane runs on the label `full-ci`, or on a change to a path in `E2E_PATHS`.
+  # Decides which lanes run, and which crates the PR lane checks. `scripts/affected.py` selects the
+  # crates from the changed files, as the local run does: each changed crate and each crate that
+  # depends on it, or the whole workspace. A PR that changes only Markdown, `docs/`, or `.claude/`
+  # selects no crate and runs no Rust job. The nightly run and the label `full-ci` select the whole
+  # workspace. The end-to-end lane runs on the label `full-ci`, or on a change to a path in
+  # `E2E_PATHS`.
   changes:
     runs-on: ubuntu-22.04
     permissions:
       pull-requests: read
     outputs:
       rust: ${{ steps.lanes.outputs.rust }}
+      crates: ${{ steps.lanes.outputs.crates }}
       e2e: ${{ steps.lanes.outputs.e2e }}
     steps:
+    - uses: actions/checkout@v7
+    - name: Selection Tests
+      run: python3 -m unittest discover -s scripts
     - name: Choose the Lanes
       id: lanes
       env:
@@ -45,22 +53,33 @@ jobs:
         EVENT: ${{ github.event_name }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-        DOCS_PATHS: '\.md$|^docs/|^\.claude/'
         E2E_PATHS: >-
           ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
+        # `cargo metadata` compiles nothing, so the stable toolchain of the runner image reads it.
+        # The job installs no toolchain.
+        RUSTUP_TOOLCHAIN: stable
       run: |
         if [ "$EVENT" = schedule ]; then
-          echo "rust=true" >> "$GITHUB_OUTPUT"
-          echo "e2e=true" >> "$GITHUB_OUTPUT"
-          exit 0
+          crates=all
+          e2e=true
+        else
+          # A renamed file counts at its old path and at its new path.
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          echo "$files"
+          e2e=$FULL_CI
+          if echo "$files" | grep -qE "$E2E_PATHS"; then e2e=true; fi
+          if [ "$FULL_CI" = true ]; then
+            crates=all
+          else
+            crates=$(printf '%s\n' "$files" | python3 scripts/affected.py select --files-from -)
+          fi
         fi
-        files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate --jq '.[].filename')
-        echo "$files"
         rust=false
-        if echo "$files" | grep -qvE "$DOCS_PATHS"; then rust=true; fi
-        e2e=$FULL_CI
-        if echo "$files" | grep -qE "$E2E_PATHS"; then e2e=true; fi
+        if [ -n "$crates" ]; then rust=true; fi
+        echo "Selected crates: ${crates:-none}"
         echo "rust=$rust" >> "$GITHUB_OUTPUT"
+        echo "crates=$crates" >> "$GITHUB_OUTPUT"
         echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
 
   lint:
@@ -88,12 +107,15 @@ jobs:
     - name: Security Check
       run: cargo audit
     - name: Documentation Check
-      run: cargo doc --no-deps --document-private-items --workspace --all-features
+      run: python3 scripts/affected.py doc --crates "$CRATES"
       env:
+        CRATES: ${{ needs.changes.outputs.crates }}
         RUSTDOCFLAGS: "-D warnings"
     # Clippy compiles every target, so it also fails on a compile error.
     - name: Linting
-      run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      run: python3 scripts/affected.py clippy --crates "$CRATES"
+      env:
+        CRATES: ${{ needs.changes.outputs.crates }}
 
   tests:
     needs: changes
@@ -115,11 +137,13 @@ jobs:
     - uses: taiki-e/install-action@v2
       with:
         tool: cargo-nextest
-    # The unit tests, the tests of the binaries, and the integration tests of the PR lane.
+    # The unit tests, the tests of the binaries, the integration tests of the PR lane, and the
+    # doctests of the selected crates. The local run calls the same script with the profile
+    # `default`.
     - name: Tests
-      run: cargo nextest run --workspace --all-features --profile ci
-    - name: Documentation Tests
-      run: cargo test --doc --workspace --all-features
+      run: python3 scripts/affected.py test --profile ci --crates "$CRATES"
+      env:
+        CRATES: ${{ needs.changes.outputs.crates }}
 
   # The ruleset of `main` requires the check `ci (ubuntu-22.04)`. This job gives it. It passes if
   # each job of the run passes or is skipped. So if a PR runs the end-to-end lane, `e2e` and

@@ -433,8 +433,8 @@ summary.result()?;
 #### Deprecated Binaries
 
 A Notes-only copy of `notes_backfill` is in `sec/examples/` (ticket 6, STA-416). `stream_extract` is
-there too (ticket 7, STA-358). Each gets a header comment that marks it deprecated. CI runs `cargo clippy --workspace --all-targets
---all-features`, which compiles the examples, so the build keeps them on the current facade.
+there too (ticket 7, STA-358). Each gets a header comment that marks it deprecated. On each PR that selects `sec`, CI runs
+`cargo clippy -p sec --all-targets --all-features`. This compiles the examples, so the build keeps them on the current facade.
 `cargo test` in CI does not build them. They are the reference for a run of one source against the live SEC. The hermetic
 integration tests of the facade go in `sec/tests/it/`, with the fake SEC clients of `sec::tests`.
 

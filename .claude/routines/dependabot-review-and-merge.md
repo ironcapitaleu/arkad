@@ -32,7 +32,8 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
   - `ci` (ubuntu-22.04) passes when each of the jobs `lint`, `tests`, `e2e`, and `migrations` passes or is skipped. `e2e` and `migrations` run only on the label `full-ci` or a change to the paths of `E2E_PATHS` in `ci.yaml`, such as `ci.yaml` itself.
   - `lint`: "Rust Version Check" (the `Dockerfile` build stage uses the same version), "Code Formatting Check" (`cargo fmt --check`), "Security Check" (`cargo audit`), "Documentation Check" (`cargo doc --all-features`), "Linting" (`cargo clippy --all-features`).
-  - `tests`: "Tests" (`cargo nextest run --workspace --all-features --profile ci`), "Documentation Tests" (`cargo test --doc --workspace --all-features`).
+  - `tests`: "Tests" (`python3 scripts/affected.py test --profile ci`: nextest with the profile `ci`, then the doctests).
+  - `lint` and `tests` check the crates that the job `changes` selects with `scripts/affected.py`. A Dependabot PR changes `Cargo.lock`, so they check the whole workspace.
   - The `Claude` workflow skips Dependabot PRs. It is not a merge gate here.
   - Confirm these names against the check runs on the PR head. If branch protection lists other required checks, those win.
 - `Security Check` exists to show which dependencies currently fail the audit. It stays red while any unfixable advisory remains. The security routine handles advisories. Unfixable advisories never hold back a safe update.

@@ -72,6 +72,23 @@ ironcapitaleu/arkad#941. Its jobs used 798 s of runner time.
 Consequences: the nightly run costs about 13 runner minutes a day. The sample is one PR run. The
 first nightly runs on `main` will confirm it.
 
+## Amendment 3: The PR Lane Tests the Affected Crates
+
+Date: 2026-12-21. Decided by: the lead, for affected-only selection
+([STA-863 comment `94cae52e`](https://linear.app/state-machine/issue/STA-863#comment-94cae52e),
+accessed 2026-12-21), and the agent of STA-863, for
+the script. Reason: most of the PR lane is compile time, and a PR that changes one crate does not
+need the others.
+
+1. **The PR lane runs on the crates that `scripts/affected.py` selects:** each crate with a changed
+   file, and each crate that depends on it. A file outside every crate selects the whole workspace,
+   unless it is Markdown, under `docs/`, or under `.claude/`.
+   The nightly run and the label `full-ci` select the whole workspace.
+   [ADR 0137](0137-affected-only-tests-from-one-python-script.md) records the choice of the script.
+
+Consequences: a PR that changes only `api` or `gold` tests that crate alone. A break that only the
+whole workspace shows reaches `main`, and the nightly run finds it within a day.
+
 ## Options Considered
 
 How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.
