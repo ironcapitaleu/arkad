@@ -219,8 +219,9 @@ end-to-end test that needs no service carries no `#[ignore]`, so the local run c
 
 `.config/nextest.toml` lists the end-to-end tests in the `default-filter` of the profiles `ci` and
 `e2e`. A filter selects an integration test by its module in the binary `it`, such as
-`binary(=it) & test(/^silver_run::/)`. If you add an end-to-end test in a new module, add the
-module to both filters. Otherwise the PR lane runs it and fails it at 5 s.
+`binary(=it) & test(/^silver_run::/)`. If you add an end-to-end test as a module of `it`, add
+`test(/^<module>::/)` to both filters. If it sets its own `#[global_allocator]`, add
+`binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
 
 ### Guard a Critical Rule on the PR Lane
 

@@ -36,7 +36,7 @@ fail-fast = false
 # read one fixture file each, so they stay on the PR lane.
 #
 # The integration tests of a crate share the binary `it`. A test in it has the path
-# `<module>::<test>`, so a filter selects a former test file by its module.
+# `<module>::<test>`, so a filter selects a test file by its module.
 default-filter = """
 not (
     (package(xbrl) & binary(=it) & test(/^acceptance_/))
