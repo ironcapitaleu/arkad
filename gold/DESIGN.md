@@ -278,7 +278,7 @@ The common shares outstanding at each balance sheet date, adjusted for stock spl
   holds `member`, `name`, and `shares_outstanding`, a count for each entry of `period_ends`. A
   count comes from the latest filing that counts classes at the date. It has the split adjustment
   of that filing. It is `null` where that filing gives no count of the class, and where its total
-  differs from the total of the date. A company without classes has an empty
+  differs from the total of the date by 1% or more. A company without classes has an empty
   list. The schema lists `classes` as optional, so a company file of an earlier build stays valid
   at `schema_version` 3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)).
 
@@ -344,8 +344,9 @@ stock that silver gives next to the total
 any `rule` of the total, so a company that files a plain total and counts per class also gets its
 classes. A filing often repeats the total of an earlier date without its classes, as Meta does in
 each 10-Q. So the classes of a date come from the latest filing that counts them, not from the
-filing of the total. They count only if the total of their filing, after splits, equals the total
-of the date. A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
+filing of the total. They count only if the total of their filing, after splits, is within 1% of
+the total of the date. A later filing can restate a total by a few shares, as Meta does for
+2018-09-30, so the classes can add up to a little less or more than the total. A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
 filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final

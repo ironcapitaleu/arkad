@@ -123,11 +123,14 @@ WITH
       dates.period_end,
       dates.latest.total * latest_factors.factor AS shares,
       CAST(first_factors.factor AS FLOAT64) AS split_factor,
-      -- The classes count only if their filing gives the same total after splits. A blocked class
-      -- has no value and drops out.
+      -- The classes count only if the total of their filing, after splits, is within 1% of the
+      -- total of the date. A later filing can restate a total by a few shares. A blocked class has
+      -- no value and drops out.
       IF(
-        ROUND(dates.latest_with_classes.total * class_factors.factor)
-          = ROUND(dates.latest.total * latest_factors.factor),
+        ABS(
+          dates.latest_with_classes.total * class_factors.factor
+            - dates.latest.total * latest_factors.factor
+        ) < 0.01 * dates.latest.total * latest_factors.factor,
         ARRAY(
           SELECT AS STRUCT class.axis, class.member, class.value * class_factors.factor AS shares
           FROM UNNEST(dates.latest_with_classes.classes) AS class
