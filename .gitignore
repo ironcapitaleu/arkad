@@ -24,10 +24,11 @@ rust_out
 # Ignore macOS system files
 .DS_Store
 
-# Claude Code local tooling state
+# Claude Code tooling. Skills, routines, and the shared settings are tracked
 .claude/*
 !.claude/skills/
 !.claude/routines/
+!.claude/settings.json
 
 # Python bytecode of skill scripts
 __pycache__/

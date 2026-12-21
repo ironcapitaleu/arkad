@@ -64,8 +64,10 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 
 ### Architecture Decision Records
 
-An ADR records one decision that later work must follow, with the facts behind it. ADRs live in
-`docs/adr/` as `NNNN-<short-description>.md`.
+An ADR records one decision that later work must follow, with the facts and assumptions behind it
+at its date. It tells a later agent or person why the project took a direction. ADRs live in
+`docs/adr/` as `NNNN-<short-description>.md`, and a search of that folder answers "why is the code
+like this".
 
 **Check for an ADR when you make a decision, not when a person asks.** When a task makes you choose
 between options, run this test before you write the code. If a person questions a choice, run the
@@ -86,16 +88,13 @@ This file or the skill that holds the rule is its record.
 - If the test says ADR, write the ADR in the PR that first acts on the decision. A decision from a
   ticket without a PR, such as a SPIKE, gets its ADR in the first PR that changes the code. If the
   choice is already on `main`, write the ADR in the PR where a person questions it.
-- Set the status of a new ADR to "Proposed" and say who confirms it. If the decider is in the
-  chat, ask with a form whether they accept it now, and recommend an option. Do the same for an
-  amendment. If they accept, record it in the same PR, as the `adr` skill says. An agent never
-  accepts an ADR on its own.
-- If the test is unclear, name the decision and both options in the PR description, and ask the
-  owner.
+- An ADR has no approval step. The agent or person who makes the decision writes the ADR, names
+  who decided, and ships it in the PR. Never ask a person to accept an ADR.
+- If the test is unclear, write the ADR.
 - A design doc explains how the code works. An ADR explains why one option won. Link from the
   design doc to the ADR. Do not copy the decision into the design doc.
-- Never change the decision of an accepted ADR. Add an amendment to it, or write a new ADR that
-  supersedes it.
+- Never rewrite an ADR on `main`. Add an amendment to it, or write a new ADR that supersedes it.
+  Before the merge, fix the ADR in the PR that adds it.
 
 The **[`adr` skill](.claude/skills/adr/SKILL.md)** holds the template and the procedure. Read it
 before you write or amend an ADR.
@@ -529,9 +528,21 @@ bloat is the reactive, expensive path.
 **Open the PR without asking.** This rule is the explicit standing permission of the owner. If a
 task changes the repository, commit the work and push the branch. If the branch has no open PR,
 open one against `main`. If the branch has an open PR, push to it and open no new PR. Then run the
-`pr-iterate` skill until a review finds nothing new, and report to the owner. A CI job that an
-`@claude` comment starts runs no `pr-iterate`: it pushes and reports in its own comment. A person
-reviews and merges. An agent never merges.
+`pr-iterate` skill until a review finds nothing new. A CI job that an `@claude` comment starts runs
+no `pr-iterate`: it pushes and reports in its own comment, and merges nothing.
+
+**Merge the PR without asking.** This rule is also the standing permission of the owner. When
+`pr-iterate` reaches its Step 8 and the required check `ci (ubuntu-22.04)` is green on the head,
+squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the PR as ready and
+stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is closed. The `main` branch requires an
+approving review, and no one approves the PR of an agent. The merge passes through the admin
+bypass of the owner's token, so GitHub logs it as a bypass.
+
+A merge to `main` starts CD, which builds the images and applies `deploy/tofu/` in `development`.
+This deploy to dev needs no question. If the PR changes or removes a resource in `deploy/tofu/`
+that holds data, such as a bucket, a BigQuery dataset or table, or the image registry, ask the
+owner before you merge. CD stops a delete of a bucket or the registry, but not of a dataset or a
+table.
 
 Open a PR only when the task changes files in the repository. A ticket whose output lives outside
 the repository gets no PR. For example, a SPIKE that ends in a Linear document reports its findings
@@ -548,6 +559,24 @@ When creating a pull request, always use the repository's PR template located at
 5. **Checklist** — confirm guidelines are followed
 
 Never use a freeform PR body or a different structure.
+
+---
+
+## Working on Your Own
+
+An agent works from its brief and does not wait for the owner. It decides each open choice alone,
+records the reason in the PR description or in an ADR, and names the choice in its report.
+
+An agent asks the owner first only for these actions:
+
+- A deploy to prod.
+- A deletion of stored data, in dev or in prod.
+- An action that costs money, such as a BigQuery query or a cloud job in dev. The deploy to dev
+  that CD starts after a merge is not such an action ("Pull Request Creation").
+
+If a brief forbids an action, the brief wins. If a skill asks before an action, such as the reopen
+of a PR in `pr-iterate`, the skill wins. If a skill opens with a questionnaire, an agent that runs
+from a brief answers it from the brief and the code, and asks nothing.
 
 ---
 

@@ -14,7 +14,7 @@ allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion]
 ## Purpose
 
 Orchestrate the complete transition creation workflow in a single session. Runs through design
-and implementation sequentially, asking the user to approve the design before implementing.
+and implementation sequentially, showing the user the design before implementing.
 
 ## Workflow
 
@@ -28,7 +28,7 @@ Follow the full process from `.claude/skills/transition-design/SKILL.md`:
 4. Identify error scenarios
 5. Define SuperState integration
 6. Produce the transition design document
-7. **Ask the user to approve the design before proceeding**
+7. **Show the design to the user.** If the session runs from a brief, continue at once
 
 ### Phase 2: Implementation
 
@@ -45,6 +45,6 @@ Follow the full process from `.claude/skills/transition-implementation/SKILL.md`
 ## Key Rules
 
 - **Never skip the design phase** — always design before implementing
-- **Always get user approval** between phases — the user may want to adjust the mapping
+- **Show the result of each phase** — if the user is in the chat and did not hand off the task, wait for the answer. Otherwise continue (`AGENTS.md`, "Working on Your Own")
 - **Both states must exist and compile** before starting — if not, direct user to create them first
-- **If anything is unclear, ask** — do not assume data mappings
+- **If anything is unclear, decide** — state the choice and the reason in the design document
