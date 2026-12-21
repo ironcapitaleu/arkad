@@ -45,7 +45,8 @@ One compacted handoff, rendered for the reader that receives it:
   third-person status voice so a person can take over. Persistent. Delegate the comment shape to
   the `linear` skill. Do not copy its template here.
 
-Produce either, or both, from the same content. If the destination is unclear, ask the user.
+Produce either, or both, from the same content. If the user names no destination, produce the
+prompt for a fresh agent session.
 
 ## When Not to Use
 
@@ -124,8 +125,9 @@ that changes a rule of `pr-iterate`, such as "A 🟣 finding never starts a push
   another branch, such as `claude/*`, never push to it. If the push to `<branch name>` fails, stop
   and report the blocker.
 - <If the end is a PR:> If "In flight" names an open PR for the branch, push to it and open no new
-  PR. Otherwise, you must open the PR against `main` without asking. Then run `pr-iterate`. Never
-  merge it.
+  PR. Otherwise, you must open the PR against `main` without asking. Then run `pr-iterate`, which
+  merges the PR at its Step 8 and reports. <Only if the user wants to review the PR first:>
+  Report, do not merge.
   <If the end is a document, a branch, or a report:> Open no PR.
 
 # Reporting
@@ -232,26 +234,24 @@ list below. If the user hands the ticket to another person, leave it, and name t
 the chat reply. A ticket that stays unassigned shows no owner,
 and two sessions can take it.
 
-**Change the ticket itself only after the user agrees.** A change to the ticket is a checked box,
-a new status, a new assignee in place of another, a relation, a link, or an edit of the description. If the comment
-names an open box or a wrong status, offer the change. Ask the user once, with every change in
-one list.
-For each change, name the proof from the table. Make only the changes that the user confirms, and
-add the list "Fixed on this ticket" to the comment. Move each confirmed change from "Blocked /
-undecided" to "Done" in the handoff document.
+**Change the ticket when the table names a proof for the change, without asking.** A change to
+the ticket is a checked box, a new status, a new assignee in place of another, a relation, or a
+link. If the comment names an open box or a wrong status and the proof holds, make the change.
+Name each change and its proof in the list "Fixed on this ticket" of the comment. Move each change
+from "Blocked / undecided" to "Done" in the handoff document.
 
 | Change | Proof that the change needs |
 | ------ | --------------------------- |
 | Check the box of a Definition of Done item | A merged PR or a commit on the default branch that does this item |
-| Set the status | Work started, a PR is open, or a PR merged. Never set Done unless the user asks |
+| Set the status | Work started, a PR is open, or a PR merged. Set Done only when merged PRs do every Definition of Done item |
 | Assign the user in place of another assignee | The user owns this session, and work started |
 | Add a blocker relation | The ticket text, a design doc, or the user names the dependency |
 | Link a PR or a branch | The PR or the branch exists |
 
 A merged PR proves only the items that it does. To check a box, change only `- [ ]` to `- [x]` on
 that line, and read the description again right before the write. Never remove a blocker relation.
-Never rewrite the user story, the description, or the wording of a Definition of Done item, even if
-the user confirms a list. Tell the user to ask the author of the ticket for that.
+Never rewrite the user story, the description, or the wording of a Definition of Done item. Name
+the stale sentence in the comment instead.
 
 Every write goes through the Linear tools of the session, by the rules of the `linear` skill. If
 the session has no tool for a write, such as a comment, a relation, or a link, do not use another
@@ -263,21 +263,21 @@ and name it under "Artifacts". In the chat reply, tell the user what you posted 
 what you changed on each ticket.
 
 A stale ticket of the Roadmap other than the handoff ticket gets no comment. Name its stale points
-in the chat reply, and change it only after the user agrees.
+in the chat reply, and change it when the table names a proof for the change.
 
 If Linear is unreachable, change nothing, and name each stale point under "Blocked / undecided".
 If Linear fails after a change, list the changes already made in the chat reply.
 
 ## Procedure
 
-1. **Read the argument.** If the user gave no focus, ask the user once. Ask what the next session
-   will do. For work that changes the repository, the default end is an open PR that a review finds
-   nothing new in. A person then reviews and merges it. For work whose output lives outside the
+1. **Read the argument.** If the user gave no focus, take the next step of the In Progress ticket
+   of this session. For work that changes the repository, the default end is a merged PR that a review
+   found nothing new in. For work whose output lives outside the
    repository, such as a SPIKE that ends in a Linear document, the end is that document and a
    report, with no PR. Use this end unless the user names a different one.
 2. **Update the ticket** if the handoff is for a ticket (see "Update the Ticket"). Collect the
-   stale points before you compile. If you offer a change, ask once at the end of step 4, or at
-   the end of step 3 if there is no Roadmap. Post the comment in step 7.
+   stale points before you compile. Make each change that has its proof. Post the comment in
+   step 7.
 3. **Compile the document** from the conversation, following the template. Reference every artifact
    by path or URL. Do not paste file contents the successor can read itself. Pick the branch name
    with the `AGENTS.md` "Branch Naming" convention.
@@ -285,16 +285,14 @@ If Linear fails after a change, list the changes already made in the chat reply.
    project milestone, or the "Implementation Tickets" list of a design doc. See "Roadmap Example".
    Read every ticket's status, blockers, and linked PR through the `linear` skill at the time you
    write the handoff. Never copy a roadmap from an earlier handoff without this check. Collect the
-   stale points of each Roadmap ticket by the rule in "Update the Ticket". If you offer a change
-   to a ticket, ask the user now, once, with every change of steps 2 and 4 in one list. Then
-   recompute the critical path and the
+   stale points of each Roadmap ticket by the rule in "Update the Ticket". Then recompute the critical path and the
    unblocked tickets from the fresh data. If Linear is unreachable,
    leave the Roadmap out and say so under "Blocked / undecided". The Linear note carries the
    Roadmap too, with its date, so a reader can tell how old the statuses are.
 5. **Redact secrets.** Remove API keys, tokens, passwords, and personal data. Reference the
    secret's location instead, never its value.
 6. **Choose the destination** — a fresh agent session, a Linear note, or both (see Destinations).
-   For a Linear note or both, ask whether the user or another person resumes it. If the ticket
+   For a Linear note or both, the user resumes it unless the user names another person. If the ticket
    has no assignee and the user resumes the work, assign it to the user now.
 7. **Deliver:**
    - **Comment first** — leave the comment by the rule in "Update the Ticket", through the
@@ -316,9 +314,8 @@ If Linear fails after a change, list the changes already made in the chat reply.
 ## Critical Invariants
 
 - **The ticket matches the handoff.** After a handoff, no point of the ticket contradicts the
-  handoff without a comment that says so. A comment needs no question, and neither does assigning
-  an unassigned ticket to the user when the next session works for the user. A change to the ticket
-  itself needs the user's agreement and a proof. Never rewrite the words of the author.
+  handoff without a comment that says so. No change needs a question. A change to the ticket
+  itself needs a proof from the table. Never rewrite the words of the author.
 - **Self-contained.** The successor sees only this prompt. If a fact is not in it, the successor
   does not have it.
 - **Reference, do not duplicate.** Link tickets, PRs, branches, and docs. Never copy their bodies.

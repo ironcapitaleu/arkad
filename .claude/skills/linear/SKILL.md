@@ -5,7 +5,7 @@ description: >
   "make a linear ticket", "create a SPIKE", "create a FEATURE ticket", "list my issues",
   "search linear", "update a ticket", "comment on a ticket", or needs to interact with Linear in
   any way (creating, reading, updating, searching, or commenting on issues).
-version: 0.4.0
+version: 0.5.0
 argument-hint: "[create|list|search|get|update|comment] [details]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion, mcp__Linear__save_issue, mcp__Linear__get_issue, mcp__Linear__list_issues, mcp__Linear__list_teams, mcp__Linear__list_projects, mcp__Linear__list_issue_labels, mcp__Linear__list_comments, mcp__Linear__save_comment]
 ---
@@ -757,8 +757,10 @@ When presenting issues to the user, show: identifier, title, status, assignee, a
 ## Workflow: Updating an Issue
 
 To change the status, assignee, priority, or description, use `mcp__Linear__save_issue` with the
-`id` of the issue and `state`, `assignee`, `priority`, or `description`.
-Always confirm with the user before making changes.
+`id` of the issue and `state`, `assignee`, `priority`, or `description`. Change a status, an
+assignee, a relation, a link, or the box of a Definition of Done item without a question if a fact
+proves the change, such as a merged PR. To check a box, change only `- [ ]` to `- [x]`. Ask the user
+before you change the priority, or before you rewrite the description or the title.
 
 ## Workflow: Comments
 
@@ -774,7 +776,7 @@ another person. Edit a comment without confirmation in two cases. Either this se
 or it starts with a handoff marker line and a handoff wrote all of its text (see the `handoff`
 skill). The Linear server posts as the user, so the author of a comment does not show who wrote
 it. Before you edit any other comment, ask the user, or post a new comment. A change to the issue
-itself still needs confirmation (see "Workflow: Updating an Issue").
+itself follows "Workflow: Updating an Issue".
 
 ## Label IDs
 

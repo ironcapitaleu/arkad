@@ -528,9 +528,21 @@ bloat is the reactive, expensive path.
 **Open the PR without asking.** This rule is the explicit standing permission of the owner. If a
 task changes the repository, commit the work and push the branch. If the branch has no open PR,
 open one against `main`. If the branch has an open PR, push to it and open no new PR. Then run the
-`pr-iterate` skill until a review finds nothing new, and report to the owner. A CI job that an
-`@claude` comment starts runs no `pr-iterate`: it pushes and reports in its own comment. A person
-reviews and merges. An agent never merges.
+`pr-iterate` skill until a review finds nothing new. A CI job that an `@claude` comment starts runs
+no `pr-iterate`: it pushes and reports in its own comment, and merges nothing.
+
+**Merge the PR without asking.** This rule is also the standing permission of the owner. When
+`pr-iterate` reaches its Step 8 and the required check `ci (ubuntu-22.04)` is green on the head,
+squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the PR as ready and
+stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is closed. The `main` branch requires an
+approving review, and no one approves the PR of an agent. The merge passes through the admin
+bypass of the owner's token, so GitHub logs it as a bypass.
+
+A merge to `main` starts CD, which builds the images and applies `deploy/tofu/` in `development`.
+This deploy to dev needs no question. If the PR changes or removes a resource in `deploy/tofu/`
+that holds data, such as a bucket, a BigQuery dataset or table, or the image registry, ask the
+owner before you merge. CD stops a delete of a bucket or the registry, but not of a dataset or a
+table.
 
 Open a PR only when the task changes files in the repository. A ticket whose output lives outside
 the repository gets no PR. For example, a SPIKE that ends in a Linear document reports its findings
@@ -547,6 +559,24 @@ When creating a pull request, always use the repository's PR template located at
 5. **Checklist** — confirm guidelines are followed
 
 Never use a freeform PR body or a different structure.
+
+---
+
+## Working on Your Own
+
+An agent works from its brief and does not wait for the owner. It decides each open choice alone,
+records the reason in the PR description or in an ADR, and names the choice in its report.
+
+An agent asks the owner first only for these actions:
+
+- A deploy to prod.
+- A deletion of stored data, in dev or in prod.
+- An action that costs money, such as a BigQuery query or a cloud job in dev. The deploy to dev
+  that CD starts after a merge is not such an action ("Pull Request Creation").
+
+If a brief forbids an action, the brief wins. If a skill asks before an action, such as the reopen
+of a PR in `pr-iterate`, the skill wins. If a skill opens with a questionnaire, an agent that runs
+from a brief answers it from the brief and the code, and asks nothing.
 
 ---
 
