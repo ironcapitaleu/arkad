@@ -125,7 +125,7 @@ The owner applies by hand, with the login of `gcloud` that "First Apply" of
      tofu output -raw turnstile_secret | pbcopy
      ```
 
-   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC of the IP
+   - Once per environment, set the secret `FEEDBACK_HASH_KEY`, the key of the HMAC of the visitor ID
      ([ADR 0139](../../../docs/adr/0139-feedback-limits-in-workers-kv.md)). A new key starts every
      count at zero:
 

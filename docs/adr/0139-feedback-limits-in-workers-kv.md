@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-21 |
-| Decided by | The owner, in the chat: a Turnstile check and a limit per IP in KV, on the free tier. Claude, within its task: the HMAC key and the expiry of each key |
+| Decided by | The owner, in the chat: a Turnstile check and a limit per IP in KV, on the free tier. Claude, within its task and its review: the HMAC key, the window keys, and the IPv6 `/64` |
 | Ticket | None |
 
 ## Context
@@ -19,7 +19,8 @@ function of `ironcapitaleu/frontend`, which reads the binding `FEEDBACK_LIMITS` 
 
 **Visitor ID**: the HMAC-SHA-256, with the secret `FEEDBACK_HASH_KEY` of the Pages project, of the
 IPv4 address of a request, or of the first 64 bits of its IPv6 address. The function reads the
-address from the header `CF-Connecting-IP`.
+address from the header `CF-Connecting-IP`, parses it, and takes the first 4 groups of an IPv6
+address after it expands `::`.
 
 ## Assumptions
 
@@ -36,8 +37,8 @@ address from the header `CF-Connecting-IP`.
    `arkad-frontend-feedback-limits-<environment>`, bound as `FEEDBACK_LIMITS`.** It allows 5
    reports an hour and 20 a day.
 3. **A KV key holds the visitor ID and the number of its window, never the IP.** A key of the hour
-   is `hour:<visitor ID>:<floor(unix time / 3600)>`, and a key of the day is
-   `day:<visitor ID>:<floor(unix time / 86400)>`. Each write sets `expirationTtl` to the length of
+   is `hour:<visitor ID>:<floor(unix seconds / 3600)>`, and a key of the day is
+   `day:<visitor ID>:<floor(unix seconds / 86400)>`. Each write sets `expirationTtl` to the length of
    the window. So each window has its own count, and a key ends at most one window after its
    window. The namespace holds no other data.
 4. **The limit is soft.** KV has no atomic increment, so parallel requests of one visitor can pass
@@ -50,7 +51,7 @@ Rate Limiting binding.
 
 | Option | Exact count | Periods | New resource kinds | Free tier |
 | ------ | ----------- | ------- | ------------------ | --------- |
-| **A: Workers KV (chosen)** | No, eventual | Any, through `expirationTtl` | One namespace | 1,000 writes a day |
+| **A: Workers KV (chosen)** | No, eventual | Any, through the window number in the KV key | One namespace | 1,000 writes a day |
 | B: Durable Object | Yes | Any | A Worker script outside Pages | Yes |
 | C: D1 | Yes | Any, through a query | A database, a schema, migrations | Yes |
 | D: Rate Limiting binding | Per location | 10 s or 60 s only | One binding | Yes |
@@ -75,6 +76,8 @@ Rate Limiting binding.
   get a refused write. Decision 4 covers it.
 - The owner generates `FEEDBACK_HASH_KEY` once per environment, with `openssl rand -hex 32`, and
   sets it in the Pages project. A new key starts every count at zero.
+- A window starts at a fixed time, so a visitor can send 10 reports in 2 minutes around the full
+  hour, and 40 around 00:00 UTC.
 - Visitors behind one IPv4 address, such as an office, share one count.
 - A preview of a branch binds the namespace of development, but its Turnstile check fails, because
   the widget does not allow `pages.dev`.
