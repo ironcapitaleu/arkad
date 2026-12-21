@@ -90,17 +90,28 @@ WITH
       AND split_events.filed > filings.filed
     GROUP BY filings.cik, filings.filed
   ),
-  -- For each date: the total, the classes, and the filing date of the latest filing, and the first
-  -- filing date.
+  -- For each date: the total and the filing date of the latest filing, the same for the latest
+  -- filing with a class count, and the first filing date. A filing often repeats the total of an
+  -- earlier date without its classes, so the classes can come from an earlier filing.
   dates AS (
     SELECT
       cik,
       period_end,
       ARRAY_AGG(
-        STRUCT(total, classes, filed)
+        STRUCT(total, filed)
         ORDER BY filed DESC, accepted DESC, filing_id DESC
         LIMIT 1
       )[OFFSET(0)] AS latest,
+      ARRAY_AGG(
+        IF(
+          EXISTS (SELECT 1 FROM UNNEST(classes) AS class WHERE class.value IS NOT NULL),
+          STRUCT(total, classes, filed),
+          NULL
+        )
+        IGNORE NULLS
+        ORDER BY filed DESC, accepted DESC, filing_id DESC
+        LIMIT 1
+      )[SAFE_OFFSET(0)] AS latest_with_classes,
       MIN(filed) AS first_filed
     FROM scaled
     WHERE period_end >= '2014-01-01'
@@ -112,16 +123,25 @@ WITH
       dates.period_end,
       dates.latest.total * latest_factors.factor AS shares,
       CAST(first_factors.factor AS FLOAT64) AS split_factor,
-      -- A blocked class has no value and drops out.
-      ARRAY(
-        SELECT AS STRUCT class.axis, class.member, class.value * latest_factors.factor AS shares
-        FROM UNNEST(dates.latest.classes) AS class
-        WHERE class.value IS NOT NULL
+      -- The classes count only if their filing gives the same total after splits. A blocked class
+      -- has no value and drops out.
+      IF(
+        ROUND(dates.latest_with_classes.total * class_factors.factor)
+          = ROUND(dates.latest.total * latest_factors.factor),
+        ARRAY(
+          SELECT AS STRUCT class.axis, class.member, class.value * class_factors.factor AS shares
+          FROM UNNEST(dates.latest_with_classes.classes) AS class
+          WHERE class.value IS NOT NULL
+        ),
+        []
       ) AS classes
     FROM dates
     JOIN factors AS latest_factors
       ON latest_factors.cik = dates.cik
       AND latest_factors.filed = dates.latest.filed
+    LEFT JOIN factors AS class_factors
+      ON class_factors.cik = dates.cik
+      AND class_factors.filed = dates.latest_with_classes.filed
     JOIN factors AS first_factors
       ON first_factors.cik = dates.cik
       AND first_factors.filed = dates.first_filed
