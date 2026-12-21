@@ -1,5 +1,7 @@
 """Unit tests of `affected.py`. Run them with `python3 -m unittest discover -s scripts`."""
 
+import contextlib
+import io
 import unittest
 
 from affected import (
@@ -7,7 +9,9 @@ from affected import (
     Crate,
     clippy_commands,
     crates_from_metadata,
+    doc_commands,
     format_selection,
+    main,
     parse_selection,
     select,
     test_commands,
@@ -111,6 +115,28 @@ class SelectTest(unittest.TestCase):
         changed_files = ["outer/inner/src/lib.rs"]
 
         expected_result = ["inner"]
+
+        result = select(changed_files, crates)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_select_all_when_a_sibling_folder_shares_the_prefix_of_a_crate(self):
+        changed_files = ["api_client/src/lib.rs"]
+
+        expected_result = ALL
+
+        result = select(changed_files, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_select_both_crates_once_when_two_crates_depend_on_each_other(self):
+        crates = [
+            Crate("first", "first", frozenset({"second"})),
+            Crate("second", "second", frozenset({"first"})),
+        ]
+        changed_files = ["first/src/lib.rs"]
+
+        expected_result = ["first", "second"]
 
         result = select(changed_files, crates)
 
@@ -326,6 +352,34 @@ class CommandsTest(unittest.TestCase):
         ]
 
         result = clippy_commands(selection)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_build_the_documentation_of_the_selected_crates(self):
+        selection = ["xbrl"]
+
+        expected_result = [
+            ["cargo", "doc", "--no-deps", "--document-private-items", "-p", "xbrl",
+             "--all-features"],
+        ]
+
+        result = doc_commands(selection)
+
+        self.assertEqual(result, expected_result)
+
+
+class MainTest(unittest.TestCase):
+    def test_should_fail_with_a_usage_error_when_crates_is_empty(self):
+        arguments = ["test", "--crates", ""]
+
+        expected_result = 2
+
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                main(arguments)
+            result = 0
+        except SystemExit as error:
+            result = error.code
 
         self.assertEqual(result, expected_result)
 

@@ -230,7 +230,7 @@ crate that depends on them, as the PR lane does. Run the whole workspace with `-
 
 - If a test reads a file outside its crate folder, such as `deploy/workflows/`, a change to that
   file still tests the crate: the script selects the whole workspace for a path outside every
-  crate. Keep it so.
+  crate. Do not add such a path to `NO_RUST_PATHS`.
 - If a new file can change the build or the tests of every crate, add it to `FULL_RUN_PATHS` in
   `scripts/affected.py`, with a test in `scripts/test_affected.py`.
 - If you change `scripts/`, run `python3 -m unittest discover -s scripts`. The job `changes` runs

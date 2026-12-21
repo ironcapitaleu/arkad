@@ -240,6 +240,8 @@ def main(argv=None):
             command_parser.add_argument("--profile", default="default")
 
     arguments = parser.parse_args(argv)
+    if getattr(arguments, "crates", None) is not None and not arguments.crates.strip():
+        parser.error("--crates is empty: pass 'all' or crate names")
     selection = resolve_selection(arguments)
 
     if arguments.command == "select":

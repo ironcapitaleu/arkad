@@ -23,6 +23,9 @@ Terms:
   directly or through another crate, with a normal, build, or dev dependency.
 - **Selection:** the affected crates, the whole workspace, or no crate.
 
+This narrows decision 1 of [ADR 0133](0133-test-tiers-and-a-nightly-end-to-end-run.md): the PR
+lane runs the tests of the selected crates, not of the whole workspace.
+
 The choice binds the job `changes` of `.github/workflows/ci.yaml`, the jobs `lint` and `tests`,
 and the local run of `AGENTS.md`, "Fast Tests". Each later change to the selection goes through the
 same script.
@@ -57,7 +60,7 @@ Measured on 2026-12-21 on the PR run `50780666696` of `CI`, read with `gh api`.
 | ------ | ------------------------------- | ----- | ---------- |
 | **A: Python script (chosen)** | about 1 s for the checkout. The job took 2 s before | `unittest`, in the job `changes` | CI and local, with `python3` |
 | B: Rust `xtask` crate | 8 to 9 s to install the toolchain, 6 to 12 s to restore the cache, then the compile of the `xtask` (not measured) | nextest, as every crate | CI and local, with `cargo xtask` |
-| C: selection in `lint` and `tests` | none, but `changes` cannot skip the Rust jobs on its own | either | breaks the rule that `changes` calls the selection |
+| C: selection in `lint` and `tests` | none, but `changes` cannot skip the Rust jobs on its own | either | CI, with the crate list in two jobs |
 
 - A adds about 1 s to the critical path. B adds at least 14 s. The ticket estimates the saving of
   affected-only selection at 20 to 25 s on the average PR that runs Rust.
@@ -79,6 +82,9 @@ Measured on 2026-12-21 on the PR run `50780666696` of `CI`, read with `gh api`.
 - `cargo fmt --check` and `cargo audit` still run on the whole workspace. They take a few seconds.
 - A crate built alone with `-p` unifies fewer features than the whole workspace. A crate that uses
   a feature of a dependency without declaring it fails to build alone. The PR lane then shows it.
+- A crate built alone can also pass where the workspace fails: a feature that an unselected crate
+  turns on in a shared dependency is off in the build of the selection. The nightly run builds the
+  whole workspace and catches it within a day. The label `full-ci` catches it before the merge.
 
 ## Open Questions
 
