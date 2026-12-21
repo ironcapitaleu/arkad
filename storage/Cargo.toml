@@ -16,7 +16,7 @@ base64 = "0.23"
 bytes = "1.11.1"
 crc32c = "0.6"
 # Only the feature `postgres` uses it, for the pool of the Postgres client.
-deadpool-postgres = { version = "0.14.2", default-features = false, features = ["rt_tokio_1"], optional = true }
+deadpool-postgres = { version = "0.15.0", default-features = false, features = ["rt_tokio_1"], optional = true }
 futures-core = "0.3.34"
 # No default features: `jiff` reads no zone file of the system (ADR 0047). `storage` needs no zone.
 jiff = { version = "1", default-features = false, features = ["serde", "std"] }
