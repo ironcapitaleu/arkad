@@ -15,3 +15,14 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "build(deps)"
+    # Each update PR changes `Cargo.lock`, so a merge makes Dependabot rebase every other open PR,
+    # and each rebase runs CI again. One PR for all minor and patch updates runs CI once per week.
+    # A major update keeps a PR of its own, so the Dependabot routine can hand it off alone.
+    groups:
+      cargo-minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

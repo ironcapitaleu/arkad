@@ -26,7 +26,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - Human owner: `@DeCa09`. This routine acts as that account, so GitHub does not notify them of its comments. A push notification is what reaches them.
 - Order: this routine runs daily at 02:47 Zurich time, before the security audit at 09:17 (`.claude/routines/security-audit.md`). So the security audit starts from a `main` that holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Base branch for Dependabot PRs: `main`. The repo uses one branch. There is no `dev` and no release step.
-- `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). There are no groups, so expect one package per PR. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
+- `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). For `cargo`, the group `cargo-minor-and-patch` puts all minor and patch updates of a week into one PR, and each major update gets a PR of its own. Dependabot counts 0.4 -> 0.5 as minor, so a grouped PR can hold a bump that step 5 counts as major. Then step 5 hands off the whole PR. Expect one package per PR for `github-actions` and for a security update. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
