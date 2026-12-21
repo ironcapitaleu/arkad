@@ -277,7 +277,10 @@ Use `thiserror` with `#[error("...")]` and `#[source]` for deriving `Display` an
   - A compile-time trait test has no condition, so it reads `should_<check>_for_<type>`.
     Example: `should_implement_auto_traits_for_backend_error`.
   - Names can be verbose — clarity over brevity.
-- Integration tests go in the `tests/` directory, each in its own file.
+- Integration tests go in `tests/it/` of the crate, each file as a module of `tests/it/main.rs`.
+  So the crate builds one integration test binary, `it`. A test that sets its own
+  `#[global_allocator]` is the exception: it stays its own binary in `tests/`
+  ([ADR 0135](docs/adr/0135-one-integration-test-binary-per-crate.md)).
 - `.expect()` messages must explain **why the operation should not fail** in that context:
   - Bad: `.expect("should work")`
   - Good: `.expect("Given a valid hardcoded CIK, the creation of a CIK object should always succeed")`
@@ -716,7 +719,7 @@ conclusion), then a code block with the fix. End the review by naming the commit
 - Suggest missing edge cases or error condition tests
 - Verify tests follow **"Arrange, Define, Act, Assert"** pattern
 - Verify each test has **EXACTLY ONE** assertion, except the three kinds of test in the `testing` skill, "Compare the Value"
-- Unit tests in same file; integration tests in `tests/` directory
+- Unit tests in same file; integration tests in `tests/it/`, as modules of `tests/it/main.rs`
 
 ### What NOT to Do
 

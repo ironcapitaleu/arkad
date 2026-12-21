@@ -270,7 +270,7 @@ touch "control/leases/series/$LEASE_GENERATION.deleted"
 ```
 
 A second run of both jobs on the same stores skips the unit of each unchanged Notes file, and
-plans a `delta` series run. The test `sec/tests/silver_run.rs` runs both runs on a local disk, and
+plans a `delta` series run. The test `sec/tests/it/silver_run.rs` runs both runs on a local disk, and
 against a GCS emulator with `gs://` locations and `ARKAD_GCS_STORAGE_URL`. CI runs the emulator
 tests with `fake-gcs-server` 1.56.1. It honors `ifGenerationMatch` on an upload, but not on a
 delete, so the tests do not check a delete of a lease of another generation.
@@ -338,7 +338,7 @@ ARKAD_JOB_STEP=work ARKAD_PLAN="$PLAN_ID" CLOUD_RUN_TASK_INDEX=0 CLOUD_RUN_TASK_
 gcloud storage rm --if-generation-match="$LEASE_GENERATION" "gs://$CONTROL_BUCKET/leases/series"
 ```
 
-A first run on empty datasets logs the events that `sec/tests/silver_run.rs` expects of a first
+A first run on empty datasets logs the events that `sec/tests/it/silver_run.rs` expects of a first
 run. A second run logs the events of a second run.
 
 ### Run `leased-job` on Cloud Run

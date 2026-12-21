@@ -1885,7 +1885,7 @@ file fails at run time).
     has no unclassified balance sheet for all industries. Its unclassified balance sheets are per
     industry (`sfp-dbo`, `sfp-ibo`, `sfp-sbo`, `sfp-ucreo`).
   - `MANIFEST`: one line per vendored file, sorted by path, in the format of `sha256sum`. A test
-    in `tests/us_gaap_manifest.rs` recomputes the `MANIFEST` of every release folder.
+    in `tests/it/us_gaap_manifest.rs` recomputes the `MANIFEST` of every release folder.
 - The files keep the CRLF line ends of the FASB. `.gitattributes` marks the folder `-text`, so Git
   never changes a byte.
 - The US GAAP 2026 release imports the `srt` 2026 and the `dei` 2026 releases. Each lives in
@@ -2937,10 +2937,10 @@ ticket of the instance parser adds the cross-source test.
   `candidates` unit per filing, so step 3 needs no tie-break inside one `FilingId`.
   [ADR 0043](../docs/adr/0043-standardize-filing-once-per-source.md) runs it once per source.
 - A test that runs both parsers on filings in both sources and compares their as-is facts.
-  `xbrl/tests/parser_comparison.rs` runs them on one 10-Q. Both give the same value keys, and the
+  `xbrl/tests/it/parser_comparison.rs` runs them on one 10-Q. Both give the same value keys, and the
   same content after the Notes losses that the test lists. The fixture set in
   `xbrl/src/tests/fixtures/data/` holds both sources of five more filings, and the Notes rows of
-  105 filings of 33 companies. `manifest.tsv` lists them, and `xbrl/tests/fixture_set.rs` parses
+  105 filings of 33 companies. `manifest.tsv` lists them, and `xbrl/tests/it/fixture_set.rs` parses
   each Notes filing ([ADR 0039](../docs/adr/0039-gzip-fixture-set.md)).
 
 The parsers take seven rules from the segment findings of 2026-10-18. The rules make a Notes row

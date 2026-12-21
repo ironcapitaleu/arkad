@@ -9,7 +9,7 @@
 //!   `submissions` files of its filings
 //!
 //! The live test is `#[ignore]`. Run it with
-//! `cargo test -p sec --test daily_filings -- --ignored`.
+//! `cargo test -p sec --test it -- daily_filings:: --ignored`.
 
 /// Runs the facade offline, with a fake SEC client and stores in a temp dir.
 mod run_loop {

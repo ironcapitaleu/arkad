@@ -13,7 +13,7 @@
 //!
 //! The tests against a GCS emulator are ignored by default. They need an emulator at the base URL in
 //! `ARKAD_GCS_STORAGE_URL` that honors `ifGenerationMatch` on an upload, such as `fake-gcs-server`
-//! 1.56.1. `cargo test -p sec --test silver_run -- --ignored` runs them.
+//! 1.56.1. `cargo test -p sec --test it -- silver_run:: --ignored` runs them.
 
 use std::env;
 use std::path::Path;

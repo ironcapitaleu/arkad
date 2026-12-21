@@ -191,7 +191,7 @@ FASB releases a new US GAAP taxonomy annually (typically Q1). Update when:
    `xbrl.fasb.org/srt/` and `xbrl.sec.gov/dei/`. Vendor their schema and label linkbase into
    `xbrl/taxonomy/srt/{year}/` and `xbrl/taxonomy/dei/{year}/`, with a `MANIFEST` each. In
    `xbrl/src/us_gaap/generator/mod.rs`, update `ELEMENT_SCHEMAS` and `CHECKSUM_FOLDERS`. In
-   `xbrl/tests/us_gaap_manifest.rs`, update `RELEASE_IN_USE_FOLDERS`.
+   `xbrl/tests/it/us_gaap_manifest.rs`, update `RELEASE_IN_USE_FOLDERS`.
 6. Update `references/calculation-linkbase.md` header: set `taxonomy-year` to the new year
 7. Verify no existing concept mappings broke (concept names may have changed between versions)
 8. Prompt user to remove old taxonomy directory if no longer needed

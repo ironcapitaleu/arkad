@@ -6,7 +6,7 @@
 //! ## Running
 //! ```sh
 //! # Run both tests sequentially with live output
-//! cargo test --test pipeline_coverage -- --ignored --nocapture --test-threads=1
+//! cargo test -p sec --test it -- pipeline_coverage:: --ignored --nocapture --test-threads=1
 //! ```
 //!
 //! The S&P 500 test writes about 469 documents of several MB each under
@@ -16,7 +16,7 @@ mod builder;
 mod constants;
 // The test builds its client the same way the binaries do. `#[path]` compiles their shared file
 // into this test as a private module.
-#[path = "../../src/bin/shared/sec_client.rs"]
+#[path = "../../../src/bin/shared/sec_client.rs"]
 mod sec_client;
 
 use std::collections::HashMap;
