@@ -1,7 +1,8 @@
 //! # Integration Tests of `sec`
 //!
-//! One binary holds every integration test of the crate, so the crate links one test binary.
-//! Each module is one test file. Its own `//!` docstring lists its external dependencies.
+//! This binary holds every integration test of the crate, except a test that sets its own
+//! `#[global_allocator]`. Each module is one test file. Its own `//!` docstring lists its
+//! external dependencies.
 
 mod backfill_all;
 mod backfill_submissions;

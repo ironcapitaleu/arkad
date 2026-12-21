@@ -1,7 +1,8 @@
 //! # Integration Tests of `api`
 //!
-//! One binary holds every integration test of the crate, so the crate links one test binary.
-//! Each module is one test file. Its own `//!` docstring lists its external dependencies.
+//! This binary holds every integration test of the crate, except a test that sets its own
+//! `#[global_allocator]`. Each module is one test file. Its own `//!` docstring lists its
+//! external dependencies.
 
 mod account_api_keys;
 mod authenticated_account;

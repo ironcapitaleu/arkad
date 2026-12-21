@@ -9,7 +9,8 @@
 //! The pipeline runs twice on the same raw store. The second run must change no current unit and
 //! no current value ("Replays" and "Series Deltas" in `sec/design/pipeline/silver_layer.md`).
 //!
-//! Both runs happen once per test binary. Each test checks one dataset of the rows they wrote.
+//! Both runs happen once per process, so under nextest once per test. Each test checks one dataset
+//! of the rows they wrote.
 //! Where both tests cover the same facts, the expected values match
 //! `xbrl/tests/it/dedup_real_filing.rs`.
 //!

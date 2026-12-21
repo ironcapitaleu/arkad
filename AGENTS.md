@@ -280,7 +280,8 @@ Use `thiserror` with `#[error("...")]` and `#[source]` for deriving `Display` an
   - Names can be verbose — clarity over brevity.
 - Integration tests go in `tests/it/` of the crate, each file as a module of `tests/it/main.rs`.
   So the crate builds one integration test binary, `it`. A test that sets its own
-  `#[global_allocator]` is the exception: it stays its own binary in `tests/`.
+  `#[global_allocator]` is the exception: it stays its own binary in `tests/`
+  ([ADR 0135](docs/adr/0135-one-integration-test-binary-per-crate.md)).
 - `.expect()` messages must explain **why the operation should not fail** in that context:
   - Bad: `.expect("should work")`
   - Good: `.expect("Given a valid hardcoded CIK, the creation of a CIK object should always succeed")`
