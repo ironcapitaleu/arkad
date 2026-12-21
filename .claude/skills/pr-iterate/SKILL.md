@@ -213,7 +213,8 @@ Then:
 ### Step 8: Merge and Report
 
 1. Check that the required check `ci (ubuntu-22.04)` is green on the head, and that no 🔴 or 🟡
-   finding is open. Note the head SHA. If CI still runs, wait for its event. If the check is red,
+   finding is open. A 🟡 finding that you declined with a reason, and that the next review did not
+   raise again, is closed. A 🔴 finding closes only with a fix. Note the head SHA. If CI still runs, wait for its event. If the check is red,
    fix it and return to Step 5.
 2. If the brief says "report, do not merge", skip to item 4. If the PR changes a resource in
    `deploy/tofu/` that holds data, ask the owner as `AGENTS.md`, "Pull Request Creation", says.

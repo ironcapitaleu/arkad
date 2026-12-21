@@ -534,7 +534,7 @@ no `pr-iterate`: it pushes and reports in its own comment, and merges nothing.
 **Merge the PR without asking.** This rule is also the standing permission of the owner. When
 `pr-iterate` reaches its Step 8 and the required check `ci (ubuntu-22.04)` is green on the head,
 squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the PR as ready and
-stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. The `main` branch requires an
+stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is closed. The `main` branch requires an
 approving review, and no one approves the PR of an agent. The merge passes through the admin
 bypass of the owner's token, so GitHub logs it as a bypass.
 
@@ -574,7 +574,8 @@ An agent asks the owner first only for these actions:
 - An action that costs money, such as a BigQuery query or a cloud job in dev. The deploy to dev
   that CD starts after a merge is not such an action ("Pull Request Creation").
 
-If a brief forbids an action, the brief wins.
+If a brief forbids an action, the brief wins. If a skill names a question, such as the reopen of a
+PR in `pr-iterate`, the skill wins.
 
 ---
 
