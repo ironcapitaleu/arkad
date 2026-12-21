@@ -86,8 +86,8 @@ set the token.
 
 ## Apply
 
-The owner applies by hand in production. In development, the owner applies by hand before the
-first CD run, and for a plan that deletes or replaces a resource. Use the login of `gcloud` that
+The owner applies by hand in production. In development, the owner runs step 3 before the first
+CD run, and applies by hand a plan that deletes or replaces a resource. Use the login of `gcloud` that
 "First Apply" of [`../README.md`](../README.md) uses. Run the commands in `deploy/tofu/cloudflare/`.
 
 1. Connect the configuration to the state bucket of the project of the environment. The state

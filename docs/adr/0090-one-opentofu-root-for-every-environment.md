@@ -133,7 +133,7 @@ fails.
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-21 |
-| Decided by | The owner, in the chat: CD applies `deploy/tofu/cloudflare/`. Claude, within its task: the skip without a token and the gate on a delete |
+| Decided by | The owner, in the chat: CD applies `deploy/tofu/cloudflare/`. Claude, within its task: the skip without a token and the gate on a delete or replace |
 
 **Reason.** Amendment 2 left `deploy/tofu/cloudflare/` to a hand apply until a workflow plans and
 applies it. The feedback panel of the frontend adds a KV namespace to that root
@@ -156,8 +156,8 @@ The frontend then fails every Turnstile check until the owner copies the new sec
 
 **Consequences.**
 
-- The owner no longer applies `development` by hand, except for a plan that deletes or replaces a
-  resource.
+- The owner no longer applies `development` by hand, except step 3 of "Apply" before the first
+  run, and a plan that deletes or replaces a resource.
 - Production stays a hand apply, because CD deploys only `development`.
 - A missing variable of the environment fails the plan, so CD turns red until the owner sets it.
 - The bindings and secrets of the Pages project stay steps in the dashboard
