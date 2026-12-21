@@ -51,8 +51,8 @@ In CI, with a warm cache, the `Tests` step built in 53.6 s with 21 binaries at `
 (2026-12-21). At `63da58d` (2026-12-20) it built in 61 s with 62 binaries.
 
 - A spends 30 s less CPU on the integration test targets, and 32 s less in all.
-- The wall time of the build drops by less than the spread of the runs. In the local session, A
-  and B lie within 3 s of each other. In CI, one run each, on different commits, gave 53.6 s for A
+- The wall time of the build does not change by more than the spread of the runs. In the local
+  session, A and B lie within 3 s of each other. In CI, one run each, on different commits, gave 53.6 s for A
   and 61 s for B. The critical path is the unit test binary of `sec`, which takes 40 s and does
   not change. The integration test targets compile next to it.
 - nextest starts each test in its own process with A and with B, so the run time does not change.
