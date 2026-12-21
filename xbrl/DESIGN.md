@@ -1763,13 +1763,14 @@ extension class drops out if one of its ranks has the letter and the value of a 
 class. A conflict on a class blocks only the candidate of that class.
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
-it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis or member.
+it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis. It reads the
+member name only for the class letter and for the words of other stock below.
 
 A member of `ClassOfStock` that is other stock counts in neither the sum nor the class candidates.
 Its name holds `Preferred`, `Treasury`, `Warrant`, `Warrants`, `RestrictedStock`,
 `RestrictedCommon`, or `EquivalentClass` as whole words, such as `SeriesAPreferredStock` or
-Berkshire's `EquivalentClassA`. A word starts at a capital and ends before a letter that is not
-lowercase, so `UnrestrictedStock` stays a class
+Berkshire's `EquivalentClassA`. A word starts at a capital and ends before any character that is
+not a lowercase letter, so `UnrestrictedStock` stays a class
 ([ADR 0140](../docs/adr/0140-only-common-share-classes-count.md)).
 
 ### Namespace

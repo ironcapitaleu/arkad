@@ -1182,6 +1182,29 @@ mod tests {
     }
 
     #[test]
+    fn should_sum_the_classes_when_only_the_preferred_stock_has_a_conflict() {
+        let filing = filing();
+        let preferred = shares(&filing, "ClassOfStock", "SeriesAPreferredStock", "5000");
+        let mut other_rank = preferred.clone();
+        other_rank.value = FactValue::Numeric(BigDecimal::from(6000));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+            preferred,
+            other_rank,
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(5_833_000_000, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_other_stock_only_for_whole_words() {
         let members = [
             "SeriesAPreferredStock",
@@ -1191,6 +1214,7 @@ mod tests {
             "RestrictedStockUnitsRSU",
             "RestrictedCommonStock",
             "EquivalentClassA",
+            "NonPreferredStock",
             "NonpreferredStock",
             "UnrestrictedStock",
             "RestrictedClassPUnits",
@@ -1199,10 +1223,25 @@ mod tests {
         ];
 
         let expected_result = vec![
-            true, true, true, true, true, true, true, false, false, false, false, false,
+            ("SeriesAPreferredStock", true),
+            ("TreasuryStock", true),
+            ("Warrant", true),
+            ("PublicWarrants", true),
+            ("RestrictedStockUnitsRSU", true),
+            ("RestrictedCommonStock", true),
+            ("EquivalentClassA", true),
+            ("NonPreferredStock", true),
+            ("NonpreferredStock", false),
+            ("UnrestrictedStock", false),
+            ("RestrictedClassPUnits", false),
+            ("NonVotingCommonEquivalentStock", false),
+            ("CommonClassA", false),
         ];
 
-        let result: Vec<bool> = members.into_iter().map(is_other_stock).collect();
+        let result: Vec<(&str, bool)> = members
+            .into_iter()
+            .map(|member| (member, is_other_stock(member)))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

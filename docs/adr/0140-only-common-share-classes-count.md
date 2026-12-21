@@ -60,7 +60,7 @@ Measured on 2026-12-21 on the member survey of this session: the 400 most common
 | **A (chosen): a list of words for other stock** | 44 | 1,408 | No |
 | B: keep a member only if it names `Common`, `Class`, `Ordinary`, `Share`, or `Unit` | 61 | 2,084 | Yes: `SubordinateVoting`, `MultipleVoting`, `LimitedPartner`, `SeriesA`, `Adr` |
 | C: a list of the standard preferred members in the US GAAP plug-in | Only standard members | Fewer than A | No, but it keeps `TreasuryStock`, `RestrictedStock`, and `EquivalentClassA` |
-| D: keep every member | 0 | 0 | No, but every case of "Context" stays |
+| D: keep every member | 0 | 0 | No, but it keeps each member that "Context" lists |
 
 - A drops each kind of other stock in the survey and no class of common shares.
 - B drops real classes whose names hold none of its words.
