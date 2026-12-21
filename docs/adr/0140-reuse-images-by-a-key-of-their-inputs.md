@@ -82,9 +82,9 @@ be lower.
 - A merge that changes an image input builds all images, plus the key step of a few seconds.
 - Each commit whose job `images` succeeds has `<binary>:<sha>`, so STA-680 can copy the digests
   of a tagged commit.
-- A run that reuses its images can reach the deploy before an older run that builds. The deploy
-  of the older run then finds a newer head of `main` and skips, as `deploy-tofu.yml` does for each
-  run that is not the head. So a slow build never deploys over a newer merge.
+- A run that reuses its images can reach the deploy before an older run that builds. The step
+  "Compare with the Head of main" of `deploy-tofu.yml` then skips the deploy of the older run. So
+  a slow build never deploys over a newer merge.
 - Two runs with one key that build at once both pay the full build. One of them owns
   `inputs-<key>`.
 - If a binary starts to read a file outside the image inputs, CD can reuse an image built without
