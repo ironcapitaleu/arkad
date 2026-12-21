@@ -115,5 +115,6 @@ be lower.
 Date: 2026-12-21. Reason: a change to one crate built every image.
 [ADR 0141](0141-one-image-key-per-crate.md) gives each image its own key and builds only the stale
 images. It replaces the single key of decision 1 and the inputs of decision 2. The tags, the
-base digests, and the order of `<sha>` and `inputs-<key>` stay as decided here. The command is
+base digests, and the order of `<sha>` and `inputs-<key>` stay as decided here. The tags name the
+image, such as `daily-filings:<sha>`, not the binary `daily_filings`. The command is
 `python3 scripts/affected.py image-keys`.

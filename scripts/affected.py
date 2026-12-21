@@ -313,8 +313,8 @@ def git_files():
 def parse_ls_tree(output):
     """Return the pairs of path and object ID from the output of `git ls-tree -r -z`.
 
-    `-z` ends each entry with NUL and keeps each path as it is, so a path with a tab, a quote, or
-    a byte outside ASCII stays in the key.
+    `-z` ends each entry with NUL and leaves each path unquoted, so a path with a tab, a quote, or
+    a character outside ASCII comes out as it is in the tree.
     """
     files = []
     for entry in output.split("\0"):
