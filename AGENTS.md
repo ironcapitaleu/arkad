@@ -300,10 +300,16 @@ end-to-end tier must run nightly.
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
 - Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
-  once. This is the local run. Its command is
-  `cargo nextest run --workspace --all-features && cargo test --doc --workspace --all-features`.
+  once. This is the local run. Its command is `python3 scripts/affected.py test`.
   `.config/nextest.toml` holds a profile per tier
   ([ADR 0133](docs/adr/0133-test-tiers-and-a-nightly-end-to-end-run.md)).
+- The local run and the PR lane test only the affected crates: each crate with a changed file, and
+  each crate that depends on it. `scripts/affected.py` selects them from the files that differ from
+  the merge base with `origin/main`. A change to a file that forces a full run, such as
+  `Cargo.lock`, selects the whole workspace. The job `changes` of CI calls the same script, so both
+  select the same crates and run the same commands. Only the nextest profile differs: `default`
+  locally, `ci` in CI. `--crates all` tests the whole workspace
+  ([ADR 0137](docs/adr/0137-affected-only-tests-from-one-python-script.md)).
 - The Test Plan of the PR names the command of the local run and its result line.
 
 The `testing` skill, "Test Tiers", says how to place a test in a tier.

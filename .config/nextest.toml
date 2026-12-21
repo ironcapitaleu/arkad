@@ -1,9 +1,10 @@
 # The test tiers of `AGENTS.md`, "Fast Tests". One profile per tier:
 #
 # - `default`: the local run. Every test that needs no service.
-#   `cargo nextest run --workspace --all-features`
+#   `python3 scripts/affected.py test`
 # - `ci`: the PR lane. Every test that is not an end-to-end test.
-#   `cargo nextest run --workspace --all-features --profile ci`
+#   `python3 scripts/affected.py test --profile ci`
+#   Both run on the crates that `scripts/affected.py` selects. `--crates all` runs the workspace.
 # - `e2e`: the end-to-end tier, nightly. It builds with `dev`, as the other tiers do.
 #   `cargo nextest run --workspace --all-features --profile e2e --run-ignored all`
 #

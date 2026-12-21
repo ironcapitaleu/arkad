@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Select the crates of a change, and run the checks of the PR lane on them.
+
+The `changes` job of `.github/workflows/ci.yaml` and the local run call this script, so both
+select the same crates for the same changed files.
+
+A selection is one of three values:
+
+- `all`: the whole workspace. A file that forces a full run, or a file outside every crate and
+  outside the paths with no Rust, selects it.
+- a list of crate names: each crate with a changed file, and each crate that depends on one of
+  them, directly or through another crate.
+- empty: no file of the change feeds Rust code, for example a change to Markdown only.
+
+Commands:
+
+    python3 scripts/affected.py select [--files-from FILE] [--base REF]
+    python3 scripts/affected.py test [--profile NAME] [--crates SELECTION] [--base REF]
+    python3 scripts/affected.py clippy [--crates SELECTION] [--base REF]
+    python3 scripts/affected.py doc [--crates SELECTION] [--base REF]
+
+Without `--crates`, a command selects the crates from the files that differ from the merge base
+with `--base` (default `origin/main`): committed, staged, unstaged, and untracked files.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from collections import deque
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+ALL = "all"
+
+# A change to one of these files can change the build or the tests of every crate.
+FULL_RUN_PATHS = re.compile(
+    r"^Cargo\.lock$"
+    r"|^Cargo\.toml$"
+    r"|^rust-toolchain\.toml$"
+    r"|^\.config/"
+    r"|^\.cargo/"
+    r"|^\.github/workflows/ci\.yaml$"
+    r"|^scripts/"
+)
+
+# A change to one of these files changes no Rust code and no test.
+NO_RUST_PATHS = re.compile(r"\.md$|^docs/|^\.claude/")
+
+
+@dataclass(frozen=True)
+class Crate:
+    """A crate of the workspace: its name, its folder relative to the root, and its dependencies.
+
+    `dependencies` holds the workspace crates it depends on, of every kind: normal, build, and dev.
+    """
+
+    name: str
+    folder: str
+    dependencies: frozenset
+
+
+def crates_from_metadata(metadata):
+    """Read the workspace crates from the output of `cargo metadata --no-deps`."""
+    root = PurePosixPath(metadata["workspace_root"])
+    folders = {}
+    for package in metadata["packages"]:
+        folder = PurePosixPath(package["manifest_path"]).parent
+        folders[str(folder)] = package["name"]
+    crates = []
+    for package in metadata["packages"]:
+        folder = PurePosixPath(package["manifest_path"]).parent
+        dependencies = frozenset(
+            folders[dependency["path"]]
+            for dependency in package["dependencies"]
+            if dependency.get("path") in folders and folders[dependency["path"]] != package["name"]
+        )
+        crates.append(Crate(package["name"], str(folder.relative_to(root)), dependencies))
+    return crates
+
+
+def select(changed_files, crates):
+    """Return the selection for the changed files: `ALL`, or a sorted list of crate names."""
+    changed_crates = set()
+    for path in changed_files:
+        if FULL_RUN_PATHS.search(path):
+            return ALL
+        if NO_RUST_PATHS.search(path):
+            continue
+        crate = owning_crate(path, crates)
+        # A file outside every crate can still feed one. For example, a test of `sec` reads
+        # `deploy/workflows/`. So the whole workspace runs.
+        if crate is None:
+            return ALL
+        changed_crates.add(crate)
+    return sorted(with_dependents(changed_crates, crates))
+
+
+def owning_crate(path, crates):
+    """Return the name of the crate whose folder holds the path, or `None`."""
+    owners = [
+        crate for crate in crates if crate.folder != "." and path.startswith(crate.folder + "/")
+    ]
+    if not owners:
+        return None
+    return max(owners, key=lambda crate: len(crate.folder)).name
+
+
+def with_dependents(names, crates):
+    """Return the crates named, and each crate that depends on one of them, at any depth."""
+    dependents = {crate.name: set() for crate in crates}
+    for crate in crates:
+        for dependency in crate.dependencies:
+            dependents[dependency].add(crate.name)
+    selected = set(names)
+    queue = deque(names)
+    while queue:
+        for dependent in dependents[queue.popleft()]:
+            if dependent not in selected:
+                selected.add(dependent)
+                queue.append(dependent)
+    return selected
+
+
+def format_selection(selection):
+    """Write a selection as one line: `all`, the crate names separated by spaces, or nothing."""
+    if selection == ALL:
+        return ALL
+    return " ".join(selection)
+
+
+def parse_selection(text):
+    """Read a selection that `format_selection` wrote."""
+    text = text.strip()
+    if text == ALL:
+        return ALL
+    return sorted(text.split())
+
+
+def package_flags(selection):
+    """Return the cargo flags that build the selection."""
+    if selection == ALL:
+        return ["--workspace"]
+    return [flag for name in selection for flag in ("-p", name)]
+
+
+def test_commands(selection, profile):
+    """Return the commands of the tests: nextest with the profile, then the doctests."""
+    flags = package_flags(selection)
+    nextest = ["cargo", "nextest", "run", *flags, "--all-features"]
+    if profile != "default":
+        nextest += ["--profile", profile]
+    doctests = ["cargo", "test", "--doc", *flags, "--all-features"]
+    return [nextest, doctests]
+
+
+def clippy_commands(selection):
+    """Return the command of clippy, which also fails on a compile error."""
+    flags = package_flags(selection)
+    return [["cargo", "clippy", *flags, "--all-targets", "--all-features", "--", "-D", "warnings"]]
+
+
+def doc_commands(selection):
+    """Return the command that builds the documentation."""
+    flags = package_flags(selection)
+    return [["cargo", "doc", "--no-deps", "--document-private-items", *flags, "--all-features"]]
+
+
+def changed_files_from_git(base):
+    """Return the files that differ from the merge base with `base`, untracked files included."""
+    merge_base = git("merge-base", base, "HEAD").strip()
+    tracked = git("diff", "--name-only", "--no-renames", merge_base).splitlines()
+    untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted(set(tracked) | set(untracked))
+
+
+def git(*arguments):
+    """Run git and return its output."""
+    return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True).stdout
+
+
+def workspace_crates():
+    """Read the workspace crates from `cargo metadata`."""
+    output = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return crates_from_metadata(json.loads(output))
+
+
+def resolve_selection(arguments):
+    """Return the selection that `--crates` names, or select it from the files of the change."""
+    if getattr(arguments, "crates", None) is not None:
+        return parse_selection(arguments.crates)
+    if getattr(arguments, "files_from", None) == "-":
+        files = read_paths(sys.stdin)
+    elif getattr(arguments, "files_from", None) is not None:
+        with open(arguments.files_from, encoding="utf-8") as source:
+            files = read_paths(source)
+    else:
+        files = changed_files_from_git(arguments.base)
+    return select(files, workspace_crates())
+
+
+def read_paths(source):
+    """Read one path per line, and skip empty lines."""
+    return [line.strip() for line in source if line.strip()]
+
+
+def run(commands):
+    """Print and run each command. Stop at the first that fails, and return its exit code."""
+    for command in commands:
+        print("+ " + " ".join(command), file=sys.stderr, flush=True)
+        code = subprocess.run(command, check=False).returncode
+        if code != 0:
+            return code
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    subcommands = parser.add_subparsers(dest="command", required=True)
+
+    select_parser = subcommands.add_parser("select", help="print the selection")
+    select_parser.add_argument(
+        "--files-from", help="read the changed files from this file, one per line, or '-' for stdin"
+    )
+    select_parser.add_argument("--base", default="origin/main")
+
+    for name in ("test", "clippy", "doc"):
+        command_parser = subcommands.add_parser(name, help=f"run {name} on the selection")
+        command_parser.add_argument(
+            "--crates", help="the selection to use: 'all', or crate names separated by spaces"
+        )
+        command_parser.add_argument("--base", default="origin/main")
+        if name == "test":
+            command_parser.add_argument("--profile", default="default")
+
+    arguments = parser.parse_args(argv)
+    selection = resolve_selection(arguments)
+
+    if arguments.command == "select":
+        print(format_selection(selection))
+        return 0
+
+    print(f"Selection: {format_selection(selection) or '(none)'}", file=sys.stderr, flush=True)
+    if not selection:
+        print("No changed file feeds Rust code, so nothing runs.", file=sys.stderr)
+        return 0
+    if arguments.command == "test":
+        return run(test_commands(selection, arguments.profile))
+    if arguments.command == "clippy":
+        return run(clippy_commands(selection))
+    return run(doc_commands(selection))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

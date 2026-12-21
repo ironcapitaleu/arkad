@@ -223,6 +223,19 @@ end-to-end test that needs no service carries no `#[ignore]`, so the local run c
 `test(/^<module>::/)` to both filters. If it sets its own `#[global_allocator]`, add
 `binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
 
+### Run the Tests of a Change
+
+`python3 scripts/affected.py test` is the local run. It tests the crates of the change and each
+crate that depends on them, as the PR lane does. Run the whole workspace with `--crates all`.
+
+- If a test reads a file outside its crate folder, such as `deploy/workflows/`, a change to that
+  file still tests the crate: the script selects the whole workspace for a path outside every
+  crate. Keep it so.
+- If a new file can change the build or the tests of every crate, add it to `FULL_RUN_PATHS` in
+  `scripts/affected.py`, with a test in `scripts/test_affected.py`.
+- If you change `scripts/`, run `python3 -m unittest discover -s scripts`. The job `changes` runs
+  these tests on every PR.
+
 ### Guard a Critical Rule on the PR Lane
 
 A critical rule is a rule whose break gives wrong data, such as the balance sheet identity or a
