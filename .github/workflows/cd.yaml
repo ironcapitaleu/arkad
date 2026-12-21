@@ -114,3 +114,16 @@ jobs:
     with:
       environment: development
       images: ${{ needs.images.outputs.images }}
+
+  # The Cloudflare side of the frontend needs no image, so it deploys next to the build, with its
+  # own lock on its own state (ADR 0090, Amendment 2).
+  cloudflare:
+    name: Deploy Cloudflare of development
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: deploy-cloudflare-development
+      cancel-in-progress: false
+    uses: ./.github/workflows/deploy-cloudflare.yml
+    with:
+      environment: development
+    secrets: inherit

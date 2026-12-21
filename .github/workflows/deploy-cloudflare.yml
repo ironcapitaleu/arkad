@@ -1,0 +1,165 @@
+name: Deploy Cloudflare
+
+# Plans and applies `deploy/tofu/cloudflare/` in one GitHub environment, with the Cloudflare token
+# of that environment. The caller sets the concurrency group of the environment, so one deploy runs
+# at a time.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub environment that holds the values, such as `development`.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TOFU_VERSION: 1.10.7
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    outputs:
+      deploy: ${{ steps.head.outputs.deploy }}
+      plan_object: ${{ steps.upload.outputs.plan_object }}
+    defaults:
+      run:
+        working-directory: deploy/tofu/cloudflare
+    # `vars` and `secrets` hold the values of the GitHub environment only inside a job of that
+    # environment. `deploy/tofu/cloudflare/README.md`, "Variables", lists the values.
+    env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TF_VAR_environment: ${{ vars.ENVIRONMENT }}
+      TF_VAR_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_pages_project: ${{ vars.PAGES_PROJECT }}
+      TF_VAR_pages_target: ${{ vars.PAGES_TARGET }}
+      TF_VAR_canonical_domain: ${{ vars.CANONICAL_DOMAIN }}
+      TF_VAR_redirect_hosts: ${{ vars.REDIRECT_HOSTS }}
+      TF_VAR_redirect_list_id: ${{ vars.REDIRECT_LIST_ID }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    # A newer commit on `main` has its own deploy, which applies this change too. Without the token
+    # the environment is not set up for this deploy yet, so the job stops with a warning.
+    - name: Compare with the Head of main
+      id: head
+      env:
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+          echo "::warning::The GitHub environment '${{ inputs.environment }}' has no secret CLOUDFLARE_API_TOKEN, so CD skips deploy/tofu/cloudflare/"
+          echo "deploy=false" >> "${GITHUB_OUTPUT}"
+          exit 0
+        fi
+        if [ "${GITHUB_REF}" = "refs/heads/${DEFAULT_BRANCH}" ]; then
+          head="$(git ls-remote --exit-code origin "refs/heads/${DEFAULT_BRANCH}" | cut --fields=1)"
+          if [ "${head}" != "${GITHUB_SHA}" ]; then
+            echo "skipped, ${DEFAULT_BRANCH} is at ${head}" | tee --append "${GITHUB_STEP_SUMMARY}"
+            echo "deploy=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+        fi
+        echo "deploy=true" >> "${GITHUB_OUTPUT}"
+
+    # `deployer` reads and writes the state bucket. It trusts the ref `refs/heads/main` of a push
+    # or a manual run (ADR 0093).
+    - name: Authenticate to GCP
+      if: steps.head.outputs.deploy == 'true'
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.DEPLOYER_EMAIL }}
+
+    - name: Set up OpenTofu
+      if: steps.head.outputs.deploy == 'true'
+      uses: opentofu/setup-opentofu@v2
+      with:
+        tofu_version: ${{ env.TOFU_VERSION }}
+        # The wrapper adds lines to stdout, which breaks `tofu show -json`.
+        tofu_wrapper: false
+
+    - name: Initialize
+      if: steps.head.outputs.deploy == 'true'
+      run: tofu init -backend-config="bucket=${STATE_BUCKET}"
+
+    # The plan holds the values of the state, the secret of the Turnstile widget among them, so the
+    # log shows only the address and the action of each change.
+    - name: Plan
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        tofu plan -out=tfplan > /dev/null
+        tofu show -json tfplan > plan.json
+        jq --raw-output '.resource_changes[] | select(.change.actions != ["no-op"])
+          | "\(.address): \(.change.actions | join(", "))"' plan.json | tee --append "${GITHUB_STEP_SUMMARY}"
+
+    # A replace of the widget changes its site key and secret, and the Pages project still holds
+    # the old ones until the owner sets them again. A delete of a record takes a domain offline.
+    - name: Check for a Delete
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        deletes="$(jq --raw-output '.resource_changes[]
+          | select(.change.actions | index("delete")) | .address' plan.json)"
+        if [ -n "${deletes}" ]; then
+          while IFS= read -r address; do
+            echo "::error::The plan deletes ${address}. Apply it by hand, as deploy/tofu/cloudflare/README.md says"
+          done <<< "${deletes}"
+          exit 1
+        fi
+
+    # No workflow artifact holds the plan. A lifecycle rule of the state bucket deletes it after 7
+    # days.
+    - name: Upload the Plan
+      id: upload
+      if: steps.head.outputs.deploy == 'true'
+      run: |
+        object="gs://${STATE_BUCKET}/plans/cloudflare-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        gcloud storage cp tfplan "${object}"
+        echo "plan_object=${object}" >> "${GITHUB_OUTPUT}"
+
+  apply:
+    name: Apply
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    defaults:
+      run:
+        working-directory: deploy/tofu/cloudflare
+    env:
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Authenticate to GCP
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.DEPLOYER_EMAIL }}
+
+    - name: Set up OpenTofu
+      uses: opentofu/setup-opentofu@v2
+      with:
+        tofu_version: ${{ env.TOFU_VERSION }}
+        tofu_wrapper: false
+
+    - name: Initialize
+      run: tofu init -backend-config="bucket=${STATE_BUCKET}"
+
+    # The plan holds every variable, so the apply needs no `TF_VAR_*`. If the state changed after
+    # the plan, OpenTofu rejects the plan as stale.
+    - name: Apply the Plan
+      env:
+        PLAN_OBJECT: ${{ needs.plan.outputs.plan_object }}
+      run: |
+        gcloud storage cp "${PLAN_OBJECT}" tfplan
+        tofu apply tfplan > /dev/null
