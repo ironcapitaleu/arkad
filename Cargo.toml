@@ -16,13 +16,6 @@ lto = "fat"
 strip = true
 panic = "abort"
 
-# The build of the end-to-end tier (`.config/nextest.toml`, profile `e2e`). The corpus tests spend
-# their time in the code of the workspace, so `opt-level = 2` runs them about 5 times faster. The
-# PR lane and local builds keep `dev`, so a rebuild after a change stays fast.
-[profile.e2e]
-inherits = "dev"
-opt-level = 2
-
 [profile.profiling]
 inherits = "release"
 debug = true

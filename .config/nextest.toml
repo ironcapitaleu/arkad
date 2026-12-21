@@ -4,8 +4,8 @@
 #   `cargo nextest run --workspace --all-features`
 # - `ci`: the PR lane. Every test that is not an end-to-end test.
 #   `cargo nextest run --workspace --all-features --profile ci`
-# - `e2e`: the end-to-end tier, nightly. It builds with `[profile.e2e]` of the root `Cargo.toml`.
-#   `cargo nextest run --workspace --all-features --profile e2e --cargo-profile e2e --run-ignored all`
+# - `e2e`: the end-to-end tier, nightly. It builds with `dev`, as the other tiers do.
+#   `cargo nextest run --workspace --all-features --profile e2e --run-ignored all`
 #
 # Doctests run with `cargo test --doc`, because nextest does not run them.
 

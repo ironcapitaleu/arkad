@@ -6,6 +6,7 @@
 | Date | 2026-12-20 |
 | Deciders | The project owner |
 | Ticket | [STA-859](https://linear.app/state-machine/issue/STA-859), accessed 2026-12-20 |
+| Superseded by | ADR 0136 |
 
 ## Context
 

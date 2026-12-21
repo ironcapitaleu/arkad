@@ -148,7 +148,8 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-22.04
     env:
-      CARGO_PROFILE_E2E_DEBUG: 0
+      # The tier builds with `dev`, as the PR lane does, and without debug info.
+      CARGO_PROFILE_DEV_DEBUG: 0
 
     steps:
     - uses: actions/checkout@v7
@@ -172,7 +173,7 @@ jobs:
     # The corpus and memory tests, the tests against the GCS emulator, and the tests that call the
     # live SEC and other live services.
     - name: End-to-End Tests
-      run: cargo nextest run --workspace --all-features --profile e2e --cargo-profile e2e --run-ignored all
+      run: cargo nextest run --workspace --all-features --profile e2e --run-ignored all
       env:
         ARKAD_GCS_STORAGE_URL: http://localhost:4443
 
@@ -244,10 +245,10 @@ jobs:
     - name: Postgres Tests
       run: >
         cargo nextest run -p storage -p api --features storage/postgres --lib
-        --cargo-profile e2e --run-ignored only
+        --run-ignored only
         -E '(package(storage) & test(/repository::postgres::/)) | (package(api) & test(/implementations::pg_/))'
       env:
-        CARGO_PROFILE_E2E_DEBUG: 0
+        CARGO_PROFILE_DEV_DEBUG: 0
         DATABASE_URL: postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable
 
   # A red nightly run opens an issue that names the commit. A second red run on the same commit
