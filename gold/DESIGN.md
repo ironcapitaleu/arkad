@@ -497,6 +497,6 @@ The fixtures follow the rules of this document. Six facts describe their data:
   where Microsoft reports none.
 - Amazon reports no `ResearchDevelopment` line, so its `research_development_share` is `null`.
 - The `classes` of `shares` come from `gold.shares` in dev on 2026-12-21. Only Alphabet and Meta
-  have classes. Alphabet files its class C under `CapitalClassC` at most dates and under
-  `CommonClassC` at three dates from 2025-12-31. No date has both, so the file holds two class C
-  entries.
+  have classes. Alphabet files its class C under `CommonClassC` at 2025-12-31, 2026-06-30, and
+  2026-09-30, and under `CapitalClassC` at every other date. The file holds one entry for each
+  member. No date has a count in both.
