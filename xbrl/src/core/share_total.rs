@@ -26,24 +26,41 @@ use super::taxonomy::registry::Registry;
 use super::taxonomy::share_class::{ComponentRole, ShareClassAxes, ShareClassAxisKind};
 
 /// The rule ID of a total from the sum over the classes of stock.
-pub const CLASS_SUM: &str = "core/share-total/class-sum@2";
+pub const CLASS_SUM: &str = "core/share-total/class-sum@3";
 
 /// The rule ID of a total from the equity component that holds the common stock.
 pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 
 /// The rule ID of the count of one class of stock.
-pub const CLASS: &str = "core/share-total/class@1";
+pub const CLASS: &str = "core/share-total/class@2";
 
 /// The word before the letter of a class in a member name.
 const CLASS_WORD: &str = "Class";
+
+/// The words that mark a member of the class-of-stock axis as no class of common shares
+/// outstanding: preferred stock, treasury stock, warrants, restricted stock that a class already
+/// counts, and a class that restates the whole company in the shares of one class.
+const OTHER_STOCK_WORDS: &[&str] = &[
+    "Preferred",
+    "Treasury",
+    "Warrant",
+    "Warrants",
+    "RestrictedStock",
+    "RestrictedCommon",
+    "EquivalentClass",
+];
 
 /// Adds one candidate of the shares outstanding without dimensions for each entity and date of
 /// the filing that has none, and one candidate per class of stock.
 ///
 /// A fact counts if the plug-in that resolves its concept lists the concept for the shares
 /// outstanding, if its unit is the unit of the shares outstanding, and if the fact has exactly one
-/// dimension, on an axis of [`ShareClassAxes::share_class_axes`] of that plug-in. The candidates of `resolved` stay as they
-/// are, so a value without dimensions always wins, even if the alias rule blocks it.
+/// dimension, on an axis of [`ShareClassAxes::share_class_axes`] of that plug-in. A fact on an axis
+/// of kind [`ShareClassAxisKind::ClassOfStock`] does not count if its member names other stock than
+/// a class of common shares: `Preferred`, `Treasury`, `Warrant`, `Warrants`, `RestrictedStock`,
+/// `RestrictedCommon`, or `EquivalentClass` as whole words, such as `SeriesAPreferredStock` or
+/// `EquivalentClassA`. The candidates of `resolved` stay as they are, so a value without dimensions
+/// always wins, even if the alias rule blocks it.
 ///
 /// For an entity and date without such a candidate:
 ///
@@ -365,6 +382,20 @@ fn class_letter(member: &str) -> Option<char> {
     })
 }
 
+/// Whether a class-of-stock member names other stock than a class of common shares: its name holds
+/// a word sequence of [`OTHER_STOCK_WORDS`] that starts and ends at a word boundary. A word starts
+/// at a capital, so `UnrestrictedStock` and `NonpreferredStock` stay classes.
+fn is_other_stock(member: &str) -> bool {
+    OTHER_STOCK_WORDS.iter().any(|words| {
+        member.match_indices(words).any(|(index, _)| {
+            member[index + words.len()..]
+                .chars()
+                .next()
+                .is_none_or(|next| !next.is_ascii_lowercase())
+        })
+    })
+}
+
 /// Returns the group and the place of `fact` if it is a share fact of `element`.
 fn share_place(
     fact: &AsIsFact,
@@ -411,7 +442,7 @@ fn place_of(dimensions: &Dimensions, axes: &dyn ShareClassAxes) -> Option<Place>
         .find(|share_axis| share_axis.name() == axis_name)?
         .kind();
     match kind {
-        ShareClassAxisKind::ClassOfStock => Some(Place::Class),
+        ShareClassAxisKind::ClassOfStock => (!is_other_stock(member_name)).then_some(Place::Class),
         ShareClassAxisKind::EquityComponents => axes
             .component_members()
             .iter()
@@ -1095,6 +1126,88 @@ mod tests {
     }
 
     #[test]
+    fn should_leave_the_equivalent_class_out_of_the_sum_when_the_filing_reports_it() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "481584"),
+            shares(&filing, "ClassOfStock", "CommonClassB", "1405974025"),
+            shares(&filing, "ClassOfStock", "EquivalentClassA", "1418900"),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(1_406_455_609, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_class_candidate_when_the_member_is_preferred_stock() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "5833000000"),
+            shares(&filing, "ClassOfStock", "SeriesAPreferredStock", "5000"),
+        ];
+
+        let expected_result = vec![(
+            "CommonClassA".to_owned(),
+            CLASS.to_owned(),
+            reported(5_833_000_000, Confidence::Synonym),
+        )];
+
+        let result = classes(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_common_stock_when_every_class_is_other_stock() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "TreasuryStock", "2000000"),
+            shares(&filing, "EquityComponents", "CommonStock", "1500000000"),
+        ];
+
+        let expected_result = vec![(
+            COMMON_STOCK.to_owned(),
+            reported(1_500_000_000, Confidence::Synonym),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_other_stock_only_for_whole_words() {
+        let members = [
+            "SeriesAPreferredStock",
+            "TreasuryStock",
+            "Warrant",
+            "PublicWarrants",
+            "RestrictedStockUnitsRSU",
+            "RestrictedCommonStock",
+            "EquivalentClassA",
+            "NonpreferredStock",
+            "UnrestrictedStock",
+            "RestrictedClassPUnits",
+            "NonVotingCommonEquivalentStock",
+            "CommonClassA",
+        ];
+
+        let expected_result = vec![
+            true, true, true, true, true, true, true, false, false, false, false, false,
+        ];
+
+        let result: Vec<bool> = members.into_iter().map(is_other_stock).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_add_a_candidate_per_class_when_the_filing_reports_a_plain_value_and_classes() {
         let filing = filing();
         let facts = vec![
@@ -1333,7 +1446,7 @@ mod tests {
     fn should_parse_each_rule_id_of_the_module() {
         let texts = [CLASS_SUM, COMMON_STOCK, CLASS];
 
-        let expected_result = vec![2, 1, 1];
+        let expected_result = vec![3, 1, 2];
 
         let result: Vec<u32> = texts
             .iter()
