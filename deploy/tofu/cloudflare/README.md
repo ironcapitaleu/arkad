@@ -81,7 +81,8 @@ It also reads `ENVIRONMENT`, `STATE_BUCKET`, `WORKLOAD_IDENTITY_PROVIDER`, and `
 which [`../README.md`](../README.md) sets. Without `CLOUDFLARE_API_TOKEN`, the job stops with a
 warning. A plan that deletes or replaces a resource fails the job, and the owner applies it by
 hand, as "Apply" says. After CD creates the widget or the namespace, the owner runs step 5 and
-step 6 of "Apply". If no one has applied development by hand, run step 3 of "Apply" before you
+step 6 of "Apply". The summary of the apply job lists the outputs that are not sensitive, which
+steps 5 and 6 read. Only `turnstile_secret` needs the login of "Apply". If no one has applied development by hand, run step 3 of "Apply" before you
 set the token.
 
 ## Apply
@@ -127,7 +128,8 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
    tofu apply tfplan
    ```
 
-5. Read the site key of the widget, and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
+5. Read the site key of the widget from the summary of the apply job, or with the command below,
+   and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
    for development under "Preview", for production under "Production". Then redeploy the branch.
 
    ```bash
@@ -136,7 +138,8 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
 
 6. Set the values of the feedback function in the Pages project, under the same section as the
    site key. Then redeploy the branch.
-   - Bind the KV namespace as `FEEDBACK_LIMITS`. Its ID:
+   - Bind the KV namespace as `FEEDBACK_LIMITS`. Read its ID from the summary of the apply job,
+     or with:
 
      ```bash
      tofu output feedback_limits_namespace_id
