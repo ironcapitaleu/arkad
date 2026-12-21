@@ -455,7 +455,8 @@ Cloudflare Pages serves the frontend. Both environments share the Pages project 
 and each environment adds its own canonical domain to it
 ([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
 configuration `deploy/tofu/cloudflare/` holds the resources of an environment: the records,
-the custom domain, the redirect rules, the list item, and the Turnstile widget. Its [`README.md`](../tofu/cloudflare/README.md) lists
+the custom domain, the redirect rules, the list item, the Turnstile widget, and the KV namespace
+of the feedback reports. Its [`README.md`](../tofu/cloudflare/README.md) lists
 the values.
 
 | Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
@@ -482,6 +483,9 @@ flowchart LR
 - The Turnstile widget of an environment allows only its canonical domain. Its site key is the
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
   under "Preview" for development.
+- The KV namespace `arkad-frontend-feedback-limits-<environment>` counts the feedback reports of
+  each visitor. The Pages project binds it as `FEEDBACK_LIMITS`, and holds the secret of the
+  widget as `TURNSTILE_SECRET_KEY`, in the same section as the site key.
 - The zones, the Pages project, and the Bulk Redirect list `arkad_frontend` with its account rule
   exist outside OpenTofu. The configuration reads the zones by name.
 

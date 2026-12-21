@@ -180,3 +180,12 @@ run "should_reject_an_empty_canonical_domain" {
 
   expect_failures = [var.canonical_domain]
 }
+
+run "should_name_the_feedback_namespace_after_the_environment" {
+  command = plan
+
+  assert {
+    condition     = cloudflare_workers_kv_namespace.feedback_limits.title == "arkad-frontend-feedback-limits-production"
+    error_message = "The feedback namespace must carry the name of the environment."
+  }
+}
