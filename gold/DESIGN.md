@@ -409,8 +409,9 @@ filing with the latest earlier filing that is usable for the rule, for the same 
 1. If both filings have a total from the same rule and the same members, the total decides, by the
    rules of `shares`. The version of the rule does not count.
 2. Gold compares the classes, if both filings count the same classes above zero. It does not compare
-   them if totals on the basis of step 1, one after the other without a gap, cover the time between
-   the two filings. Each ratio
+   them if a row of totals on one basis covers the time between the two filings. A total on another
+   basis breaks the row. A filing without a total does not. If a row of totals starts between the two
+   filings and reaches the later one, the first filing of the row gets the split. Each ratio
    first takes the nearest split ratio. The filing shows a split if every class gives the same split
    ratio. If a class is missing in one of the two filings, gold finds no split. Gold compares only
    the counts of the place `class`. The member names the class.
@@ -425,13 +426,17 @@ filing with the latest earlier filing that is usable for the rule, for the same 
    classes, and the next 10-K gives both. The 10-Q shows the split. The totals of the two 10-Ks give
    4 / 4 = 1, so the second 10-K shows no split.
 
-Gold misses a split in four cases, and the per-share values then stay unadjusted
+Gold misses a split in these cases, among others, and the per-share values then stay unadjusted
 ([ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md), Amendment 1):
 
 - One class does not split, such as a small class, or preferred stock on the element of common shares.
 - The company pays the split in shares of a new class.
 - The ratio of a small class lies outside 0.5% of the split ratio, because its count is rounded.
 - The later filing counts no classes.
+
+Gold gives a split to a later filing than the first one with the new shares in one case: a filing with
+only a total sits between two filings with only classes. Nothing compares that total with the classes,
+so the split also adjusts the filing with the total.
 
 ### `segments`
 

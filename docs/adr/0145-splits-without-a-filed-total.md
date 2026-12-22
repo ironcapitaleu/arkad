@@ -52,11 +52,13 @@ The project lead allowed the BigQuery use before the reset of the free quota.
    many filed values are no split ratio.
 2. **The class rule stays.** It finds most splits that gold finds from class sums today.
 3. **A total decides against the classes only if it covers their time.** This replaces the order of
-   decisions 1 and 2 for one case. Gold compares two filings by their classes, unless totals on one
-   basis, one after the other without a gap, cover the time between the two filings. Example: the
+   decisions 1 and 2 for one case. Gold compares two filings by their classes, unless a row of
+   totals on one basis covers the time between the two filings. A total on another basis breaks the
+   row. A filing without a total does not. Example: the
    first filing has only classes. The second one, after a split, has only a total. The third one has
    both. The equal totals of the second and third filing say nothing about the time before the second
-   one, so the classes of the first and third filing decide. If a filing then has a pair of totals
+   one, so the classes of the first and third filing decide.
+   The second filing gets the split, because its total already counts the new shares. If a filing then has a pair of totals
    and a pair of classes, gold takes the pair with the shorter time first, and decision 5 applies.
 
 **The filed ratio.** The sample is every value of the elements
@@ -81,6 +83,7 @@ table, so the run did not cover it.
 | Input | Splits kept of 3,946 | Splits gone | New splits |
 | ----- | -------------------- | ----------- | ---------- |
 | Totals with class sums, as today | 3,946 | 0 | 34 |
+| Totals with class sums, and without the class rule | 3,946 | 0 | 17 |
 | Totals without class sums, as after STA-896 | 3,897 | 49 | 34 |
 | Totals without class sums, and without the class rule | 3,722 | 224 | 4 |
 
@@ -100,13 +103,15 @@ from the classes. A review of the 49 by hand gives:
 Consequences: the class rule finds 175 splits that need the classes, and misses 12 real ones. For the 12 companies, the shares and the earnings per share before the split stay unadjusted after STA-896.
 [STA-912](https://linear.app/state-machine/issue/STA-912), accessed 2026-12-22, holds this case. If one
 filing shows two splits of the same ratio, one from the totals and one from the classes, gold counts
-them once.
+them once. If a filing with only a total sits between two filings with only classes, nothing compares
+that total with the classes. The later filing then gets the split, and gold also adjusts the filing
+with the total.
 
 Sources, all run on 2026-12-22 in dev:
 
 - The filed ratios: `silver.as_is_facts_all_units` with `source = 'notes'`, the unit keys `2024q1` to
   `2024q4`, and the two concept names, joined with `gold.split_events` on the company.
-- The class rule: `gold/sql/split_events.sql` in four variants, compared with `gold.split_events` on
+- The class rule: `gold/sql/split_events.sql` with decision 3 of this amendment, in four variants, compared with `gold.split_events` on
   company, filing, and ratio. The variants leave out the rows of `mirror_share_totals` with a rule
   `core/share-total/class-sum`, the classes, both, or none.
 

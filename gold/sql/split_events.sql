@@ -221,9 +221,12 @@ WITH RECURSIVE
   ),
   -- The ratios that decide for a filing and date. The total decides if both totals have the same
   -- basis. The classes decide if both filings count the same classes, and no unbroken row of totals
-  -- on one basis covers the time between the two filings: one ratio per class.
+  -- on one basis covers the time between the two filings: one ratio per class. `shown_position` is
+  -- the filing that shows the split. For the classes it is the first filing of the row of totals, if
+  -- there is one. `shown` first divides by the splits that the row itself shows, so the first total
+  -- of the row already counts the shares after the rest.
   ratios AS (
-    SELECT cik, period_end, position, previous_position, ratio
+    SELECT cik, period_end, position, previous_position, position AS shown_position, ratio
     FROM total_pairs
     WHERE is_same_basis
     UNION ALL
@@ -232,19 +235,18 @@ WITH RECURSIVE
       pair.period_end,
       pair.position,
       pair.previous_position,
+      IFNULL(total_runs.first_position, pair.position) AS shown_position,
       CAST(class.value AS FLOAT64) / CAST(previous_class.value AS FLOAT64) AS ratio
-    FROM class_pairs AS pair, UNNEST(pair.classes) AS class
+    FROM class_pairs AS pair
+    LEFT JOIN total_runs
+      ON total_runs.cik = pair.cik
+      AND total_runs.period_end = pair.period_end
+      AND total_runs.position = pair.position
+    CROSS JOIN UNNEST(pair.classes) AS class
     LEFT JOIN UNNEST(pair.previous_classes) AS previous_class
       ON previous_class.member = class.member
     WHERE ARRAY_LENGTH(pair.classes) = ARRAY_LENGTH(pair.previous_classes)
-      AND NOT EXISTS (
-        SELECT 1
-        FROM total_runs
-        WHERE total_runs.cik = pair.cik
-          AND total_runs.period_end = pair.period_end
-          AND total_runs.position = pair.position
-          AND total_runs.first_position <= pair.previous_position
-      )
+      AND IFNULL(total_runs.first_position > pair.previous_position, TRUE)
   ),
   -- A ratio within 0.5% of n, 1/n, 3/2, or 2/3, for n from 2 to 100, as the fraction
   -- `numerator` / `denominator`. `shown` repeats this list of ratios, so change both together.
@@ -254,6 +256,7 @@ WITH RECURSIVE
       period_end,
       position,
       previous_position,
+      shown_position,
       CASE
         WHEN ABS(ratio / 1.5 - 1) < 0.005 THEN STRUCT(3 AS numerator, 2 AS denominator)
         WHEN ABS(ratio * 1.5 - 1) < 0.005 THEN STRUCT(2, 3)
@@ -272,6 +275,7 @@ WITH RECURSIVE
       period_end,
       position,
       previous_position,
+      shown_position,
       ANY_VALUE(split.numerator) AS numerator,
       ANY_VALUE(split.denominator) AS denominator,
       ROW_NUMBER() OVER (
@@ -279,7 +283,7 @@ WITH RECURSIVE
         ORDER BY position, previous_position DESC
       ) AS step
     FROM fractions
-    GROUP BY cik, period_end, position, previous_position
+    GROUP BY cik, period_end, position, previous_position, shown_position
     HAVING COUNTIF(split IS NULL) = 0
       AND COUNT(DISTINCT TO_JSON_STRING(split)) = 1
   ),
@@ -291,7 +295,7 @@ WITH RECURSIVE
       cik,
       period_end,
       step,
-      [STRUCT(position, numerator, denominator)] AS splits
+      [STRUCT(shown_position AS position, numerator, denominator)] AS splits
     FROM split_pairs
     WHERE step = 1
     UNION ALL
@@ -303,7 +307,7 @@ WITH RECURSIVE
         splits,
         ARRAY(
           SELECT AS STRUCT
-            position,
+            shown_position AS position,
             CASE
               WHEN 2 * rest.numerator = 3 * rest.denominator THEN 3
               WHEN 3 * rest.numerator = 2 * rest.denominator THEN 2
@@ -335,7 +339,7 @@ WITH RECURSIVE
         pair.cik,
         pair.period_end,
         pair.step,
-        pair.position,
+        pair.shown_position,
         shown.splits,
         -- EXP and LN give the product of the splits between the two filings.
         STRUCT(
