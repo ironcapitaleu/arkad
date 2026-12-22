@@ -738,10 +738,11 @@ development keeps about 400 GB of each month.
 These totals leave out `mirror_share_counts`. After the first run in the mode `full` that follows the
 full silver replay, step 18 adds about 3 GB a day. On a day with a changed unit, the `DELETE` of step
 4 adds about 3 GB more. Then 30 daily runs bill about 840 GB to 930 GB, 76% to 85% of the free tier.
-With the other work, a month can pass the free tier.
+With the other work, each month passes the free tier by about 140 GB to 230 GB, which costs about
+US$1.10 to US$1.80. Steps 5 and 12 add less than 1 GB a day, an estimate.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 30 GB, or a month more than about 900 GB. So measure both steps
-after that run.
+daily build bills more than about 30 GB, or a month more than about 900 GB. So measure steps 4,
+5, 12, and 18 after that run.
 
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
@@ -752,7 +753,9 @@ US$2.80, plus the cost of each other query of December. One more run in the mode
 December, on top of the daily runs, brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
 
 The staging and output tables take about 4.9 GB of the 10 GiB of free storage, plus an estimated
-0.2 GB of segment values in `mirror_standardized_facts`.
+0.2 GB of segment values in `mirror_standardized_facts`. After the first run in the mode `full` that
+follows the full silver replay, `mirror_share_counts` adds about 3 GB and `share_counts` about 1 GB.
+Neither is measured.
 
 ## Access
 
