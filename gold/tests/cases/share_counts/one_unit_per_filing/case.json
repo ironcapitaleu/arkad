@@ -1,5 +1,5 @@
 {
-  "description": "A filing sits in an instance unit and in a Notes unit. Company 1: the instance unit gives all counts of the filing, so the member that only the Notes unit names stays out. Company 2: the filing sits in two Notes units, and the latest unit wins. Company 3: a member on two axes counts once, with the axis that sorts first.",
+  "description": "A filing sits in an instance unit and in a Notes unit. Company 1: the instance unit gives all counts of the filing, so the member that only the Notes unit names stays out. Company 2: the filing sits in two Notes units, and the latest unit wins. Company 3: a member that the filing gives as a class and as a component has two rows, one per place. Company 4: the instance unit has a blocked count, and the Notes count of the same filing does not fill in for it.",
   "sql": "share_counts.sql",
   "mode": "select",
   "args": {}

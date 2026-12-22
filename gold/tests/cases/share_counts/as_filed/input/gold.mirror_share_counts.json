@@ -124,5 +124,20 @@
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
     "unit_key": "2020"
+  },
+  {
+    "filing_id": "sec:0000000001-20-000001",
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2014-01-01",
+    "value": "901",
+    "rule": "core/identity@1",
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T12:00:00Z",
+    "source": "instance",
+    "unit_key": "2020"
   }
 ]

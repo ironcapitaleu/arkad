@@ -1,5 +1,5 @@
 {
-  "description": "Each value comes from the latest filing for its period. A split adjusts no value: the later filing of company 1 restates the date after a split of 4 for 1, and the date that it leaves out keeps the old count. Company 2: an amendment counts for nothing. Company 3: the latest filing has a blocked count, so the earlier filing gives the value. Company 4: the only count is blocked and stays out.",
+  "description": "Each value comes from the latest filing for its period. A split adjusts no value: the later filing of company 1 restates the date after a split of 4 for 1, and the date that it leaves out keeps the old count. Company 2: an amendment counts for nothing. Company 3: the latest filing has a blocked count, so the earlier filing gives the value. Company 4: the only count is blocked and stays out. Company 5: two filings on one day, and the one with the later acceptance time gives the value.",
   "sql": "share_counts.sql",
   "mode": "select",
   "args": {}

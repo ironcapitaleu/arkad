@@ -393,8 +393,9 @@ authorized shares as they are.
 - Each value comes from the latest filing for its period that is no amendment and gives a value. The
   periods end on or after 2014-01-01.
 - All counts of one filing, concept, and period come from one unit: the instance unit, else the
-  latest unit. So a filing never shows one class under two names. A member on two axes counts once,
-  with the axis that sorts first.
+  latest unit. So one concept and period of a filing never shows a class under two names. If the
+  instance unit has a blocked count, the Notes count of the same filing does not fill in for it.
+- A member that a filing gives as a class and as a component has two entries, one per place.
 - A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
   A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
@@ -405,7 +406,7 @@ authorized shares as they are.
 - `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
   dates with a filed total. The screener then shows no count for a company without one.
 - Shares bought back often have several periods with one last day, such as a quarter and a year. Each
-  one is a value of its own.
+  period keeps its own value.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries
   decides which ones to add.
 

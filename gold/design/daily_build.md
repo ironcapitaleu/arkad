@@ -717,11 +717,13 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |
 | 16. `build_screener` | 1.01 GB | Measured | 5 GB |
 | 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
-| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. The read of `mirror_share_counts` is not measured | 5 GB |
+| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. `mirror_share_counts` is not measured: at most about 3 GB, for 17 concepts with as many rows as `mirror_share_totals`, about 15 million, of about 200 bytes. Most concepts have fewer rows | 5 GB |
 | 19. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB. In the
+Each measured step stays under its cap. Of these, step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB.
+Steps 12 and 18 also read `mirror_share_counts`, which no run has filled for every unit. Check their
+`bytes_billed` after the first run in the mode `full` that follows the full silver replay. In the
 mode `full`, `refresh_mirror` reads every current candidate unit: the columns it selects of about
 0.7 GB of files, so at most about 1 GB. Not measured. If a step passes its cap, BigQuery cancels the
 step, and the run fails.

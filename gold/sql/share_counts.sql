@@ -4,10 +4,22 @@
 -- split.
 WITH
   -- The counts of each filing, concept, and period, from one silver unit: the instance unit, else
-  -- the latest unit. A member on two axes keeps the axis that sorts first. An amendment counts for
-  -- nothing, as in `shares.sql`. `mirror_share_counts` holds no total that silver computes.
+  -- the latest unit. A blocked count of that unit gets no value from the other unit. An amendment
+  -- counts for nothing, as in `shares.sql`. `mirror_share_counts` holds no total that silver computes.
   facts AS (
-    SELECT share_count.*
+    SELECT
+      share_count.cik,
+      share_count.filing_id,
+      share_count.concept,
+      share_count.kind,
+      share_count.measure,
+      share_count.place,
+      share_count.member,
+      share_count.period_start,
+      share_count.period_end,
+      share_count.value,
+      share_count.filed,
+      share_count.accepted
     FROM `${gold}.mirror_share_counts` AS share_count
     WHERE share_count.period_end >= '2014-01-01'
       AND NOT EXISTS (
@@ -17,18 +29,11 @@ WITH
           AND filing.is_amendment
       )
     QUALIFY RANK() OVER (
-        PARTITION BY
-          share_count.cik, share_count.filing_id, share_count.concept,
-          share_count.period_start, share_count.period_end
-        ORDER BY IF(share_count.source = 'instance', 0, 1), share_count.unit_key DESC
-      ) = 1
-      AND ROW_NUMBER() OVER (
-        PARTITION BY
-          share_count.cik, share_count.filing_id, share_count.concept,
-          share_count.period_start, share_count.period_end,
-          share_count.source, share_count.unit_key, share_count.place, share_count.member
-        ORDER BY share_count.axis
-      ) = 1
+      PARTITION BY
+        share_count.cik, share_count.filing_id, share_count.concept,
+        share_count.period_start, share_count.period_end
+      ORDER BY IF(share_count.source = 'instance', 0, 1), share_count.unit_key DESC
+    ) = 1
   ),
   -- The value of the latest filing for each period. A blocked count has no value and drops out, so an
   -- earlier filing can give the value.

@@ -74,5 +74,15 @@
     "period_end": "2019-12-31",
     "value": "10",
     "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2014-01-01",
+    "value": "901",
+    "filed": "2020-02-01"
   }
 ]
