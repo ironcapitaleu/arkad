@@ -27,7 +27,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - Order: this routine runs daily at 02:47 Zurich time, before the security audit at 09:17 (`.claude/routines/security-audit.md`). So the security audit starts from a `main` that holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Base branch for Dependabot PRs: `main`. The repo uses one branch. There is no `dev` and no release step.
 - `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). For `cargo`, the group `cargo-minor-and-patch` puts the minor and patch updates of a week into one PR. Each major update gets its own PR. Expect one package per PR for `github-actions` and for a security update. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
-- GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
+- GitHub access: use the `mcp__github__*` tools. No `gh` CLI, with one exception: to read the events of a PR, use the read-only `gh api "repos/ironcapitaleu/arkad/issues/<n>/events?per_page=100&page=<N>"`. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
   - `ci` (ubuntu-22.04) passes when each of the jobs `lint`, `tests`, `e2e`, and `migrations` passes or is skipped. `e2e` and `migrations` run only on the label `full-ci` or a change to the paths of `E2E_PATHS` in `ci.yaml`, such as `ci.yaml` itself.
@@ -116,7 +116,7 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 
 - `routine-merged`: add it right before you merge any PR.
 - `bypass-merge`: add it right before you merge a PR that does not meet branch protection on its own: a red required check (for example `Security Check` under the red rule), or no approval that counts (for example after you updated the branch).
-- `needs-human`: add it when you hand off a PR and leave it open. End that hand-off note with the line "Label: `needs-human` added by this routine". Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Otherwise a person added it: do not merge.
+- `needs-human`: add it when you hand off a PR and leave it open. End that hand-off note with the line "Label: `needs-human` added by this routine". Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Otherwise a person added it: do not merge. Read all pages of the events (see Context). If you cannot read them, keep the label, do not merge, and say so in the hand-off note.
 
 How to set them:
 - Use `issue_write` with `method: update` and `labels`. `labels` replaces the whole set, so read the PR's current labels first and send them plus the new one.

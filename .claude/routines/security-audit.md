@@ -26,7 +26,7 @@ Make `ironcapitaleu/arkad` as secure as possible. Find RUSTSEC vulnerability adv
 - Human owner: `@DeCa09`. This routine acts as that account, so GitHub does not notify them of its comments. A push notification is what reaches them.
 - Order: this routine runs daily at 09:17 Zurich time, after the Dependabot routine at 02:47 (`.claude/routines/dependabot-review-and-merge.md`). So it audits a `main` that already holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Branch flow: one branch. PRs go straight into `main`. There is no `dev` and no release step.
-- GitHub access: use the `mcp__github__*` tools. No `gh` CLI. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
+- GitHub access: use the `mcp__github__*` tools. No `gh` CLI, with one exception: to read the events of a PR, use the read-only `gh api "repos/ironcapitaleu/arkad/issues/<n>/events?per_page=100&page=<N>"`. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Tooling: Rust with Cargo. Install `cargo-audit` if it is missing (`cargo install cargo-audit --locked`).
 - Lockfile: `Cargo.lock`.
 - CI (`.github/workflows/ci.yaml`) runs on every PR into `main` and nightly at 00:17 UTC. A new advisory against a pinned dependency turns the scheduled run red with no code change. This routine is what acts on it.
@@ -102,7 +102,7 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 
 - `routine-merged`: add it right before you merge the fix PR.
 - `bypass-merge`: add it right before you merge a PR that does not meet branch protection on its own: a red required check (for example `Security Check` under the red rule), or no approval that counts. Your own fix PR always gets it.
-- `needs-human`: add it when you hand off a PR and leave it open. End that hand-off note with the line "Label: `needs-human` added by this routine". Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Otherwise a person added it: do not merge.
+- `needs-human`: add it when you hand off a PR and leave it open. End that hand-off note with the line "Label: `needs-human` added by this routine". Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Otherwise a person added it: do not merge. Read all pages of the events (see Context). If you cannot read them, keep the label, do not merge, and say so in the hand-off note.
 - `routine-closed`: add it right before you close a stale `chore/security-*` PR (step 5).
 
 How to set them:
