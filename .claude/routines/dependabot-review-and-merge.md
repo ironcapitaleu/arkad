@@ -85,7 +85,7 @@ Any other failing step or check, any new advisory, or any pending check blocks t
      - `main` already fixes it: update the branch and re-check.
      - The PR causes it (including a new advisory): do not merge. Hand it off with the cause.
      - Cause outside the PR and not fixed on `main`: hand it off with the cause.
-9. If a person or another routine holds the PR, or you cannot read its events ("Labels"), skip steps 9 and 10. When the required checks are green on the current head (or red only under the Red `Security Check` rule), review the PR and approve it:
+9. If the PR carries `needs-human`, and a person or another routine holds it or you cannot read its events ("Labels"), skip steps 9 and 10. When the required checks are green on the current head (or red only under the Red `Security Check` rule), review the PR and approve it:
    - Read every changed file in the diff.
    - For each bumped crate or action, read the release notes or changelog between the old and new version (the PR body usually links them). Look for breaking changes, changed defaults, new build scripts or features, a raised MSRV above the `channel` of `rust-toolchain.toml` on `main`, and deprecations that touch code in this repo (search the repo for its uses).
    - If you find a real problem, do not approve and do not merge. Hand it off with the cause.
@@ -121,7 +121,7 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 - `needs-human`: add it when you hand off a PR and leave it open.
   - **The proof.** If the PR did not carry the label before, the hand-off note holds the line "Label: `needs-human` added by dependabot-review-and-merge", as the last line before the `---`. If it carried the label already, the last line is "Also held by dependabot-review-and-merge" instead.
   - **Before a merge.** Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a `[routine]` note by `@DeCa09` with exactly that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR, and no later note says "Also held by" with the name of another routine. Read all pages of the events (see Context).
-  - **Otherwise a person or another routine holds the PR.** Keep the label, do not merge, and list the PR in the report as "waits for the owner to remove `needs-human`", with each routine that its notes name. Only the owner ends a hold that two routines share. Such a PR counts as handled for "Done means", and needs no new note.
+  - **Otherwise a person or another routine holds the PR.** Keep the label, do not merge, and list the PR in the report as "waits for the removal of `needs-human`", with each routine that its notes name. If a note says "Also held by", write "waits for the owner" instead, because only the owner ends a hold that two routines share. Such a PR counts as handled for "Done means", and needs no new note.
   - **If you cannot read the events**, keep the label and do not merge. Hand off the PR once, with the error of the call as the cause.
 
 How to set them:
