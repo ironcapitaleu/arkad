@@ -342,8 +342,8 @@ pub struct FilingRows {
   replay of STA-896, which the project lead starts.
 - `StandardizeFiling` assigns the industry template of the consolidated company from the facts after
   the dedup ([ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md)). A filing without
-  `Assets` near its period of report gets none. So does an IFRS filing. `BuildFilingRows` does not
-  write the template yet. The dataset `filing_templates` of
+  `Assets` near its period of report gets no template. An IFRS filing gets no template either.
+  `BuildFilingRows` does not write the template yet. The dataset `filing_templates` of
   [`silver_layer.md`](silver_layer.md) will hold it.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

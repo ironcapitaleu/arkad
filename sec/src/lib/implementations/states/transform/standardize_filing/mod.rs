@@ -44,9 +44,9 @@ pub use constants::STATE_NAME;
 
 /// Turns the as-is facts of one source of one filing into a [`StandardizedFiling`].
 ///
-/// The output holds the input unchanged, the candidates with the ones a conflict blocks, one
-/// `Conflict` finding per value key whose copy ranks disagree, and the industry template of the
-/// filing, if the rules assign one.
+/// The output holds the input unchanged and the candidates, with the ones a conflict blocks. It
+/// also holds one `Conflict` finding per value key whose copy ranks disagree. If the rules assign
+/// an industry template, the output holds it too.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StandardizeFiling {
     input: ParsedFiling,
@@ -76,8 +76,7 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Runs the dedup, the resolution of aliases, the share total, the share places, and the
-    /// cadence filter, assigns the industry template, and stores the [`StandardizedFiling`] as
-    /// output.
+    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -182,7 +181,7 @@ mod tests {
     use bigdecimal::BigDecimal;
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
-    use xbrl::core::concept::ConceptName;
+    use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::ShareCountConcept;
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
@@ -518,13 +517,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_assign_industrial_when_the_balance_sheet_is_classified() {
-        let facts = vec![
-            instant("Assets", "1000"),
-            instant("AssetsCurrent", "400"),
-            instant("Liabilities", "600"),
-        ];
-        let input = quarterly_report("3571", facts);
+    async fn should_assign_industrial_when_a_parsed_notes_filing_has_a_classified_balance_sheet() {
+        let input = fixture_parsed_filing().await;
 
         let expected_result = Some((
             "industrial",
@@ -561,6 +555,21 @@ mod tests {
     async fn should_assign_no_template_when_the_filing_reports_no_total_assets() {
         let facts = vec![instant("Liabilities", "600"), instant("Deposits", "300")];
         let input = quarterly_report("6021", facts);
+
+        let expected_result = None;
+
+        let result = template_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_no_template_when_the_filing_reports_total_assets_of_ifrs_only() {
+        let mut assets = instant("Assets", "1000");
+        assets.concept = NamespaceFamily::new("ifrs-full")
+            .and_then(|family| ConceptName::new(family, "Assets"))
+            .expect("Given a hardcoded family and local name, the creation should always succeed");
+        let input = quarterly_report("6021", vec![assets]);
 
         let expected_result = None;
 
