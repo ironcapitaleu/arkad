@@ -316,7 +316,9 @@ totals.
   ([ADR 0141, Amendment 1](../../docs/adr/0141-one-image-key-per-crate.md#amendment-1-the-key-leaves-out-dev-dependencies)).
 - **`place`** is `company` for a candidate without dimensions, if its rule is no
   `core/share-total/` rule. Such a rule gives a sum of classes or the count of a component, so its
-  candidate enters only `mirror_share_totals`. A candidate with one pair is a
+  candidate enters only `mirror_share_totals`. Silver gives no `component` candidate of
+  `SharesOutstanding` until STA-896. So if a filing gives these shares only on the component of
+  common stock, the count is in `mirror_share_totals` and in no row of this table. A candidate with one pair is a
   `class` if its rule is `core/share-total/class@<version>`, and a `component` if its rule is
   `core/share-total/component@<version>`. Any other candidate stays out.
 - **`value`** is null for a blocked count. A count without a total of its filing and date enters too.

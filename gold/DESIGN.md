@@ -393,7 +393,8 @@ authorized shares as they are.
   wins over a Notes file, as in `shares`.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
   A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
-  because its inputs are already entries of their own.
+  because its inputs are entries of their own. For the inputs of `common-stock`, silver gives these
+  entries with STA-896, before the full replay.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
 - `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
