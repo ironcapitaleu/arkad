@@ -1892,8 +1892,9 @@ pub struct Sum {
   total assets of the filing runs. If two do, the first in the order of the registry runs.
 - A `TemplateAssignment` holds the filing, the entity, the dimensions, the template, `classified`,
   the rule, the release, the reason, and the inputs.
-- Three tests of each plug-in check its rules. The last rule has the test `Always`. No two rules
-  share a `RuleId`. Each concept is an element of the release or a removed element.
+- Three tests of each plug-in check its rules. The last rule has a condition with the test
+  `Always` and no industry codes. No two rules share a `RuleId`. Each concept is an element of the
+  release or a removed element.
 
 ### Template Rules of `us_gaap`
 

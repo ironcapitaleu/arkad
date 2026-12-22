@@ -317,8 +317,8 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
 /// The error of [`Registry::new`], [`Registry::with_plugins`],
 /// [`Registry::with_share_class_axes`], and [`Registry::with_template_rules`].
 ///
-/// The declarations of the plug-ins conflict, or the attached axes or rules are not a plug-in of
-/// the registry or are attached twice.
+/// The declarations of the plug-ins conflict, or an attach fails. An attach fails if the axes or
+/// rules are not a plug-in of the registry, or if the plug-in has them already.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum RegistryError {

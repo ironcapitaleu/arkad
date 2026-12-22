@@ -17,8 +17,8 @@ use crate::core::template::Template;
 /// The rules that assign an industry template to a filing.
 ///
 /// A plug-in that cannot tell the industry of a filing does not implement this trait. The last rule
-/// has the test [`TemplateTest::Always`], so each filing with total assets gets a template. No two
-/// rules share a [`RuleId`].
+/// has a condition with the test [`TemplateTest::Always`] and no industry codes, so each filing
+/// with total assets gets a template. No two rules share a [`RuleId`].
 ///
 /// # Required Traits
 ///
@@ -159,6 +159,8 @@ impl IndustryCodes {
 
     /// Returns `true` if `industry` has the scheme of the set and its code is in the set.
     ///
+    /// A code that is not a whole number from 0 to 65535 is in no set.
+    ///
     /// # Examples
     ///
     /// ```
@@ -245,9 +247,12 @@ impl Sum {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::concept::NamespaceFamily;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
@@ -260,49 +265,113 @@ mod tests {
         implements_auto_traits::<IndustryCodes>();
     }
 
-    /// Returns whether 6200 to 6299 without 6221 holds each code of `codes` under `scheme`.
-    fn contained(scheme: &str, codes: &[&str]) -> Vec<bool> {
-        let brokers = IndustryCodes::new("sic", &[RangeInclusive::new(6200, 6299)], &[6221]);
-        codes
-            .iter()
-            .map(|code| {
-                let code = IndustryCode::new(scheme, *code).expect(
-                    "Given a hardcoded scheme and code, the creation should always succeed",
-                );
-                brokers.contains(&code)
-            })
-            .collect()
+    const BROKERS: IndustryCodes =
+        IndustryCodes::new("sic", &[RangeInclusive::new(6200, 6299)], &[6221]);
+
+    fn industry(scheme: &str, code: &str) -> IndustryCode {
+        IndustryCode::new(scheme, code)
+            .expect("Given a hardcoded scheme and code, the creation should always succeed")
+    }
+
+    fn concept(name: &str) -> ConceptName {
+        let family = NamespaceFamily::new("us-gaap").expect(
+            "Given a hardcoded family without whitespace, the creation should always succeed",
+        );
+        ConceptName::new(family, name).expect(
+            "Given a hardcoded local name without a colon, the creation should always succeed",
+        )
     }
 
     #[test]
     fn should_hold_only_the_codes_of_the_range_without_the_exception_for_industry_codes() {
-        let codes = ["6199", "6200", "6221", "6299", "6300"];
+        let codes = ["6199", "6200", "6221", "6299", "6300"].map(|code| industry("sic", code));
 
-        let expected_result = vec![false, true, false, true, false];
+        let expected_result = [false, true, false, true, false];
 
-        let result = contained("sic", &codes);
+        let result = codes.map(|code| BROKERS.contains(&code));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_hold_a_code_when_the_scheme_differs() {
-        let codes = ["6211"];
+        let code = industry("naics", "6211");
 
-        let expected_result = vec![false];
+        let expected_result = false;
 
-        let result = contained("naics", &codes);
+        let result = BROKERS.contains(&code);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_hold_a_code_when_it_is_not_a_number() {
-        let codes = ["62xx"];
+        let code = industry("sic", "62xx");
 
-        let expected_result = vec![false];
+        let expected_result = false;
 
-        let result = contained("sic", &codes);
+        let result = BROKERS.contains(&code);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_test_and_the_codes_when_condition_has_an_industry() {
+        let condition = TemplateCondition::with_industry(TemplateTest::Always, BROKERS);
+
+        let expected_result = (&TemplateTest::Always, Some(BROKERS));
+
+        let result = (condition.test(), condition.industry());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_codes_when_condition_has_no_industry() {
+        let condition = TemplateCondition::new(TemplateTest::Always);
+
+        let expected_result = (&TemplateTest::Always, None);
+
+        let result = (condition.test(), condition.industry());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_values_of_the_constructor_for_template_rule() {
+        let id = RuleId::from_str("us-gaap/template/deposits@1")
+            .expect("Given a hardcoded rule ID with a version, the creation should always succeed");
+        let conditions = vec![TemplateCondition::new(TemplateTest::Always)];
+        let rule = TemplateRule::new(id.clone(), Template::Bank, conditions.clone());
+
+        let expected_result = (&id, Template::Bank, conditions.as_slice());
+
+        let result = (rule.rule(), rule.template(), rule.any_of());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_values_of_the_constructor_for_measure() {
+        let sums = vec![Sum::new(vec![concept("Deposits")], Vec::new())];
+        let measure = Measure::new("Deposits", sums.clone());
+
+        let expected_result = ("Deposits", sums.as_slice());
+
+        let result = (measure.name(), measure.sums());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_values_of_the_constructor_for_sum() {
+        let required = vec![concept("Deposits")];
+        let optional = vec![vec![concept("Borrowings")]];
+        let sum = Sum::new(required.clone(), optional.clone());
+
+        let expected_result = (required.as_slice(), optional.as_slice());
+
+        let result = (sum.required(), sum.optional());
 
         assert_eq!(result, expected_result);
     }
