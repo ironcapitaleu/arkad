@@ -52,7 +52,7 @@ xbrl/
       confidence.rs        <- Exact | Synonym | Derived | Computed
       rule.rs              <- RuleId
       release.rs           <- TaxonomyRelease (ID and checksum)
-      template.rs          <- Template, TemplateAssignment, assign_template (planned)
+      template.rs          <- Template, TemplateCheck, TemplateAssignment, assign_template
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
@@ -61,7 +61,7 @@ xbrl/
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
         share_class.rs     <- trait ShareClassAxes, ShareClassAxis, ComponentMember
-        template.rs        <- trait TemplateRules, TemplateRule, Measure (planned)
+        template.rs        <- trait TemplateRules, TemplateRule, Measure
       fact_set.rs          <- working set of resolution for one entity and one period
       graph.rs             <- resolution and validation engine
       alias.rs             <- tiers 1 and 2 on one filing
@@ -71,8 +71,9 @@ xbrl/
       chronology.rs        <- order over time, gap check
       suspicious_period.rs <- periods that no filer means, and the filing that confirms the value
     us_gaap/
-      mod.rs               <- UsGaap: impl Taxonomy and RemovedElements, family declarations
+      mod.rs               <- UsGaap: impl Taxonomy and the traits next to it, family declarations
       mappings.rs          <- aliases: standard concept -> US GAAP concepts (tiers 1 and 2)
+      template.rs          <- the seven template rules and their measures
       table.rs             <- ElementRow, CalculationRow, RemovedElementRow: the rows of the generated tables
       taxonomy.rs          <- generated tables: calculation tree, element reference data
       removed.rs           <- generated table: the elements that earlier releases removed
@@ -1839,9 +1840,9 @@ at a date after the end of the period
 
 ### Industry Templates
 
-> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code does
-> not hold any part of this section or of the next two yet. STA-874 builds the assignment, STA-875
-> the silver dataset, and STA-876 the use in the series step.
+> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
+> holds the types, the `TemplateRules` trait, the rules of `UsGaap`, and `assign_template`. No job
+> calls it yet. STA-875 builds the silver dataset, and STA-876 the use in the series step.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.
@@ -1958,8 +1959,9 @@ pub struct Sum {
   total assets of the filing runs. If two do, the first in the order of the registry runs.
 - A `TemplateAssignment` holds the filing, the entity, the dimensions, the template, `classified`,
   the rule, the release, the reason, and the inputs.
-- Three tests of each plug-in check its rules. The last rule has the test `Always`. No two rules
-  share a `RuleId`. Each concept is an element of the release or a removed element.
+- Three tests of each plug-in check its rules. The last rule has a condition with the test
+  `Always` and no industry codes. No two rules share a `RuleId`. Each concept is an element of the
+  release or a removed element.
 
 ### Template Rules of `us_gaap`
 
@@ -1994,12 +1996,13 @@ value.
 | `RealEstate` | `RealEstateInvestmentPropertyNet`, else `RealEstateInvestments`, else `RealEstateInvestmentPropertyAtCost`, else `InvestmentBuildingAndBuildingImprovements` |
 | `RealEstateAndProperty` | The optional parts `RealEstate` and property. Property is `PropertyPlantAndEquipmentNet`, else `PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization` |
 
-`PremiumsEarnedNet` is a measure of its one element. The last element of `RealEstate` is a gross
-amount. Ventas reports no other real estate element in a 10-Q.
+`PremiumsEarnedNet` is a measure of its one element. The last two elements of `RealEstate` are
+gross amounts. Ventas reports only the last one in a 10-Q.
 
 #### Values the Rules Read
 
 - **No dimensions.** The rules read only values without dimensions.
+- **One entity.** The rules read only values of the entity of the filing.
 - **Balance sheet date.** It is the end of the `Assets` value nearest to the period of report,
   within 7 days. Notes rounds the period of report to a month end, so the two dates can differ. If
   two ends are equally near, the later one counts.

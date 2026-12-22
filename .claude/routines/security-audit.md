@@ -1,7 +1,7 @@
 ---
 name: "[ARKAD] Security audit: fix & merge vulnerable deps"
 trigger_id: trig_01GwiUcta89e2xH1W1gZrAdF
-schedule: "CRON_TZ=Europe/Zurich 17 9 * * *"
+schedule: "CRON_TZ=Europe/Zurich 17 5 * * *"
 environment: Default
 session: new session on each run
 notifications: push
@@ -24,7 +24,7 @@ Make `ironcapitaleu/arkad` as secure as possible. Find RUSTSEC vulnerability adv
 
 - Repository: `ironcapitaleu/arkad`. Work in a clone. If the session has none, attach it with the add_repo tool (push access) and clone it.
 - Human owner: `@DeCa09`. This routine acts as that account, so GitHub does not notify them of its comments. A push notification is what reaches them.
-- Order: this routine runs daily at 09:17 Zurich time, after the Dependabot routine at 02:47 (`.claude/routines/dependabot-review-and-merge.md`). So it audits a `main` that already holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
+- Order: this routine runs daily at 05:17 Zurich time, after the Dependabot routine at 02:47 (`.claude/routines/dependabot-review-and-merge.md`). So it audits a `main` that already holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Branch flow: one branch. PRs go straight into `main`. There is no `dev` and no release step.
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI, with one exception: to read the events of a PR, use the read-only `gh api "repos/ironcapitaleu/arkad/issues/<n>/events?per_page=100&page=<N>"`. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Tooling: Rust with Cargo. Install `cargo-audit` if it is missing (`cargo install cargo-audit --locked`).

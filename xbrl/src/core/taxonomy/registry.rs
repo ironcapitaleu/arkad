@@ -11,6 +11,7 @@ use super::Taxonomy;
 use super::family::FamilyDeclaration;
 use super::segment::SegmentAxes;
 use super::share_class::ShareClassAxes;
+use super::template::TemplateRules;
 use crate::core::concept::NamespaceFamily;
 use crate::core::fact::TaxonomyVersion;
 use crate::core::release::TaxonomyReleaseId;
@@ -34,6 +35,7 @@ pub struct Registry<'a> {
     plugins: Vec<Plugin<'a>>,
     families: BTreeMap<NamespaceFamily, Entry>,
     share_class_axes: BTreeMap<usize, &'a dyn ShareClassAxes>,
+    template_rules: BTreeMap<usize, &'a dyn TemplateRules>,
 }
 
 /// One plug-in of a [`Registry`], with or without segment axes.
@@ -93,6 +95,7 @@ impl<'a> Registry<'a> {
             plugins,
             families,
             share_class_axes: BTreeMap::new(),
+            template_rules: BTreeMap::new(),
         })
     }
 
@@ -109,11 +112,8 @@ impl<'a> Registry<'a> {
         mut self,
         axes: &'a dyn ShareClassAxes,
     ) -> Result<Self, RegistryError> {
-        let taxonomy: &dyn Taxonomy = axes;
         let index = self
-            .plugins
-            .iter()
-            .position(|plugin| std::ptr::addr_eq(plugin.taxonomy(), taxonomy))
+            .index_of(axes)
             .ok_or_else(|| RegistryError::MissingShareClassPlugin {
                 release: axes.release().id.clone(),
             })?;
@@ -123,6 +123,39 @@ impl<'a> Registry<'a> {
             });
         }
         Ok(self)
+    }
+
+    /// Returns the registry with the template rules of one of its plug-ins.
+    ///
+    /// `rules` must be the same object as a plug-in of the registry, so the rules and the release of
+    /// a template always come from one taxonomy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RegistryError::MissingTemplatePlugin`] if no plug-in of the registry is `rules`,
+    /// and [`RegistryError::DuplicateTemplateRules`] if the plug-in has template rules already.
+    pub fn with_template_rules(
+        mut self,
+        rules: &'a dyn TemplateRules,
+    ) -> Result<Self, RegistryError> {
+        let index = self
+            .index_of(rules)
+            .ok_or_else(|| RegistryError::MissingTemplatePlugin {
+                release: rules.release().id.clone(),
+            })?;
+        if self.template_rules.insert(index, rules).is_some() {
+            return Err(RegistryError::DuplicateTemplateRules {
+                release: rules.release().id.clone(),
+            });
+        }
+        Ok(self)
+    }
+
+    /// Returns the index of the plug-in that is the same object as `taxonomy`.
+    fn index_of(&self, taxonomy: &dyn Taxonomy) -> Option<usize> {
+        self.plugins
+            .iter()
+            .position(|plugin| std::ptr::addr_eq(plugin.taxonomy(), taxonomy))
     }
 
     /// Returns the plug-in that resolves the family, or `None` if no plug-in resolves it.
@@ -149,6 +182,29 @@ impl<'a> Registry<'a> {
     pub fn share_class_axes(&self, family: &NamespaceFamily) -> Option<&'a dyn ShareClassAxes> {
         let index = self.families.get(family)?.resolver?;
         self.share_class_axes.get(&index).copied()
+    }
+
+    /// Returns the template rules of the plug-in that resolves the family, or `None` if no plug-in
+    /// resolves it or the resolver has no template rules.
+    #[must_use]
+    pub fn template_rules(&self, family: &NamespaceFamily) -> Option<&'a dyn TemplateRules> {
+        let index = self.families.get(family)?.resolver?;
+        self.template_rules.get(&index).copied()
+    }
+
+    /// Returns the template rules of each plug-in that resolves its own concept of total assets, in
+    /// the order the registry received the plug-ins.
+    pub(in crate::core) fn routed_template_rules(
+        &self,
+    ) -> impl Iterator<Item = &'a dyn TemplateRules> {
+        self.template_rules
+            .iter()
+            .filter(|(index, rules)| {
+                self.families
+                    .get(rules.total_assets().family())
+                    .is_some_and(|entry| entry.resolver == Some(**index))
+            })
+            .map(|(_, rules)| *rules)
     }
 
     /// Returns the release IDs of the plug-ins, in the order the registry received them.
@@ -273,11 +329,11 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
     plugins[index].taxonomy().release().id.clone()
 }
 
-/// The error of [`Registry::new`], [`Registry::with_plugins`], and
-/// [`Registry::with_share_class_axes`].
+/// The error of [`Registry::new`], [`Registry::with_plugins`],
+/// [`Registry::with_share_class_axes`], and [`Registry::with_template_rules`].
 ///
-/// The declarations of the plug-ins conflict, the share-class axes are not a plug-in of the
-/// registry, or the axes are attached twice.
+/// The declarations of the plug-ins conflict, or an attach fails. An attach fails if the axes or
+/// rules are not a plug-in of the registry, or if the plug-in has them already.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum RegistryError {
@@ -334,6 +390,24 @@ pub enum RegistryError {
         "[DuplicateShareClassAxes] The share-class axes of release '{release}' were attached twice"
     )]
     DuplicateShareClassAxes {
+        /// The release of the plug-in.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The template rules are not a plug-in of the registry, so no family routes to them.
+    #[error(
+        "[MissingTemplatePlugin] The template rules of release '{release}' are not a plug-in of the registry"
+    )]
+    MissingTemplatePlugin {
+        /// The release of the template rules.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The template rules of one plug-in were attached twice.
+    #[error(
+        "[DuplicateTemplateRules] The template rules of release '{release}' were attached twice"
+    )]
+    DuplicateTemplateRules {
         /// The release of the plug-in.
         release: TaxonomyReleaseId,
     },
@@ -576,6 +650,106 @@ mod tests {
         });
 
         let result = registry.with_share_class_axes(&srt).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_template_rules_when_none_are_attached() {
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = None;
+
+        let result = registry
+            .template_rules(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_template_rules_of_the_second_plugin_when_attached_to_it() {
+        let us_gaap = us_gaap();
+        let srt = plugin(
+            "srt/2026",
+            vec![declaration("srt", "http://fasb.org/srt/{release}", true)],
+        );
+        let registry = Registry::new(vec![&us_gaap, &srt])
+            .expect("Given two plug-ins with distinct families, the creation should always succeed")
+            .with_template_rules(&srt)
+            .expect(
+                "Given the rules of a plug-in of the registry, the registry should always take them",
+            );
+
+        let expected_result = (None, Some(release_id("srt/2026")));
+
+        let release_of = |name| {
+            registry
+                .template_rules(&family(name))
+                .map(|plugin| plugin.release().id.clone())
+        };
+        let result = (release_of("us-gaap"), release_of("srt"));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_template_plugin_when_another_object_has_the_release() {
+        let other_build = us_gaap();
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = Err(RegistryError::MissingTemplatePlugin {
+            release: release_id("us-gaap/2026"),
+        });
+
+        let result = registry.with_template_rules(&other_build).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_duplicate_template_rules_when_attached_twice() {
+        let us_gaap = us_gaap();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_template_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+
+        let expected_result = Err(RegistryError::DuplicateTemplateRules {
+            release: release_id("us-gaap/2026"),
+        });
+
+        let result = registry.with_template_rules(&us_gaap).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_release_when_the_template_rules_are_not_a_plugin() {
+        let error = RegistryError::MissingTemplatePlugin {
+            release: release_id("srt/2026"),
+        };
+
+        let expected_result = "[MissingTemplatePlugin] The template rules of release 'srt/2026' are not a plug-in of the registry";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_release_when_the_template_rules_are_attached_twice() {
+        let error = RegistryError::DuplicateTemplateRules {
+            release: release_id("us-gaap/2026"),
+        };
+
+        let expected_result = "[DuplicateTemplateRules] The template rules of release 'us-gaap/2026' were attached twice";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }
