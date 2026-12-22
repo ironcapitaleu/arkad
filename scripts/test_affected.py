@@ -423,6 +423,20 @@ class WithDependenciesTest(unittest.TestCase):
 
         self.assertEqual(result, expected_result)
 
+    def test_should_leave_out_a_dev_dependency_when_a_dependency_has_it(self):
+        names = {"gold"}
+        crates = [
+            Crate("gold", "gold", frozenset({"storage"})),
+            Crate("storage", "storage", frozenset(), frozenset({"xbrl"})),
+            Crate("xbrl", "xbrl", frozenset()),
+        ]
+
+        expected_result = {"gold", "storage"}
+
+        result = with_dependencies(names, crates)
+
+        self.assertEqual(result, expected_result)
+
     def test_should_return_the_crate_alone_when_it_has_no_dependency(self):
         names = {"storage"}
 

@@ -236,8 +236,9 @@ def image_input_files(package, crates, files):
     """Return the files that the binaries of the package are built from, sorted by path.
 
     `files` holds pairs of path and git object ID of every file of the commit. The result keeps
-    the files of the package and of its dependencies, except `NO_BUILD_PATHS`, the manifest of
-    every other crate, which cargo reads to load the workspace, and `IMAGE_ROOT_PATHS`.
+    the files of the package and of its normal and build dependencies, except `NO_BUILD_PATHS`,
+    the manifest of every other crate, which cargo reads to load the workspace, and
+    `IMAGE_ROOT_PATHS`.
     """
     built = with_dependencies({package}, crates)
     folders = [crate.folder for crate in crates if crate.name in built]

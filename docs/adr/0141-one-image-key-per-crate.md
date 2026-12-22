@@ -64,9 +64,9 @@ Terms:
 
 Date: 2026-12-22. Decided by: the agent of
 [STA-906](https://linear.app/state-machine/issue/STA-906), accessed 2026-12-22. Reason: the key
-counts every workspace dependency. `gold` will get `xbrl` as a dev-dependency for one test. Then
-each change to `xbrl` would build a new `gold-export`, in about 170 s, although the binary holds no
-code of `xbrl`.
+counts every workspace dependency. `gold` will get `xbrl` as a dev-dependency for one test. With
+that key, each change to `xbrl` then builds a new `gold-export`, in about 170 s, although the
+binary holds no code of `xbrl`.
 
 1. **The files of a key are those of the package of the binary and of its normal and build
    dependencies in the workspace.** `cargo build` compiles no dev-dependency, and the resolver
