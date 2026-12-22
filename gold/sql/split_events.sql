@@ -194,7 +194,8 @@ WITH RECURSIVE
     WINDOW by_filing AS (PARTITION BY filings.cik, filings.period_end ORDER BY filings.position)
   ),
   -- Each filing with a total of the same basis as the total before it. `first_position` is the first
-  -- filing of the unbroken row of totals on that basis.
+  -- filing of the unbroken row of totals on that basis. `shown_position` is the first filing of the
+  -- last part of the row in which no total changes by 1% or more.
   total_runs AS (
     SELECT
       cik,
@@ -202,7 +203,10 @@ WITH RECURSIVE
       position,
       MAX(IF(is_same_basis, NULL, position)) OVER (
         PARTITION BY cik, period_end ORDER BY position
-      ) AS first_position
+      ) AS first_position,
+      MAX(IF(is_same_basis AND ABS(ratio - 1) < 0.01, NULL, position)) OVER (
+        PARTITION BY cik, period_end ORDER BY position
+      ) AS shown_position
     FROM total_pairs
     QUALIFY is_same_basis
   ),
@@ -222,9 +226,8 @@ WITH RECURSIVE
   -- The ratios that decide for a filing and date. The total decides if both totals have the same
   -- basis. The classes decide if both filings count the same classes, and no unbroken row of totals
   -- on one basis covers the time between the two filings: one ratio per class. `shown_position` is
-  -- the filing that shows the split. For the classes it is the first filing of the row of totals, if
-  -- there is one. `shown` first divides by the splits that the row itself shows, so the first total
-  -- of the row already counts the shares after the rest.
+  -- the filing that shows the split. The totals before the later filing can count its shares already,
+  -- so the classes take the first filing with the same total from `total_runs`, if there is one.
   ratios AS (
     SELECT cik, period_end, position, previous_position, position AS shown_position, ratio
     FROM total_pairs
@@ -235,7 +238,7 @@ WITH RECURSIVE
       pair.period_end,
       pair.position,
       pair.previous_position,
-      IFNULL(total_runs.first_position, pair.position) AS shown_position,
+      IFNULL(total_runs.shown_position, pair.position) AS shown_position,
       CAST(class.value AS FLOAT64) / CAST(previous_class.value AS FLOAT64) AS ratio
     FROM class_pairs AS pair
     LEFT JOIN total_runs

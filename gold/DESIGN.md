@@ -410,11 +410,12 @@ filing with the latest earlier filing that is usable for the rule, for the same 
    rules of `shares`. The version of the rule does not count.
 2. Gold compares the classes, if both filings count the same classes above zero. It does not compare
    them if a row of totals on one basis covers the time between the two filings. A total on another
-   basis breaks the row. A filing without a total does not. If a row of totals starts between the two
-   filings and reaches the later one, the first filing of the row gets the split. Each ratio
-   first takes the nearest split ratio. The filing shows a split if every class gives the same split
-   ratio. If a class is missing in one of the two filings, gold finds no split. Gold compares only
-   the counts of the place `class`. The member names the class.
+   basis breaks the row. A filing without a total does not. Each ratio first takes the nearest split
+   ratio. The filings show a split if every class gives the same split ratio. If a class is missing
+   in one of the two filings, gold finds no split. Gold compares only the counts of the place
+   `class`. The member names the class. The later filing gets the split. If it has a total, gold
+   goes back over the totals of the row, as long as no total changes by 1% or more. The first filing
+   of that part gets the split, because its total already counts the new shares.
 3. The check for a wrong scale runs on each class on its own. A filing is usable for step 1 if
    it has a total that is not blocked and not in a wrong scale. It is usable for step 2 if it counts
    at least one class above zero, and no class is blocked or in a wrong scale. A class with a count
@@ -434,9 +435,10 @@ Gold misses a split in these cases, among others, and the per-share values then 
 - The ratio of a small class lies outside 0.5% of the split ratio, because its count is rounded.
 - The later filing counts no classes.
 
-Gold gives a split to a later filing than the first one with the new shares in one case: a filing with
-only a total sits between two filings with only classes. Nothing compares that total with the classes,
-so the split also adjusts the filing with the total.
+Gold can give a split to a later filing than the first one with the new shares. This happens if a
+filing between the two filings of classes has a total, but gold cannot go back to it: the later
+filing has only classes, a total on another basis comes between them, or the total changes by 1% or
+more, such as in a second split. The split also adjusts the filing with that total.
 
 ### `segments`
 
