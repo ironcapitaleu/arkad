@@ -217,10 +217,11 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    that gives no SIC, it takes the SIC of the latest Notes filing of the company from the
    `NotesIndustries` that the caller passes.
 6. It hands one `InstanceFilingInput` per filing to the channel.
-7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
-   SHA-256 of each instance, of each label file, and of each `submissions` file it read, and of each Notes file that gives
-   a SIC, as `InputDocument` values in the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
-   row of "The Write Unit" of the contract lists them.
+7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`, as `InputDocument`
+   values in the order of the key. The inputs are each instance, label file, and `submissions` file
+   that it read. Each Notes file that gives a SIC is also an input. The key and the SHA-256 of each
+   input enter `input_digest` by rule 1 of a write, as the `filing_day` row of "The Write Unit" of
+   the contract lists them.
 
 ```rust
 /// The main instance of one filing, its company data, and the raw documents they came from.
@@ -249,6 +250,8 @@ pub struct StoredIndustry {
   ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)), so this case holds for
   each company whose `submissions` file no earlier run stored. If the company has no Notes filing
   with a SIC, `industry` is `None`, and the `sic_*` columns of `filings` stay null.
+- The Notes units must exist before the day units. If a Notes file arrives after the window of
+  `daily_filings` passed a day, the day takes no SIC from it until a replay.
 - A `submissions` file whose `sic` is empty, is not a string, or breaks a rule of an industry code
   counts as a missing file. It still enters the inputs of the unit. A `submissions` file that is
   not a JSON object with at most one `sic` field, or a JSON array with at most one element, fails

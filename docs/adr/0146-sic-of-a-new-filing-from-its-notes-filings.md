@@ -56,7 +56,7 @@ of the daily path, 475 have no SIC.
 - B reads the same SICs from files about 2,000 times as large.
 - C adds the filings of the daily path. Their SIC comes from a `submissions` file that the reader
   already reads, or from a Notes filing. So C adds no source, and the rows of a day then depend on the
-  order in which the days run.
+  order in which the days run. A depends only on the Notes units, not on another day.
 - D also gives a SIC to a company without a Notes filing. It brings back a part of the requests that
   ADR 0104 removed, and needs a rule for when a stored file is stale.
 
@@ -66,6 +66,9 @@ of the daily path, 475 have no SIC.
   company has no earlier Notes filing with a SIC.
 - If the SEC changed the SIC of a company after its latest Notes filing, the new filing has the old
   SIC. The Notes row of the filing gives the SIC of the SEC once its Notes file arrives.
+- The Notes units must exist before the day units. If `transform-daily` runs first, its filings get
+  no SIC from a Notes filing. A scheduled run corrects only the last four days. An older day needs a
+  replay.
 - A day unit fails if the job cannot read a Notes unit of `filings`.
 - Each day unit reads the Notes units again, so its time grows with the number of Notes files.
 - A new Notes file rewrites a day of a rerun even if the SIC has the same value, because the source

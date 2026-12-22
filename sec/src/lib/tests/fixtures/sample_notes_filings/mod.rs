@@ -19,7 +19,7 @@ use crate::datasets::{
 };
 use crate::shared::filing_input::StoredIndustry;
 
-/// The fetch time of each sample Notes file.
+/// The fetch time of the Notes file that [`notes_industry`] names.
 pub const FETCHED_AT: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// One filing of a sample Notes unit: a 10-K with its SIC, if it has one.
@@ -31,12 +31,14 @@ pub struct SampleNotesFiling {
     pub accession: &'static str,
     /// The filed date.
     pub filed: Date,
+    /// The acceptance time, if the filing has one.
+    pub accepted: Option<Timestamp>,
     /// The SIC with four digits.
     pub sic: Option<&'static str>,
 }
 
 /// Writes one Notes unit of `filings` with the rows of `filings` to `datasets`. The one input of
-/// the unit is the Notes file of `unit_key`.
+/// the unit is the Notes file of `unit_key`, fetched at `fetched_at`.
 ///
 /// # Panics
 ///
@@ -44,6 +46,7 @@ pub struct SampleNotesFiling {
 pub async fn write_notes_filings(
     datasets: &WriteOnceFilesystemRepository,
     unit_key: &str,
+    fetched_at: Option<Timestamp>,
     filings: &[SampleNotesFiling],
 ) {
     let source = notes_file(unit_key);
@@ -60,7 +63,7 @@ pub async fn write_notes_filings(
             key: source.key().as_path().display().to_string(),
             sha256: source.sha256().clone(),
             requested_url: None,
-            produced_at: Some(FETCHED_AT),
+            produced_at: fetched_at,
         }],
         transform_version: 1,
         split: None,
@@ -133,7 +136,7 @@ fn filing_row(sample: &SampleNotesFiling, source: &InputDocument, execution_id: 
             form: Form::new("10-K").expect("Given a hardcoded form, the form should always build"),
             is_amendment: false,
             filed: sample.filed,
-            accepted: None,
+            accepted: sample.accepted,
             period_of_report: None,
             fiscal_year: None,
             fiscal_period: None,

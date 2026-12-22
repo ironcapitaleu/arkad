@@ -40,8 +40,9 @@ pub use filing_day_reader_error::FilingDayReaderError;
 /// What the writer of a filing day needs once the reader sent every filing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilingDayEnd {
-    /// The key and the SHA-256 of each instance, each label file, and each `submissions` file that
-    /// the reader read, and of each Notes file that gives a SIC, in the order of the key.
+    /// The key and the SHA-256 of each input, in the order of the key. The inputs are each instance,
+    /// label file, and `submissions` file that the reader read, and each Notes file that gives a
+    /// SIC.
     pub inputs: Vec<InputDocument>,
 }
 

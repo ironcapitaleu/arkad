@@ -146,8 +146,8 @@ where
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the
 /// unit.
 ///
-/// The inputs are the key and the SHA-256 of each instance, each label file, and each `submissions`
-/// file of the day, and of each Notes file that gives a SIC.
+/// The inputs are the documents of the day: each instance, label file, and `submissions` file. Each
+/// Notes file that gives a SIC is also an input. An input is a key and a SHA-256.
 ///
 /// # Errors
 ///

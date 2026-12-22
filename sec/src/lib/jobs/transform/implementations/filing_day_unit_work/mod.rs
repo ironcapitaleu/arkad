@@ -82,9 +82,9 @@ where
 
     /// Writes the six units of the day of `unit`, and then the list file of the task.
     ///
-    /// The inputs of each unit are the key and the SHA-256 of each instance, each label file, and
-    /// each `submissions` file of the day, and of each Notes file that gives a SIC, as the first
-    /// read gives them.
+    /// The inputs of each unit are the documents of the day that the first read gives: each
+    /// instance, label file, and `submissions` file. Each Notes file that gives a SIC is also an
+    /// input. An input is a key and a SHA-256.
     ///
     /// # Errors
     ///
@@ -474,13 +474,20 @@ mod tests {
         cik: "0001048911",
         accession: "0001048911-26-000031",
         filed: jiff::civil::date(2026, 7, 20),
+        accepted: None,
         sic: Some("4513"),
     };
 
     #[tokio::test]
     async fn should_name_the_notes_file_as_the_sic_source_when_an_earlier_filing_gives_the_sic() {
         let roots = roots().await;
-        write_notes_filings(&roots.datasets, "2026q3", &[EARLIER_FILING]).await;
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
         write_without_submissions(&roots, Uuid::from_u128(1))
             .await
             .expect("Given a stored day, the write should always succeed");
@@ -525,7 +532,13 @@ mod tests {
         write_without_submissions(&roots, Uuid::from_u128(1))
             .await
             .expect("Given a stored day, the first write should always succeed");
-        write_notes_filings(&roots.datasets, "2026q3", &[EARLIER_FILING]).await;
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
 
         let expected_result = true;
 
@@ -546,7 +559,13 @@ mod tests {
             .write_unit(&unit)
             .await
             .expect("Given a stored day, the first write should always succeed");
-        write_notes_filings(&roots.datasets, "2026q3", &[EARLIER_FILING]).await;
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
 
         let expected_result = Ok(UnitOutcome::Skipped);
 

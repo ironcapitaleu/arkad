@@ -1,9 +1,9 @@
 //! # Notes Industries
 //!
-//! Provides [`NotesIndustries`], the latest SIC of each company in the Notes filings that silver
-//! holds, and [`read_notes_industries`], which reads it from the current Notes units of `filings`.
+//! Provides [`NotesIndustries`], the latest SIC of each company in the Notes filings of the dataset
+//! store, and [`read_notes_industries`], which reads it from the current Notes units of `filings`.
 //!
-//! The filing day reader takes a SIC from here if the raw store gives none for a company.
+//! An XBRL instance holds no SIC, so an earlier Notes filing of the company can give it.
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -88,7 +88,8 @@ where
 }
 
 /// Returns the CIK and the SIC of a row of `unit`, with the Notes file of the row as the source.
-/// Returns `None` if the row has no SIC, or the unit names no fetch time of the Notes file.
+/// Returns `None` if the row has no SIC, the unit names no fetch time of the Notes file, the CIK is
+/// not valid, or the source key of the row is not a valid document key.
 fn company_industry(unit: &UnitManifestRow, row: &FilingRow) -> Option<(Cik, StoredIndustry)> {
     let code = row.filing.company.industry.clone()?;
     let provenance = &row.provenance;
@@ -117,7 +118,7 @@ mod tests {
 
     use super::*;
     use crate::tests::fixtures::sample_notes_filings::{
-        SampleNotesFiling, notes_industry, write_notes_filings,
+        FETCHED_AT, SampleNotesFiling, notes_industry, write_notes_filings,
     };
 
     const MAYS: &str = "0000054187";
@@ -133,8 +134,14 @@ mod tests {
             cik: MAYS,
             accession,
             filed,
+            accepted: None,
             sic,
         }
+    }
+
+    fn accepted(time: &str) -> Timestamp {
+        time.parse()
+            .expect("Given a hardcoded UTC time, the parse should always succeed")
     }
 
     fn cik() -> Cik {
@@ -147,7 +154,7 @@ mod tests {
             .expect("Given a writable system temp directory, creating a directory should succeed");
         let store = WriteOnceFilesystemRepository::new(directory.path());
         for (unit_key, filings) in units {
-            write_notes_filings(&store, unit_key, filings).await;
+            write_notes_filings(&store, unit_key, Some(FETCHED_AT), filings).await;
         }
         read_notes_industries(&store, DAY)
             .await
@@ -155,24 +162,93 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_sic_of_the_latest_filing_when_two_units_hold_filings_of_the_company()
-    {
-        let older = [filing(
+    async fn should_return_the_sic_of_the_latest_filing_when_three_units_hold_filings_of_the_company()
+     {
+        // The units arrive in the order of these keys, so the latest filing is in the middle unit.
+        let oldest = [filing(
             "0000054187-25-000009",
             date(2025, 10, 9),
             Some("5311"),
         )];
-        let newer = [filing(
+        let latest = [filing(
             "0000054187-26-000011",
             date(2026, 10, 22),
             Some("6512"),
         )];
-        let units: [(&str, &[SampleNotesFiling]); 2] = [("2026_10", &newer), ("2025q4", &older)];
+        let older = [filing(
+            "0000054187-26-000007",
+            date(2026, 7, 9),
+            Some("5331"),
+        )];
+        let units: [(&str, &[SampleNotesFiling]); 3] = [
+            ("2025q4", &oldest),
+            ("2026_10", &latest),
+            ("2026q3", &older),
+        ];
 
         let expected_result =
             NotesIndustries::from_iter([(cik(), notes_industry("2026_10", "6512"))]);
 
         let result = read(&units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_sic_of_the_last_accepted_filing_when_two_filings_have_one_filed_date()
+     {
+        let filed = date(2026, 10, 22);
+        let morning = SampleNotesFiling {
+            accepted: Some(accepted("2026-10-22T14:00:00Z")),
+            ..filing("0000054187-26-000012", filed, Some("5311"))
+        };
+        let evening = SampleNotesFiling {
+            accepted: Some(accepted("2026-10-22T20:00:00Z")),
+            ..filing("0000054187-26-000011", filed, Some("6512"))
+        };
+        let units: [(&str, &[SampleNotesFiling]); 2] =
+            [("2026_10", &[evening]), ("2026q4", &[morning])];
+
+        let expected_result =
+            NotesIndustries::from_iter([(cik(), notes_industry("2026_10", "6512"))]);
+
+        let result = read(&units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_sic_of_the_greatest_filing_id_when_the_filed_date_and_accepted_time_are_equal()
+     {
+        let filed = date(2026, 10, 22);
+        let greater = [filing("0000054187-26-000012", filed, Some("6512"))];
+        let smaller = [filing("0000054187-26-000011", filed, Some("5311"))];
+        let units: [(&str, &[SampleNotesFiling]); 2] =
+            [("2026_10", &greater), ("2026q4", &smaller)];
+
+        let expected_result =
+            NotesIndustries::from_iter([(cik(), notes_industry("2026_10", "6512"))]);
+
+        let result = read(&units).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_leave_out_a_filing_when_its_unit_names_no_fetch_time() {
+        let directory = TempDir::new()
+            .expect("Given a writable system temp directory, creating a directory should succeed");
+        let store = WriteOnceFilesystemRepository::new(directory.path());
+        let filings = [filing(
+            "0000054187-26-000011",
+            date(2026, 10, 22),
+            Some("6512"),
+        )];
+        write_notes_filings(&store, "2026_10", None, &filings).await;
+
+        let expected_result = Ok(NotesIndustries::default());
+
+        let result = read_notes_industries(&store, DAY).await;
 
         assert_eq!(result, expected_result);
     }

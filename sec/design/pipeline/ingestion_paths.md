@@ -40,7 +40,7 @@ The MVP decisions (STA-284) chose these SEC sources:
 | ------ | ---- | --- |
 | Financial Statement and Notes files | Backfill | All values of all filings since 2009, with dimensions |
 | XBRL instance and `_lab.xml` of each filing | New filing | The values and the company labels of one new filing |
-| `submissions` JSON | New filing | The SIC code of each new filing. The name, tickers, and former names come from the filings (see [Company Data](#company-data)) |
+| `submissions` JSON | New filing | The SIC code of a new filing. Without a stored file, the latest Notes filing of the company gives it. The name, tickers, and former names come from the filings (see [Company Data](#company-data)) |
 | `companyfacts` JSON | Neither | Cross-check only. It drops every value with a dimension. |
 
 The pipeline extracts only `companyfacts` today. `ExtractCompanyFactsSuperState` runs

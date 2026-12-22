@@ -161,7 +161,7 @@ A replay of silver rebuilds every claim. So a claim has history only if silver k
 | ------ | ---------------- | ------- |
 | `cik` | `filings` | Per filing |
 | `us_ticker` | `filings.tickers` | Per filing. Between two filings, no record exists |
-| `sic` | `filings.industry_*` | Per filing. The SIC of a new filing is the value of `submissions` on the day of the fetch |
+| `sic` | `filings.industry_*` | Per filing. The SIC of a new filing is the value of `submissions` on the day of the fetch, or the SIC of the latest Notes filing |
 | `lei`, `figi`, `figi_share_class` | None | None until a silver dataset holds the records of their source |
 
 A file that gives only current values, such as `company_tickers.json`, keeps history only if silver
