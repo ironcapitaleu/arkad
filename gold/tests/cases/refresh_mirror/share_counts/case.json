@@ -1,5 +1,5 @@
 {
-  "description": "A new instance unit and a new Notes unit hold share counts. Each count of the whole company, of one class, or of one component of equity enters mirror_share_counts with its kind, measure, and place. A blocked class enters with no value. The classes of a filing without a total enter. A flow keeps its first day. A concept whose element names no stock has no kind. A count with a pair and another rule, a count with a scope, and a value of another concept stay out.",
+  "description": "A new instance unit and a new Notes unit hold share counts. Each count of the whole company, of one class, or of one component of equity enters mirror_share_counts with its kind, measure, and place. A blocked count enters with no value. The classes of a filing without a filed total enter, and its class sum and its common-stock total stay out. A flow keeps its first day. A concept whose element names no stock has no kind. A count with a pair and another rule, a count with a scope, and a value of another concept stay out.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

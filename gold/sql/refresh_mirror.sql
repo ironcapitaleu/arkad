@@ -142,7 +142,9 @@ JOIN UNNEST(share_concepts) AS share_concept USING (concept)
 WHERE scope IS NULL;
 
 -- Each share count as filed. A count without dimensions is a count of the whole company. The rule
--- tells whether the one pair of any other count names a class of stock or a component of equity.
+-- tells whether the one pair of any other count names a class of stock or a component of equity. A
+-- candidate without dimensions of a share-total rule is a sum of classes or the count of a
+-- component, not a count that the filing gives for the whole company, so it stays out.
 CREATE OR REPLACE TEMP TABLE refresh_new_counts AS
 SELECT
   filing_id,
@@ -166,7 +168,7 @@ SELECT
   source,
   unit_key
 FROM refresh_share_rows
-WHERE ARRAY_LENGTH(dimensions) = 0
+WHERE (ARRAY_LENGTH(dimensions) = 0 AND NOT STARTS_WITH(rule, 'core/share-total/'))
   OR (
     ARRAY_LENGTH(dimensions) = 1
     AND (

@@ -3,7 +3,7 @@
     "concept",
     "cik"
   ],
-  "description": "One row per share count of a filing, as filed, for the whole company, one class of stock, or one component of equity, from the candidates of silver",
+  "description": "One row per silver unit and share count of a filing, as filed, for the whole company, one class of stock, or one component of equity. A filing in an instance unit and in a Notes unit has each count twice",
   "schema": [
     {
       "name": "filing_id",

@@ -158,7 +158,7 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 | `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the view `silver.findings` names | `cik`, `concept` |
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
 | `mirror_share_totals` | `refresh_mirror.sql` | One total of shares outstanding per filing and date, of the candidate units in the ledger | `cik` |
-| `mirror_share_counts` | `refresh_mirror.sql` | One share count per filing, concept, place, member, and period, of the candidate units in the ledger | `concept`, `cik` |
+| `mirror_share_counts` | `refresh_mirror.sql` | One share count per silver unit, filing, concept, place, member, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each count twice | `concept`, `cik` |
 | `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the view `silver.member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, and `mirror_share_counts` | `cik` |
 | `mirror_segment_axes` | `mirror_segment_axes.sql` | One row per segment axis and one row per member with a role, of the view `silver.segment_axes` | None |
 | `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
@@ -314,7 +314,9 @@ totals.
   `ShareCountConcept`. `xbrl` is a dev-dependency of `gold`, so a change to either list runs the test,
   and a change to the code of `xbrl` builds no new `gold-export`
   ([ADR 0141, Amendment 1](../../docs/adr/0141-one-image-key-per-crate.md#amendment-1-the-key-leaves-out-dev-dependencies)).
-- **`place`** is `company` for a candidate without dimensions. A candidate with one pair is a
+- **`place`** is `company` for a candidate without dimensions, if its rule is no
+  `core/share-total/` rule. Such a rule gives a sum of classes or the count of a component, so its
+  candidate enters only `mirror_share_totals`. A candidate with one pair is a
   `class` if its rule is `core/share-total/class@<version>`, and a `component` if its rule is
   `core/share-total/component@<version>`. Any other candidate stays out.
 - **`value`** is null for a blocked count. A count without a total of its filing and date enters too.
@@ -696,7 +698,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 2. `build_mirror_standardized_facts` | 9.07 GB | 8.76 GB measured for `silver.standardized_facts`. The read of 11 columns of `silver.findings`, for all kinds, needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.3 GB on a day with one | 0.15 GB measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of Candidate Units", the size of `mirror_share_totals`, an estimated 0.14 GB, the size of `mirror_share_counts`, and the read of the changed units: 10 MB for a filing day, about 12 MB for a Notes unit. Not measured | 20 GB |
-| 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of the share facts of the as-is units. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more | 20 GB |
+| 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of the share facts of the as-is units. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more. The read of `filing_id` and `member` of `mirror_share_counts` is not measured | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 0.02 GB | Measured | 5 GB |
 | 8. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
