@@ -1,4 +1,4 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904.
 -- One row per count of shares outstanding of a company: per CIK and period end.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
@@ -16,9 +16,9 @@ WITH
       share_total.value AS total,
       share_total.classes,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
-      -- members.
+      -- members. The version of the rule does not count.
       CONCAT(
-        share_total.rule,
+        REGEXP_REPLACE(share_total.rule, r'@[0-9]+$', ''),
         ' ',
         TO_JSON_STRING(
           ARRAY(

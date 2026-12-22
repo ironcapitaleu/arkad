@@ -53,7 +53,7 @@ flowchart TD
         comp --> fil["Step 9<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
         fil --> sp["Step 10<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
         sp --> sl["Step 11<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
-        sl --> se["Step 12<br/>build_split_events<br/>in: mirror_share_totals, mirror_filings<br/>out: split_events"]
+        sl --> se["Step 12<br/>build_split_events<br/>in: mirror_share_totals, mirror_share_counts, mirror_filings<br/>out: split_events"]
         se --> sh["Step 13<br/>build_shares<br/>in: mirror_share_totals, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 14<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 15<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
@@ -101,7 +101,7 @@ is a UUID, so neither can hold a quote.
 | 9 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
 | 10 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
 | 11 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
-| 12 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_filings` | `split_events` | 5 GB |
+| 12 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_filings` | `split_events` | 5 GB |
 | 13 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 14 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 15 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
@@ -328,7 +328,8 @@ totals.
 Both tables take their rows from one read of the same units, so one ledger covers both. A daily run
 fills `mirror_share_counts` only for the units that changed. A run in the mode `full` fills it for
 every unit. So the table misses the units that the ledger already holds when the table is new, until
-a run in the mode `full`. No step but `build_mirror_member_labels` reads the table.
+a run in the mode `full`. Until then, `split_events` finds the older splits only from the totals,
+class sums included.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
@@ -707,7 +708,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 9. `build_filings` | 0.05 GB | Measured | 5 GB |
 | 10. `build_statement_periods` | 1.26 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 11. `build_statement_lines` | 2.39 GB | Measured. The segment rows add an estimated 0.2 GB | 5 GB |
-| 12. `build_split_events` | About 0.15 GB | It reads `mirror_share_totals`, an estimated 0.14 GB, and `mirror_filings`. Not measured | 5 GB |
+| 12. `build_split_events` | About 0.15 GB | It reads `mirror_share_totals` and `mirror_filings`: 0.15 GB by a dry run on 2026-12-22. It also reads the rows of `SharesOutstanding` of `mirror_share_counts`, not measured | 5 GB |
 | 13. `build_shares` | About 0.15 GB | As step 12. Not measured | 5 GB |
 | 14. `build_per_share_lines` | 1.08 GB | Measured | 5 GB |
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |

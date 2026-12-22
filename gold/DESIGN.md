@@ -316,12 +316,14 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - Exactly two dates lie within 365 days, and one is in the wrong scale. The check can drop the
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
-   filing restates the value of the earlier one. Both totals must have the same `rule` and the
-   same members in `input_members`, so a sum over other classes shows no split. Divide the
-   later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`, `1/n`,
-   `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of these
-   values, so a ratio of 19.99 gives 20. The company reports the split in the first filing that
-   shows it. A later filing shows the same split if it shows the same ratio and its filing month
+   filing restates the value of the earlier one. Both totals must have the same `rule`, in any
+   version, and the same members in `input_members`, so a sum over other classes shows no split.
+   Divide the later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`,
+   `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
+   these values, so a ratio of 19.99 gives 20. The company reports the split in the first filing that
+   shows it. If two filings have no such pair of totals, their classes can show the split
+   ("`share_counts`", "Splits without a total"). A later filing shows the same split if it shows the
+   same ratio and its filing month
    lies fewer than nine months after the month of the counted filing. It counts once. A filing
    nine or more months later counts as a new split, and the next nine months run from it. The
    table `split_events` holds one row per counted split. A split adjusts each filing with an
@@ -362,8 +364,8 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 
 > **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
 > [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
-> the counts. The files do not hold this section yet, and `split_events` does not compare the
-> classes yet. STA-904 and STA-898 build both.
+> the counts, and `split_events` compares the classes. The files do not hold this section yet.
+> STA-898 builds it.
 
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no

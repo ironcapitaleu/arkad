@@ -1,0 +1,6 @@
+{
+  "description": "Classes that do not all show the same split show no split. Company 1: only class B grows by 50. Company 2: class A grows by 2 and class B by 4. Company 3: the later filing counts one more class. Company 4: the later filing counts another class in place of class B.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

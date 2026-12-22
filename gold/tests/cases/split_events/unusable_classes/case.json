@@ -1,0 +1,6 @@
+{
+  "description": "A filing without usable classes does not count, so the filings around it are compared. Company 1: a filing with only a total sits between two filings with classes. Company 2: a class of the filing in the middle is blocked. Company 3: a class with a count of zero does not count. Company 4: a class of the filing in the middle is 1,000 times too large. Each later filing shows a split of 4 for 1. Company 5: every class is zero in one filing, so there is no split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "Company 1: each filing sits in an instance unit and in a Notes unit. The classes of the instance unit count, so there is one split of 4 for 1. Company 2: an amendment gives the count before a split. It does not count, so there is no reverse split. Companies 3 and 4: the authorized shares of a class and the count of a component grow by 4. Only the shares outstanding of a class count, so there is no split. Company 5: a member sits on two axes. The axis that sorts first counts, so there is a split of 4 for 1.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

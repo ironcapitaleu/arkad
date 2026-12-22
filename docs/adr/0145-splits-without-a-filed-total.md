@@ -41,6 +41,54 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
    holds for the same date only. A company often leaves an older date as it was, and a division there gives a
    false reverse split.
 
+## Amendment 1: The Filed Ratio Does Not Replace the Comparison
+
+Date: 2026-12-22. Decided by: the agent of
+[STA-904](https://linear.app/state-machine/issue/STA-904), accessed 2026-12-22. Reason: two
+measurements in dev answer the open questions on option E and on the splits that the rule misses.
+The project lead allowed the BigQuery use before the reset of the free quota.
+
+1. **The comparison stays, and option E stays rejected.** The filed ratio covers too few splits, and
+   many filed values are no split ratio.
+2. **The class rule stays as decided.**
+
+**The filed ratio.** The sample is every fact of `StockholdersEquityNoteStockSplitConversionRatio1` in
+the four Notes files of 2024: 13,205 rows of 706 companies. `gold.split_events` holds 352 splits filed
+in 2024.
+
+| Totals of the company | Splits in gold | With the same filed ratio |
+| --------------------- | -------------- | ------------------------- |
+| A filed total | 310 | 131 (42%) |
+| Only a class sum | 32 | 17 (53%) |
+| Both, or none | 10 | 4 |
+
+A reverse split of 1 for 10 appears as 0.1 and as 10. 294 companies file a ratio and have no split in
+gold in any year. 78 of the values are 1, 0, or negative, and others are ratios such as 0.9141.
+
+**The class rule.** The new `split_events.sql` ran on the tables of `gold` of 2026-12-22, with the
+classes that `mirror_share_totals` holds next to its totals. A class without any total is not in that
+table, so the run did not cover it.
+
+| Input | Splits kept of 3,946 | Splits gone | New splits |
+| ----- | -------------------- | ----------- | ---------- |
+| Totals with class sums, as today | 3,946 | 0 | 34 |
+| Totals without class sums, as after STA-896 | 3,897 | 49 | 34 |
+
+Of the 34 new splits, 17 come from comparing totals without the version of their rule. The other 17 come
+from the classes. A review of the 49 by hand gives:
+
+- 36 are no splits. The class sum changed because a company moved shares from one class to another, or
+  because a value had another scale. Many are blank-check companies.
+- 12 are splits that the rule misses. In 5, one class splits and a small class stays as it is, such as
+  Comcast in 2017 and CME in 2012. In 3, the company paid the split in shares of a new class, such as
+  Zillow in 2015. In 3, a small class rounds to a ratio outside 0.5%. In 1, the later filing has no
+  classes.
+- 1 is unclear.
+
+Consequences: the class rule removes three times as many false splits as it misses real ones. For the
+12 companies, the shares and the earnings per share before the split stay unadjusted after STA-896.
+[STA-912](https://linear.app/state-machine/issue/STA-912), accessed 2026-12-22, holds this case.
+
 ## Options Considered
 
 | Option | Finds | Misses or gets wrong |

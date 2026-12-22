@@ -1,0 +1,6 @@
+{
+  "description": "No filing has a total. Company 1: both classes grow by 4, so the later filing shows a split of 4 for 1. Company 2: both classes shrink by 10, so it shows a reverse split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}
