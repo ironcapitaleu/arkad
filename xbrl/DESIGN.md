@@ -52,6 +52,7 @@ xbrl/
       confidence.rs        <- Exact | Synonym | Derived | Computed
       rule.rs              <- RuleId
       release.rs           <- TaxonomyRelease (ID and checksum)
+      template.rs          <- Template, TemplateAssignment, assign_template (planned)
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
@@ -60,6 +61,7 @@ xbrl/
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
         share_class.rs     <- trait ShareClassAxes, ShareClassAxis, ComponentMember
+        template.rs        <- trait TemplateRules, TemplateRule, Measure (planned)
       fact_set.rs          <- working set of resolution for one entity and one period
       graph.rs             <- resolution and validation engine
       alias.rs             <- tiers 1 and 2 on one filing
@@ -1773,6 +1775,234 @@ Berkshire's `EquivalentClassA`. A word starts at a capital and ends before any c
 not a lowercase letter, so `UnrestrictedStock` stays a class
 ([ADR 0140](../docs/adr/0140-only-common-share-classes-count.md)).
 
+### Industry Templates
+
+> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code does
+> not hold any part of this section or of the next two yet. STA-874 builds the assignment, STA-875
+> the silver dataset, and STA-876 the use in the series step.
+
+A template says which rules of the standardized layer fit the statements of a filing. It is a core
+type, because it names standard concepts.
+
+```rust
+/// The industry whose statement layout a filing follows.
+#[non_exhaustive]
+pub enum Template {
+    Industrial,    // "industrial"
+    Bank,          // "bank"
+    Insurer,       // "insurer"
+    BrokerDealer,  // "broker_dealer"
+    RealEstate,    // "real_estate"
+}
+
+impl Template {
+    /// The name in silver, such as `broker_dealer`.
+    pub const fn as_str(self) -> &'static str;
+    /// The concepts that a filing of the template must fill, next to the 11 core concepts.
+    pub const fn required_concepts(self) -> &'static [CanonicalElementKind];
+    /// The roll-up groups of the template: those of `statement::groups()`, then its own.
+    pub fn groups(self) -> impl Iterator<Item = &'static Group>;
+    /// The checks between standard concepts that hold only for the template.
+    pub const fn checks(self) -> &'static [TemplateCheck];
+}
+
+/// A signed sum of standard concepts that equals another concept, or is at most that concept.
+pub struct TemplateCheck {
+    name: &'static str,                                // "bank-pretax-income"
+    terms: &'static [(CanonicalElementKind, Weight)],  // Weight: Plus | Minus
+    relation: Relation,                                // Equal | AtMost
+    whole: CanonicalElementKind,
+}
+```
+
+- **Resolution does not depend on the template.** Every filing resolves every standard concept, from
+  one alias list per concept. The template chooses only the required concepts, the groups, and the
+  checks.
+- **Contents.** The industrial template adds nothing. STA-845 fixes the concepts, groups, and checks
+  of the bank and the insurer. STA-880 fixes those of the broker-dealer and real estate. Until
+  then, the three lists of each template add nothing. Metrics are part of gold.
+- **Groups.** No template removes a group. Whether a balance sheet is classified is a fact of the
+  filing, not of its template. If a filing is not classified, the closed groups `assets` and
+  `liabilities` give no derivation and no check for its period of report.
+- **Template of a period.** The series step reads the filings with a template whose period of report
+  lies within 7 days of the end of the period, as `check_required` does. The newest one,
+  in the order of `core/dedup/newest-filing@1`, gives the template and the `classified` flag. A period without such a filing follows "No template".
+- **No template.** A filing or a period without a template gets the 11 core required concepts, the groups of
+  `statement::groups()`, and no template check.
+
+### The `TemplateRules` Trait
+
+A plug-in that can tell the industry of a filing implements this trait next to `Taxonomy`. The rules
+are data. `core` runs them.
+
+```rust
+/// The rules that assign an industry template to a filing.
+pub trait TemplateRules: Taxonomy {
+    /// The rules in the order in which they run. The first match wins.
+    fn template_rules(&self) -> &[TemplateRule];
+    /// The concept of total assets. Its value sets the balance sheet date and the currency.
+    fn total_assets(&self) -> &ConceptName;
+    /// The concepts that only a classified balance sheet reports.
+    fn classified_concepts(&self) -> &[ConceptName];
+}
+
+pub struct TemplateRule {
+    rule: RuleId,                     // "us-gaap/template/deposits@1"
+    template: Template,
+    any_of: Vec<TemplateCondition>,   // the rule matches if one condition holds
+}
+
+/// Holds if the test holds and the industry code of the filing is in `industry`, if set.
+pub struct TemplateCondition {
+    test: TemplateTest,
+    industry: Option<IndustryCodes>,
+}
+
+pub enum TemplateTest {
+    Always,
+    Reported(ConceptName),
+    Share { part: Measure, whole: ConceptName, min_percent: u16, max_percent: Option<u16> },
+}
+
+/// Ranges of codes of one scheme, such as `sic` 6200 to 6299 without 6221.
+pub struct IndustryCodes {
+    scheme: &'static str,
+    ranges: &'static [RangeInclusive<u16>],
+    except: &'static [u16],
+}
+
+/// A named amount. The first sum that gives a value wins.
+pub struct Measure {
+    name: &'static str,               // "PolicyLiabilities"
+    sums: Vec<Sum>,
+}
+
+/// Gives a value if each required concept has a value, and at least one concept of the sum has one.
+pub struct Sum {
+    required: Vec<ConceptName>,
+    optional: Vec<Vec<ConceptName>>,  // each inner list adds its first concept with a value
+}
+```
+
+- `TemplateRules` is a subtrait of `Taxonomy`. A template carries the release of its plug-in, and
+  the registry routes by the families of the plug-in. So rules without a taxonomy have no release
+  and no facts to read. `Taxonomy` does not change (`AGENTS.md`, "Open-Closed Principle").
+- `Registry::with_template_rules` attaches the rules to the plug-in that is the same object, as
+  `with_share_class_axes` does. `Registry::template_rules` returns the rules of the plug-in that
+  resolves a family, or `None`.
+- `core::template::assign_template(copies, filing, registry) -> Option<TemplateAssignment>` runs the
+  rules on one filing. Its input `copies` is that of `resolve_aliases`, after
+  `core/dedup/more-precise@1`. If several plug-ins have rules, the one that resolves the
+  total assets of the filing runs. If two do, the first in the order of the registry runs.
+- A `TemplateAssignment` holds the filing, the entity, the dimensions, the template, `classified`,
+  the rule, the release, the reason, and the inputs.
+- Three tests of each plug-in check its rules. The last rule has the test `Always`. No two rules
+  share a `RuleId`. Each concept is an element of the release or a removed element.
+
+### Template Rules of `us_gaap`
+
+`UsGaap` implements `TemplateRules` with seven rules. Each `RuleId` is `us-gaap/template/<name>@1`.
+
+| Order | Name | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 1 | `classified` | `industrial` | The filing reports `AssetsCurrent` |
+| 2 | `deposits` | `bank` | `Deposits` is 25% to 100% of `Liabilities` |
+| 3 | `policy-liabilities` | `insurer` | `PolicyLiabilities` is 25% to 120% of `Liabilities`, or `PremiumsEarnedNet` is at least 50% of `Revenues` |
+| 4 | `broker-assets` | `broker_dealer` | `BrokerAssets` is at least 25% of `Assets`, and the SIC code is 6200 to 6299 but not 6221 |
+| 5 | `real-estate` | `real_estate` | `RealEstate` is at least 40% of `Assets`. Or `RealEstateAndProperty` is at least 40% of `Assets`, and the SIC code is 6500 to 6599 or 6798 |
+| 6 | `insurance-carrier` | `insurer` | The SIC code is 6300 to 6399 |
+| 7 | `default` | `industrial` | Always |
+
+- A bank that also sells insurance is a bank, so `deposits` runs before `policy-liabilities`.
+- `insurance-carrier` catches a carrier whose policy liabilities lie below the limit or only in a
+  segment, such as Berkshire Hathaway.
+- The upper limits exclude a filer that uses the element for something else. For example, some
+  commodity funds tag an asset as `Deposits`.
+
+#### Measures
+
+A filing can report one amount under several elements. `A` else `B` takes `B` only if `A` has no
+value.
+
+| Measure | Sum |
+| ------- | --- |
+| `Deposits` | `Deposits`, else `DepositsDomestic` + `DepositsForeign`, else `InterestBearingDepositLiabilities` + `NoninterestBearingDepositLiabilities`, else `InterestBearingDepositLiabilitiesDomestic` + `NoninterestBearingDepositLiabilitiesDomestic` + the optional `InterestBearingDepositLiabilitiesForeign` and `NoninterestBearingDepositLiabilitiesForeign` |
+| `PolicyLiabilities` | The sum of three optional parts. Part 1 is `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`, else the optional `LiabilityForFuturePolicyBenefits` and `LiabilityForClaimsAndClaimsAdjustmentExpense`. Part 2 is `UnearnedPremiums`. Part 3 is `PolicyholderContractDeposits`, else `PolicyholderFunds` |
+| `BrokerAssets` | The optional parts `ReceivablesFromBrokersDealersAndClearingOrganizations`, `ReceivablesFromCustomers`, `SecuritiesBorrowed`, `SecuritiesPurchasedUnderAgreementsToResell`, and `FinancialInstrumentsOwnedAtFairValue` |
+| `RealEstate` | `RealEstateInvestmentPropertyNet`, else `RealEstateInvestments`, else `RealEstateInvestmentPropertyAtCost`, else `InvestmentBuildingAndBuildingImprovements` |
+| `RealEstateAndProperty` | The optional parts `RealEstate` and property. Property is `PropertyPlantAndEquipmentNet`, else `PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization` |
+
+`PremiumsEarnedNet` is a measure of its one element. The last element of `RealEstate` is a gross
+amount. Ventas reports no other real estate element in a 10-Q.
+
+#### Values the Rules Read
+
+- **No dimensions.** The rules read only values without dimensions.
+- **Balance sheet date.** It is the end of the `Assets` value nearest to the period of report,
+  within 7 days. Notes rounds the period of report to a month end, so the two dates can differ. If
+  two ends are equally near, the later one counts.
+- **Currency.** It is the unit of that `Assets` value. If `Assets` has several units, the first in
+  text order counts. The rules read only values in this unit.
+- **Instants.** Each balance sheet value is the instant at the balance sheet date.
+- **Durations.** `PremiumsEarnedNet` and `Revenues` cover the same duration. It is the longest one
+  that ends at the balance sheet date and has both values.
+- **Exact limits.** Each limit is inclusive. The rules compare the exact decimals, not the rounded
+  percentage of the reason.
+
+#### Missing Inputs
+
+| Case | Effect |
+| ---- | ------ |
+| No `Assets` within 7 days of the period of report, or no period of report | The filing gets no template |
+| A required element of a sum has no value | The next sum of the measure runs |
+| An optional element has no value | It adds nothing. If no element of the sum has a value, the sum gives no value |
+| A measure or its whole has no value, such as `Liabilities` | The condition is false, and the next one runs. The rules derive no value |
+| The whole is zero or negative | The condition is false |
+| Dedup reports a `Conflict` for the element | It has no value for a share. It still counts as reported for `AssetsCurrent` and `LiabilitiesCurrent` |
+| `Assets` itself has a `Conflict` | It still sets the date and the currency. Each share of `Assets` is false |
+| The fact is nil | It has no value, and it does not count as reported |
+| The filing has no industry code, or one of another scheme | Each condition with a SIC range is false |
+
+A filing without `Assets` is, for example, a 10-K/A that adds only Part III. With
+`default`, it replaces the template of the 10-K of the same period.
+
+#### Classified Flag
+
+`classified` is true if the filing reports `AssetsCurrent` or `LiabilitiesCurrent` at the balance
+sheet date. The rule `classified` reads only `AssetsCurrent`. So a filing with only
+`LiabilitiesCurrent` has the flag, and the later rules choose its template.
+
+#### Reason and Inputs
+
+The reason is one line of text. It names what the first condition that holds has read:
+
+| Rule | Format | Example |
+| ---- | ------ | ------- |
+| `classified` | `<element> reported` | `AssetsCurrent reported` |
+| `deposits` | `<measure> <percent>% of <whole>` | `Deposits 58.9% of Liabilities` (JPMorgan) |
+| `policy-liabilities` | `<measure> <percent>% of <whole>` | `PolicyLiabilities 80.1% of Liabilities` (Progressive) |
+| `broker-assets` | `<measure> <percent>% of <whole>, <scheme>:<code>` | `BrokerAssets 66.2% of Assets, sic:6211` (Jefferies) |
+| `real-estate`, without the SIC code | `<measure> <percent>% of <whole>` | `RealEstate 86.1% of Assets` (Sunstone) |
+| `real-estate`, with the SIC code | `<measure> <percent>% of <whole>, <scheme>:<code>` | `RealEstateAndProperty 78.2% of Assets, sic:6798` (Macerich) |
+| `insurance-carrier` | `<scheme>:<code>` | `sic:6331` (Berkshire Hathaway) |
+| `default` | `No rule matched` | `No rule matched` |
+
+- The percentage has one digit after the point, rounded half to even. It uses a point and no
+  thousands separator.
+- The examples hold the values of the latest quarter end up to 2026-09-30, read on 2026-12-22 from
+  the SEC frames API.
+- `inputs` holds the value key of each value that the reason names, the parts of the measure first
+  and the whole last. For `insurance-carrier` and `default`, it holds the key of `Assets`. So
+  `inputs` is never empty.
+- If one of these values has a `Conflict`, `inputs` holds the key of each of its ranks, sorted.
+
+#### Known Limits
+
+- [ADR 0142](../docs/adr/0142-industry-template-per-filing.md) lists the companies near a limit and
+  the industries that no template fits.
+- The SIC code describes the company, not a segment. STA-878 decides which rules and limits apply to
+  a segment member. The rules above run only on the consolidated company.
+
 ### Namespace
 
 `Namespace` is an open value type: a prefix and a URI, as an instance declares it. Every filer adds
@@ -2297,6 +2527,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports no other part.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
+- `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
+  Templates").
 - `core/identity/balance-sheet@1`: an accounting identity.
 - `core/roll-up/liabilities@1`: a closed group of the roll-up tree.
 - `core/period/q4-from-fy@1`: a period identity.
@@ -3051,7 +3283,8 @@ never fails. The shape of its finding follows
 [ADR 0050](../docs/adr/0050-missing-required-finding.md).
 
 - **Required concepts** are the concepts with the flag `required` (see "Alias Lists After the
-  Tree"). The caller passes them to `standardize_series`.
+  Tree"). The caller passes them to `standardize_series`. "Industry Templates" plans the required
+  concepts per template.
 - **Filings.** The check covers each annual report (`10-K`, `10-KT`, `20-F`, `40-F`) and quarterly
   report (`10-Q`, `10-QT`) that is no amendment and has a period of report.
 - **Filled.** A value without dimensions of the concept fills the period of report if its end lies
