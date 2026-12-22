@@ -167,8 +167,9 @@ pub trait PartOrder {
 }
 ```
 
-- One row type per dataset: `AsIsFactRow`, `FilingRow`, `CandidateRow`, `StandardizedFactRow`,
-  `FindingRow`, `TaxonomyElementRow`, `SegmentAxisRow`, and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
+- One row type per dataset: `AsIsFactRow`, `FilingRow`, `CandidateRow`, `FilingTemplateRow`,
+  `StandardizedFactRow`, `FindingRow`, `MemberLabelRow`, `TaxonomyElementRow`, `SegmentAxisRow`,
+  and `UnitManifestRow`, the row type of `unit_manifests`. A row type wraps its `xbrl` type and
   adds the provenance and run columns of the contract. `FindingRow` holds the columns instead,
   because a `Finding` holds more fields than `findings` stores. The steps that write findings,
   `BuildFilingRows` and the series step, map a `Finding` to a `FindingRow`. `UnitManifestRow` has no
