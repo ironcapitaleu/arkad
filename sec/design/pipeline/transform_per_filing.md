@@ -80,6 +80,9 @@ Inside a Transform Task". For a Notes file, the reader has one thread per table 
 and `txt.tsv`, and a join by `adsh`. For a filing day, it is one thread. The filing machine is the
 filing step that the runner takes as a function.
 
+For a filing day, the task reads the SICs of the Notes filings from the dataset store before the
+reader starts. If this read fails, the unit fails.
+
 ### One Value per Filing
 
 The states of the filing machine pass one value: the rows, the facts, or the candidates of one
