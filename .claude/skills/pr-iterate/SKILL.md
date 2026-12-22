@@ -216,15 +216,15 @@ Then:
    finding is open. A 🟡 finding that you declined with a reason, and that the next review did not
    raise again, is closed. A 🔴 finding closes only with a fix. Note the head SHA. If CI still runs, wait for its event. If the check is red,
    fix it and return to Step 5.
-2. Read the labels of the PR, and of the ticket that it implements, again. Skip to item 4 if one of
-   these holds:
+2. Read the labels of the PR, and of the ticket that it implements, again. If the PR changes a
+   resource in `deploy/tofu/` that holds data, ask the owner first, as `AGENTS.md`, "Pull Request
+   Creation", says. Skip to item 4 if one of these holds:
    - The brief says "report, do not merge".
    - The PR carries the label `needs-human`, unless the brief of a routine lets the run remove it.
    - The `AGENT` label of the ticket is `pr-only` or `needs-human`.
    - The PR description names an `AGENT` label, and the ticket has none now.
    - The PR implements a ticket that you cannot read.
-   - The PR changes a resource in `deploy/tofu/` that holds data, and the owner did not agree. Ask
-     the owner first, as `AGENTS.md`, "Pull Request Creation", says.
+   - The owner did not agree to a change of a resource that holds data.
 3. Squash-merge the head you checked:
    `gh api -X PUT repos/{owner}/{repo}/pulls/{pr_number}/merge -f merge_method=squash -f sha=<head SHA>`.
    If GitHub answers 409, the head moved: return to Step 2. If GitHub refuses the merge for
