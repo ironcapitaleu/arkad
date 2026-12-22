@@ -225,7 +225,7 @@ end-to-end test that needs no service carries no `#[ignore]`, so the local run c
 
 ### Run the Tests of a Change
 
-While you work, run the quick check: the tests of the module that you change.
+While you work, run the quick check: the tests of each module that you change.
 
 | You change | Quick check |
 | ---------- | ----------- |
@@ -236,8 +236,10 @@ While you work, run the quick check: the tests of the module that you change.
 
 - `<path>` is the module path in the crate, such as `core::share_total`. The filter matches a part
   of the test path, so a short name such as `fact` also selects other modules.
-- Keep `--all-features`. Without it, a module behind a feature, such as `gcs` of `storage`, does not
-  compile, and the check passes without its tests.
+- Keep `--all-features`. Without it, the build leaves out a module behind a feature, such as
+  `lease::gcs` of `storage`. A filter such as `lease::` then passes without the tests of that module.
+- If the module has `#[ignore]` tests, start the service that they need and add
+  `--run-ignored all`. Without it, the check skips them and still passes.
 - Read the number of tests in the result line. If it is 0, the filter is wrong.
 
 The quick check tests no other module of the crate, and it compiles no crate that depends on it. So
@@ -604,7 +606,8 @@ sec/tests/it/
 ```
 
 To add a test file, create `tests/it/<name>.rs` and add `mod <name>;` to `tests/it/main.rs`. A test
-in it has the path `<name>::<test>`, so `cargo test -p sec --test it -- <name>::` runs the module.
+in it has the path `<name>::<test>`. [Run the Tests of a Change](#run-the-tests-of-a-change) holds the
+command that runs one module.
 
 A binary holds one `#[global_allocator]`. A test that sets its own, such as a peak-memory test,
 stays its own binary in `tests/`, as `sec/tests/series_plan_peak_memory.rs` does.

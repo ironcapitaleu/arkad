@@ -299,7 +299,7 @@ end-to-end tier must run nightly.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
-- While you work, test only the module that you change. This is the quick check, for example
+- While you work, test only the modules that you change. This is the quick check, for example
   `cargo nextest run -p xbrl --all-features --lib core::share_total::`. Do not start the local run
   after each edit. Start it before the PR. If you have a concrete reason to expect a break in
   another module or crate, start it earlier.
