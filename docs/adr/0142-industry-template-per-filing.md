@@ -63,13 +63,15 @@ silver dataset `filing_templates`, and the gold build.
    key is the filing and the dimensions. A segment member can have a row of its own.
 6. **Gold reads the template of the latest annual filing that has one** for the layout of a company.
    If no annual filing has one, gold reads the latest quarterly filing that has one.
+   If no filing has one, the company has no template in gold.
 
 ## Options Considered
 
 ### Source of the Template
 
 Measured on 2026-12-21 on the 6,009 active companies of gold build `61923c10` with `Assets` in the
-SEC frames API. The quarter ends are 2025-09-30 to 2026-09-30.
+SEC frames API. The quarter ends are 2025-09-30 to 2026-09-30. The 418 disagreements compare B with
+the rules of A. The 7 carriers are insurers under both, so they are not among the 418.
 
 | Option | Fits the statements, of the 418 disagreements | Broker-dealers | Carriers missed |
 | ------ | --------------------------------------------- | -------------- | --------------- |
@@ -84,8 +86,9 @@ SEC frames API. The quarter ends are 2025-09-30 to 2026-09-30.
   balance sheet.
 - C gives 7 carriers the industrial template. Their policy liabilities lie below the limit or only
   in a segment. Examples are Berkshire Hathaway, MBIA, and Principal.
-- Rules without any SIC condition are worse than C. On the data of 2026-12-22, 13 more companies
-  match `broker-assets`, 11 of them commodity funds. 10 real estate companies fall to `default`.
+- Rules that never read the SIC code are worse than C. On the data of 2026-12-22, `broker-assets`
+  without its SIC condition matches 13 more companies, 11 of them commodity funds. `real-estate`
+  without its SIC branch loses 10 companies to `default`.
 - D breaks the decision of the lead. A merger changes the business, and old filings then get the
   wrong template.
 - Neither source fits 119 of the 418, which are commodity pools.

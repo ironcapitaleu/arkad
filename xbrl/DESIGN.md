@@ -1825,8 +1825,8 @@ pub struct TemplateCheck {
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
   `liabilities` give no derivation and no check for its period of report.
 - **Template of a period.** The series step reads the filings with a template whose period of report
-  lies within 7 days of the end of the period, as `check_required` does. The newest one gives the
-  template and the `classified` flag. A period without such a filing follows "No template".
+  lies within 7 days of the end of the period, as `check_required` does. The newest one,
+  in the order of `core/dedup/newest-filing@1`, gives the template and the `classified` flag. A period without such a filing follows "No template".
 - **No template.** A filing or a period without a template gets the 11 core required concepts, the groups of
   `statement::groups()`, and no template check.
 
