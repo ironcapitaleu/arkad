@@ -25,7 +25,7 @@ routine that spans repositories lives in `arkad` (`AGENTS.md`, "Routines").
 ---
 name: "[AREA] Verb phrase: what it does"
 trigger_id: trig_...            # empty until the scheduled task exists
-schedule: "CRON_TZ=Europe/Zurich 38 10 1,15 * *"
+schedule: "CRON_TZ=Europe/Zurich 8 4 1,15 * *"
 environment: arkad
 session: new session on each run
 notifications: push
