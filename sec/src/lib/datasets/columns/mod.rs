@@ -26,6 +26,7 @@ use xbrl::core::period::{Duration, Period};
 
 use crate::datasets::constants::{DECIMAL_LIMIT, DECIMAL_PRECISION, DECIMAL_SCALE};
 use crate::datasets::{ArrowRow, ArrowRowError, UTC_TIME_ZONE, schema_text};
+use crate::shared::entity_bucket::ENTITY_BUCKET_COUNT;
 use crate::shared::row_digest::ByteForm;
 
 mod fact_keys;
@@ -508,6 +509,27 @@ pub const fn unexpected_value(
         row,
         reason,
     }
+}
+
+/// Checks that the entity bucket of row `row` is below [`ENTITY_BUCKET_COUNT`].
+///
+/// # Errors
+///
+/// Returns [`ArrowRowError::UnexpectedColumnValue`] if it is not.
+pub fn check_entity_bucket(
+    dataset: &'static str,
+    row: usize,
+    entity_bucket: u8,
+) -> Result<(), ArrowRowError> {
+    if entity_bucket < ENTITY_BUCKET_COUNT {
+        return Ok(());
+    }
+    Err(unexpected_value(
+        dataset,
+        "entity_bucket",
+        row,
+        format!("'{entity_bucket}' is not below the bucket count {ENTITY_BUCKET_COUNT}"),
+    ))
 }
 
 /// Returns the indexes of the items of row `row` in the item arrays of a list column.

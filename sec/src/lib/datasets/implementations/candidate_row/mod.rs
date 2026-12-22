@@ -24,15 +24,15 @@ use xbrl::core::scope::Scope;
 use xbrl::core::unit::Unit;
 
 use crate::datasets::columns::{
-    BatchColumns, FactKeyColumns, confidence_from_name, date_from_days, date32, decimal128_array,
-    decimals_arrays, decimals_from_columns, dimensions_array, dimensions_at, dimensions_item,
-    fact_key_item, fact_keys_array, failed_batch, item_range, nullable, number_from_decimal128,
-    period_from_columns, timestamp_array, timestamp_from_milliseconds, timestamp_type,
-    unexpected_value, write_decimals, write_dimensions, write_fact_key,
+    BatchColumns, FactKeyColumns, check_entity_bucket, confidence_from_name, date_from_days,
+    date32, decimal128_array, decimals_arrays, decimals_from_columns, dimensions_array,
+    dimensions_at, dimensions_item, fact_key_item, fact_keys_array, failed_batch, item_range,
+    nullable, number_from_decimal128, period_from_columns, timestamp_array,
+    timestamp_from_milliseconds, timestamp_type, unexpected_value, write_decimals,
+    write_dimensions, write_fact_key,
 };
 use crate::datasets::constants::{DECIMAL_PRECISION, DECIMAL_SCALE};
 use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns};
-use crate::shared::entity_bucket::ENTITY_BUCKET_COUNT;
 use crate::shared::row_digest::{ByteForm, DigestRow};
 
 /// One row of `candidates`: the value that one filing gives for one standard concept.
@@ -58,11 +58,8 @@ impl ArrowRow for CandidateRow {
     }
 
     fn to_batch(rows: &[Self]) -> Result<RecordBatch, ArrowRowError> {
-        if let Some(row) = rows
-            .iter()
-            .position(|row| row.entity_bucket >= ENTITY_BUCKET_COUNT)
-        {
-            return Err(bucket_out_of_range(row, rows[row].entity_bucket));
+        for (index, row) in rows.iter().enumerate() {
+            check_entity_bucket(Self::DATASET, index, row.entity_bucket)?;
         }
         let candidates = || rows.iter().map(|row| &row.candidate);
         let text = |value: fn(&Candidate) -> Option<String>| -> ArrayRef {
@@ -131,9 +128,7 @@ impl ArrowRow for CandidateRow {
             .enumerate()
             .map(|(row, run)| {
                 let entity_bucket = reader.entity_buckets.value(row);
-                if entity_bucket >= ENTITY_BUCKET_COUNT {
-                    return Err(bucket_out_of_range(row, entity_bucket));
-                }
+                check_entity_bucket(Self::DATASET, row, entity_bucket)?;
                 Ok(Self {
                     candidate: reader.candidate(row)?,
                     entity_bucket,
@@ -142,16 +137,6 @@ impl ArrowRow for CandidateRow {
             })
             .collect()
     }
-}
-
-/// Returns the error for row `row`, whose entity bucket is not below [`ENTITY_BUCKET_COUNT`].
-fn bucket_out_of_range(row: usize, entity_bucket: u8) -> ArrowRowError {
-    unexpected_value(
-        CandidateRow::DATASET,
-        "entity_bucket",
-        row,
-        format!("'{entity_bucket}' is not below the bucket count {ENTITY_BUCKET_COUNT}"),
-    )
 }
 
 /// Groups by `entity_bucket`, then sorts by the value key, which starts with `filing_id`. Each

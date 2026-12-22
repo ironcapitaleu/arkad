@@ -1,0 +1,15 @@
+filing_id: utf8
+entity_scheme: utf8
+entity_id: utf8
+dimensions: list<item: struct<axis: utf8, member: utf8>>
+template: utf8
+classified: bool
+rule: utf8
+release_id: utf8
+release_checksum: utf8
+reason: utf8
+inputs: list<item: struct<filing_id: utf8, concept_family: utf8, concept_name: utf8, taxonomy_version: utf8 nullable, period_end: date32, quarters: uint16, unit: utf8 nullable, dimensions: list<item: struct<axis: utf8, member: utf8>>, copy_rank: uint16>>
+entity_bucket: uint8
+transform_version: utf8
+execution_id: utf8
+loaded_at: timestamp[ms, +00:00]
