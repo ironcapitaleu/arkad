@@ -245,9 +245,9 @@ A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenu
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
-for one of these lines, the line keeps it, but the margin stays `null`. Every other template keeps
-both margins where the lines have values. An insurer without these lines has no margin, by the rule
-for a missing input.
+for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
+company without a template, keeps both margins where the lines have values. An insurer without these
+lines has no margin, by the rule for a missing input.
 
 Every balance sheet reports cash, so `cash_and_investments` needs `CashAndEquivalents`. A company
 without short-term investments reports no such line, so a missing `ShortTermInvestments` counts as
