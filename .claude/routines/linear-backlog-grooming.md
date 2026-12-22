@@ -1,7 +1,7 @@
 ---
 name: "[LINEAR] Backlog grooming: archive, cut fog tickets & park old ideas"
 trigger_id: trig_016qHSj29cie8VwvtA83My8W
-schedule: "CRON_TZ=Europe/Zurich 38 10 1,15 * *"
+schedule: "CRON_TZ=Europe/Zurich 8 4 1,15 * *"
 environment: arkad
 session: new session on each run
 notifications: push
@@ -23,7 +23,7 @@ Keep the Linear workspace of the `STA` team under the 250-issue limit of the fre
 # Context
 
 - Scope: this routine grooms every issue except the frontend ones. A frontend issue sits in the project Frontend Maintenance or MVP Integration, or has the title prefix `[FRONTEND]`. The routine `.claude/routines/linear-backlog-grooming.md` of `ironcapitaleu/frontend` grooms them. This routine never changes, archives, or proposes anything for a frontend issue, or for the two frontend projects and their documents (owner decision, 2026-11-21). The capacity numbers still count the whole workspace, because the limit is shared.
-- Run order: this runs at 10:38 Zurich on the 1st and 15th. The frontend routine runs at 11:07 on the same days, after this one.
+- Run order: this runs at 04:08 Zurich on the 1st and 15th. The frontend routine runs at 04:37 on the same days, after this one.
 - Repositories: `ironcapitaleu/arkad`, read only. If the session lacks it, attach it with `add_repo` and clone it. You read code, merged PRs, ADRs, and design documents to check whether a ticket's work landed or a decision replaced it. Never push.
 - Human owner: `@DeCa09`. This routine acts as that account in Linear, so Linear does not notify them. A push notification is what reaches them.
 - Linear access: use the Linear MCP tools if the session has them. Otherwise, and always for archiving, use the GraphQL API at `https://api.linear.app/graphql` with the header `Authorization: proxy-injected`. The network proxy injects the real key from the environment. The calls this routine uses: `issueArchive(id)`, `issueUnarchive(id)`, `issueCreate(input)`, `issueUpdate(id, input)`, `issueRelationCreate(input)` (type `duplicate`), `documentCreate(input)`, `documentUpdate(id, input)`, `commentCreate(input)` with `issueId`, `projectId`, or `documentContentId`. A document's comments take the `documentContentId` field of `Document`, not the document ID. Keep each query small: Linear refuses a query with a complexity above 10,000, so page issues 20 at a time with nested lists of `first: 10` or less.
@@ -186,7 +186,7 @@ For each item that needs the human (an approved split, an API error, a failed ar
 ```
 @DeCa09 **What:** <the issue, document, or report>
 **Why it needs you:** <one or two lines>
-**To proceed:** <concrete next step: e.g. "answer the form in this session", "renew the Linear API key in the environment settings">
+**To proceed:** <concrete next step: e.g. "answer the form in this session. If the session ended, comment on the report. Write only an answer word (approve, keep, park, cancel, archive, backlog, or reject) and the item number. Separate items with commas", "renew the Linear API key in the environment settings">
 ```
 
 - Put all notes of a run into one comment on that run's grooming report. The comment starts with `[routine]`.
