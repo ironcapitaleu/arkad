@@ -1,0 +1,6 @@
+{
+  "description": "The template of a segment is the one of the latest annual filing that gives one of its members a template, in each fiscal year. `Insurance` takes the template of its new member `InsuranceSegment`, not that of the later 10-Q. The product `Lending` inside the segment `Rail` gets none, although a row names the member. The template of the company, and a row of the same member on another axis, give a segment no template.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

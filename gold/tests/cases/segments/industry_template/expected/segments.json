@@ -1,0 +1,46 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Insurance",
+    "name": "Insurance",
+    "name_source": "rule",
+    "fiscal_year_end": "2024-12-31",
+    "revenue": 10,
+    "template": "insurer"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Insurance",
+    "name": "Insurance",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 20,
+    "template": "insurer"
+  },
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Rail",
+    "name": "Rail",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 30,
+    "template": null
+  },
+  {
+    "cik": "0000000004",
+    "axis": "product",
+    "parent_member": "Rail",
+    "member": "Lending",
+    "name": "Lending",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 5,
+    "template": null
+  }
+]

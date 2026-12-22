@@ -36,7 +36,7 @@ METRIC_CONCEPTS = [
     "CapitalExpenditures", "ShareRepurchases", "DividendsPaid", "CashAndEquivalents", "ShortTermInvestments",
 ]
 SCREENER_CONCEPTS = [
-    "Revenue", "GrossProfit", "OperatingIncome", "NetIncome", "ResearchDevelopment", "OperatingCashFlow",
+    "Revenue", "GrossProfit", "OperatingIncome", "PretaxIncome", "NetIncome", "ResearchDevelopment", "OperatingCashFlow",
     "CapitalExpenditures", "CashAndEquivalents", "ShortTermInvestments", "LongTermDebt", "Equity",
 ]
 PER_SHARE_CONCEPTS = ["EarningsPerShareBasic", "EarningsPerShareDiluted"]
@@ -86,7 +86,7 @@ def write_screener_case(companies):
         inputs["gold.companies"].append({
             "cik": cik, "name": attributes["name"], "tickers": attributes["tickers"],
             "currency": attributes["currency"], "fiscal_year_end_month": attributes["fiscal_year_end_month"],
-            "sic": attributes["sic"],
+            "sic": attributes["sic"], "template": attributes["template"],
         })
         quarterly = company["financials"]["quarterly"]
         first = len(quarterly["period_ends"]) - SCREENER_QUARTERS
@@ -101,7 +101,7 @@ def write_screener_case(companies):
                 "shares_outstanding": shares["shares_outstanding"][index],
                 "split_factor": shares["split_factor"][index],
             })
-    skipped = {"ticker", "name", "currency"}
+    skipped = {"ticker", "name", "currency", "active", "latest_filed", "template"}
     expected = [
         {column: values[row] for column, values in screener.items() if column not in skipped and values[row] is not None}
         for row in range(len(screener["cik"]))

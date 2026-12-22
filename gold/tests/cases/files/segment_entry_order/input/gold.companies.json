@@ -8,6 +8,8 @@
     "currency": "USD",
     "fiscal_year_end_month": 12,
     "sic": "7372",
-    "latest_filed": "2026-02-01"
+    "latest_filed": "2026-02-01",
+    "template": "bank",
+    "template_rule": "us-gaap/template/deposits@1"
   }
 ]

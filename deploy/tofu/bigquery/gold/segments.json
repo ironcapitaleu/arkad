@@ -57,6 +57,12 @@
       "type": "BIGNUMERIC",
       "mode": "NULLABLE",
       "description": "The operating income of the segment in the fiscal year"
+    },
+    {
+      "name": "template",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The industry template of the segment: `industrial`, `bank`, `insurer`, `broker_dealer`, or `real_estate`. The same in each fiscal year. Null if no filing gives the member one, and for an entry with a parent"
     }
   ]
 }

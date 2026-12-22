@@ -1,0 +1,50 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": null,
+    "member": null,
+    "template": "industrial",
+    "rule": "us-gaap/template/x@1"
+  },
+  {
+    "filing_id": "sec:0000000004-25-000010",
+    "cik": "0000000004",
+    "axis": "BusinessSegments",
+    "member": "Insurance",
+    "template": "industrial",
+    "rule": "us-gaap/template/x@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": "BusinessSegments",
+    "member": "InsuranceSegment",
+    "template": "insurer",
+    "rule": "us-gaap/template/x@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000030",
+    "cik": "0000000004",
+    "axis": "BusinessSegments",
+    "member": "InsuranceSegment",
+    "template": "broker_dealer",
+    "rule": "us-gaap/template/x@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": "ProductOrService",
+    "member": "Lending",
+    "template": "bank",
+    "rule": "us-gaap/template/x@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": "ProductOrService",
+    "member": "Rail",
+    "template": "bank",
+    "rule": "us-gaap/template/x@1"
+  }
+]

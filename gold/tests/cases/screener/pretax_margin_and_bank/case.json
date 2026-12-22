@@ -1,0 +1,6 @@
+{
+  "description": "The pre-tax margin is the income before tax of the last four quarters over their revenue, and null if a quarter has no value. A bank has no gross margin and no operating margin, but it has a pre-tax margin.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

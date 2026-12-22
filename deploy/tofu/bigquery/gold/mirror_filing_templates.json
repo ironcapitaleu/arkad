@@ -1,0 +1,44 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per filing with an industry template, and one row per segment member of a filing with a template of its own",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing in silver"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "axis",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The axis of the segment member as silver names it, such as `ProductOrService`. Null for the consolidated company"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The segment member as silver names it, such as `InsuranceAndOther`. Null for the consolidated company"
+    },
+    {
+      "name": "template",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The industry template: `industrial`, `bank`, `insurer`, `broker_dealer`, or `real_estate`"
+    },
+    {
+      "name": "rule",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The rule that chose the template, such as `us-gaap/template/deposits@1`"
+    }
+  ]
+}

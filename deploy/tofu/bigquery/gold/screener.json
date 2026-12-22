@@ -105,6 +105,12 @@
       "type": "FLOAT",
       "mode": "NULLABLE",
       "description": "The change of the count of shares outstanding over one year"
+    },
+    {
+      "name": "pretax_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The income before tax of the last four quarters divided by their revenue"
     }
   ]
 }

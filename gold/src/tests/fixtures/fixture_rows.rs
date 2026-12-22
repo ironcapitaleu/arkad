@@ -50,7 +50,7 @@ pub fn fixture_rows() -> Vec<FileRow> {
             path: "screener.json".to_owned(),
             cik: None,
             kind: "screener".to_owned(),
-            schema_version: Some(3),
+            schema_version: Some(4),
             body: include_str!("../../../fixtures/screener.json").to_owned(),
         },
     ];
@@ -58,7 +58,7 @@ pub fn fixture_rows() -> Vec<FileRow> {
         path: format!("companies/{cik}.json"),
         cik: Some((*cik).to_owned()),
         kind: "company".to_owned(),
-        schema_version: Some(3),
+        schema_version: Some(4),
         body: (*body).to_owned(),
     }));
     rows

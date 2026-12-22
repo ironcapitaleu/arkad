@@ -1,0 +1,26 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/filing_templates/source=instance/unit_key=2026-02-10/part-1.parquet",
+    "loaded_at": "2026-02-11T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/filing_templates/source=instance/unit_key=2026-02-10/part-0.parquet",
+    "loaded_at": "2026-02-12T07:00:00Z"
+  }
+]

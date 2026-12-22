@@ -1,0 +1,51 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "net_margin",
+    "value": 0.2
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": 0.6
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "operating_margin",
+    "value": 0.3
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "net_margin",
+    "value": 0.2
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "gross_margin",
+    "value": 0.6
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "operating_margin",
+    "value": 0.3
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "metric": "net_margin",
+    "value": 0.2
+  }
+]

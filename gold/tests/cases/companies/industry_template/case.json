@@ -1,0 +1,6 @@
+{
+  "description": "The template of a company. Company 1: the annual filing wins over a later 10-Q. Company 2: an amendment without a template changes nothing. Company 3: without an annual filing with a template, the latest 10-Q counts. Company 4: no filing has a template, so the company has none. Company 5: the latest period of report wins over a later filing for an older period, and the filing filed later wins a tie. Company 6: the template of a segment member is no template of the company.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

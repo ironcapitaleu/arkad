@@ -1,4 +1,4 @@
--- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts. Ticket: STA-718.
+-- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877.
 -- One row per company with a 10-K or 10-Q.
 -- `mirror_filings` holds only 10-K, 10-Q, 10-KT, 10-QT, and their amendments, so each CIK in it
 -- is a company. The latest filing has the latest filing date, then the latest acceptance time,
@@ -32,6 +32,25 @@ WITH
     FROM `${gold}.mirror_standardized_facts`
     WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
     GROUP BY cik
+  ),
+  -- The industry template of the latest annual filing that has one, else of the latest quarterly
+  -- filing that has one. The latest filing has the latest period of report, and the one filed later
+  -- wins a tie. A company without such a filing has no template. `segments.sql` must order the
+  -- filings by the same rule.
+  templates AS (
+    SELECT filings.cik, filing_templates.template, filing_templates.rule
+    FROM `${gold}.mirror_filing_templates` AS filing_templates
+    JOIN `${gold}.mirror_filings` AS filings USING (filing_id)
+    WHERE filing_templates.member IS NULL
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY filings.cik
+      ORDER BY
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.period_of_report DESC,
+        filings.filed DESC,
+        filings.accepted DESC,
+        filings.accession_number DESC
+    ) = 1
   )
 SELECT
   latest_filings.cik,
@@ -40,7 +59,10 @@ SELECT
   IFNULL(currencies.currency, 'USD') AS currency,
   latest_filings.fiscal_year_end_month,
   latest_filings.sic,
-  latest_filings.latest_filed
+  latest_filings.latest_filed,
+  templates.template,
+  templates.rule AS template_rule
 FROM latest_filings
 LEFT JOIN `${gold}.tickers` AS tickers USING (cik)
 LEFT JOIN currencies USING (cik)
+LEFT JOIN templates USING (cik)

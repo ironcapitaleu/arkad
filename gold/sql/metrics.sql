@@ -1,4 +1,4 @@
--- Table: metrics. Inputs: gold.statement_lines, gold.statement_periods. Ticket: STA-711.
+-- Table: metrics. Inputs: gold.statement_lines, gold.statement_periods, gold.companies. Tickets: STA-711, STA-877.
 -- One row per value of a metric: per CIK, block, period end, and metric.
 -- `gold/DESIGN.md`, "financials", defines each metric. A ratio sets `value`, an amount sets
 -- `amount`. A metric without a value has no row.
@@ -48,14 +48,19 @@ WITH
     WHERE prior_period.revenue IS NOT NULL
     GROUP BY current_period.cik, current_period.block, current_period.period_end
   ),
+  -- A bank has no gross margin and no operating margin, even if silver holds a value of the line.
   period_amounts AS (
     SELECT
-      period_lines.*,
+      period_lines.* REPLACE (
+        IF(companies.template = 'bank', NULL, period_lines.gross_profit) AS gross_profit,
+        IF(companies.template = 'bank', NULL, period_lines.operating_income) AS operating_income
+      ),
       period_lines.operating_cash_flow - period_lines.capital_expenditures AS free_cash_flow,
       NULLIF(period_lines.revenue, 0) AS revenue_divisor,
       NULLIF(prior_revenue.revenue, 0) AS prior_revenue_divisor
     FROM period_lines
     LEFT JOIN prior_revenue USING (cik, block, period_end)
+    LEFT JOIN `${gold}.companies` AS companies ON companies.cik = period_lines.cik
   ),
   period_metrics AS (
     SELECT
