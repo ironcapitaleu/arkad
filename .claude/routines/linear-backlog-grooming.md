@@ -186,7 +186,7 @@ For each item that needs the human (an approved split, an API error, a failed ar
 ```
 @DeCa09 **What:** <the issue, document, or report>
 **Why it needs you:** <one or two lines>
-**To proceed:** <concrete next step: e.g. "answer the form in this session. If the session ended, comment on the report. Write only an answer word (approve, keep, park, cancel, archive, backlog, or reject) and the item number", "renew the Linear API key in the environment settings">
+**To proceed:** <concrete next step: e.g. "answer the form in this session. If the session ended, comment on the report. Write only an answer word (approve, keep, park, cancel, archive, backlog, or reject) and the item number. Separate items with commas", "renew the Linear API key in the environment settings">
 ```
 
 - Put all notes of a run into one comment on that run's grooming report. The comment starts with `[routine]`.
