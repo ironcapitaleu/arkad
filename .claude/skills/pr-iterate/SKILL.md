@@ -119,8 +119,9 @@ If no PR number is provided, determine it from:
 1. The current branch: `gh pr view --json number,url`
 2. If several PRs match, pick the one whose head is the current branch, and name it in the report
 
-If the PR implements a ticket and its description has no line "Agent label:", read the label of the
-ticket now and add the line under "Related" (`AGENTS.md`, "Agent Labels on Tickets").
+If the PR implements a ticket and its description has no line "Agent label:", or the line still holds
+the placeholder of the template, read the label of the ticket now and write the line under "Related"
+(`AGENTS.md`, "Agent Labels on Tickets").
 
 ### Step 2: Fetch Review Comments
 
@@ -227,7 +228,7 @@ Then:
    - The `AGENT` label of the ticket is `pr-only` or `needs-human`.
    - The PR description names an `AGENT` label, and the ticket has none now.
    - The PR implements a ticket that you cannot read.
-   - The owner did not agree to a change of a resource that holds data.
+   - The PR changes such a resource, and the owner did not agree.
 3. Squash-merge the head you checked:
    `gh api -X PUT repos/{owner}/{repo}/pulls/{pr_number}/merge -f merge_method=squash -f sha=<head SHA>`.
    If GitHub answers 409, the head moved: return to Step 2. If GitHub refuses the merge for
