@@ -1778,8 +1778,9 @@ a member name only for the class letter. Except for a copied extension class, ea
 > `SharesOutstanding`, with the rules of "Share Total". STA-903 adds the other concepts, and STA-896
 > removes the class sum.
 
-Silver gives each share count of a filing as a candidate, with its class as filed. The disclosure
-`ShareCount` holds one standard concept per element:
+Silver gives each share count of the 17 elements below as a candidate, with its class as filed. The
+disclosure `ShareCount` holds one standard concept per element. Other share elements, such as
+`TreasuryStockSharesRetired` and the shares issued in a period, stay in `as_is_facts`.
 
 | Standard concept | Kind | Measure | US GAAP element |
 | ---------------- | ---- | ------- | --------------- |
@@ -1816,6 +1817,10 @@ and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds a
 (`quarters` 0). A flow covers a period, from `period_start` to `period_end`. It keeps the period as
 filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
 values only, so it derives no fourth quarter of a flow.
+
+**No gap check.** `SharesOutstanding` has the cadence `EveryPeriod`. The 16 other concepts have the
+cadence `WhenFiled`: each candidate stays, and the gap check skips the concept. A quarter without a
+buyback is no gap.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
 

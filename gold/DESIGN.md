@@ -364,10 +364,11 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 > [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The SQL and the schema do not hold
 > this section yet. STA-904 and STA-898 build it.
 
-Every share count of the company as filed. Gold adds up no counts, drops no class, and adjusts no
+The share counts of the company as filed, for the 17 elements that
+[`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
 value. The key is optional in the schema, so `schema_version` stays 3. The section holds two lists.
 
-**`counts`** has one entry per concept and place:
+**`counts`** has one entry per concept, place, and member:
 
 | Field | Value |
 | ----- | ----- |
@@ -399,13 +400,14 @@ authorized shares as they are.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries
   decides which ones to add.
 
-**Splits without a total.** `split_events` compares each count of common shares outstanding with
-the count of the filing before it, for the same date and the same place:
+**Splits without a total.** `split_events` compares the counts of `SharesOutstanding` in each
+filing with the filing before it, for the same date:
 
 1. If both filings have a total from the same rule and the same members, the total decides, by the
    rules of `shares`. The version of the rule does not count.
-2. Else each class counts that has a value above zero in both filings. Each ratio first takes the
-   nearest split ratio. The filing shows a split if every such class gives the same split ratio.
+2. Else gold compares the classes, if both filings count the same classes above zero. Each ratio
+   first takes the nearest split ratio. The filing shows a split if every class gives the same split
+   ratio. If a class is missing or blocked in one of the two filings, gold finds no split.
 3. The check for a wrong scale runs on each class on its own.
 
 The rule fails if one class on the element of common shares does not split, such as preferred stock

@@ -304,9 +304,12 @@ totals. The read of step 4 reads the same files and one more column: `unit`.
 
 Planned ([ADR 0144](../../docs/adr/0144-one-concept-per-filed-share-count.md)): `refresh_mirror`
 also fills the table `mirror_share_counts`, with one row per candidate of a share-count concept.
-It has the columns `filing_id`, `cik`, `concept`, `kind`, `measure`, `place`, `axis`, `member`, `period_start`,
-`period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`. `refresh_mirror.sql`
-holds one list that maps each standard concept to its kind and measure. A row without a total of its
+It has the columns `filing_id`, `cik`, `concept`, `kind`, `measure`, `place`, `axis`, `member`,
+`period_start`, `period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`.
+`refresh_mirror.sql` holds one list that maps each standard concept to its kind and measure. A test
+compares this list with `ShareCountConcept`, so a concept in one list only fails CI.
+`build_mirror_member_labels` also keeps the labels of each member that `mirror_share_counts` names.
+A row without a total of its
 filing and date enters too. Both tables take their rows from one read of the same units, so one
 ledger covers both. A daily run fills the new table only for the units that changed. The one run in
 the mode `full` after the full replay fills it for every unit. Until then, `split_events` finds the

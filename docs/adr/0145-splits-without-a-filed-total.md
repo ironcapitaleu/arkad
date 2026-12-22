@@ -22,11 +22,14 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
 ## Decision
 
 1. **If both filings have a total from the same rule and the same members, the total decides.**
-2. **Else gold compares each class that both filings count above zero.** Gold rounds each ratio to
-   the nearest split ratio first, by the rule for totals. The filing shows a split only if every
-   class gives the same split ratio.
+2. **Else gold compares the classes, if both filings count the same classes above zero.** Gold
+   rounds each ratio to the nearest split ratio first, by the rule for totals. The filing shows a
+   split only if every class gives the same split ratio. If a class is missing or blocked in one of
+   the two filings, gold finds no split.
 3. **The version of a rule does not count** in the comparison, because two versions can hold the
    same filed value.
+4. **Gold compares each filing only with the filing before it** for the same date, as for totals. It
+   looks no further back.
 
 ## Options Considered
 
@@ -36,6 +39,7 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
 | B: any class shows a split ratio | Every split | A split of one class. If only class B splits 50 for 1, this option also divides the earnings per class A share by 50 |
 | C: the largest class decides | Most splits | The same case as B, if the class that splits is the largest one |
 | D: no split without a total | Nothing | Each split of these companies |
+| E: the ratio that the company files, `StockholdersEquityNoteStockSplitConversionRatio1` | The splits that a company files with this element | Not measured, see "Open Questions" |
 
 A misses a split, and the page then shows a jump that a reader can see. B and C change values that
 are correct.
@@ -45,14 +49,23 @@ are correct.
 - A class that the company files on the element of common shares, but that does not split, hides the
   split. ADR 0143 measured that 0.6% of these class facts name preferred stock and 0.2% name
   treasury stock.
+- The rule reads only `CommonStockSharesOutstanding`. A company that files only the element
+  `SharesOutstanding` of US GAAP gets no split. 11 of the 105 Notes fixtures file it without a
+  count of common shares outstanding.
 - Until STA-896 and the full refresh, a class sum in the mirror still counts as a total.
 
 ## Open Questions
 
+- Can the filed ratio of option E replace the comparison? It is a value as filed, so it fits
+  ADR 0143 better. 8 of the 105 Notes fixtures hold it, from 3 companies: 3 for CIK 104169, 6 for
+  CIK 910521, and 10 for CIK 1375365. No one has counted the splits that have no filed ratio. A query
+  on `as_is_facts` answers this, after the free BigQuery quota resets on 2027-01-01. If the ratio
+  covers most splits, a new ADR supersedes this one.
 - How many splits does the rule miss? No one has counted them. The free BigQuery quota of December
   2026 is used.
 
 ## Sources
 
 - `gold/sql/split_events.sql` at commit `6b5a71c`, read on 2026-12-22: the comparison of totals.
+- The 105 fixtures in `xbrl/src/tests/fixtures/data/notes/`, read on 2026-12-22: the filed ratios.
 - The table shows cases by reasoning, not by a count in dev.
