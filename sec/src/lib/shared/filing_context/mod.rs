@@ -20,7 +20,7 @@ use crate::traits::state_machine::state::Context;
 /// The task builds one [`Registry`] at its start and keeps it for its whole run, so the handle
 /// holds a `&'static` reference. Its `Eq`, `Ord`, and `Hash` compare the release IDs of the
 /// plug-ins, in the order of the registry. So two registries of the same releases in the same
-/// order are equal. They do not compare whether a plug-in names its segment axes.
+/// order are equal. They do not compare which axes or template rules the registry holds.
 #[derive(Clone, Copy)]
 pub struct RegistryHandle(&'static Registry<'static>);
 
@@ -31,14 +31,15 @@ impl RegistryHandle {
         Self(registry)
     }
 
-    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes and its
-    /// share-class axes.
+    /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes, its
+    /// share-class axes, and its template rules.
     ///
     /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
     /// of its axes as a segment axis. The product-total rule marks a value only if the registry
     /// names the segment axes of its family. The share-total rule adds a total only if the registry
-    /// names the share-class axes of its family. A transform task and a series task take this
-    /// registry. The function leaks the plug-in and the registry, so call it once per task.
+    /// names the share-class axes of its family. A filing gets an industry template only if the
+    /// registry holds the template rules. A transform task and a series task take this registry. The
+    /// function leaks the plug-in and the registry, so call it once per task.
     ///
     /// # Panics
     ///
@@ -49,8 +50,10 @@ impl RegistryHandle {
         let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(plugin)])
             .expect("Given the us-gaap plug-in alone, the families of the registry are distinct")
             .with_share_class_axes(plugin)
+            .expect("Given the axes of the one plug-in of the registry, the attach always succeeds")
+            .with_template_rules(plugin)
             .expect(
-                "Given the axes of the one plug-in of the registry, the attach always succeeds",
+                "Given the rules of the one plug-in of the registry, the attach always succeeds",
             );
         Self(Box::leak(Box::new(registry)))
     }
@@ -200,6 +203,22 @@ mod tests {
             .registry()
             .share_class_axes(&family)
             .map(|plugin| plugin.share_class_axes().len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_template_rules_of_us_gaap_for_the_us_gaap_registry() {
+        let family = NamespaceFamily::new("us-gaap")
+            .expect("Given a hardcoded family, the creation should always succeed");
+
+        // `UsGaap` holds 7 template rules, from `classified` to `default`.
+        let expected_result = Some(7);
+
+        let result = RegistryHandle::us_gaap()
+            .registry()
+            .template_rules(&family)
+            .map(|plugin| plugin.template_rules().len());
 
         assert_eq!(result, expected_result);
     }
