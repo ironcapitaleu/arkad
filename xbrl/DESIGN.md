@@ -71,7 +71,7 @@ xbrl/
       chronology.rs        <- order over time, gap check
       suspicious_period.rs <- periods that no filer means, and the filing that confirms the value
     us_gaap/
-      mod.rs               <- UsGaap: impl Taxonomy and RemovedElements, family declarations
+      mod.rs               <- UsGaap: impl Taxonomy and the traits next to it, family declarations
       mappings.rs          <- aliases: standard concept -> US GAAP concepts (tiers 1 and 2)
       template.rs          <- the seven template rules and their measures
       table.rs             <- ElementRow, CalculationRow, RemovedElementRow: the rows of the generated tables
