@@ -167,8 +167,8 @@ impl IndustryCodes {
     /// use xbrl::core::filing::IndustryCode;
     /// use xbrl::core::taxonomy::template::IndustryCodes;
     ///
-    /// let brokers = IndustryCodes::new("sic", &[6200..=6299], &[6221]);
-    /// let commodity_broker = IndustryCode::new("sic", "6221")
+    /// let brokers = IndustryCodes::new(IndustryCode::SIC_SCHEME, &[6200..=6299], &[6221]);
+    /// let commodity_broker = IndustryCode::new(IndustryCode::SIC_SCHEME, "6221")
     ///     .expect("Given a hardcoded scheme and code, the creation should always succeed");
     ///
     /// let expected_result = false;
@@ -265,8 +265,11 @@ mod tests {
         implements_auto_traits::<IndustryCodes>();
     }
 
-    const BROKERS: IndustryCodes =
-        IndustryCodes::new("sic", &[RangeInclusive::new(6200, 6299)], &[6221]);
+    const BROKERS: IndustryCodes = IndustryCodes::new(
+        IndustryCode::SIC_SCHEME,
+        &[RangeInclusive::new(6200, 6299)],
+        &[6221],
+    );
 
     fn industry(scheme: &str, code: &str) -> IndustryCode {
         IndustryCode::new(scheme, code)
@@ -284,7 +287,8 @@ mod tests {
 
     #[test]
     fn should_hold_only_the_codes_of_the_range_without_the_exception_for_industry_codes() {
-        let codes = ["6199", "6200", "6221", "6299", "6300"].map(|code| industry("sic", code));
+        let codes = ["6199", "6200", "6221", "6299", "6300"]
+            .map(|code| industry(IndustryCode::SIC_SCHEME, code));
 
         let expected_result = [false, true, false, true, false];
 
@@ -306,7 +310,7 @@ mod tests {
 
     #[test]
     fn should_not_hold_a_code_when_it_is_not_a_number() {
-        let code = industry("sic", "62xx");
+        let code = industry(IndustryCode::SIC_SCHEME, "62xx");
 
         let expected_result = false;
 
