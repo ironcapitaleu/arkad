@@ -192,6 +192,21 @@ impl<'a> Registry<'a> {
         self.template_rules.get(&index).copied()
     }
 
+    /// Returns the template rules of each plug-in that resolves its own concept of total assets, in
+    /// the order the registry received the plug-ins.
+    pub(in crate::core) fn routed_template_rules(
+        &self,
+    ) -> impl Iterator<Item = &'a dyn TemplateRules> {
+        self.template_rules
+            .iter()
+            .filter(|(index, rules)| {
+                self.families
+                    .get(rules.total_assets().family())
+                    .is_some_and(|entry| entry.resolver == Some(**index))
+            })
+            .map(|(_, rules)| *rules)
+    }
+
     /// Returns the release IDs of the plug-ins, in the order the registry received them.
     pub fn release_ids(&self) -> impl Iterator<Item = &'a TaxonomyReleaseId> + '_ {
         self.plugins
