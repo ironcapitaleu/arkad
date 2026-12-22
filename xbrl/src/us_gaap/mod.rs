@@ -14,6 +14,7 @@
 //!   release does not.
 //! - [`table`]: The row types of the generated tables.
 //! - [`taxonomy`]: The generated tables of the release: calculation arcs and element data.
+//! - [`template`]: The rules that tell the industry of a filing.
 //! - [`generator`]: Writes [`taxonomy`] from the vendored FASB files. Only with the `generator`
 //!   feature.
 
@@ -38,6 +39,7 @@ use crate::core::taxonomy::segment::{
 use crate::core::taxonomy::share_class::{
     ComponentMember, ComponentRole, ShareClassAxes, ShareClassAxis, ShareClassAxisKind,
 };
+use crate::core::taxonomy::template::{TemplateRule, TemplateRules};
 
 // rustdoc sees the generator too, so the doc check covers it. A normal build leaves it out.
 #[cfg(any(doc, feature = "generator"))]
@@ -52,6 +54,7 @@ pub mod table;
 // checked-in bytes.
 #[rustfmt::skip]
 pub mod taxonomy;
+pub mod template;
 
 /// The family of the US GAAP concepts.
 const US_GAAP_FAMILY: &str = "us-gaap";
@@ -267,6 +270,9 @@ pub struct UsGaap {
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
+    template_rules: Vec<TemplateRule>,
+    total_assets: ConceptName,
+    classified_concepts: Vec<ConceptName>,
 }
 
 impl UsGaap {
@@ -305,6 +311,9 @@ impl UsGaap {
                 .iter()
                 .map(removed_element)
                 .collect(),
+            template_rules: template::template_rules(),
+            total_assets: template::total_assets(),
+            classified_concepts: template::classified_concepts(),
         }
     }
 }
@@ -410,6 +419,20 @@ impl ShareClassAxes for UsGaap {
 
     fn component_members(&self) -> &[ComponentMember] {
         COMPONENT_MEMBERS
+    }
+}
+
+impl TemplateRules for UsGaap {
+    fn template_rules(&self) -> &[TemplateRule] {
+        &self.template_rules
+    }
+
+    fn total_assets(&self) -> &ConceptName {
+        &self.total_assets
+    }
+
+    fn classified_concepts(&self) -> &[ConceptName] {
+        &self.classified_concepts
     }
 }
 

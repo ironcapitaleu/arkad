@@ -73,6 +73,7 @@ xbrl/
     us_gaap/
       mod.rs               <- UsGaap: impl Taxonomy and RemovedElements, family declarations
       mappings.rs          <- aliases: standard concept -> US GAAP concepts (tiers 1 and 2)
+      template.rs          <- the seven template rules and their measures
       table.rs             <- ElementRow, CalculationRow, RemovedElementRow: the rows of the generated tables
       taxonomy.rs          <- generated tables: calculation tree, element reference data
       removed.rs           <- generated table: the elements that earlier releases removed
@@ -1773,8 +1774,8 @@ a member name only for the class letter. Except for a copied extension class, ea
 ### Industry Templates
 
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
-> holds `Template`, the `TemplateRules` trait, and `Registry::with_template_rules`. It does not hold
-> the rules of `UsGaap` or `assign_template` yet. STA-874 builds both, STA-875 the silver dataset,
+> holds `Template`, the `TemplateRules` trait, `Registry::with_template_rules`, and the rules of
+> `UsGaap`. It does not hold `assign_template` yet. STA-874 builds it, STA-875 the silver dataset,
 > and STA-876 the use in the series step.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
