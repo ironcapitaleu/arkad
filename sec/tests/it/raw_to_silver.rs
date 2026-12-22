@@ -40,9 +40,9 @@ use xbrl::us_gaap::UsGaap;
 
 use sec::datasets::implementations::UnitKind;
 use sec::datasets::{
-    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FindingRow, FindingStep, RowFilter, RunColumns,
-    SourceKind, StandardizedFactRow, TaskAttempt, UnitManifestRow, current_units, read_rows,
-    series_units,
+    ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FilingTemplateRow, FindingRow, FindingStep,
+    RowFilter, RunColumns, SourceKind, StandardizedFactRow, TaskAttempt, UnitManifestRow,
+    current_units, read_rows, series_units,
 };
 use sec::implementations::filing_machine::RejectedFiling;
 use sec::implementations::states::extract::store_daily_index::daily_index_key;
@@ -104,6 +104,7 @@ struct Snapshot {
     filings: BySource<FilingRow>,
     as_is_facts: BySource<AsIsFactRow>,
     candidates: BySource<CandidateRow>,
+    filing_templates: BySource<FilingTemplateRow>,
     findings: BySource<FindingRow>,
     standardized_facts: Vec<StandardizedFactRow>,
     series_findings: Vec<FindingRow>,
@@ -315,6 +316,7 @@ async fn snapshot(
     let filings = by_source(datasets, &mut units).await;
     let as_is_facts = by_source(datasets, &mut units).await;
     let candidates = by_source(datasets, &mut units).await;
+    let filing_templates = by_source(datasets, &mut units).await;
     let findings = by_source(datasets, &mut units).await;
     let standardized_facts = series_rows(datasets, &mut units).await;
     let series_findings = series_rows(datasets, &mut units).await;
@@ -326,6 +328,7 @@ async fn snapshot(
         filings,
         as_is_facts,
         candidates,
+        filing_templates,
         findings,
         standardized_facts,
         series_findings,
@@ -753,6 +756,34 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
 }
 
 #[test]
+fn should_assign_the_same_template_in_both_sources_for_the_fixture_filing() {
+    let (first, _) = &*SILVER;
+    let line = |row: &FilingTemplateRow| {
+        let assignment = &row.assignment;
+        format!(
+            "{} {} {}",
+            assignment.template.as_str(),
+            assignment.rule,
+            assignment.reason
+        )
+    };
+
+    let expected_result = BySource {
+        notes: vec!["industrial us-gaap/template/classified@1 AssetsCurrent reported".to_owned()],
+        instance: vec![
+            "industrial us-gaap/template/classified@1 AssetsCurrent reported".to_owned(),
+        ],
+    };
+
+    let result = BySource {
+        notes: first.filing_templates.notes.iter().map(line).collect(),
+        instance: first.filing_templates.instance.iter().map(line).collect(),
+    };
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn should_list_each_unit_with_rows_in_the_unit_manifests_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
 
@@ -765,6 +796,8 @@ fn should_list_each_unit_with_rows_in_the_unit_manifests_for_the_fixture_filing(
         "as_is_facts instance filing_day 2026-10-29 rows=613 files=1",
         "candidates notes notes_file 2026q4 rows=109 files=1",
         "candidates instance filing_day 2026-10-29 rows=109 files=1",
+        "filing_templates notes notes_file 2026q4 rows=1 files=1",
+        "filing_templates instance filing_day 2026-10-29 rows=1 files=1",
         "standardized_facts - series_base base-t23 rows=113 files=1",
         "findings - series_base base-t23 rows=2 files=1",
     ];

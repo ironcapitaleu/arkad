@@ -13,7 +13,7 @@
 > is a proposal.
 
 This document sets the filing step of the transform. A transform task turns one raw document into
-whole filings. Each filing becomes the rows of five silver datasets. The task runner, the silver
+whole filings. Each filing becomes the rows of six silver datasets. The task runner, the silver
 writer, the job plan, and the series step are set in
 [`silver_writer_and_jobs.md`](silver_writer_and_jobs.md). This document fills in the reader threads
 of that runner, and does not change its shape. The silver contract is
@@ -291,7 +291,7 @@ pub struct StandardizedFiling {
     pub template: Option<TemplateAssignment>, // the industry template
 }
 
-/// The rows of one filing for the five datasets of a transform unit.
+/// The rows of one filing for the six datasets of a transform unit.
 pub struct FilingRows {
     pub filing_id: FilingId,
     pub as_is_facts: Vec<AsIsFactRow>,
@@ -299,6 +299,7 @@ pub struct FilingRows {
     pub candidates: Vec<CandidateRow>,
     pub findings: Vec<FindingRow>,      // step = filing
     pub member_labels: Vec<MemberLabelRow>,
+    pub filing_templates: Vec<FilingTemplateRow>, // one row, or none
     pub counts: SourceCounts,
 }
 ```
@@ -343,8 +344,8 @@ pub struct FilingRows {
 - `StandardizeFiling` assigns the industry template of the consolidated company from the facts after
   the dedup ([ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md)). A filing without
   `Assets` near its period of report gets no template. An IFRS filing gets no template either.
-  `BuildFilingRows` does not write the template yet. The dataset `filing_templates` of
-  [`silver_layer.md`](silver_layer.md) will hold it.
+  `BuildFilingRows` gives a template its row of `filing_templates`
+  ([`silver_layer.md`](silver_layer.md#filing_templates)).
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

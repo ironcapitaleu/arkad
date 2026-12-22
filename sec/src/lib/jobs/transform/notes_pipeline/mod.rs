@@ -447,7 +447,7 @@ mod tests {
     async fn should_push_the_rows_of_the_fixture_filing_to_the_writer() {
         let archive = open(fixture_filing_members());
 
-        let expected_result = vec![613, 1, 109, 0, 0];
+        let expected_result = vec![613, 1, 109, 0, 0, 1];
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -478,7 +478,7 @@ Restricted Stock Units (RSUs) [Member]\t\n";
     {
         let archive = fixture_with_member_tags();
 
-        let expected_result = vec![613, 1, 109, 0, 2];
+        let expected_result = vec![613, 1, 109, 0, 2, 1];
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -490,7 +490,7 @@ Restricted Stock Units (RSUs) [Member]\t\n";
     async fn should_write_every_filing_when_the_filings_outnumber_the_channels() {
         let archive = filings_of(fixture_filing_members(), 10);
 
-        let expected_result = vec![6130, 10, 1090, 0, 0];
+        let expected_result = vec![6130, 10, 1090, 0, 0, 10];
 
         let (_, units) = run(archive).await;
         let result: Vec<u64> = units.into_iter().map(|unit| unit.row.row_count).collect();
@@ -552,6 +552,7 @@ Restricted Stock Units (RSUs) [Member]\t\n";
             (Some(NotesSplit::Buckets), 1090),
             (Some(NotesSplit::Buckets), 0),
             (Some(NotesSplit::Buckets), 0),
+            (Some(NotesSplit::Buckets), 10),
         ];
 
         let (_, units) = run(archive).await;
@@ -727,7 +728,7 @@ Restricted Stock Units (RSUs) [Member]\t\n";
     async fn should_write_the_unit_when_one_of_20_filings_is_rejected() {
         let archive = filings_with_rejected(20, 1);
 
-        let expected_result = vec![11_647, 19, 2071, 0, 0];
+        let expected_result = vec![11_647, 19, 2071, 0, 0, 19];
 
         let (_, finished, _) = run_to_finish(archive).await;
         let result: Vec<u64> = finished

@@ -6,7 +6,7 @@
 //! The work reads the stored documents of the day twice. The first pass learns the inputs of the
 //! unit, because rule 1 of a write needs them before the writer starts. If the day skips by rule 2,
 //! the work parses nothing. Otherwise the second pass runs the threads of the day and writes the
-//! five units of the key, and then the list file of the task.
+//! six units of the key, and then the list file of the task.
 //!
 //! ## Modules
 //!
@@ -77,7 +77,7 @@ where
 {
     type Error = FilingDayUnitError;
 
-    /// Writes the five units of the day of `unit`, and then the list file of the task.
+    /// Writes the six units of the day of `unit`, and then the list file of the task.
     ///
     /// The inputs of each unit are the key and the SHA-256 of each instance, each label file, and
     /// each `submissions` file of the day, as the first read gives them.
@@ -326,6 +326,7 @@ mod tests {
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
+                ("filing_templates".to_owned(), 1),
             ]),
         });
 
@@ -372,6 +373,7 @@ mod tests {
                 ("filings".to_owned(), 2),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
+                ("filing_templates".to_owned(), 2),
             ]),
         });
 
@@ -453,6 +455,7 @@ mod tests {
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
+                ("filing_templates".to_owned(), 1),
             ]),
         });
 
