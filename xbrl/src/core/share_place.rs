@@ -21,7 +21,8 @@ use super::taxonomy::share_class::ShareClassAxisKind;
 /// outstanding.
 pub const CLASS: &str = "core/share-total/class@3";
 
-/// The rule ID of the count of one component of equity.
+/// The rule ID of the count of one component of equity, for each share count except the common
+/// shares outstanding.
 pub const COMPONENT: &str = "core/share-total/component@1";
 
 /// Adds one candidate for each share count with one dimension on a share-class axis.
@@ -61,8 +62,7 @@ pub fn add_share_places(
         place_candidate(fact, registry, value, vec![fact.key()])
     });
     let blocked = copies.conflicts.iter().filter_map(|ranks| {
-        let mut inputs: Vec<FactKey> = ranks.iter().map(|rank| rank.key()).collect();
-        inputs.sort();
+        let inputs = ranks.iter().map(|rank| rank.key()).collect();
         place_candidate(ranks[0], registry, CandidateValue::Blocked, inputs)
     });
     let mut candidates = resolved.candidates;

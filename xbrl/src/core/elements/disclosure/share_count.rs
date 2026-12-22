@@ -250,15 +250,15 @@ mod tests {
     }
 
     #[test]
-    fn should_give_every_period_only_for_the_common_shares_outstanding() {
+    fn should_expect_a_period_only_for_the_common_shares_outstanding() {
         let concepts = ShareCountConcept::ALL;
 
-        let expected_result = vec![ShareCountConcept::SharesOutstanding];
+        let mut expected_result = vec![Cadence::WhenFiled; 17];
+        expected_result[0] = Cadence::EveryPeriod;
 
-        let result: Vec<ShareCountConcept> = concepts
+        let result: Vec<Cadence> = concepts
             .iter()
-            .copied()
-            .filter(|concept| concept.element().cadence() == Cadence::EveryPeriod)
+            .map(|concept| concept.element().cadence())
             .collect();
 
         assert_eq!(result, expected_result);
