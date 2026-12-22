@@ -36,8 +36,9 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
    count, and the scale check does not read it.
 5. **The two rules count one split once.** Gold takes the filings of a date in the order of filing.
    If a filing between the two filings of a pair already shows a split for that date, by either
-   rule, gold first divides the ratio of the pair by the ratio of that split. This holds for the
-   same date only. A company often leaves an older date as it was, and a division there gives a
+   rule, gold first divides the ratio of the pair by the ratio of that split. Gold divides only a
+   pair whose own ratio is a split ratio, so a pair with a ratio of 1 stays without a split. This
+   holds for the same date only. A company often leaves an older date as it was, and a division there gives a
    false reverse split.
 
 ## Options Considered
@@ -59,6 +60,8 @@ are correct.
   split. ADR 0143 measured that 0.6% of these class facts name preferred stock and 0.2% name
   treasury stock.
 - A filing that counts only some of the classes stays usable, so it can hide a split.
+- A split that a filing shows for another date nine or more months later counts twice, as for totals
+  today. STA-907 holds this case.
 - The rule reads only `CommonStockSharesOutstanding`. A company that files only the element
   `SharesOutstanding` of US GAAP gets no split. 11 of the 105 Notes fixtures file it without a
   count of common shares outstanding.

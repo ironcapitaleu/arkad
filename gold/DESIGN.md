@@ -415,7 +415,8 @@ filing with the latest earlier filing that is usable for the rule, for the same 
    of zero does not count, and the scale check does not read it.
 4. Steps 1 and 2 count one split once. If a filing between the two filings of a pair already shows a
    split for the same date, by either step, gold first divides the ratio of the pair by the ratio of
-   that split. Example: a 10-K gives a total and classes, a 10-Q after a split of 4 for 1 gives only
+   that split. Gold divides only a pair whose own ratio is a split ratio, so a pair with a ratio of 1
+   stays without a split. Example: a 10-K gives a total and classes, a 10-Q after a split of 4 for 1 gives only
    classes, and the next 10-K gives both. The 10-Q shows the split. The totals of the two 10-Ks give
    4 / 4 = 1, so the second 10-K shows no split.
 
