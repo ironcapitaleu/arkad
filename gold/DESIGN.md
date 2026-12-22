@@ -361,8 +361,9 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 ### `share_counts`
 
 > **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
-> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The SQL and the schema do not hold
-> this section yet. STA-904 and STA-898 build it.
+> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
+> the counts. The files do not hold this section yet, and `split_events` does not compare the
+> classes yet. STA-904 and STA-898 build both.
 
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
@@ -392,7 +393,8 @@ authorized shares as they are.
   wins over a Notes file, as in `shares`.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
   A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
-  because its inputs are already entries of their own.
+  because its inputs are entries of their own. Silver gives the entries for the inputs of
+  `common-stock` with STA-896. A unit written before STA-896 gets them from the full replay.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
 - `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the

@@ -59,7 +59,7 @@ resource "google_bigquery_routine" "gold_refresh_mirror" {
   routine_id      = "refresh_mirror"
   routine_type    = "PROCEDURE"
   language        = "SQL"
-  description     = "Copies the share totals of the changed candidate units of silver into `mirror_share_totals`, and writes `built_units`, `build_lock`, and `build_runs`. `mode` is `daily` or `full`"
+  description     = "Copies the share totals and the share counts of the changed candidate units of silver into `mirror_share_totals` and `mirror_share_counts`, and writes `built_units`, `build_lock`, and `build_runs`. `mode` is `daily` or `full`"
   definition_body = templatefile("${path.module}/../../gold/sql/refresh_mirror.sql", { gold = local.gold, silver = local.silver })
 
   arguments {

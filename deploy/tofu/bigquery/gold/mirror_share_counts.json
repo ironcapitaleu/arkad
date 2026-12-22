@@ -1,0 +1,105 @@
+{
+  "clustering": [
+    "concept",
+    "cik"
+  ],
+  "description": "One row per silver unit and share count of a filing, as filed, for the whole company, one class of stock, or one component of equity. A filing in an instance unit and in a Notes unit has each count twice",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the count"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "concept",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The standard concept, such as `CommonTreasurySharesHeld`"
+    },
+    {
+      "name": "kind",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The stock: `common`, `preferred`, `redeemable`, or `treasury`. Null if the filed element does not name it"
+    },
+    {
+      "name": "measure",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "What the count says: `outstanding`, `issued`, `authorized`, `held`, `bought_into_treasury`, `bought_back`, or `bought_and_retired`"
+    },
+    {
+      "name": "place",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "What the count covers: `company`, `class` for one class of stock, or `component` for one component of equity"
+    },
+    {
+      "name": "axis",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The axis of the class or the component, such as `ClassOfStock`. Null for the place `company`"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the class or the component as filed. Null for the place `company`"
+    },
+    {
+      "name": "period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the period of a flow, such as shares bought back. Null for a balance, and for a flow whose start the source does not give"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date of a balance, or the last day of the period of a flow"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The count of shares as filed, null if the transform blocked it"
+    },
+    {
+      "name": "rule",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The rule that gave the candidate, such as `core/share-total/class@3`"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date the SEC received the filing"
+    },
+    {
+      "name": "accepted",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the SEC accepted the filing"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the silver unit, such as `instance`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the silver unit that holds the count"
+    }
+  ]
+}
