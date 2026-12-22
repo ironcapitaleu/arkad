@@ -4,7 +4,7 @@
 //!
 //! ## Modules
 //!
-//! - [`builders`]: The helpers that build a fact at the quarter end and the US GAAP registry.
+//! - [`builders`]: The helpers that build a fact for a period, and the US GAAP registry.
 
 pub mod builders;
 

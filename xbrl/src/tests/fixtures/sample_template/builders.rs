@@ -45,8 +45,8 @@ pub fn instant(name: &str, value: &str) -> AsIsFact {
 ///
 /// # Panics
 ///
-/// Panics if `month` starts after [`QUARTER_END`], `name` is not a local name, or `value` is not a
-/// decimal number.
+/// Panics if `month` does not exist or starts after [`QUARTER_END`], `name` is not a local name, or
+/// `value` is not a decimal number.
 #[must_use]
 pub fn since(month: i8, name: &str, value: &str) -> AsIsFact {
     let duration = Duration::from_dates(date(2026, month, 1), QUARTER_END)

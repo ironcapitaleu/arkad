@@ -8,7 +8,7 @@
 //! - [`sample_fact`]: Builders of as-is facts, candidates, and standardized facts.
 //! - [`sample_taxonomy`]: A fake [`Taxonomy`](crate::core::taxonomy::Taxonomy) that declares
 //!   families and holds alias lists.
-//! - [`sample_template`]: Facts at a quarter end, and the US GAAP registry with its template rules.
+//! - [`sample_template`]: Facts for a period, and the US GAAP registry with its template rules.
 
 pub mod data;
 pub mod sample_fact;
