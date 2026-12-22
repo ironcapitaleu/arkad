@@ -133,7 +133,7 @@ fixtures hold six companies without the filed share counts. So `arkadic.com` can
 | ------ | -------------------------- | ---- |
 | **The bucket of development (chosen)** | 15,311 | One archive of 76 MB for each build of `main` |
 | New fixtures | Six | A new copy of the files after each change of the format |
-| A gold build in production first | All S&P 500 companies, the scope of `production` | The pipeline of production, which does not exist |
+| A gold build in production first | Every filer in the silver of production | The pipeline of production, which does not exist |
 
 The first row is the release `2026-12-22-49fb6936-3fd7-41d8-b323-4ac5838e0059` of development, read
 on 2026-12-22. The `Content-Length` of a `HEAD` request for its archive is 75,586,727 bytes. Its
@@ -149,8 +149,10 @@ Consequences:
   version, the build fails. So `main` must read the old and the new version before gold writes the
   new one, as [ADR 0122](0122-company-file-version-3-with-products-and-parts.md) decides for
   version 3.
-- The scope of `production` is the S&P 500. If that scope stays, the switch of decision 2 removes
-  about 14,800 companies from `arkadic.com`.
+- The gold files cover every filer in silver
+  ([ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md)). If production writes its first
+  release before its backfill is complete, the switch of decision 2 removes companies from
+  `arkadic.com`.
 
 Open questions. The first one narrows the question on a hook of `main` in the section "Open
 Questions":
