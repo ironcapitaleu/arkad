@@ -41,8 +41,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key that an ADR names: `classes` of `shares` is optional at version
-  3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)). A reader that finds
+  version, except an optional key that an ADR names. Two keys are optional at version 3: `classes` of
+  `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
+  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
@@ -361,16 +362,14 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 
 ### `share_counts`
 
-> **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
-> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
-> the counts, `split_events` compares the classes, and the table `share_counts` holds the entries.
-> The files do not hold this section yet. STA-898 builds it.
-
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
-value. The key is optional in the schema, so `schema_version` stays 3. The section holds two lists.
+value. The key is optional in the schema, so a company file of an earlier build stays valid at
+`schema_version` 3 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
+in each file. The section holds two lists, and both can be empty.
 
-**`counts`** has one entry per concept, place, and member:
+**`counts`** has one entry per concept, place, and member, sorted by concept, then by place (`company`,
+`class`, `component`), then by member:
 
 | Field | Value |
 | ----- | ----- |
@@ -379,12 +378,12 @@ value. The key is optional in the schema, so `schema_version` stays 3. The secti
 | `measure` | `outstanding`, `issued`, `authorized`, `held`, `bought_into_treasury`, `bought_back`, or `bought_and_retired` |
 | `place` | `company`, `class`, or `component` |
 | `member`, `name` | The member as filed and its name, by the rules of `shares`. Both are `null` for the place `company` |
-| `period_starts` | The first day of each period. The whole field is `null` for a balance |
+| `period_starts` | The first day of each period of shares bought back, or `null` where the source does not give it. The whole field is `null` for any other measure |
 | `period_ends` | The date of each balance, or the last day of each period |
-| `values` | The count as filed |
+| `values` | The count as filed, sorted by the last day of the period, then by the first day |
 | `filed` | The filing date of each value |
 
-**`splits`** has one entry per stock split that gold finds: `filed`, the date of the first filing
+**`splits`** has one entry per stock split that gold finds, sorted by date: `filed`, the date of the first filing
 that shows it, and `ratio`, the number of new shares per old share. To bring a value to the basis of
 the latest split, a reader multiplies it by the ratio of each split with a later `filed` date. The
 reader decides for which counts this is correct. A split of common stock often leaves preferred and

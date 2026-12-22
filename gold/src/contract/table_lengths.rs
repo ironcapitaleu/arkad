@@ -18,7 +18,8 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 /// The tables of a list file are the arrays of `columns`. The tables of a company file are
 /// `financials.annual` and `financials.quarterly` (`period_ends` and every array of `lines`,
 /// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
-/// the `shares_outstanding` of each class), `segments` (`fiscal_year_ends` and the `revenue` and
+/// the `shares_outstanding` of each class), each entry of `share_counts.counts` (`period_ends`,
+/// `values`, `filed`, and `period_starts` unless it is null), `segments` (`fiscal_year_ends` and the `revenue` and
 /// `operating_income` of each segment), and `filings`.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
@@ -62,6 +63,15 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
                 ));
             }
             tables.push(("shares".to_owned(), arrays));
+            let counts = body["share_counts"]["counts"].as_array();
+            for (index, count) in counts.into_iter().flatten().enumerate() {
+                let arrays = ["period_ends", "period_starts", "values", "filed"]
+                    .into_iter()
+                    .filter(|column| !count[*column].is_null())
+                    .map(|column| (column.to_owned(), &count[column]))
+                    .collect();
+                tables.push((format!("share_counts.counts.{index}"), arrays));
+            }
             let segments = &body["segments"];
             let mut arrays = vec![("fiscal_year_ends".to_owned(), &segments["fiscal_year_ends"])];
             let entries = segments["segments"].as_array().into_iter().flatten();
@@ -209,6 +219,41 @@ mod tests {
             FileCheck::TableLengths,
             "Table 'shares' has 2 entries in 'period_ends' and 1 in 'classes.1.shares_outstanding'",
         ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_share_count_when_it_has_fewer_values_than_period_ends() {
+        let body = json!({"share_counts": {"counts": [
+            {"period_ends": ["2025-06-30"], "period_starts": null, "values": [7], "filed": ["2025-08-01"]},
+            {
+                "period_ends": ["2025-06-30", "2025-06-30"],
+                "period_starts": [null, "2025-04-01"],
+                "values": [30],
+                "filed": ["2025-08-01", "2025-08-01"]
+            }
+        ]}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'share_counts.counts.1' has 2 entries in 'period_ends' and 1 in 'values'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_a_share_count_has_no_period_starts() {
+        let body = json!({"share_counts": {"counts": [
+            {"period_ends": ["2025-06-30"], "period_starts": null, "values": [7], "filed": ["2025-08-01"]}
+        ]}});
+
+        let expected_result = Ok(());
 
         let result = check_table_lengths(FileKind::Company, &body);
 

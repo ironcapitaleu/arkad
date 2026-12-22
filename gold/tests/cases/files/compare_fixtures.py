@@ -51,6 +51,8 @@ def main():
             }
         else:
             company = read_fixture(FIXTURES / "companies" / f"{cik}.json")
+            # The key is optional in the contract, and `files.sql` always writes it.
+            company.setdefault("share_counts", {"counts": [], "splits": []})
             inputs = company_inputs(company, screener)
             wanted = {f"companies/{cik}.json": company}
         label = cik or "lists"
@@ -150,6 +152,8 @@ def company_inputs(company, screener):
         "gold.filings": [{key: value for key, value in row.items() if value is not None} for row in filing_rows],
         "gold.screener": [row for row in screener_rows(screener) if row["cik"] == cik],
         "gold.shares": share_rows(cik, company["shares"]),
+        "gold.share_counts": share_count_rows(cik, company["share_counts"]["counts"]),
+        "gold.split_events": [dict(split, cik=cik) for split in company["share_counts"]["splits"]],
         "gold.segments": segment_rows(cik, company["segments"]),
     }
     inputs.update(financial_rows(cik, company["financials"]))
@@ -201,6 +205,17 @@ def share_rows(cik, shares):
             zip(shares["period_ends"], shares["shares_outstanding"], shares["split_factor"])
         )
     ]
+
+
+def share_count_rows(cik, counts):
+    rows = []
+    for entry in counts:
+        starts = entry["period_starts"] or [None] * len(entry["period_ends"])
+        key = {name: entry[name] for name in ("concept", "kind", "measure", "place", "member", "name")}
+        for start, end, value, filed in zip(starts, entry["period_ends"], entry["values"], entry["filed"]):
+            row = dict(key, cik=cik, period_start=start, period_end=end, value=value, filed=filed)
+            rows.append({name: item for name, item in row.items() if item is not None})
+    return rows
 
 
 def segment_rows(cik, segments):

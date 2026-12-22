@@ -1,9 +1,9 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments. Tickets: STA-719, STA-848.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events. Tickets: STA-719, STA-848, STA-898.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
 -- itself: TO_JSON_STRING quotes a BIGNUMERIC and a large INT64, and the contract needs numbers.
--- - An amount (BIGNUMERIC) and a share count (INT64) print with CAST AS STRING: digits, no exponent,
+-- - An amount (BIGNUMERIC) and a share count (INT64 or BIGNUMERIC) print with CAST AS STRING: digits, no exponent,
 --   no trailing zeros.
 -- - A ratio (FLOAT64) prints with CAST AS STRING, the shortest text that reads back as the same
 --   value. NaN and infinity print as null.
@@ -12,8 +12,7 @@
 -- A table that a file shows as columns gets one array entry per period, fiscal year, or company.
 -- So all arrays of one table have the same length. If an input table holds two rows for one entry,
 -- the step fails. The second row would shift every later entry of its array to the wrong period.
--- The tables tickers and split_events reach the files through companies, shares, and
--- per_share_lines, so this file does not read them.
+-- The table tickers reaches the files through companies, so this file does not read it.
 WITH
 -- `companies.json` has schema version 2. `screener.json` and the company files have schema
 -- version 3.
@@ -299,6 +298,63 @@ shares AS (
   GROUP BY share_columns.cik, share_columns.columns_json
 ),
 
+-- One entry per concept, place, and member of `share_counts`, with one value per period. The place
+-- `company` comes first, then the classes, then the components. Only shares bought back have a first
+-- day of the period. For any other count, `period_starts` is null.
+share_count_entries AS (
+  SELECT
+    cik,
+    concept,
+    place,
+    member,
+    CONCAT(
+      '{"concept":', TO_JSON_STRING(concept),
+      ',"kind":', TO_JSON_STRING(ANY_VALUE(kind)),
+      ',"measure":', TO_JSON_STRING(ANY_VALUE(measure)),
+      ',"place":', TO_JSON_STRING(place),
+      ',"member":', TO_JSON_STRING(member),
+      ',"name":', TO_JSON_STRING(ANY_VALUE(name)),
+      ',"period_starts":', IF(
+        ANY_VALUE(measure) IN ('bought_into_treasury', 'bought_back', 'bought_and_retired'),
+        CONCAT('[', STRING_AGG(TO_JSON_STRING(period_start), ',' ORDER BY period_end, period_start), ']'),
+        'null'
+      ),
+      ',"period_ends":[', STRING_AGG(TO_JSON_STRING(period_end), ',' ORDER BY period_end, period_start),
+      '],"values":[', STRING_AGG(CAST(value AS STRING), ',' ORDER BY period_end, period_start),
+      '],"filed":[', STRING_AGG(TO_JSON_STRING(filed), ',' ORDER BY period_end, period_start),
+      ']}'
+    ) AS entry_json
+  FROM `${gold}.share_counts`
+  GROUP BY cik, concept, place, member
+  HAVING IF(
+    COUNT(*) > COUNT(DISTINCT CONCAT(TO_JSON_STRING(period_start), TO_JSON_STRING(period_end))),
+    ERROR(CONCAT('gold.share_counts holds two rows of one period of ', concept, ' for ', cik)),
+    TRUE
+  )
+),
+
+share_count_lists AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      entry_json,
+      ',' ORDER BY concept, CASE place WHEN 'company' THEN 0 WHEN 'class' THEN 1 ELSE 2 END, member
+    ) AS counts_json
+  FROM share_count_entries
+  GROUP BY cik
+),
+
+split_lists AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      CONCAT('{"filed":', TO_JSON_STRING(filed), ',"ratio":', CAST(ratio AS STRING), '}'),
+      ',' ORDER BY filed, filing_id
+    ) AS splits_json
+  FROM `${gold}.split_events`
+  GROUP BY cik
+),
+
 segment_years AS (
   SELECT cik, fiscal_year_end
   FROM `${gold}.segments`
@@ -406,7 +462,9 @@ company_files AS (
       ',"sic":', TO_JSON_STRING(companies.sic),
       '},"financials":', financials.financials_json,
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
-      ',"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
+      ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),
+      '],"splits":[', IFNULL(split_lists.splits_json, ''),
+      ']},"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
       ',"filings":', IFNULL(
         filings.filings_json,
         '{"accession_number":[],"form":[],"filed":[],"period_of_report":[],"fiscal_year":[],"fiscal_period":[]}'
@@ -417,6 +475,8 @@ company_files AS (
   CROSS JOIN header
   JOIN financials USING (cik)
   LEFT JOIN shares USING (cik)
+  LEFT JOIN share_count_lists USING (cik)
+  LEFT JOIN split_lists USING (cik)
   LEFT JOIN segments USING (cik)
   LEFT JOIN filings USING (cik)
 ),
