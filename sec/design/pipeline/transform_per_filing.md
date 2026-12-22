@@ -347,7 +347,7 @@ pub struct FilingRows {
   `BuildFilingRows` gives a template its row of `filing_templates`
   ([`silver_layer.md`](silver_layer.md#filing_templates)). A unit key of `transform_version` 11 can
   lack its unit of `filing_templates`, and a unit key of an older version has none. A full replay
-  writes it, which the project lead starts.
+  writes the missing unit. The project lead starts the replay.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

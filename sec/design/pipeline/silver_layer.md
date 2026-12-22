@@ -318,7 +318,7 @@ its own adds one row. The standardize filing step writes the rows next to `candi
   Neither does a filing whose taxonomy has no template rules, such as IFRS. A read never replaces a
   missing row with `industrial`.
 - **No unit.** A unit key of `transform_version` 11 can lack its unit of `filing_templates`, and a
-  unit key of an older version has none. Its filings then have no row, also if a rule gives them a
+  unit key of an older version has none. Its filings then have no row, even if a rule gives them a
   template. `unit_manifests` tells this case from "No row": it has no `filing_templates` row for
   the unit key. A full replay writes the missing units: `transform-notes` for the Notes files, and
   `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead starts it.

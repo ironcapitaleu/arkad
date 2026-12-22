@@ -137,23 +137,30 @@ still needs a new `transform_version`, as decision 8 says.
 
 The transform task writes the new dataset `filing_templates` next to five existing datasets. No
 decision above says whether a new dataset needs a new `transform_version`.
+[ADR 0029](0029-segment-values-keep-their-dimensions.md), Amendment 3, kept the version for
+`member_labels`. This amendment makes that a rule for each new dataset.
 
 - The new dataset changes no row and no byte form of the five others, so their digests stay equal.
 - The writer skips a unit per dataset, if the current unit has the same `input_digest` and
-  `transform_version`. A new dataset has no current unit, so a rerun at the same version writes it.
+  `transform_version`. A new dataset has no current unit, so a rerun writes it.
   A test of the transform unit writer shows this for `filing_templates`.
 - A new version makes a full replay write the units of all six datasets again, five of them with
   the same rows.
 
 ### Decision
 
-A new dataset does not change `TRANSFORM_VERSION`. A rerun writes only the units of the new dataset.
+A new dataset does not change `TRANSFORM_VERSION`. If the inputs and the version of a unit key are
+unchanged, a rerun writes only its unit of the new dataset.
 
 ### Consequences
 
 - The `transform_version` of a unit does not show whether its unit key has a unit of the new
   dataset. A reader finds this in `unit_manifests`.
-- An older unit key gets its unit of the new dataset only from a replay.
+- If the inputs or the version of a unit key changed, a rerun writes its units of all datasets. A
+  filing day has new inputs after a new fetch of a `submissions` file that it used.
+- The daily run lists the filing days of its window again, so it writes their units of the new
+  dataset. A filing day outside the window gets its unit only from a replay. So does each Notes
+  file.
 - The amendment does not cover a new column, or a new row in an existing dataset.
 
 ## Options Considered
