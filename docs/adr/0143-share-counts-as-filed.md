@@ -92,6 +92,6 @@ Measured on 2026-12-22 on the current files of `as_is_facts` in dev, for STA-894
   [Findings: Which Share Counts Companies Report (STA-894)](https://linear.app/state-machine/document/findings-which-share-counts-companies-report-sta-894-db36428fc92d),
   accessed 2026-12-22: the counts of "Options Considered".
 - The same Linear document, "Class Names per Element": the counts of "Assumptions", and how to
-  repeat them.
+  repeat them. The counts cover facts with one dimension, the class.
 - Brown-Forman (CIK 0000014693) in the gold files of 2026-12-21 in dev: total 917,406,000 at
   2026-04-30, with the combined class at 458,703,000.
