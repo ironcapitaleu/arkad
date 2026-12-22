@@ -67,6 +67,42 @@ Terms:
    compares the output with the expected rows. It reads no real table and writes no table. CI runs
    no BigQuery query.
 
+## Amendment 1: Two Staging Tables Name the Current Files
+
+Date: 2026-12-22. Decided by the agent of STA-899.
+
+### Reason
+
+Part 3 of the decision reads a silver view in full. A view limits its rows to the files of the
+current units with a subquery. In a small query, BigQuery skips the other files. In the queries of
+`mirror_standardized_facts` and `mirror_member_labels`, it billed the files of the replaced units
+too. Silver keeps those files, so each full replay raised the bill: `build_mirror_standardized_facts`
+billed 9.07 GB on 2026-12-08, 13.73 GB on 2026-12-21, and 17.89 GB on 2026-12-22. After one more
+replay it needs 22.54 GB, above its cap of 20 GB, so the daily build fails.
+
+### Decision
+
+1. **These two procedures read the external tables of all units, also for `findings`.** Each
+   procedure reads the unit keys and the files of the current units from `silver.unit_manifests`
+   into two script variables, in one statement, as `refresh_mirror` does. The `SELECT` filters on
+   both.
+2. **The filter on the files is needed next to the filter on the unit keys.** A Notes unit keeps its
+   key in each replay, so its folder holds the file of each replay.
+3. **The caps stay as they are.** A higher cap hides the growth, and the next replay reaches it.
+
+`mirror_filings` and `mirror_segment_axes` keep the views. A read of
+`mirror_filings` billed 0.34 GB on 2026-12-22.
+
+### Consequences
+
+- The bill of the two steps follows the size of the current units, not the count of the replays. On
+  2026-12-22 the steps billed 5.94 GB and 3.10 GB, against 22.54 GB and 15.58 GB through the views.
+  The count and the hash of the rows were the same. A read of the same columns of the one current
+  base of `standardized_facts` billed 5.63 GB, so the facts step reads one copy.
+- These two files use the variables `current_unit_keys` and `current_paths` next to `${gold}` and
+  `${silver}`. A case of `gold/tests/run.py` sets them in `args`.
+- If another step that reads a view passes 5 GB, give it the same two variables.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

@@ -1,4 +1,16 @@
 -- Rebuilds `${table}` from the SELECT of `gold/sql/${table}.sql`.
+%{ if length(current_files_datasets) > 0 ~}
+-- The unit keys and the files of the current units of ${join(", ", current_files_datasets)}. In
+-- variables, they let BigQuery skip the files of replaced units. A view gives no such limit to a
+-- large query. One statement sets both, so both come from the same manifests.
+DECLARE current_unit_keys ARRAY<STRING>;
+DECLARE current_paths ARRAY<STRING>;
+SET (current_unit_keys, current_paths) = (
+  SELECT AS STRUCT ARRAY_AGG(DISTINCT unit_key), ARRAY_AGG(file.item.path)
+  FROM `${silver}.unit_manifests`, UNNEST(files) AS file
+  WHERE dataset IN (${join(", ", [for dataset in current_files_datasets : "'${dataset}'"])})
+);
+%{ endif ~}
 TRUNCATE TABLE `${gold}.${table}`;
 %{ if optional_silver_table == "" ~}
 INSERT INTO `${gold}.${table}` (${columns})

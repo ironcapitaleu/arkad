@@ -1,0 +1,24 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "TreasuryStockCommon",
+    "role": "label",
+    "label": "Treasury Stock, Common",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-12-03/part-1.parquet",
+    "loaded_at": "2026-12-04T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "TreasuryStockCommon",
+    "role": "label",
+    "label": "Label of a Replaced File",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-12-03/part-0.parquet",
+    "loaded_at": "2026-12-05T06:00:00Z"
+  }
+]

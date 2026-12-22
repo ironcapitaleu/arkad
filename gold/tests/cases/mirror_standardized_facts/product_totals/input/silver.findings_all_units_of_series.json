@@ -29,7 +29,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -61,7 +63,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -93,7 +97,9 @@
     "step": "series",
     "change": "resolved",
     "computed_at": "2026-12-02T10:00:00Z",
-    "loaded_at": "2026-12-02T10:00:00Z"
+    "loaded_at": "2026-12-02T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -125,7 +131,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "Restatement",
@@ -157,7 +165,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -189,7 +199,9 @@
     "step": "filing",
     "change": null,
     "computed_at": null,
-    "loaded_at": null
+    "loaded_at": null,
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -221,7 +233,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -253,7 +267,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -285,7 +301,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -317,7 +335,9 @@
     "step": "series",
     "change": "resolved",
     "computed_at": "2026-12-02T10:00:00Z",
-    "loaded_at": "2026-12-02T10:00:00Z"
+    "loaded_at": "2026-12-02T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -349,7 +369,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-03T10:00:00Z",
-    "loaded_at": "2026-12-03T10:00:00Z"
+    "loaded_at": "2026-12-03T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -381,7 +403,9 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "kind": "ProductTotal",
@@ -413,6 +437,42 @@
     "step": "series",
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
-    "loaded_at": "2026-12-01T10:00:00Z"
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  },
+  {
+    "kind": "ProductTotal",
+    "entity_id": "320193",
+    "concepts": [
+      {
+        "item": "Revenue"
+      }
+    ],
+    "periods": [
+      {
+        "item": {
+          "period_end": "2026-09-26",
+          "quarters": 4,
+          "period_start": null
+        }
+      }
+    ],
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrServiceAxis",
+          "member": "ProductMember"
+        }
+      }
+    ],
+    "filing_id": "sec:0000320193-26-000001",
+    "step": "series",
+    "change": "resolved",
+    "computed_at": "2026-12-09T10:00:00Z",
+    "loaded_at": "2026-12-01T10:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/findings/unit_key=base-2026-12-04T165348.361Z-t0/part-1.parquet"
   }
 ]

@@ -20,7 +20,8 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
 
 1. It checks the filter on the silver units in each file of `gold/sql/`. A file fails the run in
    one of these cases:
-   - A statement reads a table `<dataset>_all_units` and holds no `unit_key IN UNNEST(`.
+   - A statement reads tables of all units, such as `candidates_all_units` or
+     `findings_all_units_of_series`, and holds fewer filters `unit_key IN UNNEST(` than such tables.
    - It holds `(source, unit_key)` or `(unit_key, source)`.
    - It holds a `STRUCT(` with `unit_key` in its arguments.
 
@@ -55,7 +56,7 @@ for a case that tests the runner itself:
 
 | File | Content |
 | ---- | ------- |
-| `case.json` | `{"description": "…", "sql": "statement_lines.sql", "mode": "select", "args": {}}`. `description` says what the case checks. `sql` names a file of `gold/sql/`. A value that starts with `./` is a path relative to the case folder. `mode` is `select` or `script`. `args` holds the arguments of a script: string, integer, number, or boolean. If the case has `error`, BigQuery must stop the script with an error whose text holds that value, whitespace aside. Such a case needs no expected file. |
+| `case.json` | `{"description": "…", "sql": "statement_lines.sql", "mode": "select", "args": {}}`. `description` says what the case checks. `sql` names a file of `gold/sql/`. A value that starts with `./` is a path relative to the case folder. `mode` is `select` or `script`. `args` holds the variables of the SQL file: string, integer, number, boolean, or list of strings. The files `mirror_standardized_facts.sql` and `mirror_member_labels.sql` need `current_unit_keys` and `current_paths`. If the case has `error`, BigQuery must stop the script with an error whose text holds that value, whitespace aside. Such a case needs no expected file. |
 | `input/<dataset>.<table>.json` | A JSON array of row objects, such as `input/gold.mirror_filings.json` or `input/silver.filings.json`. |
 | `expected/<table>.json` | A JSON array of the expected rows. In mode `select`, `<table>` is the name of the SQL file. In mode `script`, it is a gold table that the script writes. |
 

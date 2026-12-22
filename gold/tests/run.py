@@ -40,6 +40,7 @@ SILVER_PATH_COLUMNS = {
     "filings": ["source", "unit_key"],
     "candidates": ["source", "unit_key"],
     "findings": ["source", "unit_key"],
+    "findings_all_units_of_series": ["unit_key"],
     "member_labels": ["source", "unit_key"],
     "filing_templates": ["source", "unit_key"],
     "standardized_facts": ["unit_key"],
@@ -75,7 +76,7 @@ REFERENCE = re.compile(r"`?\$\{(gold|silver)\}\.(\w+)`?")
 FILE_NAME = re.compile(r"\b_FILE_NAME\b", re.IGNORECASE)
 STRUCT_CALL = re.compile(r"\bSTRUCT\s*\(", re.IGNORECASE)
 UNIT_KEY_IN_UNNEST = re.compile(r"\bunit_key\s+IN\s+UNNEST\s*\(", re.IGNORECASE)
-ALL_UNITS_TABLE = re.compile(r"\b\w+_all_units\b")
+ALL_UNITS_TABLE = re.compile(r"\b(\w+)_all_units(?:_\w+)?\b")
 TUPLE_OF_UNIT_KEY = re.compile(
     r"\(\s*(?:source\s*,\s*unit_key|unit_key\s*,\s*source)\s*\)", re.IGNORECASE
 )
@@ -133,11 +134,13 @@ def lint_sql_files():
 def lint_unit_filter(text):
     """Returns why the text reads every silver unit, or `None`."""
     for statement in text.split(";"):
-        table = ALL_UNITS_TABLE.search(statement)
-        if table and not UNIT_KEY_IN_UNNEST.search(statement):
+        tables = [match.group(0) for match in ALL_UNITS_TABLE.finditer(statement)]
+        filters = len(UNIT_KEY_IN_UNNEST.findall(statement))
+        if filters < len(tables):
+            names = ", ".join(f"`{table}`" for table in tables)
             return (
-                f"a statement reads `{table.group(0)}` with no `unit_key IN UNNEST(`, "
-                "so it reads every unit"
+                f"a statement reads {names} with {filters} of {len(tables)} filters "
+                "`unit_key IN UNNEST(`, so it reads every unit of a table"
             )
     for match in STRUCT_CALL.finditer(text):
         if "unit_key" in parenthesized(text, match.end() - 1):
@@ -307,7 +310,10 @@ def declare(name, value):
         return f"DECLARE {name} FLOAT64 DEFAULT CAST('{value}' AS FLOAT64);"
     if isinstance(value, str):
         return f"DECLARE {name} STRING DEFAULT {string_literal(value)};"
-    raise CaseError(f"the argument `{name}` is no string, number, or boolean")
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        items = ", ".join(string_literal(item) for item in value)
+        return f"DECLARE {name} ARRAY<STRING> DEFAULT [{items}];"
+    raise CaseError(f"the argument `{name}` is no string, number, boolean, or list of strings")
 
 
 # --- Schemas and literals ---------------------------------------------------------------------
@@ -319,13 +325,14 @@ def gold_schema(table):
 
 
 def silver_schema(table):
-    dataset = table.removesuffix("_all_units")
+    all_units = ALL_UNITS_TABLE.fullmatch(table)
+    dataset = all_units.group(1) if all_units else table
     path = SILVER_SCHEMAS / f"{dataset}.json"
     if not path.is_file():
         return None
     fields = read_json(path)
     path_columns = SILVER_PATH_COLUMNS.get(table, SILVER_PATH_COLUMNS.get(dataset, []))
-    if table.endswith("_all_units"):
+    if all_units:
         path_columns = path_columns + [FILE_NAME_COLUMN]
     names = {field["name"] for field in fields}
     return fields + [{"name": name, "type": "STRING", "mode": "NULLABLE"} for name in path_columns if name not in names]

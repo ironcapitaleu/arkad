@@ -28,7 +28,8 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "entity_id": "320193",
@@ -59,7 +60,8 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "entity_id": "320193",
@@ -90,7 +92,8 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "entity_id": "320193",
@@ -121,7 +124,8 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "entity_id": "320193",
@@ -152,7 +156,8 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   },
   {
     "entity_id": "320193",
@@ -183,6 +188,7 @@
     "change": "new",
     "computed_at": "2026-12-01T10:00:00Z",
     "loaded_at": "2026-12-01T11:00:00Z",
-    "unit_key": "base-2026-12-04T165348.361Z-t0"
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
   }
 ]

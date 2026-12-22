@@ -1,8 +1,10 @@
--- Table: mirror_standardized_facts. Inputs: silver.standardized_facts, silver.findings. Tickets: STA-713, STA-824.
+-- Table: mirror_standardized_facts. Inputs: silver.standardized_facts_all_units, silver.findings_all_units_of_series. Tickets: STA-713, STA-824.
 -- One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with
 -- dimensions enters only as a one-year `Revenue` or `OperatingIncome`.
 -- The rule of the current row is in `gold/DESIGN.md`, "Current Rows". A fact with the key and the
 -- filing of an open `ProductTotal` finding stays out: it sums other product values of that filing.
+-- The build procedure sets `current_unit_keys` and `current_paths`, the unit keys and the files of
+-- the current units. The two filters let BigQuery skip every other folder and file.
 WITH
   -- The open `ProductTotal` findings: the latest series row of each key is not `resolved`.
   product_totals AS (
@@ -14,8 +16,10 @@ WITH
       unit,
       TO_JSON_STRING(dimensions) AS dimensions_key,
       filing_id
-    FROM `${silver}.findings`
-    WHERE kind = 'ProductTotal'
+    FROM `${silver}.findings_all_units_of_series`
+    WHERE unit_key IN UNNEST(current_unit_keys)
+      AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(current_paths)
+      AND kind = 'ProductTotal'
       AND step = 'series'
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY entity_id, TO_JSON_STRING(concepts), TO_JSON_STRING(periods), unit,
@@ -53,8 +57,10 @@ FROM (
     inputs[SAFE_OFFSET(0)].item.filing_id AS filing_id,
     computed_at,
     change
-  FROM `${silver}.standardized_facts`
-  WHERE (
+  FROM `${silver}.standardized_facts_all_units`
+  WHERE unit_key IN UNNEST(current_unit_keys)
+    AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(current_paths)
+    AND (
       ARRAY_LENGTH(dimensions) = 0
       OR (concept IN ('Revenue', 'OperatingIncome') AND quarters = 4)
     )

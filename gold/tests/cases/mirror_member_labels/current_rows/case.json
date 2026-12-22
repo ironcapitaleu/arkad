@@ -2,5 +2,18 @@
   "description": "Checks one row per filing, member, and role. The row of the instance document wins over a Notes row, and among Notes rows the latest `loaded_at` wins. A role other than `label` and `terseLabel`, and a member that no fact of `mirror_standardized_facts` names, do not count. A label of a filing whose facts do not name the member does not count, even if a fact of another filing names it. The CIK gets ten digits.",
   "sql": "mirror_member_labels.sql",
   "mode": "select",
-  "args": {}
+  "args": {
+    "current_unit_keys": [
+      "2026_02",
+      "2026-02-10",
+      "2026q1",
+      "2025-02-10"
+    ],
+    "current_paths": [
+      "member_labels/source=notes/unit_key=2026_02/part-0.parquet",
+      "member_labels/source=instance/unit_key=2026-02-10/part-0.parquet",
+      "member_labels/source=notes/unit_key=2026q1/part-0.parquet",
+      "member_labels/source=instance/unit_key=2025-02-10/part-0.parquet"
+    ]
+  }
 }
