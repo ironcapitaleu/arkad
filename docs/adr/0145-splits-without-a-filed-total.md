@@ -62,6 +62,9 @@ are correct.
 - A filing that counts only some of the classes stays usable, so it can hide a split.
 - A split that a filing shows for another date nine or more months later counts twice, as for totals
   today. STA-907 holds this case.
+- Two splits that filings show for one date can give a wrong ratio, if the filings alternate between
+  a total and classes. If the ratio of both splits together is no split ratio, gold misses the
+  second split.
 - The rule reads only `CommonStockSharesOutstanding`. A company that files only the element
   `SharesOutstanding` of US GAAP gets no split. 11 of the 105 Notes fixtures file it without a
   count of common shares outstanding.
