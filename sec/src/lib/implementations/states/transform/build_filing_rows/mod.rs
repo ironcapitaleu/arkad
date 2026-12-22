@@ -299,8 +299,8 @@ impl fmt::Display for BuildFilingRows {
     }
 }
 
-/// Writes the accession number and the number of rows of each dataset of the output. It writes no
-/// row.
+/// Writes the accession number and the number of rows of `as_is_facts`, `candidates`, and
+/// `findings` in the output. It writes no row.
 impl Serialize for BuildFilingRows {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("BuildFilingRows", 4)?;

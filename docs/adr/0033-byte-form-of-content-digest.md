@@ -125,6 +125,37 @@ still needs a new `transform_version`, as decision 8 says.
   such units before the first release.
 - The amendment does not say when the first release is. The project owner names it.
 
+## Amendment 3: A New Dataset Keeps `TRANSFORM_VERSION`
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-22 |
+| Decided by | The agent of STA-875 |
+| Ticket | ([STA-875](https://linear.app/state-machine/issue/STA-875), accessed 2026-12-22) |
+
+### Why
+
+The transform task writes the new dataset `filing_templates` next to five existing datasets. No
+decision above says whether a new dataset needs a new `transform_version`.
+
+- The new dataset changes no row and no byte form of the five others, so their digests stay equal.
+- The writer skips a unit per dataset, if the current unit has the same `input_digest` and
+  `transform_version`. A new dataset has no current unit, so a rerun at the same version writes it.
+  A test of the transform unit writer shows this for `filing_templates`.
+- A new version makes a full replay write the units of all six datasets again, five of them with
+  the same rows.
+
+### Decision
+
+A new dataset does not change `TRANSFORM_VERSION`. A rerun writes only the units of the new dataset.
+
+### Consequences
+
+- The `transform_version` of a unit does not show whether its unit key has a unit of the new
+  dataset. A reader finds this in `unit_manifests`.
+- An older unit key gets its unit of the new dataset only from a replay.
+- The amendment does not cover a new column, or a new row in an existing dataset.
+
 ## Options Considered
 
 Compared on 2026-11-16, on the facts in "Context".

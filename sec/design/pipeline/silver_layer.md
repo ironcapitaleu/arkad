@@ -317,6 +317,11 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 - **No row.** A filing without a consolidated `Assets` value at its period of report has no row.
   Neither does a filing whose taxonomy has no template rules, such as IFRS. A read never replaces a
   missing row with `industrial`.
+- **No unit.** A unit key of `transform_version` 11 can lack its unit of `filing_templates`, and a
+  unit key of an older version has none. Its filings then have no row, also if a rule gives them a
+  template. `unit_manifests` tells this case from "No row": it has no `filing_templates` row for
+  the unit key. A full replay writes the missing units: `transform-notes` for the Notes files, and
+  `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead starts it.
 - **Dates.** The dataset has no `filed`, `accepted`, or `period_of_report`. A read joins `filings` on
   `filing_id`.
 - **One row per filing across sources.** A read runs the steps of [Current Facts](#current-facts), as
@@ -968,10 +973,10 @@ one hour, and each replay of the backfill runs every Notes file again.
   in B and in C (`part-<n>.parquet`)
   ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1). It then drops the rows, so it never holds
   a whole Notes file.
-  Inside a part, rows sort by `filing_id`.
-- `candidates` sorts each part by `entity_bucket`, then by `filing_id`, and starts a new row group
-  at each change of `entity_bucket`. A series task reads the row groups of its entity bucket from
-  every part.
+  Inside a part, rows sort by `filing_id`, except in `candidates` and `filing_templates`.
+- `candidates` and `filing_templates` sort each part by `entity_bucket`, then by `filing_id`, and
+  start a new row group at each change of `entity_bucket`. A series task reads the row groups of its
+  entity bucket from every part of `candidates`.
 
 Inflate time for `2024q1`, with 2.7 GB of `num.tsv` and `txt.tsv` at about 330 MB/s on one core
 (estimate): about 8 s with C, about 90 s with B. In three of the six measured files

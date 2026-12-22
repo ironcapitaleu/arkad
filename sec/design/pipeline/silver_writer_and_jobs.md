@@ -254,7 +254,8 @@ of one task.
 
 `TransformUnitWriter` writes the six units of one key of a transform task. It starts one
 `UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all six skip. If only some
-skip, it writes the others, so a new dataset gets its unit at an unchanged `transform_version`. It takes the
+skip, it writes the others, so a new dataset gets its unit at an unchanged `transform_version`
+([ADR 0033](../../../docs/adr/0033-byte-form-of-content-digest.md), Amendment 3). It takes the
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own

@@ -345,7 +345,9 @@ pub struct FilingRows {
   the dedup ([ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md)). A filing without
   `Assets` near its period of report gets no template. An IFRS filing gets no template either.
   `BuildFilingRows` gives a template its row of `filing_templates`
-  ([`silver_layer.md`](silver_layer.md#filing_templates)).
+  ([`silver_layer.md`](silver_layer.md#filing_templates)). A unit key of `transform_version` 11 can
+  lack its unit of `filing_templates`, and a unit key of an older version has none. A full replay
+  writes it, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
