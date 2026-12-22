@@ -619,7 +619,7 @@ The script picks its source by the branch that Pages builds, from `CF_PAGES_BRAN
 
 `main` reads the bucket of development until production has a release
 ([ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md), Amendment 2). The daily
-run starts no build of `main`, so its data has the date of its last build.
+run starts no build of `main`, so the data of `main` has the date of the last build of `main`.
 
 The bucket name is not secret, so it is a constant of the script. A push to the frontend also
 builds with the current release, so the data and the code deploy on their own schedules.
