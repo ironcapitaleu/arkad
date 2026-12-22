@@ -614,9 +614,10 @@ most one label of the group. The levels, from the lowest to the highest:
   the label blocks only the merge, and the review loop goes on. Only a person removes it there.
 - **If you are blocked**, or the next step needs the owner, set the ticket to `needs-human` and
   comment what you need. Decide every other open choice alone.
-- **Read the label again** right before you merge. If a person lowered or removed it, do not merge.
-- No label replaces a question that this section, "Pull Request Creation", or a skill requires,
-  such as the one before a deploy to prod.
+- **Read the label again** right before you merge. If a person lowered or removed it, or you
+  cannot read it, do not merge.
+- No label replaces a question that "Working on Your Own", "Pull Request Creation", or a skill
+  requires, such as the one before a deploy to prod.
 
 The `linear` skill holds the label IDs.
 

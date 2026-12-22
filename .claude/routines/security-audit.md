@@ -79,7 +79,7 @@ Any other failing step or required check, any new advisory, or any pending requi
 10. Push with `git push -u origin <branch>`. Open a PR into `main` with the same title. Body follows `.github/pull_request_template.md` exactly (Description with each advisory ID, affected and patched versions, and a one-line summary; Related; Type of change: Chore; Test Plan with before/after audit results and the advisories that remain; Checklist). End the body with:
     🤖 Generated with [Claude Code](https://claude.com/claude-code)
 11. Wait for the required checks on the PR head. Never act on a pending required check. Re-check every few minutes, at most about 60 minutes. If Claude review posted findings, fix the real defects in the PR. Do not wait on the Claude review job itself.
-12. Merge the fix PR into `main` when all hold: diff is dependency metadata only, PR is mergeable with no conflicts, and every required check is green, or `Security Check` is red only under the Red `Security Check` rule. Method: squash. Commit title: `<PR title> (#<number>)`. If unfixable advisories remain, post the hand-off comment on the fix PR before merging.
+12. Check `needs-human` first, as "Labels" says. Merge the fix PR into `main` when all hold: diff is dependency metadata only, PR is mergeable with no conflicts, and every required check is green, or `Security Check` is red only under the Red `Security Check` rule. Method: squash. Commit title: `<PR title> (#<number>)`. If unfixable advisories remain, post the hand-off comment on the fix PR before merging.
 13. After the merge, check CI on `main`. If any check other than `Security Check` is red, or `Security Check` reports an advisory you did not already know about, hand it off.
 
 # Hand off to the human
@@ -102,14 +102,14 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 
 - `routine-merged`: add it right before you merge the fix PR.
 - `bypass-merge`: add it right before you merge a PR that does not meet branch protection on its own: a red required check (for example `Security Check` under the red rule), or no approval that counts. Your own fix PR always gets it.
-- `needs-human`: add it when you hand off a PR and leave it open. If a later run merges that PR, remove it right before the merge. Remove it only if the PR has a `[routine]` hand-off note. Otherwise a person added it: do not merge.
+- `needs-human`: add it when you hand off a PR and leave it open. End that hand-off note with the line "Label: `needs-human` added by this routine". Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Otherwise a person added it: do not merge.
 - `routine-closed`: add it right before you close a stale `chore/security-*` PR (step 5).
 
 How to set them:
 - Use `issue_write` with `method: update` and `labels`. `labels` replaces the whole set, so read the PR's current labels first and send them plus the new one.
 - If a label does not exist yet, adding it creates it.
 - Never remove any other label. Never edit or delete labels in the repo.
-- If a label call fails, note it in the report and go on. A label never blocks a merge.
+- If a label call fails, note it in the report and go on. One exception: if you cannot read the labels of a PR, or cannot remove `needs-human` from it, do not merge it.
 
 # Guardrails
 
