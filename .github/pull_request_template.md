@@ -6,6 +6,10 @@
 
 <!-- Link to tickets, issues, or prior PRs, each with the date you read it: ([STA-123](https://…), accessed YYYY-MM-DD) -->
 
+<!-- The AGENT label of the ticket when the work started. If the PR has no ticket, write none -->
+
+Agent label: `<agent-ready, pr-only, needs-human, or none>`
+
 ## Type of change
 
 - [ ] Bug fix (non-breaking change which fixes an issue)

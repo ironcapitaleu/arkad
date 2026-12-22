@@ -542,10 +542,16 @@ no `pr-iterate`: it pushes and reports in its own comment, and merges nothing.
 
 **Merge the PR without asking.** This rule is also the standing permission of the owner. When
 `pr-iterate` reaches its Step 8 and the required check `ci (ubuntu-22.04)` is green on the head,
-squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the PR as ready and
-stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is closed. The `main` branch requires an
-approving review, and no one approves the PR of an agent. The merge passes through the admin
-bypass of the owner's token, so GitHub logs it as a bypass.
+squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the
+PR as ready and stop. The `main` branch requires an approving review,
+and no one approves the PR of an agent. The merge passes through the admin bypass of the owner's
+token, so GitHub logs it as a bypass. Never merge a PR in these cases:
+
+- It has a red check, or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is
+  closed.
+- It carries the GitHub label `needs-human`. A routine can remove the label that it added itself, if
+  its file says so.
+- Its ticket carries `pr-only` or `needs-human` ("Agent Labels on Tickets").
 
 A merge to `main` starts CD, which builds the images and applies `deploy/tofu/` in `development`.
 This deploy to dev needs no question. If the PR changes or removes a resource in `deploy/tofu/`
@@ -586,6 +592,38 @@ An agent asks the owner first only for these actions:
 If a brief forbids an action, the brief wins. If a skill asks before an action, such as the reopen
 of a PR in `pr-iterate`, the skill wins. If a skill opens with a questionnaire, an agent that runs
 from a brief answers it from the brief and the code, and asks nothing.
+
+### Agent Labels on Tickets
+
+The Linear label group `AGENT` says how far an agent can take a ticket alone. A ticket holds at
+most one label of the group. The levels, from the lowest to the highest:
+
+| Label | What an agent can do alone |
+| ----- | -------------------------- |
+| `needs-human` | Nothing. A person decides first. A comment on the ticket names the decision |
+| `pr-only` | Build the ticket, open the PR, and finish the review loop. A person merges |
+| `agent-ready` | Everything up to and including the merge into `main` |
+
+- **No label:** no scheduled routine starts the ticket. An agent that a person asks to work on it
+  follows that request and "Pull Request Creation".
+- **Only a person raises the level**, removes `needs-human`, or sets `pr-only` or `agent-ready` on a
+  ticket without a label. An agent can lower the level, and says why in a comment. It never
+  removes the last label of the group. A routine can set a label on a ticket it creates, if its file
+  says so.
+- **On `pr-only`**, add the GitHub label `needs-human` to the PR when you open it. On a PR,
+  the label blocks only the merge, and the review loop goes on. Only a person removes it there.
+  To let the agent merge, the person sets the ticket to `agent-ready` and removes this label.
+- **If you are blocked**, or the next step needs the owner, set the ticket to `needs-human` and
+  comment what you need and the label it had before. To let the agent go on, the person sets that
+  label again, or removes `needs-human` if there was none. Decide every other open choice alone.
+- **Read the label before you start**, and name it in the PR description, such as "Agent label:
+  `agent-ready`" or "Agent label: none". A later session never changes a recorded label. Read the label
+  again right before you merge. If a person lowered or removed it since the start, or you cannot
+  read it, do not merge.
+- No label replaces a question that "Working on Your Own", "Pull Request Creation", or a skill
+  requires, such as the one before a deploy to prod.
+
+The `linear` skill holds the label IDs.
 
 ---
 
