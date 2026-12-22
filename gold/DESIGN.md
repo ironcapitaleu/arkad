@@ -186,9 +186,9 @@ filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
    amendments. If none has one, take the quarterly filings that have one.
 2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
 
-Gold never replaces a missing template with `industrial`. So a 10-Q with another template than the
-latest 10-K changes nothing. For example, Host Hotels & Resorts has `real_estate` from its 10-K,
-although its 10-Q of 2026-11-06 has `industrial`.
+Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
+template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
+10-K, although its 10-Q of 2026-11-06 has `industrial`.
 
 > **Status:** silver holds the templates of a filing only after it transforms the filing with
 > `transform_version` 11 or later. Until the full silver replay, a company whose annual filings lack
