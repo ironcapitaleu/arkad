@@ -363,8 +363,8 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 
 > **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
 > [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
-> the counts, and `split_events` compares the classes. The files do not hold this section yet.
-> STA-898 builds it.
+> the counts, `split_events` compares the classes, and the table `share_counts` holds the entries.
+> The files do not hold this section yet. STA-898 builds it.
 
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
@@ -390,8 +390,12 @@ the latest split, a reader multiplies it by the ratio of each split with a later
 reader decides for which counts this is correct. A split of common stock often leaves preferred and
 authorized shares as they are.
 
-- Each value comes from the latest filing for its period that is no amendment. The instance unit
-  wins over a Notes file, as in `shares`.
+- Each value comes from the latest filing for its period that is no amendment and gives a value. The
+  periods end on or after 2014-01-01.
+- All counts of one filing, concept, and period come from one unit: the instance unit, else the
+  latest unit. So a filing never shows one class under two names. A member on two axes counts once,
+  with the axis that sorts first.
+- A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
   A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
   because its inputs are entries of their own. Silver gives the entries for the inputs of
@@ -400,8 +404,12 @@ authorized shares as they are.
   entry of the place `company`.
 - `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
   dates with a filed total. The screener then shows no count for a company without one.
+- Shares bought back often have several periods with one last day, such as a quarter and a year. Each
+  one is a value of its own.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries
   decides which ones to add.
+
+[`sql/share_counts.sql`](sql/share_counts.sql) picks the counts and their names.
 
 **Splits without a total.** `split_events` compares the counts of `SharesOutstanding` in each
 filing with the latest earlier filing that is usable for the rule, for the same date:

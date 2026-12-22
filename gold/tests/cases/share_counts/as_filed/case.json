@@ -1,0 +1,6 @@
+{
+  "description": "Each kind of count passes through as filed: common, preferred, and treasury shares, a class, a component, a negative count, and a count of zero. Shares bought back keep the first day of their period, and two periods with one last day stay apart. A count before 2014 stays out.",
+  "sql": "share_counts.sql",
+  "mode": "select",
+  "args": {}
+}

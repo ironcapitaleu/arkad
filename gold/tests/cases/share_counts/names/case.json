@@ -1,0 +1,6 @@
+{
+  "description": "A member takes the label of the latest filing that reports and labels it, in all its rows and concepts. In that filing, the terse label wins. A final ` [Member]` is dropped. An empty label does not count, so the member gets its own words.",
+  "sql": "share_counts.sql",
+  "mode": "select",
+  "args": {}
+}

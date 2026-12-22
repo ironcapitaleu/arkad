@@ -59,7 +59,8 @@ flowchart TD
         psl --> met["Step 15<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 16<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 17<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels<br/>out: segments"]
-        seg --> files["Step 18<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
+        seg --> sc["Step 18<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
+        sc --> files["Step 19<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -80,7 +81,7 @@ optional map with two keys:
 
 The `build_id` is the ID of the workflow execution.
 
-Steps 1 to 18 each run one BigQuery job in the region of the workflow, through the BigQuery
+Steps 1 to 19 each run one BigQuery job in the region of the workflow, through the BigQuery
 connector of Workflows. Each job has the labels `gold_build_id` and `gold_step`, so a person finds
 the jobs of a run in the job history. A GB is 10^9 bytes. Step 1 loads the file as CSV with a tab
 as the field delimiter and no quote character, so the whole file is one row of the column `body`.
@@ -107,7 +108,8 @@ is a UUID, so neither can hold a quote.
 | 15 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 16 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 17 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels` | `segments` | 5 GB |
-| 18 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
+| 18 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
+| 19 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -187,6 +189,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, and `currency` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `segments` |
+| `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts`, with STA-898 |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -714,7 +717,8 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |
 | 16. `build_screener` | 1.01 GB | Measured | 5 GB |
 | 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
-| 18. `build_files` | 1.24 GB | Measured | 5 GB |
+| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. The read of `mirror_share_counts` is not measured | 5 GB |
+| 19. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB. In the

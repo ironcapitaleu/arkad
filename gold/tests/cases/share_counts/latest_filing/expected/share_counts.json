@@ -1,0 +1,42 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2018-12-31",
+    "value": "90",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "400",
+    "filed": "2020-05-01"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "100",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000003",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "100",
+    "filed": "2020-02-01"
+  }
+]
