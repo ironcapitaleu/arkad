@@ -3,8 +3,11 @@
 //! Provides [`FakeTaxonomy`], a plug-in that declares families and holds alias lists, for unit tests
 //! that need a [`Registry`](crate::core::taxonomy::registry::Registry).
 
+use std::str::FromStr;
+
 use crate::core::concept::{ConceptName, NamespaceFamily};
 use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
+use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::reference::{CalculationTree, ConceptAliases, ElementReference};
@@ -12,6 +15,10 @@ use crate::core::taxonomy::segment::{MemberRole, SegmentAxes, SegmentAxis, Segme
 use crate::core::taxonomy::share_class::{
     ComponentMember, ComponentRole, ShareClassAxes, ShareClassAxis, ShareClassAxisKind,
 };
+use crate::core::taxonomy::template::{
+    TemplateCondition, TemplateRule, TemplateRules, TemplateTest,
+};
+use crate::core::template::Template;
 
 /// The segment axis of every [`FakeTaxonomy`]: `BusinessSegments`.
 const SEGMENT_AXES: &[SegmentAxis] = &[SegmentAxis::new(
@@ -36,11 +43,16 @@ const COMPONENT_MEMBERS: &[ComponentMember] = &[ComponentMember::new(
 ///
 /// Its one segment axis is `BusinessSegments`. A registry reads it only if the plug-in is a
 /// [`Plugin::WithSegmentAxes`](crate::core::taxonomy::registry::Plugin::WithSegmentAxes).
+///
+/// Its one template rule, `fake/template/default@1`, gives each filing [`Template::Industrial`].
+/// Its total assets are the concept `Assets` of the first family that it declares.
 pub struct FakeTaxonomy {
     release: TaxonomyRelease,
     families: Vec<FamilyDeclaration>,
     aliases: Vec<ConceptAliases>,
     tree: CalculationTree,
+    template_rules: Vec<TemplateRule>,
+    total_assets: ConceptName,
 }
 
 impl Taxonomy for FakeTaxonomy {
@@ -89,6 +101,20 @@ impl ShareClassAxes for FakeTaxonomy {
     }
 }
 
+impl TemplateRules for FakeTaxonomy {
+    fn template_rules(&self) -> &[TemplateRule] {
+        &self.template_rules
+    }
+
+    fn total_assets(&self) -> &ConceptName {
+        &self.total_assets
+    }
+
+    fn classified_concepts(&self) -> &[ConceptName] {
+        &[]
+    }
+}
+
 /// Returns a declaration of the family `name` with one URI pattern and `name` as Notes prefix.
 ///
 /// # Panics
@@ -128,6 +154,15 @@ pub fn plugin_with_aliases(
     families: Vec<FamilyDeclaration>,
     aliases: Vec<ConceptAliases>,
 ) -> FakeTaxonomy {
+    let first_family = families
+        .first()
+        .map_or("fake", |declaration| declaration.family().as_str());
+    let total_assets = NamespaceFamily::new(first_family)
+        .and_then(|family| ConceptName::new(family, "Assets"))
+        .expect("Given a family and a hardcoded local name, the creation should always succeed");
+    let default_rule = RuleId::from_str("fake/template/default@1").expect(
+        "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+    );
     FakeTaxonomy {
         release: TaxonomyRelease {
             id: TaxonomyReleaseId::new(release).expect(
@@ -138,5 +173,11 @@ pub fn plugin_with_aliases(
         families,
         aliases,
         tree: CalculationTree::default(),
+        template_rules: vec![TemplateRule::new(
+            default_rule,
+            Template::Industrial,
+            vec![TemplateCondition::new(TemplateTest::Always)],
+        )],
+        total_assets,
     }
 }
