@@ -61,6 +61,7 @@ flowchart LR
         AS[("as_is_facts")]:::silver
         FI[("filings")]:::silver
         CA[("candidates")]:::silver
+        FT[("filing_templates<br/>(planned)")]:::silver
         ST[("standardized_facts")]:::silver
         FN[("findings")]:::silver
         ML[("member_labels")]:::silver
@@ -83,6 +84,9 @@ flowchart LR
     PA --> SF
     AS -. replay .-> SF
     SF --> CA
+    SF -. planned .-> FT
+    FT -. planned .-> SE
+    FT -. planned .-> GB
     SF -- "Conflict" --> FN
     CA --> SE
     FI -- "forms, fiscal year end" --> SE
@@ -127,6 +131,7 @@ store holds today.
 | `as_is_facts` | `AsIsFact` and its ingestion provenance | Notes `num.tsv`, `txt.tsv`, `dim.tsv`, or the instance | Parse filing |
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
+| `filing_templates` (planned) | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `RoundedValue`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `ProductTotal`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
@@ -279,6 +284,49 @@ of 79 segment values on concepts of an alias list (2026-11-15).
 Inside a `candidates` part, rows sort by `entity_bucket`, then by `filing_id`. The writer starts a
 new row group at each change of `entity_bucket`, so a series task reads only the row groups of its
 bucket, by their statistics.
+
+### `filing_templates`
+
+> **Status:** decided in [ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md). The
+> code does not write this dataset yet. STA-875 builds it.
+
+One row per filing with an industry template, from the rules of
+[`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#industry-templates). A segment member with a template of
+its own adds one row. The standardize filing step writes the rows next to `candidates`.
+
+| Column | Arrow type | From |
+| ------ | ---------- | ---- |
+| `filing_id`, `entity_scheme`, `entity_id` | `utf8` | `Filing` |
+| `dimensions` | as in `as_is_facts` | Empty for the consolidated company. The one pair of a segment member, for example `ProductOrService` and `InsuranceAndOther` |
+| `template` | `utf8` | `Template::as_str()`: `industrial`, `bank`, `insurer`, `broker_dealer`, or `real_estate` |
+| `classified` | `bool` | True if the filing reports `AssetsCurrent` or `LiabilitiesCurrent` |
+| `rule` | `utf8` | The `RuleId` that matched, for example `us-gaap/template/deposits@1` |
+| `release_id`, `release_checksum` | `utf8`, `utf8` | `TaxonomyRelease` of the plug-in with the rules |
+| `reason` | `utf8` | What the rule read, for example `Deposits 58.9% of Liabilities`. `xbrl/DESIGN.md`, "Reason and Inputs", fixes the format |
+| `inputs` | `list<struct<FactKey>>` | The value keys of the as-is facts that the reason names, as in `standardized_facts`. Never empty |
+| `entity_bucket` | `uint8` | 0 to 63, as in `candidates` |
+| Run columns | `transform_version`, `execution_id`, `loaded_at` | |
+
+- **Key.** The key of a row is `filing_id` and `dimensions`, within one source.
+- **Order.** Inside a part, rows sort by `entity_bucket`, then `filing_id`, then `dimensions`. The
+  writer starts a new row group at each change of `entity_bucket`, so a series task reads only the
+  row groups of its buckets.
+- **Release.** The row keeps `release_id` and `release_checksum`, as `candidates` does. The rule
+  names elements of one release, and a new release changes no `RuleId`.
+- **No row.** A filing without a consolidated `Assets` value at its period of report has no row.
+  Neither does a filing whose taxonomy has no template rules, such as IFRS. A read never replaces a
+  missing row with `industrial`.
+- **Dates.** The dataset has no `filed`, `accepted`, or `period_of_report`. A read joins `filings` on
+  `filing_id`.
+- **One row per filing across sources.** A read runs the steps of [Current Facts](#current-facts), as
+  for `candidates`.
+- **Segment members.** This section fixes only the format of their rows. STA-878 decides which
+  members get one.
+- **Readers.** The series step takes the template of each period from it. Gold takes the template of
+  the latest annual filing of a company.
+- **A change of a template rule** changes rows of `filing_templates` and of the series datasets. It
+  changes no value of `candidates`, because every filing resolves every standard concept. STA-504
+  decides which signal starts the replay.
 
 ### `standardized_facts`
 
@@ -481,6 +529,7 @@ The row key of `content_digest`, by dataset:
 - `as_is_facts`: the value key.
 - `filings`: `filing_id`.
 - `candidates`: `filing_id`, then `concept`, `period_end`, `quarters`, `unit`, and `dimensions`.
+- `filing_templates` (planned): `filing_id`, then `dimensions`.
 - `member_labels`: `filing_id`, then `member` and `role`.
 - `standardized_facts` and `findings`: the key in the section of the dataset. A row without
   `filing_id` falls in the digest group of its entity.
@@ -569,7 +618,7 @@ gs://<silver-bucket>/unit_manifests/execution=<execution_id>/task=<n>-<attempt>.
   `name=value` folder as a column by default, and Polars, pyarrow, and BigQuery do so with Hive
   partitioning on. A folder label `unit` overwrote the `unit` column of every row in a DuckDB read
   (measured). A schema test of the silver writer checks this rule.
-- Inside a file, except in `candidates` and `standardized_facts`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
+- Inside a file, except in `candidates`, `standardized_facts`, and the planned `filing_templates`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
   rows, so a read of one filing skips the other row groups by their statistics.
 
 ### Rules of a Write
@@ -788,7 +837,7 @@ as-is concept instead of the standard concept.
 
 A filing can sit in more than one current unit: once per source, and in a monthly and a quarterly
 Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`,
-and `candidates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
+`candidates`, and the planned `filing_templates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
 them per filing, member, and role (see [`member_labels`](#member_labels)):
 
 1. Take only current units (see [Replays](#replays)). A read "as silver held it at time T" takes
@@ -971,6 +1020,7 @@ Proposal: A. The states move rows as Rust types, and the writer writes them with
 | ---- | ----- | ------- |
 | Split, parse, map, provenance | One filing | Transform, per filing |
 | `core/dedup/more-precise@1`, tiers 1 and 2 | One filing | Transform, per filing |
+| The industry template (planned) | One filing | Transform, per filing |
 | `core/dedup/newest-filing@1`, tiers 3 and 4, chronology | Every filing of one entity | Transform, per entity bucket |
 | Company history, as-of reads, the as-is dedup read | Every filing of one entity | A query over silver, as a view |
 | Checks | One unit or one bucket | A step over silver, before load |

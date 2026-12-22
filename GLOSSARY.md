@@ -217,6 +217,17 @@ A problem or a remark that a step reports about the data without failing.
   filing.
 - **Related:** Candidate, Standardized Fact.
 
+### Industry Template
+
+The industry whose statement layout a filing follows: industrial, bank, insurer, broker-dealer, or
+real estate. It says which rules of the standardized layer fit the filing.
+
+- **Example:** the filings of Goldman Sachs follow the bank template, because deposits are more than
+  25% of its liabilities.
+- **Synonyms:** template, in the XBRL and silver documents.
+- **Not to confuse with:** the SIC code, which the SEC gives to the company.
+- **Related:** Finding, Standard Concept.
+
 ### Replay
 
 A new run of the transform on the raw documents that bronze already holds. It writes new write
