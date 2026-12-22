@@ -299,6 +299,10 @@ end-to-end tier must run nightly.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
+- While you work, test only the module that you change, such as
+  `cargo nextest run -p xbrl --lib share_total`. This is the quick check. Do not start the local run
+  after each edit. Start it before the PR, or earlier if you have a concrete reason to expect a
+  break in another module or crate.
 - Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
   once. This is the local run. Its command is `python3 scripts/affected.py test`.
   `.config/nextest.toml` holds a profile per tier

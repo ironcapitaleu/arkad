@@ -225,6 +225,17 @@ end-to-end test that needs no service carries no `#[ignore]`, so the local run c
 
 ### Run the Tests of a Change
 
+While you work, run the quick check: the tests of the module that you change.
+
+| You change | Quick check |
+| ---------- | ----------- |
+| A module of a library crate | `cargo nextest run -p <crate> --lib <module>` |
+| An integration test, or code that one covers | `cargo nextest run -p <crate> --test it <module>` |
+| A doctest | `cargo test -p <crate> --doc <module>` |
+
+The quick check compiles no crate that depends on yours, so it finds no break there. Before the PR,
+do the local run.
+
 `python3 scripts/affected.py test` is the local run. It tests the crates of the change and each
 crate that depends on them, as the PR lane does. Run the whole workspace with `--crates all`.
 
