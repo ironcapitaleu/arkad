@@ -331,7 +331,7 @@ pub struct FilingRows {
   lead starts it: `transform-notes` for the Notes files, and `transform-daily` with
   `ARKAD_UNITS=all` for the filing days.
 - Planned: `StandardizeFiling` gives one candidate per filed share count, also for preferred,
-  redeemable, and treasury shares and for shares bought back
+  redeemable, and treasury shares and for buyback counts
   ([ADR 0144](../../../docs/adr/0144-one-concept-per-filed-share-count.md)). They are rows of
   `candidates` with no new column. `concept` gives the kind and the measure, and `dimensions` holds
   the class or the component as filed. A balance has `quarters` 0 and no `period_start`. A flow has

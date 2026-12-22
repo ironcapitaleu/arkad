@@ -9,8 +9,8 @@
 ## Context
 
 [ADR 0143](0143-share-counts-as-filed.md) decides that silver and gold hold each share count as
-filed, and that the element of a count tells its kind. It does not say where the counts are stored.
-It also leaves one question open: how gold finds a stock split of a company without a filed total.
+filed, and that the element of a count tells its kind. It does not say where the counts are stored,
+or what the company file holds.
 
 Silver has one standard concept for a count today, `SharesOutstanding`. The alias rule takes the
 first element of a list that a filing reports, and it drops the others. So two elements in one
@@ -27,8 +27,6 @@ stock, or one component of equity.
   105 Notes fixtures of `xbrl`, 87 filings report shares bought back. Each of the 87 has such a
   count. If a scan of dev finds more than 5% of these filings without one, the decision is open
   again.
-- A company that splits its stock splits every class in the same ratio. A split of one class only
-  gives no event.
 
 ## Decision
 
@@ -36,21 +34,22 @@ stock, or one component of equity.
    No alias list of a count holds two elements.
 2. **The rows go into `candidates`.** A row keeps the pair of its class or its component as filed.
    Silver gets no new dataset and no new column.
-3. **The concept gives the kind and the measure.** Gold holds both as columns.
+3. **The concept gives the kind and the measure.** Gold holds the concept and both of them.
 4. **Redeemable stock is a kind of its own**, next to common, preferred, and treasury.
-5. **A share bought back has no kind.** Its elements do not say which stock the company bought.
-6. **The company file gets a new list, `share_counts`.** The section `shares` keeps its shape and
-   holds only the dates with a filed total. `schema_version` stays 3.
-7. **Gold finds a split by place.** The filed total decides if both filings have one. Else every
-   class that both filings count must show the same ratio.
-8. **The class sum goes last**, so that no page breaks:
+5. **A count has no kind if its element does not name the stock.** This holds for the buyback
+   counts and for `SharesOutstanding` and `SharesIssued` of US GAAP.
+6. **The company file gets a new section, `share_counts`.** It holds the counts as filed, the filing
+   date of each value, and the stock splits that gold finds. Gold multiplies no count of this
+   section by a split. The section `shares` keeps its shape and holds only the dates with a filed
+   total. `schema_version` stays 3.
+7. **The class sum goes last**, so that no page breaks:
    1. Silver adds the new concepts (STA-903). The total stays.
-   2. Gold mirrors every count and finds splits by place (STA-904). Then it writes `share_counts`
+   2. Gold mirrors every count and finds splits per class (STA-904). Then it writes `share_counts`
       (STA-898).
-   3. The frontend reads `share_counts`, and `shares.classes` for a file without that key (STA-899).
+   3. The frontend is ready to read `share_counts` (STA-899). It is not released yet.
    4. Silver removes the class sum and the rule for copied classes (STA-896).
-   5. On the day of step 4, one full replay and one full refresh of gold bring the history to the
-      same rules.
+   5. On the same day, one full replay and one full refresh of gold bring the history to the same
+      rules. The frontend is released after the export of the gold files.
 
 ## Options Considered
 
@@ -65,10 +64,17 @@ Where the counts are stored:
 B loses counts. The fixtures hold filings with two buyback elements for one period and one place,
 and the two values differ. Filing `0001104659-26-019419` reports 81,996 shares bought back and
 1,246,190 shares bought into treasury for 2025. Filing `0001558370-25-007380` reports 9,606 shares
-bought back and 0 shares bought into treasury for the first quarter of 2025. The definitions of the taxonomy separate these
-elements too.
+bought back and 0 shares bought into treasury for the first quarter of 2025. The definitions of the
+taxonomy separate these elements too.
 
 C stores the same fields as `candidates` a second time.
+
+How the section `share_counts` handles stock splits:
+
+| Option | Wrong values |
+| ------ | ------------ |
+| **A (chosen): the filed value, its filing date, and the list of splits** | None. The frontend decides which counts a split changes |
+| B: one split factor per value | A split of common stock often leaves preferred and authorized shares as they are. A factor of 10 shows 1,000,000 preferred shares as 10,000,000 |
 
 What the company file holds for a date without a filed total:
 
@@ -88,14 +94,16 @@ Which places count, for the 87 fixtures with shares bought back:
 
 - A company that files its shares only per class has no value in the screener for the shares
   outstanding and for their change over a year.
-- Gold can adjust per-share values of such a company for splits, because `split_events` no longer
-  needs a total.
 - One share can appear in several rows, such as a class and a component. No layer below the
   frontend adds rows, so no layer counts a share twice.
-- `candidates` grows by the rows of 12 more concepts and by the rows of the components. Its daily read in gold stays under the guard of
-  2 GB, or `refresh_mirror` fails before it reads a row. STA-903 measures the growth on one unit.
+- `candidates` grows by the rows of 16 more concepts and by the rows of the components. STA-903
+  measures the growth on one unit. If the daily read of gold passes 2 GB, `refresh_mirror` fails
+  before it reads a row, and a person starts the mode `full`.
 - The stored history needs one full replay and one full refresh of the gold mirror. Both cost
-  money, so the project lead starts them.
+  money, so the project lead starts them. Before that day, the new concepts have rows only for the
+  units written after step 1.
+- The class rule gets version 3. A stored version 2 drops classes by name, and version 1 drops
+  copied classes.
 
 ## Open Questions
 
@@ -111,6 +119,8 @@ Which places count, for the 87 fixtures with shares bought back:
   `StockRepurchasedDuringPeriodShares` counts shares that "have not been retired and are not held
   in treasury", and `StockRepurchasedAndRetiredDuringPeriodShares` counts shares "repurchased and
   retired".
+- The same fixtures: 11 of the 105 filings report `SharesOutstanding` of US GAAP and no
+  `CommonStockSharesOutstanding`. Most of these facts sit on the component of common stock.
 - Linear document
   [Findings: Which Share Counts Companies Report (STA-894)](https://linear.app/state-machine/document/findings-which-share-counts-companies-report-sta-894-db36428fc92d),
   accessed 2026-12-22: 3,141 companies report redeemable shares above zero. In 1,689 filings, these

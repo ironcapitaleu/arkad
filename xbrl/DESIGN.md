@@ -1774,8 +1774,8 @@ a member name only for the class letter. Except for a copied extension class, ea
 
 > **Status:** decided in [ADR 0143](../docs/adr/0143-share-counts-as-filed.md) and
 > [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The code holds only
-> `SharesOutstanding`, with the rules of "Share Total". STA-903
-> adds the other concepts, and STA-896 removes the class sum.
+> `SharesOutstanding`, with the rules of "Share Total". STA-903 adds the other concepts, and STA-896
+> removes the class sum.
 
 Silver gives each share count of a filing as a candidate, with its class as filed. The disclosure
 `ShareCount` holds one standard concept per element:
@@ -1789,6 +1789,10 @@ Silver gives each share count of a filing as a candidate, with its class as file
 | `PreferredSharesIssued` | preferred | issued | `PreferredStockSharesIssued` |
 | `PreferredSharesAuthorized` | preferred | authorized | `PreferredStockSharesAuthorized` |
 | `RedeemableSharesOutstanding` | redeemable | outstanding | `TemporaryEquitySharesOutstanding` |
+| `RedeemableSharesIssued` | redeemable | issued | `TemporaryEquitySharesIssued` |
+| `RedeemableSharesAuthorized` | redeemable | authorized | `TemporaryEquitySharesAuthorized` |
+| `UnspecifiedSharesOutstanding` | none | outstanding | `SharesOutstanding` |
+| `UnspecifiedSharesIssued` | none | issued | `SharesIssued` |
 | `TreasurySharesHeld` | treasury | held | `TreasuryStockShares`, in filings before its removal |
 | `CommonTreasurySharesHeld` | treasury | held | `TreasuryStockCommonShares` |
 | `PreferredTreasurySharesHeld` | treasury | held | `TreasuryStockPreferredShares` |
@@ -1798,17 +1802,19 @@ Silver gives each share count of a filing as a candidate, with its class as file
 
 - **The kind and the measure** are the methods `ShareCountConcept::kind` and
   `ShareCountConcept::measure`. `kind` gives `None` where the element does not name the stock.
-- **Redeemable** shares are stock that the holder can return to the company for cash. US GAAP calls
-  them temporary equity. Many blank-check companies report shares this way.
+- **Redeemable** shares are stock that the company can be forced to buy back for cash or other
+  assets. US GAAP calls them temporary equity. Many blank-check companies report shares this way.
 - **One element per concept.** The alias rule keeps only the first element of a list. A filing can
   report two of the three buyback elements for one period with different values, so each has its
   own concept.
+- **`SharesOutstanding`** is the standard concept of common shares. It does not hold the US GAAP
+  element of the same name, which can count any stock.
 
-**Balances and flows.** The ten counts of kind common, preferred, redeemable, and treasury are
-balances: each holds at one date (`quarters` 0). The three counts of shares bought back are flows:
-each covers a period, from `period_start` to `period_end`. A flow keeps the period as filed, such as
-three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency values only, so it
-derives no fourth quarter of a flow.
+**Balances and flows.** The three buyback counts, `SharesBoughtIntoTreasury`, `SharesBoughtBack`,
+and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds at one date
+(`quarters` 0). A flow covers a period, from `period_start` to `period_end`. It keeps the period as
+filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
+values only, so it derives no fourth quarter of a flow.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
 
@@ -1819,13 +1825,13 @@ derives no fourth quarter of a flow.
 | One, on an axis of kind `EquityComponents` | `core/share-total/component@1` | As filed |
 
 A fact with another axis, or with two or more pairs, gives no candidate. It stays in `as_is_facts`.
-A conflict blocks only the candidate of its own concept, period, and pair.
+A conflict blocks only the candidate of its own concept, period, and pair. The 16 other concepts
+have these rules from the start. `SharesOutstanding` gets them with STA-896.
 
 **The total.** After STA-896, the rule `core/share-total/class-sum` and the rule for copied
 extension classes are gone. So a filing that counts its shares only per class has no total. The rule
 `core/share-total/common-stock@1` stays: it takes the count that the filing gives for all common
-stock, and it adds nothing. The class rule gets version 3, because a stored version 2 drops classes
-by name.
+stock, and it adds nothing.
 
 The count on the cover page, `dei:EntityCommonStockSharesOutstanding`, is not in the list. It holds
 at a date after the end of the period
