@@ -240,8 +240,8 @@ While you work, run the quick check: the tests of each module that you change.
   `lease::gcs` of `storage`. A filter such as `lease::` then passes without the tests of that module.
 - The check skips each `#[ignore]` test and still passes. The reason in the attribute names what the
   test needs.
-  - For Postgres or the GCS emulator, start the service, set its variable, and add
-    `--run-ignored all`.
+  - For a service that you can start, such as Postgres, the GCS emulator, or the local Supabase
+    stack, start it, set its variables, and add `--run-ignored all`.
   - For a live service, such as the SEC, never add that flag. `nextest` starts one process per test,
     and the SEC rate limit holds only inside one process. When the change is complete, run the
     command in the docs of the test file once.
