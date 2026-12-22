@@ -101,18 +101,19 @@ pub struct InstanceFilingInput {
     pub source: SourceDocument,
     /// The bytes of the stored label file `lab.xml`, or `None` if the store holds none.
     pub labels: Option<Vec<u8>>,
-    /// The SIC of the company, or `None` if the store holds no `submissions` file for the CIK.
+    /// The SIC of the company, or `None` if no stored document gives one.
     pub industry: Option<StoredIndustry>,
 }
 
-/// The SIC of the company from its stored `submissions` file.
+/// The SIC of the company, and the stored raw document that gives it: the `submissions` file of the
+/// company, or the Notes file of its latest Notes filing with a SIC.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StoredIndustry {
     /// The industry code, for example `sic:3571`.
     pub code: IndustryCode,
-    /// The key and the SHA-256 of the stored `submissions` file.
+    /// The key and the SHA-256 of the document.
     pub source: InputDocument,
-    /// When extract fetched the `submissions` file.
+    /// When extract fetched the document.
     pub retrieved_at: Timestamp,
 }
 

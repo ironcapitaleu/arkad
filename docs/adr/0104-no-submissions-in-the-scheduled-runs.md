@@ -35,6 +35,28 @@ Measured on 2026-12-04 in the Cloud Run logs of `arkad-dev-516509`:
    turns the step on again with a change of one line.
 3. **Silver keeps its `submissions` reader.** It reads each file that an earlier run stored.
 
+## Amendment 1: A Notes Filing Can Give the Industry Code
+
+Date: 2026-12-22. Decided by: the agent of STA-914. Ticket:
+[STA-914](https://linear.app/state-machine/issue/STA-914), accessed 2026-12-22.
+
+### Reason
+
+The template rules of [ADR 0142](0142-industry-template-per-filing.md) read the industry code of a new
+filing. So a consumer needs it.
+
+### Decision
+
+The scheduled runs still fetch no `submissions` file. If the store holds no file with a SIC, a new
+filing takes the SIC of the latest Notes filing of its company
+([ADR 0146](0146-sic-of-a-new-filing-from-its-notes-filings.md)).
+
+### Consequences
+
+If neither the `submissions` file nor an earlier Notes filing has a SIC, the industry code is null.
+It is also null if only a Notes filing has a SIC, and the day ran before its Notes unit existed. A
+scheduled run corrects the last four days. An older day needs a replay.
+
 ## Options Considered
 
 | Option | `submissions` requests of the catch-up | Code removed | Industry code of a new filing |

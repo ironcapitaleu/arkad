@@ -16,6 +16,7 @@
 //!   fixture filing.
 //! - `sample_filing_day` (unit tests only): One stored day in filesystem raw stores, and
 //!   their readers.
+//! - `sample_notes_filings` (unit tests only): Notes units of `filings` with the SIC of a company.
 //! - [`sample_raw_store`]: [`store_raw_file`](sample_raw_store::store_raw_file), which stores a
 //!   file in a raw store under a temp root.
 //! - [`sample_series_store`]: A data store and a control store in which a series run counts, with
@@ -47,6 +48,9 @@ pub mod sample_filing_context;
 // their tests.
 #[cfg(test)]
 pub mod sample_filing_day;
+// Only unit tests of the filing day read Notes units of `filings`.
+#[cfg(test)]
+pub mod sample_notes_filings;
 
 pub mod sample_sec_state;
 pub mod sample_sec_super_state;

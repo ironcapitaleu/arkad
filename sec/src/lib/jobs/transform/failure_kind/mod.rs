@@ -62,6 +62,27 @@ pub fn read_failure_kind(error: &ReadError) -> FailureKind {
     }
 }
 
+/// Returns the kind of a failed read of the units of a dataset.
+///
+/// The kind is [`FailureKind::Transient`] if the store fails to list or read a file, and
+/// [`FailureKind::BadUnit`] for every other error, which fails the same way in each attempt.
+#[must_use]
+pub const fn unit_read_failure_kind(error: &UnitReadError) -> FailureKind {
+    match error {
+        UnitReadError::FailedManifestListing { .. }
+        | UnitReadError::FailedManifestRead { .. }
+        | UnitReadError::FailedPartRead { .. } => FailureKind::Transient,
+        UnitReadError::MissingManifestFile { .. }
+        | UnitReadError::FailedManifestDecoding { .. }
+        | UnitReadError::FailedRowConversion { .. }
+        | UnitReadError::UnexpectedDataset { .. }
+        | UnitReadError::MissingPartFile { .. }
+        | UnitReadError::InvalidPartChecksum { .. }
+        | UnitReadError::FailedPartDecoding { .. }
+        | UnitReadError::FailedPartRowConversion { .. } => FailureKind::BadUnit,
+    }
+}
+
 /// Returns the kind of a failed write of the units.
 ///
 /// The kind is [`FailureKind::Transient`] if the store fails to read or write a file, and
@@ -69,13 +90,11 @@ pub fn read_failure_kind(error: &ReadError) -> FailureKind {
 #[must_use]
 pub const fn write_failure_kind(error: &UnitWriteError) -> FailureKind {
     match error {
+        UnitWriteError::FailedCurrentUnitRead(error) => unit_read_failure_kind(error),
         UnitWriteError::FailedManifestWrite { .. }
-        | UnitWriteError::FailedPartWrite(PartWriteError::FailedPartWrite { .. })
-        | UnitWriteError::FailedCurrentUnitRead(
-            UnitReadError::FailedManifestListing { .. }
-            | UnitReadError::FailedManifestRead { .. }
-            | UnitReadError::FailedPartRead { .. },
-        ) => FailureKind::Transient,
+        | UnitWriteError::FailedPartWrite(PartWriteError::FailedPartWrite { .. }) => {
+            FailureKind::Transient
+        }
         UnitWriteError::TooManyRejectedFilings { .. }
         | UnitWriteError::SplitDigestGroup(_)
         | UnitWriteError::FailedManifestConversion(_)
@@ -85,16 +104,6 @@ pub const fn write_failure_kind(error: &UnitWriteError) -> FailureKind {
             PartWriteError::InvalidUnitKey { .. }
             | PartWriteError::FailedBatchConversion(_)
             | PartWriteError::FailedPartEncoding { .. },
-        )
-        | UnitWriteError::FailedCurrentUnitRead(
-            UnitReadError::MissingManifestFile { .. }
-            | UnitReadError::FailedManifestDecoding { .. }
-            | UnitReadError::FailedRowConversion { .. }
-            | UnitReadError::UnexpectedDataset { .. }
-            | UnitReadError::MissingPartFile { .. }
-            | UnitReadError::InvalidPartChecksum { .. }
-            | UnitReadError::FailedPartDecoding { .. }
-            | UnitReadError::FailedPartRowConversion { .. },
         ) => FailureKind::BadUnit,
     }
 }

@@ -3,7 +3,8 @@
 //! Provides [`FilingDayUnitWork`], the [`UnitWork`] of a transform task whose unit is one filed
 //! date.
 //!
-//! The work reads the stored documents of the day twice. The first pass learns the inputs of the
+//! The work first reads the latest SIC of each company from the Notes filings of the dataset store.
+//! Then it reads the stored documents of the day twice. The first pass learns the inputs of the
 //! unit, because rule 1 of a write needs them before the writer starts. If the day skips by rule 2,
 //! the work parses nothing. Otherwise the second pass runs the threads of the day and writes the
 //! six units of the key, and then the list file of the task.
@@ -13,6 +14,7 @@
 //! - [`error`]: The [`FilingDayUnitError`] of a unit that the work neither wrote nor skipped.
 
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
@@ -33,6 +35,7 @@ use crate::jobs::transform::{
     write_filing_day,
 };
 use crate::shared::filing_context::FilingContext;
+use crate::shared::notes_industries::read_notes_industries;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 
@@ -79,13 +82,15 @@ where
 
     /// Writes the six units of the day of `unit`, and then the list file of the task.
     ///
-    /// The inputs of each unit are the key and the SHA-256 of each instance, each label file, and
-    /// each `submissions` file of the day, as the first read gives them.
+    /// The inputs of each unit are the documents of the day that the first read gives: each
+    /// instance, label file, and `submissions` file. Each Notes file that gives a SIC is also an
+    /// input. An input is a key and a SHA-256.
     ///
     /// # Errors
     ///
     /// Returns:
     /// - [`FilingDayUnitError::InvalidUnitKey`] if the unit key names no day.
+    /// - [`FilingDayUnitError::FailedIndustryRead`] if a read of the Notes filings fails.
     /// - [`FilingDayUnitError::FailedPipeline`] if a read of the day fails, or a filing does not
     ///   reach the writer.
     /// - [`FilingDayUnitError::UnexpectedInputChange`] if the second read finds other inputs than
@@ -98,7 +103,13 @@ where
                 reason: error.to_string(),
             }
         })?;
-        let inputs = read_filing_day_inputs(date, self.stores.clone())
+        // Both passes take the same value, so a Notes unit that a run writes between them changes
+        // no input.
+        let notes_industries = read_notes_industries(self.datasets, date)
+            .await
+            .map(Arc::new)
+            .map_err(FilingDayUnitError::FailedIndustryRead)?;
+        let inputs = read_filing_day_inputs(date, self.stores.clone(), notes_industries.clone())
             .await
             .map_err(FilingDayUnitError::FailedPipeline)?;
         let spec = UnitSpec {
@@ -124,6 +135,7 @@ where
         let (source_rows, end) = write_filing_day(
             date,
             self.stores.clone(),
+            notes_industries,
             self.context,
             self.workers,
             &mut writer,
@@ -193,8 +205,8 @@ fn check_inputs(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex};
 
     use pretty_assertions::assert_eq;
     use storage::ReadError;
@@ -207,7 +219,9 @@ mod tests {
 
     use super::*;
     use crate::datasets::UnitWriteError;
-    use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
+    use crate::datasets::{
+        ArrowRow, AsIsFactRow, FilingRow, RowFilter, SicSource, current_units, read_rows,
+    };
     use crate::implementations::filing_machine::RejectedFiling;
     use crate::jobs::transform::FilingDayPipelineError;
     use crate::shared::filing_day_reader::FilingDayReaderError;
@@ -215,6 +229,9 @@ mod tests {
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
         DAY, DayStores, SUBMISSIONS, day_stores, filing, store_day,
+    };
+    use crate::tests::fixtures::sample_notes_filings::{
+        FETCHED_AT, SampleNotesFiling, write_notes_filings,
     };
 
     const WORKERS: NonZeroUsize =
@@ -420,6 +437,139 @@ mod tests {
             .next()
             .expect("Given a written unit, the dataset should hold one current unit")
             .inputs;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Writes the day of `roots` with `execution_id`, from raw stores without a `submissions` file.
+    async fn write_without_submissions(
+        roots: &Roots,
+        execution_id: Uuid,
+    ) -> Result<UnitOutcome, FilingDayUnitError> {
+        let empty_root = temp_dir();
+        let work = FilingDayUnitWork {
+            stores: FilingDayStores {
+                submissions: day_stores(empty_root.path()).submissions,
+                ..day_stores(roots.raw.path())
+            },
+            datasets: &roots.datasets,
+            context: FilingContext {
+                execution_id,
+                ..us_gaap_context()
+            },
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
+        };
+        work.write_unit(&unit(&DAY.to_string())).await
+    }
+
+    /// An earlier Notes filing of the company of the sample day.
+    const EARLIER_FILING: SampleNotesFiling = SampleNotesFiling {
+        cik: "0001048911",
+        accession: "0001048911-26-000031",
+        filed: jiff::civil::date(2026, 7, 20),
+        accepted: None,
+        sic: Some("4513"),
+    };
+
+    #[tokio::test]
+    async fn should_name_the_notes_file_as_the_sic_source_when_an_earlier_filing_gives_the_sic() {
+        let roots = roots().await;
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
+        write_without_submissions(&roots, Uuid::from_u128(1))
+            .await
+            .expect("Given a stored day, the write should always succeed");
+
+        let expected_result = vec![(
+            Some("sic:4513".to_owned()),
+            Some(SicSource {
+                source_key: "sec/notes/2026q3_notes.zip".to_owned(),
+                source_sha256: Sha256Digest::of("2026q3"),
+                retrieved_at: FETCHED_AT,
+            }),
+        )];
+
+        let units = current_units(
+            &roots.datasets,
+            FilingRow::DATASET,
+            Some(SourceKind::Instance),
+        )
+        .await
+        .expect("Given a written list file, the read should always succeed");
+        let unit = units
+            .into_values()
+            .next()
+            .expect("Given a written unit, the dataset should hold one current unit");
+        let rows: Vec<FilingRow> = read_rows(&roots.datasets, &unit, &RowFilter::All)
+            .await
+            .expect("Given a written unit, the read of its rows should always succeed");
+        let result: Vec<(Option<String>, Option<SicSource>)> = rows
+            .into_iter()
+            .map(|row| {
+                let code = row.filing.company.industry.map(|code| code.to_string());
+                (code, row.sic_source)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_the_day_again_when_a_notes_file_gives_a_missing_sic() {
+        let roots = roots().await;
+        write_without_submissions(&roots, Uuid::from_u128(1))
+            .await
+            .expect("Given a stored day, the first write should always succeed");
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
+
+        let expected_result = true;
+
+        // Checks only the variant: the row counts are the ones of the first write.
+        let result = matches!(
+            write_without_submissions(&roots, Uuid::from_u128(2)).await,
+            Ok(UnitOutcome::Written { .. })
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_skip_the_unit_when_a_new_notes_file_gives_no_sic_of_the_day() {
+        let roots = roots().await;
+        let unit = unit(&DAY.to_string());
+        work(&roots)
+            .write_unit(&unit)
+            .await
+            .expect("Given a stored day, the first write should always succeed");
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
+
+        let expected_result = Ok(UnitOutcome::Skipped);
+
+        let result = work(&roots).write_unit(&unit).await;
 
         assert_eq!(result, expected_result);
     }

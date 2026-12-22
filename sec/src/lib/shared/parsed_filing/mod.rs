@@ -31,7 +31,7 @@ pub struct ParsedFiling {
     pub member_labels: Vec<MemberLabel>,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,
-    /// The stored `submissions` file that gave the industry of an instance filing, or `None`.
+    /// The SIC of an instance filing and the stored document that gives it, or `None`.
     pub industry_source: Option<StoredIndustry>,
     /// The source rows of the filing and the rows the parse dropped.
     pub counts: SourceCounts,

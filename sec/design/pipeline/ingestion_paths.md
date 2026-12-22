@@ -40,7 +40,7 @@ The MVP decisions (STA-284) chose these SEC sources:
 | ------ | ---- | --- |
 | Financial Statement and Notes files | Backfill | All values of all filings since 2009, with dimensions |
 | XBRL instance and `_lab.xml` of each filing | New filing | The values and the company labels of one new filing |
-| `submissions` JSON | New filing | The SIC code of each new filing. The name, tickers, and former names come from the filings (see [Company Data](#company-data)) |
+| `submissions` JSON | New filing | The SIC code of a new filing. Without a stored file, the latest Notes filing of the company gives it. The name, tickers, and former names come from the filings (see [Company Data](#company-data)) |
 | `companyfacts` JSON | Neither | Cross-check only. It drops every value with a dimension. |
 
 The pipeline extracts only `companyfacts` today. `ExtractCompanyFactsSuperState` runs
@@ -1517,7 +1517,7 @@ Decided by the lead (STA-417, 2026-11-01 and 2026-11-03):
   | --------- | -------------------------------- | --------------- |
   | Ticker, exchange | `txt.tsv` (`dei:TradingSymbol`, `dei:SecurityExchangeName`) | XBRL instance, same tags |
   | Name | `sub.tsv` `name` | XBRL instance, `dei:EntityRegistrantName` |
-  | SIC | `sub.tsv` `sic` | `submissions` `sic`, current on the day of the fetch |
+  | SIC | `sub.tsv` `sic` | `submissions` `sic`, current on the day of the fetch, or the SIC of the latest Notes filing |
   | Former names | The names as filed, in the order of the filings | Same |
   | Fiscal year end | `sub.tsv` `fye` (`MMDD`, rounded to the nearest month end) | XBRL instance, `dei:CurrentFiscalYearEndDate` (`--MM-DD`, the real day) |
 

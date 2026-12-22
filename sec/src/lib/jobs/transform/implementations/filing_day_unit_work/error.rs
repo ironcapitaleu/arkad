@@ -7,8 +7,10 @@
 
 use thiserror::Error;
 
-use crate::datasets::UnitWriteError;
-use crate::jobs::transform::failure_kind::{read_failure_kind, write_failure_kind};
+use crate::datasets::{UnitReadError, UnitWriteError};
+use crate::jobs::transform::failure_kind::{
+    read_failure_kind, unit_read_failure_kind, write_failure_kind,
+};
 use crate::jobs::transform::{FailureKind, FilingDayPipelineError, UnitFailure};
 use crate::shared::filing_day_reader::FilingDayReaderError;
 
@@ -22,6 +24,12 @@ pub enum FilingDayUnitError {
         /// The text of the parse error.
         reason: String,
     },
+
+    /// The work does not read the SIC codes of the Notes filings from the dataset store.
+    #[error(
+        "[FailedIndustryRead] Failed to read the SIC codes of the Notes filings, Caused by: {0}"
+    )]
+    FailedIndustryRead(#[source] UnitReadError),
 
     /// The reader, a filing worker, or the writer loop failed, in the pass that reads the inputs
     /// or in the pass that writes the unit.
@@ -57,6 +65,7 @@ impl UnitFailure for FilingDayUnitError {
     /// error, which fails the same way in each attempt.
     fn failure_kind(&self) -> FailureKind {
         match self {
+            Self::FailedIndustryRead(error) => unit_read_failure_kind(error),
             Self::FailedPipeline(FilingDayPipelineError::FailedDayRead(
                 FilingDayReaderError::FailedDocumentRead { source, .. },
             )) => read_failure_kind(source),
@@ -79,6 +88,7 @@ impl UnitFailure for FilingDayUnitError {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use storage::{BackendError, ReadError};
 
     use super::*;
 
@@ -89,6 +99,35 @@ mod tests {
             inputs_after: 4,
             key: "sec/submissions/CIK0000320193.json".to_owned(),
         };
+
+        let expected_result = FailureKind::Transient;
+
+        let result = error.failure_kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_print_the_read_of_the_sic_codes_when_a_part_of_filings_is_gone() {
+        let error = FilingDayUnitError::FailedIndustryRead(UnitReadError::MissingPartFile {
+            path: "filings/part-0.parquet".to_owned(),
+        });
+
+        let expected_result =
+            "[FailedIndustryRead] Failed to read the SIC codes of the Notes filings, Caused by: ";
+
+        let result = error.to_string();
+
+        // The text of the inner error has its own test.
+        assert!(result.starts_with(expected_result), "Got: {result}");
+    }
+
+    #[test]
+    fn should_return_transient_when_the_read_of_a_part_of_filings_fails() {
+        let error = FilingDayUnitError::FailedIndustryRead(UnitReadError::FailedPartRead {
+            path: "filings/part-0.parquet".to_owned(),
+            source: ReadError::Backend(BackendError::unreachable_storage("timeout")),
+        });
 
         let expected_result = FailureKind::Transient;
 
