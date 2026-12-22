@@ -35,14 +35,17 @@ use crate::shared::row_digest::{ByteForm, DigestRow};
 pub struct FilingRow {
     /// The filing as the source reports it.
     pub filing: Filing,
-    /// The `submissions` document that gives the industry code of a new filing. `None` for a
-    /// Notes filing, whose raw document gives the code.
+    /// The document that gives the industry code of a new filing. `None` if the filing has no
+    /// code, and for a Notes filing, whose raw document gives the code.
     pub sic_source: Option<SicSource>,
     /// The raw document of the filing, and the run that wrote the row.
     pub provenance: Provenance,
 }
 
-/// The `submissions` document that gives the industry code of a filing: the columns `sic_*`.
+/// The document that gives the industry code of a filing: the columns `sic_*`.
+///
+/// It is the `submissions` file of the company, or the Notes file of an earlier filing. The folder
+/// in the key tells the two apart: `sec/submissions/` or `sec/notes/`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SicSource {
     /// The key of the document in the document store.

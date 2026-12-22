@@ -129,7 +129,7 @@ store holds today.
 | Dataset | One row per | Source in bronze | Written by |
 | ------- | ----------- | ---------------- | ---------- |
 | `as_is_facts` | `AsIsFact` and its ingestion provenance | Notes `num.tsv`, `txt.tsv`, `dim.tsv`, or the instance | Parse filing |
-| `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
+| `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and the source of its SIC | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `filing_templates` | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
@@ -235,16 +235,27 @@ instead of every fact. The provenance of an attribute sits in one row per filing
 | `period_of_report` | `date32`, nullable | `Filing::period_of_report`: `sub.tsv` `period`, or `dei:DocumentPeriodEndDate`. Null if the source gives no value |
 | `fiscal_year`, `fiscal_period` | `int16`, `utf8`, both nullable | As filed. Filled for 10-K, 10-Q, 20-F, and 40-F, mostly empty for other forms, see [Company Attributes Over Time](#company-attributes-over-time) |
 | `company_name` | `utf8`, nullable | `Filing::company.name`: `sub.tsv` `name`, or `dei:EntityRegistrantName` |
-| `industry_scheme`, `industry_code` | `utf8`, `utf8`, both nullable | `Filing::company.industry`: scheme `sic` with `sub.tsv` `sic`, or `submissions` `sic`. Another source writes its own scheme, for example `nace` |
+| `industry_scheme`, `industry_code` | `utf8`, `utf8`, both nullable | `Filing::company.industry`: scheme `sic` with `sub.tsv` `sic`, `submissions` `sic`, or the SIC of an earlier filing. Another source writes its own scheme, for example `nace` |
 | `tickers` | `list<struct<symbol: utf8, exchange: utf8 nullable>>` | `dei:TradingSymbol` and `dei:SecurityExchangeName`, one entry per share class |
 | `fiscal_year_end_raw` | `utf8`, nullable | `0930` from `sub.tsv`, or `--09-27` from the instance |
 | `fiscal_year_end_month` | `uint8`, nullable | The month of the nearest month end, see below |
-| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The `submissions` file of a new filing. Null for a Notes filing, and for a new filing whose company has no stored `submissions` file |
+| `sic_source_key`, `sic_source_sha256`, `sic_retrieved_at` | `utf8`, `utf8`, `timestamp[ms, +00:00]`, nullable | The document that gives the SIC of a new filing: a `submissions` file (`sec/submissions/…`) or a Notes file (`sec/notes/…`), see below. Null for a Notes filing, and for a new filing without a SIC |
 | Ingestion provenance | as in `as_is_facts` | The raw document of the filing |
 
 - Every attribute names its raw document. The name, the ticker, and the fiscal year end come from
-  the raw document of the row. The SIC of a new filing comes from `submissions`, so it has its own
+  the raw document of the row. The SIC of a new filing comes from another document, so it has its own
   three columns. The URL and the retrieval time of each raw document sit in `unit_manifests`.
+- **SIC of a new filing.** The instance holds no SIC. The first source that has one gives it:
+  1. The stored `submissions` file of the company.
+  2. The latest Notes filing of the company with a SIC that is filed on or before the day of the
+     unit. `sic_source_key` names its Notes file, and `sic_retrieved_at` the time of its fetch. The
+     task reads these filings from the current Notes units of `filings`. If two of them hold the
+     filing, the quarterly Notes file is the source.
+
+  If neither has a SIC, the industry code and the `sic_*` columns are null. If the SEC gave the
+  company a new SIC after its latest Notes filing, the new filing has the old one. The Notes row of
+  the filing holds its own SIC. [ADR 0146](../../../docs/adr/0146-sic-of-a-new-filing-from-its-notes-filings.md)
+  records the choice.
 - The raw store keeps one version of `submissions`. A later fetch replaces the bytes that
   `sic_source_sha256` names. This gap stays until the raw store keeps versions.
 - The three `sic_*` columns are all set or all null. `FilingRow` in `sec::datasets` holds the
@@ -601,7 +612,7 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | Unit kind | `unit_key` | Rows | Inputs |
 | --------- | ---------- | ---- | ------ |
 | `notes_file` | The Notes period, for example `2024q1` | All filings of one Notes file | The Notes ZIP |
-| `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, their label files, and the `submissions` files they used |
+| `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, their label files, the `submissions` files they used, and each Notes file that gives a SIC |
 | `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
 | `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
 | `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release, or its segment axes and member roles | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The rows that the checksum does not cover: `<release ID>/removed` over the removed rows of `taxonomy_elements`, and `<release ID>/segment_axes` over every row of `segment_axes` |
@@ -655,6 +666,7 @@ can remove such files once no attempt of their execution runs.
 | A parser fix | same | same | new | A new unit next to the old one |
 | A Notes file that the SEC corrected | same | new | same | A new unit next to the old one |
 | A late filing of a past day | same | new | same | A new unit with the whole day |
+| A new Notes file gives the SIC of a filing of a past day | same | new | same | A new unit with the whole day |
 | A parser fix of a past day after a new fetch of `submissions` | same | new | new | A new unit. Its SIC values are those of the new fetch |
 | A rollback to an earlier version or digest | same | old | old | A new unit, because step 2 compares with the current unit only |
 
@@ -892,7 +904,7 @@ Sources per path, as decided for the company data in
 | Attribute | Notes path | New-filing path |
 | --------- | ---------- | --------------- |
 | Name | `sub.tsv` `name` | Instance, `dei:EntityRegistrantName` |
-| SIC | `sub.tsv` `sic` | `submissions` `sic` on the day of the fetch |
+| SIC | `sub.tsv` `sic` | `submissions` `sic` on the day of the fetch, or the SIC of the latest Notes filing |
 | Ticker, exchange | `txt.tsv`, `dei:TradingSymbol`, `dei:SecurityExchangeName` | Instance, same tags |
 | Fiscal year end | `sub.tsv` `fye` (`MMDD`) | Instance, `dei:CurrentFiscalYearEndDate` (`--MM-DD`) |
 

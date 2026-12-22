@@ -6,7 +6,8 @@
 //! The reader reads the stored daily index of the date, and keeps the filings of
 //! [`SELECTED_FORMS`](crate::shared::form::SELECTED_FORMS) and their amendments. It reads the stored
 //! instance and label file of each filing, one after the other, and the stored `submissions` file of
-//! each CIK once.
+//! each CIK once. If that file gives no SIC, the filing takes the SIC of the latest Notes filing of
+//! the company.
 //!
 //! ## Modules
 //!
@@ -26,6 +27,7 @@ use crate::shared::cik::Cik;
 use crate::shared::filing_documents_ref::{instance_key, labels_key};
 use crate::shared::filing_input::{InstanceFilingInput, StoredIndustry};
 use crate::shared::filing_ref::{FilingRef, parse_selected_filings};
+use crate::shared::notes_industries::NotesIndustries;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 use crate::shared::source_document::SourceDocument;
@@ -39,7 +41,7 @@ pub use filing_day_reader_error::FilingDayReaderError;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FilingDayEnd {
     /// The key and the SHA-256 of each instance, each label file, and each `submissions` file that
-    /// the reader read, in the order of the key.
+    /// the reader read, and of each Notes file that gives a SIC, in the order of the key.
     pub inputs: Vec<InputDocument>,
 }
 
@@ -47,8 +49,11 @@ pub struct FilingDayEnd {
 /// selected filing to `sender`, in the order of the daily index.
 ///
 /// A filing whose instance the store does not hold is not part of the day. If the store holds no
-/// label file for a filing, `labels` is `None`. If the store holds no `submissions` file for the CIK, or its SIC is missing, empty, not a string, or breaks a rule of
-/// an industry code, `industry` is `None`.
+/// label file for a filing, `labels` is `None`.
+///
+/// `industry` is the SIC of the stored `submissions` file of the CIK. If the store holds no such
+/// file, or its SIC is missing, empty, not a string, or breaks a rule of an industry code,
+/// `industry` is the SIC of the CIK in `notes_industries`. If that has none, `industry` is `None`.
 ///
 /// The function blocks its thread on each send while the channel is full. Run it with `block_on`
 /// on a thread of its own, never as a task of the runtime that runs the receiver.
@@ -68,6 +73,7 @@ pub async fn read_filing_day<D, I, L, S>(
     instances: &I,
     labels: &L,
     submissions: &S,
+    notes_industries: &NotesIndustries,
     sender: &SyncSender<InstanceFilingInput>,
 ) -> Result<FilingDayEnd, FilingDayReaderError>
 where
@@ -90,10 +96,15 @@ where
         let labels = label_file.map(|label_file| Vec::from(label_file.into_bytes()));
         let industry = match industries.entry(filing.cik().clone()) {
             Entry::Occupied(entry) => entry.get().clone(),
-            Entry::Vacant(entry) => entry
-                .insert(read_industry(submissions, filing.cik(), &mut inputs).await?)
-                .clone(),
+            Entry::Vacant(entry) => {
+                let stored = read_industry(submissions, filing.cik(), &mut inputs).await?;
+                let industry = stored.or_else(|| notes_industries.get(filing.cik()).cloned());
+                entry.insert(industry).clone()
+            }
         };
+        if let Some(industry) = &industry {
+            inputs.insert(industry.source.clone());
+        }
         let source = SourceDocument {
             kind: SourceKind::Instance,
             key: instance.key().clone(),
@@ -226,6 +237,7 @@ mod tests {
     use crate::shared::stored_submissions::StoredSubmissionsError;
     use crate::shared::url::Url;
     use crate::shared::user_agent::UserAgent;
+    use crate::tests::fixtures::sample_notes_filings::notes_industry;
 
     const DAY: Date = date(2026, 10, 27);
     const DAILY_INDEX_KEY: &str = "sec/daily-index/index.20261027.json";
@@ -330,11 +342,16 @@ mod tests {
             .expect("Given a hardcoded valid relative path, the key should always build")
     }
 
+    fn cik(cik: &str) -> Cik {
+        Cik::new(cik).expect("Given a hardcoded valid CIK, parsing should always succeed")
+    }
+
     struct Stores {
         daily_indexes: FakeStore<RawDailyIndex>,
         instances: FakeStore<RawXbrlInstance>,
         labels: FakeStore<RawXbrlLabels>,
         submissions: FakeStore<RawSubmissions>,
+        notes_industries: NotesIndustries,
     }
 
     fn sample_stores() -> Stores {
@@ -348,6 +365,7 @@ mod tests {
             ]),
             labels: FakeStore::new(&[(APPLE_10Q_LABELS_KEY, APPLE_10Q_LABELS)]),
             submissions: FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, APPLE_SUBMISSIONS)]),
+            notes_industries: NotesIndustries::default(),
         }
     }
 
@@ -367,6 +385,7 @@ mod tests {
             &stores.instances,
             &stores.labels,
             &stores.submissions,
+            &stores.notes_industries,
             &sender,
         )
         .await;
@@ -419,6 +438,69 @@ mod tests {
                     input.industry,
                 )
             })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_the_sic_of_the_notes_filings_only_when_the_submissions_files_give_none() {
+        let mut stores = sample_stores();
+        stores.notes_industries = NotesIndustries::from_iter([
+            (cik("320193"), notes_industry("2026q3", "3663")),
+            (cik("1067983"), notes_industry("2026q3", "6331")),
+        ]);
+
+        let expected_result = vec![
+            Some(apple_industry()),
+            Some(apple_industry()),
+            Some(notes_industry("2026q3", "6331")),
+        ];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<Option<StoredIndustry>> =
+            sent.into_iter().map(|input| input.industry).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_send_the_sic_of_the_notes_filings_when_the_submissions_file_has_an_empty_sic() {
+        let mut stores = sample_stores();
+        stores.submissions = FakeStore::new(&[(APPLE_SUBMISSIONS_KEY, br#"{"sic":""}"#)]);
+        stores.notes_industries =
+            NotesIndustries::from_iter([(cik("320193"), notes_industry("2026q3", "3571"))]);
+
+        let expected_result = vec![
+            Some(notes_industry("2026q3", "3571")),
+            Some(notes_industry("2026q3", "3571")),
+            None,
+        ];
+
+        let (_, sent) = run(&stores).await;
+        let result: Vec<Option<StoredIndustry>> =
+            sent.into_iter().map(|input| input.industry).collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_list_a_notes_file_in_the_inputs_only_when_a_filing_takes_its_sic() {
+        let mut stores = sample_stores();
+        stores.notes_industries = NotesIndustries::from_iter([
+            (cik("320193"), notes_industry("2026_09", "3663")),
+            (cik("1067983"), notes_industry("2026q3", "6331")),
+        ]);
+
+        let expected_result = vec!["sec/notes/2026q3_notes.zip".to_owned()];
+
+        let (end, _) = run(&stores).await;
+        let result: Vec<String> = end
+            .expect("Given a sample day whose documents all parse, the read should always succeed")
+            .inputs
+            .iter()
+            .map(|input| display_key(input.key()))
+            .filter(|key| key.starts_with("sec/notes/"))
             .collect();
 
         assert_eq!(result, expected_result);
@@ -665,6 +747,7 @@ mod tests {
                 &stores.instances,
                 &stores.labels,
                 &stores.submissions,
+                &stores.notes_industries,
                 &sender,
             ));
 

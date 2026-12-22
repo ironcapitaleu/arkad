@@ -213,11 +213,13 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    none, `labels` is `None`, and the filing gives no `member_labels` row. If the file is not
    UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
    finding in place of the rows.
-5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it.
+5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it. If
+   that gives no SIC, it takes the SIC of the latest Notes filing of the company from the
+   `NotesIndustries` that the caller passes.
 6. It hands one `InstanceFilingInput` per filing to the channel.
 7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`: the key and the
-   SHA-256 of each instance, of each label file, and of each `submissions` file it read, as `InputDocument` values in
-   the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
+   SHA-256 of each instance, of each label file, and of each `submissions` file it read, and of each Notes file that gives
+   a SIC, as `InputDocument` values in the order of the key. These enter `input_digest` by rule 1 of a write, as the `filing_day`
    row of "The Write Unit" of the contract lists them.
 
 ```rust
@@ -230,7 +232,7 @@ pub struct InstanceFilingInput {
     pub industry: Option<StoredIndustry>,
 }
 
-/// The SIC of the company from its stored `submissions` file.
+/// The SIC of the company, from its `submissions` file or from its latest Notes filing with a SIC.
 pub struct StoredIndustry {
     pub code: IndustryCode,
     pub source: InputDocument,
@@ -240,18 +242,22 @@ pub struct StoredIndustry {
 
 - Extract picks the main instance and skips the filing-fee exhibit, in `SelectFilingDocuments`.
   The store holds only the main instance under `instance_key`. So the transform picks nothing.
-- If the store holds no `submissions` file for the CIK, `industry` is `None`, and the `sic_*`
-  columns of `filings` stay null. The `backfill` and `daily_filings` binaries fetch no
-  `submissions` file ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)),
-  so this case holds for each company whose `submissions` file no earlier run stored. A `submissions` file whose `sic` is empty, is not a
-  string, or breaks a rule of an industry code also gives `None`. It still enters the inputs of
-  the unit. A `submissions` file that is not a JSON object with at most one `sic` field, or a
-  JSON array with at most one element, fails the unit.
+- If the store holds no `submissions` file for the CIK, `industry` is the SIC of the latest Notes
+  filing of the company
+  ([ADR 0146](../../../docs/adr/0146-sic-of-a-new-filing-from-its-notes-filings.md)). The `backfill`
+  and `daily_filings` binaries fetch no `submissions` file
+  ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)), so this case holds for
+  each company whose `submissions` file no earlier run stored. If the company has no Notes filing
+  with a SIC, `industry` is `None`, and the `sic_*` columns of `filings` stay null.
+- A `submissions` file whose `sic` is empty, is not a string, or breaks a rule of an industry code
+  counts as a missing file. It still enters the inputs of the unit. A `submissions` file that is
+  not a JSON object with at most one `sic` field, or a JSON array with at most one element, fails
+  the unit.
 - A `submissions` file that arrives later changes the inputs of the day. The raw store listing
   backend hands out every filing of the window of `daily_filings`, so a run of that backend writes
   the day again with the SIC. The write log and the queue hand out no reference for a
-  `submissions` file, so with them the day keeps the null until a replay. A day outside the window
-  keeps the null until a replay, with every backend.
+  `submissions` file, so with them the day keeps its rows until a replay. A day outside the window
+  keeps its rows until a replay, with every backend.
 - The reader reads one instance at a time. The largest unit of the prototype held 394.7 MB of XML
   for 167 filings, with a peak of 78 MB (measured).
 

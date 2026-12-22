@@ -1517,7 +1517,7 @@ Decided by the lead (STA-417, 2026-11-01 and 2026-11-03):
   | --------- | -------------------------------- | --------------- |
   | Ticker, exchange | `txt.tsv` (`dei:TradingSymbol`, `dei:SecurityExchangeName`) | XBRL instance, same tags |
   | Name | `sub.tsv` `name` | XBRL instance, `dei:EntityRegistrantName` |
-  | SIC | `sub.tsv` `sic` | `submissions` `sic`, current on the day of the fetch |
+  | SIC | `sub.tsv` `sic` | `submissions` `sic`, current on the day of the fetch, or the SIC of the latest Notes filing |
   | Former names | The names as filed, in the order of the filings | Same |
   | Fiscal year end | `sub.tsv` `fye` (`MMDD`, rounded to the nearest month end) | XBRL instance, `dei:CurrentFiscalYearEndDate` (`--MM-DD`, the real day) |
 

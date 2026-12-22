@@ -780,11 +780,15 @@ writes the list file of the task. The one input of each unit is the Notes file, 
 SHA-256, requested URL, and time of storage.
 
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
-daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)):
+daily index. `read_notes_industries` reads the latest SIC of each company from the current Notes
+units of `filings`, for the filings without a SIC in a `submissions` file
+([ADR 0146](../../../docs/adr/0146-sic-of-a-new-filing-from-its-notes-filings.md)). Then the work
+reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)), and both reads
+take the same SICs:
 
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance,
-   each label file, and each `submissions` file of the day. The writer starts with them. If the day skips by
-   rule 2, the work ends without a parse.
+   each label file, and each `submissions` file of the day, and of each Notes file that gives a SIC.
+   The writer starts with them. If the day skips by rule 2, the work ends without a parse.
 2. `write_filing_day` writes the six units. If its reader finds other inputs than the first read,
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 

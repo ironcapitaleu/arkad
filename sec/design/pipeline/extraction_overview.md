@@ -303,7 +303,7 @@ Several endpoints offer the same kind of data. The pipeline picks one source for
 | List of filings | Daily index, full index, `sub.tsv` in the Notes ZIP, `submissions` | Full index in the catch-up, daily index in `daily_filings`, `sub.tsv` before the cut-over | One request lists every filing of a day or a quarter |
 | Filed date and form | Daily index, full index, `sub.tsv`, `submissions` | The daily index or the full index, written into the metadata of each filing | The run reads it from the row that selected the filing |
 | Company name | Daily index, `sub.tsv`, XBRL instance (`dei:EntityRegistrantName`), `submissions`, Company Facts | `sub.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the name as filed |
-| SIC code | `sub.tsv` (at filing time), `submissions` (current) | `sub.tsv` before the cut-over, a stored `submissions` file after it | The XBRL instance has no SIC. The SIC from `submissions` is the SIC on the day of the fetch. The binaries fetch no `submissions`, so a new filing has a SIC only if an earlier run stored the file |
+| SIC code | `sub.tsv` (at filing time), `submissions` (current) | `sub.tsv` before the cut-over, a stored `submissions` file after it, or the latest Notes filing of the company | The XBRL instance has no SIC. The SIC from `submissions` is the SIC on the day of the fetch. The binaries fetch no `submissions`. If the store holds no file, silver takes the SIC of the latest Notes filing |
 | Tickers and exchanges | `txt.tsv` in the Notes ZIP and the XBRL instance (`dei:TradingSymbol`, `dei:SecurityExchangeName`), `submissions` | `txt.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the ticker and exchange as filed |
 | Former names | `sub.tsv` (one former name), `submissions` (all) | The names as filed, in the order of the filings | A change of name shows as a new name in a later filing |
 | Fiscal year end | `sub.tsv` (`fye`), XBRL instance (`dei:CurrentFiscalYearEndDate`), `submissions` | `sub.tsv` before the cut-over, the XBRL instance after it | Each filing keeps the fiscal year end as filed. `sub.tsv` rounds it to the nearest month end, and the XBRL instance gives the real day. So the value of a 52/53-week year can change at the cut-over, and its day moves each year in the instance. Apple has `0930` in `sub.tsv` for fiscal 2025. The instance of the same 10-K has `--09-27`, and a 10-Q of fiscal 2026 has `--09-26`. A year that ends in the first days of a month rounds to the month before. Costco has `0831` in `sub.tsv` and `--09-01` in the instance of its 10-K of fiscal 2024. `submissions` has only the current value |
@@ -312,8 +312,9 @@ Several endpoints offer the same kind of data. The pipeline picks one source for
 Every value keeps its source. The metadata of each stored document names its URL, its SHA-256,
 and the time of the write, so a value downstream can be traced to the document it came from.
 
-`submissions` stays in the daily path. It is the only source of the SIC of a new filing. It also
-lets a check reconcile one company against its stored filings.
+`submissions` stays in the daily path. It is the only source of the SIC of a company without a Notes
+filing, and of a SIC that changed after the latest one. It also lets a check reconcile one company
+against its stored filings.
 
 ### Endpoint by Endpoint
 

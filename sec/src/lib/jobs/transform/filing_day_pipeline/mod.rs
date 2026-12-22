@@ -14,6 +14,7 @@
 
 use std::num::NonZeroUsize;
 use std::panic;
+use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread::{self, JoinHandle};
 
@@ -31,6 +32,7 @@ use crate::jobs::transform::filing_workers::{join, join_threads, spawn_workers, 
 use crate::shared::filing_context::FilingContext;
 use crate::shared::filing_day_reader::{FilingDayEnd, FilingDayReaderError, read_filing_day};
 use crate::shared::filing_input::{FilingInput, InstanceFilingInput};
+use crate::shared::notes_industries::NotesIndustries;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
 
@@ -94,6 +96,7 @@ pub struct FilingDayStores<D, I, L, S> {
 pub async fn write_filing_day<D, I, L, S, W>(
     date: Date,
     stores: FilingDayStores<D, I, L, S>,
+    notes_industries: Arc<NotesIndustries>,
     context: FilingContext,
     workers: NonZeroUsize,
     writer: &mut TransformUnitWriter<'_, W>,
@@ -111,7 +114,7 @@ where
     let capacity = 2 * workers.get();
     let (filing_sender, filing_receiver) = sync_channel(capacity);
     let (writer_sender, mut writer_receiver) = mpsc::channel(capacity);
-    let reader = spawn_reader(date, stores, filing_sender);
+    let reader = spawn_reader(date, stores, notes_industries, filing_sender);
     let filing_workers =
         spawn_workers(filing_receiver, &writer_sender, context, workers, |input| {
             (FilingInput::Instance(input), None)
@@ -141,7 +144,10 @@ where
 }
 
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the
-/// unit: the key and the SHA-256 of each instance, each label file, and each `submissions` file of the day.
+/// unit.
+///
+/// The inputs are the key and the SHA-256 of each instance, each label file, and each `submissions`
+/// file of the day, and of each Notes file that gives a SIC.
 ///
 /// # Errors
 ///
@@ -153,6 +159,7 @@ where
 pub async fn read_filing_day_inputs<D, I, L, S>(
     date: Date,
     stores: FilingDayStores<D, I, L, S>,
+    notes_industries: Arc<NotesIndustries>,
 ) -> Result<Vec<InputDocument>, FilingDayPipelineError>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
@@ -161,7 +168,7 @@ where
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
 {
     let (sender, receiver) = sync_channel(1);
-    let reader = spawn_reader(date, stores, sender);
+    let reader = spawn_reader(date, stores, notes_industries, sender);
     tokio::task::spawn_blocking(move || {
         for _filing in receiver {}
         join(reader)
@@ -177,6 +184,7 @@ where
 fn spawn_reader<D, I, L, S>(
     date: Date,
     stores: FilingDayStores<D, I, L, S>,
+    notes_industries: Arc<NotesIndustries>,
     sender: SyncSender<InstanceFilingInput>,
 ) -> JoinHandle<Result<FilingDayEnd, FilingDayReaderError>>
 where
@@ -195,6 +203,7 @@ where
             &stores.instances,
             &stores.labels,
             &stores.submissions,
+            &notes_industries,
             &sender,
         ))
     })
@@ -300,6 +309,7 @@ mod tests {
         let result = write_filing_day(
             DAY,
             day_stores(root),
+            Arc::default(),
             us_gaap_context(),
             WORKERS,
             &mut writer,
@@ -406,7 +416,7 @@ mod tests {
             InputDocument::new(submissions_key(&cik), Sha256Digest::of(SUBMISSIONS)),
         ];
 
-        let result = read_filing_day_inputs(DAY, day_stores(root.path()))
+        let result = read_filing_day_inputs(DAY, day_stores(root.path()), Arc::default())
             .await
             .expect("Given a stored day, the read of the inputs should always succeed");
 
