@@ -119,6 +119,9 @@ If no PR number is provided, determine it from:
 1. The current branch: `gh pr view --json number,url`
 2. If several PRs match, pick the one whose head is the current branch, and name it in the report
 
+If the PR implements a ticket and its description has no line "Agent label:", read the label of the
+ticket now and add the line under "Related" (`AGENTS.md`, "Agent Labels on Tickets").
+
 ### Step 2: Fetch Review Comments
 
 ```bash
