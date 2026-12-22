@@ -308,6 +308,20 @@ mod tests {
     }
 
     #[test]
+    fn should_return_no_rows_when_the_batch_holds_no_rows() {
+        let rows: Vec<FilingTemplateRow> = Vec::new();
+
+        let expected_result: Vec<FilingTemplateRow> = Vec::new();
+
+        let batch = FilingTemplateRow::to_batch(&rows)
+            .expect("Given no rows, the batch should always build");
+        let result = FilingTemplateRow::from_batch(&batch, FilingTemplateRow::SCHEMA_VERSION)
+            .expect("Given a batch that `to_batch` built, the read should always succeed");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_match_the_checked_in_snapshot_for_the_schema_of_version_1() {
         let schema =
             FilingTemplateRow::schema(1).expect("Given version 1, the schema should exist");

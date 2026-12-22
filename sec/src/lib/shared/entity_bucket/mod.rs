@@ -1,11 +1,10 @@
 //! # Entity Bucket
 //!
-//! Provides [`entity_bucket`], the bucket of an entity in the rows of `candidates` and
-//! `standardized_facts`, and [`ENTITY_BUCKET_COUNT`], the number of buckets.
+//! Provides [`entity_bucket`], the bucket of an entity in each dataset with an `entity_bucket`
+//! column, and [`ENTITY_BUCKET_COUNT`], the number of buckets.
 //!
 //! A series task reads the rows of its buckets only. So the bucket of an entity must not change
-//! from run to run, and every writer of `candidates` and `standardized_facts` computes it with this
-//! function.
+//! from run to run, and every writer of such a dataset computes it with this function.
 
 use twox_hash::XxHash3_64;
 use xbrl::core::filing::EntityId;
