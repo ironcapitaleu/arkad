@@ -1,6 +1,6 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_filings. Tickets: STA-709, STA-772.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904.
 -- One row per stock split of a company: per CIK and filing.
--- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
+-- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
 WITH RECURSIVE
   -- One total per filing and date. A filing can sit in an instance unit and in a Notes file. The
@@ -16,9 +16,9 @@ WITH RECURSIVE
       share_total.value AS total,
       share_total.classes,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
-      -- members.
+      -- members. The version of the rule does not count.
       CONCAT(
-        share_total.rule,
+        REGEXP_REPLACE(share_total.rule, r'@[0-9]+$', ''),
         ' ',
         TO_JSON_STRING(
           ARRAY(
@@ -77,27 +77,189 @@ WITH RECURSIVE
       AND CAST(totals.total AS FLOAT64) / medians.median > 1 / 500
       AND CAST(totals.total AS FLOAT64) / medians.median < 500
   ),
-  -- Each total with the total of the filing before it for the same date.
-  restatements AS (
+  -- The classes of each filing and date, from one silver unit, picked as in `facts`. The member names
+  -- the class. A member on two axes keeps the axis that sorts first. A count of zero does not count.
+  class_facts AS (
+    SELECT
+      class.cik,
+      class.filing_id,
+      class.filed,
+      class.accepted,
+      class.period_end,
+      class.member,
+      class.value
+    FROM `${gold}.mirror_share_counts` AS class
+    WHERE class.concept = 'SharesOutstanding'
+      AND class.place = 'class'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM `${gold}.mirror_filings` AS filing
+        WHERE filing.filing_id = class.filing_id
+          AND filing.is_amendment
+      )
+    QUALIFY RANK() OVER (
+        PARTITION BY class.cik, class.filing_id, class.period_end
+        ORDER BY IF(class.source = 'instance', 0, 1), class.unit_key DESC
+      ) = 1
+      AND ROW_NUMBER() OVER (
+        PARTITION BY
+          class.cik, class.filing_id, class.period_end, class.source, class.unit_key, class.member
+        ORDER BY class.axis
+      ) = 1
+  ),
+  -- The count of each class in the latest filing for each date.
+  latest_classes AS (
+    SELECT cik, member, period_end, value
+    FROM class_facts
+    WHERE value > 0
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, member, period_end
+      ORDER BY filed DESC, accepted DESC, filing_id DESC
+    ) = 1
+  ),
+  -- The median of each class, by the rule of `medians`.
+  class_medians AS (
+    SELECT
+      center.cik,
+      center.member,
+      center.period_end,
+      PERCENTILE_CONT(CAST(nearby.value AS FLOAT64), 0.5)
+        OVER (PARTITION BY center.cik, center.member, center.period_end) AS median
+    FROM latest_classes AS center
+    JOIN latest_classes AS nearby
+      ON nearby.cik = center.cik
+      AND nearby.member = center.member
+      AND ABS(DATE_DIFF(nearby.period_end, center.period_end, DAY)) <= 365
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY center.cik, center.member, center.period_end) = 1
+  ),
+  -- The filings with classes to compare: at least one class above zero, and no class that is blocked
+  -- or at a wrong scale.
+  class_lists AS (
+    SELECT
+      class_facts.cik,
+      class_facts.period_end,
+      class_facts.filing_id,
+      class_facts.filed,
+      class_facts.accepted,
+      ARRAY_AGG(
+        IF(class_facts.value > 0, STRUCT(class_facts.member, class_facts.value), NULL)
+        IGNORE NULLS
+        ORDER BY class_facts.member
+      ) AS classes
+    FROM class_facts
+    LEFT JOIN class_medians USING (cik, member, period_end)
+    GROUP BY
+      class_facts.cik, class_facts.period_end, class_facts.filing_id, class_facts.filed,
+      class_facts.accepted
+    HAVING COUNTIF(class_facts.value > 0) > 0
+      AND COUNTIF(class_facts.value IS NULL) = 0
+      AND COUNTIF(
+        class_facts.value > 0
+        AND NOT (
+          CAST(class_facts.value AS FLOAT64) / class_medians.median > 1 / 500
+          AND CAST(class_facts.value AS FLOAT64) / class_medians.median < 500
+        )
+      ) = 0
+  ),
+  -- Each filing with a total or with classes to compare, numbered per date in the order of filing. A
+  -- filing with both takes the times of its total: the classes can come from another silver unit, and
+  -- `accepted` has no value in an instance unit.
+  filings AS (
+    SELECT
+      *,
+      ROW_NUMBER() OVER (
+        PARTITION BY cik, period_end
+        ORDER BY filed, accepted, filing_id
+      ) AS position
+    FROM (
+      SELECT cik, period_end, filing_id, filed, accepted FROM scaled
+      UNION ALL
+      SELECT cik, period_end, filing_id, class_lists.filed, class_lists.accepted
+      FROM class_lists
+      LEFT JOIN scaled USING (cik, period_end, filing_id)
+      WHERE scaled.cik IS NULL
+    )
+  ),
+  -- Each total with the total of the latest earlier filing that has one, for the same date.
+  total_pairs AS (
+    SELECT
+      filings.cik,
+      filings.period_end,
+      filings.position,
+      LAG(filings.position) OVER by_filing AS previous_position,
+      scaled.basis = LAG(scaled.basis) OVER by_filing AS is_same_basis,
+      CAST(scaled.total AS FLOAT64) / CAST(LAG(scaled.total) OVER by_filing AS FLOAT64) AS ratio
+    FROM scaled
+    JOIN filings USING (cik, period_end, filing_id)
+    WINDOW by_filing AS (PARTITION BY filings.cik, filings.period_end ORDER BY filings.position)
+  ),
+  -- Each filing with a total of the same basis as the total before it. `first_position` is the first
+  -- filing of the unbroken row of totals on that basis. `shown_position` is the first filing of the
+  -- last part of the row in which no total changes by 1% or more.
+  total_runs AS (
     SELECT
       cik,
-      filing_id,
-      filed,
-      accepted,
-      basis,
-      LAG(basis) OVER by_filing AS previous_basis,
-      CAST(total AS FLOAT64) / CAST(LAG(total) OVER by_filing AS FLOAT64) AS ratio
-    FROM scaled
-    WINDOW by_filing AS (PARTITION BY cik, period_end ORDER BY filed, accepted, filing_id)
+      period_end,
+      position,
+      MAX(IF(is_same_basis, NULL, position)) OVER (
+        PARTITION BY cik, period_end ORDER BY position
+      ) AS first_position,
+      MAX(IF(is_same_basis AND ABS(ratio - 1) < 0.01, NULL, position)) OVER (
+        PARTITION BY cik, period_end ORDER BY position
+      ) AS shown_position
+    FROM total_pairs
+    QUALIFY is_same_basis
+  ),
+  -- The same as `total_pairs`, for the classes.
+  class_pairs AS (
+    SELECT
+      filings.cik,
+      filings.period_end,
+      filings.position,
+      LAG(filings.position) OVER by_filing AS previous_position,
+      class_lists.classes,
+      LAG(class_lists.classes) OVER by_filing AS previous_classes
+    FROM class_lists
+    JOIN filings USING (cik, period_end, filing_id)
+    WINDOW by_filing AS (PARTITION BY filings.cik, filings.period_end ORDER BY filings.position)
+  ),
+  -- The ratios that decide for a filing and date. The total decides if both totals have the same
+  -- basis. The classes decide if both filings count the same classes, and no unbroken row of totals
+  -- on one basis covers the time between the two filings: one ratio per class. `shown_position` is
+  -- the filing that shows the split. The totals before the later filing can count its shares already,
+  -- so the classes take the first filing with the same total from `total_runs`, if there is one.
+  ratios AS (
+    SELECT cik, period_end, position, previous_position, position AS shown_position, ratio
+    FROM total_pairs
+    WHERE is_same_basis
+    UNION ALL
+    SELECT
+      pair.cik,
+      pair.period_end,
+      pair.position,
+      pair.previous_position,
+      IFNULL(total_runs.shown_position, pair.position) AS shown_position,
+      CAST(class.value AS FLOAT64) / CAST(previous_class.value AS FLOAT64) AS ratio
+    FROM class_pairs AS pair
+    LEFT JOIN total_runs
+      ON total_runs.cik = pair.cik
+      AND total_runs.period_end = pair.period_end
+      AND total_runs.position = pair.position
+    CROSS JOIN UNNEST(pair.classes) AS class
+    LEFT JOIN UNNEST(pair.previous_classes) AS previous_class
+      ON previous_class.member = class.member
+    WHERE ARRAY_LENGTH(pair.classes) = ARRAY_LENGTH(pair.previous_classes)
+      AND IFNULL(total_runs.first_position > pair.previous_position, TRUE)
   ),
   -- A ratio within 0.5% of n, 1/n, 3/2, or 2/3, for n from 2 to 100, as the fraction
-  -- `numerator` / `denominator`.
-  candidates AS (
+  -- `numerator` / `denominator`. `shown` repeats this list of ratios, so change both together.
+  fractions AS (
     SELECT
       cik,
-      filing_id,
-      filed,
-      accepted,
+      period_end,
+      position,
+      previous_position,
+      shown_position,
       CASE
         WHEN ABS(ratio / 1.5 - 1) < 0.005 THEN STRUCT(3 AS numerator, 2 AS denominator)
         WHEN ABS(ratio * 1.5 - 1) < 0.005 THEN STRUCT(2, 3)
@@ -106,8 +268,115 @@ WITH RECURSIVE
         WHEN ROUND(1 / ratio) BETWEEN 2 AND 100 AND ABS(ratio * ROUND(1 / ratio) - 1) < 0.005
           THEN STRUCT(1, CAST(ROUND(1 / ratio) AS INT64))
       END AS split
-    FROM restatements
-    WHERE basis = previous_basis
+    FROM ratios
+  ),
+  -- The pairs of filings whose ratios are all the same split, numbered per date. If a filing has a
+  -- pair of totals and a pair of classes, the pair with the shorter time comes first.
+  split_pairs AS (
+    SELECT
+      cik,
+      period_end,
+      position,
+      previous_position,
+      shown_position,
+      ANY_VALUE(split.numerator) AS numerator,
+      ANY_VALUE(split.denominator) AS denominator,
+      ROW_NUMBER() OVER (
+        PARTITION BY cik, period_end
+        ORDER BY position, previous_position DESC
+      ) AS step
+    FROM fractions
+    GROUP BY cik, period_end, position, previous_position, shown_position
+    HAVING COUNTIF(split IS NULL) = 0
+      AND COUNT(DISTINCT TO_JSON_STRING(split)) = 1
+  ),
+  -- The splits that the filings of a date show, one pair after the other. If a filing between the
+  -- two filings of a pair already shows a split, the ratio of the pair is divided by it. `rest` is
+  -- what is left. The list of split ratios is the one of `fractions`.
+  shown AS (
+    SELECT
+      cik,
+      period_end,
+      step,
+      [STRUCT(shown_position AS position, numerator, denominator)] AS splits
+    FROM split_pairs
+    WHERE step = 1
+    UNION ALL
+    SELECT
+      cik,
+      period_end,
+      step,
+      ARRAY_CONCAT(
+        splits,
+        ARRAY(
+          SELECT AS STRUCT
+            shown_position AS position,
+            CASE
+              WHEN 2 * rest.numerator = 3 * rest.denominator THEN 3
+              WHEN 3 * rest.numerator = 2 * rest.denominator THEN 2
+              WHEN MOD(rest.numerator, rest.denominator) = 0
+                THEN DIV(rest.numerator, rest.denominator)
+              ELSE 1
+            END AS numerator,
+            CASE
+              WHEN 2 * rest.numerator = 3 * rest.denominator THEN 2
+              WHEN 3 * rest.numerator = 2 * rest.denominator THEN 3
+              WHEN MOD(rest.numerator, rest.denominator) = 0 THEN 1
+              ELSE DIV(rest.denominator, rest.numerator)
+            END AS denominator
+          FROM UNNEST([rest]) AS rest
+          WHERE 2 * rest.numerator = 3 * rest.denominator
+            OR 3 * rest.numerator = 2 * rest.denominator
+            OR (
+              MOD(rest.numerator, rest.denominator) = 0
+              AND DIV(rest.numerator, rest.denominator) BETWEEN 2 AND 100
+            )
+            OR (
+              MOD(rest.denominator, rest.numerator) = 0
+              AND DIV(rest.denominator, rest.numerator) BETWEEN 2 AND 100
+            )
+        )
+      ) AS splits
+    FROM (
+      SELECT
+        pair.cik,
+        pair.period_end,
+        pair.step,
+        pair.shown_position,
+        shown.splits,
+        -- EXP and LN give the product of the splits between the two filings.
+        STRUCT(
+          pair.numerator * (
+            SELECT CAST(ROUND(EXP(IFNULL(SUM(LN(split.denominator)), 0))) AS INT64)
+            FROM UNNEST(shown.splits) AS split
+            WHERE split.position > pair.previous_position
+          ) AS numerator,
+          pair.denominator * (
+            SELECT CAST(ROUND(EXP(IFNULL(SUM(LN(split.numerator)), 0))) AS INT64)
+            FROM UNNEST(shown.splits) AS split
+            WHERE split.position > pair.previous_position
+          ) AS denominator
+        ) AS rest
+      FROM shown
+      JOIN split_pairs AS pair
+        ON pair.cik = shown.cik
+        AND pair.period_end = shown.period_end
+        AND pair.step = shown.step + 1
+    )
+  ),
+  candidates AS (
+    SELECT DISTINCT
+      filings.cik,
+      filings.filing_id,
+      filings.filed,
+      filings.accepted,
+      split.numerator,
+      split.denominator
+    FROM shown, UNNEST(shown.splits) AS split
+    JOIN filings
+      ON filings.cik = shown.cik
+      AND filings.period_end = shown.period_end
+      AND filings.position = split.position
   ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (
@@ -121,11 +390,7 @@ WITH RECURSIVE
         PARTITION BY cik, numerator, denominator
         ORDER BY filed, accepted, filing_id
       ) AS position
-    FROM (
-      SELECT DISTINCT cik, filing_id, filed, accepted, split.numerator, split.denominator
-      FROM candidates
-      WHERE split IS NOT NULL
-    )
+    FROM candidates
   ),
   -- For each event, the first later event of the same ratio filed nine or more months later.
   successors AS (

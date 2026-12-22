@@ -1,0 +1,6 @@
+{
+  "description": "If two filings have a total of the same rule, the total decides. Company 1: the classes grow by 4 and the total does not, so there is no split. Company 2: the total grows by 4 and the classes do not, so there is a split. Company 3: the totals come from two versions of one rule. The version does not count, so the total still decides and shows a split. Company 4: the totals come from two rules, so the classes decide and show a split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "filing_id": "sec:0000000001-20-000002",
+    "cik": "0000000001",
+    "period_end": "2019-12-31",
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01",
+    "value": 130,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": []
+  }
+]
