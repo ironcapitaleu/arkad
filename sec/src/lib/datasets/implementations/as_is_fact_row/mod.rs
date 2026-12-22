@@ -408,8 +408,10 @@ mod tests {
 
     use super::*;
     use crate::datasets::columns::string_struct_array;
+    use crate::datasets::fixtures::golden_digest;
     use crate::datasets::implementations::provenance::sample_provenance;
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     /// A fact of the filing `sec:0000320193-26-000001` with the given value and precision.
     fn fact(value: FactValue, decimals: Option<Decimals>) -> AsIsFact {
@@ -999,6 +1001,19 @@ mod tests {
             Err(ArrowRowError::UnexpectedColumnValue { column, .. }) => Some(column),
             _ => None,
         };
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_as_is_fact_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(AsIsFactRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }

@@ -268,9 +268,10 @@ mod tests {
 
     use super::*;
     use crate::datasets::columns::{list_array, string_struct_array};
-    use crate::datasets::fixtures::{PARSE, entity, filing, full_key, sparse_key};
+    use crate::datasets::fixtures::{PARSE, entity, filing, full_key, golden_digest, sparse_key};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     /// The fixture rows: a consolidated company with one input, and a member with a non-ASCII name
     /// and two inputs.
@@ -600,6 +601,19 @@ mod tests {
         let mut byte_form = ByteForm::new();
         row.write_row(&mut byte_form);
         let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_filing_template_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(FilingTemplateRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }
