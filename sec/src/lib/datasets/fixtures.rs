@@ -29,9 +29,9 @@ pub const PARSE: &str = "Given hardcoded valid parts, the creation should always
 /// The expected `content_digest` of the fixture rows of each dataset: the dataset, the
 /// `transform_version` from which the digest holds, and the digest.
 ///
-/// If the byte form of a dataset changes, raise [`TRANSFORM_VERSION`], add an entry with the new
-/// version, and keep the old one. If only the fixture rows change, replace the digest. Before the
-/// first release, a change of a schema replaces the digest too.
+/// If the byte form of a dataset changes, raise [`TRANSFORM_VERSION`]. Then add an entry with the
+/// new version, and keep the old entry. If only the fixture rows change, replace the digest.
+/// Before the first release, a change of a schema also replaces the digest and keeps the version.
 const GOLDEN_DIGESTS: [(&str, u32, &str); 9] = [
     (
         "as_is_facts",
@@ -81,6 +81,9 @@ const GOLDEN_DIGESTS: [(&str, u32, &str); 9] = [
 ];
 
 /// Returns the golden digest of the dataset at [`TRANSFORM_VERSION`].
+///
+/// The tests read the digest from the table instead of a literal, so the digests of the old
+/// versions stay next to the current one.
 pub fn golden_digest(dataset: &str) -> Option<String> {
     GOLDEN_DIGESTS
         .iter()
