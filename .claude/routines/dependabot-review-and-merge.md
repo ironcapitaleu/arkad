@@ -103,7 +103,8 @@ When something needs the human (a flagged PR, a refused merge, or a failure outs
 [routine] @DeCa09 **What:** <one line: PR #N, crate and versions>
 **Why it needs you:** <one or two lines: major bump of X / breaking change in Y that touches crates/... / raises MSRV above the `channel` of rust-toolchain.toml / check Z fails because ...>
 **To proceed:** <concrete next step: e.g. "upgrade X by hand and fix the calls in crates/...", "bump the CI toolchain first", "close it; we stay on 0.4">
-<only if this run adds the label to the PR:> Label: `needs-human` added by dependabot-review-and-merge
+<if this run adds the label to the PR:> Label: `needs-human` added by dependabot-review-and-merge
+<if the PR carried the label already:> Also held by dependabot-review-and-merge
 ```
 
 - For the grouped PR `cargo-minor-and-patch`, name the crate that blocks it. Never tell the owner to close the PR. **To proceed:** comment `@dependabot ignore <crate> minor version` (or `patch version`), so Dependabot rebuilds the group without it. Run `@dependabot unignore <crate>` once a fixed version exists.
@@ -118,8 +119,8 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 - `routine-merged`: add it right before you merge any PR.
 - `bypass-merge`: add it right before you merge a PR that does not meet branch protection on its own: a red required check (for example `Security Check` under the red rule), or no approval that counts (for example after you updated the branch).
 - `needs-human`: add it when you hand off a PR and leave it open.
-  - **The proof.** If the PR did not carry the label before, the hand-off note holds the line "Label: `needs-human` added by dependabot-review-and-merge", as the last line before the `---`. If it carried the label already, leave the line out.
-  - **Before a merge.** Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with exactly that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR. Read all pages of the events (see Context).
+  - **The proof.** If the PR did not carry the label before, the hand-off note holds the line "Label: `needs-human` added by dependabot-review-and-merge", as the last line before the `---`. If it carried the label already, the last line is "Also held by dependabot-review-and-merge" instead.
+  - **Before a merge.** Never merge a PR that carries the label unless you remove it right before the merge. Remove it only if a note with exactly that line was posted within 10 minutes of the newest `labeled` event of `needs-human` on the PR, and no later note says "Also held by" with the name of another routine. Read all pages of the events (see Context).
   - **Otherwise a person or another routine holds the PR.** Keep the label, do not merge, and list the PR in the report as "waits for the removal of `needs-human`". Such a PR counts as handled for "Done means", and needs no new note.
   - **If you cannot read the events**, keep the label and do not merge. Hand off the PR once, with the error of the call as the cause.
 
