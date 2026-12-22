@@ -15,8 +15,9 @@ A selection is one of three values:
 The script also prints the input key of each image. The key is a hash of every file that the
 binary of the image is built from and of the digests of the base images. So two commits with the
 same key build the same image, and a change to one crate keeps the key of an image that does not
-depend on it. CD reuses the image of a key that the registry holds. The command `image-keys`
-needs `docker buildx` and access to the registries of the base images.
+depend on it. A dev-dependency feeds only tests, so it selects a crate but does not enter a key. CD
+reuses the image of a key that the registry holds. The command `image-keys` needs `docker buildx`
+and access to the registries of the base images.
 
 Commands:
 
@@ -85,12 +86,15 @@ FROM_INSTRUCTION = re.compile(
 class Crate:
     """A crate of the workspace: its name, its folder relative to the root, and its dependencies.
 
-    `dependencies` holds the workspace crates it depends on, of every kind: normal, build, and dev.
+    `dependencies` holds the workspace crates its binaries are built from: the normal and the build
+    dependencies. `dev_dependencies` holds the workspace crates that only its tests, benchmarks, and
+    examples use. A crate that is both a normal and a dev-dependency is in both sets.
     """
 
     name: str
     folder: str
     dependencies: frozenset
+    dev_dependencies: frozenset = frozenset()
 
 
 def crates_from_metadata(metadata):
@@ -103,12 +107,21 @@ def crates_from_metadata(metadata):
     crates = []
     for package in metadata["packages"]:
         folder = PurePosixPath(package["manifest_path"]).parent
-        dependencies = frozenset(
-            folders[dependency["path"]]
-            for dependency in package["dependencies"]
-            if dependency.get("path") in folders and folders[dependency["path"]] != package["name"]
+        dependencies = set()
+        dev_dependencies = set()
+        for dependency in package["dependencies"]:
+            name = folders.get(dependency.get("path"))
+            if name is None or name == package["name"]:
+                continue
+            (dev_dependencies if dependency["kind"] == "dev" else dependencies).add(name)
+        crates.append(
+            Crate(
+                package["name"],
+                str(folder.relative_to(root)),
+                frozenset(dependencies),
+                frozenset(dev_dependencies),
+            )
         )
-        crates.append(Crate(package["name"], str(folder.relative_to(root)), dependencies))
     return crates
 
 
@@ -140,10 +153,13 @@ def owning_crate(path, crates):
 
 
 def with_dependents(names, crates):
-    """Return the crates named, and each crate that depends on one of them, at any depth."""
+    """Return the crates named, and each crate that depends on one of them, at any depth.
+
+    A dev-dependency counts too, because a change to it can break the tests of the dependent.
+    """
     dependents = {crate.name: set() for crate in crates}
     for crate in crates:
-        for dependency in crate.dependencies:
+        for dependency in crate.dependencies | crate.dev_dependencies:
             dependents[dependency].add(crate.name)
     selected = set(names)
     queue = deque(names)
@@ -156,7 +172,10 @@ def with_dependents(names, crates):
 
 
 def with_dependencies(names, crates):
-    """Return the crates named, and each workspace crate they depend on, at any depth."""
+    """Return the crates named, and each workspace crate they are built from, at any depth.
+
+    A dev-dependency does not count, because cargo builds no binary from it.
+    """
     dependencies = {crate.name: crate.dependencies for crate in crates}
     selected = set(names)
     queue = deque(names)
@@ -217,8 +236,9 @@ def image_input_files(package, crates, files):
     """Return the files that the binaries of the package are built from, sorted by path.
 
     `files` holds pairs of path and git object ID of every file of the commit. The result keeps
-    the files of the package and of its dependencies, except `NO_BUILD_PATHS`, the manifest of
-    every other crate, which cargo reads to load the workspace, and `IMAGE_ROOT_PATHS`.
+    the files of the package and of its normal and build dependencies, except `NO_BUILD_PATHS`,
+    the manifest of every other crate, which cargo reads to load the workspace, and
+    `IMAGE_ROOT_PATHS`.
     """
     built = with_dependencies({package}, crates)
     folders = [crate.folder for crate in crates if crate.name in built]
