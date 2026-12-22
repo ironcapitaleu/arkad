@@ -68,6 +68,8 @@ column `file_name`. A silver input table holds only the columns that its rows na
 Rules of the comparison:
 
 - A key with a null value counts as a missing key.
+- An empty array does not count as a missing key. An expected row names each `REPEATED` column, such
+  as `"classes": []`.
 - Integers and decimals compare as decimal text: `12.50` equals `"12.5"`.
 - A `FLOAT64` value compares at 12 significant digits.
 - A timestamp compares as a UTC time: `2026-12-04 07:00:00 UTC` equals `2026-12-04T07:00:00Z`.
