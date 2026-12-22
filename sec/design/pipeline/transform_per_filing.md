@@ -330,6 +330,12 @@ pub struct FilingRows {
   leaves some members out of the classes and of the total. A full replay corrects it. The project
   lead starts it: `transform-notes` for the Notes files, and `transform-daily` with
   `ARKAD_UNITS=all` for the filing days.
+- Planned: `StandardizeFiling` gives one candidate per filed share count, also for preferred,
+  redeemable, and treasury shares and for buyback counts
+  ([ADR 0144](../../../docs/adr/0144-one-concept-per-filed-share-count.md)). They are rows of
+  `candidates` with no new column. `concept` gives the kind and the measure, and `dimensions` holds
+  the class or the component as filed. A balance has `quarters` 0 and no `period_start`. A flow has
+  both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

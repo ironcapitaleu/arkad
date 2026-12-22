@@ -358,6 +358,71 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 [`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
 [`sql/shares.sql`](sql/shares.sql) computes the values.
 
+### `share_counts`
+
+> **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
+> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The SQL and the schema do not hold
+> this section yet. STA-904 and STA-898 build it.
+
+The share counts of the company as filed, for the 17 elements that
+[`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
+value. The key is optional in the schema, so `schema_version` stays 3. The section holds two lists.
+
+**`counts`** has one entry per concept, place, and member:
+
+| Field | Value |
+| ----- | ----- |
+| `concept` | The standard concept, such as `CommonTreasurySharesHeld` |
+| `kind` | `common`, `preferred`, `redeemable`, `treasury`, or `null` if the element does not name the stock |
+| `measure` | `outstanding`, `issued`, `authorized`, `held`, `bought_into_treasury`, `bought_back`, or `bought_and_retired` |
+| `place` | `company`, `class`, or `component` |
+| `member`, `name` | The member as filed and its name, by the rules of `shares`. Both are `null` for the place `company` |
+| `period_starts` | The first day of each period. The whole field is `null` for a balance |
+| `period_ends` | The date of each balance, or the last day of each period |
+| `values` | The count as filed |
+| `filed` | The filing date of each value |
+
+**`splits`** has one entry per stock split that gold finds: `filed`, the date of the first filing
+that shows it, and `ratio`, the number of new shares per old share. To bring a value to the basis of
+the latest split, a reader multiplies it by the ratio of each split with a later `filed` date. The
+reader decides for which counts this is correct. A split of common stock often leaves preferred and
+authorized shares as they are.
+
+- Each value comes from the latest filing for its period that is no amendment. The instance unit
+  wins over a Notes file, as in `shares`.
+- An entry of the place `company` holds counts that the filing gives without a class or component.
+  A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
+  because its inputs are already entries of their own.
+- A blocked count has no value and stays out. A date without a filed total has its classes and no
+  entry of the place `company`.
+- `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
+  dates with a filed total. The screener then shows no count for a company without one.
+- Two entries can count the same share, such as a class and a component. A reader that adds entries
+  decides which ones to add.
+
+**Splits without a total.** `split_events` compares the counts of `SharesOutstanding` in each
+filing with the latest earlier filing that is usable for the rule, for the same date:
+
+1. If both filings have a total from the same rule and the same members, the total decides, by the
+   rules of `shares`. The version of the rule does not count.
+2. Else gold compares the classes, if both filings count the same classes above zero. Each ratio
+   first takes the nearest split ratio. The filing shows a split if every class gives the same split
+   ratio. If a class is missing in one of the two filings, gold finds no split. Gold compares only
+   the counts of the place `class`. The member names the class.
+3. The check for a wrong scale runs on each class on its own. A filing is usable for step 1 if
+   it has a total that is not blocked and not in a wrong scale. It is usable for step 2 if it counts
+   at least one class above zero, and no class is blocked or in a wrong scale. A class with a count
+   of zero does not count, and the scale check does not read it.
+4. Steps 1 and 2 count one split once. If a filing between the two filings of a pair already shows a
+   split for the same date, by either step, gold first divides the ratio of the pair by the ratio of
+   that split. Gold divides only a pair whose own ratio is a split ratio, so a pair with a ratio of 1
+   stays without a split. Example: a 10-K gives a total and classes, a 10-Q after a split of 4 for 1 gives only
+   classes, and the next 10-K gives both. The 10-Q shows the split. The totals of the two 10-Ks give
+   4 / 4 = 1, so the second 10-K shows no split.
+
+The rule fails if one class on the element of common shares does not split, such as preferred stock
+that the company files there. Gold then finds no split, and the per-share values stay unadjusted.
+
 ### `segments`
 
 The revenue and the operating income of each segment, product, and part of a segment, one value

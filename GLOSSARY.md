@@ -102,6 +102,20 @@ The XBRL document of one filing. It holds every fact that the filing reports.
 - **Not to confuse with:** Notes File.
 - **Related:** Filing, Source.
 
+### Kind of a Share Count
+
+The stock that a share count counts: common, preferred, redeemable, or treasury.
+
+- **Related:** Measure of a Share Count, Place of a Share Count.
+
+### Measure of a Share Count
+
+What a share count says about the stock.
+
+- **Example:** the shares outstanding, the shares issued, the shares bought back in a period.
+- **Not to confuse with:** Unit of Measure.
+- **Related:** Kind of a Share Count.
+
 ### Notes File
 
 One file of the SEC Financial Statement and Notes data set. It holds the facts of every filing of
@@ -110,6 +124,14 @@ one month or one quarter, as tables.
 - **Example:** the file of the first quarter of 2024.
 - **Not to confuse with:** Dataset, Instance.
 - **Related:** Source, Split.
+
+### Place of a Share Count
+
+The part of a company that a share count refers to: the whole company, one class of stock, or one
+component of equity.
+
+- **Example:** class A of Berkshire Hathaway.
+- **Related:** Kind of a Share Count.
 
 ### Unit of Measure
 
