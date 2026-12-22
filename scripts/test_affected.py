@@ -136,6 +136,19 @@ class SelectTest(unittest.TestCase):
 
         self.assertEqual(result, expected_result)
 
+    def test_should_select_the_dependent_when_a_dev_dependency_changes(self):
+        crates = [
+            Crate("gold", "gold", frozenset(), frozenset({"xbrl"})),
+            Crate("xbrl", "xbrl", frozenset()),
+        ]
+        changed_files = ["xbrl/src/lib.rs"]
+
+        expected_result = ["gold", "xbrl"]
+
+        result = select(changed_files, crates)
+
+        self.assertEqual(result, expected_result)
+
     def test_should_select_both_crates_once_when_two_crates_depend_on_each_other(self):
         crates = [
             Crate("first", "first", frozenset({"second"})),
@@ -251,7 +264,7 @@ class SelectTest(unittest.TestCase):
 
 
 class CratesFromMetadataTest(unittest.TestCase):
-    def test_should_read_workspace_dependencies_of_every_kind_without_self_or_registry_crates(self):
+    def test_should_split_dev_dependencies_from_the_others_without_self_or_registry_crates(self):
         metadata = {
             "workspace_root": "/repo",
             "packages": [
@@ -269,7 +282,7 @@ class CratesFromMetadataTest(unittest.TestCase):
                     "name": "api",
                     "manifest_path": "/repo/api/Cargo.toml",
                     "dependencies": [
-                        {"name": "storage", "kind": None, "path": "/repo/storage"},
+                        {"name": "storage", "kind": "build", "path": "/repo/storage"},
                         {"name": "xbrl", "kind": "dev", "path": "/repo/xbrl"},
                     ],
                 },
@@ -279,7 +292,32 @@ class CratesFromMetadataTest(unittest.TestCase):
         expected_result = [
             Crate("storage", "storage", frozenset()),
             Crate("xbrl", "xbrl", frozenset()),
-            Crate("api", "api", frozenset({"storage", "xbrl"})),
+            Crate("api", "api", frozenset({"storage"}), frozenset({"xbrl"})),
+        ]
+
+        result = crates_from_metadata(metadata)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_keep_a_crate_in_both_sets_when_it_is_a_normal_and_a_dev_dependency(self):
+        metadata = {
+            "workspace_root": "/repo",
+            "packages": [
+                {"name": "xbrl", "manifest_path": "/repo/xbrl/Cargo.toml", "dependencies": []},
+                {
+                    "name": "sec",
+                    "manifest_path": "/repo/sec/Cargo.toml",
+                    "dependencies": [
+                        {"name": "xbrl", "kind": None, "path": "/repo/xbrl"},
+                        {"name": "xbrl", "kind": "dev", "path": "/repo/xbrl"},
+                    ],
+                },
+            ],
+        }
+
+        expected_result = [
+            Crate("xbrl", "xbrl", frozenset()),
+            Crate("sec", "sec", frozenset({"xbrl"}), frozenset({"xbrl"})),
         ]
 
         result = crates_from_metadata(metadata)
@@ -528,6 +566,24 @@ class ImageInputFilesTest(unittest.TestCase):
         ]
 
         result = image_input_files(package, WORKSPACE, FILES)
+
+        self.assertEqual(result, expected_result)
+
+    def test_should_leave_out_the_sources_of_a_dev_dependency_and_keep_its_manifest(self):
+        package = "gold"
+        crates = [
+            Crate("gold", "gold", frozenset(), frozenset({"xbrl"})),
+            Crate("xbrl", "xbrl", frozenset()),
+        ]
+        files = [
+            ("gold/src/lib.rs", "o1"),
+            ("xbrl/Cargo.toml", "o2"),
+            ("xbrl/src/lib.rs", "o3"),
+        ]
+
+        expected_result = [("gold/src/lib.rs", "o1"), ("xbrl/Cargo.toml", "o2")]
+
+        result = image_input_files(package, crates, files)
 
         self.assertEqual(result, expected_result)
 

@@ -60,6 +60,24 @@ Terms:
    `taxonomy_elements`. The default of `BINARIES` compiles every binary, for a local build and
    for `container_ci.yaml`.
 
+## Amendment 1: The Key Leaves Out Dev-Dependencies
+
+Date: 2026-12-22. Decided by: the agent of
+[STA-906](https://linear.app/state-machine/issue/STA-906), accessed 2026-12-22. Reason: the key
+counts every workspace dependency. `gold` will get `xbrl` as a dev-dependency for one test. Then
+each change to `xbrl` would build a new `gold-export`, in about 170 s, although the binary holds no
+code of `xbrl`.
+
+1. **The files of a key are those of the package of the binary and of its normal and build
+   dependencies in the workspace.** `cargo build` compiles no dev-dependency, and the resolver
+   version 2 of the workspace adds no feature of a dev-dependency to such a build.
+2. **The selection of the tests still follows dev-dependencies,** because a change to one can break
+   the tests of the dependent crate.
+
+Consequences: a change to `xbrl` tests `gold` and builds no `gold-export`. The manifest of each
+other crate stays in the key, so a change to `xbrl/Cargo.toml` still builds every image. On
+2026-12-22 no crate has a workspace crate only as a dev-dependency, so no key changes.
+
 ## Options Considered
 
 Counted on 2026-12-21 over the last 60 merges to `main`, up to `5ce211d`, by the key of each
