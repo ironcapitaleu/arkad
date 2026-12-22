@@ -265,7 +265,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -282,11 +282,13 @@ pub struct ParsedFiling {
     pub counts: SourceCounts,           // rows in, rows dropped by reason
 }
 
-/// The as-is output, the candidates, and the Conflict findings of one source of one filing.
+/// The as-is output, the candidates, the Conflict findings, and the industry template of one
+/// source of one filing.
 pub struct StandardizedFiling {
     pub parsed: ParsedFiling,
     pub candidates: Vec<Candidate>,     // blocked ones included
     pub conflicts: Vec<Finding>,        // Finding::Conflict only
+    pub template: Option<TemplateAssignment>, // the industry template
 }
 
 /// The rows of one filing for the five datasets of a transform unit.
@@ -338,6 +340,11 @@ pub struct FilingRows {
   both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements. A unit of
   `transform_version` 11 or later holds them. A unit of an older version gets them from the full
   replay of STA-896, which the project lead starts.
+- `StandardizeFiling` assigns the industry template of the consolidated company from the facts after
+  the dedup ([ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md)). A filing without
+  `Assets` near its period of report gets no template. An IFRS filing gets no template either.
+  `BuildFilingRows` does not write the template yet. The dataset `filing_templates` of
+  [`silver_layer.md`](silver_layer.md) will hold it.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
