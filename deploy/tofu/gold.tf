@@ -41,9 +41,9 @@ resource "google_bigquery_routine" "gold_build" {
     columns = join(", ", try([for field in local.gold_tables[each.key].schema : field.name], []))
     # The template drops one final `;` of the SELECT, also before a final comment, and ends the
     # INSERT with its own `;`.
-    select                = each.value
-    optional_silver_table = lookup(local.gold_optional_silver_tables, each.key, "")
-    current_files_dataset = lookup(local.gold_current_files_datasets, each.key, "")
+    select                 = each.value
+    optional_silver_table  = lookup(local.gold_optional_silver_tables, each.key, "")
+    current_files_datasets = lookup(local.gold_current_files_datasets, each.key, [])
   })
 
   lifecycle {

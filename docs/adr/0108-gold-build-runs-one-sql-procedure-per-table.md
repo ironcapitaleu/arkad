@@ -82,20 +82,21 @@ replay it needs 22.54 GB, above its cap of 20 GB, so the daily build fails.
 
 ### Decision
 
-1. **These two tables read the external table `<dataset>_all_units`.** The procedure reads the unit
-   keys and the files of the current units from `silver.unit_manifests` into two script variables,
-   as `refresh_mirror` does. The `SELECT` filters on both.
+1. **These two procedures read the external tables of all units, also for `findings`.** Each
+   procedure reads the unit keys and the files of the current units from `silver.unit_manifests`
+   into two script variables, in one statement, as `refresh_mirror` does. The `SELECT` filters on
+   both.
 2. **The filter on the files is needed next to the filter on the unit keys.** A Notes unit keeps its
    key in each replay, so its folder holds the file of each replay.
 3. **The caps stay as they are.** A higher cap hides the growth, and the next replay reaches it.
 
-`mirror_filings`, `mirror_segment_axes`, and the read of `silver.findings` keep the views. A read of
+`mirror_filings` and `mirror_segment_axes` keep the views. A read of
 `mirror_filings` billed 0.34 GB on 2026-12-22.
 
 ### Consequences
 
 - The bill of the two steps follows the size of the current units, not the count of the replays. On
-  2026-12-22 the steps billed 9.38 GB and 3.14 GB, against 22.54 GB and 15.58 GB through the views.
+  2026-12-22 the steps billed 8.68 GB and 3.14 GB, against 22.54 GB and 15.58 GB through the views.
   The count and the hash of the rows were the same.
 - These two files use the variables `current_unit_keys` and `current_paths` next to `${gold}` and
   `${silver}`. A case of `gold/tests/run.py` sets them in `args`.

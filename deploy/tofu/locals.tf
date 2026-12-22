@@ -150,11 +150,11 @@ locals {
     mirror_segment_axes  = "segment_axes_all_units"
   }
 
-  # The staging tables whose SELECT names the current files of a silver dataset, by table ID, with
-  # that dataset. The build procedure sets the variables `current_unit_keys` and `current_paths`.
+  # The staging tables whose SELECT names the current files of silver datasets, by table ID, with
+  # those datasets. The build procedure sets the variables `current_unit_keys` and `current_paths`.
   gold_current_files_datasets = {
-    mirror_member_labels      = "member_labels"
-    mirror_standardized_facts = "standardized_facts"
+    mirror_member_labels      = ["member_labels"]
+    mirror_standardized_facts = ["findings", "standardized_facts"]
   }
 
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the

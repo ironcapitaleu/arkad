@@ -167,9 +167,9 @@ run "should_wrap_the_select_of_its_file_in_truncate_and_insert_for_build_stateme
       columns = "cik, block, period_end"
       select  = templatefile("${path.module}/../../gold/sql/statement_periods.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })
       # `statement_periods` reads no silver table that can hold no file.
-      optional_silver_table = ""
-      current_files_dataset = ""
-      silver                = "arkad-dev-516509.silver"
+      optional_silver_table  = ""
+      current_files_datasets = []
+      silver                 = "arkad-dev-516509.silver"
     })
     error_message = "Got '${google_bigquery_routine.gold_build["statement_periods"].definition_body}'."
   }
@@ -183,8 +183,8 @@ run "should_drop_the_final_semicolon_of_the_select_when_the_select_ends_with_a_s
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" })}'."
   }
 }
 
@@ -196,8 +196,8 @@ run "should_end_the_insert_after_the_comment_when_the_select_ends_with_a_comment
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n-- note\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n-- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" })}'."
   }
 }
 
@@ -209,8 +209,8 @@ run "should_drop_the_semicolon_before_the_comment_when_the_select_ends_with_a_se
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a -- note\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "", silver = "p.silver" })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a -- note\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = [], silver = "p.silver" })}'."
   }
 }
 
@@ -222,8 +222,8 @@ run "should_raise_every_error_but_a_missing_file_of_the_optional_silver_table_wh
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units", current_files_dataset = "", silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\n-- If the silver external table `x_all_units` matches no file, the table stays empty.\n-- Every other error fails the step.\nBEGIN\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\nEXCEPTION WHEN ERROR THEN\n  IF STRPOS(@@error.message, '.x_all_units with file pattern') = 0\n    OR STRPOS(@@error.message, 'matched no files') = 0 THEN\n    RAISE USING MESSAGE = @@error.message;\n  END IF;\nEND;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units", current_files_dataset = "", silver = "p.silver" })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units", current_files_datasets = [], silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\nTRUNCATE TABLE `p.gold.t`;\n-- If the silver external table `x_all_units` matches no file, the table stays empty.\n-- Every other error fails the step.\nBEGIN\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\nEXCEPTION WHEN ERROR THEN\n  IF STRPOS(@@error.message, '.x_all_units with file pattern') = 0\n    OR STRPOS(@@error.message, 'matched no files') = 0 THEN\n    RAISE USING MESSAGE = @@error.message;\n  END IF;\nEND;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "x_all_units", current_files_datasets = [], silver = "p.silver" })}'."
   }
 }
 
@@ -236,7 +236,7 @@ run "should_catch_a_missing_file_only_in_the_build_procedures_of_optional_silver
   }
 }
 
-run "should_set_the_current_files_before_the_truncate_when_the_table_names_a_dataset" {
+run "should_set_the_current_files_before_the_truncate_when_the_table_names_datasets" {
   command = plan
 
   variables {
@@ -244,8 +244,8 @@ run "should_set_the_current_files_before_the_truncate_when_the_table_names_a_dat
   }
 
   assert {
-    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "x", silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\n-- The unit keys and the files of the current units of `x`. In variables, they let\n-- BigQuery skip the files of replaced units. A view gives no such limit to a large query.\nDECLARE current_unit_keys ARRAY<STRING> DEFAULT (\n  SELECT ARRAY_AGG(DISTINCT unit_key)\n  FROM `p.silver.unit_manifests`\n  WHERE dataset = 'x'\n);\nDECLARE current_paths ARRAY<STRING> DEFAULT (\n  SELECT ARRAY_AGG(file.item.path)\n  FROM `p.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset = 'x'\n);\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
-    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_dataset = "x", silver = "p.silver" })}'."
+    condition     = templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = ["x", "y"], silver = "p.silver" }) == "-- Rebuilds `t` from the SELECT of `gold/sql/t.sql`.\n-- The unit keys and the files of the current units of x, y. In\n-- variables, they let BigQuery skip the files of replaced units. A view gives no such limit to a\n-- large query. One statement sets both, so both come from the same manifests.\nDECLARE current_unit_keys ARRAY<STRING>;\nDECLARE current_paths ARRAY<STRING>;\nSET (current_unit_keys, current_paths) = (\n  SELECT AS STRUCT ARRAY_AGG(DISTINCT unit_key), ARRAY_AGG(file.item.path)\n  FROM `p.silver.unit_manifests`, UNNEST(files) AS file\n  WHERE dataset IN ('x', 'y')\n);\nTRUNCATE TABLE `p.gold.t`;\nINSERT INTO `p.gold.t` (a)\nSELECT 1 AS a\n;\n"
+    error_message = "Got '${templatefile("${path.module}/bigquery/gold_build.sql.tftpl", { gold = "p.gold", table = "t", columns = "a", select = var.build_select, optional_silver_table = "", current_files_datasets = ["x", "y"], silver = "p.silver" })}'."
   }
 }
 

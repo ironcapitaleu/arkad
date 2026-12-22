@@ -75,7 +75,7 @@ REFERENCE = re.compile(r"`?\$\{(gold|silver)\}\.(\w+)`?")
 FILE_NAME = re.compile(r"\b_FILE_NAME\b", re.IGNORECASE)
 STRUCT_CALL = re.compile(r"\bSTRUCT\s*\(", re.IGNORECASE)
 UNIT_KEY_IN_UNNEST = re.compile(r"\bunit_key\s+IN\s+UNNEST\s*\(", re.IGNORECASE)
-ALL_UNITS_TABLE = re.compile(r"\b\w+_all_units\b")
+ALL_UNITS_TABLE = re.compile(r"\b(\w+)_all_units(?:_\w+)?\b")
 TUPLE_OF_UNIT_KEY = re.compile(
     r"\(\s*(?:source\s*,\s*unit_key|unit_key\s*,\s*source)\s*\)", re.IGNORECASE
 )
@@ -322,13 +322,14 @@ def gold_schema(table):
 
 
 def silver_schema(table):
-    dataset = table.removesuffix("_all_units")
+    all_units = ALL_UNITS_TABLE.fullmatch(table)
+    dataset = all_units.group(1) if all_units else table
     path = SILVER_SCHEMAS / f"{dataset}.json"
     if not path.is_file():
         return None
     fields = read_json(path)
     path_columns = SILVER_PATH_COLUMNS.get(table, SILVER_PATH_COLUMNS.get(dataset, []))
-    if table.endswith("_all_units"):
+    if all_units:
         path_columns = path_columns + [FILE_NAME_COLUMN]
     names = {field["name"] for field in fields}
     return fields + [{"name": name, "type": "STRING", "mode": "NULLABLE"} for name in path_columns if name not in names]

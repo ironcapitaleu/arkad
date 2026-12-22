@@ -1,5 +1,5 @@
 {
-  "description": "A product value with an open `ProductTotal` finding of its own filing stays out, also when the finding reopens after a `resolved` row. A value whose finding a later row resolves enters. A value whose finding names another filing, another concept, another period end, another quarter count, or another unit enters. An open finding of another kind and a filing row of `ProductTotal` keep the value in. The parts of a total enter.",
+  "description": "A product value with an open `ProductTotal` finding of its own filing stays out, also when the finding reopens after a `resolved` row. A value whose finding a later row resolves enters. A value whose finding names another filing, another concept, another period end, another quarter count, or another unit enters. An open finding of another kind and a filing row of `ProductTotal` keep the value in. The parts of a total enter. A newer `resolved` row in a replaced file does not close a finding.",
   "sql": "mirror_standardized_facts.sql",
   "mode": "select",
   "args": {
@@ -7,7 +7,8 @@
       "base-2026-12-04T165348.361Z-t0"
     ],
     "current_paths": [
-      "standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+      "standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet",
+      "findings/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
     ]
   }
 }
