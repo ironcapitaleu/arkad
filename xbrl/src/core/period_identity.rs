@@ -163,7 +163,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::core::elements::IncomeStatementConcept;
+    use crate::core::elements::{IncomeStatementConcept, ShareCountConcept};
     use crate::core::fact::Dimensions;
     use crate::core::scope::Scope;
     use crate::core::unit::Unit;
@@ -334,6 +334,8 @@ mod tests {
             .expect("Given a hardcoded unit with one measure, the parse should always succeed");
         year.unit = shares.clone();
         first_nine_months.unit = shares;
+        year.concept = ShareCountConcept::SharesBoughtBack.element();
+        first_nine_months.concept = ShareCountConcept::SharesBoughtBack.element();
         let facts = series(vec![year, first_nine_months]);
 
         let expected_result: Vec<StandardizedFact> = Vec::new();

@@ -48,6 +48,8 @@ async fn should_answer_null_next_cursor_for_concepts_request() {
     assert_eq!(result, expected_result);
 }
 
+// The test writes out every concept in one place, so a concept that goes missing fails it.
+#[allow(clippy::too_many_lines)]
 #[tokio::test]
 async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
     // `json!` nests one macro call per token, so one call per entry keeps the depth constant
@@ -110,6 +112,40 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ("earnings_per_share_basic", "EPS (Basic)"),
             ("earnings_per_share_diluted", "EPS (Diluted)"),
             ("shares_outstanding", "Shares Outstanding"),
+            ("common_shares_issued", "Common Shares Issued"),
+            ("common_shares_authorized", "Common Shares Authorized"),
+            (
+                "preferred_shares_outstanding",
+                "Preferred Shares Outstanding",
+            ),
+            ("preferred_shares_issued", "Preferred Shares Issued"),
+            ("preferred_shares_authorized", "Preferred Shares Authorized"),
+            (
+                "redeemable_shares_outstanding",
+                "Redeemable Shares Outstanding",
+            ),
+            ("redeemable_shares_issued", "Redeemable Shares Issued"),
+            (
+                "redeemable_shares_authorized",
+                "Redeemable Shares Authorized",
+            ),
+            (
+                "unspecified_shares_outstanding",
+                "Shares Outstanding of Unspecified Stock",
+            ),
+            (
+                "unspecified_shares_issued",
+                "Shares Issued of Unspecified Stock",
+            ),
+            ("treasury_shares_held", "Treasury Shares Held"),
+            ("common_treasury_shares_held", "Common Treasury Shares Held"),
+            (
+                "preferred_treasury_shares_held",
+                "Preferred Treasury Shares Held",
+            ),
+            ("shares_bought_into_treasury", "Shares Bought Into Treasury"),
+            ("shares_bought_back", "Shares Bought Back"),
+            ("shares_bought_and_retired", "Shares Bought and Retired"),
             (
                 "long_term_debt_including_current_maturities",
                 "Long-Term Debt Including Current Maturities",

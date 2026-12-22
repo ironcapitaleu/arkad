@@ -3,10 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs four rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the share total, and the cadence filter with the
-//! filing. It keeps the
-//! candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
+//! The state runs five rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the share total, the share places, and the cadence
+//! filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
 //! error, since the rules return none.
 //!
 //! ## Modules
@@ -28,6 +27,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 
 use crate::error::State as StateError;
@@ -72,8 +72,8 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the share total, and the cadence filter, and
-    /// stores the [`StandardizedFiling`] as output.
+    /// Runs the dedup, the resolution of aliases, the share total, the share places, and the
+    /// cadence filter, and stores the [`StandardizedFiling`] as output.
     ///
     /// # Errors
     ///
@@ -83,7 +83,8 @@ impl State for StandardizeFiling {
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
         let totaled = add_share_totals(resolved, &copies, registry);
-        let kept = keep_by_cadence(totaled, &self.input.filing);
+        let placed = add_share_places(totaled, &copies, registry);
+        let kept = keep_by_cadence(placed, &self.input.filing);
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
@@ -180,6 +181,7 @@ mod tests {
     use xbrl::core::elements::ShareCountConcept;
     use xbrl::core::fact::{Dimensions, FactValue};
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::share_place::CLASS;
     use xbrl::core::share_total::CLASS_SUM;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
@@ -312,7 +314,7 @@ mod tests {
     async fn should_give_candidates_when_standardizing_the_fixture_filing() {
         let input = fixture_parsed_filing().await;
 
-        let expected_result = 106;
+        let expected_result = 109;
 
         let result = output_of(input).await.candidates.len();
 
@@ -341,7 +343,7 @@ mod tests {
     async fn should_drop_the_debt_maturity_bucket_when_the_filing_reports_no_fiscal_year() {
         let input = parsed_filing_with_debt_maturity_bucket().await;
 
-        let expected_result = 106;
+        let expected_result = 109;
 
         let result = output_of(input).await.candidates.len();
 
@@ -356,7 +358,7 @@ mod tests {
                 .expect("Given a hardcoded fiscal period, the creation should always succeed"),
         );
 
-        let expected_result = 107;
+        let expected_result = 110;
 
         let result = output_of(input).await.candidates.len();
 
@@ -388,6 +390,32 @@ mod tests {
                 };
                 (candidate.rule.as_str().to_owned(), value)
             })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_a_count_per_class_when_the_filing_reports_the_shares_issued_per_class() {
+        let mut input = fixture_parsed_filing().await;
+        let mut issued = input
+            .facts
+            .iter()
+            .find(|fact| fact.concept.local_name() == "CommonStockSharesIssued")
+            .expect("Given the fixture 10-Q, the filing should always report its shares issued")
+            .clone();
+        issued.context.dimensions = Dimensions::new([("ClassOfStock", "CommonClassA")])
+            .expect("Given one hardcoded pair, the creation should always succeed");
+        input.facts.push(issued);
+
+        let expected_result = vec![ShareCountConcept::CommonSharesIssued.element()];
+
+        let result: Vec<_> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.rule.as_str() == CLASS)
+            .map(|candidate| candidate.concept)
             .collect();
 
         assert_eq!(result, expected_result);
@@ -441,7 +469,7 @@ mod tests {
 
         let expected_result = serde_json::json!({
             "accession_number": "0001628280-26-068246",
-            "candidates_count": 106,
+            "candidates_count": 109,
             "conflicts_count": 0,
         });
 

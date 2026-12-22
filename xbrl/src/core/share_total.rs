@@ -422,7 +422,7 @@ fn place_of(dimensions: &Dimensions, axes: &dyn ShareClassAxes) -> Option<Place>
 
 /// Returns the candidate of `element` without dimensions, with the filing, period, and unit of
 /// `fact`.
-fn candidate(
+pub(super) fn candidate(
     fact: &AsIsFact,
     element: CanonicalElementKind,
     registry: &Registry<'_>,

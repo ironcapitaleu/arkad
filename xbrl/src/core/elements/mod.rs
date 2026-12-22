@@ -47,7 +47,9 @@ pub mod disclosure;
 pub mod roll_up;
 pub mod statement;
 
-pub use disclosure::{DebtMaturityConcept, PerShareConcept, ShareCountConcept};
+pub use disclosure::{
+    DebtMaturityConcept, PerShareConcept, ShareCountConcept, ShareKind, ShareMeasure,
+};
 pub use roll_up::{Group, GroupKind, GroupName, Placement, Weight};
 pub use statement::{BalanceSheetConcept, CashFlowConcept, IncomeStatementConcept};
 
@@ -131,9 +133,11 @@ pub enum Cadence {
     EveryPeriod,
     /// Only the fiscal year ends.
     FiscalYearEnd,
+    /// Any period, and no period is expected. A period without a value is no gap.
+    WhenFiled,
 }
 
-/// A concept whose values can exist at fewer dates than the periods the entity reports.
+/// A concept that does not have a value in every period that the entity reports.
 ///
 /// [`CanonicalElementKind::cadence`] gives [`Cadence::EveryPeriod`] for a concept whose enum does
 /// not implement this trait.
@@ -169,7 +173,7 @@ middle_concepts! {
         /// The maturity ladder of long-term debt and its total.
         DebtMaturities(DebtMaturityConcept): Summed + Timed,
         /// A count of shares, such as the shares outstanding.
-        ShareCount(ShareCountConcept): Measured,
+        ShareCount(ShareCountConcept): Measured + Timed,
     }
 }
 
@@ -251,7 +255,7 @@ mod tests {
     fn should_match_innermost_when_parsing_the_name_of_every_concept_back() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        // The expected result is INNERMOST itself, the reference path: 61 written-out entries
+        // The expected result is INNERMOST itself, the reference path: 77 written-out entries
         // would repeat the enums.
         let expected_result: Vec<Result<CanonicalElementKind, InvalidValue>> =
             elements.iter().copied().map(Ok).collect();
@@ -265,10 +269,10 @@ mod tests {
     }
 
     #[test]
-    fn should_give_one_distinct_name_per_concept_for_the_61_concepts_in_innermost() {
+    fn should_give_one_distinct_name_per_concept_for_the_77_concepts_in_innermost() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        let expected_result = (61, 61);
+        let expected_result = (77, 77);
 
         let result = (
             elements.len(),

@@ -150,6 +150,8 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
             2,
         ),
         (ShareCountConcept::SharesOutstanding.element(), 2),
+        (ShareCountConcept::CommonSharesIssued.element(), 2),
+        (ShareCountConcept::CommonSharesAuthorized.element(), 1),
     ])
 }
 
@@ -383,7 +385,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 }
 
 #[test]
-fn should_give_90_standardized_facts_in_34_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
+fn should_give_93_standardized_facts_in_36_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
     let facts = parse_notes_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -394,7 +396,7 @@ fn should_give_90_standardized_facts_in_34_concepts_when_the_dedup_rules_run_on_
 }
 
 #[test]
-fn should_give_90_standardized_facts_in_34_concepts_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_give_93_standardized_facts_in_36_concepts_when_the_dedup_rules_run_on_the_instance_facts()
 {
     let facts = parse_instance_fixture().facts;
 
@@ -550,6 +552,14 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         (
             ShareCountConcept::SharesOutstanding.element(),
             rule("us-gaap/alias/shares-outstanding@1"),
+        ),
+        (
+            ShareCountConcept::CommonSharesIssued.element(),
+            rule("us-gaap/alias/common-shares-issued@1"),
+        ),
+        (
+            ShareCountConcept::CommonSharesAuthorized.element(),
+            rule("us-gaap/alias/common-shares-authorized@1"),
         ),
     ]);
 

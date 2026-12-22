@@ -108,12 +108,13 @@ compute it.
   `restated`.
 - `core::cadence_filter::keep_by_cadence` runs after tiers 1 and 2. A concept with the cadence
   `FiscalYearEnd`, such as a debt maturity bucket, keeps a candidate only at the period of report
-  of a filing with the fiscal period `FY`.
+  of a filing with the fiscal period `FY`. It keeps each candidate of the other cadences.
 - `core::chronology::check_chronology` checks each series over time. It reports `Gap`, `Overlap`,
   `MissingReport`, and `Restatement` findings and never fails. A `MissingReport` names an expected
   end of the calendar of the entity that no periodic report covers. A short duration fills only an expected period of 0
   quarters. A timeline with the cadence `FiscalYearEnd` expects
-  only the fiscal year ends.
+  only the fiscal year ends. A timeline with the cadence `WhenFiled`, such as a count of shares
+  bought back, expects no period.
 - The rules are in `xbrl/DESIGN.md`, "4) Dedup and Chronology". The fiscal periods and forms they
   read are in the `accounting` skill.
 

@@ -1172,6 +1172,70 @@ mod tests {
                 "us-gaap/alias/shares-outstanding@1",
             ),
             (
+                ShareCountConcept::CommonSharesIssued.element(),
+                "us-gaap/alias/common-shares-issued@1",
+            ),
+            (
+                ShareCountConcept::CommonSharesAuthorized.element(),
+                "us-gaap/alias/common-shares-authorized@1",
+            ),
+            (
+                ShareCountConcept::PreferredSharesOutstanding.element(),
+                "us-gaap/alias/preferred-shares-outstanding@1",
+            ),
+            (
+                ShareCountConcept::PreferredSharesIssued.element(),
+                "us-gaap/alias/preferred-shares-issued@1",
+            ),
+            (
+                ShareCountConcept::PreferredSharesAuthorized.element(),
+                "us-gaap/alias/preferred-shares-authorized@1",
+            ),
+            (
+                ShareCountConcept::RedeemableSharesOutstanding.element(),
+                "us-gaap/alias/redeemable-shares-outstanding@1",
+            ),
+            (
+                ShareCountConcept::RedeemableSharesIssued.element(),
+                "us-gaap/alias/redeemable-shares-issued@1",
+            ),
+            (
+                ShareCountConcept::RedeemableSharesAuthorized.element(),
+                "us-gaap/alias/redeemable-shares-authorized@1",
+            ),
+            (
+                ShareCountConcept::UnspecifiedSharesOutstanding.element(),
+                "us-gaap/alias/unspecified-shares-outstanding@1",
+            ),
+            (
+                ShareCountConcept::UnspecifiedSharesIssued.element(),
+                "us-gaap/alias/unspecified-shares-issued@1",
+            ),
+            (
+                ShareCountConcept::TreasurySharesHeld.element(),
+                "us-gaap/alias/treasury-shares-held@1",
+            ),
+            (
+                ShareCountConcept::CommonTreasurySharesHeld.element(),
+                "us-gaap/alias/common-treasury-shares-held@1",
+            ),
+            (
+                ShareCountConcept::PreferredTreasurySharesHeld.element(),
+                "us-gaap/alias/preferred-treasury-shares-held@1",
+            ),
+            (
+                ShareCountConcept::SharesBoughtIntoTreasury.element(),
+                "us-gaap/alias/shares-bought-into-treasury@1",
+            ),
+            (
+                ShareCountConcept::SharesBoughtBack.element(),
+                "us-gaap/alias/shares-bought-back@1",
+            ),
+            (
+                ShareCountConcept::SharesBoughtAndRetired.element(),
+                "us-gaap/alias/shares-bought-and-retired@1",
+            ),
+            (
                 DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
                 "us-gaap/alias/long-term-debt-including-current-maturities@1",
             ),
@@ -1359,6 +1423,7 @@ mod tests {
             concept("us-gaap", "SubscriptionRevenue"),
             concept("us-gaap", "SyntheticFuelSalesRevenue"),
             concept("us-gaap", "TimberRevenue"),
+            concept("us-gaap", "TreasuryStockShares"),
             concept("us-gaap", "UtilityRevenue"),
             concept("us-gaap", "VehicleTollRevenue"),
         ];
