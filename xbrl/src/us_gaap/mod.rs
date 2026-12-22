@@ -14,7 +14,7 @@
 //!   release does not.
 //! - [`table`]: The row types of the generated tables.
 //! - [`taxonomy`]: The generated tables of the release: calculation arcs and element data.
-//! - [`template`]: The rules that tell the industry of a filing.
+//! - `template`: The rules that tell the industry of a filing.
 //! - [`generator`]: Writes [`taxonomy`] from the vendored FASB files. Only with the `generator`
 //!   feature.
 
@@ -54,7 +54,7 @@ pub mod table;
 // checked-in bytes.
 #[rustfmt::skip]
 pub mod taxonomy;
-pub mod template;
+mod template;
 
 /// The family of the US GAAP concepts.
 const US_GAAP_FAMILY: &str = "us-gaap";
@@ -239,7 +239,7 @@ const FAMILIES: &[FamilySpec] = &[
 /// The plug-in for US GAAP filings.
 ///
 /// It holds the release, the family declarations, the alias lists of [`mappings`], the
-/// calculation tree, and the element reference data of the generated tables.
+/// calculation tree, the element reference data of the generated tables, and the template rules.
 ///
 /// [`Taxonomy::aliases`] returns one alias list per definition of
 /// [`mappings::REQUIRED_CONCEPTS`] and [`mappings::OPTIONAL_CONCEPTS`], in that order.
@@ -276,13 +276,14 @@ pub struct UsGaap {
 }
 
 impl UsGaap {
-    /// Creates a [`UsGaap`] from the generated tables and the definitions of [`mappings`].
+    /// Creates a [`UsGaap`] from the generated tables, the definitions of [`mappings`], and the
+    /// rules of the module `template`.
     ///
     /// # Panics
     ///
-    /// Panics if a value of the generated tables, of the family declarations, or of the
-    /// definitions breaks the rule of its type. The unit tests build the plug-in, so a bad value
-    /// fails them.
+    /// Panics if a value of the generated tables, of the family declarations, of the
+    /// definitions, or of the template rules breaks the rule of its type. The unit tests build the
+    /// plug-in, so a bad value fails them.
     #[must_use]
     pub fn new() -> Self {
         let release_id = TaxonomyReleaseId::new(taxonomy::RELEASE_ID)

@@ -1930,8 +1930,8 @@ value.
 | `RealEstate` | `RealEstateInvestmentPropertyNet`, else `RealEstateInvestments`, else `RealEstateInvestmentPropertyAtCost`, else `InvestmentBuildingAndBuildingImprovements` |
 | `RealEstateAndProperty` | The optional parts `RealEstate` and property. Property is `PropertyPlantAndEquipmentNet`, else `PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization` |
 
-`PremiumsEarnedNet` is a measure of its one element. The last element of `RealEstate` is a gross
-amount. Ventas reports no other real estate element in a 10-Q.
+`PremiumsEarnedNet` is a measure of its one element. The last two elements of `RealEstate` are
+gross amounts. Ventas reports only the last one in a 10-Q.
 
 #### Values the Rules Read
 

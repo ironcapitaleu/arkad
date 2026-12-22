@@ -1,7 +1,7 @@
 //! # Template Rules of US GAAP
 //!
-//! Provides the rules that tell the industry of a US GAAP filing: seven rules in a fixed order,
-//! from the concepts that only one industry reports.
+//! Provides the rules that tell the industry of a US GAAP filing: seven rules in a fixed order.
+//! Most rules read the filed facts. Some also need the SIC code, and one reads only that code.
 
 use std::ops::RangeInclusive;
 use std::str::FromStr;
@@ -18,14 +18,14 @@ use crate::core::template::Template;
 /// The concept of total assets.
 const ASSETS: &str = "Assets";
 
-/// The concept that only a balance sheet with current assets reports.
+/// The concept of total current assets.
 const ASSETS_CURRENT: &str = "AssetsCurrent";
 
 /// The concept of total liabilities.
 const LIABILITIES: &str = "Liabilities";
 
-/// The concepts of the real estate of a company. The first one with a value counts. The last one is
-/// a gross amount, for a company that reports no other one in its quarterly report.
+/// The concepts of the real estate of a company. The first one with a value counts. The last two
+/// are gross amounts. Ventas reports only the last one in its quarterly report.
 const REAL_ESTATE: &[&str] = &[
     "RealEstateInvestmentPropertyNet",
     "RealEstateInvestments",
@@ -102,6 +102,7 @@ pub(super) fn template_rules() -> Vec<TemplateRule> {
         rule(
             "us-gaap/template/policy-liabilities@1",
             Template::Insurer,
+            // The upper limit has the same purpose as the one of `deposits`.
             vec![
                 TemplateCondition::new(share(policy_liabilities(), LIABILITIES, 25, Some(120))),
                 TemplateCondition::new(share(premiums(), "Revenues", 50, None)),
@@ -166,8 +167,8 @@ fn deposits() -> Measure {
     )
 }
 
-/// Returns the policy liabilities. The first sum takes the concept that holds both future benefits
-/// and unpaid claims, the second one takes the two apart.
+/// Returns the policy liabilities. The first sum reads one concept for future benefits and unpaid
+/// claims. The second sum reads one concept for each.
 fn policy_liabilities() -> Measure {
     let unearned_premiums = us_gaap_all(&["UnearnedPremiums"]);
     let policyholder_funds = us_gaap_all(&["PolicyholderContractDeposits", "PolicyholderFunds"]);
@@ -326,15 +327,16 @@ mod tests {
     #[test]
     fn should_share_no_rule_id_for_the_rules_of_us_gaap() {
         let us_gaap = UsGaap::new();
+        let mut seen = BTreeSet::new();
 
-        let expected_result = 7;
+        let expected_result: Vec<&RuleId> = Vec::new();
 
-        let result = us_gaap
+        let result: Vec<&RuleId> = us_gaap
             .template_rules()
             .iter()
             .map(TemplateRule::rule)
-            .collect::<BTreeSet<_>>()
-            .len();
+            .filter(|rule| !seen.insert(*rule))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
