@@ -543,12 +543,15 @@ no `pr-iterate`: it pushes and reports in its own comment, and merges nothing.
 **Merge the PR without asking.** This rule is also the standing permission of the owner. When
 `pr-iterate` reaches its Step 8 and the required check `ci (ubuntu-22.04)` is green on the head,
 squash-merge the PR and report to the owner. If the brief says "report, do not merge", report the
-PR as ready and stop. Never merge a PR with a red check or an open 🔴 or 🟡 finding. `pr-iterate`,
-Step 8, says when a finding is closed. Never merge a PR that carries the label `needs-human`, or
-whose ticket carries `pr-only` or `needs-human` ("Agent Labels on Tickets"). A routine can remove
-the GitHub label that it added itself, if its file says so. The `main` branch requires an
-approving review, and no one approves the PR of an agent. The merge passes through the admin
-bypass of the owner's token, so GitHub logs it as a bypass.
+PR as ready and stop. The `main` branch requires an approving review,
+and no one approves the PR of an agent. The merge passes through the admin bypass of the owner's
+token, so GitHub logs it as a bypass. Never merge a PR in these cases:
+
+- It has a red check, or an open 🔴 or 🟡 finding. `pr-iterate`, Step 8, says when a finding is
+  closed.
+- It carries the GitHub label `needs-human`. A routine can remove the label that it added itself, if
+  its file says so.
+- Its ticket carries `pr-only` or `needs-human` ("Agent Labels on Tickets").
 
 A merge to `main` starts CD, which builds the images and applies `deploy/tofu/` in `development`.
 This deploy to dev needs no question. If the PR changes or removes a resource in `deploy/tofu/`
@@ -603,14 +606,17 @@ most one label of the group. The levels, from the lowest to the highest:
 
 - **No label:** no scheduled routine starts the ticket. An agent that a person asks to work on it
   follows that request and "Pull Request Creation".
-- **Only a person raises the level** or removes `needs-human`. An agent can lower it, and says why
-  in a comment. A routine can set a label on a ticket it creates, if its file says so.
-- **On `pr-only`**, add the GitHub label `needs-human` to the PR when you open it. That label
-  blocks the merge by an agent, and only a person removes it.
-- **If you are stuck** or need a decision, set the ticket to `needs-human` and comment what you
-  need.
-- **Read the label again** right before you merge. A person can lower it while you work.
-- No label allows a deploy to prod or an action of the list above.
+- **Only a person raises the level**, removes `needs-human`, or sets `pr-only` or `agent-ready` on a
+  ticket without a label. An agent can lower the level, and says why in a comment. It never
+  removes the last label of the group. A routine can set a label on a ticket it creates, if its file
+  says so.
+- **On `pr-only`**, add the GitHub label `needs-human` to the PR when you open it. On a PR,
+  the label blocks only the merge, and the review loop goes on. Only a person removes it there.
+- **If you are blocked**, or the next step needs the owner, set the ticket to `needs-human` and
+  comment what you need. Decide every other open choice alone.
+- **Read the label again** right before you merge. If a person lowered or removed it, do not merge.
+- No label replaces a question that this section, "Pull Request Creation", or a skill requires,
+  such as the one before a deploy to prod.
 
 The `linear` skill holds the label IDs.
 

@@ -102,7 +102,7 @@ This routine acts as `@DeCa09`, so its merges look like the human's. Labels mark
 
 - `routine-merged`: add it right before you merge the fix PR.
 - `bypass-merge`: add it right before you merge a PR that does not meet branch protection on its own: a red required check (for example `Security Check` under the red rule), or no approval that counts. Your own fix PR always gets it.
-- `needs-human`: add it when you hand off a PR and leave it open. If a later run merges that PR, remove it right before the merge.
+- `needs-human`: add it when you hand off a PR and leave it open. If a later run merges that PR, remove it right before the merge. Remove it only if the PR has a `[routine]` hand-off note. Otherwise a person added it: do not merge.
 - `routine-closed`: add it right before you close a stale `chore/security-*` PR (step 5).
 
 How to set them:

@@ -738,7 +738,7 @@ Use `mcp__Linear__save_issue` without an `id`. Pass:
 - `title`: formatted as `[LABEL] Title` (or just `Title` for basic)
 - `description`: filled template
 - `priority`: user-selected (default 2)
-- `labels`: match the label to existing IDs (see Label IDs section). Never pass the `IMPLEMENTATION` group. Omit if the label ID is not yet captured.
+- `labels`: match the label to existing IDs (see Label IDs section). Never pass the `IMPLEMENTATION` or the `AGENT` group. Omit if the label ID is not yet captured.
 
 ### Step 4: Confirm
 
@@ -802,14 +802,17 @@ takes at most one label from each group.
 | pr-only | `56dc834a-097c-4a70-adb9-070fd00b9e64` | AGENT |
 | agent-ready | `bd61e492-2935-4a16-bae3-52f7fc829e5f` | AGENT |
 
-An `[IMPLEMENTATION]` ticket keeps its title prefix and takes the label from this group that fits
-the work, for example `CI/CD` for a pipeline change. If no label in the group fits, give it no label
+An `[IMPLEMENTATION]` ticket keeps its title prefix and takes the label from the `IMPLEMENTATION`
+group that fits the work, for example `CI/CD` for a pipeline change. If no label in the group fits, give it no label
 from the group.
 
 `user-feedback` marks a work ticket that came from user feedback. The raw reports carry the label
 `Reported` instead. The `AGENT` labels say how far an agent can take a ticket alone. `AGENTS.md`,
-"Agent Labels on Tickets", says what each one allows. Set one on a new ticket only if the user asks
-for it or a routine's file says so.
+"Agent Labels on Tickets", says what each one allows and who sets it. Set `pr-only` or `agent-ready`
+only if the person you work for asks for it, or a routine's file says so.
+
+To change a label of an issue, read its labels first, and pass the full new list, so no other label
+is lost.
 
 To check the current labels and groups, call `mcp__Linear__list_issue_labels` with
 `includeGroups: true`.

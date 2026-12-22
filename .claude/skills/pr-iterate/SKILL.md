@@ -216,7 +216,10 @@ Then:
    finding is open. A 🟡 finding that you declined with a reason, and that the next review did not
    raise again, is closed. A 🔴 finding closes only with a fix. Note the head SHA. If CI still runs, wait for its event. If the check is red,
    fix it and return to Step 5.
-2. If the brief says "report, do not merge", skip to item 4. If the PR changes a resource in
+2. If the PR names a ticket, read the label of the ticket again. If it is `pr-only` or
+   `needs-human`, a person removed it, or you cannot read it, skip to item 4. If the brief says
+   "report, do not merge", skip to item 4. If the PR carries the label `needs-human`, skip to item
+   4, unless the brief of a routine lets the run remove the label. If the PR changes a resource in
    `deploy/tofu/` that holds data, ask the owner as `AGENTS.md`, "Pull Request Creation", says.
    Merge only if the owner agrees. Otherwise, skip to item 4.
 3. Squash-merge the head you checked:
