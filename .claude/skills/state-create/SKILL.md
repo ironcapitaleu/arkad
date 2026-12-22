@@ -42,7 +42,7 @@ Follow the full process from `.claude/skills/state-implementation/SKILL.md`:
 
 1. Read the design document from Phase 1
 2. Implement domain concepts, compute logic, error handling
-3. Run tests (`cargo test`)
+3. Run the quick check (`testing` skill, "Run the Tests of a Change")
 4. **Present the result to the user**
 
 ### Phase 4: Transition (optional)

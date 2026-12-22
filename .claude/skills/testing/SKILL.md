@@ -229,12 +229,19 @@ While you work, run the quick check: the tests of the module that you change.
 
 | You change | Quick check |
 | ---------- | ----------- |
-| A module of a library crate | `cargo nextest run -p <crate> --lib <module>` |
-| An integration test, or code that one covers | `cargo nextest run -p <crate> --test it <module>` |
-| A doctest | `cargo test -p <crate> --doc <module>` |
+| A module of a library | `cargo nextest run -p <crate> --all-features --lib <path>::` |
+| A module of a binary | `cargo nextest run -p <crate> --all-features --bin <binary> <path>::` |
+| An integration test, or code that one covers | `cargo nextest run -p <crate> --all-features --test it <module>::` |
+| A doctest | `cargo test -p <crate> --all-features --doc <path>` |
 
-The quick check compiles no crate that depends on yours, so it finds no break there. Before the PR,
-do the local run.
+- `<path>` is the module path in the crate, such as `core::share_total`. The filter matches a part
+  of the test path, so a short name such as `fact` also selects other modules.
+- Keep `--all-features`. Without it, a module behind a feature, such as `gcs` of `storage`, does not
+  compile, and the check passes without its tests.
+- Read the number of tests in the result line. If it is 0, the filter is wrong.
+
+The quick check tests no other module of the crate, and it compiles no crate that depends on it. So
+it finds no break there. Before the PR, do the local run.
 
 `python3 scripts/affected.py test` is the local run. It tests the crates of the change and each
 crate that depends on them, as the PR lane does. Run the whole workspace with `--crates all`.

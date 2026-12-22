@@ -39,7 +39,7 @@ Follow the full process from `.claude/skills/transition-implementation/SKILL.md`
 3. Wire into SuperState run logic and async stream
 4. Integrate into affected binaries
 5. Update design documents (state diagram, class diagram)
-6. Run `cargo test` to verify
+6. Run the quick check (`testing` skill, "Run the Tests of a Change")
 7. **Present the result to the user**
 
 ## Key Rules
