@@ -617,8 +617,9 @@ most one label of the group. The levels, from the lowest to the highest:
   comment what you need and the label it had before. To let the agent go on, the person sets that
   label again. Decide every other open choice alone.
 - **Read the label before you start**, and name it in the PR description, such as "Agent label:
-  `agent-ready`" or "Agent label: none". Read it again right before you merge. If a person lowered
-  or removed it since the start, or you cannot read it, do not merge.
+  `agent-ready`" or "Agent label: none". A later session never changes that line. Read the label
+  again right before you merge. If a person lowered or removed it since the start, or you cannot
+  read it, do not merge.
 - No label replaces a question that "Working on Your Own", "Pull Request Creation", or a skill
   requires, such as the one before a deploy to prod.
 
