@@ -52,7 +52,7 @@ xbrl/
       confidence.rs        <- Exact | Synonym | Derived | Computed
       rule.rs              <- RuleId
       release.rs           <- TaxonomyRelease (ID and checksum)
-      template.rs          <- Template, TemplateAssignment, assign_template (planned)
+      template.rs          <- Template, TemplateCheck. TemplateAssignment, assign_template (planned)
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
@@ -61,7 +61,7 @@ xbrl/
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
         share_class.rs     <- trait ShareClassAxes, ShareClassAxis, ComponentMember
-        template.rs        <- trait TemplateRules, TemplateRule, Measure (planned)
+        template.rs        <- trait TemplateRules, TemplateRule, Measure
       fact_set.rs          <- working set of resolution for one entity and one period
       graph.rs             <- resolution and validation engine
       alias.rs             <- tiers 1 and 2 on one filing
@@ -1772,9 +1772,10 @@ a member name only for the class letter. Except for a copied extension class, ea
 
 ### Industry Templates
 
-> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code does
-> not hold any part of this section or of the next two yet. STA-874 builds the assignment, STA-875
-> the silver dataset, and STA-876 the use in the series step.
+> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
+> holds `Template`, the `TemplateRules` trait, and `Registry::with_template_rules`. It does not hold
+> the rules of `UsGaap` or `assign_template` yet. STA-874 builds both, STA-875 the silver dataset,
+> and STA-876 the use in the series step.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.

@@ -15,6 +15,7 @@
 //! - [`segment`]: The [`segment::SegmentAxes`] trait that names the axes whose members split a company.
 //! - [`share_class`]: The [`share_class::ShareClassAxes`] trait that names the axes whose members
 //!   split the shares of a company.
+//! - [`template`]: The [`template::TemplateRules`] trait that tells the industry of a filing.
 
 use self::family::FamilyDeclaration;
 use self::reference::{CalculationTree, ConceptAliases, ElementReference};
@@ -22,7 +23,7 @@ use super::concept::ConceptName;
 use super::release::TaxonomyRelease;
 
 // Stays above the module declarations: `segment` and `share_class` use it, and `macro_rules!`
-// scope follows the order of the text.
+// scope follows the order of the text. A module outside `taxonomy` imports it by its path.
 /// Defines an enum whose variants each have a snake case name.
 ///
 /// The input is the enum with its attributes, and each variant with its attributes and its name.
@@ -63,12 +64,15 @@ macro_rules! named_variants {
     };
 }
 
+pub(super) use named_variants;
+
 pub mod family;
 pub mod reference;
 pub mod registry;
 pub mod removed;
 pub mod segment;
 pub mod share_class;
+pub mod template;
 
 /// The knowledge of one taxonomy, for example US GAAP.
 ///
