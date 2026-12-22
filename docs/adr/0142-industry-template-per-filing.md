@@ -62,7 +62,9 @@ silver dataset `filing_templates`, and the gold build.
 5. **`filing_templates` stores the result with its rule, reason, inputs, and taxonomy release.** Its
    key is the filing and the dimensions. A segment member can have a row of its own.
 6. **Gold reads the template of the latest annual filing that has one** for the layout of a company.
-   If no annual filing has one, gold reads the latest quarterly filing that has one.
+   If no annual filing has one, gold reads the latest quarterly filing that has one. The latest filing
+   is the one with the latest period of report. If two filings cover that period, the one filed later
+   counts.
    If no filing has one, the company has no template in gold.
 
 ## Options Considered
@@ -130,7 +132,9 @@ Ventas changes between the two forms. As the last fallback, the element moves 3 
   `Assets` in the frames. The result: 5,323 industrial, 377 bank, 212 real estate, 110 insurer, and
   8 broker-dealer.
 - By rule: `classified` 4,687, `default` 636, `deposits` 377, `real-estate` 212,
-  `policy-liabilities` 104, `broker-assets` 8, `insurance-carrier` 6.
+  `policy-liabilities` 104, `broker-assets` 8, `insurance-carrier` 6. The seventh carrier of
+  2026-12-21, White Mountains, matches `policy-liabilities` on this data. Its premiums are 80.8% of
+  its revenues at 2026-09-30.
 - The script read the value of the quarter for `PremiumsEarnedNet` and `Revenues`, or of the year at a
   December quarter end. The rule reads the longest duration, which is the year to date in a 10-Q. So
   the count of `policy-liabilities` in the code can differ.

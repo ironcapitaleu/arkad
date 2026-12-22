@@ -325,7 +325,8 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 - **Readers.** The series step takes the template of each period from it. Gold takes the template of
   the latest annual filing that has a row, so a 10-K/A without a balance sheet changes nothing. If no
   annual filing of the company has a row, gold takes the latest quarterly filing that has one.
-  If no filing has a row, the company has no template in gold.
+  The latest filing has the latest period of report, and the one filed later wins a tie. If no filing
+  has a row, the company has no template in gold.
 - **A change of a template rule** changes rows of `filing_templates` and of the series datasets. It
   changes no value of `candidates`, because every filing resolves every standard concept. STA-504
   decides which signal starts the replay.
