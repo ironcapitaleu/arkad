@@ -323,12 +323,13 @@ pub struct FilingRows {
   the total ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md),
   Amendment 2). A unit of `transform_version` 8 or later holds them. A unit of an older version
   gets them from a full replay with `ARKAD_UNITS=all`, which the project lead starts.
-- A member of the class-of-stock axis that is other stock, such as preferred or treasury stock,
-  counts in neither the class sum nor the class candidates. The rules are
-  `core/share-total/class-sum@3` and `core/share-total/class@2`
-  ([ADR 0140](../../../docs/adr/0140-only-common-share-classes-count.md)). A unit of
-  `transform_version` 9 or later follows this rule. A unit of an older version follows it after a
-  full replay with `ARKAD_UNITS=all`, which the project lead starts.
+- Except for a copied extension class, each member of the class-of-stock axis counts as a class,
+  also preferred or treasury stock
+  ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). The rules are
+  `core/share-total/class-sum@2` and `core/share-total/class@1`. A unit of `transform_version` 9
+  leaves some members out of the classes and of the total. A full replay corrects it. The project
+  lead starts it: `transform-notes` for the Notes files, and `transform-daily` with
+  `ARKAD_UNITS=all` for the filing days.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

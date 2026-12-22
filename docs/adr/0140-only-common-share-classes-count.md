@@ -4,6 +4,7 @@
 | ----- | ----- |
 | Date | 2026-12-21 |
 | Decided by | The agent of STA-868 |
+| Superseded by | ADR 0143 |
 | Ticket | [STA-868](https://linear.app/state-machine/issue/STA-868), accessed 2026-12-21 |
 
 ## Context

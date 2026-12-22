@@ -1748,7 +1748,7 @@ candidate of `SharesOutstanding` without dimensions per entity and date that has
 1. The value without dimensions from the alias list wins, even if the alias rule blocks it. The
    rule adds nothing.
 2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
-   `core/share-total/class-sum@3`, confidence `Computed`, and the key of each summed class in `inputs`. A
+   `core/share-total/class-sum@2`, confidence `Computed`, and the key of each summed class in `inputs`. A
    conflict on a class blocks the sum, even if every class has a conflict. An extension class drops out if a
    standard class has the same class letter and the same value, as Alphabet reports `CapitalClassC`
    next to `CommonClassC`. The family of each member tells an extension from a standard class
@@ -1759,21 +1759,16 @@ candidate of `SharesOutstanding` without dimensions per entity and date that has
 
 Each entity and date also gets one candidate of `SharesOutstanding` per class of stock, whichever
 rule gives the total (ADR 0128, Amendment 2). The candidate has the one dimension of the class, its
-value, the rule `core/share-total/class@2`, confidence `Synonym`, and its key in `inputs`. A copied
+value, the rule `core/share-total/class@1`, confidence `Synonym`, and its key in `inputs`. A copied
 extension class drops out as in step 2. The ranks of a class with a conflict count too: an
 extension class drops out if one of its ranks has the letter and the value of a rank of a standard
 class. A conflict on a class blocks only the candidate of that class.
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
-it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis. It reads the
-member name only for the class letter and for the words of other stock below.
-
-A member of `ClassOfStock` that is other stock counts in neither the sum nor the class candidates.
-Its name holds `Preferred`, `Treasury`, `Warrant`, `Warrants`, `RestrictedStock`,
-`RestrictedCommon`, or `EquivalentClass` as whole words, such as `SeriesAPreferredStock` or
-Berkshire's `EquivalentClassA`. A word starts at a capital and ends before any character that is
-not a lowercase letter, so `UnrestrictedStock` stays a class
-([ADR 0140](../docs/adr/0140-only-common-share-classes-count.md)).
+it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis, and it reads
+a member name only for the class letter. Except for a copied extension class, each member of
+`ClassOfStock` counts as a class, also preferred or treasury stock
+([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
 
 ### Industry Templates
 
