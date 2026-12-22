@@ -436,9 +436,13 @@ Gold misses a split in these cases, among others, and the per-share values then 
 - The later filing counts no classes.
 
 Gold can give a split to a later filing than the first one with the new shares. This happens if a
-filing between the two filings of classes has a total, but gold cannot go back to it: the later
-filing has only classes, a total on another basis comes between them, or the total changes by 1% or
-more, such as in a second split. The split also adjusts the filing with that total.
+filing between the two filings of classes has a total, but gold cannot go back to it:
+
+- The later filing has no total on the same basis.
+- A total on another basis comes between them.
+- A total changes by 1% or more on the way back, such as in a second split.
+
+The split then also adjusts the filing with that total.
 
 ### `segments`
 

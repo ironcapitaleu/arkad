@@ -52,13 +52,14 @@ The project lead allowed the BigQuery use before the reset of the free quota.
    many filed values are no split ratio.
 2. **The class rule stays.** It finds most splits that gold finds from class sums today.
 3. **A total decides against the classes only if it covers their time.** This replaces the order of
-   decisions 1 and 2 for one case. Gold compares two filings by their classes, unless a row of
-   totals on one basis covers the time between the two filings. A total on another basis breaks the
-   row. A filing without a total does not. Example: the first filing has only classes. The second
-   one, after a split, has only a total. The third one has both. The equal totals of the second and
-   third filing say nothing about the time before the second one, so the classes of the first and
-   third filing decide. If a filing then has a pair of totals and a pair of classes, gold takes the
-   pair with the shorter time first, and decision 5 applies.
+   decisions 1 and 2 of the section "Decision" for one case. Gold compares two filings by their
+   classes, unless a row of totals on one basis covers the time between the two filings. A total on
+   another basis breaks the row. A filing without a total does not. Example: the first filing has
+   only classes. The second one, after a split, has only a total. The third one has both. The equal
+   totals of the second and third filing say nothing about the time before the second one, so the
+   classes of the first and third filing decide. If a filing then has a pair of totals and a pair of
+   classes, gold takes the pair with the shorter time first, and decision 5 of the section
+   "Decision" applies.
 4. **The first filing with the total of the later filing gets the split of the classes.** Gold goes
    back from the later filing over the totals of the row, as long as no total changes by 1% or more.
    In the example the second filing gets the split, because its total already counts the new shares.
@@ -108,9 +109,13 @@ filing shows two splits of the same ratio, one from the totals and one from the 
 them once.
 
 Gold can give a split to a later filing than the first one with the new shares. This happens if a
-filing between the two filings of classes has a total, but gold cannot go back to it: the later
-filing has only classes, a total on another basis comes between them, or the total changes by 1% or
-more, such as in a second split. The split also adjusts the filing with that total.
+filing between the two filings of classes has a total, but gold cannot go back to it:
+
+- The later filing has no total on the same basis.
+- A total on another basis comes between them.
+- A total changes by 1% or more on the way back, such as in a second split.
+
+The split then also adjusts the filing with that total.
 
 Sources, all run on 2026-12-22 in dev:
 
