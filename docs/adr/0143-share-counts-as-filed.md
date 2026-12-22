@@ -26,8 +26,11 @@ treasury.
 ## Assumptions
 
 - The element that a company uses for a count tells its kind in most filings. For example,
-  `PreferredStockSharesOutstanding` counts preferred shares. If many companies report preferred
-  shares under the element of common shares, the kind misleads, and the decision is open again.
+  `PreferredStockSharesOutstanding` counts preferred shares. Some companies use the
+  element of common shares for other stock, so these counts get the kind common. Of the 190,434
+  class facts of `CommonStockSharesOutstanding`, 1,139 (0.6%) have `Preferred` in the class name,
+  and 412 (0.2%) have `Treasury`. The preferred elements hold 166,122 facts with `Preferred` in the
+  class name. If either percentage grows above 2%, the decision is open again.
 - The frontend can show the classes without a total from gold.
 
 ## Decision
@@ -58,12 +61,18 @@ Measured on 2026-12-22 on the current files of `as_is_facts` in dev, for STA-894
 ## Consequences
 
 - `EquivalentClassA` is a class of Berkshire again, with its filed name.
-- Until STA-896, the class sum counts a combined class and an equivalent class. So the totals of
-  Berkshire, Brown-Forman, and Visa stay too high.
+- Until STA-896, the class sum counts each member of the axis: a combined class, an equivalent
+  class, preferred stock, treasury stock, warrants, and restricted stock. So the totals of
+  Brown-Forman and Visa stay too high, and the total of Berkshire is too high again.
+- Until STA-896, treasury stock alone on the axis becomes the total of the filing, and the equity
+  component does not count. A conflict on any member of the axis blocks the total.
 - After STA-896, a company that files its shares only per class has no total in silver or gold.
 - The rules are `class-sum@2` and `class@1` again, because they behave as those versions do.
   `TRANSFORM_VERSION` goes up.
-- A unit of `transform_version` 9 lacks the dropped classes until a full replay.
+- After the deploy, the next daily run writes the filing days of its window again, and the next
+  series run writes a base. Older units change only after a full replay.
+- Until the replay, `split_events` compares no class sum of version 9 with one of version 10,
+  because their rule IDs differ. So it can miss a split between the two filings.
 
 ## Open Questions
 
@@ -78,8 +87,10 @@ Measured on 2026-12-22 on the current files of `as_is_facts` in dev, for STA-894
   Worst case, report as is and classified by us as 'common shares' 'preferred shares' 'treasury
   shares' etc in a suitable visualization. [...] In fact, remove all the hacks so far". And: "If
   needed, the frontend can hack stuff together but not us".
-- The findings document of
-  [STA-894](https://linear.app/state-machine/document/findings-which-share-counts-companies-report-sta-894-db36428fc92d),
+- Linear document
+  [Findings: Which Share Counts Companies Report (STA-894)](https://linear.app/state-machine/document/findings-which-share-counts-companies-report-sta-894-db36428fc92d),
   accessed 2026-12-22: the counts of "Options Considered".
+- The class names per element of the STA-894 scan, on 2026-12-22: the counts of "Assumptions". They
+  cover facts with one dimension, the class.
 - Brown-Forman (CIK 0000014693) in the gold files of 2026-12-21 in dev: total 917,406,000 at
   2026-04-30, with the combined class at 458,703,000.

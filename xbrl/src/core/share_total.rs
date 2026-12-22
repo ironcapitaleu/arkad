@@ -555,6 +555,25 @@ mod tests {
     }
 
     #[test]
+    fn should_sum_each_class_when_a_name_holds_preferred_or_equivalent_class() {
+        let filing = filing();
+        let facts = vec![
+            shares(&filing, "ClassOfStock", "CommonClassA", "481584"),
+            shares(&filing, "ClassOfStock", "EquivalentClassA", "1418900"),
+            shares(&filing, "ClassOfStock", "SeriesAPreferredStock", "5000"),
+        ];
+
+        let expected_result = vec![(
+            CLASS_SUM.to_owned(),
+            reported(1_905_484, Confidence::Computed),
+        )];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_plain_value_when_the_filing_reports_a_plain_value_and_classes() {
         let filing = filing();
         let facts = vec![
@@ -1148,7 +1167,7 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_each_class_when_its_name_says_it_is_other_stock() {
+    fn should_keep_each_class_when_a_name_holds_preferred_or_equivalent_class() {
         let filing = filing();
         let facts = vec![
             shares(&filing, "ClassOfStock", "CommonClassA", "481584"),

@@ -1766,8 +1766,9 @@ class. A conflict on a class blocks only the candidate of that class.
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
 it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis, and it reads
-a member name only for the class letter. So each member of `ClassOfStock` counts as a class, whatever
-stock its name says it is ([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
+a member name only for the class letter. Except for a copied extension class, each member of
+`ClassOfStock` counts as a class, also preferred or treasury stock
+([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
 
 ### Industry Templates
 
