@@ -1208,6 +1208,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "xbrl",
 ]
 
 [[package]]

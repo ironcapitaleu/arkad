@@ -1,7 +1,7 @@
--- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts, gold.mirror_share_totals. Tickets: STA-764, STA-848.
+-- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts, gold.mirror_share_totals, gold.mirror_share_counts. Tickets: STA-764, STA-848, STA-904.
 -- One row per filing, member, and label role, for each member that a fact of
--- `mirror_standardized_facts` or a class of `mirror_share_totals` names. The rule of one row is in
--- `gold/DESIGN.md`, "Current Rows".
+-- `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of `mirror_share_counts`
+-- names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
 SELECT
   labels.filing_id,
   LPAD(labels.entity_id, 10, '0') AS cik,
@@ -23,6 +23,12 @@ WHERE labels.role IN ('label', 'terseLabel')
       FROM `${gold}.mirror_share_totals` AS share_total, UNNEST(share_total.classes) AS class
       WHERE share_total.filing_id = labels.filing_id
         AND class.member = labels.member
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM `${gold}.mirror_share_counts` AS share_count
+      WHERE share_count.filing_id = labels.filing_id
+        AND share_count.member = labels.member
     )
   )
 -- The row of the instance document wins over a Notes row. On a tie of `loaded_at`, the latest

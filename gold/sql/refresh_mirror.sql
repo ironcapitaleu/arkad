@@ -1,7 +1,8 @@
--- Table: mirror_share_totals, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848.
+-- Table: mirror_share_totals, mirror_share_counts, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
--- It replaces the rows of the changed candidate units in `mirror_share_totals` and writes one row of
--- `build_runs`. `gold/design/daily_build.md`, "Staging", describes each step.
+-- It replaces the rows of the changed candidate units in `mirror_share_totals` and
+-- `mirror_share_counts`, and writes one row of `build_runs`. `gold/design/daily_build.md`, "Staging",
+-- describes each step.
 
 -- The tables have columns named `mode` and `build_id`. In a query, a column name wins over a
 -- variable of the same name, so the script copies the arguments into variables of other names.
@@ -16,6 +17,28 @@ DECLARE run_as_of DATE;
 DECLARE changed_units INT64;
 DECLARE conflicts INT64;
 DECLARE failure STRING;
+-- Each standard concept of a share count, with the kind of the stock and the measure. The kind is
+-- null if the filed element does not name the stock. The test `share_count_list` of the crate `gold`
+-- compares the list with the concepts of the crate `xbrl`.
+DECLARE share_concepts ARRAY<STRUCT<concept STRING, kind STRING, measure STRING>> DEFAULT [
+  ('SharesOutstanding', 'common', 'outstanding'),
+  ('CommonSharesIssued', 'common', 'issued'),
+  ('CommonSharesAuthorized', 'common', 'authorized'),
+  ('PreferredSharesOutstanding', 'preferred', 'outstanding'),
+  ('PreferredSharesIssued', 'preferred', 'issued'),
+  ('PreferredSharesAuthorized', 'preferred', 'authorized'),
+  ('RedeemableSharesOutstanding', 'redeemable', 'outstanding'),
+  ('RedeemableSharesIssued', 'redeemable', 'issued'),
+  ('RedeemableSharesAuthorized', 'redeemable', 'authorized'),
+  ('UnspecifiedSharesOutstanding', NULL, 'outstanding'),
+  ('UnspecifiedSharesIssued', NULL, 'issued'),
+  ('TreasurySharesHeld', 'treasury', 'held'),
+  ('CommonTreasurySharesHeld', 'treasury', 'held'),
+  ('PreferredTreasurySharesHeld', 'treasury', 'held'),
+  ('SharesBoughtIntoTreasury', NULL, 'bought_into_treasury'),
+  ('SharesBoughtBack', NULL, 'bought_back'),
+  ('SharesBoughtAndRetired', NULL, 'bought_and_retired')
+];
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
   RAISE USING MESSAGE = FORMAT("[InvalidMode] The mode must be 'daily' or 'full', Reason: '%t'", run_mode);
@@ -96,11 +119,12 @@ IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   );
 END IF;
 
--- A manifest lists a path below the bucket, and `_FILE_NAME` starts with `gs://<bucket>/`.
+-- Every candidate of a share count. A manifest lists a path below the bucket, and `_FILE_NAME`
+-- starts with `gs://<bucket>/`.
 CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
 SELECT
-  filing_id, entity_id, period_end, unit, value, rule, dimensions, inputs, filed, accepted,
-  source, unit_key
+  filing_id, entity_id, concept, share_concept.kind, share_concept.measure, period_start,
+  period_end, quarters, unit, value, rule, dimensions, inputs, filed, accepted, source, unit_key
 FROM (
   SELECT *
   FROM `${silver}.candidates_all_units`
@@ -114,21 +138,55 @@ FROM (
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
--- The total of shares of a filing and date: a candidate of `SharesOutstanding` without dimensions.
--- The count of one class of stock: a candidate of `SharesOutstanding` of a class rule, with the
--- one pair of the class.
-WHERE concept = 'SharesOutstanding'
-  AND (
-    ARRAY_LENGTH(dimensions) = 0
-    OR (ARRAY_LENGTH(dimensions) = 1 AND STARTS_WITH(rule, 'core/share-total/class@'))
-  )
-  AND scope IS NULL
-  AND quarters = 0
-  AND period_start IS NULL;
+JOIN UNNEST(share_concepts) AS share_concept USING (concept)
+WHERE scope IS NULL;
 
--- Each total, with the classes of the same filing, entity, date, unit, and silver unit.
+-- Each share count as filed. A count without dimensions is a count of the whole company. The rule
+-- tells whether the one pair of any other count names a class of stock or a component of equity.
+CREATE OR REPLACE TEMP TABLE refresh_new_counts AS
+SELECT
+  filing_id,
+  LPAD(entity_id, 10, '0') AS cik,
+  concept,
+  kind,
+  measure,
+  CASE
+    WHEN ARRAY_LENGTH(dimensions) = 0 THEN 'company'
+    WHEN STARTS_WITH(rule, 'core/share-total/class@') THEN 'class'
+    WHEN STARTS_WITH(rule, 'core/share-total/component@') THEN 'component'
+  END AS place,
+  dimensions[SAFE_OFFSET(0)].item.axis,
+  dimensions[SAFE_OFFSET(0)].item.member,
+  period_start,
+  period_end,
+  value,
+  rule,
+  filed,
+  accepted,
+  source,
+  unit_key
+FROM refresh_share_rows
+WHERE ARRAY_LENGTH(dimensions) = 0
+  OR (
+    ARRAY_LENGTH(dimensions) = 1
+    AND (
+      STARTS_WITH(rule, 'core/share-total/class@')
+      OR STARTS_WITH(rule, 'core/share-total/component@')
+    )
+  );
+
+-- Each total, with the classes of the same filing, entity, date, unit, and silver unit. A total is a
+-- candidate of `SharesOutstanding` without dimensions. A class is a candidate of
+-- `SharesOutstanding` of a class rule, with the one pair of the class.
 CREATE OR REPLACE TEMP TABLE refresh_new_rows AS
 WITH
+  outstanding AS (
+    SELECT *
+    FROM refresh_share_rows
+    WHERE concept = 'SharesOutstanding'
+      AND quarters = 0
+      AND period_start IS NULL
+  ),
   classes AS (
     SELECT
       filing_id,
@@ -141,8 +199,9 @@ WITH
         STRUCT(dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member, value)
         ORDER BY dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member
       ) AS classes
-    FROM refresh_share_rows
+    FROM outstanding
     WHERE ARRAY_LENGTH(dimensions) = 1
+      AND STARTS_WITH(rule, 'core/share-total/class@')
     GROUP BY filing_id, entity_id, period_end, unit, source, unit_key
   )
 SELECT
@@ -162,7 +221,7 @@ SELECT
   total.accepted,
   total.source,
   total.unit_key
-FROM refresh_share_rows AS total
+FROM outstanding AS total
 LEFT JOIN classes
   ON classes.filing_id = total.filing_id
   AND classes.entity_id = total.entity_id
@@ -215,7 +274,7 @@ BEGIN
     );
   END IF;
 
-  -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. The
+  -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. A
   -- `DELETE` bills the size of the whole table, so a run without a changed unit skips it.
   IF run_mode = 'full' OR changed_units > 0 THEN
     DELETE FROM `${gold}.mirror_share_totals` AS fact
@@ -239,6 +298,28 @@ BEGIN
       filing_id, cik, period_end, value, rule, input_members, classes, filed, accepted, source,
       unit_key
     FROM refresh_new_rows;
+
+    DELETE FROM `${gold}.mirror_share_counts` AS fact
+    WHERE run_mode = 'full'
+      OR EXISTS (
+        SELECT 1
+        FROM (
+          SELECT source, unit_key FROM refresh_delete_set
+          UNION ALL
+          SELECT source, unit_key FROM refresh_insert_set
+        ) AS changed
+        WHERE changed.source = fact.source
+          AND changed.unit_key = fact.unit_key
+      );
+
+    INSERT INTO `${gold}.mirror_share_counts` (
+      filing_id, cik, concept, kind, measure, place, axis, member, period_start, period_end, value,
+      rule, filed, accepted, source, unit_key
+    )
+    SELECT
+      filing_id, cik, concept, kind, measure, place, axis, member, period_start, period_end, value,
+      rule, filed, accepted, source, unit_key
+    FROM refresh_new_counts;
   END IF;
 
   DELETE FROM `${gold}.built_units` AS ledger

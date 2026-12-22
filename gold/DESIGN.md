@@ -361,8 +361,9 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 ### `share_counts`
 
 > **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
-> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The SQL and the schema do not hold
-> this section yet. STA-904 and STA-898 build it.
+> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
+> the counts. The files do not hold this section yet, and `split_events` does not compare the
+> classes yet. STA-904 and STA-898 build both.
 
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no

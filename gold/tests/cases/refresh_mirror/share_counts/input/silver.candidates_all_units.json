@@ -1,0 +1,298 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "SharesOutstanding",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 12294000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "SharesOutstanding",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 5888000000,
+    "rule": "core/share-total/class@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "SharesOutstanding",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": null,
+    "rule": "core/share-total/class@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "PreferredSharesIssued",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "SeriesAPreferredStock"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 0,
+    "rule": "core/share-total/class@3",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "CommonTreasurySharesHeld",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "EquityComponents",
+          "member": "TreasuryStockCommon"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 120000,
+    "rule": "core/share-total/component@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "SharesBoughtBack",
+    "dimensions": [],
+    "period_start": "2026-01-01",
+    "period_end": "2026-09-30",
+    "quarters": 3,
+    "unit": "shares",
+    "value": 81996,
+    "rule": "us-gaap/alias/shares-bought-back@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "UnspecifiedSharesOutstanding",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 700,
+    "rule": "us-gaap/alias/unspecified-shares-outstanding@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "CommonSharesIssued",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "StatementBusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 900,
+    "rule": "core/segment/value@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "CommonSharesIssued",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 901,
+    "rule": "us-gaap/alias/common-shares-issued@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": "ParentCompany",
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "Revenue",
+    "dimensions": [],
+    "period_start": "2026-01-01",
+    "period_end": "2026-09-30",
+    "quarters": 3,
+    "unit": "shares",
+    "value": 350000000000,
+    "rule": "us-gaap/alias/revenue@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001067983-26-000040",
+    "entity_id": "1067983",
+    "concept": "SharesOutstanding",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassA"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-10-20",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 100000,
+    "rule": "core/share-total/class@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001067983-26-000040",
+    "entity_id": "1067983",
+    "concept": "SharesOutstanding",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ClassOfStock",
+          "member": "CommonClassB"
+        }
+      }
+    ],
+    "period_start": null,
+    "period_end": "2026-10-20",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 1500000,
+    "rule": "core/share-total/class@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "concept": "SharesOutstanding",
+    "dimensions": [],
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "quarters": 0,
+    "unit": "shares",
+    "value": 12294000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "notes",
+    "unit_key": "2026_12",
+    "file_name": "gs://arkad-dev-516509-datasets/candidates/source=notes/unit_key=2026_12/v-b/part-0.parquet",
+    "scope": null,
+    "inputs": []
+  }
+]
