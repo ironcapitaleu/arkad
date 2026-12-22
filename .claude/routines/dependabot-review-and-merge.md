@@ -85,7 +85,7 @@ Any other failing step or check, any new advisory, or any pending check blocks t
      - `main` already fixes it: update the branch and re-check.
      - The PR causes it (including a new advisory): do not merge. Hand it off with the cause.
      - Cause outside the PR and not fixed on `main`: hand it off with the cause.
-9. If the PR carries `needs-human`, and a person or another routine holds it or you cannot read its events ("Labels"), skip steps 9 and 10. When the required checks are green on the current head (or red only under the Red `Security Check` rule), review the PR and approve it:
+9. If the PR carries `needs-human` and "Labels" does not let you remove it, skip steps 9 and 10. When the required checks are green on the current head (or red only under the Red `Security Check` rule), review the PR and approve it:
    - Read every changed file in the diff.
    - For each bumped crate or action, read the release notes or changelog between the old and new version (the PR body usually links them). Look for breaking changes, changed defaults, new build scripts or features, a raised MSRV above the `channel` of `rust-toolchain.toml` on `main`, and deprecations that touch code in this repo (search the repo for its uses).
    - If you find a real problem, do not approve and do not merge. Hand it off with the cause.

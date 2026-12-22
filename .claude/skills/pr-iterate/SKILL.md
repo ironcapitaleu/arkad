@@ -121,8 +121,8 @@ If no PR number is provided, determine it from:
 
 Look for the line "Agent label:" in the description. If it is missing or still holds the placeholder
 of the template, write it under "Related" now. It names the `AGENT` label of the ticket. If the
-ticket has no label, or the PR has no ticket, it says `none` (`AGENTS.md`, "Agent Labels on
-Tickets").
+ticket has no label, or the PR has no ticket, it says `none`. If you cannot read the ticket, leave
+the placeholder, and name the failure in the report (`AGENTS.md`, "Agent Labels on Tickets").
 
 ### Step 2: Fetch Review Comments
 
