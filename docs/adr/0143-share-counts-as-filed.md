@@ -61,11 +61,12 @@ Measured on 2026-12-22 on the current files of `as_is_facts` in dev, for STA-894
 ## Consequences
 
 - `EquivalentClassA` is a class of Berkshire again, with its filed name.
-- Until STA-896, the class sum counts each member of the axis: a combined class, an equivalent
-  class, preferred stock, treasury stock, warrants, and restricted stock. So the totals of
+- Until STA-896, a filing without a total of its own gets the class sum. The sum counts each member
+  of the axis except a copied extension class: a combined class, an equivalent class, preferred
+  stock, treasury stock, warrants, and restricted stock. So the totals of
   Brown-Forman and Visa stay too high, and the total of Berkshire is too high again.
-- Until STA-896, treasury stock alone on the axis becomes the total of the filing, and the equity
-  component does not count. A conflict on any member of the axis blocks the total.
+- In such a filing, treasury stock alone on the axis becomes the total, and the equity component
+  does not count. A conflict on any member of the axis blocks the total.
 - After STA-896, a company that files its shares only per class has no total in silver or gold.
 - The rules are `class-sum@2` and `class@1` again, because they behave as those versions do.
   `TRANSFORM_VERSION` goes up.
@@ -90,7 +91,7 @@ Measured on 2026-12-22 on the current files of `as_is_facts` in dev, for STA-894
 - Linear document
   [Findings: Which Share Counts Companies Report (STA-894)](https://linear.app/state-machine/document/findings-which-share-counts-companies-report-sta-894-db36428fc92d),
   accessed 2026-12-22: the counts of "Options Considered".
-- The class names per element of the STA-894 scan, on 2026-12-22: the counts of "Assumptions". They
-  cover facts with one dimension, the class.
+- The same Linear document, "Class Names per Element": the counts of "Assumptions", and how to
+  repeat them.
 - Brown-Forman (CIK 0000014693) in the gold files of 2026-12-21 in dev: total 917,406,000 at
   2026-04-30, with the combined class at 458,703,000.

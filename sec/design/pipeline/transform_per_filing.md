@@ -323,7 +323,8 @@ pub struct FilingRows {
   the total ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md),
   Amendment 2). A unit of `transform_version` 8 or later holds them. A unit of an older version
   gets them from a full replay with `ARKAD_UNITS=all`, which the project lead starts.
-- Each member of the class-of-stock axis counts as a class, also preferred or treasury stock
+- Except for a copied extension class, each member of the class-of-stock axis counts as a class,
+  also preferred or treasury stock
   ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). The rules are
   `core/share-total/class-sum@2` and `core/share-total/class@1`. A unit of `transform_version` 9
   leaves some members out of the classes and of the total. A full replay corrects it. The project
