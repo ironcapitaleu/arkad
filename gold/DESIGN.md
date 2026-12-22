@@ -358,6 +358,52 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 [`sql/split_events.sql`](sql/split_events.sql) finds the splits, and
 [`sql/shares.sql`](sql/shares.sql) computes the values.
 
+### `share_counts`
+
+> **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The SQL
+> and the schema do not hold this section yet. STA-904 and STA-898 build it.
+
+Every share count of the company as filed. Gold adds up no counts, drops no class, and adjusts no
+value. The key is optional in the schema, so `schema_version` stays 3.
+
+Each entry of the list is one count over time, for one concept and one place:
+
+| Field | Value |
+| ----- | ----- |
+| `kind` | `common`, `preferred`, `redeemable`, `treasury`, or `null` for shares bought back |
+| `measure` | `outstanding`, `issued`, `authorized`, `held`, `bought_into_treasury`, `bought_back`, or `bought_and_retired` |
+| `place` | `company`, `class`, or `component` |
+| `member`, `name` | The member as filed and its name, by the rules of `shares`. Both are `null` for the place `company` |
+| `period_starts` | The first day of each period. `null` for a balance |
+| `period_ends` | The date of each balance, or the last day of each period |
+| `values` | The count as filed |
+| `split_factors` | The product of the splits that the company reported after the filing of the value. `1` if none |
+
+- Each value comes from the latest filing for its period that is no amendment. The instance unit
+  wins over a Notes file, as in `shares`.
+- A value times its split factor is on the basis of the latest split. The frontend multiplies.
+- An entry of the place `company` holds counts that the filing gives without a class or component.
+  A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
+  because its inputs are already entries of their own.
+- A blocked count has no value and stays out. A date without a filed total has its classes and no
+  entry of the place `company`.
+- `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
+  dates with a filed total. The screener then shows no count for a company without one.
+- An entry of the kind `treasury` and one of the kind `common` can count the same share. So can a
+  class and a component. A reader that adds entries decides which ones to add.
+
+**Splits without a total.** `split_events` compares each count of common shares outstanding with
+the count of the filing before it, for the same date and the same place:
+
+1. If both filings have a filed total, the total alone decides, by the rules of `shares`.
+2. Else each class counts that has a value above zero in both filings. The filing shows a split if
+   every such class shows the same ratio.
+3. The check for a wrong scale runs on each class on its own.
+
+The comparison ignores the version of a rule, because two versions can hold the same filed value.
+If a company splits only one of its classes, gold finds no split. One factor cannot hold for the
+other classes too.
+
 ### `segments`
 
 The revenue and the operating income of each segment, product, and part of a segment, one value

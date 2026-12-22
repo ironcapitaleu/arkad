@@ -302,6 +302,15 @@ null for a blocked class. A class without a total of its filing and date does no
 without a class holds an empty list. The class candidates sit in the same candidate units as the
 totals. The read of step 4 reads the same files and one more column: `unit`.
 
+Planned ([ADR 0144](../../docs/adr/0144-one-concept-per-filed-share-count.md)): `refresh_mirror`
+also fills the table `mirror_share_counts`, with one row per candidate of a share-count concept.
+It has the columns `filing_id`, `cik`, `kind`, `measure`, `place`, `axis`, `member`, `period_start`,
+`period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`. `refresh_mirror.sql`
+holds one list that maps each standard concept to its kind and measure. A row without a total of its
+filing and date enters too. Both tables take their rows from one read of the same units, so one
+ledger covers both. The first fill needs the mode `full`, because the ledger already lists every
+older unit.
+
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
 

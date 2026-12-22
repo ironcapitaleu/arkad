@@ -1770,6 +1770,67 @@ a member name only for the class letter. Except for a copied extension class, ea
 `ClassOfStock` counts as a class, also preferred or treasury stock
 ([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
 
+### Share Counts as Filed
+
+> **Status:** decided in [ADR 0143](../docs/adr/0143-share-counts-as-filed.md) and
+> [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The code holds only
+> `SharesOutstanding`, with the rules of "Share Total". STA-903
+> adds the other concepts, and STA-896 removes the class sum.
+
+Silver gives each share count of a filing as a candidate, with its class as filed. The disclosure
+`ShareCount` holds one standard concept per element:
+
+| Standard concept | Kind | Measure | US GAAP element |
+| ---------------- | ---- | ------- | --------------- |
+| `SharesOutstanding` | common | outstanding | `CommonStockSharesOutstanding` |
+| `CommonSharesIssued` | common | issued | `CommonStockSharesIssued` |
+| `CommonSharesAuthorized` | common | authorized | `CommonStockSharesAuthorized` |
+| `PreferredSharesOutstanding` | preferred | outstanding | `PreferredStockSharesOutstanding` |
+| `PreferredSharesIssued` | preferred | issued | `PreferredStockSharesIssued` |
+| `PreferredSharesAuthorized` | preferred | authorized | `PreferredStockSharesAuthorized` |
+| `RedeemableSharesOutstanding` | redeemable | outstanding | `TemporaryEquitySharesOutstanding` |
+| `TreasurySharesHeld` | treasury | held | `TreasuryStockShares`, in filings before its removal |
+| `CommonTreasurySharesHeld` | treasury | held | `TreasuryStockCommonShares` |
+| `PreferredTreasurySharesHeld` | treasury | held | `TreasuryStockPreferredShares` |
+| `SharesBoughtIntoTreasury` | none | bought into treasury | `TreasuryStockSharesAcquired` |
+| `SharesBoughtBack` | none | bought back | `StockRepurchasedDuringPeriodShares` |
+| `SharesBoughtAndRetired` | none | bought and retired | `StockRepurchasedAndRetiredDuringPeriodShares` |
+
+- **The kind and the measure** are the methods `ShareCountConcept::kind` and
+  `ShareCountConcept::measure`. `kind` gives `None` where the element does not name the stock.
+- **Redeemable** shares are stock that the holder can return to the company for cash. US GAAP calls
+  them temporary equity. Many blank-check companies report shares this way.
+- **One element per concept.** The alias rule keeps only the first element of a list. A filing can
+  report two of the three buyback elements for one period with different values, so each has its
+  own concept.
+
+**Balances and flows.** The ten counts of kind common, preferred, redeemable, and treasury are
+balances: each holds at one date (`quarters` 0). The three counts of shares bought back are flows:
+each covers a period, from `period_start` to `period_end`. A flow keeps the period as filed, such as
+three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency values only, so it
+derives no fourth quarter of a flow.
+
+**Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
+
+| Pairs of the fact | Rule of the candidate | Pair of the candidate |
+| ----------------- | --------------------- | --------------------- |
+| None | The alias rule of the concept | None |
+| One, on an axis of kind `ClassOfStock` | `core/share-total/class@3` | As filed |
+| One, on an axis of kind `EquityComponents` | `core/share-total/component@1` | As filed |
+
+A fact with another axis, or with two or more pairs, gives no candidate. It stays in `as_is_facts`.
+A conflict blocks only the candidate of its own concept, period, and pair.
+
+**The total.** After STA-896, the rule `core/share-total/class-sum` and the rule for copied
+extension classes are gone. So a filing that counts its shares only per class has no total. The rule
+`core/share-total/common-stock@1` stays: it takes the count that the filing gives for all common
+stock, and it adds nothing. The class rule gets version 3, because a stored version 2 drops classes
+by name.
+
+The count on the cover page, `dei:EntityCommonStockSharesOutstanding`, is not in the list. It holds
+at a date after the end of the period
+([ADR 0115](../docs/adr/0115-shares-outstanding-as-a-disclosure-concept.md)).
+
 ### Industry Templates
 
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code does
