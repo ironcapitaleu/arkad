@@ -78,6 +78,7 @@ flowchart LR
     NZ --> SP --> PA
     IX --> PA
     SU -- "SIC of a new filing" --> PA
+    FI -- "SIC of an earlier Notes filing" --> PA
     PA --> AS
     PA --> FI
     PA --> ML

@@ -210,7 +210,7 @@ D. The standing rule of the epic MVP Data Pt. 2 holds:
 | Keep the acceptance time on every attribute from a filing | `valid_from` is the `accepted` time of the filing, or `filed` |
 | Keep every filing side by side | Each record gives its own row. A load overwrites no record |
 | Take company attributes per filing, as filed | Silver keeps them per filing. The rows derive from them |
-| Do not depend on old raw files | The rows derive from silver, not from raw versions. The SIC of a new filing is the value on the day of the fetch (`sic_retrieved_at`) |
+| Do not depend on old raw files | The rows derive from silver, not from raw versions. A SIC from `submissions` is the value on the day of the fetch (`sic_retrieved_at`). A SIC from a Notes filing is the value in that filing, and `sic_retrieved_at` is the fetch time of its Notes file |
 
 ## Not Covered
 

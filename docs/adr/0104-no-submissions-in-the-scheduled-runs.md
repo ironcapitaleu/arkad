@@ -53,8 +53,9 @@ filing takes the SIC of the latest Notes filing of its company
 
 ### Consequences
 
-A new filing has a null industry code only if its company has neither a stored `submissions` file with
-a SIC nor an earlier Notes filing with one.
+If its company has neither a stored `submissions` file with a SIC nor an earlier Notes filing with
+one, a new filing has a null industry code. The code is also null if the day ran before the Notes
+unit existed, until a replay.
 
 ## Options Considered
 
