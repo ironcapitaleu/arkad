@@ -1,11 +1,11 @@
 //! # Build Filing Rows State
 //!
 //! Provides the [`BuildFilingRows`] state, which turns a [`StandardizedFiling`] into the
-//! [`FilingRows`] of the five datasets of a transform unit.
+//! [`FilingRows`] of the six datasets of a transform unit.
 //!
 //! The state adds the run columns of the context to each row, and the ingestion provenance of the
-//! raw document to each row of `as_is_facts`, `filings`, and `member_labels`. It computes the entity bucket of each
-//! candidate, and turns the parser findings and the `Conflict` findings into rows with
+//! raw document to each row of `as_is_facts`, `filings`, and `member_labels`. It computes the entity
+//! bucket of each candidate, and turns the parser findings and the `Conflict` findings into rows with
 //! `step = filing`. It rounds a numeric value with more than 10 digits after the point half to
 //! even, and gives a `RoundedValue` finding row for each such as-is fact. It then builds the
 //! record batch of each dataset once, so a value that does not fit its column fails the filing
@@ -32,8 +32,8 @@ use xbrl::core::candidate::{Candidate, CandidateValue};
 use xbrl::core::fact::{AsIsFact, FactKey, FactValue};
 
 use crate::datasets::{
-    ArrowRow, ArrowRowError, AsIsFactRow, CandidateRow, FilingRow, FindingRow, MemberLabelRow,
-    Provenance, RunColumns, SicSource, round_to_decimal_scale,
+    ArrowRow, ArrowRowError, AsIsFactRow, CandidateRow, FilingRow, FilingTemplateRow, FindingRow,
+    MemberLabelRow, Provenance, RunColumns, SicSource, round_to_decimal_scale,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::failed_row_build::FailedRowBuild;
@@ -47,8 +47,8 @@ pub mod constants;
 
 pub use constants::STATE_NAME;
 
-/// Turns the as-is output, the candidates, and the findings of one source of one filing into the
-/// [`FilingRows`] of the five datasets.
+/// Turns the as-is output, the candidates, the findings, and the industry template of one source of
+/// one filing into the [`FilingRows`] of the six datasets.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BuildFilingRows {
     input: StandardizedFiling,
@@ -141,6 +141,15 @@ impl BuildFilingRows {
                         .map(|(key, filed)| FindingRow::rounded_value(entity, key, filed, run)),
                 )
                 .collect(),
+            filing_templates: self
+                .input
+                .template
+                .iter()
+                .map(|assignment| FilingTemplateRow {
+                    assignment: assignment.clone(),
+                    run,
+                })
+                .collect(),
             counts: parsed.counts.clone(),
         }
     }
@@ -203,6 +212,7 @@ fn check_arrow_form(rows: &FilingRows) -> Result<(), ArrowRowError> {
     CandidateRow::to_batch(&rows.candidates)?;
     FindingRow::to_batch(&rows.findings)?;
     MemberLabelRow::to_batch(&rows.member_labels)?;
+    FilingTemplateRow::to_batch(&rows.filing_templates)?;
     Ok(())
 }
 
@@ -289,8 +299,8 @@ impl fmt::Display for BuildFilingRows {
     }
 }
 
-/// Writes the accession number and the number of rows of each dataset of the output. It writes no
-/// row.
+/// Writes the accession number and the number of rows of `as_is_facts`, `candidates`, and
+/// `findings` in the output. It writes no row.
 impl Serialize for BuildFilingRows {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("BuildFilingRows", 4)?;
@@ -449,6 +459,40 @@ mod tests {
         }];
 
         let result = output_of(input).await.member_labels;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_template_row_of_the_filing_when_the_filing_has_a_template() {
+        let input = fixture_standardized_filing().await;
+        let assignment = input
+            .template
+            .clone()
+            .expect("Given the fixture 10-Q with total assets, the template should always exist");
+
+        let expected_result = vec![FilingTemplateRow {
+            assignment: assignment.clone(),
+            run: RunColumns {
+                transform_version: 1,
+                execution_id: Uuid::nil(),
+                loaded_at: Timestamp::UNIX_EPOCH,
+            },
+        }];
+
+        let result = output_of(input).await.filing_templates;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_no_template_row_when_the_filing_has_no_template() {
+        let mut input = fixture_standardized_filing().await;
+        input.template = None;
+
+        let expected_result = Vec::new();
+
+        let result = output_of(input).await.filing_templates;
 
         assert_eq!(result, expected_result);
     }

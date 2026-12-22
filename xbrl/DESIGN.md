@@ -1851,8 +1851,8 @@ at a date after the end of the period
 
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
 > holds the types, the `TemplateRules` trait, the rules of `UsGaap`, and `assign_template`. The
-> standardize filing step of `sec` calls it. No dataset holds the result yet. STA-875 builds the
-> silver dataset, and STA-876 the use in the series step.
+> standardize filing step of `sec` calls it and writes the silver dataset `filing_templates`.
+> STA-876 builds the use in the series step.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.

@@ -186,12 +186,12 @@ pub trait PartOrder {
   fixture rows of the golden test.
 - `PartOrder` is a separate trait too. It gives the row group key and the sort key of a row in a
   part, both as `ByteForm` bytes. A part sorts by the row group key, then by the sort key, and
-  starts a new row group where the row group key changes. `candidates` and `standardized_facts`
-  have `entity_bucket` as their row group key, and sort by their row key
+  starts a new row group where the row group key changes. `candidates`, `filing_templates`,
+  and `standardized_facts` have `entity_bucket` as their row group key, and sort by their row key
   ([ADR 0059](../../../docs/adr/0059-entity-bucket-in-standardized-facts.md)). `as_is_facts`,
   `filings`, `member_labels`, `taxonomy_elements`, and `segment_axes` sort by the row key, and
   `findings` sorts by the digest group, then the row key. The sort keys of `as_is_facts`,
-  `filings`, `candidates`, and `member_labels` start with `filing_id`. The sort key of a finding
+  `filings`, `candidates`, `filing_templates`, and `member_labels` start with `filing_id`. The sort key of a finding
   starts with `filing_id`, or with `entity_scheme` and `entity_id` if the finding has no filing.
   `as_is_facts`, `filings`, `findings`, `member_labels`, `taxonomy_elements`, and `segment_axes`
   have no row group key.
@@ -224,10 +224,10 @@ rules of the contract in this form:
    `<dataset>/source=<source>/unit_key=<key>/<digest16>-v<version>/<execution_id>-<attempt>/part-<n>.parquet`
    through `WriteRepository::persist`. The series datasets leave out `source=`. Each part:
    - sorts its rows by `filing_id`, then by the value key, or by `entity_bucket`, then
-     `filing_id` for `candidates`, or by `entity_bucket`, then the entity for
+     `filing_id` for `candidates` and `filing_templates`, or by `entity_bucket`, then the entity for
      `standardized_facts`. A finding with no filing sorts by its entity.
-   - has row groups of about 100,000 rows. `candidates` and `standardized_facts` start a new row
-     group at each change of `entity_bucket`.
+   - has row groups of about 100,000 rows. `candidates`, `filing_templates`, and
+     `standardized_facts` start a new row group at each change of `entity_bucket`.
    - uses zstd at level 3.
    - holds the footer entries `dataset`, `schema_version`, `unit_key`, and `transform_version`,
      through `WriterProperties::set_key_value_metadata`.
@@ -238,9 +238,9 @@ rules of the contract in this form:
    each part as the writer computed them. It sets `written_at` to the later of the time now and the
    `written_at` of the current unit plus 1 ms ([ADR 0032](../../../docs/adr/0032-one-writer-per-silver-unit-key.md)).
 
-A transform task writes one unit key in each of five datasets: `as_is_facts`, `filings`,
-`candidates`, the filing rows of `findings`, and `member_labels`. A series task writes one unit key in
-`standardized_facts` and one in `findings`. Each task writes the `unit_manifests` rows of its units
+A transform task writes one unit key in each of six datasets: `as_is_facts`, `filings`,
+`candidates`, the filing rows of `findings`, `member_labels`, and `filing_templates`. A series task
+writes one unit key in `standardized_facts` and one in `findings`. Each task writes the `unit_manifests` rows of its units
 in its one list file, at its end. So the units of one task appear together, or not at all.
 
 The writer never holds a whole unit. It flushes a part when the rows of the part reach about 256
@@ -252,15 +252,17 @@ The size of the rows is the length of their `ByteForm`, so a part flushes at 256
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
 
-`TransformUnitWriter` writes the five units of one key of a transform task. It starts one
-`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all five skip. It takes the
+`TransformUnitWriter` writes the six units of one key of a transform task. It starts one
+`UnitWriter` per dataset with the same `UnitSpec`, and skips the key if all six skip. If only some
+skip, it writes the others, so a new dataset gets its unit at an unchanged `transform_version`
+([ADR 0033](../../../docs/adr/0033-byte-form-of-content-digest.md), Amendment 3). It takes the
 `FilingRows` of one filing at a time, and pushes the rows of each dataset as one digest group. It
 adds the dropped rows of each filing to `dropped_rows` of `as_is_facts`. It adds the rows that the
 reader dropped before any parse to `dropped_rows` of `as_is_facts` and `filings`, each from its own
 `SourceCounts`. It counts each rejected filing in `dropped_rows` of both datasets, and its `finish`
 fails the unit if too many filings are rejected. The caller gives the `source_rows` of
-`as_is_facts` and `filings` at the end. `candidates`, `findings`, and `member_labels` get neither
-count.
+`as_is_facts` and `filings` at the end. `candidates`, `findings`, `member_labels`, and
+`filing_templates` get neither count.
 
 ### The Silver Reader
 
@@ -770,7 +772,7 @@ A unit that fails writes no done object, so the next plan carries it over.
 
 `NotesUnitWork` is the `UnitWork` of a Notes unit. It reads the Notes file of the period of the
 unit key from the raw store, runs the threads of
-[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the five units, and
+[Threads Inside a Transform Task](#threads-inside-a-transform-task), finishes the six units, and
 writes the list file of the task. The one input of each unit is the Notes file, with its key,
 SHA-256, requested URL, and time of storage.
 
@@ -780,7 +782,7 @@ daily index and reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads
 1. `read_filing_day_inputs` gives the inputs of the unit: the key and the SHA-256 of each instance,
    each label file, and each `submissions` file of the day. The writer starts with them. If the day skips by
    rule 2, the work ends without a parse.
-2. `write_filing_day` writes the five units. If its reader finds other inputs than the first read,
+2. `write_filing_day` writes the six units. If its reader finds other inputs than the first read,
    the unit fails with `UnexpectedInputChange`, and the next plan carries it over.
 
 The work then finishes the units and writes the list file of the task. The `ingestion_mode` of
