@@ -181,4 +181,4 @@ fn transition_to_next_state(self) -> Result<Self::NewStateMachine, TransitionErr
 - [ ] Async stream includes transition in correct order
 - [ ] Affected binaries wired
 - [ ] State diagram updated
-- [ ] All tests pass (`cargo test`)
+- [ ] The quick check passes (`testing` skill, "Run the Tests of a Change")

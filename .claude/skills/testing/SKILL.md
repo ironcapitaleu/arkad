@@ -225,6 +225,32 @@ end-to-end test that needs no service carries no `#[ignore]`, so the local run c
 
 ### Run the Tests of a Change
 
+While you work, run the quick check: the tests of each module that you change.
+
+| You change | Quick check |
+| ---------- | ----------- |
+| A module of a library | `cargo nextest run -p <crate> --all-features --lib <path>::` |
+| A module of a binary | `cargo nextest run -p <crate> --all-features --bin <binary> <path>::` |
+| An integration test, or code that one covers | `cargo nextest run -p <crate> --all-features --test it <module>::` |
+| A doctest | `cargo test -p <crate> --all-features --doc <path>` |
+
+- `<path>` is the module path in the crate, such as `core::share_total`. The filter matches a part
+  of the test path, so a short name such as `fact` also selects other modules.
+- Keep `--all-features`. Without it, the build leaves out a module behind a feature, such as
+  `lease::gcs` of `storage`. A filter such as `lease::` then passes without the tests of that module.
+- The check skips each `#[ignore]` test and still passes. The reason in the attribute names what the
+  test needs.
+- If you can start the service, such as Postgres, the GCS emulator, or the local Supabase stack,
+  start it. Set its variables. Then add `--run-ignored all`.
+- If the service is live, such as the SEC, never add that flag. `nextest` starts one process per
+  test, and the SEC rate limit holds only inside one process. When the change is complete, run the
+  command in the docs of the test file once.
+- Read the number of tests in the result line. If it is 0, the filter is wrong, or every test of the
+  module is `#[ignore]`.
+
+The quick check tests no other module of the crate, and it compiles no crate that depends on it. So
+it finds no break there. Before the PR, do the local run.
+
 `python3 scripts/affected.py test` is the local run. It tests the crates of the change and each
 crate that depends on them, as the PR lane does. Run the whole workspace with `--crates all`.
 
@@ -586,7 +612,8 @@ sec/tests/it/
 ```
 
 To add a test file, create `tests/it/<name>.rs` and add `mod <name>;` to `tests/it/main.rs`. A test
-in it has the path `<name>::<test>`, so `cargo test -p sec --test it -- <name>::` runs the module.
+in it has the path `<name>::<test>`. [Run the Tests of a Change](#run-the-tests-of-a-change) holds the
+command that runs one module.
 
 A binary holds one `#[global_allocator]`. A test that sets its own, such as a peak-memory test,
 stays its own binary in `tests/`, as `sec/tests/series_plan_peak_memory.rs` does.
