@@ -2,5 +2,12 @@
   "description": "Checks that the label of a member counts if a class of `mirror_share_totals` of the same filing names it. A member that only a class of another filing names does not count.",
   "sql": "mirror_member_labels.sql",
   "mode": "select",
-  "args": {}
+  "args": {
+    "current_unit_keys": [
+      "2026-10-29"
+    ],
+    "current_paths": [
+      "member_labels/source=instance/unit_key=2026-10-29/part-0.parquet"
+    ]
+  }
 }

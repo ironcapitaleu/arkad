@@ -7,6 +7,7 @@
     "label": "Class A Common Stock",
     "source": "instance",
     "unit_key": "2026-10-29",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-10-29/part-0.parquet",
     "loaded_at": "2026-10-30T06:00:00Z"
   },
   {
@@ -17,6 +18,7 @@
     "label": "Class A",
     "source": "instance",
     "unit_key": "2026-10-29",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-10-29/part-0.parquet",
     "loaded_at": "2026-10-30T06:00:00Z"
   },
   {
@@ -27,6 +29,7 @@
     "label": "Class C Capital Stock",
     "source": "instance",
     "unit_key": "2026-10-29",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-10-29/part-0.parquet",
     "loaded_at": "2026-10-30T06:00:00Z"
   },
   {
@@ -37,6 +40,7 @@
     "label": "Class A Common Stock",
     "source": "instance",
     "unit_key": "2026-10-29",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-10-29/part-0.parquet",
     "loaded_at": "2026-10-30T06:00:00Z"
   }
 ]

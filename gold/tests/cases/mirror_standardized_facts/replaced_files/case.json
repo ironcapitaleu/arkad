@@ -1,0 +1,13 @@
+{
+  "description": "Only the files of the current units count. A newer row in a replaced file of a current unit and a row of a replaced unit stay out.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select",
+  "args": {
+    "current_unit_keys": [
+      "base-2026-12-22"
+    ],
+    "current_paths": [
+      "standardized_facts/unit_key=base-2026-12-22/part-1.parquet"
+    ]
+  }
+}

@@ -1,4 +1,18 @@
 -- Rebuilds `${table}` from the SELECT of `gold/sql/${table}.sql`.
+%{ if current_files_dataset != "" ~}
+-- The unit keys and the files of the current units of `${current_files_dataset}`. In variables, they let
+-- BigQuery skip the files of replaced units. A view gives no such limit to a large query.
+DECLARE current_unit_keys ARRAY<STRING> DEFAULT (
+  SELECT ARRAY_AGG(DISTINCT unit_key)
+  FROM `${silver}.unit_manifests`
+  WHERE dataset = '${current_files_dataset}'
+);
+DECLARE current_paths ARRAY<STRING> DEFAULT (
+  SELECT ARRAY_AGG(file.item.path)
+  FROM `${silver}.unit_manifests`, UNNEST(files) AS file
+  WHERE dataset = '${current_files_dataset}'
+);
+%{ endif ~}
 TRUNCATE TABLE `${gold}.${table}`;
 %{ if optional_silver_table == "" ~}
 INSERT INTO `${gold}.${table}` (${columns})

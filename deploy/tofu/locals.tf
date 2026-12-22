@@ -150,6 +150,13 @@ locals {
     mirror_segment_axes  = "segment_axes_all_units"
   }
 
+  # The staging tables whose SELECT names the current files of a silver dataset, by table ID, with
+  # that dataset. The build procedure sets the variables `current_unit_keys` and `current_paths`.
+  gold_current_files_datasets = {
+    mirror_member_labels      = "member_labels"
+    mirror_standardized_facts = "standardized_facts"
+  }
+
   # The statement views, by view ID, and their lines in the order of the statement. A line reads the
   # standard concept `concept` with `quarters` 4, or 0 for a balance. `per_share` reads the unit
   # `<currency>/shares`. `scope` adds the column `<column>_scope`. The placement of each concept

@@ -8,6 +8,7 @@
     "label": "Cloud from Notes",
     "source": "notes",
     "unit_key": "2026_02",
+    "file_name": "gs://bucket/member_labels/source=notes/unit_key=2026_02/part-0.parquet",
     "loaded_at": "2026-03-01T07:00:00Z"
   },
   {
@@ -19,6 +20,7 @@
     "label": "Cloud from the Instance",
     "source": "instance",
     "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-02-10/part-0.parquet",
     "loaded_at": "2026-02-11T07:00:00Z"
   },
   {
@@ -30,6 +32,7 @@
     "label": "Ads of the Monthly File",
     "source": "notes",
     "unit_key": "2026_02",
+    "file_name": "gs://bucket/member_labels/source=notes/unit_key=2026_02/part-0.parquet",
     "loaded_at": "2026-03-01T07:00:00Z"
   },
   {
@@ -41,6 +44,7 @@
     "label": "Ads of the Quarterly File",
     "source": "notes",
     "unit_key": "2026q1",
+    "file_name": "gs://bucket/member_labels/source=notes/unit_key=2026q1/part-0.parquet",
     "loaded_at": "2026-04-20T07:00:00Z"
   },
   {
@@ -52,6 +56,7 @@
     "label": "Advertising Revenue",
     "source": "notes",
     "unit_key": "2026q1",
+    "file_name": "gs://bucket/member_labels/source=notes/unit_key=2026q1/part-0.parquet",
     "loaded_at": "2026-04-20T07:00:00Z"
   },
   {
@@ -63,6 +68,7 @@
     "label": "Retail",
     "source": "notes",
     "unit_key": "2026q1",
+    "file_name": "gs://bucket/member_labels/source=notes/unit_key=2026q1/part-0.parquet",
     "loaded_at": "2026-04-20T07:00:00Z"
   },
   {
@@ -74,6 +80,7 @@
     "label": "Cloud of a Filing Without Facts",
     "source": "instance",
     "unit_key": "2025-02-10",
+    "file_name": "gs://bucket/member_labels/source=instance/unit_key=2025-02-10/part-0.parquet",
     "loaded_at": "2025-02-11T07:00:00Z"
   }
 ]

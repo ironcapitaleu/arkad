@@ -1,16 +1,20 @@
--- Table: mirror_member_labels. Inputs: silver.member_labels, gold.mirror_standardized_facts, gold.mirror_share_totals, gold.mirror_share_counts. Tickets: STA-764, STA-848, STA-904.
+-- Table: mirror_member_labels. Inputs: silver.member_labels_all_units, gold.mirror_standardized_facts, gold.mirror_share_totals, gold.mirror_share_counts. Tickets: STA-764, STA-848, STA-904.
 -- One row per filing, member, and label role, for each member that a fact of
 -- `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of `mirror_share_counts`
 -- names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
+-- The build procedure sets `current_unit_keys` and `current_paths`, the unit keys and the files of
+-- the current units. The two filters let BigQuery skip every other folder and file.
 SELECT
   labels.filing_id,
   LPAD(labels.entity_id, 10, '0') AS cik,
   labels.member,
   labels.role,
   labels.label
-FROM `${silver}.member_labels` AS labels
--- Silver writes only these two roles. The filter keeps any other role out of `segments.sql`.
-WHERE labels.role IN ('label', 'terseLabel')
+FROM `${silver}.member_labels_all_units` AS labels
+WHERE labels.unit_key IN UNNEST(current_unit_keys)
+  AND REGEXP_REPLACE(labels._FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(current_paths)
+  -- Silver writes only these two roles. The filter keeps any other role out of `segments.sql`.
+  AND labels.role IN ('label', 'terseLabel')
   AND (
     EXISTS (
       SELECT 1

@@ -307,7 +307,10 @@ def declare(name, value):
         return f"DECLARE {name} FLOAT64 DEFAULT CAST('{value}' AS FLOAT64);"
     if isinstance(value, str):
         return f"DECLARE {name} STRING DEFAULT {string_literal(value)};"
-    raise CaseError(f"the argument `{name}` is no string, number, or boolean")
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        items = ", ".join(string_literal(item) for item in value)
+        return f"DECLARE {name} ARRAY<STRING> DEFAULT [{items}];"
+    raise CaseError(f"the argument `{name}` is no string, number, boolean, or list of strings")
 
 
 # --- Schemas and literals ---------------------------------------------------------------------

@@ -43,10 +43,10 @@ flowchart TD
     subgraph golddaily ["workflow gold-daily"]
         guard["Step 0<br/>list the executions of gold-daily and daily-run<br/>fails if another one is ACTIVE"] --> load
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
-        load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: views silver.standardized_facts, silver.findings<br/>out: mirror_standardized_facts"]
+        load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: silver.unit_manifests, silver.standardized_facts_all_units, view silver.findings<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
         mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, built_units, build_lock, build_runs"]
-        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: view silver.member_labels, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
+        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> tick["Step 7<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
         tick --> comp["Step 8<br/>build_companies<br/>in: mirror_filings, tickers, mirror_standardized_facts<br/>out: companies"]
@@ -92,10 +92,10 @@ is a UUID, so neither can hold a quote.
 | ---- | ---- | ----- | ------ | ---------------------- |
 | 0 | List the executions of `gold-daily` and `daily-run` with the state `ACTIVE` | The Workflows API | Nothing | None, the call runs no query |
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
-| 2 | `CALL gold.build_mirror_standardized_facts()` | Views `silver.standardized_facts` and `silver.findings` | `mirror_standardized_facts` | 20 GB |
+| 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, view `silver.findings` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
 | 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
-| 5 | `CALL gold.build_mirror_member_labels()` | View `silver.member_labels`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
+| 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 5 GB |
 | 8 | `CALL gold.build_companies()` | `mirror_filings`, `tickers`, `mirror_standardized_facts` | `companies` | 5 GB |
@@ -157,11 +157,11 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 
 | Table | Written by | Rows | Clustered by |
 | ----- | ---------- | ---- | ------------ |
-| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the view `silver.standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the view `silver.findings` names | `cik`, `concept` |
+| `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the current units of `standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the view `silver.findings` names | `cik`, `concept` |
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
 | `mirror_share_totals` | `refresh_mirror.sql` | One total of shares outstanding per filing and date, of the candidate units in the ledger | `cik` |
 | `mirror_share_counts` | `refresh_mirror.sql` | One share count per silver unit, filing, concept, place, member, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each count twice | `concept`, `cik` |
-| `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the view `silver.member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, and `mirror_share_counts` | `cik` |
+| `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the current units of `member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, and `mirror_share_counts` | `cik` |
 | `mirror_segment_axes` | `mirror_segment_axes.sql` | One row per segment axis and one row per member with a role, of the view `silver.segment_axes` | None |
 | `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
 | `built_units` | `refresh_mirror.sql` | One row per candidate unit whose rows `mirror_share_totals` and `mirror_share_counts` hold | None |
@@ -205,20 +205,35 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 
 Five SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirror_filings.sql`,
 `refresh_mirror.sql`, `mirror_member_labels.sql`, and `mirror_segment_axes.sql`. All but
-`refresh_mirror.sql` read a full silver view each day. `refresh_mirror.sql` reads only the changed candidate units, through the ledger.
+`refresh_mirror.sql` read every current unit of their silver dataset each day. `refresh_mirror.sql`
+reads only the changed candidate units, through the ledger.
 
-### Full Reads of the Views
+### Full Reads of the Current Units
 
-`build_mirror_standardized_facts` and `build_mirror_filings` read the views
-`silver.standardized_facts` and `silver.filings` in full each day.
+`build_mirror_standardized_facts` reads every current unit of `standardized_facts` each day, and
+`build_mirror_filings` reads the view `silver.filings` in full.
 `build_mirror_standardized_facts` also reads 11 columns of every row of the view `silver.findings`,
-to drop the values that an open `ProductTotal` finding names. A view reads the files of the
-current units only. Each procedure replaces all rows of its table with `TRUNCATE TABLE` and
+to drop the values that an open `ProductTotal` finding names. Each procedure replaces all rows of its table with `TRUNCATE TABLE` and
 `INSERT`, as "The SQL" says.
+
+A view returns the rows of the current units only, but a large query on it can bill the files of
+the replaced units too. So `build_mirror_standardized_facts` and `build_mirror_member_labels` read
+the external table `<dataset>_all_units`. The procedure first reads the unit keys and the files of
+the current units from `silver.unit_manifests` into two script variables. The `SELECT` filters
+`unit_key` on `current_unit_keys` and `_FILE_NAME` on `current_paths`. The local
+`gold_current_files_datasets` of `deploy/tofu/locals.tf` names the tables with these variables.
+
+Measured on 2026-12-22, when silver held five full copies of its units. Both reads of a table gave
+the same rows:
+
+| Table | Billed through the view | Billed with the two variables |
+| ----- | ----------------------- | ----------------------------- |
+| `mirror_standardized_facts` | 22.54 GB | 9.38 GB |
+| `mirror_member_labels` | 15.58 GB | 3.14 GB |
 
 `mirror_standardized_facts` has the columns `cik`, `concept`, `period_start`, `period_end`,
 `quarters`, `unit`, `dimensions`, `value`, `rule`, `restated`, `filing_id`, and `computed_at`.
-`filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver. A row of the view enters the table if all of these hold:
+`filing_id` is the filing of the first input of the fact. `dimensions` keeps the shape of silver. A row of a current unit enters the table if all of these hold:
 
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
@@ -242,7 +257,7 @@ as "Tickers" says.
 
 ### Labels of Members
 
-`build_mirror_member_labels` reads the view `silver.member_labels` in full each day, after
+`build_mirror_member_labels` reads every current unit of `member_labels` each day, after
 `refresh_mirror`. It keeps the rows with the role `label` or `terseLabel` whose filing and member a
 fact of `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of
 `mirror_share_counts` names. So the table holds the labels of the segment members, of the classes of
@@ -471,6 +486,8 @@ The SQL lives in `gold/sql/`, one file per table. OpenTofu (STA-708) creates one
   INSERT INTO ${gold}.<table> (<columns>) <select>;
   ```
 
+  The procedures of `mirror_standardized_facts` and `mirror_member_labels` first declare the two
+  variables of "Full Reads of the Current Units".
   The procedures of `mirror_member_labels` and `mirror_segment_axes` wrap the `INSERT` in a block
   that catches one error, as "Labels of Members" says.
 
@@ -701,10 +718,10 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | Measured | None |
-| 2. `build_mirror_standardized_facts` | 9.07 GB | 8.76 GB measured for `silver.standardized_facts`. The read of 11 columns of `silver.findings`, for all kinds, needs 0.31 GB: a query of the same columns in dev on 2026-12-09 failed under a cap of 300 MB and asked for 308 MB. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 2. `build_mirror_standardized_facts` | 9.38 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The read of 11 columns of `silver.findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.12 GB | Measured | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.3 GB on a day with one | 0.15 GB measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of Candidate Units", the size of `mirror_share_totals`, an estimated 0.14 GB, the size of `mirror_share_counts`, and the read of the changed units: 10 MB for a filing day, about 12 MB for a Notes unit. Not measured | 20 GB |
-| 5. `build_mirror_member_labels` | About 3 GB | Measured: 2.75 GB with the members of the share facts of the as-is units. It reads `filing_id` and `dimensions` of `mirror_standardized_facts` in their place: an estimated 0.3 GB more. The read of `filing_id` and `member` of `mirror_share_counts` is not measured | 20 GB |
+| 5. `build_mirror_member_labels` | 3.14 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The table `mirror_share_counts` was empty, so the read of its `filing_id` and `member` is not in the number | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 0.02 GB | Measured | 5 GB |
 | 8. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
