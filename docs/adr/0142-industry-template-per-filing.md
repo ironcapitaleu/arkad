@@ -61,7 +61,8 @@ silver dataset `filing_templates`, and the gold build.
    sheet.
 5. **`filing_templates` stores the result with its rule, reason, inputs, and taxonomy release.** Its
    key is the filing and the dimensions. A segment member can have a row of its own.
-6. **Gold reads the template of the latest annual filing** for the layout of a company.
+6. **Gold reads the template of the latest annual filing that has one** for the layout of a company.
+   If no annual filing has one, gold reads the latest quarterly filing that has one.
 
 ## Options Considered
 
@@ -74,7 +75,7 @@ SEC frames API. The quarter ends are 2025-09-30 to 2026-09-30.
 | ------ | --------------------------------------------- | -------------- | --------------- |
 | **A (chosen): filed facts, with the SIC code for carriers** | 204 | 8 | 0 |
 | B: SIC code only | 95 at most | 223 | 0 |
-| C: filed facts only | 204 | 8 | 7 |
+| C: the rules of A without `insurance-carrier` | 204 | 8 | 7 |
 | D: one template per company | Not measured | Not measured | Not measured |
 
 - A follows how the company presents its statements. Goldman Sachs, Morgan Stanley, Charles Schwab,
@@ -83,6 +84,8 @@ SEC frames API. The quarter ends are 2025-09-30 to 2026-09-30.
   balance sheet.
 - C gives 7 carriers the industrial template. Their policy liabilities lie below the limit or only
   in a segment. Examples are Berkshire Hathaway, MBIA, and Principal.
+- Rules without any SIC condition are worse than C. On the data of 2026-12-22, 13 more companies
+  match `broker-assets`, 11 of them commodity funds. 10 real estate companies fall to `default`.
 - D breaks the decision of the lead. A merger changes the business, and old filings then get the
   wrong template.
 - Neither source fits 119 of the 418, which are commodity pools.
@@ -125,6 +128,9 @@ Ventas changes between the two forms. As the last fallback, the element moves 3 
   8 broker-dealer.
 - By rule: `classified` 4,687, `default` 636, `deposits` 377, `real-estate` 212,
   `policy-liabilities` 104, `broker-assets` 8, `insurance-carrier` 6.
+- The script read the value of the quarter for `PremiumsEarnedNet` and `Revenues`, or of the year at a
+  December quarter end. The rule reads the longest duration, which is the year to date in a 10-Q. So
+  the count of `policy-liabilities` in the code can differ.
 - The template can change between two filings of a company. On 2026-12-22, it did for 31 of the
   5,809 companies with at least two of the five quarter ends. 18 of them change between industrial
   and real estate.

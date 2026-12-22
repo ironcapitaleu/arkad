@@ -1825,8 +1825,9 @@ pub struct TemplateCheck {
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
   `liabilities` give no derivation and no check for its period of report.
 - **Template of a period.** The series step reads the filings with a template whose period of report
-  is that period. The newest one gives the template of the period. The `classified` flag comes from the same filing.
-- **No template.** A filing without a template gets the 11 core required concepts, the groups of
+  lies within 7 days of the end of the period, as `check_required` does. The newest one gives the
+  template and the `classified` flag. A period without such a filing follows "No template".
+- **No template.** A filing or a period without a template gets the 11 core required concepts, the groups of
   `statement::groups()`, and no template check.
 
 ### The `TemplateRules` Trait
@@ -1959,10 +1960,11 @@ amount. Ventas reports no other real estate element in a 10-Q.
 | The whole is zero or negative | The condition is false |
 | Dedup reports a `Conflict` for the element | It has no value for a share. It still counts as reported for `AssetsCurrent` and `LiabilitiesCurrent` |
 | `Assets` itself has a `Conflict` | It still sets the date and the currency. Each share of `Assets` is false |
+| The fact is nil | It has no value, and it does not count as reported |
 | The filing has no industry code, or one of another scheme | Each condition with a SIC range is false |
 
-A filing without `Assets` is, for example, a 10-K/A that adds only Part III. If it got `default`, it
-would replace the template of the 10-K of the same period.
+A filing without `Assets` is, for example, a 10-K/A that adds only Part III. With
+`default`, it replaces the template of the 10-K of the same period.
 
 #### Classified Flag
 
@@ -1992,15 +1994,12 @@ The reason is one line of text. It names what the first condition that holds has
 - `inputs` holds the value key of each value that the reason names, the parts of the measure first
   and the whole last. For `insurance-carrier` and `default`, it holds the key of `Assets`. So
   `inputs` is never empty.
+- If one of these values has a `Conflict`, `inputs` holds the key of each of its ranks, sorted.
 
 #### Known Limits
 
-- The limits of 25%, 40%, and 50% are choices. A check covered only the quarter ends 2025-09-30 to
-  2026-09-30. Near a limit, the template of a company can change between two filings.
-- A 10-Q can use other elements than the 10-K, which can also change the template.
-- No template fits a commodity pool or a lender without deposits, such as a mortgage REIT.
-- `broker-assets` misses Interactive Brokers, whose `BrokerAssets` are 13.2% of its `Assets`
-  (2026-12-22).
+- [ADR 0142](../docs/adr/0142-industry-template-per-filing.md) lists the companies near a limit and
+  the industries that no template fits.
 - The SIC code describes the company, not a segment. STA-878 decides which rules and limits apply to
   a segment member. The rules above run only on the consolidated company.
 

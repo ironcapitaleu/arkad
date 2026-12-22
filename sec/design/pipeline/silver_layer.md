@@ -303,7 +303,7 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 | `rule` | `utf8` | The `RuleId` that matched, for example `us-gaap/template/deposits@1` |
 | `release_id`, `release_checksum` | `utf8`, `utf8` | `TaxonomyRelease` of the plug-in with the rules |
 | `reason` | `utf8` | What the rule read, for example `Deposits 58.9% of Liabilities`. `xbrl/DESIGN.md`, "Reason and Inputs", fixes the format |
-| `inputs` | `list<struct<FactKey>>` | The value keys of the as-is facts that the reason names, as in `standardized_facts`. Never empty |
+| `inputs` | `list<struct<FactKey>>` | The value keys of the as-is facts that the reason names, or of `Assets` if it names none. Never empty |
 | `entity_bucket` | `uint8` | 0 to 63, as in `candidates` |
 | Run columns | `transform_version`, `execution_id`, `loaded_at` | |
 
@@ -323,7 +323,8 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 - **Segment members.** This section fixes only the format of their rows. STA-878 decides which
   members get one.
 - **Readers.** The series step takes the template of each period from it. Gold takes the template of
-  the latest annual filing of a company.
+  the latest annual filing that has a row, so a 10-K/A without a balance sheet changes nothing. If no
+  annual filing of the company has a row, gold takes the latest quarterly filing that has one.
 - **A change of a template rule** changes rows of `filing_templates` and of the series datasets. It
   changes no value of `candidates`, because every filing resolves every standard concept. STA-504
   decides which signal starts the replay.
