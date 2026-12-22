@@ -717,7 +717,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |
 | 16. `build_screener` | 1.01 GB | Measured | 5 GB |
 | 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
-| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. `mirror_share_counts` is not measured: at most about 3 GB, for 17 concepts with as many rows as `mirror_share_totals`, about 15 million, of about 200 bytes. Most concepts have fewer rows | 5 GB |
+| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. `mirror_share_counts` is not measured: about 3 GB, for 17 concepts with about 0.9 million rows each, as in `mirror_share_totals`, and about 200 bytes per row. Classes and components add rows. Most concepts have fewer rows | 5 GB |
 | 19. `build_files` | 1.24 GB | Measured | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
@@ -734,6 +734,14 @@ one. The segment values of `mirror_standardized_facts` add an estimated 1.8 GB a
 bills about 24 GB to 25 GB. Then 30 daily runs bill at most
 about 750 GB, 68% of the free tier of 1,100 GB. The other work in
 development keeps about 400 GB of each month.
+
+These totals leave out `mirror_share_counts`. After the first run in the mode `full` that follows the
+full silver replay, step 18 adds about 3 GB a day. On a day with a changed unit, the `DELETE` of step
+4 adds about 3 GB more. Then 30 daily runs bill about 840 GB to 930 GB, 76% to 85% of the free tier.
+With the other work, a month can pass the free tier.
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
+daily build bills more than about 30 GB, or a month more than about 900 GB. So measure both steps
+after that run.
 
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
