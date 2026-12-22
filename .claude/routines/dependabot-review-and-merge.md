@@ -24,7 +24,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 
 - Repository: `ironcapitaleu/arkad`.
 - Human owner: `@DeCa09`. This routine acts as that account, so GitHub does not notify them of its comments. A push notification is what reaches them.
-- Order: this routine runs daily at 02:47 Zurich time, before the security audit at 03:27 (`.claude/routines/security-audit.md`). So the security audit starts from a `main` that holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
+- Order: this routine runs daily at 02:47 Zurich time, before the security audit at 05:17 (`.claude/routines/security-audit.md`). So the security audit starts from a `main` that holds the safe Dependabot updates. The Linear backlog grooming reads `arkad` but writes nothing to it.
 - Base branch for Dependabot PRs: `main`. The repo uses one branch. There is no `dev` and no release step.
 - `.github/dependabot.yaml` covers `cargo` (weekly) and `github-actions` (daily). For `cargo`, the group `cargo-minor-and-patch` puts the minor and patch updates of a week into one PR. Each major update gets its own PR. Expect one package per PR for `github-actions` and for a security update. Commit prefixes are `build(deps)` (cargo) and `cicd(deps)` (actions).
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI, with one exception: to read the events of a PR, use the read-only `gh api "repos/ironcapitaleu/arkad/issues/<n>/events?per_page=100&page=<N>"`. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
