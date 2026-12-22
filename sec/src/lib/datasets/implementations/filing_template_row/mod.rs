@@ -1,7 +1,7 @@
 //! # Filing Template Row
 //!
 //! Provides [`FilingTemplateRow`], one row of the dataset `filing_templates`: a
-//! [`TemplateAssignment`], its entity bucket, and its [`RunColumns`].
+//! [`TemplateAssignment`] and its [`RunColumns`].
 
 use std::str::FromStr;
 use std::sync::Arc;
@@ -15,22 +15,23 @@ use xbrl::core::rule::RuleId;
 use xbrl::core::template::{Template, TemplateAssignment};
 
 use crate::datasets::columns::{
-    BatchColumns, FactKeyColumns, check_entity_bucket, dimensions_array, dimensions_at,
-    dimensions_item, fact_key_item, fact_keys_array, failed_batch, item_range, unexpected_value,
+    BatchColumns, FactKeyColumns, dimensions_array, dimensions_at, dimensions_item, fact_key_item,
+    fact_keys_array, failed_batch, item_range, unexpected_value,
 };
 use crate::datasets::{ArrowRow, ArrowRowError, RunColumns};
+use crate::shared::entity_bucket::entity_bucket;
 
-/// One row of `filing_templates`: the industry template of one filing.
+/// One row of `filing_templates`: the industry template of one filing, or of one segment member of
+/// it.
 ///
-/// The key of a row is `filing_id` and `dimensions`, within one source.
+/// The key of a row is `filing_id` and `dimensions`, within one source. The `entity_bucket` column
+/// holds the bucket of the entity, as [`entity_bucket()`] computes it.
+/// [`FilingTemplateRow::from_batch`] rejects a row whose bucket differs from the bucket of its
+/// entity.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FilingTemplateRow {
     /// The template of the filing, with the rule that chose it and what the rule read.
     pub assignment: TemplateAssignment,
-    /// The entity bucket of the entity, from 0 to 63, as
-    /// [`entity_bucket`](crate::shared::entity_bucket::entity_bucket) computes it.
-    /// [`FilingTemplateRow::to_batch`] and [`FilingTemplateRow::from_batch`] reject 64 or more.
-    pub entity_bucket: u8,
     /// The version of the transform output and the run that wrote the row.
     pub run: RunColumns,
 }
@@ -44,9 +45,6 @@ impl ArrowRow for FilingTemplateRow {
     }
 
     fn to_batch(rows: &[Self]) -> Result<RecordBatch, ArrowRowError> {
-        for (index, row) in rows.iter().enumerate() {
-            check_entity_bucket(Self::DATASET, index, row.entity_bucket)?;
-        }
         let assignments = || rows.iter().map(|row| &row.assignment);
         let text = |value: fn(&TemplateAssignment) -> String| -> ArrayRef {
             Arc::new(StringArray::from_iter_values(assignments().map(value)))
@@ -69,7 +67,7 @@ impl ArrowRow for FilingTemplateRow {
                 assignments().map(|assignment| assignment.inputs.as_slice()),
             )?,
             Arc::new(UInt8Array::from_iter_values(
-                rows.iter().map(|row| row.entity_bucket),
+                assignments().map(|assignment| entity_bucket(&assignment.entity)),
             )),
         ];
         let runs: Vec<RunColumns> = rows.iter().map(|row| row.run).collect();
@@ -81,16 +79,12 @@ impl ArrowRow for FilingTemplateRow {
     fn from_batch(batch: &RecordBatch, version: u16) -> Result<Vec<Self>, ArrowRowError> {
         let columns = BatchColumns::check::<Self>(batch, version)?;
         let runs = RunColumns::read(&columns)?;
-        let entity_buckets = columns.get::<UInt8Array>("entity_bucket")?;
         let reader = AssignmentColumns::new(&columns)?;
         runs.into_iter()
             .enumerate()
             .map(|(row, run)| {
-                let entity_bucket = entity_buckets.value(row);
-                check_entity_bucket(Self::DATASET, row, entity_bucket)?;
                 Ok(Self {
                     assignment: reader.assignment(row)?,
-                    entity_bucket,
                     run,
                 })
             })
@@ -133,6 +127,7 @@ struct AssignmentColumns<'a> {
     reasons: &'a StringArray,
     inputs: &'a ListArray,
     input_keys: FactKeyColumns<'a>,
+    entity_buckets: &'a UInt8Array,
 }
 
 impl<'a> AssignmentColumns<'a> {
@@ -151,10 +146,11 @@ impl<'a> AssignmentColumns<'a> {
             reasons: columns.get("reason")?,
             inputs: columns.get("inputs")?,
             input_keys: FactKeyColumns::new(columns)?,
+            entity_buckets: columns.get("entity_bucket")?,
         })
     }
 
-    /// Reads the assignment of one row.
+    /// Reads the assignment of one row, and checks the bucket of its entity.
     fn assignment(&self, row: usize) -> Result<TemplateAssignment, ArrowRowError> {
         let dataset = FilingTemplateRow::DATASET;
         let invalid = |column: &'static str| {
@@ -165,10 +161,21 @@ impl<'a> AssignmentColumns<'a> {
                 source,
             }
         };
+        let entity = EntityId::new(self.entity_schemes.value(row), self.entity_ids.value(row))
+            .map_err(invalid("entity_id"))?;
+        let bucket = self.entity_buckets.value(row);
+        let expected_bucket = entity_bucket(&entity);
+        if bucket != expected_bucket {
+            return Err(unexpected_value(
+                dataset,
+                "entity_bucket",
+                row,
+                format!("'{bucket}' differs from the bucket '{expected_bucket}' of the entity"),
+            ));
+        }
         Ok(TemplateAssignment {
             filing: FilingId::from_str(self.filing_ids.value(row)).map_err(invalid("filing_id"))?,
-            entity: EntityId::new(self.entity_schemes.value(row), self.entity_ids.value(row))
-                .map_err(invalid("entity_id"))?,
+            entity,
             dimensions: dimensions_at(self.dimensions, row).map_err(invalid("dimensions"))?,
             template: self.template(row)?,
             classified: self.classified.value(row),
@@ -212,6 +219,7 @@ mod tests {
     use xbrl::core::fact::Dimensions;
 
     use super::*;
+    use crate::datasets::columns::{list_array, string_struct_array};
     use crate::datasets::fixtures::{PARSE, entity, filing, full_key, sparse_key};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
@@ -237,7 +245,6 @@ mod tests {
                 reason: "No rule matched".to_owned(),
                 inputs: vec![sparse_key()],
             },
-            entity_bucket: 7,
             run: sample_run_columns(),
         };
         let mut member = consolidated.clone();
@@ -246,7 +253,6 @@ mod tests {
         member.assignment.template = Template::BrokerDealer;
         member.assignment.classified = false;
         member.assignment.inputs = vec![full_key(), sparse_key()];
-        member.entity_bucket = 63;
         vec![consolidated, member]
     }
 
@@ -262,6 +268,17 @@ mod tests {
         columns[index] = column;
         RecordBatch::try_new(batch.schema(), columns)
             .expect("Given a column of the same type, the batch should always build")
+    }
+
+    /// Returns the column that the error of reading the batch names.
+    fn failing_column(batch: &RecordBatch) -> Option<&'static str> {
+        match FilingTemplateRow::from_batch(batch, 1) {
+            Err(
+                ArrowRowError::UnexpectedColumnValue { column, .. }
+                | ArrowRowError::InvalidColumnValue { column, .. },
+            ) => Some(column),
+            _ => None,
+        }
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -320,34 +337,106 @@ mod tests {
     }
 
     #[test]
-    fn should_fail_to_write_when_the_entity_bucket_is_64() {
-        let mut rows = sample_rows();
-        rows[1].entity_bucket = 64;
-
-        let expected_result = Err(ArrowRowError::UnexpectedColumnValue {
-            dataset: "filing_templates",
-            column: "entity_bucket",
-            row: 1,
-            reason: "'64' is not below the bucket count 64".to_owned(),
-        });
-
-        let result = FilingTemplateRow::to_batch(&rows);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_fail_to_read_when_the_entity_bucket_is_64() {
-        let batch = batch_with("entity_bucket", Arc::new(UInt8Array::from(vec![64])));
+    fn should_fail_when_the_entity_bucket_differs_from_the_bucket_of_the_entity() {
+        let batch = batch_with("entity_bucket", Arc::new(UInt8Array::from(vec![61])));
 
         let expected_result = Err(ArrowRowError::UnexpectedColumnValue {
             dataset: "filing_templates",
             column: "entity_bucket",
             row: 0,
-            reason: "'64' is not below the bucket count 64".to_owned(),
+            reason: "'61' differs from the bucket '60' of the entity".to_owned(),
         });
 
         let result = FilingTemplateRow::from_batch(&batch, 1);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_schema_version_is_unknown() {
+        let batch = FilingTemplateRow::to_batch(&sample_rows())
+            .expect("Given rows whose values fit their columns, the batch should always build");
+
+        let expected_result = Err(ArrowRowError::UnknownSchemaVersion {
+            dataset: "filing_templates",
+            version: 2,
+        });
+
+        let result = FilingTemplateRow::from_batch(&batch, 2);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_filing_id_breaks_its_form() {
+        let batch = batch_with("filing_id", Arc::new(StringArray::from(vec!["0000320193"])));
+
+        let expected_result = Some("filing_id");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_entity_id_is_empty() {
+        let batch = batch_with("entity_id", Arc::new(StringArray::from(vec![""])));
+
+        let expected_result = Some("entity_id");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_dimensions_name_an_axis_twice() {
+        let item = dimensions_item();
+        let pairs = string_struct_array(
+            &item,
+            vec![
+                StringArray::from(vec!["ProductOrService", "ProductOrService"]),
+                StringArray::from(vec!["Insurance", "Railroad"]),
+            ],
+        );
+        let batch = batch_with("dimensions", list_array(item, vec![2], pairs));
+
+        let expected_result = Some("dimensions");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_rule_breaks_its_form() {
+        let batch = batch_with("rule", Arc::new(StringArray::from(vec!["deposits"])));
+
+        let expected_result = Some("rule");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_release_id_breaks_its_form() {
+        let batch = batch_with("release_id", Arc::new(StringArray::from(vec![""])));
+
+        let expected_result = Some("release_id");
+
+        let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_column_when_the_release_checksum_is_not_hex() {
+        let batch = batch_with("release_checksum", Arc::new(StringArray::from(vec!["abc"])));
+
+        let expected_result = Some("release_checksum");
+
+        let result = failing_column(&batch);
 
         assert_eq!(result, expected_result);
     }
