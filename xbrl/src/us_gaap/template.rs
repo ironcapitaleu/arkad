@@ -263,13 +263,515 @@ fn us_gaap_all(names: &[&str]) -> Vec<ConceptName> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use jiff::civil::Date;
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::dedup::more_precise;
+    use crate::core::fact::AsIsFact;
+    use crate::core::filing::Filing;
+    use crate::core::period::{Duration, Period};
     use crate::core::taxonomy::Taxonomy;
+    use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::taxonomy::removed::RemovedElements;
     use crate::core::taxonomy::template::TemplateRules;
+    use crate::core::template::assign_template;
+    use crate::tests::fixtures::sample_fact::{date, fact, filing, source};
     use crate::us_gaap::UsGaap;
+
+    /// The balance sheet date of every test.
+    const QUARTER_END: Date = date(2026, 9, 30);
+
+    /// Returns `name` = `value` in USD on [`QUARTER_END`].
+    fn instant(name: &str, value: &str) -> AsIsFact {
+        let mut instant = fact(&source("0000000001-26-000001", QUARTER_END), name, value);
+        instant.context.period = Period::Instant { end: QUARTER_END };
+        instant
+    }
+
+    /// Returns `name` = `value` in USD for the quarter that ends on [`QUARTER_END`].
+    fn quarter(name: &str, value: &str) -> AsIsFact {
+        let mut quarter = instant(name, value);
+        quarter.context.period = Period::Duration(
+            Duration::from_dates(date(2026, 7, 1), QUARTER_END)
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        quarter
+    }
+
+    /// Returns the 10-Q for [`QUARTER_END`] of a company with the SIC code `sic`.
+    fn quarterly_report(sic: &str) -> Filing {
+        let mut report = filing("10-Q", QUARTER_END, "1231");
+        report.company.industry = Some(
+            IndustryCode::new(IndustryCode::SIC_SCHEME, sic)
+                .expect("Given a hardcoded scheme and code, the creation should always succeed"),
+        );
+        report
+    }
+
+    /// Returns the template, the rule, and the reason of a 10-Q with `facts` and the SIC code
+    /// `sic`.
+    fn assigned(sic: &str, facts: &[AsIsFact]) -> Option<(Template, String, String)> {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start")
+            .with_template_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+        let report = quarterly_report(sic);
+        assign_template(&more_precise(facts), &report, &registry).map(|assignment| {
+            (
+                assignment.template,
+                assignment.rule.to_string(),
+                assignment.reason,
+            )
+        })
+    }
+
+    /// Returns the reason per value of `values`, for a filing of the SIC code `sic` with 100000 of
+    /// `Assets` and `Liabilities` and the value under `name`.
+    fn reasons(sic: &str, name: &str, values: &[&str]) -> Vec<String> {
+        values
+            .iter()
+            .filter_map(|value| {
+                let facts = [
+                    instant("Assets", "100000"),
+                    instant("Liabilities", "100000"),
+                    instant(name, value),
+                ];
+                assigned(sic, &facts).map(|(_, _, reason)| reason)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_assign_bank_for_jpmorgan() {
+        let facts = [
+            instant("Assets", "5091545000000"),
+            instant("Liabilities", "4719177000000"),
+            instant("Deposits", "2780793000000"),
+        ];
+
+        let expected_result = Some((
+            Template::Bank,
+            "us-gaap/template/deposits@1".to_owned(),
+            "Deposits 58.9% of Liabilities".to_owned(),
+        ));
+
+        let result = assigned("6021", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_assign_bank_for_goldman_sachs() {
+        let facts = [
+            instant("Assets", "2180426000000"),
+            instant("Liabilities", "2055497000000"),
+            instant("Deposits", "567875000000"),
+        ];
+
+        let expected_result = Some((
+            Template::Bank,
+            "us-gaap/template/deposits@1".to_owned(),
+            "Deposits 27.6% of Liabilities".to_owned(),
+        ));
+
+        let result = assigned("6211", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_assign_insurer_by_policy_liabilities_for_progressive() {
+        let facts = [
+            instant("Assets", "127744000000"),
+            instant("Liabilities", "93259000000"),
+            instant(
+                "LiabilityForClaimsAndClaimsAdjustmentExpense",
+                "46786000000",
+            ),
+            instant("UnearnedPremiums", "27873000000"),
+            quarter("PremiumsEarnedNet", "21869000000"),
+            quarter("Revenues", "23192000000"),
+        ];
+
+        let expected_result = Some((
+            Template::Insurer,
+            "us-gaap/template/policy-liabilities@1".to_owned(),
+            "PolicyLiabilities 80.1% of Liabilities".to_owned(),
+        ));
+
+        let result = assigned("6331", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_assign_insurer_by_its_sic_code_for_berkshire_hathaway() {
+        let facts = [
+            instant("Assets", "1303907000000"),
+            instant("Liabilities", "540279000000"),
+            instant("LiabilityForFuturePolicyBenefits", "16712000000"),
+        ];
+
+        let expected_result = Some((
+            Template::Insurer,
+            "us-gaap/template/insurance-carrier@1".to_owned(),
+            "sic:6331".to_owned(),
+        ));
+
+        let result = assigned("6331", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_assign_real_estate_for_ventas() {
+        let facts = [
+            instant("Assets", "30625382000"),
+            instant("Liabilities", "14272962000"),
+            instant("InvestmentBuildingAndBuildingImprovements", "34209438000"),
+        ];
+
+        let expected_result = Some((
+            Template::RealEstate,
+            "us-gaap/template/real-estate@1".to_owned(),
+            "RealEstate 111.7% of Assets".to_owned(),
+        ));
+
+        let result = assigned("6798", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_assign_industrial_by_current_assets_for_ford() {
+        let facts = [
+            instant("Assets", "292484000000"),
+            instant("AssetsCurrent", "121277000000"),
+            instant("Liabilities", "255524000000"),
+            instant("LiabilitiesCurrent", "111967000000"),
+        ];
+
+        let expected_result = Some((
+            Template::Industrial,
+            "us-gaap/template/classified@1".to_owned(),
+            "AssetsCurrent reported".to_owned(),
+        ));
+
+        let result = assigned("3711", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_deposits_only_from_25_to_100_percent_for_us_gaap() {
+        let values = ["24999", "25000", "100000", "100001"];
+
+        let expected_result = vec![
+            "No rule matched",
+            "Deposits 25.0% of Liabilities",
+            "Deposits 100.0% of Liabilities",
+            "No rule matched",
+        ];
+
+        let result = reasons("6021", "Deposits", &values);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_policy_liabilities_only_from_25_to_120_percent_for_us_gaap() {
+        let values = ["24999", "25000", "120000", "120001"];
+
+        let expected_result = vec![
+            "No rule matched",
+            "PolicyLiabilities 25.0% of Liabilities",
+            "PolicyLiabilities 120.0% of Liabilities",
+            "No rule matched",
+        ];
+
+        let result = reasons("6411", "UnearnedPremiums", &values);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_premiums_only_from_50_percent_of_revenues_for_us_gaap() {
+        let values = ["49999", "50000"];
+
+        let expected_result = vec![
+            "No rule matched".to_owned(),
+            "PremiumsEarnedNet 50.0% of Revenues".to_owned(),
+        ];
+
+        let result: Vec<String> = values
+            .iter()
+            .filter_map(|value| {
+                let facts = [
+                    instant("Assets", "100000"),
+                    quarter("Revenues", "100000"),
+                    quarter("PremiumsEarnedNet", value),
+                ];
+                assigned("6411", &facts).map(|(_, _, reason)| reason)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_broker_assets_only_from_25_percent_for_us_gaap() {
+        let values = ["24999", "25000"];
+
+        let expected_result = vec!["No rule matched", "BrokerAssets 25.0% of Assets, sic:6211"];
+
+        let result = reasons("6211", "SecuritiesBorrowed", &values);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_real_estate_only_from_40_percent_for_us_gaap() {
+        let values = ["39999", "40000"];
+
+        let expected_result = vec!["No rule matched", "RealEstate 40.0% of Assets"];
+
+        let result = reasons("7011", "RealEstateInvestments", &values);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_real_estate_and_property_only_from_40_percent_for_us_gaap() {
+        let values = ["39999", "40000"];
+
+        let expected_result = vec![
+            "No rule matched",
+            "RealEstateAndProperty 40.0% of Assets, sic:6798",
+        ];
+
+        let result = reasons("6798", "PropertyPlantAndEquipmentNet", &values);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns each code of `codes` for which a filing with 100000 of `Assets` and of `name` gets
+    /// `template`.
+    fn codes_with<'a>(template: Template, name: &str, codes: &[&'a str]) -> Vec<&'a str> {
+        let facts = [instant("Assets", "100000"), instant(name, "100000")];
+        codes
+            .iter()
+            .copied()
+            .filter(|code| {
+                assigned(code, &facts).is_some_and(|(assigned, _, _)| assigned == template)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_match_broker_assets_only_for_the_broker_codes() {
+        let codes = ["6199", "6200", "6221", "6299", "6300"];
+
+        let expected_result = vec!["6200", "6299"];
+
+        let result = codes_with(Template::BrokerDealer, "SecuritiesBorrowed", &codes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_property_only_for_the_real_estate_codes() {
+        let codes = ["6499", "6500", "6599", "6600", "6797", "6798", "6799"];
+
+        let expected_result = vec!["6500", "6599", "6798"];
+
+        let result = codes_with(Template::RealEstate, "PropertyPlantAndEquipmentNet", &codes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_insurance_carrier_only_for_the_carrier_codes() {
+        let codes = ["6299", "6300", "6399", "6400"];
+
+        let expected_result = vec!["6300", "6399"];
+
+        let result = codes_with(Template::Insurer, "Goodwill", &codes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_run_the_rules_in_the_fixed_order_when_every_rule_matches() {
+        // Each step drops the first fact, which made the rule before match. The SIC code of a
+        // broker cannot match `insurance-carrier`, so the next test covers that rule.
+        let facts = [
+            instant("AssetsCurrent", "50000"),
+            instant("Deposits", "50000"),
+            instant("UnearnedPremiums", "50000"),
+            instant("SecuritiesBorrowed", "50000"),
+            instant("RealEstateInvestmentPropertyNet", "50000"),
+            instant("Liabilities", "100000"),
+            instant("Assets", "100000"),
+        ];
+
+        let expected_result = vec![
+            "us-gaap/template/classified@1",
+            "us-gaap/template/deposits@1",
+            "us-gaap/template/policy-liabilities@1",
+            "us-gaap/template/broker-assets@1",
+            "us-gaap/template/real-estate@1",
+            "us-gaap/template/default@1",
+        ];
+
+        let result: Vec<String> = (0..6)
+            .filter_map(|dropped| assigned("6211", &facts[dropped..]).map(|(_, rule, _)| rule))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_run_real_estate_before_insurance_carrier_when_both_match() {
+        let facts = [
+            instant("RealEstateInvestmentPropertyNet", "50000"),
+            instant("Assets", "100000"),
+        ];
+
+        let expected_result = Some((
+            Template::RealEstate,
+            "us-gaap/template/real-estate@1".to_owned(),
+            "RealEstate 50.0% of Assets".to_owned(),
+        ));
+
+        let result = assigned("6331", &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the reason for a filing of the SIC code `sic` with 1000 of `Assets` and
+    /// `Liabilities`, and the values `parts`.
+    fn reason_of(sic: &str, parts: &[(&str, &str)]) -> Option<String> {
+        let mut facts = vec![instant("Assets", "1000"), instant("Liabilities", "1000")];
+        facts.extend(parts.iter().map(|(name, value)| instant(name, value)));
+        assigned(sic, &facts).map(|(_, _, reason)| reason)
+    }
+
+    #[test]
+    fn should_add_domestic_and_foreign_deposits_when_the_total_is_missing() {
+        let parts = [
+            ("DepositsDomestic", "300"),
+            ("DepositsForeign", "20"),
+            ("InterestBearingDepositLiabilities", "900"),
+            ("NoninterestBearingDepositLiabilities", "1"),
+        ];
+
+        let expected_result = Some("Deposits 32.0% of Liabilities".to_owned());
+
+        let result = reason_of("6021", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_deposits_by_interest_when_the_foreign_deposits_are_missing() {
+        let parts = [
+            ("DepositsDomestic", "300"),
+            ("InterestBearingDepositLiabilities", "400"),
+            ("NoninterestBearingDepositLiabilities", "50"),
+        ];
+
+        let expected_result = Some("Deposits 45.0% of Liabilities".to_owned());
+
+        let result = reason_of("6021", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_optional_foreign_deposits_when_only_the_split_by_office_exists() {
+        let parts = [
+            ("InterestBearingDepositLiabilitiesDomestic", "300"),
+            ("NoninterestBearingDepositLiabilitiesDomestic", "50"),
+            ("InterestBearingDepositLiabilitiesForeign", "7"),
+        ];
+
+        let expected_result = Some("Deposits 35.7% of Liabilities".to_owned());
+
+        let result = reason_of("6021", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_benefits_and_claims_once_when_the_filing_reports_their_total() {
+        let parts = [
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "300",
+            ),
+            ("LiabilityForFuturePolicyBenefits", "200"),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "100"),
+            ("UnearnedPremiums", "10"),
+            ("PolicyholderContractDeposits", "5"),
+            ("PolicyholderFunds", "900"),
+        ];
+
+        let expected_result = Some("PolicyLiabilities 31.5% of Liabilities".to_owned());
+
+        let result = reason_of("6331", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_separate_policy_liabilities_when_their_total_is_missing() {
+        let parts = [
+            ("LiabilityForFuturePolicyBenefits", "200"),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "100"),
+            ("UnearnedPremiums", "10"),
+            ("PolicyholderFunds", "5"),
+        ];
+
+        let expected_result = Some("PolicyLiabilities 31.5% of Liabilities".to_owned());
+
+        let result = reason_of("6331", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_every_part_for_the_broker_assets() {
+        let parts = [
+            ("ReceivablesFromBrokersDealersAndClearingOrganizations", "1"),
+            ("ReceivablesFromCustomers", "20"),
+            ("SecuritiesBorrowed", "300"),
+            ("SecuritiesPurchasedUnderAgreementsToResell", "4"),
+            ("FinancialInstrumentsOwnedAtFairValue", "50"),
+        ];
+
+        let expected_result = Some("BrokerAssets 37.5% of Assets, sic:6211".to_owned());
+
+        let result = reason_of("6211", &parts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_real_estate_and_property_when_the_real_estate_alone_is_too_small() {
+        let parts = [
+            ("RealEstateInvestmentPropertyNet", "300"),
+            ("RealEstateInvestmentPropertyAtCost", "390"),
+            ("PropertyPlantAndEquipmentNet", "200"),
+        ];
+
+        let expected_result = Some("RealEstateAndProperty 50.0% of Assets, sic:6798".to_owned());
+
+        let result = reason_of("6798", &parts);
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_hold_the_seven_rules_in_the_fixed_order_for_us_gaap() {

@@ -47,7 +47,7 @@
 //! - [`sum_check`]: The checks of the sums of disclosures on a standardized series.
 //! - [`suspicious_period`]: The check for periods that are most likely typos of the filer.
 //! - [`taxonomy`]: The trait of a taxonomy plug-in, and the registry.
-//! - [`template`]: The industry template of a filing.
+//! - [`template`]: The industry template of one filing, from its facts.
 //! - [`unit`](mod@unit): Units and measures.
 
 pub mod alias;

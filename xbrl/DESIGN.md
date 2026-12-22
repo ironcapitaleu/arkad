@@ -52,7 +52,7 @@ xbrl/
       confidence.rs        <- Exact | Synonym | Derived | Computed
       rule.rs              <- RuleId
       release.rs           <- TaxonomyRelease (ID and checksum)
-      template.rs          <- Template, TemplateCheck. TemplateAssignment, assign_template (planned)
+      template.rs          <- Template, TemplateCheck, TemplateAssignment, assign_template
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
@@ -1774,9 +1774,8 @@ a member name only for the class letter. Except for a copied extension class, ea
 ### Industry Templates
 
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
-> holds `Template`, the `TemplateRules` trait, `Registry::with_template_rules`, and the rules of
-> `UsGaap`. It does not hold `assign_template` yet. STA-874 builds it, STA-875 the silver dataset,
-> and STA-876 the use in the series step.
+> holds the types, the `TemplateRules` trait, the rules of `UsGaap`, and `assign_template`. No job
+> calls it yet. STA-875 builds the silver dataset, and STA-876 the use in the series step.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.
@@ -1936,6 +1935,7 @@ gross amounts. Ventas reports only the last one in a 10-Q.
 #### Values the Rules Read
 
 - **No dimensions.** The rules read only values without dimensions.
+- **One entity.** The rules read only values of the entity of the filing.
 - **Balance sheet date.** It is the end of the `Assets` value nearest to the period of report,
   within 7 days. Notes rounds the period of report to a month end, so the two dates can differ. If
   two ends are equally near, the later one counts.
