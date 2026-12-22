@@ -137,7 +137,7 @@ pub enum Cadence {
     WhenFiled,
 }
 
-/// A concept that does not have a value in every period that the entity reports.
+/// A concept whose enum gives the cadence of each variant.
 ///
 /// [`CanonicalElementKind::cadence`] gives [`Cadence::EveryPeriod`] for a concept whose enum does
 /// not implement this trait.

@@ -15,8 +15,8 @@ const FISCAL_YEAR: &str = "FY";
 /// Keeps the candidates of one filing that the cadence of their concept allows, and keeps every
 /// finding.
 ///
-/// `filing` is the filing that gave the candidates. A concept with [`Cadence::EveryPeriod`] keeps
-/// every candidate. A concept with [`Cadence::FiscalYearEnd`] keeps a candidate only if the
+/// `filing` is the filing that gave the candidates. A concept with [`Cadence::EveryPeriod`]
+/// or [`Cadence::WhenFiled`] keeps every candidate. A concept with [`Cadence::FiscalYearEnd`] keeps a candidate only if the
 /// filing has the fiscal period `FY` and the candidate is an instant within 7 days of the period of
 /// report of the filing. The Notes data set rounds the period of report to the month end, and a
 /// 52-53 week year ends up to 6 days away from it. If the filing has no period of report or no

@@ -1,6 +1,6 @@
 ---
 source: xbrl/src/core/elements/
-last-verified: 2026-12-05
+last-verified: 2026-12-22
 update-frequency: on-code-change
 ---
 

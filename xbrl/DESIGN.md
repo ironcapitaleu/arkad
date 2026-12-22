@@ -1245,7 +1245,7 @@ pub enum Cadence {
     WhenFiled,
 }
 
-/// A concept that does not have a value in every period that the entity reports.
+/// A concept whose enum gives the cadence of each variant.
 pub trait Timed: Concept {
     /// Returns the dates at which the concept has values.
     fn cadence(self) -> Cadence;
@@ -2961,9 +2961,9 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   - If no value of the timeline is a duration, as on a balance sheet, the gap has 0 quarters.
 - **Same periods for every timeline.** Every timeline of an entity expects the same periods. So a
   concept that a 10-Q filer reports only in its 10-K gets a gap for each quarter. This follows
-  "A 10-Q filer expects Q1, Q2, Q3, and FY" above. A concept with the cadence `FiscalYearEnd` of
-  the trait `Timed` is the exception: its timeline expects only the fiscal year ends (see "Debt
-  Maturities").
+  "A 10-Q filer expects Q1, Q2, Q3, and FY" above. Two cadences of the trait `Timed` are
+  the exceptions. A timeline with `FiscalYearEnd` expects only the fiscal year ends (see "Debt
+  Maturities"). A timeline with `WhenFiled` expects no period (see "Share Counts as Filed").
 - **Fiscal year change.** The filings count in the order they were filed, because a filing
   states its fiscal year end as of its filing date. An amendment does not count, because it can
   state the end of the year it amends. The text `0930` of the Notes data set and

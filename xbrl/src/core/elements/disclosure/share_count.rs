@@ -40,7 +40,7 @@ innermost_concepts! {
         PreferredTreasurySharesHeld => "Preferred Treasury Shares Held",
         /// The number of shares bought in a period and held in treasury.
         SharesBoughtIntoTreasury => "Shares Bought Into Treasury",
-        /// The number of shares bought back in a period.
+        /// The number of shares bought back in a period, not retired and not held in treasury.
         SharesBoughtBack => "Shares Bought Back",
         /// The number of shares bought and retired in a period.
         SharesBoughtAndRetired => "Shares Bought and Retired",
@@ -75,7 +75,7 @@ pub enum ShareMeasure {
     Held,
     /// The shares bought in a period and held in treasury.
     BoughtIntoTreasury,
-    /// The shares bought back in a period.
+    /// The shares bought back in a period, not retired and not held in treasury.
     BoughtBack,
     /// The shares bought and retired in a period.
     BoughtAndRetired,
@@ -143,7 +143,22 @@ impl Timed for ShareCountConcept {
     fn cadence(self) -> Cadence {
         match self {
             Self::SharesOutstanding => Cadence::EveryPeriod,
-            _ => Cadence::WhenFiled,
+            Self::CommonSharesIssued
+            | Self::CommonSharesAuthorized
+            | Self::PreferredSharesOutstanding
+            | Self::PreferredSharesIssued
+            | Self::PreferredSharesAuthorized
+            | Self::RedeemableSharesOutstanding
+            | Self::RedeemableSharesIssued
+            | Self::RedeemableSharesAuthorized
+            | Self::UnspecifiedSharesOutstanding
+            | Self::UnspecifiedSharesIssued
+            | Self::TreasurySharesHeld
+            | Self::CommonTreasurySharesHeld
+            | Self::PreferredTreasurySharesHeld
+            | Self::SharesBoughtIntoTreasury
+            | Self::SharesBoughtBack
+            | Self::SharesBoughtAndRetired => Cadence::WhenFiled,
         }
     }
 }

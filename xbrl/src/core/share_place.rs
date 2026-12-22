@@ -17,7 +17,8 @@ use super::share_total::candidate;
 use super::taxonomy::registry::Registry;
 use super::taxonomy::share_class::ShareClassAxisKind;
 
-/// The rule ID of the count of one class of stock.
+/// The rule ID of the count of one class of stock, for each share count except the common shares
+/// outstanding.
 pub const CLASS: &str = "core/share-total/class@3";
 
 /// The rule ID of the count of one component of equity.
@@ -40,7 +41,8 @@ pub const COMPONENT: &str = "core/share-total/component@1";
 /// member counts, also a component without a role. No rule adds the counts.
 ///
 /// If the copies of a fact conflict, the candidate of its concept, period, and dimension is
-/// blocked, and `inputs` names each rank, sorted. The other candidates stay as they are.
+/// blocked, and `inputs` names each rank, sorted. A copy without a value conflicts with a copy with
+/// one. The other candidates stay as they are.
 #[must_use]
 pub fn add_share_places(
     resolved: FilingCandidates,
@@ -372,6 +374,65 @@ mod tests {
         ];
 
         let result = rows(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_the_class_when_a_copy_has_no_value() {
+        let class_a = [("ClassOfStock", "CommonClassA")];
+        let mut copy = count("CommonStockSharesIssued", &class_a, "0");
+        copy.copy_rank = 1;
+        copy.value = FactValue::Nil;
+        let facts = vec![count("CommonStockSharesIssued", &class_a, "0"), copy];
+
+        let expected_result = vec![row("CommonSharesIssued", "CommonClassA", CLASS, None)];
+
+        let result = rows(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_exact_confidence_and_the_key_of_the_fact_when_the_count_is_on_a_class() {
+        let issued = count(
+            "CommonStockSharesIssued",
+            &[("ClassOfStock", "CommonClassA")],
+            "5000",
+        );
+        let facts = vec![issued.clone()];
+
+        let expected_result = vec![(
+            CandidateValue::Reported {
+                value: BigDecimal::from(5000),
+                decimals: issued.decimals,
+                confidence: Confidence::Exact,
+            },
+            vec![issued.key()],
+        )];
+
+        let result: Vec<(CandidateValue, Vec<FactKey>)> = placed(&facts)
+            .into_iter()
+            .map(|candidate| (candidate.value, candidate.inputs))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_each_rank_in_the_inputs_when_the_class_is_blocked() {
+        let class_a = [("ClassOfStock", "CommonClassA")];
+        let first = count("CommonStockSharesIssued", &class_a, "5000000000");
+        let mut copy = count("CommonStockSharesIssued", &class_a, "9000000000");
+        copy.copy_rank = 1;
+        let facts = vec![copy.clone(), first.clone()];
+
+        let expected_result = vec![vec![first.key(), copy.key()]];
+
+        let result: Vec<Vec<FactKey>> = placed(&facts)
+            .into_iter()
+            .map(|candidate| candidate.inputs)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
