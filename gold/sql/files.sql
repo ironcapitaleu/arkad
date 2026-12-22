@@ -349,7 +349,7 @@ split_lists AS (
     cik,
     STRING_AGG(
       CONCAT('{"filed":', TO_JSON_STRING(filed), ',"ratio":', CAST(ratio AS STRING), '}'),
-      ',' ORDER BY filed, filing_id
+      ',' ORDER BY filed, filing_id, ratio
     ) AS splits_json
   FROM `${gold}.split_events`
   GROUP BY cik

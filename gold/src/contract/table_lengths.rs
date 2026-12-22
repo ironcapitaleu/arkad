@@ -67,7 +67,7 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
             for (index, count) in counts.into_iter().flatten().enumerate() {
                 let arrays = ["period_ends", "period_starts", "values", "filed"]
                     .into_iter()
-                    .filter(|column| !count[*column].is_null())
+                    .filter(|column| *column != "period_starts" || !count[*column].is_null())
                     .map(|column| (column.to_owned(), &count[column]))
                     .collect();
                 tables.push((format!("share_counts.counts.{index}"), arrays));

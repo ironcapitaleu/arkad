@@ -3,6 +3,12 @@
     "cik": "0000000001",
     "filing_id": "sec:b",
     "filed": "2025-08-01",
+    "ratio": 3
+  },
+  {
+    "cik": "0000000001",
+    "filing_id": "sec:b",
+    "filed": "2025-08-01",
     "ratio": 1.5
   },
   {

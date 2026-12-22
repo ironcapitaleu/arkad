@@ -13,7 +13,7 @@ describes the tables, the daily build, and the export.
 | ---- | ----- | ------- | ------ |
 | `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
 | `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
-| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
 
 `{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
 same when its ticker changes, so the path stays the same too.
@@ -368,8 +368,13 @@ value. The key is optional in the schema, so a company file of an earlier build 
 `schema_version` 3 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
 in each file. The section holds two lists, and both can be empty.
 
+> **Status:** `mirror_share_counts` holds only the units that changed since the table exists. Until the
+> full silver replay and the next run in the mode `full`, `counts` misses values for most companies.
+> Until then, an empty list does not say that the company files no counts.
+
 **`counts`** has one entry per concept, place, and member, sorted by concept, then by place (`company`,
-`class`, `component`), then by member:
+`class`, `component`), then by member. The arrays of an entry run by
+the last day of the period, then by the first day:
 
 | Field | Value |
 | ----- | ----- |
@@ -380,11 +385,11 @@ in each file. The section holds two lists, and both can be empty.
 | `member`, `name` | The member as filed and its name, by the rules of `shares`. Both are `null` for the place `company` |
 | `period_starts` | The first day of each period of shares bought back, or `null` where the source does not give it. The whole field is `null` for any other measure |
 | `period_ends` | The date of each balance, or the last day of each period |
-| `values` | The count as filed, sorted by the last day of the period, then by the first day |
+| `values` | The count as filed |
 | `filed` | The filing date of each value |
 
-**`splits`** has one entry per stock split that gold finds, sorted by date: `filed`, the date of the first filing
-that shows it, and `ratio`, the number of new shares per old share. To bring a value to the basis of
+**`splits`** has one entry per stock split that gold finds, sorted by `filed`. `filed` is the date of the first
+filing that shows the split. `ratio` is the number of new shares per old share. To bring a value to the basis of
 the latest split, a reader multiplies it by the ratio of each split with a later `filed` date. The
 reader decides for which counts this is correct. A split of common stock often leaves preferred and
 authorized shares as they are.

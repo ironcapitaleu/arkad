@@ -63,7 +63,7 @@
       }
     },
     "share_counts": {
-      "description": "The share counts of the company as filed, and its stock splits. Gold writes the key in each file, with empty lists for a company without counts or splits. A file without the key has none. gold/DESIGN.md, `share_counts`, gives the rules.",
+      "description": "The share counts of the company as filed, and its stock splits. Gold writes the key in each file. An empty list means that gold holds no count or no split. A file of an earlier build does not have the key. gold/DESIGN.md, `share_counts`, gives the rules.",
       "type": "object",
       "required": ["counts", "splits"],
       "additionalProperties": false,

@@ -735,15 +735,14 @@ bills about 24 GB to 25 GB. Then 30 daily runs bill at most
 about 750 GB, 68% of the free tier of 1,100 GB. The other work in
 development keeps about 400 GB of each month.
 
-These totals leave out `mirror_share_counts`. After the first run in the mode `full` that follows the
-full silver replay, step 18 adds about 3 GB a day. On a day with a changed unit, the `DELETE` of step
-4 adds about 3 GB more. Then 30 daily runs bill about 840 GB to 930 GB, 76% to 85% of the free tier.
-With the other work, each month passes the free tier by about 140 GB to 230 GB, which costs about
-US$1.10 to US$1.80. By an estimate, steps 5 and 12 add less than 1 GB a day, and step
-19 about 1 GB.
+These totals leave out the share counts as filed. After the first run in the mode `full` that follows
+the full silver replay, step 18 adds about 3 GB a day, and step 19 about 1 GB. On a day with a changed
+unit, the `DELETE` of step 4 adds about 3 GB more. Then 30 daily runs bill about 870 GB to 960 GB,
+79% to 87% of the free tier. With the other work, each month passes the free tier by about 170 GB to
+260 GB, which costs about US$1.40 to US$2.10. By an estimate, steps 5 and 12 add less than 1 GB a day.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 30 GB, or a month more than about 900 GB. So measure steps 4,
-5, 12, 18, and 19 after that run.
+daily build bills more than about 30 GB, or a month more than about 900 GB. So measure steps 4, 5,
+12, 18, and 19 after that run.
 
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
@@ -755,8 +754,8 @@ December, on top of the daily runs, brings the runs of December past 900 GB, the
 
 The staging and output tables take about 4.9 GB of the 10 GiB of free storage, plus an estimated
 0.2 GB of segment values in `mirror_standardized_facts`. After the first run in the mode `full` that
-follows the full silver replay, `mirror_share_counts` adds about 3 GB and `share_counts` about 1 GB.
-Neither is measured.
+follows the full silver replay, `mirror_share_counts` adds about 3 GB, `share_counts` about 1 GB, and
+`files` about 0.3 GB. None of them is measured.
 
 ## Access
 
