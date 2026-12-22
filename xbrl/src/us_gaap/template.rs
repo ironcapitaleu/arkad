@@ -262,43 +262,21 @@ fn us_gaap_all(names: &[&str]) -> Vec<ConceptName> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
-    use std::sync::LazyLock;
 
-    use jiff::civil::Date;
     use pretty_assertions::assert_eq;
 
     use super::*;
     use crate::core::dedup::more_precise;
     use crate::core::fact::AsIsFact;
     use crate::core::filing::Filing;
-    use crate::core::period::{Duration, Period};
     use crate::core::taxonomy::Taxonomy;
-    use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::taxonomy::removed::RemovedElements;
     use crate::core::taxonomy::template::TemplateRules;
     use crate::core::template::{TemplateAssignment, assign_template};
-    use crate::tests::fixtures::sample_fact::{date, fact, filing, source};
-    use crate::us_gaap::UsGaap;
-
-    /// The balance sheet date of every test.
-    const QUARTER_END: Date = date(2026, 9, 30);
-
-    /// Returns `name` = `value` in USD on [`QUARTER_END`].
-    fn instant(name: &str, value: &str) -> AsIsFact {
-        let mut instant = fact(&source("0000000001-26-000001", QUARTER_END), name, value);
-        instant.context.period = Period::Instant { end: QUARTER_END };
-        instant
-    }
-
-    /// Returns `name` = `value` in USD for the quarter that ends on [`QUARTER_END`].
-    fn quarter(name: &str, value: &str) -> AsIsFact {
-        let mut quarter = instant(name, value);
-        quarter.context.period = Period::Duration(
-            Duration::from_dates(date(2026, 7, 1), QUARTER_END)
-                .expect("Given an end after the start, the creation should always succeed"),
-        );
-        quarter
-    }
+    use crate::tests::fixtures::sample_fact::filing;
+    use crate::tests::fixtures::sample_template::{
+        QUARTER_END, US_GAAP, instant, since, us_gaap_registry,
+    };
 
     /// Returns the 10-Q for [`QUARTER_END`] of a company with the SIC code `sic`.
     fn quarterly_report(sic: &str) -> Filing {
@@ -308,16 +286,6 @@ mod tests {
                 .expect("Given a hardcoded scheme and code, the creation should always succeed"),
         );
         report
-    }
-
-    static US_GAAP: LazyLock<UsGaap> = LazyLock::new(UsGaap::new);
-
-    /// Returns a registry of the US GAAP plug-in and its template rules.
-    fn us_gaap_registry() -> Registry<'static> {
-        Registry::with_plugins(vec![Plugin::Taxonomy(&*US_GAAP)])
-            .expect("Given one plug-in with distinct families, the registry should always start")
-            .with_template_rules(&*US_GAAP)
-            .expect("Given the rules of the one plug-in, the registry should always take them")
     }
 
     /// Returns the template, the rule, and the reason of `assignment`.
@@ -401,8 +369,8 @@ mod tests {
                 "46786000000",
             ),
             instant("UnearnedPremiums", "27873000000"),
-            quarter("PremiumsEarnedNet", "21869000000"),
-            quarter("Revenues", "23192000000"),
+            since(7, "PremiumsEarnedNet", "21869000000"),
+            since(7, "Revenues", "23192000000"),
         ];
         let copies = more_precise(&facts);
         let report = quarterly_report("6331");
@@ -535,8 +503,8 @@ mod tests {
         let filings = ["49999", "50000"].map(|premiums| {
             [
                 instant("Assets", "100000"),
-                quarter("Revenues", "100000"),
-                quarter("PremiumsEarnedNet", premiums),
+                since(7, "Revenues", "100000"),
+                since(7, "PremiumsEarnedNet", premiums),
             ]
         });
         let report = quarterly_report("6411");
@@ -737,6 +705,26 @@ mod tests {
     }
 
     #[test]
+    fn should_read_the_total_of_the_deposits_when_the_filing_also_reports_its_parts() {
+        let parts = [
+            ("Deposits", "400"),
+            ("DepositsDomestic", "300"),
+            ("DepositsForeign", "20"),
+        ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
+
+        let expected_result = Some("Deposits 40.0% of Liabilities".to_owned());
+
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_add_domestic_and_foreign_deposits_when_the_total_is_missing() {
         let parts = [
             ("DepositsDomestic", "300"),
@@ -783,13 +771,14 @@ mod tests {
             ("InterestBearingDepositLiabilitiesDomestic", "300"),
             ("NoninterestBearingDepositLiabilitiesDomestic", "50"),
             ("InterestBearingDepositLiabilitiesForeign", "7"),
+            ("NoninterestBearingDepositLiabilitiesForeign", "2"),
         ];
         let facts = parts_of_1000(&parts);
         let copies = more_precise(&facts);
         let report = quarterly_report("6021");
         let registry = us_gaap_registry();
 
-        let expected_result = Some("Deposits 35.7% of Liabilities".to_owned());
+        let expected_result = Some("Deposits 35.9% of Liabilities".to_owned());
 
         let result =
             assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
@@ -872,6 +861,28 @@ mod tests {
             ("RealEstateInvestmentPropertyNet", "300"),
             ("RealEstateInvestmentPropertyAtCost", "390"),
             ("PropertyPlantAndEquipmentNet", "200"),
+        ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
+
+        let expected_result = Some("RealEstateAndProperty 50.0% of Assets, sic:6798".to_owned());
+
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_property_alone_when_the_filing_also_reports_it_with_finance_leases() {
+        let parts = [
+            ("PropertyPlantAndEquipmentNet", "500"),
+            (
+                "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+                "600",
+            ),
         ];
         let facts = parts_of_1000(&parts);
         let copies = more_precise(&facts);

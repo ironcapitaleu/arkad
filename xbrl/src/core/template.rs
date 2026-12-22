@@ -469,7 +469,6 @@ impl Share {
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
-    use std::sync::LazyLock;
 
     use pretty_assertions::assert_eq;
 
@@ -479,9 +478,11 @@ mod tests {
     use crate::core::elements::BalanceSheetConcept;
     use crate::core::period::Duration;
     use crate::core::taxonomy::Taxonomy;
-    use crate::tests::fixtures::sample_fact::{date, fact, filing, source};
+    use crate::tests::fixtures::sample_fact::{date, filing};
     use crate::tests::fixtures::sample_taxonomy::{FakeTaxonomy, declaration, plugin};
-    use crate::us_gaap::UsGaap;
+    use crate::tests::fixtures::sample_template::{
+        QUARTER_END, US_GAAP, instant, over, since, us_gaap_registry,
+    };
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
@@ -499,31 +500,9 @@ mod tests {
         implements_auto_traits::<TemplateAssignment>();
     }
 
-    /// The period of report of every test.
-    const QUARTER_END: Date = date(2026, 9, 30);
-
-    /// Returns `name` = `value` in USD for `period`.
-    fn over(period: Period, name: &str, value: &str) -> AsIsFact {
-        let mut fact = fact(&source("0000000001-26-000001", QUARTER_END), name, value);
-        fact.context.period = period;
-        fact
-    }
-
     /// Returns `name` = `value` in USD on `end`.
     fn on(end: Date, name: &str, value: &str) -> AsIsFact {
         over(Period::Instant { end }, name, value)
-    }
-
-    /// Returns `name` = `value` in USD on [`QUARTER_END`].
-    fn instant(name: &str, value: &str) -> AsIsFact {
-        on(QUARTER_END, name, value)
-    }
-
-    /// Returns `name` = `value` in USD from the first day of `month` to [`QUARTER_END`].
-    fn since(month: i8, name: &str, value: &str) -> AsIsFact {
-        let duration = Duration::from_dates(date(2026, month, 1), QUARTER_END)
-            .expect("Given an end after the start, the creation should always succeed");
-        over(Period::Duration(duration), name, value)
     }
 
     /// Returns two ranks of `name` on [`QUARTER_END`] that conflict.
@@ -536,16 +515,6 @@ mod tests {
     /// Returns the 10-Q for [`QUARTER_END`] of a company without an industry code.
     fn quarterly_report() -> Filing {
         filing("10-Q", QUARTER_END, "1231")
-    }
-
-    static US_GAAP: LazyLock<UsGaap> = LazyLock::new(UsGaap::new);
-
-    /// Returns a registry of the US GAAP plug-in and its template rules.
-    fn us_gaap_registry() -> Registry<'static> {
-        Registry::new(vec![&*US_GAAP])
-            .expect("Given one plug-in with distinct families, the registry should always start")
-            .with_template_rules(&*US_GAAP)
-            .expect("Given the rules of the one plug-in, the registry should always take them")
     }
 
     /// Returns the concept and the copy rank of each input of `assignment`.
