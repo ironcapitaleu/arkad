@@ -5,8 +5,9 @@
 //!
 //! The state runs five rules of `xbrl` in order: the dedup of copy ranks, the resolution of
 //! aliases with the registry of the context, the share total, the share places, and the cadence
-//! filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution. It returns no
-//! error, since the rules return none.
+//! filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
+//! findings of the resolution. From the deduplicated facts it also assigns the industry template of
+//! the filing. It returns no error, since the rules return none.
 //!
 //! ## Modules
 //!
@@ -29,6 +30,7 @@ use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
+use xbrl::core::template::assign_template;
 
 use crate::error::State as StateError;
 use crate::shared::filing_context::FilingContext;
@@ -42,8 +44,9 @@ pub use constants::STATE_NAME;
 
 /// Turns the as-is facts of one source of one filing into a [`StandardizedFiling`].
 ///
-/// The output holds the input unchanged, the candidates with the ones a conflict blocks, and one
-/// `Conflict` finding per value key whose copy ranks disagree.
+/// The output holds the input unchanged and the candidates, with the ones a conflict blocks. It
+/// also holds one `Conflict` finding per value key whose copy ranks disagree. If the rules assign
+/// an industry template, the output holds it too.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StandardizeFiling {
     input: ParsedFiling,
@@ -73,7 +76,7 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Runs the dedup, the resolution of aliases, the share total, the share places, and the
-    /// cadence filter, and stores the [`StandardizedFiling`] as output.
+    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -89,6 +92,7 @@ impl State for StandardizeFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
             conflicts: kept.findings,
+            template: assign_template(&copies, &self.input.filing, registry),
         });
         Ok(())
     }
@@ -177,17 +181,21 @@ mod tests {
     use bigdecimal::BigDecimal;
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
-    use xbrl::core::concept::ConceptName;
+    use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::ShareCountConcept;
-    use xbrl::core::fact::{Dimensions, FactValue};
+    use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
+    use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::share_total::CLASS_SUM;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
+    use xbrl::tests::fixtures::sample_fact::filing;
+    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant};
 
     use super::*;
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
     use crate::shared::filing_input::NotesFilingInput;
+    use crate::shared::source_counts::SourceCounts;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_source_document::notes_source;
 
@@ -274,6 +282,35 @@ mod tests {
             }
         }
         parsed
+    }
+
+    /// Returns the 10-Q for [`QUARTER_END`] of a company with the SIC code `sic` and `facts`.
+    fn quarterly_report(sic: &str, facts: Vec<AsIsFact>) -> ParsedFiling {
+        let mut filing = filing("10-Q", QUARTER_END, "1231");
+        filing.company.industry = Some(
+            IndustryCode::new(IndustryCode::SIC_SCHEME, sic)
+                .expect("Given a hardcoded scheme and code, the creation should always succeed"),
+        );
+        ParsedFiling {
+            facts,
+            filing,
+            findings: Vec::new(),
+            member_labels: Vec::new(),
+            source: notes_source(),
+            industry_source: None,
+            counts: SourceCounts::default(),
+        }
+    }
+
+    /// Returns the name of the template, the rule, and the reason of the output of `input`.
+    async fn template_of(input: ParsedFiling) -> Option<(&'static str, String, String)> {
+        output_of(input).await.template.map(|assignment| {
+            (
+                assignment.template.as_str(),
+                assignment.rule.to_string(),
+                assignment.reason,
+            )
+        })
     }
 
     async fn output_of(input: ParsedFiling) -> StandardizedFiling {
@@ -455,6 +492,88 @@ mod tests {
             .iter()
             .filter(|candidate| candidate.value == CandidateValue::Blocked)
             .count();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_bank_when_deposits_lead_the_liabilities() {
+        let facts = vec![
+            instant("Assets", "5091545000000"),
+            instant("Liabilities", "4719177000000"),
+            instant("Deposits", "2780793000000"),
+        ];
+        let input = quarterly_report("6021", facts);
+
+        let expected_result = Some((
+            "bank",
+            "us-gaap/template/deposits@1".to_owned(),
+            "Deposits 58.9% of Liabilities".to_owned(),
+        ));
+
+        let result = template_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_industrial_when_a_parsed_notes_filing_has_a_classified_balance_sheet() {
+        let input = fixture_parsed_filing().await;
+
+        let expected_result = Some((
+            "industrial",
+            "us-gaap/template/classified@1".to_owned(),
+            "AssetsCurrent reported".to_owned(),
+        ));
+
+        let result = template_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_insurer_by_the_sic_code_for_berkshire_hathaway() {
+        let facts = vec![
+            instant("Assets", "1303907000000"),
+            instant("Liabilities", "540279000000"),
+            instant("LiabilityForFuturePolicyBenefits", "16712000000"),
+        ];
+        let input = quarterly_report("6331", facts);
+
+        let expected_result = Some((
+            "insurer",
+            "us-gaap/template/insurance-carrier@1".to_owned(),
+            "sic:6331".to_owned(),
+        ));
+
+        let result = template_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_no_template_when_the_filing_reports_no_total_assets() {
+        let facts = vec![instant("Liabilities", "600"), instant("Deposits", "300")];
+        let input = quarterly_report("6021", facts);
+
+        let expected_result = None;
+
+        let result = template_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_assign_no_template_when_the_filing_reports_total_assets_of_ifrs_only() {
+        let mut assets = instant("Assets", "1000");
+        assets.concept = NamespaceFamily::new("ifrs-full")
+            .and_then(|family| ConceptName::new(family, "Assets"))
+            .expect("Given a hardcoded family and local name, the creation should always succeed");
+        let input = quarterly_report("6021", vec![assets]);
+
+        let expected_result = None;
+
+        let result = template_of(input).await;
 
         assert_eq!(result, expected_result);
     }

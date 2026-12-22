@@ -1,7 +1,7 @@
 //! # Standardized Filing
 //!
-//! Provides [`StandardizedFiling`], the as-is output of one filing together with its candidates and
-//! its `Conflict` findings.
+//! Provides [`StandardizedFiling`], the as-is output of one filing together with its
+//! candidates, its `Conflict` findings, and its industry template.
 
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
@@ -9,12 +9,14 @@ use std::hash::{Hash, Hasher};
 use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::candidate::Candidate;
 use xbrl::core::finding::Finding;
+use xbrl::core::template::TemplateAssignment;
 
 use crate::error::State as StateError;
 use crate::shared::parsed_filing::ParsedFiling;
 use crate::traits::state_machine::state::StateData;
 
-/// The as-is output, the candidates, and the `Conflict` findings of one source of one filing.
+/// The as-is output, the candidates, the `Conflict` findings, and the industry template of one
+/// source of one filing.
 #[derive(Debug, Clone)]
 pub struct StandardizedFiling {
     /// The as-is output of the filing.
@@ -23,12 +25,16 @@ pub struct StandardizedFiling {
     pub candidates: Vec<Candidate>,
     /// One `Finding::Conflict` per value key whose copy ranks disagree.
     pub conflicts: Vec<Finding>,
+    /// The industry template of the consolidated company. `None` if the filing has no period of
+    /// report, if it reports no total assets near that date, or if no rule matches. Total assets
+    /// count only if the template rules of the registry name their concept.
+    pub template: Option<TemplateAssignment>,
 }
 
-// Deviation: `Candidate` and `Finding` implement no `Ord`, and `Finding` no `Hash`, but a state data
-// type must implement both. So equality, hashing, and order use `parsed` only, which compares by the
-// raw document and the filing ID. A test of a state compares `candidates` and `conflicts` field by
-// field, since `==` does not compare them.
+// Deviation: `Candidate`, `Finding`, and `TemplateAssignment` implement no `Ord`, and `Finding` no
+// `Hash`, but a state data type must implement both. So equality, hashing, and order use `parsed`
+// only, which compares by the raw document and the filing ID. A test of a state compares the other
+// fields one by one, since `==` does not compare them.
 impl PartialEq for StandardizedFiling {
     fn eq(&self, other: &Self) -> bool {
         self.parsed == other.parsed
@@ -121,6 +127,7 @@ mod tests {
             parsed,
             candidates: Vec::new(),
             conflicts: Vec::new(),
+            template: None,
         }
     }
 

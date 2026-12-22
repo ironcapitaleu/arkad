@@ -1023,7 +1023,7 @@ Proposal: A. The states move rows as Rust types, and the writer writes them with
 | ---- | ----- | ------- |
 | Split, parse, map, provenance | One filing | Transform, per filing |
 | `core/dedup/more-precise@1`, tiers 1 and 2 | One filing | Transform, per filing |
-| The industry template (planned) | One filing | Transform, per filing |
+| The industry template | One filing | Transform, per filing |
 | `core/dedup/newest-filing@1`, tiers 3 and 4, chronology | Every filing of one entity | Transform, per entity bucket |
 | Company history, as-of reads, the as-is dedup read | Every filing of one entity | A query over silver, as a view |
 | Checks | One unit or one bucket | A step over silver, before load |
