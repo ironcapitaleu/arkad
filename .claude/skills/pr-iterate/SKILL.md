@@ -119,9 +119,10 @@ If no PR number is provided, determine it from:
 1. The current branch: `gh pr view --json number,url`
 2. If several PRs match, pick the one whose head is the current branch, and name it in the report
 
-If the description has no line "Agent label:", or the line still holds the placeholder of the
-template, write the line under "Related" now: the `AGENT` label of the ticket, or `none` if the
-ticket has no label or the PR has no ticket (`AGENTS.md`, "Agent Labels on Tickets").
+Look for the line "Agent label:" in the description. If it is missing or still holds the placeholder
+of the template, write it under "Related" now. It names the `AGENT` label of the ticket. If the
+ticket has no label, or the PR has no ticket, it says `none` (`AGENTS.md`, "Agent Labels on
+Tickets").
 
 ### Step 2: Fetch Review Comments
 
