@@ -1,0 +1,32 @@
+[
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "TreasuryStockCommon",
+    "role": "label",
+    "label": "Treasury Stock, Common",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "loaded_at": "2026-12-04T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000084",
+    "entity_id": "1652044",
+    "member": "RetainedEarnings",
+    "role": "label",
+    "label": "Retained Earnings",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "loaded_at": "2026-12-04T06:00:00Z"
+  },
+  {
+    "filing_id": "sec:0001652044-26-000071",
+    "entity_id": "1652044",
+    "member": "TreasuryStockCommon",
+    "role": "label",
+    "label": "Treasury Stock, Common",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "loaded_at": "2026-12-04T06:00:00Z"
+  }
+]

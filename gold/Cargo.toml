@@ -38,6 +38,9 @@ tracing-subscriber = "0.3"
 
 [dev-dependencies]
 pretty_assertions = "1"
+# A test compares the share counts of `refresh_mirror.sql` with the concepts of `xbrl`. No binary
+# needs the crate.
+xbrl = { path = "../xbrl" }
 
 [lib]
 name = "gold"
