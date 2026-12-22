@@ -1,0 +1,6 @@
+{
+  "description": "The section share_counts holds one entry per concept, place, and member: the company first, then the classes, then the components, each by member. Shares bought back show the first day of each period, or null if the source does not give it, and two periods with one last day come in the order of their first day. A count without a kind shows null. A value prints as filed, negative or with a fraction. The splits come by filing date, and two splits of one filing by ratio.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

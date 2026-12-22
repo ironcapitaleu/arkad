@@ -289,6 +289,69 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_pass_the_schema_check_when_the_file_holds_share_counts() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["share_counts"] = json!({
+            "counts": [{
+                "concept": "SharesBoughtBack",
+                "kind": null,
+                "measure": "bought_back",
+                "place": "class",
+                "member": "CommonClassA",
+                "name": "Class A",
+                "period_starts": [null, "2025-04-01"],
+                "period_ends": ["2025-03-31", "2025-06-30"],
+                "values": [-20.5, 10],
+                "filed": ["2025-05-01", "2025-08-01"]
+            }],
+            "splits": [{"filed": "2020-08-01", "ratio": 4}]
+        });
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_a_share_count_has_an_unknown_place() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["share_counts"] = json!({
+            "counts": [{
+                "concept": "SharesBoughtBack",
+                "kind": null,
+                "measure": "bought_back",
+                "place": "series",
+                "member": "CommonClassA",
+                "name": "Class A",
+                "period_starts": [null, "2025-04-01"],
+                "period_ends": ["2025-03-31", "2025-06-30"],
+                "values": [-20.5, 10],
+                "filed": ["2025-05-01", "2025-08-01"]
+            }],
+            "splits": [{"filed": "2020-08-01", "ratio": 4}]
+        });
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_contract() {

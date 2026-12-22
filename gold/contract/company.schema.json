@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Company file",
-  "description": "One company: its financial statements, metrics, shares outstanding, segments, and filings. Served at companies/{cik}.json. gold/DESIGN.md explains the fields.",
+  "description": "One company: its financial statements, metrics, shares outstanding, share counts as filed, segments, and filings. Served at companies/{cik}.json. gold/DESIGN.md explains the fields.",
   "type": "object",
   "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
   "additionalProperties": false,
@@ -57,6 +57,48 @@
                 "type": "array",
                 "items": { "type": ["integer", "null"], "minimum": 0 }
               }
+            }
+          }
+        }
+      }
+    },
+    "share_counts": {
+      "description": "The share counts of the company as filed, and its stock splits. Gold writes the key in each file. An empty list means that gold holds no count or no split. A file of an earlier build does not have the key. gold/DESIGN.md, `share_counts`, gives the rules.",
+      "type": "object",
+      "required": ["counts", "splits"],
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "description": "One entry per concept, place, and member. Two entries can count the same share.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["concept", "kind", "measure", "place", "member", "name", "period_starts", "period_ends", "values", "filed"],
+            "additionalProperties": false,
+            "properties": {
+              "concept": { "$ref": "#/$defs/concept" },
+              "kind": { "description": "The stock that the count covers. Null if the filed element does not name it.", "enum": ["common", "preferred", "redeemable", "treasury", null] },
+              "measure": { "enum": ["outstanding", "issued", "authorized", "held", "bought_into_treasury", "bought_back", "bought_and_retired"] },
+              "place": { "description": "What the count covers: the whole company, one class of stock, or one component of equity.", "enum": ["company", "class", "component"] },
+              "member": { "description": "The member of the class or the component. Null for the place `company`.", "type": ["string", "null"], "minLength": 1 },
+              "name": { "description": "The label that the company filed for the member, else a name built from the member. Null for the place `company`.", "type": ["string", "null"], "minLength": 1 },
+              "period_starts": { "description": "The first day of each period of shares bought back, null where the source does not give it. For any other measure, the whole field is null.", "type": ["array", "null"], "items": { "$ref": "#/$defs/nullable_date" } },
+              "period_ends": { "description": "The date of each balance, or the last day of each period.", "$ref": "#/$defs/dates" },
+              "values": { "description": "The count as filed, not adjusted for stock splits.", "type": "array", "items": { "type": "number" } },
+              "filed": { "description": "The filing date of each value.", "$ref": "#/$defs/dates" }
+            }
+          }
+        },
+        "splits": {
+          "description": "One entry per stock split that gold finds, sorted by filing date.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["filed", "ratio"],
+            "additionalProperties": false,
+            "properties": {
+              "filed": { "description": "The date of the first filing that shows the split.", "$ref": "#/$defs/date" },
+              "ratio": { "description": "The number of new shares per old share.", "type": "number", "exclusiveMinimum": 0 }
             }
           }
         }

@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2025-06-30",
+    "value": "1",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2025-06-30",
+    "value": "2",
+    "filed": "2025-08-01"
+  }
+]
