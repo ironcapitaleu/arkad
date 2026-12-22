@@ -5,7 +5,7 @@ schedule: "CRON_TZ=Europe/Zurich 17 9 * * *"
 environment: Default
 session: new session on each run
 notifications: push
-model: claude-opus-5-5
+model: claude-opus-5-6
 repositories:
   - ironcapitaleu/arkad
 ---
