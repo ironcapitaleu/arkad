@@ -401,14 +401,16 @@ authorized shares as they are.
   decides which ones to add.
 
 **Splits without a total.** `split_events` compares the counts of `SharesOutstanding` in each
-filing with the filing before it, for the same date:
+filing with the latest earlier filing that is usable, for the same date:
 
 1. If both filings have a total from the same rule and the same members, the total decides, by the
    rules of `shares`. The version of the rule does not count.
 2. Else gold compares the classes, if both filings count the same classes above zero. Each ratio
    first takes the nearest split ratio. The filing shows a split if every class gives the same split
-   ratio. If a class is missing or blocked in one of the two filings, gold finds no split.
-3. The check for a wrong scale runs on each class on its own.
+   ratio. If a class is missing in one of the two filings, gold finds no split. The member names the
+   class, on any axis.
+3. The check for a wrong scale runs on each class on its own. For step 2, a filing with a blocked
+   class or a class in a wrong scale is not usable, so gold skips it. A total follows the same rule.
 
 The rule fails if one class on the element of common shares does not split, such as preferred stock
 that the company files there. Gold then finds no split, and the per-share values stay unadjusted.

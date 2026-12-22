@@ -1818,9 +1818,11 @@ and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds a
 filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
 values only, so it derives no fourth quarter of a flow.
 
-**No gap check.** `SharesOutstanding` has the cadence `EveryPeriod`. The 16 other concepts have the
-cadence `WhenFiled`: each candidate stays, and the gap check skips the concept. A quarter without a
-buyback is no gap.
+**No `Gap` findings.** `ShareCountConcept` implements `Timed`. `SharesOutstanding` has the cadence
+`EveryPeriod`. The 16 other concepts have the cadence `WhenFiled`, a new variant of `Cadence` that
+STA-903 adds: `keep_by_cadence` keeps each candidate, and `check_chronology` expects no period. The
+checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
+no gap.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
 

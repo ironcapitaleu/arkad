@@ -102,9 +102,10 @@ Which places count, for the 87 fixtures with shares bought back:
 - The stored history needs one full replay and one full refresh of the gold mirror. Both cost
   money, so the project lead starts them. Before that day, the new concepts have rows only for the
   units written after step 1.
-- `standardized_facts` grows too, because the series step reads each candidate. The gap check skips
-  the 16 new concepts: a quarter without a buyback, or a company without preferred stock, is no
-  gap. So `findings` gets no `Gap` for them.
+- `standardized_facts` grows too, because the series step reads each candidate. Its mirror in gold
+  grows by the counts of the whole company. No line of a statement reads them.
+- `Cadence` gets a third variant, `WhenFiled`, for the 16 new concepts. A quarter without a buyback
+  is no gap, so `findings` gets no `Gap` for them. The other checks of the series still run.
 - The list has 17 elements. Other share elements, such as `TreasuryStockSharesRetired` and the
   shares issued in a period, have no standard concept. They stay in `as_is_facts`.
 - The class rule gets version 3. A stored version 2 drops classes by name, and version 1 drops

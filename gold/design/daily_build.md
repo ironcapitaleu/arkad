@@ -306,14 +306,14 @@ Planned ([ADR 0144](../../docs/adr/0144-one-concept-per-filed-share-count.md)): 
 also fills the table `mirror_share_counts`, with one row per candidate of a share-count concept.
 It has the columns `filing_id`, `cik`, `concept`, `kind`, `measure`, `place`, `axis`, `member`,
 `period_start`, `period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`.
-`refresh_mirror.sql` holds one list that maps each standard concept to its kind and measure. A test
-compares this list with `ShareCountConcept`, so a concept in one list only fails CI.
-`build_mirror_member_labels` also keeps the labels of each member that `mirror_share_counts` names.
-A row without a total of its
+`refresh_mirror.sql` holds one list that maps each standard concept to its kind and measure. A test in
+the crate `gold` compares this list with `ShareCountConcept`. `gold` gets `xbrl` as a
+dev-dependency, so a change to either list runs the test. A row without a total of its
 filing and date enters too. Both tables take their rows from one read of the same units, so one
 ledger covers both. A daily run fills the new table only for the units that changed. The one run in
 the mode `full` after the full replay fills it for every unit. Until then, `split_events` finds the
 older splits from the totals of `mirror_share_totals`, class sums included.
+`build_mirror_member_labels` also keeps the labels of each member that `mirror_share_counts` names.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.

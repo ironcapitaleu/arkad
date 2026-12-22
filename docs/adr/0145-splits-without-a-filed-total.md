@@ -24,12 +24,15 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
 1. **If both filings have a total from the same rule and the same members, the total decides.**
 2. **Else gold compares the classes, if both filings count the same classes above zero.** Gold
    rounds each ratio to the nearest split ratio first, by the rule for totals. The filing shows a
-   split only if every class gives the same split ratio. If a class is missing or blocked in one of
-   the two filings, gold finds no split.
+   split only if every class gives the same split ratio. If a class is missing in one of the two
+   filings, gold finds no split. Gold compares the members only: a class that moves to another axis
+   stays the same class.
 3. **The version of a rule does not count** in the comparison, because two versions can hold the
    same filed value.
-4. **Gold compares each filing only with the filing before it** for the same date, as for totals. It
-   looks no further back.
+4. **Gold compares each filing with the latest earlier filing that is usable**, for the same date.
+   For the class rule, a filing with a blocked class or a class in a wrong scale is not usable. So
+   the next filing still finds the split. The rule for totals already skips a blocked total and a
+   total in a wrong scale.
 
 ## Options Considered
 
@@ -57,9 +60,11 @@ are correct.
 ## Open Questions
 
 - Can the filed ratio of option E replace the comparison? It is a value as filed, so it fits
-  ADR 0143 better. 8 of the 105 Notes fixtures hold it, from 3 companies: 3 for CIK 104169, 6 for
-  CIK 910521, and 10 for CIK 1375365. No one has counted the splits that have no filed ratio. A query
-  on `as_is_facts` answers this, after the free BigQuery quota resets on 2027-01-01. If the ratio
+  ADR 0143 better. 8 of the 105 Notes fixtures hold it, from 3 companies. The filed ratios are 3
+  (CIK 104169), 6 (CIK 910521), and 10 (CIK 1375365). No one has counted the splits that have no
+  filed ratio. A query on `as_is_facts` answers this, after the free BigQuery quota resets on
+  2027-01-01. It must count the companies without a filed total apart, because the class rule serves
+  mainly those. If the ratio
   covers most splits, a new ADR supersedes this one.
 - How many splits does the rule miss? No one has counted them. The free BigQuery quota of December
   2026 is used.
