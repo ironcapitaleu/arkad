@@ -1,0 +1,48 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "CommonClassA",
+    "name": "Common Class A",
+    "period_end": "2019-12-31",
+    "value": "100",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "201",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000003",
+    "concept": "CommonTreasurySharesHeld",
+    "kind": "treasury",
+    "measure": "held",
+    "place": "class",
+    "member": "CommonClassA",
+    "name": "Common Class A",
+    "period_end": "2019-12-31",
+    "value": "300",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000003",
+    "concept": "CommonTreasurySharesHeld",
+    "kind": "treasury",
+    "measure": "held",
+    "place": "component",
+    "member": "CommonClassA",
+    "name": "Common Class A",
+    "period_end": "2019-12-31",
+    "value": "301",
+    "filed": "2020-02-01"
+  }
+]

@@ -1,0 +1,88 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "1000",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "CommonClassA",
+    "name": "Common Class A",
+    "period_end": "2019-12-31",
+    "value": "700",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "PreferredSharesOutstanding",
+    "kind": "preferred",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "SeriesAPreferredStock",
+    "name": "Series A Preferred Stock",
+    "period_end": "2019-12-31",
+    "value": "0",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CommonTreasurySharesHeld",
+    "kind": "treasury",
+    "measure": "held",
+    "place": "company",
+    "period_end": "2019-12-31",
+    "value": "-50",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CommonTreasurySharesHeld",
+    "kind": "treasury",
+    "measure": "held",
+    "place": "component",
+    "member": "TreasuryStockCommon",
+    "name": "Treasury Stock Common",
+    "period_end": "2019-12-31",
+    "value": "50",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "TreasurySharesAcquired",
+    "measure": "bought_back",
+    "place": "company",
+    "period_start": "2019-01-01",
+    "period_end": "2019-12-31",
+    "value": "30",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "TreasurySharesAcquired",
+    "measure": "bought_back",
+    "place": "company",
+    "period_start": "2019-10-01",
+    "period_end": "2019-12-31",
+    "value": "10",
+    "filed": "2020-02-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2014-01-01",
+    "value": "901",
+    "filed": "2020-02-01"
+  }
+]

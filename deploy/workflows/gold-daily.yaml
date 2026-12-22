@@ -50,6 +50,7 @@ main:
               - metrics
               - screener
               - segments
+              - share_counts
               - files
           - results: []
     - default_input:
