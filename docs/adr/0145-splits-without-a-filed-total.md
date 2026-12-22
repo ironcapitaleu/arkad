@@ -25,14 +25,14 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
 2. **Else gold compares the classes, if both filings count the same classes above zero.** Gold
    rounds each ratio to the nearest split ratio first, by the rule for totals. The filing shows a
    split only if every class gives the same split ratio. If a class is missing in one of the two
-   filings, gold finds no split. Gold compares the members only: a class that moves to another axis
-   stays the same class.
+   filings, gold finds no split. Gold compares only the counts of the place `class`. The member
+   names the class.
 3. **The version of a rule does not count** in the comparison, because two versions can hold the
    same filed value.
-4. **Gold compares each filing with the latest earlier filing that is usable**, for the same date.
-   For the class rule, a filing with a blocked class or a class in a wrong scale is not usable. So
-   the next filing still finds the split. The rule for totals already skips a blocked total and a
-   total in a wrong scale.
+4. **Each rule compares a filing with the latest earlier filing that is usable for that rule**, for
+   the same date. For the rule for totals, a filing is usable if it has a total that is not blocked
+   and not in a wrong scale. For the class rule, a filing is usable if it counts at least one class,
+   and no class is blocked or in a wrong scale.
 
 ## Options Considered
 
@@ -52,6 +52,7 @@ are correct.
 - A class that the company files on the element of common shares, but that does not split, hides the
   split. ADR 0143 measured that 0.6% of these class facts name preferred stock and 0.2% name
   treasury stock.
+- A filing that counts only some of the classes stays usable, so it can hide a split.
 - The rule reads only `CommonStockSharesOutstanding`. A company that files only the element
   `SharesOutstanding` of US GAAP gets no split. 11 of the 105 Notes fixtures file it without a
   count of common shares outstanding.
