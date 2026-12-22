@@ -780,8 +780,8 @@ itself follows "Workflow: Updating an Issue".
 
 ## Label IDs
 
-`IMPLEMENTATION` is a label group, not a label. Linear refuses it on an issue. An issue takes at
-most one label from this group.
+`IMPLEMENTATION` and `AGENT` are label groups, not labels. Linear refuses them on an issue. An issue
+takes at most one label from each group.
 
 | Label | ID | Group |
 | --- | --- | --- |
@@ -797,10 +797,21 @@ most one label from this group.
 | FRONTEND | `f4239270-e616-4f43-9db8-1fa284cbc147` | (none) |
 | DATABASE | `434537ba-1774-46cf-9803-a8870aa02a38` | (none) |
 | CHORE | `63695939-b849-4402-a293-2d54901e8aa2` | (none) |
+| user-feedback | `2968f899-bff7-4863-9192-c2b8d12b995b` | (none) |
+| needs-human | `3b16b180-a08b-44d8-9dd8-0a772b4f62e6` | AGENT |
+| pr-only | `56dc834a-097c-4a70-adb9-070fd00b9e64` | AGENT |
+| agent-ready | `bd61e492-2935-4a16-bae3-52f7fc829e5f` | AGENT |
 
 An `[IMPLEMENTATION]` ticket keeps its title prefix and takes the label from this group that fits
 the work, for example `CI/CD` for a pipeline change. If no label in the group fits, give it no label
-from the group. To check the current labels and groups, call `mcp__Linear__list_issue_labels` with
+from the group.
+
+`user-feedback` marks a work ticket that came from user feedback. The raw reports carry the label
+`Reported` instead. The `AGENT` labels say how far an agent can take a ticket alone. `AGENTS.md`,
+"Agent Labels on Tickets", says what each one allows. Set one on a new ticket only if the user asks
+for it or a routine's file says so.
+
+To check the current labels and groups, call `mcp__Linear__list_issue_labels` with
 `includeGroups: true`.
 
 ## Conventions
