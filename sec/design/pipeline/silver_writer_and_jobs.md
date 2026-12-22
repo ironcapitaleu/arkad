@@ -321,9 +321,12 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   one group, and keeps the `GroupHash`: the group ID and the hash. At the end of the unit,
   `content_digest` sorts the pairs and computes the digest. If two pairs have one group ID, it
   returns `DuplicateDigestGroup`, because the digest would then depend on the split.
-- The golden test holds one fixture unit and a table of `transform_version` to expected digest.
-  Each dataset adds its own fixture unit when its `DigestRow` type exists. `TRANSFORM_VERSION`
-  holds the version of the build.
+- The golden test `content_digest_golden` holds one fixture unit with every column type, and a table
+  of `transform_version` to expected digest. It pins the print rules, the sort order, and the frame.
+  `TRANSFORM_VERSION` holds the version of the build.
+- Each dataset has its own golden test in the module of its row type. The test compares the digest
+  of the fixture rows with the entry of the dataset in `GOLDEN_DIGESTS` of `datasets/fixtures.rs`.
+  It pins the columns of the row and their order. A new `DigestRow` type adds its entry and its test.
 
 ## The Series Step
 

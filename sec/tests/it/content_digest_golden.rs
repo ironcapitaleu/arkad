@@ -4,6 +4,8 @@
 //! the frame changes, the digest of the fixture changes. Then the test fails until
 //! `TRANSFORM_VERSION` changes and the table holds the new digest for the new version. Keep the
 //! rows of the old versions in the table.
+//!
+//! The unit tests of each row type pin the digest of the fixture rows of its dataset.
 
 use std::str::FromStr;
 

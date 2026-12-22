@@ -313,8 +313,10 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::datasets::fixtures::golden_digest;
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
@@ -657,6 +659,19 @@ mod tests {
         let mut byte_form = ByteForm::new();
         row.write_row(&mut byte_form);
         let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_taxonomy_element_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(TaxonomyElementRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }

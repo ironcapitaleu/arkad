@@ -1,7 +1,7 @@
 //! # Fixtures
 //!
 //! Provides the filing, entity, value keys, standardized fact, and rows that the tests of the
-//! series row types and the compare share.
+//! series row types and the compare share, and the golden digest of each dataset.
 
 use std::str::FromStr;
 
@@ -21,9 +21,76 @@ use xbrl::core::unit::Unit;
 
 use crate::datasets::implementations::run_columns::sample_run_columns;
 use crate::datasets::{FactChange, FindingKind, FindingRow, FindingStep, StandardizedFactRow};
+use crate::shared::transform_version::TRANSFORM_VERSION;
 
 /// The `expect` message of a value that a test builds from hardcoded valid parts.
 pub const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
+
+/// The expected `content_digest` of the fixture rows of each dataset: the dataset, the
+/// `transform_version` from which the digest holds, and the digest.
+///
+/// If the byte form of a dataset changes, raise [`TRANSFORM_VERSION`]. Then add an entry with the
+/// new version, and keep the old entry. If only the fixture rows change, replace the digest.
+/// Before the first release, a change of a schema also replaces the digest and keeps the version.
+const GOLDEN_DIGESTS: [(&str, u32, &str); 9] = [
+    (
+        "as_is_facts",
+        11,
+        "1c64a34d1e0b6a70a05bd1d749e3089d5e3d9fca11b1f3d0431866ab4454a0bb",
+    ),
+    (
+        "candidates",
+        11,
+        "ac88bbc9ab95d4600bbf8cda281594e062597552fc489bc462e685fa4098aa37",
+    ),
+    (
+        "filing_templates",
+        11,
+        "6f755a24e16366070a10f96b2fba97bc221d45b780a34d2d077566206fe65a97",
+    ),
+    (
+        "filings",
+        11,
+        "f3c6a3ec74e1c8a8ca17da7fb531caaecc45412410ccbcd34eae6d877ee84dac",
+    ),
+    (
+        "findings",
+        11,
+        "2c0ac1d686484982f17ea8200f063ba21cb01f47f5f2a31f8471526bd98cb417",
+    ),
+    (
+        "member_labels",
+        11,
+        "323cfdb2bea129039c85df505d79846eacd04a3521798be814fc8e9700b3f5b5",
+    ),
+    (
+        "segment_axes",
+        11,
+        "00dcda8c186abc3468dea5a67036ffccfe0f5bfb630ea1a7999ea5988af1a233",
+    ),
+    (
+        "standardized_facts",
+        11,
+        "713e55a00407f952612343b731f0b15dfa2b4398479c9b2fdb4491c8312cc0f0",
+    ),
+    (
+        "taxonomy_elements",
+        11,
+        "93bc5098ad676ef8ecef097c7124c60fc7e4fd2f108f784b568f3752d0f55ff4",
+    ),
+];
+
+/// Returns the golden digest of the dataset at [`TRANSFORM_VERSION`].
+///
+/// The tests read the digest from the table instead of a literal, so the digests of the old
+/// versions stay next to the current one.
+pub fn golden_digest(dataset: &str) -> Option<String> {
+    GOLDEN_DIGESTS
+        .iter()
+        .filter(|(name, since, _)| *name == dataset && *since <= TRANSFORM_VERSION)
+        .max_by_key(|(_, since, _)| *since)
+        .map(|(_, _, digest)| (*digest).to_owned())
+}
 
 /// Returns the entity `0000320193` of the scheme of the SEC.
 pub fn entity() -> EntityId {
