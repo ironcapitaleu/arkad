@@ -494,8 +494,10 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
+    use crate::datasets::fixtures::golden_digest;
     use crate::datasets::implementations::provenance::sample_provenance;
     use crate::datasets::{FOLDER_LABELS, UTC_TIME_ZONE, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     const PARSE: &str = "Given hardcoded valid parts, the creation should always succeed";
 
@@ -1017,6 +1019,19 @@ mod tests {
         let expected_result = Some("sic_retrieved_at");
 
         let result = failing_column(&batch);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_filing_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(FilingRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }

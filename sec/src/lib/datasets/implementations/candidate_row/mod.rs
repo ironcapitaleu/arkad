@@ -451,9 +451,10 @@ mod tests {
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
-    use crate::datasets::fixtures::{PARSE, entity, filing, full_key, sparse_key};
+    use crate::datasets::fixtures::{PARSE, entity, filing, full_key, golden_digest, sparse_key};
     use crate::datasets::implementations::run_columns::sample_run_columns;
     use crate::datasets::{FOLDER_LABELS, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     /// A candidate of revenue for the fiscal year that ends on 2026-09-26.
     fn candidate(value: CandidateValue) -> Candidate {
@@ -1187,6 +1188,19 @@ mod tests {
         let mut byte_form = ByteForm::new();
         row.write_row_group_key(&mut byte_form);
         let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_candidate_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(CandidateRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }

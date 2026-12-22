@@ -441,8 +441,11 @@ mod tests {
     use xbrl::core::period::{Duration, Period};
 
     use super::*;
-    use crate::datasets::fixtures::{PARSE, fact_row, full_key, revenue_fact, sparse_key};
+    use crate::datasets::fixtures::{
+        PARSE, fact_row, full_key, golden_digest, revenue_fact, sparse_key,
+    };
     use crate::datasets::{FOLDER_LABELS, schema_text};
+    use crate::shared::row_digest::{content_digest, group_hashes};
 
     /// Returns a row of the fact, computed at 2026-11-07 06:00 UTC.
     fn row(fact: StandardizedFact, change: FactChange) -> StandardizedFactRow {
@@ -837,6 +840,19 @@ mod tests {
         let expected_result: &[u8] = b"\x01\x00\x00\x00\x0260";
 
         let result = bytes(&row, StandardizedFactRow::write_row_group_key);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_the_golden_digest_for_the_standardized_fact_rows() {
+        let rows = sample_rows();
+
+        let expected_result = golden_digest(StandardizedFactRow::DATASET);
+
+        let result = content_digest(group_hashes(&rows))
+            .ok()
+            .map(|digest| digest.to_string());
 
         assert_eq!(result, expected_result);
     }
