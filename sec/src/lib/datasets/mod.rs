@@ -23,7 +23,7 @@
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
 //! - [`task_manifest_writer`]: [`write_task_manifest()`] and the [`TaskLocation`] of a list file.
-//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the five datasets of a transform
+//! - [`transform_unit_writer`]: The [`TransformUnitWriter`] of the six datasets of a transform
 //!   unit, and its [`SourceRows`].
 //! - [`taxonomy_elements_writer`]: [`write_release_units()`], which writes the
 //!   `taxonomy_elements` unit and the `segment_axes` unit of one release, and their rows.

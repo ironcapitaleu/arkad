@@ -61,7 +61,7 @@ flowchart LR
         AS[("as_is_facts")]:::silver
         FI[("filings")]:::silver
         CA[("candidates")]:::silver
-        FT[("filing_templates<br/>(planned)")]:::silver
+        FT[("filing_templates")]:::silver
         ST[("standardized_facts")]:::silver
         FN[("findings")]:::silver
         ML[("member_labels")]:::silver
@@ -84,7 +84,7 @@ flowchart LR
     PA --> SF
     AS -. replay .-> SF
     SF --> CA
-    SF -. planned .-> FT
+    SF --> FT
     FT -. planned .-> SE
     FT -. planned .-> GB
     SF -- "Conflict" --> FN
@@ -131,7 +131,7 @@ store holds today.
 | `as_is_facts` | `AsIsFact` and its ingestion provenance | Notes `num.tsv`, `txt.tsv`, `dim.tsv`, or the instance | Parse filing |
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and `submissions` | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
-| `filing_templates` (planned) | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
+| `filing_templates` | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
 | `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `RoundedValue`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `ProductTotal`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
@@ -288,7 +288,8 @@ bucket, by their statistics.
 ### `filing_templates`
 
 > **Status:** decided in [ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md). The
-> code does not write this dataset yet. STA-875 builds it.
+> standardize filing step writes the row of the consolidated company. It writes no row of a segment
+> member. The series step and gold do not read the dataset yet. STA-876 and STA-877 build the reads.
 
 One row per filing with an industry template, from the rules of
 [`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#industry-templates). A segment member with a template of
@@ -316,6 +317,11 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 - **No row.** A filing without a consolidated `Assets` value at its period of report has no row.
   Neither does a filing whose taxonomy has no template rules, such as IFRS. A read never replaces a
   missing row with `industrial`.
+- **No unit.** A unit key of `transform_version` 11 can lack its unit of `filing_templates`, and a
+  unit key of an older version has none. Its filings then have no row, even if a rule gives them a
+  template. `unit_manifests` tells this case from "No row": it has no `filing_templates` row for
+  the unit key. A full replay writes the missing units: `transform-notes` for the Notes files, and
+  `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead starts it.
 - **Dates.** The dataset has no `filed`, `accepted`, or `period_of_report`. A read joins `filings` on
   `filing_id`.
 - **One row per filing across sources.** A read runs the steps of [Current Facts](#current-facts), as
@@ -532,7 +538,7 @@ The row key of `content_digest`, by dataset:
 - `as_is_facts`: the value key.
 - `filings`: `filing_id`.
 - `candidates`: `filing_id`, then `concept`, `period_end`, `quarters`, `unit`, and `dimensions`.
-- `filing_templates` (planned): `filing_id`, then `dimensions`.
+- `filing_templates`: `filing_id`, then `dimensions`.
 - `member_labels`: `filing_id`, then `member` and `role`.
 - `standardized_facts` and `findings`: the key in the section of the dataset. A row without
   `filing_id` falls in the digest group of its entity.
@@ -621,7 +627,7 @@ gs://<silver-bucket>/unit_manifests/execution=<execution_id>/task=<n>-<attempt>.
   `name=value` folder as a column by default, and Polars, pyarrow, and BigQuery do so with Hive
   partitioning on. A folder label `unit` overwrote the `unit` column of every row in a DuckDB read
   (measured). A schema test of the silver writer checks this rule.
-- Inside a file, except in `candidates`, `standardized_facts`, and the planned `filing_templates`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
+- Inside a file, except in `candidates`, `standardized_facts`, and `filing_templates`, rows sort by `filing_id`, then by the value key. Row groups hold about 100,000
   rows, so a read of one filing skips the other row groups by their statistics.
 
 ### Rules of a Write
@@ -840,7 +846,7 @@ as-is concept instead of the standard concept.
 
 A filing can sit in more than one current unit: once per source, and in a monthly and a quarterly
 Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`,
-`candidates`, and the planned `filing_templates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
+`candidates`, and `filing_templates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
 them per filing, member, and role (see [`member_labels`](#member_labels)):
 
 1. Take only current units (see [Replays](#replays)). A read "as silver held it at time T" takes
@@ -967,10 +973,10 @@ one hour, and each replay of the backfill runs every Notes file again.
   in B and in C (`part-<n>.parquet`)
   ([ADR 0082](../../../docs/adr/0082-count-check-for-the-bucket-split.md), Amendment 1). It then drops the rows, so it never holds
   a whole Notes file.
-  Inside a part, rows sort by `filing_id`.
-- `candidates` sorts each part by `entity_bucket`, then by `filing_id`, and starts a new row group
-  at each change of `entity_bucket`. A series task reads the row groups of its entity bucket from
-  every part.
+  Inside a part, rows sort by `filing_id`, except in `candidates` and `filing_templates`.
+- `candidates` and `filing_templates` sort each part by `entity_bucket`, then by `filing_id`, and
+  start a new row group at each change of `entity_bucket`. A series task reads the row groups of its
+  entity bucket from every part of `candidates`.
 
 Inflate time for `2024q1`, with 2.7 GB of `num.tsv` and `txt.tsv` at about 330 MB/s on one core
 (estimate): about 8 s with C, about 90 s with B. In three of the six measured files

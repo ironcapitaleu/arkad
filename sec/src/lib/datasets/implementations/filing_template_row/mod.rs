@@ -16,10 +16,11 @@ use xbrl::core::template::{Template, TemplateAssignment};
 
 use crate::datasets::columns::{
     BatchColumns, FactKeyColumns, dimensions_array, dimensions_at, dimensions_item, fact_key_item,
-    fact_keys_array, failed_batch, item_range, unexpected_value,
+    fact_keys_array, failed_batch, item_range, unexpected_value, write_dimensions, write_fact_key,
 };
-use crate::datasets::{ArrowRow, ArrowRowError, RunColumns};
+use crate::datasets::{ArrowRow, ArrowRowError, PartOrder, RunColumns};
 use crate::shared::entity_bucket::entity_bucket;
+use crate::shared::row_digest::{ByteForm, DigestRow};
 
 /// One row of `filing_templates`: the industry template of one filing, or of one segment member of
 /// it.
@@ -89,6 +90,53 @@ impl ArrowRow for FilingTemplateRow {
                 })
             })
             .collect()
+    }
+}
+
+/// Groups by `entity_bucket`, then sorts by the key: `filing_id`, then `dimensions`. Each
+/// `entity_bucket` starts a new row group.
+impl PartOrder for FilingTemplateRow {
+    fn write_sort_key(&self, byte_form: &mut ByteForm) {
+        self.write_row_key(byte_form);
+    }
+
+    fn write_row_group_key(&self, byte_form: &mut ByteForm) {
+        byte_form.integer(entity_bucket(&self.assignment.entity));
+    }
+}
+
+impl DigestRow for FilingTemplateRow {
+    /// Appends `filing_id`.
+    fn write_group_id(&self, byte_form: &mut ByteForm) {
+        byte_form.utf8(&self.assignment.filing.to_string());
+    }
+
+    /// Appends `filing_id`, then `dimensions`.
+    fn write_row_key(&self, byte_form: &mut ByteForm) {
+        byte_form.utf8(&self.assignment.filing.to_string());
+        write_dimensions(byte_form, &self.assignment.dimensions);
+    }
+
+    fn write_row(&self, byte_form: &mut ByteForm) {
+        let assignment = &self.assignment;
+        byte_form
+            .utf8(&assignment.filing.to_string())
+            .utf8(assignment.entity.scheme())
+            .utf8(assignment.entity.id());
+        write_dimensions(byte_form, &assignment.dimensions);
+        byte_form
+            .utf8(assignment.template.as_str())
+            .bool(assignment.classified)
+            .utf8(assignment.rule.as_str())
+            .utf8(assignment.release.id.as_str())
+            .utf8(&assignment.release.checksum.to_string())
+            .utf8(&assignment.reason)
+            .list(assignment.inputs.len());
+        for key in &assignment.inputs {
+            write_fact_key(byte_form, key);
+        }
+        byte_form.integer(entity_bucket(&self.assignment.entity));
+        self.run.write_digest(byte_form);
     }
 }
 
@@ -467,6 +515,91 @@ mod tests {
         });
 
         let result = FilingTemplateRow::from_batch(&batch, 1);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_the_entity_bucket_as_the_row_group_key_for_a_filing_template_row() {
+        let row = sample_rows().remove(0);
+
+        // marker 01 | length 00000002 | text 60
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x0260";
+
+        let mut byte_form = ByteForm::new();
+        row.write_row_group_key(&mut byte_form);
+        let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_the_filing_id_as_the_digest_group() {
+        let row = sample_rows().remove(1);
+
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x18sec:0000320193-26-000001";
+
+        let mut byte_form = ByteForm::new();
+        row.write_group_id(&mut byte_form);
+        let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_the_filing_and_the_dimensions_as_the_row_key() {
+        let mut row = sample_rows().remove(0);
+        row.assignment.dimensions =
+            Dimensions::new([("ProductOrService", "InsuranceAndOther")]).expect(PARSE);
+
+        // filing_id | dimensions: list of 1, struct of 2
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x18sec:0000320193-26-000001\
+\x01\x00\x00\x00\x01\x01\x00\x00\x00\x02\
+\x01\x00\x00\x00\x10ProductOrService\
+\x01\x00\x00\x00\x11InsuranceAndOther";
+
+        let mut byte_form = ByteForm::new();
+        row.write_row_key(&mut byte_form);
+        let result = byte_form.as_bytes();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_every_column_but_the_run_ids_in_schema_order_as_the_row() {
+        let row = sample_rows().remove(0);
+
+        // filing_id | entity_scheme | entity_id | dimensions empty | template | classified | rule |
+        // release_id | release_checksum | reason | inputs: list of 1, struct of 9 (filing_id,
+        // concept_family, concept_name, taxonomy_version null, period_end, quarters 4, unit null,
+        // dimensions empty, copy_rank 1) | entity_bucket 60 | transform_version 1
+        let expected_result: &[u8] = b"\x01\x00\x00\x00\x18sec:0000320193-26-000001\
+\x01\x00\x00\x00\x16http://www.sec.gov/CIK\
+\x01\x00\x00\x00\x0a0000320193\
+\x01\x00\x00\x00\x00\
+\x01\x00\x00\x00\x0aindustrial\
+\x01\x00\x00\x00\x04true\
+\x01\x00\x00\x00\x1aus-gaap/template/default@1\
+\x01\x00\x00\x00\x0cus-gaap/2026\
+\x01\x00\x00\x00\x40a92083bfe2d99f604c258a3a192602c4e8c8292d08f51cd3d34db30b80353b3c\
+\x01\x00\x00\x00\x0fNo rule matched\
+\x01\x00\x00\x00\x01\
+\x01\x00\x00\x00\x09\
+\x01\x00\x00\x00\x18sec:0000320193-26-000001\
+\x01\x00\x00\x00\x07us-gaap\
+\x01\x00\x00\x00\x08Revenues\
+\x00\
+\x01\x00\x00\x00\x0a2026-09-26\
+\x01\x00\x00\x00\x014\
+\x00\
+\x01\x00\x00\x00\x00\
+\x01\x00\x00\x00\x011\
+\x01\x00\x00\x00\x0260\
+\x01\x00\x00\x00\x011";
+
+        let mut byte_form = ByteForm::new();
+        row.write_row(&mut byte_form);
+        let result = byte_form.as_bytes();
 
         assert_eq!(result, expected_result);
     }
