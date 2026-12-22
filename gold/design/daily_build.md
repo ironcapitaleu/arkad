@@ -59,7 +59,8 @@ flowchart TD
         psl --> met["Step 15<br/>build_metrics<br/>in: statement_lines, statement_periods<br/>out: metrics"]
         met --> scr["Step 16<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 17<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels<br/>out: segments"]
-        seg --> files["Step 18<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments<br/>out: files"]
+        seg --> sc["Step 18<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
+        sc --> files["Step 19<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -80,7 +81,7 @@ optional map with two keys:
 
 The `build_id` is the ID of the workflow execution.
 
-Steps 1 to 18 each run one BigQuery job in the region of the workflow, through the BigQuery
+Steps 1 to 19 each run one BigQuery job in the region of the workflow, through the BigQuery
 connector of Workflows. Each job has the labels `gold_build_id` and `gold_step`, so a person finds
 the jobs of a run in the job history. A GB is 10^9 bytes. Step 1 loads the file as CSV with a tab
 as the field delimiter and no quote character, so the whole file is one row of the column `body`.
@@ -107,7 +108,8 @@ is a UUID, so neither can hold a quote.
 | 15 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods` | `metrics` | 5 GB |
 | 16 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 17 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels` | `segments` | 5 GB |
-| 18 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments` | `files` | 5 GB |
+| 18 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
+| 19 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -181,12 +183,13 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed` | `financials.*.lines`, `financials.*.derived` |
-| `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines` |
+| `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
 | `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, and `currency` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income` | `segments` |
+| `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -714,10 +717,13 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |
 | 16. `build_screener` | 1.01 GB | Measured | 5 GB |
 | 17. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
-| 18. `build_files` | 1.24 GB | Measured | 5 GB |
+| 18. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. `mirror_share_counts` is not measured: about 3 GB, for 17 concepts with about 0.9 million rows each, as in `mirror_share_totals`, and about 200 bytes per row. Classes and components add rows. Most concepts have fewer rows | 5 GB |
+| 19. `build_files` | 1.24 GB, plus `share_counts` | Measured without `share_counts`, which holds about 1 GB by an estimate | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB. In the
+Each measured step stays under its cap. Of these, step 11 has the least room: it bills about 2.6 GB, under a cap of 5 GB.
+Steps 12 and 18 also read `mirror_share_counts`, and step 19 `share_counts`. No run has filled these for every unit. Check their
+`bytes_billed` after the first run in the mode `full` that follows the full silver replay. In the
 mode `full`, `refresh_mirror` reads every current candidate unit: the columns it selects of about
 0.7 GB of files, so at most about 1 GB. Not measured. If a step passes its cap, BigQuery cancels the
 step, and the run fails.
@@ -729,6 +735,15 @@ bills about 24 GB to 25 GB. Then 30 daily runs bill at most
 about 750 GB, 68% of the free tier of 1,100 GB. The other work in
 development keeps about 400 GB of each month.
 
+These totals leave out the share counts as filed. After the first run in the mode `full` that follows
+the full silver replay, step 18 adds about 3 GB a day, and step 19 about 1 GB. On a day with a changed
+unit, the `DELETE` of step 4 adds about 3 GB more. Then 30 daily runs bill about 870 GB to 960 GB,
+79% to 87% of the free tier. With the other work, each month passes the free tier by about 170 GB to
+260 GB, which costs about US$1.40 to US$2.10. By an estimate, steps 5 and 12 add less than 1 GB a day.
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
+daily build bills more than about 30 GB, or a month more than about 900 GB. So measure steps 4, 5,
+12, 18, and 19 after that run.
+
 December leaves little headroom. Two runs in the mode `full` billed 104.7 GB and 107.8 GB. All runs
 of `gold-daily` up to 2026-12-08 billed 297 GB. With a daily run each day to 2026-12-31, the runs of
 December bill about 810 GB at the measured rate, and about 860 GB with the segment values. On
@@ -738,7 +753,9 @@ US$2.80, plus the cost of each other query of December. One more run in the mode
 December, on top of the daily runs, brings the runs of December past 900 GB, the bound at which ADR 0108 reopens.
 
 The staging and output tables take about 4.9 GB of the 10 GiB of free storage, plus an estimated
-0.2 GB of segment values in `mirror_standardized_facts`.
+0.2 GB of segment values in `mirror_standardized_facts`. After the first run in the mode `full` that
+follows the full silver replay, `mirror_share_counts` adds about 3 GB, `share_counts` about 1 GB, and
+`files` about 0.3 GB. None of them is measured.
 
 ## Access
 

@@ -13,7 +13,7 @@ describes the tables, the daily build, and the export.
 | ---- | ----- | ------- | ------ |
 | `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
 | `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
-| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
 
 `{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
 same when its ticker changes, so the path stays the same too.
@@ -41,8 +41,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key that an ADR names: `classes` of `shares` is optional at version
-  3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)). A reader that finds
+  version, except an optional key that an ADR names. Two keys are optional at version 3: `classes` of
+  `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
+  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 2 for `companies.json`, and 3 for `screener.json` and the company files
   ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
@@ -361,16 +362,20 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 
 ### `share_counts`
 
-> **Status:** decided in [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md) and
-> [ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md). The table `mirror_share_counts` holds
-> the counts, and `split_events` compares the classes. The files do not hold this section yet.
-> STA-898 builds it.
-
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
-value. The key is optional in the schema, so `schema_version` stays 3. The section holds two lists.
+value. The key is optional in the schema, so a company file of an earlier build stays valid at
+`schema_version` 3 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
+in each file. The section holds two lists, and both can be empty.
 
-**`counts`** has one entry per concept, place, and member:
+> **Status:** `mirror_share_counts` holds only the units that changed since the table was added. Until
+> the full silver replay and the next run in the mode `full`, `counts` misses values for most
+> companies, and `splits` can miss a split that only the classes show. Until then, an empty list does
+> not say that the company files no counts or had no split.
+
+**`counts`** has one entry per concept, place, and member, sorted by concept, then by place (`company`,
+`class`, `component`), then by member. The arrays of an entry run by
+the last day of the period, then by the first day:
 
 | Field | Value |
 | ----- | ----- |
@@ -379,19 +384,24 @@ value. The key is optional in the schema, so `schema_version` stays 3. The secti
 | `measure` | `outstanding`, `issued`, `authorized`, `held`, `bought_into_treasury`, `bought_back`, or `bought_and_retired` |
 | `place` | `company`, `class`, or `component` |
 | `member`, `name` | The member as filed and its name, by the rules of `shares`. Both are `null` for the place `company` |
-| `period_starts` | The first day of each period. The whole field is `null` for a balance |
+| `period_starts` | The first day of each period of shares bought back, or `null` where the source does not give it. The whole field is `null` for any other measure |
 | `period_ends` | The date of each balance, or the last day of each period |
 | `values` | The count as filed |
 | `filed` | The filing date of each value |
 
-**`splits`** has one entry per stock split that gold finds: `filed`, the date of the first filing
-that shows it, and `ratio`, the number of new shares per old share. To bring a value to the basis of
+**`splits`** has one entry per stock split that gold finds, sorted by `filed`. `filed` is the date of the first
+filing that shows the split. `ratio` is the number of new shares per old share. To bring a value to the basis of
 the latest split, a reader multiplies it by the ratio of each split with a later `filed` date. The
 reader decides for which counts this is correct. A split of common stock often leaves preferred and
 authorized shares as they are.
 
-- Each value comes from the latest filing for its period that is no amendment. The instance unit
-  wins over a Notes file, as in `shares`.
+- Each value comes from the latest filing for its period that is no amendment and gives a value. The
+  periods end on or after 2014-01-01.
+- All counts of one filing, concept, and period come from one unit: the instance unit, else the
+  latest unit. So one concept and period of a filing never shows a class under two names. If the
+  instance unit has a blocked count, the Notes count of the same filing does not fill in for it.
+- A member that a filing gives as a class and as a component has two entries, one per place.
+- A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
   A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
   because its inputs are entries of their own. Silver gives the entries for the inputs of
@@ -400,8 +410,12 @@ authorized shares as they are.
   entry of the place `company`.
 - `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
   dates with a filed total. The screener then shows no count for a company without one.
+- Shares bought back often have several periods with one last day, such as a quarter and a year. Each
+  period keeps its own value.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries
   decides which ones to add.
+
+[`sql/share_counts.sql`](sql/share_counts.sql) picks the counts and their names.
 
 **Splits without a total.** `split_events` compares the counts of `SharesOutstanding` in each
 filing with the latest earlier filing that is usable for the rule, for the same date:

@@ -1,0 +1,99 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CommonTreasurySharesHeld",
+    "kind": "treasury",
+    "measure": "held",
+    "place": "company",
+    "period_end": "2025-06-30",
+    "value": "-50.5",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "component",
+    "member": "AComponent",
+    "name": "A Component",
+    "period_end": "2025-06-30",
+    "value": "700",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "CommonClassB",
+    "name": "Class B",
+    "period_end": "2025-06-30",
+    "value": "300",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "CommonClassA",
+    "name": "Class A",
+    "period_end": "2025-06-30",
+    "value": "710",
+    "filed": "2025-11-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "member": "CommonClassA",
+    "name": "Class A",
+    "period_end": "2025-03-31",
+    "value": "700",
+    "filed": "2025-05-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "period_end": "2025-06-30",
+    "value": "12345678901",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesBoughtBack",
+    "measure": "bought_back",
+    "place": "company",
+    "period_start": "2025-04-01",
+    "period_end": "2025-06-30",
+    "value": "10",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesBoughtBack",
+    "measure": "bought_back",
+    "place": "company",
+    "period_start": "2025-01-01",
+    "period_end": "2025-06-30",
+    "value": "30",
+    "filed": "2025-08-01"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "SharesBoughtBack",
+    "measure": "bought_back",
+    "place": "company",
+    "period_end": "2025-03-31",
+    "value": "20",
+    "filed": "2025-05-01"
+  }
+]

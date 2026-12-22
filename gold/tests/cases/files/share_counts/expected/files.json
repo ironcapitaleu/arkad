@@ -1,0 +1,21 @@
+[
+  {
+    "path": "companies.json",
+    "kind": "companies",
+    "schema_version": 2,
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000001\"],\"name\":[\"Alpha Corp\"],\"tickers\":[[\"ALP\",\"ALPW\"]]}}"
+  },
+  {
+    "path": "companies/0000000001.json",
+    "kind": "company",
+    "cik": "0000000001",
+    "schema_version": 3,
+    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"company\":{\"cik\":\"0000000001\",\"name\":\"Alpha Corp\",\"tickers\":[\"ALP\",\"ALPW\"],\"currency\":\"USD\",\"fiscal_year_end_month\":12,\"sic\":\"7372\"},\"financials\":{\"annual\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[],\"shares_outstanding\":[],\"split_factor\":[],\"classes\":[]},\"share_counts\":{\"counts\":[{\"concept\":\"CommonTreasurySharesHeld\",\"kind\":\"treasury\",\"measure\":\"held\",\"place\":\"company\",\"member\":null,\"name\":null,\"period_starts\":null,\"period_ends\":[\"2025-06-30\"],\"values\":[-50.5],\"filed\":[\"2025-08-01\"]},{\"concept\":\"SharesBoughtBack\",\"kind\":null,\"measure\":\"bought_back\",\"place\":\"company\",\"member\":null,\"name\":null,\"period_starts\":[null,\"2025-01-01\",\"2025-04-01\"],\"period_ends\":[\"2025-03-31\",\"2025-06-30\",\"2025-06-30\"],\"values\":[20,30,10],\"filed\":[\"2025-05-01\",\"2025-08-01\",\"2025-08-01\"]},{\"concept\":\"SharesOutstanding\",\"kind\":\"common\",\"measure\":\"outstanding\",\"place\":\"company\",\"member\":null,\"name\":null,\"period_starts\":null,\"period_ends\":[\"2025-06-30\"],\"values\":[12345678901],\"filed\":[\"2025-08-01\"]},{\"concept\":\"SharesOutstanding\",\"kind\":\"common\",\"measure\":\"outstanding\",\"place\":\"class\",\"member\":\"CommonClassA\",\"name\":\"Class A\",\"period_starts\":null,\"period_ends\":[\"2025-03-31\",\"2025-06-30\"],\"values\":[700,710],\"filed\":[\"2025-05-01\",\"2025-11-01\"]},{\"concept\":\"SharesOutstanding\",\"kind\":\"common\",\"measure\":\"outstanding\",\"place\":\"class\",\"member\":\"CommonClassB\",\"name\":\"Class B\",\"period_starts\":null,\"period_ends\":[\"2025-06-30\"],\"values\":[300],\"filed\":[\"2025-08-01\"]},{\"concept\":\"SharesOutstanding\",\"kind\":\"common\",\"measure\":\"outstanding\",\"place\":\"component\",\"member\":\"AComponent\",\"name\":\"A Component\",\"period_starts\":null,\"period_ends\":[\"2025-06-30\"],\"values\":[700],\"filed\":[\"2025-08-01\"]}],\"splits\":[{\"filed\":\"2020-08-01\",\"ratio\":4},{\"filed\":\"2025-08-01\",\"ratio\":1.5},{\"filed\":\"2025-08-01\",\"ratio\":3}]},\"segments\":{\"fiscal_year_ends\":[],\"segments\":[]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]}}"
+  },
+  {
+    "path": "screener.json",
+    "kind": "screener",
+    "schema_version": 3,
+    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[\"0000000001\"],\"ticker\":[\"ALP\"],\"name\":[\"Alpha Corp\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"active\":[true],\"latest_filed\":[\"2026-02-01\"],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[null],\"shares_outstanding\":[null],\"shares_change_1y\":[null]}}"
+  }
+]
