@@ -425,6 +425,41 @@ pub const EARNINGS_PER_SHARE_BASIC_RULE: &str = "us-gaap/alias/earnings-per-shar
 pub const EARNINGS_PER_SHARE_DILUTED_RULE: &str = "us-gaap/alias/earnings-per-share-diluted@1";
 /// The ID of the alias rule of [`ShareCountConcept::SharesOutstanding`].
 pub const SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/shares-outstanding@1";
+/// The ID of the alias rule of [`ShareCountConcept::CommonSharesIssued`].
+pub const COMMON_SHARES_ISSUED_RULE: &str = "us-gaap/alias/common-shares-issued@1";
+/// The ID of the alias rule of [`ShareCountConcept::CommonSharesAuthorized`].
+pub const COMMON_SHARES_AUTHORIZED_RULE: &str = "us-gaap/alias/common-shares-authorized@1";
+/// The ID of the alias rule of [`ShareCountConcept::PreferredSharesOutstanding`].
+pub const PREFERRED_SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/preferred-shares-outstanding@1";
+/// The ID of the alias rule of [`ShareCountConcept::PreferredSharesIssued`].
+pub const PREFERRED_SHARES_ISSUED_RULE: &str = "us-gaap/alias/preferred-shares-issued@1";
+/// The ID of the alias rule of [`ShareCountConcept::PreferredSharesAuthorized`].
+pub const PREFERRED_SHARES_AUTHORIZED_RULE: &str = "us-gaap/alias/preferred-shares-authorized@1";
+/// The ID of the alias rule of [`ShareCountConcept::RedeemableSharesOutstanding`].
+pub const REDEEMABLE_SHARES_OUTSTANDING_RULE: &str =
+    "us-gaap/alias/redeemable-shares-outstanding@1";
+/// The ID of the alias rule of [`ShareCountConcept::RedeemableSharesIssued`].
+pub const REDEEMABLE_SHARES_ISSUED_RULE: &str = "us-gaap/alias/redeemable-shares-issued@1";
+/// The ID of the alias rule of [`ShareCountConcept::RedeemableSharesAuthorized`].
+pub const REDEEMABLE_SHARES_AUTHORIZED_RULE: &str = "us-gaap/alias/redeemable-shares-authorized@1";
+/// The ID of the alias rule of [`ShareCountConcept::UnspecifiedSharesOutstanding`].
+pub const UNSPECIFIED_SHARES_OUTSTANDING_RULE: &str =
+    "us-gaap/alias/unspecified-shares-outstanding@1";
+/// The ID of the alias rule of [`ShareCountConcept::UnspecifiedSharesIssued`].
+pub const UNSPECIFIED_SHARES_ISSUED_RULE: &str = "us-gaap/alias/unspecified-shares-issued@1";
+/// The ID of the alias rule of [`ShareCountConcept::TreasurySharesHeld`].
+pub const TREASURY_SHARES_HELD_RULE: &str = "us-gaap/alias/treasury-shares-held@1";
+/// The ID of the alias rule of [`ShareCountConcept::CommonTreasurySharesHeld`].
+pub const COMMON_TREASURY_SHARES_HELD_RULE: &str = "us-gaap/alias/common-treasury-shares-held@1";
+/// The ID of the alias rule of [`ShareCountConcept::PreferredTreasurySharesHeld`].
+pub const PREFERRED_TREASURY_SHARES_HELD_RULE: &str =
+    "us-gaap/alias/preferred-treasury-shares-held@1";
+/// The ID of the alias rule of [`ShareCountConcept::SharesBoughtIntoTreasury`].
+pub const SHARES_BOUGHT_INTO_TREASURY_RULE: &str = "us-gaap/alias/shares-bought-into-treasury@1";
+/// The ID of the alias rule of [`ShareCountConcept::SharesBoughtBack`].
+pub const SHARES_BOUGHT_BACK_RULE: &str = "us-gaap/alias/shares-bought-back@1";
+/// The ID of the alias rule of [`ShareCountConcept::SharesBoughtAndRetired`].
+pub const SHARES_BOUGHT_AND_RETIRED_RULE: &str = "us-gaap/alias/shares-bought-and-retired@1";
 /// The ID of the alias rule of [`DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities`].
 pub const LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_RULE: &str =
     "us-gaap/alias/long-term-debt-including-current-maturities@1";
@@ -722,6 +757,105 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         // date of the cover page, not at the end of the period.
         &["CommonStockSharesOutstanding"],
         SHARES_OUTSTANDING_RULE,
+        false,
+    ),
+    // Each other share count lists one element. A filing can report two of the buyback elements for
+    // one period with different values, and a list keeps only the first.
+    ConceptDefinition::new(
+        ShareCountConcept::CommonSharesIssued.element(),
+        &["CommonStockSharesIssued"],
+        COMMON_SHARES_ISSUED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::CommonSharesAuthorized.element(),
+        &["CommonStockSharesAuthorized"],
+        COMMON_SHARES_AUTHORIZED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::PreferredSharesOutstanding.element(),
+        &["PreferredStockSharesOutstanding"],
+        PREFERRED_SHARES_OUTSTANDING_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::PreferredSharesIssued.element(),
+        &["PreferredStockSharesIssued"],
+        PREFERRED_SHARES_ISSUED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::PreferredSharesAuthorized.element(),
+        &["PreferredStockSharesAuthorized"],
+        PREFERRED_SHARES_AUTHORIZED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::RedeemableSharesOutstanding.element(),
+        &["TemporaryEquitySharesOutstanding"],
+        REDEEMABLE_SHARES_OUTSTANDING_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::RedeemableSharesIssued.element(),
+        &["TemporaryEquitySharesIssued"],
+        REDEEMABLE_SHARES_ISSUED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::RedeemableSharesAuthorized.element(),
+        &["TemporaryEquitySharesAuthorized"],
+        REDEEMABLE_SHARES_AUTHORIZED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::UnspecifiedSharesOutstanding.element(),
+        &["SharesOutstanding"],
+        UNSPECIFIED_SHARES_OUTSTANDING_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::UnspecifiedSharesIssued.element(),
+        &["SharesIssued"],
+        UNSPECIFIED_SHARES_ISSUED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::TreasurySharesHeld.element(),
+        // The 2026 schema no longer holds it, but older filings report it.
+        &["TreasuryStockShares"],
+        TREASURY_SHARES_HELD_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::CommonTreasurySharesHeld.element(),
+        &["TreasuryStockCommonShares"],
+        COMMON_TREASURY_SHARES_HELD_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::PreferredTreasurySharesHeld.element(),
+        &["TreasuryStockPreferredShares"],
+        PREFERRED_TREASURY_SHARES_HELD_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::SharesBoughtIntoTreasury.element(),
+        &["TreasuryStockSharesAcquired"],
+        SHARES_BOUGHT_INTO_TREASURY_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::SharesBoughtBack.element(),
+        &["StockRepurchasedDuringPeriodShares"],
+        SHARES_BOUGHT_BACK_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        ShareCountConcept::SharesBoughtAndRetired.element(),
+        &["StockRepurchasedAndRetiredDuringPeriodShares"],
+        SHARES_BOUGHT_AND_RETIRED_RULE,
         false,
     ),
     // Debt maturities. The ladder of `LongTermDebtAndCapitalLeaseObligations` holds finance

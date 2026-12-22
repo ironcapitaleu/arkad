@@ -265,7 +265,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::cadence_filter::keep_by_cadence` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -330,12 +330,14 @@ pub struct FilingRows {
   leaves some members out of the classes and of the total. A full replay corrects it. The project
   lead starts it: `transform-notes` for the Notes files, and `transform-daily` with
   `ARKAD_UNITS=all` for the filing days.
-- Planned: `StandardizeFiling` gives one candidate per filed share count, also for preferred,
+- `StandardizeFiling` gives one candidate per filed share count, also for preferred,
   redeemable, and treasury shares and for buyback counts
   ([ADR 0144](../../../docs/adr/0144-one-concept-per-filed-share-count.md)). They are rows of
   `candidates` with no new column. `concept` gives the kind and the measure, and `dimensions` holds
   the class or the component as filed. A balance has `quarters` 0 and no `period_start`. A flow has
-  both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements.
+  both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements. A unit of
+  `transform_version` 11 or later holds them. A unit of an older version gets them from the full
+  replay of STA-896, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

@@ -82,7 +82,8 @@ pub struct Chronology {
 /// lies after the expected fiscal year end before the period of report and no later than the next
 /// one, or the latest period of report. Otherwise the report adds an end. Every timeline of the entity
 /// expects the same periods, except a timeline whose concept has the cadence
-/// [`Cadence::FiscalYearEnd`]: it expects only the fiscal year ends.
+/// [`Cadence::FiscalYearEnd`]: it expects only the fiscal year ends. A timeline with the cadence
+/// [`Cadence::WhenFiled`] expects no period, so it has no gap.
 ///
 /// - A **gap** is an expected period between the first and the last filled period, with no value
 ///   that ends within 7 days of it. A short duration, one of 0 quarters, fills only an expected
@@ -410,13 +411,15 @@ impl Calendar {
     }
 
     /// Returns the expected periods of a timeline of `concept`: only the fiscal year ends if the
-    /// concept has the cadence [`Cadence::FiscalYearEnd`], otherwise every expected period.
+    /// concept has the cadence [`Cadence::FiscalYearEnd`], none if it has [`Cadence::WhenFiled`],
+    /// otherwise every expected period.
     fn expected_for(&self, concept: CanonicalElementKind) -> Vec<&Expected> {
         self.expected
             .iter()
             .filter(|expected| match concept.cadence() {
                 Cadence::EveryPeriod => true,
                 Cadence::FiscalYearEnd => expected.is_fiscal_year_end,
+                Cadence::WhenFiled => false,
             })
             .collect()
     }
@@ -696,7 +699,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::core::elements::{DebtMaturityConcept, IncomeStatementConcept};
+    use crate::core::elements::{DebtMaturityConcept, IncomeStatementConcept, ShareCountConcept};
     use crate::core::finding::PeriodSignal;
     use crate::core::standardized::StandardizedFact;
     use crate::tests::fixtures::sample_fact::{
@@ -1715,6 +1718,23 @@ mod tests {
             debt_value(DebtMaturityConcept::DebtDueInYearTwo, date(2023, 9, 30)),
             debt_value(DebtMaturityConcept::DebtDueInYearTwo, date(2024, 9, 28)),
         ];
+        let filings = quarterly_filings();
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_gap_for_a_count_of_shares_bought_when_two_quarters_have_no_value() {
+        let bought = |end| StandardizedFact {
+            concept: ShareCountConcept::SharesBoughtBack.element(),
+            ..value(end, 1)
+        };
+        let facts = vec![bought(date(2023, 12, 30)), bought(date(2024, 9, 28))];
         let filings = quarterly_filings();
 
         let expected_result: Vec<Finding> = Vec::new();

@@ -15,8 +15,8 @@ const FISCAL_YEAR: &str = "FY";
 /// Keeps the candidates of one filing that the cadence of their concept allows, and keeps every
 /// finding.
 ///
-/// `filing` is the filing that gave the candidates. A concept with [`Cadence::EveryPeriod`] keeps
-/// every candidate. A concept with [`Cadence::FiscalYearEnd`] keeps a candidate only if the
+/// `filing` is the filing that gave the candidates. A concept with [`Cadence::EveryPeriod`]
+/// or [`Cadence::WhenFiled`] keeps every candidate. A concept with [`Cadence::FiscalYearEnd`] keeps a candidate only if the
 /// filing has the fiscal period `FY` and the candidate is an instant within 7 days of the period of
 /// report of the filing. The Notes data set rounds the period of report to the month end, and a
 /// 52-53 week year ends up to 6 days away from it. If the filing has no period of report or no
@@ -64,7 +64,7 @@ pub fn keep_by_cadence(filing_candidates: FilingCandidates, filing: &Filing) -> 
 /// Returns `true` if the cadence of the concept of `candidate` allows its period in `filing`.
 fn is_kept(candidate: &Candidate, filing: &Filing) -> bool {
     match candidate.concept.cadence() {
-        Cadence::EveryPeriod => true,
+        Cadence::EveryPeriod | Cadence::WhenFiled => true,
         Cadence::FiscalYearEnd => is_fiscal_year_end_of(&candidate.period, filing),
     }
 }
@@ -90,7 +90,7 @@ mod tests {
     use super::*;
     use crate::core::alias::resolve_aliases;
     use crate::core::dedup::more_precise;
-    use crate::core::elements::{CanonicalElementKind, DebtMaturityConcept};
+    use crate::core::elements::{CanonicalElementKind, DebtMaturityConcept, ShareCountConcept};
     use crate::core::fact::AsIsFact;
     use crate::core::finding::Finding;
     use crate::core::fiscal_period::FiscalPeriod;
@@ -158,6 +158,27 @@ mod tests {
         let expected_result: Vec<CanonicalElementKind> = Vec::new();
 
         let result = kept_concepts(&facts, &quarterly_report);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_candidate_when_a_10_q_reports_a_concept_that_expects_no_period() {
+        let quarterly_report = report("10-Q", QUARTER_END, "Q3");
+        let mut held = candidate(
+            &source(quarterly_report.id.id(), quarterly_report.filed),
+            "5000",
+        );
+        held.concept = ShareCountConcept::TreasurySharesHeld.element();
+        held.period = Period::Instant { end: YEAR_END };
+        let filing_candidates = FilingCandidates {
+            candidates: vec![held],
+            findings: Vec::new(),
+        };
+
+        let expected_result = filing_candidates.clone();
+
+        let result = keep_by_cadence(filing_candidates, &quarterly_report);
 
         assert_eq!(result, expected_result);
     }

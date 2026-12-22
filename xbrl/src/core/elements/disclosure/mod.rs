@@ -15,4 +15,4 @@ pub mod share_count;
 
 pub use debt_maturities::DebtMaturityConcept;
 pub use per_share::PerShareConcept;
-pub use share_count::ShareCountConcept;
+pub use share_count::{ShareCountConcept, ShareKind, ShareMeasure};

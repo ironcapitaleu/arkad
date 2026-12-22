@@ -1,12 +1,12 @@
 ---
 source: xbrl/src/core/elements/
-last-verified: 2026-12-05
+last-verified: 2026-12-22
 update-frequency: on-code-change
 ---
 
 # Standard Concepts
 
-These are the 61 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 77 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -124,12 +124,29 @@ the total within ±5% (`Summed`), and a bucket has values only at fiscal year en
 
 ## Share Count (`ShareCountConcept`)
 
-A disclosure. Its concepts have no placement. Each value is an instant in the unit `shares`
-(`Measured`). A fact in another unit gives no candidate.
+A disclosure. Its concepts have no placement. Each value is in the unit `shares` (`Measured`). A
+fact in another unit gives no candidate. The three counts of shares bought cover a period, and each
+other count is an instant. The kind is none if the filed element does not name the stock.
 
-| Concept | Unit |
-| --- | --- |
-| SharesOutstanding | shares |
+| Concept | Kind | Measure | Cadence |
+| --- | --- | --- | --- |
+| SharesOutstanding | common | outstanding | EveryPeriod |
+| CommonSharesIssued | common | issued | WhenFiled |
+| CommonSharesAuthorized | common | authorized | WhenFiled |
+| PreferredSharesOutstanding | preferred | outstanding | WhenFiled |
+| PreferredSharesIssued | preferred | issued | WhenFiled |
+| PreferredSharesAuthorized | preferred | authorized | WhenFiled |
+| RedeemableSharesOutstanding | redeemable | outstanding | WhenFiled |
+| RedeemableSharesIssued | redeemable | issued | WhenFiled |
+| RedeemableSharesAuthorized | redeemable | authorized | WhenFiled |
+| UnspecifiedSharesOutstanding | none | outstanding | WhenFiled |
+| UnspecifiedSharesIssued | none | issued | WhenFiled |
+| TreasurySharesHeld | treasury | held | WhenFiled |
+| CommonTreasurySharesHeld | treasury | held | WhenFiled |
+| PreferredTreasurySharesHeld | treasury | held | WhenFiled |
+| SharesBoughtIntoTreasury | none | bought into treasury | WhenFiled |
+| SharesBoughtBack | none | bought back | WhenFiled |
+| SharesBoughtAndRetired | none | bought and retired | WhenFiled |
 
 ## Groups
 

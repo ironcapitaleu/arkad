@@ -462,8 +462,8 @@ sum implements the trait `Summed` (see "Extension Model").
 - `PerShare`: `EarningsPerShareBasic` and `EarningsPerShareDiluted`. A per-share value does not add
   with other lines, and it does not add over periods. `core/period/q4-from-fy@1` already skips it.
 - `DebtMaturities`: the maturity ladder and its total (see "Debt Maturities").
-- `ShareCount`: `SharesOutstanding`, the common shares outstanding at an instant (see "Shares
-  Outstanding").
+- `ShareCount`: 17 share counts, such as `SharesOutstanding`, the common shares outstanding at an
+  instant (see "Shares Outstanding" and "Share Counts as Filed").
 - Segments are not a disclosure. A segment value is a standard concept with a member of a segment
   axis, and "Segment Values" says how the tree applies to it.
 
@@ -543,7 +543,7 @@ xbrl/src/core/elements/
     mod.rs                       the disclosure modules
     per_share.rs                 PerShareConcept
     debt_maturities.rs           DebtMaturityConcept, its roles and cadences
-    share_count.rs               ShareCountConcept and its unit
+    share_count.rs               ShareCountConcept, its unit and cadences, ShareKind, ShareMeasure
 xbrl/src/core/statement/
   mod.rs                         FinancialStatement, StatementKind, Statement, StatementLine
   balance_sheet.rs               BalanceSheet view
@@ -581,7 +581,7 @@ pub trait Placed: Concept {
 - `Placed` is a subtrait of `Concept`, because every concept with a placement also has a name and
   a label. A disclosure implements `Concept` only, so the hierarchy alone says that a concept is a
   disclosure. A disclosure whose values add up, such as `DebtMaturities`, also implements
-  `Summed`, and `Timed` if a concept has values only at fiscal year ends (see "Debt Maturities").
+  `Summed`, and `Timed` if a concept does not have a value in every period (see "Debt Maturities").
 - A declarative macro defines each innermost enum and its `ALL` from one list of variants, so the
   two cannot drift.
 - A second macro defines each middle enum, `StatementConcept` and `DisclosureConcept`, from its
@@ -618,8 +618,8 @@ A change touches these places, and no others:
 | A group | an entry in the groups of the module of its parent | nothing else |
 | A start of a step from another statement | an entry in `STARTS` of the view, and its accessor | nothing else |
 | A disclosure, such as `PerShare` | a module with its enum and its `impl Concept`, a variant of `DisclosureConcept`, alias lists | nothing else |
-| A disclosure in one unit, such as `ShareCount` | the same, an `impl Measured` with the unit, the trait in the macro entry of the disclosure, and the test of the unit | nothing else |
-| A disclosure with a sum, such as `DebtMaturities` | the same, an `impl Summed` with its name and tolerance, an `impl Timed` if a concept has values only at fiscal year ends, these traits in the macro entry of the disclosure, and the test of each trait | nothing else |
+| A disclosure in one unit, such as `ShareCount` | the same, an `impl Measured` with the unit, an `impl Timed` if a concept does not have a value in every period, these traits in the macro entry of the disclosure, and the test of each trait | nothing else |
+| A disclosure with a sum, such as `DebtMaturities` | the same, an `impl Summed` with its name and tolerance, an `impl Timed` if a concept does not have a value in every period, these traits in the macro entry of the disclosure, and the test of each trait | nothing else |
 | A statement, such as changes in equity | a module in `elements/statement` with its enum, its `impl Concept` and `impl Placed`, and its groups, a variant of `StatementConcept`, `StatementKind`, and `FinancialStatement`, a view with `From` and `TryFrom` | nothing else |
 
 Each enum is `#[non_exhaustive]`, so a `match` outside the crate keeps compiling when a variant
@@ -786,7 +786,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `CashAndRestrictedCash` | top of the cash flow statement |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
-| `SharesOutstanding` | disclosure `ShareCount` |
+| `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
 
 No standard concept holds expenses, gains, or losses. No US GAAP concept holds their totals, no
 rule fills them, and no filer presents them. The cascade holds them in `OperatingExpenses`,
@@ -1241,9 +1241,11 @@ pub enum Cadence {
     EveryPeriod,
     /// Only the fiscal year ends.
     FiscalYearEnd,
+    /// Any period, and no period is expected. A period without a value is no gap.
+    WhenFiled,
 }
 
-/// A concept whose values can exist at fewer dates than the periods the entity reports.
+/// A concept whose enum gives the cadence of each variant.
 pub trait Timed: Concept {
     /// Returns the dates at which the concept has values.
     fn cadence(self) -> Cadence;
@@ -1314,19 +1316,20 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 
 ### Shares Outstanding
 
-The disclosure `ShareCount` holds `SharesOutstanding`: the number of common shares outstanding at
+The disclosure `ShareCount` holds the share counts of a company (see "Share Counts as Filed"). One
+of them is `SharesOutstanding`: the number of common shares outstanding at
 an instant, in the unit `shares`. Its alias list holds `CommonStockSharesOutstanding`, with the rule
 `us-gaap/alias/shares-outstanding@1`. [ADR 0115](../docs/adr/0115-shares-outstanding-as-a-disclosure-concept.md)
 records why it is a disclosure with a fixed unit.
 
 - It has no placement, so no group, no roll-up check, and no derivation of the tree reads it. It
-  implements neither `Summed` nor `Timed`.
+  does not implement `Summed`. Its cadence is `EveryPeriod`.
 - `core/period/q4-from-fy@1` skips it, because each value is an instant.
-- A fact with dimensions gives it no candidate, as for every disclosure. A filing that reports the
-  count only per class of stock has no value.
-- `ShareCountConcept` implements `Concept` and `Measured`, the trait of a concept whose values all
-  have one unit. Its unit is `shares`.
-- The middle macro entry `ShareCount(ShareCountConcept): Measured` generates
+- `resolve_aliases` gives it no candidate from a fact with dimensions, as for every disclosure.
+  "Share Total" says what a filing with a count per class of stock gives.
+- `ShareCountConcept` implements `Concept`, `Timed`, and `Measured`, the trait of a concept whose
+  values all have one unit. Its unit is `shares`.
+- The middle macro entry `ShareCount(ShareCountConcept): Measured + Timed` generates
   `CanonicalElementKind::unit`, which gives `None` for an enum without `Measured`. The helper
   macro `unit_of!` reads the trait list of one entry, as `cadence_of!` does for `Timed`.
 - `resolve_aliases` gives a concept with a unit no candidate from a fact in another unit. A filing
@@ -1774,9 +1777,8 @@ a member name only for the class letter. Except for a copied extension class, ea
 ### Share Counts as Filed
 
 > **Status:** decided in [ADR 0143](../docs/adr/0143-share-counts-as-filed.md) and
-> [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The code holds only
-> `SharesOutstanding`, with the rules of "Share Total". STA-903 adds the other concepts, and STA-896
-> removes the class sum.
+> [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The code holds the 17
+> concepts. `SharesOutstanding` has the rules of "Share Total" until STA-896 removes the class sum.
 
 Silver gives each share count of the 17 elements below as a candidate, with its class as filed. The
 disclosure `ShareCount` holds one standard concept per element. Other share elements, such as
@@ -1819,9 +1821,8 @@ filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` 
 values only, so it derives no fourth quarter of a flow.
 
 **No `Gap` findings.** `ShareCountConcept` implements `Timed`. `SharesOutstanding` has the cadence
-`EveryPeriod`. The 16 other concepts have the cadence `WhenFiled`, a new variant of `Cadence` that
-STA-903 adds: `keep_by_cadence` keeps each candidate, and `check_chronology` expects no period. The
-checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
+`EveryPeriod`. The 16 other concepts have the cadence `WhenFiled`: `keep_by_cadence` keeps each
+candidate, and `check_chronology` expects no period. The checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
 no gap.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
@@ -1833,8 +1834,9 @@ no gap.
 | One, on an axis of kind `EquityComponents` | `core/share-total/component@1` | As filed |
 
 A fact with another axis, or with two or more pairs, gives no candidate. It stays in `as_is_facts`.
-A conflict blocks only the candidate of its own concept, period, and pair. The 16 other concepts
-have these rules from the start. `SharesOutstanding` gets them with STA-896.
+A conflict blocks only the candidate of its own concept, period, and pair. The two place rules run
+in `core::share_place::add_share_places`, for the 16 other concepts. `SharesOutstanding` gets them
+with STA-896.
 
 **The total.** After STA-896, the rule `core/share-total/class-sum` and the rule for copied
 extension classes are gone. So a filing that counts its shares only per class has no total. The rule
@@ -2959,9 +2961,9 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
   - If no value of the timeline is a duration, as on a balance sheet, the gap has 0 quarters.
 - **Same periods for every timeline.** Every timeline of an entity expects the same periods. So a
   concept that a 10-Q filer reports only in its 10-K gets a gap for each quarter. This follows
-  "A 10-Q filer expects Q1, Q2, Q3, and FY" above. A concept with the cadence `FiscalYearEnd` of
-  the trait `Timed` is the exception: its timeline expects only the fiscal year ends (see "Debt
-  Maturities").
+  "A 10-Q filer expects Q1, Q2, Q3, and FY" above. Two cadences of the trait `Timed` are
+  the exceptions. A timeline with `FiscalYearEnd` expects only the fiscal year ends (see "Debt
+  Maturities"). A timeline with `WhenFiled` expects no period (see "Share Counts as Filed").
 - **Fiscal year change.** The filings count in the order they were filed, because a filing
   states its fiscal year end as of its filing date. An amendment does not count, because it can
   state the end of the year it amends. The text `0930` of the Notes data set and

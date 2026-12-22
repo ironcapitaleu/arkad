@@ -31,7 +31,7 @@ pub const CLASS_SUM: &str = "core/share-total/class-sum@2";
 /// The rule ID of a total from the equity component that holds the common stock.
 pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 
-/// The rule ID of the count of one class of stock.
+/// The rule ID of the count of one class of stock, for the common shares outstanding.
 pub const CLASS: &str = "core/share-total/class@1";
 
 /// The word before the letter of a class in a member name.
@@ -422,7 +422,7 @@ fn place_of(dimensions: &Dimensions, axes: &dyn ShareClassAxes) -> Option<Place>
 
 /// Returns the candidate of `element` without dimensions, with the filing, period, and unit of
 /// `fact`.
-fn candidate(
+pub(super) fn candidate(
     fact: &AsIsFact,
     element: CanonicalElementKind,
     registry: &Registry<'_>,

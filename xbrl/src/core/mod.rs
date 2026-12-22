@@ -41,6 +41,7 @@
 //! - [`scope`]: The part of a standard concept that a value covers.
 //! - [`segment`]: The segment reconciliation of one filing.
 //! - [`series`]: The rules that run on every filing of one entity.
+//! - [`share_place`]: The share counts of one filing per class of stock and per component of equity.
 //! - [`share_total`]: The total of shares outstanding of one filing from its share classes.
 //! - [`standardized`]: One value of one standard concept.
 //! - [`statement`]: The financial statements, laid out by their roll-up trees.
@@ -83,6 +84,7 @@ pub mod rule;
 pub mod scope;
 pub mod segment;
 pub mod series;
+pub mod share_place;
 pub mod share_total;
 pub mod standardized;
 pub mod statement;
