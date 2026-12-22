@@ -714,10 +714,10 @@ name a later date. Each value is rounded.
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | Measured | None |
-| 2. `build_mirror_standardized_facts` | 8.68 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 2. `build_mirror_standardized_facts` | 5.94 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.34 GB | Measured on 2026-12-22, with the `SELECT` alone | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.15 GB on a day without a changed unit. About 0.3 GB on a day with one | 0.15 GB measured on a day without a changed unit. A changed unit adds the `DELETE` of step 5 of "The Ledger of Candidate Units", the size of `mirror_share_totals`, an estimated 0.14 GB, the size of `mirror_share_counts`, and the read of the changed units: 10 MB for a filing day, about 12 MB for a Notes unit. Not measured | 20 GB |
-| 5. `build_mirror_member_labels` | 3.14 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The table `mirror_share_counts` was empty, so the read of its `filing_id` and `member` is not in the number | 20 GB |
+| 5. `build_mirror_member_labels` | 3.10 GB | Measured on 2026-12-22, with the body of the procedure on a temp table. The table `mirror_share_counts` was empty, so the read of its `filing_id` and `member` is not in the number | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_tickers` | 0.02 GB | Measured | 5 GB |
 | 8. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |

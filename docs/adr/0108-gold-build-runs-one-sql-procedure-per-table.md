@@ -96,8 +96,9 @@ replay it needs 22.54 GB, above its cap of 20 GB, so the daily build fails.
 ### Consequences
 
 - The bill of the two steps follows the size of the current units, not the count of the replays. On
-  2026-12-22 the steps billed 8.68 GB and 3.14 GB, against 22.54 GB and 15.58 GB through the views.
-  The count and the hash of the rows were the same.
+  2026-12-22 the steps billed 5.94 GB and 3.10 GB, against 22.54 GB and 15.58 GB through the views.
+  The count and the hash of the rows were the same. A read of the same columns of the one current
+  base of `standardized_facts` billed 5.63 GB, so the facts step reads one copy.
 - These two files use the variables `current_unit_keys` and `current_paths` next to `${gold}` and
   `${silver}`. A case of `gold/tests/run.py` sets them in `args`.
 - If another step that reads a view passes 5 GB, give it the same two variables.

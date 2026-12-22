@@ -20,7 +20,8 @@ ID and the bytes billed. It exits with status 1 if a check or a case fails.
 
 1. It checks the filter on the silver units in each file of `gold/sql/`. A file fails the run in
    one of these cases:
-   - A statement reads a table `<dataset>_all_units` and holds no `unit_key IN UNNEST(`.
+   - A statement reads tables of all units, such as `candidates_all_units` or
+     `findings_all_units_of_series`, and holds fewer filters `unit_key IN UNNEST(` than such tables.
    - It holds `(source, unit_key)` or `(unit_key, source)`.
    - It holds a `STRUCT(` with `unit_key` in its arguments.
 

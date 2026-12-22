@@ -40,6 +40,7 @@ SILVER_PATH_COLUMNS = {
     "filings": ["source", "unit_key"],
     "candidates": ["source", "unit_key"],
     "findings": ["source", "unit_key"],
+    "findings_all_units_of_series": ["unit_key"],
     "member_labels": ["source", "unit_key"],
     "filing_templates": ["source", "unit_key"],
     "standardized_facts": ["unit_key"],
@@ -133,11 +134,13 @@ def lint_sql_files():
 def lint_unit_filter(text):
     """Returns why the text reads every silver unit, or `None`."""
     for statement in text.split(";"):
-        table = ALL_UNITS_TABLE.search(statement)
-        if table and not UNIT_KEY_IN_UNNEST.search(statement):
+        tables = [match.group(0) for match in ALL_UNITS_TABLE.finditer(statement)]
+        filters = len(UNIT_KEY_IN_UNNEST.findall(statement))
+        if filters < len(tables):
+            names = ", ".join(f"`{table}`" for table in tables)
             return (
-                f"a statement reads `{table.group(0)}` with no `unit_key IN UNNEST(`, "
-                "so it reads every unit"
+                f"a statement reads {names} with {filters} of {len(tables)} filters "
+                "`unit_key IN UNNEST(`, so it reads every unit of a table"
             )
     for match in STRUCT_CALL.finditer(text):
         if "unit_key" in parenthesized(text, match.end() - 1):
