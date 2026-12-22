@@ -739,16 +739,16 @@ name a later date. Each value is rounded.
 | 6. `build_mirror_segment_axes` | 0.01 GB | The view `silver.segment_axes` held 12 rows of `us-gaap/2026` in dev on 2026-12-09, under the minimum of 10 MB. Not measured | 20 GB |
 | 7. `build_mirror_filing_templates` | About 0.1 GB | Six short columns and the path columns of at most one row per filing and source. Not measured | 20 GB |
 | 8. `build_tickers` | 0.02 GB | Measured | 5 GB |
-| 9. `build_companies` | 1.18 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
+| 9. `build_companies` | 1.18 GB | Measured without `mirror_filing_templates`. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 10. `build_filings` | 0.05 GB | Measured | 5 GB |
 | 11. `build_statement_periods` | 1.26 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 12. `build_statement_lines` | 2.39 GB | Measured. The segment rows add an estimated 0.2 GB | 5 GB |
 | 13. `build_split_events` | About 0.15 GB, plus `mirror_share_counts` | It reads `mirror_share_totals` and `mirror_filings`: 0.15 GB by a dry run on 2026-12-22. It also reads the rows of `SharesOutstanding` of `mirror_share_counts`, not measured | 5 GB |
 | 14. `build_shares` | About 0.15 GB | As step 13. Not measured | 5 GB |
 | 15. `build_per_share_lines` | 1.08 GB | Measured | 5 GB |
-| 16. `build_metrics` | 1.00 GB | Measured | 5 GB |
+| 16. `build_metrics` | 1.00 GB | Measured without `companies` | 5 GB |
 | 17. `build_screener` | 1.01 GB | Measured | 5 GB |
-| 18. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, the columns `filing_id`, `filed`, and `accepted` of `mirror_filings`, `statement_periods`, and `mirror_member_labels`: about 0.1 GB. Not measured. | 5 GB |
+| 18. `build_segments` | About 1.6 GB | Seven columns of all rows of `mirror_standardized_facts`: about 15 million rows of about 100 bytes, 1.5 GB. `mirror_segment_axes`, six columns of `mirror_filings`, `statement_periods`, `mirror_member_labels`, and `mirror_filing_templates`: about 0.1 GB. Not measured. | 5 GB |
 | 19. `build_share_counts` | About 0.1 GB, plus `mirror_share_counts` | `mirror_filings` and `mirror_member_labels` hold 0.1 GB. `mirror_share_counts` is not measured: about 3 GB, for 17 concepts with about 0.9 million rows each, as in `mirror_share_totals`, and about 200 bytes per row. Classes and components add rows. Most concepts have fewer rows | 5 GB |
 | 20. `build_files` | 1.24 GB, plus `share_counts` | Measured without `share_counts`, which holds about 1 GB by an estimate | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |

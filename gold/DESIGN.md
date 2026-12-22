@@ -245,7 +245,9 @@ A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenu
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
-for one of these lines, the line keeps it, but the margin stays `null`.
+for one of these lines, the line keeps it, but the margin stays `null`. Every other template keeps
+both margins where the lines have values. An insurer without these lines has no margin, by the rule
+for a missing input.
 
 Every balance sheet reports cash, so `cash_and_investments` needs `CashAndEquivalents`. A company
 without short-term investments reports no such line, so a missing `ShortTermInvestments` counts as
@@ -508,7 +510,8 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 - **`parent_member`**: the member of the business segment that holds the entry. It is set for each
   `subsegment` entry, and for a `product` entry that the company files inside one business segment,
   as Alphabet files its products inside Google Services. It is `null` for the other entries. No
-  value of an entry counts in its parent: a reader never adds a part to its segment.
+  value of an entry counts in its parent: a reader never adds a part to its segment
+  ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
 - **`template`**: the industry template of the segment, or `null`. Gold takes it from the filings
   that give a member of the segment a template, by the two steps of "`company`". An entry with a
   parent has none, because silver gives a template to a member on one axis only. Silver writes no
