@@ -248,6 +248,22 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_share_count_when_it_has_no_values() {
+        let body = json!({"share_counts": {"counts": [
+            {"period_ends": ["2025-06-30"], "period_starts": null, "filed": ["2025-08-01"]}
+        ]}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'share_counts.counts.0' has 1 entries in 'period_ends' and 0 in 'values'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_pass_when_a_share_count_has_no_period_starts() {
         let body = json!({"share_counts": {"counts": [
             {"period_ends": ["2025-06-30"], "period_starts": null, "values": [7], "filed": ["2025-08-01"]}
