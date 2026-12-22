@@ -221,7 +221,7 @@ Then:
    - The brief says "report, do not merge".
    - The PR carries the label `needs-human`, unless the brief of a routine lets the run remove it.
    - The `AGENT` label of the ticket is `pr-only` or `needs-human`.
-   - The ticket has no label of the group `AGENT`, but its history shows one.
+   - The PR description names an `AGENT` label, and the ticket has none now.
    - The PR implements a ticket that you cannot read.
    - The PR changes a resource in `deploy/tofu/` that holds data, and the owner did not agree. Ask
      the owner first, as `AGENTS.md`, "Pull Request Creation", says.
