@@ -262,6 +262,7 @@ fn us_gaap_all(names: &[&str]) -> Vec<ConceptName> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::sync::LazyLock;
 
     use jiff::civil::Date;
     use pretty_assertions::assert_eq;
@@ -275,7 +276,7 @@ mod tests {
     use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::taxonomy::removed::RemovedElements;
     use crate::core::taxonomy::template::TemplateRules;
-    use crate::core::template::assign_template;
+    use crate::core::template::{TemplateAssignment, assign_template};
     use crate::tests::fixtures::sample_fact::{date, fact, filing, source};
     use crate::us_gaap::UsGaap;
 
@@ -309,38 +310,41 @@ mod tests {
         report
     }
 
-    /// Returns the template, the rule, and the reason of a 10-Q with `facts` and the SIC code
-    /// `sic`.
-    fn assigned(sic: &str, facts: &[AsIsFact]) -> Option<(Template, String, String)> {
-        let us_gaap = UsGaap::new();
-        let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
+    static US_GAAP: LazyLock<UsGaap> = LazyLock::new(UsGaap::new);
+
+    /// Returns a registry of the US GAAP plug-in and its template rules.
+    fn us_gaap_registry() -> Registry<'static> {
+        Registry::with_plugins(vec![Plugin::Taxonomy(&*US_GAAP)])
             .expect("Given one plug-in with distinct families, the registry should always start")
-            .with_template_rules(&us_gaap)
-            .expect("Given the rules of the one plug-in, the registry should always take them");
-        let report = quarterly_report(sic);
-        assign_template(&more_precise(facts), &report, &registry).map(|assignment| {
-            (
-                assignment.template,
-                assignment.rule.to_string(),
-                assignment.reason,
-            )
-        })
+            .with_template_rules(&*US_GAAP)
+            .expect("Given the rules of the one plug-in, the registry should always take them")
     }
 
-    /// Returns the reason per value of `values`, for a filing of the SIC code `sic` with 100000 of
-    /// `Assets` and `Liabilities` and the value under `name`.
-    fn reasons(sic: &str, name: &str, values: &[&str]) -> Vec<String> {
-        values
-            .iter()
-            .filter_map(|value| {
-                let facts = [
-                    instant("Assets", "100000"),
-                    instant("Liabilities", "100000"),
-                    instant(name, value),
-                ];
-                assigned(sic, &facts).map(|(_, _, reason)| reason)
-            })
-            .collect()
+    /// Returns the template, the rule, and the reason of `assignment`.
+    fn summary(assignment: TemplateAssignment) -> (Template, String, String) {
+        (
+            assignment.template,
+            assignment.rule.to_string(),
+            assignment.reason,
+        )
+    }
+
+    /// Returns the facts of a filing with 100000 of `Assets` and `Liabilities`, and `value` of
+    /// `name`.
+    fn share_of_100000(name: &str, value: &str) -> [AsIsFact; 3] {
+        [
+            instant("Assets", "100000"),
+            instant("Liabilities", "100000"),
+            instant(name, value),
+        ]
+    }
+
+    /// Returns the facts of a filing with 1000 of `Assets` and `Liabilities`, and the values
+    /// `parts`.
+    fn parts_of_1000(parts: &[(&str, &str)]) -> Vec<AsIsFact> {
+        let mut facts = vec![instant("Assets", "1000"), instant("Liabilities", "1000")];
+        facts.extend(parts.iter().map(|(name, value)| instant(name, value)));
+        facts
     }
 
     #[test]
@@ -350,6 +354,9 @@ mod tests {
             instant("Liabilities", "4719177000000"),
             instant("Deposits", "2780793000000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::Bank,
@@ -357,7 +364,7 @@ mod tests {
             "Deposits 58.9% of Liabilities".to_owned(),
         ));
 
-        let result = assigned("6021", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
@@ -369,6 +376,9 @@ mod tests {
             instant("Liabilities", "2055497000000"),
             instant("Deposits", "567875000000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6211");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::Bank,
@@ -376,7 +386,7 @@ mod tests {
             "Deposits 27.6% of Liabilities".to_owned(),
         ));
 
-        let result = assigned("6211", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
@@ -394,6 +404,9 @@ mod tests {
             quarter("PremiumsEarnedNet", "21869000000"),
             quarter("Revenues", "23192000000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6331");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::Insurer,
@@ -401,7 +414,7 @@ mod tests {
             "PolicyLiabilities 80.1% of Liabilities".to_owned(),
         ));
 
-        let result = assigned("6331", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
@@ -413,6 +426,9 @@ mod tests {
             instant("Liabilities", "540279000000"),
             instant("LiabilityForFuturePolicyBenefits", "16712000000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6331");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::Insurer,
@@ -420,7 +436,7 @@ mod tests {
             "sic:6331".to_owned(),
         ));
 
-        let result = assigned("6331", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
@@ -432,6 +448,9 @@ mod tests {
             instant("Liabilities", "14272962000"),
             instant("InvestmentBuildingAndBuildingImprovements", "34209438000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::RealEstate,
@@ -439,7 +458,7 @@ mod tests {
             "RealEstate 111.7% of Assets".to_owned(),
         ));
 
-        let result = assigned("6798", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
@@ -452,6 +471,9 @@ mod tests {
             instant("Liabilities", "255524000000"),
             instant("LiabilitiesCurrent", "111967000000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("3711");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::Industrial,
@@ -459,61 +481,156 @@ mod tests {
             "AssetsCurrent reported".to_owned(),
         ));
 
-        let result = assigned("3711", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_match_deposits_only_from_25_to_100_percent_for_us_gaap() {
-        let values = ["24999", "25000", "100000", "100001"];
+        let filings =
+            ["24999", "25000", "100000", "100001"].map(|value| share_of_100000("Deposits", value));
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
-            "No rule matched",
-            "Deposits 25.0% of Liabilities",
-            "Deposits 100.0% of Liabilities",
-            "No rule matched",
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("Deposits 25.0% of Liabilities".to_owned()),
+            Some("Deposits 100.0% of Liabilities".to_owned()),
+            Some("No rule matched".to_owned()),
         ];
 
-        let result = reasons("6021", "Deposits", &values);
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_match_policy_liabilities_only_from_25_to_120_percent_for_us_gaap() {
-        let values = ["24999", "25000", "120000", "120001"];
+        let filings = ["24999", "25000", "120000", "120001"]
+            .map(|value| share_of_100000("UnearnedPremiums", value));
+        let report = quarterly_report("6411");
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
-            "No rule matched",
-            "PolicyLiabilities 25.0% of Liabilities",
-            "PolicyLiabilities 120.0% of Liabilities",
-            "No rule matched",
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("PolicyLiabilities 25.0% of Liabilities".to_owned()),
+            Some("PolicyLiabilities 120.0% of Liabilities".to_owned()),
+            Some("No rule matched".to_owned()),
         ];
 
-        let result = reasons("6411", "UnearnedPremiums", &values);
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_match_premiums_only_from_50_percent_of_revenues_for_us_gaap() {
-        let values = ["49999", "50000"];
+        let filings = ["49999", "50000"].map(|premiums| {
+            [
+                instant("Assets", "100000"),
+                quarter("Revenues", "100000"),
+                quarter("PremiumsEarnedNet", premiums),
+            ]
+        });
+        let report = quarterly_report("6411");
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
-            "No rule matched".to_owned(),
-            "PremiumsEarnedNet 50.0% of Revenues".to_owned(),
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("PremiumsEarnedNet 50.0% of Revenues".to_owned()),
         ];
 
-        let result: Vec<String> = values
-            .iter()
-            .filter_map(|value| {
-                let facts = [
-                    instant("Assets", "100000"),
-                    quarter("Revenues", "100000"),
-                    quarter("PremiumsEarnedNet", value),
-                ];
-                assigned("6411", &facts).map(|(_, _, reason)| reason)
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_broker_assets_only_from_25_percent_for_us_gaap() {
+        let filings = ["24999", "25000"].map(|value| share_of_100000("SecuritiesBorrowed", value));
+        let report = quarterly_report("6211");
+        let registry = us_gaap_registry();
+
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("BrokerAssets 25.0% of Assets, sic:6211".to_owned()),
+        ];
+
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_real_estate_only_from_40_percent_for_us_gaap() {
+        let filings =
+            ["39999", "40000"].map(|value| share_of_100000("RealEstateInvestments", value));
+        let report = quarterly_report("7011");
+        let registry = us_gaap_registry();
+
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("RealEstate 40.0% of Assets".to_owned()),
+        ];
+
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_real_estate_and_property_only_from_40_percent_for_us_gaap() {
+        let filings =
+            ["39999", "40000"].map(|value| share_of_100000("PropertyPlantAndEquipmentNet", value));
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
+
+        let expected_result = [
+            Some("No rule matched".to_owned()),
+            Some("RealEstateAndProperty 40.0% of Assets, sic:6798".to_owned()),
+        ];
+
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_match_broker_assets_only_for_the_broker_codes() {
+        let codes = ["6199", "6200", "6221", "6299", "6300"];
+        let facts = [
+            instant("Assets", "100000"),
+            instant("SecuritiesBorrowed", "100000"),
+        ];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
+
+        let expected_result = vec!["6200", "6299"];
+
+        let result: Vec<&str> = codes
+            .into_iter()
+            .filter(|code| {
+                assign_template(&copies, &quarterly_report(code), &registry)
+                    .is_some_and(|assignment| assignment.template == Template::BrokerDealer)
             })
             .collect();
 
@@ -521,72 +638,24 @@ mod tests {
     }
 
     #[test]
-    fn should_match_broker_assets_only_from_25_percent_for_us_gaap() {
-        let values = ["24999", "25000"];
-
-        let expected_result = vec!["No rule matched", "BrokerAssets 25.0% of Assets, sic:6211"];
-
-        let result = reasons("6211", "SecuritiesBorrowed", &values);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_match_real_estate_only_from_40_percent_for_us_gaap() {
-        let values = ["39999", "40000"];
-
-        let expected_result = vec!["No rule matched", "RealEstate 40.0% of Assets"];
-
-        let result = reasons("7011", "RealEstateInvestments", &values);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_match_real_estate_and_property_only_from_40_percent_for_us_gaap() {
-        let values = ["39999", "40000"];
-
-        let expected_result = vec![
-            "No rule matched",
-            "RealEstateAndProperty 40.0% of Assets, sic:6798",
-        ];
-
-        let result = reasons("6798", "PropertyPlantAndEquipmentNet", &values);
-
-        assert_eq!(result, expected_result);
-    }
-
-    /// Returns each code of `codes` for which a filing with 100000 of `Assets` and of `name` gets
-    /// `template`.
-    fn codes_with<'a>(template: Template, name: &str, codes: &[&'a str]) -> Vec<&'a str> {
-        let facts = [instant("Assets", "100000"), instant(name, "100000")];
-        codes
-            .iter()
-            .copied()
-            .filter(|code| {
-                assigned(code, &facts).is_some_and(|(assigned, _, _)| assigned == template)
-            })
-            .collect()
-    }
-
-    #[test]
-    fn should_match_broker_assets_only_for_the_broker_codes() {
-        let codes = ["6199", "6200", "6221", "6299", "6300"];
-
-        let expected_result = vec!["6200", "6299"];
-
-        let result = codes_with(Template::BrokerDealer, "SecuritiesBorrowed", &codes);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
     fn should_match_property_only_for_the_real_estate_codes() {
         let codes = ["6499", "6500", "6599", "6600", "6797", "6798", "6799"];
+        let facts = [
+            instant("Assets", "100000"),
+            instant("PropertyPlantAndEquipmentNet", "100000"),
+        ];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
 
         let expected_result = vec!["6500", "6599", "6798"];
 
-        let result = codes_with(Template::RealEstate, "PropertyPlantAndEquipmentNet", &codes);
+        let result: Vec<&str> = codes
+            .into_iter()
+            .filter(|code| {
+                assign_template(&copies, &quarterly_report(code), &registry)
+                    .is_some_and(|assignment| assignment.template == Template::RealEstate)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -594,10 +663,19 @@ mod tests {
     #[test]
     fn should_match_insurance_carrier_only_for_the_carrier_codes() {
         let codes = ["6299", "6300", "6399", "6400"];
+        let facts = [instant("Assets", "100000"), instant("Goodwill", "100000")];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
 
         let expected_result = vec!["6300", "6399"];
 
-        let result = codes_with(Template::Insurer, "Goodwill", &codes);
+        let result: Vec<&str> = codes
+            .into_iter()
+            .filter(|code| {
+                assign_template(&copies, &quarterly_report(code), &registry)
+                    .is_some_and(|assignment| assignment.template == Template::Insurer)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -615,6 +693,8 @@ mod tests {
             instant("Liabilities", "100000"),
             instant("Assets", "100000"),
         ];
+        let report = quarterly_report("6211");
+        let registry = us_gaap_registry();
 
         let expected_result = vec![
             "us-gaap/template/classified@1",
@@ -626,7 +706,10 @@ mod tests {
         ];
 
         let result: Vec<String> = (0..6)
-            .filter_map(|dropped| assigned("6211", &facts[dropped..]).map(|(_, rule, _)| rule))
+            .filter_map(|dropped| {
+                assign_template(&more_precise(&facts[dropped..]), &report, &registry)
+                    .map(|assignment| assignment.rule.to_string())
+            })
             .collect();
 
         assert_eq!(result, expected_result);
@@ -638,6 +721,9 @@ mod tests {
             instant("RealEstateInvestmentPropertyNet", "50000"),
             instant("Assets", "100000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6331");
+        let registry = us_gaap_registry();
 
         let expected_result = Some((
             Template::RealEstate,
@@ -645,17 +731,9 @@ mod tests {
             "RealEstate 50.0% of Assets".to_owned(),
         ));
 
-        let result = assigned("6331", &facts);
+        let result = assign_template(&copies, &report, &registry).map(summary);
 
         assert_eq!(result, expected_result);
-    }
-
-    /// Returns the reason for a filing of the SIC code `sic` with 1000 of `Assets` and
-    /// `Liabilities`, and the values `parts`.
-    fn reason_of(sic: &str, parts: &[(&str, &str)]) -> Option<String> {
-        let mut facts = vec![instant("Assets", "1000"), instant("Liabilities", "1000")];
-        facts.extend(parts.iter().map(|(name, value)| instant(name, value)));
-        assigned(sic, &facts).map(|(_, _, reason)| reason)
     }
 
     #[test]
@@ -666,10 +744,15 @@ mod tests {
             ("InterestBearingDepositLiabilities", "900"),
             ("NoninterestBearingDepositLiabilities", "1"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("Deposits 32.0% of Liabilities".to_owned());
 
-        let result = reason_of("6021", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -681,10 +764,15 @@ mod tests {
             ("InterestBearingDepositLiabilities", "400"),
             ("NoninterestBearingDepositLiabilities", "50"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("Deposits 45.0% of Liabilities".to_owned());
 
-        let result = reason_of("6021", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -696,10 +784,15 @@ mod tests {
             ("NoninterestBearingDepositLiabilitiesDomestic", "50"),
             ("InterestBearingDepositLiabilitiesForeign", "7"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6021");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("Deposits 35.7% of Liabilities".to_owned());
 
-        let result = reason_of("6021", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -717,10 +810,15 @@ mod tests {
             ("PolicyholderContractDeposits", "5"),
             ("PolicyholderFunds", "900"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6331");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("PolicyLiabilities 31.5% of Liabilities".to_owned());
 
-        let result = reason_of("6331", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -733,10 +831,15 @@ mod tests {
             ("UnearnedPremiums", "10"),
             ("PolicyholderFunds", "5"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6331");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("PolicyLiabilities 31.5% of Liabilities".to_owned());
 
-        let result = reason_of("6331", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -750,10 +853,15 @@ mod tests {
             ("SecuritiesPurchasedUnderAgreementsToResell", "4"),
             ("FinancialInstrumentsOwnedAtFairValue", "50"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6211");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("BrokerAssets 37.5% of Assets, sic:6211".to_owned());
 
-        let result = reason_of("6211", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -765,18 +873,71 @@ mod tests {
             ("RealEstateInvestmentPropertyAtCost", "390"),
             ("PropertyPlantAndEquipmentNet", "200"),
         ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
 
         let expected_result = Some("RealEstateAndProperty 50.0% of Assets, sic:6798".to_owned());
 
-        let result = reason_of("6798", &parts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_property_with_finance_leases_when_the_property_alone_is_missing() {
+        let parts = [
+            ("RealEstateInvestmentPropertyNet", "300"),
+            (
+                "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+                "200",
+            ),
+        ];
+        let facts = parts_of_1000(&parts);
+        let copies = more_precise(&facts);
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
+
+        let expected_result = Some("RealEstateAndProperty 50.0% of Assets, sic:6798".to_owned());
+
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_first_real_estate_concept_when_the_filing_reports_several() {
+        // Each step drops the first fact, which holds the value that the step before read.
+        let facts = [
+            instant("RealEstateInvestmentPropertyNet", "500"),
+            instant("RealEstateInvestments", "600"),
+            instant("RealEstateInvestmentPropertyAtCost", "700"),
+            instant("InvestmentBuildingAndBuildingImprovements", "800"),
+            instant("Assets", "1000"),
+        ];
+        let report = quarterly_report("6798");
+        let registry = us_gaap_registry();
+
+        let expected_result = [
+            Some("RealEstate 50.0% of Assets".to_owned()),
+            Some("RealEstate 60.0% of Assets".to_owned()),
+            Some("RealEstate 70.0% of Assets".to_owned()),
+            Some("RealEstate 80.0% of Assets".to_owned()),
+        ];
+
+        let result = [0, 1, 2, 3].map(|dropped| {
+            assign_template(&more_precise(&facts[dropped..]), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_hold_the_seven_rules_in_the_fixed_order_for_us_gaap() {
-        let us_gaap = UsGaap::new();
-
         let expected_result = vec![
             (
                 "us-gaap/template/classified@1".to_owned(),
@@ -805,7 +966,7 @@ mod tests {
             ),
         ];
 
-        let result: Vec<(String, Template)> = us_gaap
+        let result: Vec<(String, Template)> = US_GAAP
             .template_rules()
             .iter()
             .map(|rule| (rule.rule().to_string(), rule.template()))
@@ -816,24 +977,21 @@ mod tests {
 
     #[test]
     fn should_end_with_a_rule_that_always_matches_for_us_gaap() {
-        let us_gaap = UsGaap::new();
-
         let always = [TemplateCondition::new(TemplateTest::Always)];
         let expected_result = Some(always.as_slice());
 
-        let result = us_gaap.template_rules().last().map(TemplateRule::any_of);
+        let result = US_GAAP.template_rules().last().map(TemplateRule::any_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_share_no_rule_id_for_the_rules_of_us_gaap() {
-        let us_gaap = UsGaap::new();
         let mut seen = BTreeSet::new();
 
         let expected_result: Vec<&RuleId> = Vec::new();
 
-        let result: Vec<&RuleId> = us_gaap
+        let result: Vec<&RuleId> = US_GAAP
             .template_rules()
             .iter()
             .map(TemplateRule::rule)
@@ -859,19 +1017,17 @@ mod tests {
 
     #[test]
     fn should_find_reference_data_for_every_concept_of_the_template_rules() {
-        let us_gaap = UsGaap::new();
-
         let expected_result: Vec<&ConceptName> = Vec::new();
 
-        let result: Vec<&ConceptName> = us_gaap
+        let result: Vec<&ConceptName> = US_GAAP
             .template_rules()
             .iter()
             .flat_map(TemplateRule::any_of)
             .flat_map(|condition| concepts_of(condition.test()))
-            .chain([us_gaap.total_assets()])
-            .chain(us_gaap.classified_concepts())
+            .chain([US_GAAP.total_assets()])
+            .chain(US_GAAP.classified_concepts())
             .filter(|concept| {
-                us_gaap.element(concept).is_none() && us_gaap.removed_element(concept).is_none()
+                US_GAAP.element(concept).is_none() && US_GAAP.removed_element(concept).is_none()
             })
             .collect();
 

@@ -175,8 +175,8 @@ pub struct TemplateAssignment {
 ///
 /// - The end of the total assets nearest to the period of report is the balance sheet date. If two
 ///   ends are equally near, the later one counts.
-/// - The unit of that value is the currency. If it has several units, the first in text order
-///   counts. The rules read no value in another unit.
+/// - The unit of that value is the currency. If total assets have several units on that date, the
+///   first in text order counts. The rules read no value in another unit.
 /// - Both amounts of a [`TemplateTest::Share`] are instants at the balance sheet date, or they cover
 ///   the longest duration that ends there and has both values.
 /// - A value key with a conflict gives no amount, but it counts as reported.
@@ -269,15 +269,17 @@ fn consolidated_entries<'a>(copies: &Copies<'a>, entity: &EntityId) -> Vec<Entry
     copies
         .facts()
         .iter()
-        .map(|fact| vec![*fact])
-        .chain(copies.conflicts().iter().cloned())
+        .map(std::slice::from_ref)
+        .chain(copies.conflicts().iter().map(Vec::as_slice))
         .filter(|ranks| {
             let context = &ranks[0].context;
             context.dimensions.is_empty()
                 && context.entity == *entity
                 && ranks.iter().any(|rank| numeric(rank).is_some())
         })
-        .map(|ranks| Entry { ranks })
+        .map(|ranks| Entry {
+            ranks: ranks.to_vec(),
+        })
         .collect()
 }
 
@@ -398,19 +400,19 @@ impl<'e, 'a> BalanceSheet<'e, 'a> {
     /// Returns the instant at the balance sheet date, then each duration of `concept` that ends
     /// there, the longest first.
     fn periods(&self, concept: &ConceptName) -> Vec<Period> {
-        let balance_sheet_date = self.assets.period();
+        let balance_sheet_instant = self.assets.period();
         let mut durations: Vec<Period> = self
             .entries
             .keys()
             .filter(|(reported, period)| {
                 *reported == concept
                     && matches!(period, Period::Duration(_))
-                    && period.end() == balance_sheet_date.end()
+                    && period.end() == balance_sheet_instant.end()
             })
             .map(|(_, period)| *period)
             .collect();
         durations.sort_by_key(Period::start);
-        std::iter::once(balance_sheet_date)
+        std::iter::once(balance_sheet_instant)
             .chain(durations)
             .collect()
     }
@@ -467,6 +469,7 @@ impl Share {
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
+    use std::sync::LazyLock;
 
     use pretty_assertions::assert_eq;
 
@@ -477,7 +480,7 @@ mod tests {
     use crate::core::period::Duration;
     use crate::core::taxonomy::Taxonomy;
     use crate::tests::fixtures::sample_fact::{date, fact, filing, source};
-    use crate::tests::fixtures::sample_taxonomy::{declaration, plugin};
+    use crate::tests::fixtures::sample_taxonomy::{FakeTaxonomy, declaration, plugin};
     use crate::us_gaap::UsGaap;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -535,27 +538,22 @@ mod tests {
         filing("10-Q", QUARTER_END, "1231")
     }
 
-    /// Returns the assignment of the US GAAP rules for `report` with `facts`.
-    fn assigned(report: &Filing, facts: &[AsIsFact]) -> Option<TemplateAssignment> {
-        let us_gaap = UsGaap::new();
-        let registry = Registry::new(vec![&us_gaap])
+    static US_GAAP: LazyLock<UsGaap> = LazyLock::new(UsGaap::new);
+
+    /// Returns a registry of the US GAAP plug-in and its template rules.
+    fn us_gaap_registry() -> Registry<'static> {
+        Registry::new(vec![&*US_GAAP])
             .expect("Given one plug-in with distinct families, the registry should always start")
-            .with_template_rules(&us_gaap)
-            .expect("Given the rules of the one plug-in, the registry should always take them");
-        assign_template(&more_precise(facts), report, &registry)
+            .with_template_rules(&*US_GAAP)
+            .expect("Given the rules of the one plug-in, the registry should always take them")
     }
 
-    /// Returns the reason of the assignment for the 10-Q with `facts`.
-    fn reason(facts: &[AsIsFact]) -> Option<String> {
-        assigned(&quarterly_report(), facts).map(|assignment| assignment.reason)
-    }
-
-    /// Returns the concept and the copy rank of each input for the 10-Q with `facts`.
-    fn inputs(facts: &[AsIsFact]) -> Vec<(String, u16)> {
-        assigned(&quarterly_report(), facts)
-            .into_iter()
-            .flat_map(|assignment| assignment.inputs)
-            .map(|key| (key.concept.local_name().to_owned(), key.copy_rank))
+    /// Returns the concept and the copy rank of each input of `assignment`.
+    fn input_names(assignment: &TemplateAssignment) -> Vec<(&str, u16)> {
+        assignment
+            .inputs
+            .iter()
+            .map(|key| (key.concept.local_name(), key.copy_rank))
             .collect()
     }
 
@@ -592,7 +590,6 @@ mod tests {
 
     #[test]
     fn should_name_the_filing_the_rule_and_the_inputs_when_a_rule_matches() {
-        let us_gaap = UsGaap::new();
         let report = quarterly_report();
         let deposits = instant("Deposits", "600");
         let liabilities = instant("Liabilities", "900");
@@ -601,6 +598,8 @@ mod tests {
             liabilities.clone(),
             deposits.clone(),
         ];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
 
         let expected_result = Some(TemplateAssignment {
             filing: report.id.clone(),
@@ -611,35 +610,37 @@ mod tests {
             rule: RuleId::from_str("us-gaap/template/deposits@1").expect(
                 "Given a hardcoded rule ID in the documented form, the parse should always succeed",
             ),
-            release: us_gaap.release().clone(),
+            release: US_GAAP.release().clone(),
             reason: "Deposits 66.7% of Liabilities".to_owned(),
             inputs: vec![deposits.key(), liabilities.key()],
         });
 
-        let result = assigned(&report, &facts);
+        let result = assign_template(&copies, &report, &registry);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_round_the_percentage_half_to_even_when_a_share_matches() {
-        let deposits = ["500500", "501500"];
+        let filings = ["500500", "501500"].map(|deposits| {
+            [
+                instant("Assets", "1000000"),
+                instant("Liabilities", "1000000"),
+                instant("Deposits", deposits),
+            ]
+        });
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
-            "Deposits 50.0% of Liabilities".to_owned(),
-            "Deposits 50.2% of Liabilities".to_owned(),
+        let expected_result = [
+            Some("Deposits 50.0% of Liabilities".to_owned()),
+            Some("Deposits 50.2% of Liabilities".to_owned()),
         ];
 
-        let result: Vec<String> = deposits
-            .iter()
-            .filter_map(|value| {
-                reason(&[
-                    instant("Assets", "1000000"),
-                    instant("Liabilities", "1000000"),
-                    instant("Deposits", value),
-                ])
-            })
-            .collect();
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
@@ -647,10 +648,14 @@ mod tests {
     #[test]
     fn should_name_total_assets_as_input_when_no_rule_matches() {
         let facts = [instant("Assets", "1000"), instant("Liabilities", "900")];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![("Assets".to_owned(), 0)];
+        let expected_result = Some(vec![("Assets", 0)]);
 
-        let result = inputs(&facts);
+        let assignment = assign_template(&copies, &report, &registry);
+        let result = assignment.as_ref().map(input_names);
 
         assert_eq!(result, expected_result);
     }
@@ -658,10 +663,13 @@ mod tests {
     #[test]
     fn should_give_no_template_when_the_filing_reports_no_total_assets() {
         let facts = [instant("AssetsCurrent", "1000")];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = None;
 
-        let result = assigned(&quarterly_report(), &facts);
+        let result = assign_template(&copies, &report, &registry);
 
         assert_eq!(result, expected_result);
     }
@@ -671,28 +679,33 @@ mod tests {
         let mut report = quarterly_report();
         report.period_of_report = None;
         let facts = [instant("Assets", "1000")];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
 
         let expected_result = None;
 
-        let result = assigned(&report, &facts);
+        let result = assign_template(&copies, &report, &registry);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_a_template_only_when_total_assets_lie_within_7_days() {
-        let ends = [date(2026, 9, 22), date(2026, 9, 23), date(2026, 10, 7)];
+        let filings = [date(2026, 9, 22), date(2026, 9, 23), date(2026, 10, 7)]
+            .map(|end| [on(end, "Assets", "1000")]);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
+        let expected_result = [
             None,
             Some("No rule matched".to_owned()),
             Some("No rule matched".to_owned()),
         ];
 
-        let result: Vec<Option<String>> = ends
-            .into_iter()
-            .map(|end| reason(&[on(end, "Assets", "1000")]))
-            .collect();
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
@@ -704,10 +717,14 @@ mod tests {
             on(date(2026, 9, 28), "AssetsCurrent", "10"),
             on(date(2026, 10, 2), "Assets", "1000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -719,10 +736,14 @@ mod tests {
             on(date(2026, 9, 28), "AssetsCurrent", "10"),
             on(date(2026, 10, 3), "Assets", "1000"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("AssetsCurrent reported".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -739,10 +760,14 @@ mod tests {
             euro_assets,
             instant("AssetsCurrent", "10"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -753,10 +778,14 @@ mod tests {
         segment_assets.context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
             .expect("Given one hardcoded pair, the creation should always succeed");
         let facts = [instant("Assets", "1000"), segment_assets];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -767,10 +796,14 @@ mod tests {
         other.context.entity = EntityId::new("cik", "0000000002")
             .expect("Given a hardcoded scheme and ID, the creation should always succeed");
         let facts = [instant("Assets", "1000"), other];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -780,10 +813,14 @@ mod tests {
         let mut current = instant("AssetsCurrent", "10");
         current.value = FactValue::Nil;
         let facts = [instant("Assets", "1000"), current];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -794,10 +831,13 @@ mod tests {
             instant("Assets", "1000"),
             instant("LiabilitiesCurrent", "10"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some((true, "No rule matched".to_owned()));
 
-        let result = assigned(&quarterly_report(), &facts)
+        let result = assign_template(&copies, &report, &registry)
             .map(|assignment| (assignment.classified, assignment.reason));
 
         assert_eq!(result, expected_result);
@@ -807,13 +847,14 @@ mod tests {
     fn should_name_each_rank_when_the_reported_concept_has_a_conflict() {
         let mut facts = vec![instant("Assets", "1000000000")];
         facts.extend(conflict("AssetsCurrent"));
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
-            ("AssetsCurrent".to_owned(), 0),
-            ("AssetsCurrent".to_owned(), 1),
-        ];
+        let expected_result = Some(vec![("AssetsCurrent", 0), ("AssetsCurrent", 1)]);
 
-        let result = inputs(&facts);
+        let assignment = assign_template(&copies, &report, &registry);
+        let result = assignment.as_ref().map(input_names);
 
         assert_eq!(result, expected_result);
     }
@@ -825,10 +866,14 @@ mod tests {
             instant("Liabilities", "1000000000"),
         ];
         facts.extend(conflict("Deposits"));
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("No rule matched".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -837,32 +882,67 @@ mod tests {
     fn should_still_set_date_and_currency_when_total_assets_have_a_conflict() {
         let mut facts = conflict("Assets").to_vec();
         facts.push(instant("RealEstateInvestments", "500000000"));
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![("Assets".to_owned(), 0), ("Assets".to_owned(), 1)];
+        let expected_result = Some(vec![("Assets", 0), ("Assets", 1)]);
 
-        let result = inputs(&facts);
+        let assignment = assign_template(&copies, &report, &registry);
+        let result = assignment.as_ref().map(input_names);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_match_a_share_when_the_whole_is_missing_zero_or_negative() {
-        let wholes = [None, Some("0"), Some("-1000")];
+        // The share of the premiums has no upper limit, so only the check of the whole rejects it.
+        let filings = [None, Some("0"), Some("-1000")].map(|revenues| {
+            let mut facts = vec![
+                instant("Assets", "1000"),
+                since(7, "PremiumsEarnedNet", "500"),
+            ];
+            facts.extend(revenues.map(|value| since(7, "Revenues", value)));
+            facts
+        });
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
+        let expected_result = [
             Some("No rule matched".to_owned()),
             Some("No rule matched".to_owned()),
             Some("No rule matched".to_owned()),
         ];
 
-        let result: Vec<Option<String>> = wholes
-            .into_iter()
-            .map(|whole| {
-                let mut facts = vec![instant("Assets", "1000"), instant("Deposits", "-500")];
-                facts.extend(whole.map(|value| instant("Liabilities", value)));
-                reason(&facts)
-            })
-            .collect();
+        let result = filings.map(|facts| {
+            assign_template(&more_precise(&facts), &report, &registry)
+                .map(|assignment| assignment.reason)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_current_duration_when_the_filing_also_reports_the_prior_year() {
+        let prior_year = Period::Duration(
+            Duration::from_dates(date(2025, 1, 1), date(2025, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let facts = [
+            instant("Assets", "1000"),
+            over(prior_year, "PremiumsEarnedNet", "900"),
+            over(prior_year, "Revenues", "1000"),
+            since(1, "PremiumsEarnedNet", "600"),
+            since(1, "Revenues", "1000"),
+        ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
+
+        let expected_result = Some("PremiumsEarnedNet 60.0% of Revenues".to_owned());
+
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -876,10 +956,14 @@ mod tests {
             since(7, "PremiumsEarnedNet", "270"),
             since(7, "Revenues", "300"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("PremiumsEarnedNet 60.0% of Revenues".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -892,10 +976,14 @@ mod tests {
             since(7, "PremiumsEarnedNet", "270"),
             since(7, "Revenues", "300"),
         ];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let registry = us_gaap_registry();
 
         let expected_result = Some("PremiumsEarnedNet 90.0% of Revenues".to_owned());
 
-        let result = reason(&facts);
+        let result =
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason);
 
         assert_eq!(result, expected_result);
     }
@@ -904,46 +992,49 @@ mod tests {
     fn should_not_match_an_industry_condition_when_the_scheme_differs_or_the_code_is_missing() {
         let naics = IndustryCode::new("naics", "6331")
             .expect("Given a hardcoded scheme and code, the creation should always succeed");
-        let industries = [None, Some(naics)];
+        let reports = [None, Some(naics)].map(|industry| {
+            let mut report = quarterly_report();
+            report.company.industry = industry;
+            report
+        });
+        let facts = [instant("Assets", "1000")];
+        let copies = more_precise(&facts);
+        let registry = us_gaap_registry();
 
-        let expected_result = vec![
+        let expected_result = [
             Some("No rule matched".to_owned()),
             Some("No rule matched".to_owned()),
         ];
 
-        let result: Vec<Option<String>> = industries
-            .into_iter()
-            .map(|industry| {
-                let mut report = quarterly_report();
-                report.company.industry = industry;
-                assigned(&report, &[instant("Assets", "1000")]).map(|assignment| assignment.reason)
-            })
-            .collect();
+        let result = reports.map(|report| {
+            assign_template(&copies, &report, &registry).map(|assignment| assignment.reason)
+        });
 
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the rule for the 10-Q with `facts`, from a registry that holds a fake IFRS plug-in
-    /// before the US GAAP plug-in, both with template rules.
-    fn rule_of_two_plugins(facts: &[AsIsFact]) -> Option<String> {
-        let ifrs = plugin(
+    /// Returns a plug-in that resolves the family `ifrs-full`.
+    fn ifrs_plugin() -> FakeTaxonomy {
+        plugin(
             "ifrs-full/2026",
             vec![declaration(
                 "ifrs-full",
                 "https://xbrl.ifrs.org/taxonomy/{release}/ifrs-full",
                 true,
             )],
-        );
-        let us_gaap = UsGaap::new();
-        // The rules of the second plug-in come first here, so the test shows that the order of the
-        // plug-ins counts, not the order of the calls.
-        let registry = Registry::new(vec![&ifrs, &us_gaap])
-            .expect("Given two plug-ins with distinct families, the registry should always start")
-            .with_template_rules(&us_gaap)
-            .and_then(|registry| registry.with_template_rules(&ifrs))
-            .expect("Given the rules of both plug-ins, the registry should always take them");
-        assign_template(&more_precise(facts), &quarterly_report(), &registry)
-            .map(|assignment| assignment.rule.to_string())
+        )
+    }
+
+    /// Returns a registry of `first` and `second` in this order, both with template rules.
+    ///
+    /// It attaches the rules of `second` first, so a test shows that the order of the plug-ins
+    /// counts, not the order of the calls.
+    fn registry_of<'a>(first: &'a FakeTaxonomy, second: &'a dyn TemplateRules) -> Registry<'a> {
+        Registry::new(vec![first, second])
+            .expect("Given one resolver per family, the registry should always start")
+            .with_template_rules(second)
+            .and_then(|registry| registry.with_template_rules(first))
+            .expect("Given the rules of both plug-ins, the registry should always take them")
     }
 
     /// Returns `ifrs-full:Assets` in USD on [`QUARTER_END`].
@@ -958,10 +1049,15 @@ mod tests {
     #[test]
     fn should_run_the_rules_of_the_second_plugin_when_only_it_resolves_the_total_assets() {
         let facts = [instant("Assets", "1000")];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let ifrs = ifrs_plugin();
+        let registry = registry_of(&ifrs, &*US_GAAP);
 
         let expected_result = Some("us-gaap/template/default@1".to_owned());
 
-        let result = rule_of_two_plugins(&facts);
+        let result = assign_template(&copies, &report, &registry)
+            .map(|assignment| assignment.rule.to_string());
 
         assert_eq!(result, expected_result);
     }
@@ -969,24 +1065,48 @@ mod tests {
     #[test]
     fn should_run_the_rules_of_the_first_plugin_when_both_resolve_total_assets() {
         let facts = [instant("Assets", "1000"), ifrs_assets()];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+        let ifrs = ifrs_plugin();
+        let registry = registry_of(&ifrs, &*US_GAAP);
 
         let expected_result = Some("fake/template/default@1".to_owned());
 
-        let result = rule_of_two_plugins(&facts);
+        let result = assign_template(&copies, &report, &registry)
+            .map(|assignment| assignment.rule.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_skip_the_rules_of_a_plugin_when_it_only_declares_the_family_of_its_total_assets() {
+        let pattern = "http://fasb.org/us-gaap/{release}";
+        let declaring = plugin("us-gaap/2025", vec![declaration("us-gaap", pattern, false)]);
+        let resolving = plugin("us-gaap/2026", vec![declaration("us-gaap", pattern, true)]);
+        let registry = registry_of(&declaring, &resolving);
+        let facts = [instant("Assets", "1000")];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
+
+        let expected_result = Some("us-gaap/2026".to_owned());
+
+        let result = assign_template(&copies, &report, &registry)
+            .map(|assignment| assignment.release.id.to_string());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_no_template_when_no_plugin_has_template_rules() {
-        let us_gaap = UsGaap::new();
-        let registry = Registry::new(vec![&us_gaap])
+        let registry = Registry::new(vec![&*US_GAAP])
             .expect("Given one plug-in with distinct families, the registry should always start");
         let facts = [instant("Assets", "1000")];
+        let copies = more_precise(&facts);
+        let report = quarterly_report();
 
         let expected_result = None;
 
-        let result = assign_template(&more_precise(&facts), &quarterly_report(), &registry);
+        let result = assign_template(&copies, &report, &registry);
 
         assert_eq!(result, expected_result);
     }
