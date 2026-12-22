@@ -161,7 +161,9 @@ WITH RECURSIVE
         )
       ) = 0
   ),
-  -- Each filing with a total or with classes to compare, numbered per date in the order of filing.
+  -- Each filing with a total or with classes to compare, numbered per date in the order of filing. A
+  -- filing with both takes the times of its total: the classes can come from another silver unit, and
+  -- `accepted` has no value in an instance unit.
   filings AS (
     SELECT
       *,
@@ -171,8 +173,11 @@ WITH RECURSIVE
       ) AS position
     FROM (
       SELECT cik, period_end, filing_id, filed, accepted FROM scaled
-      UNION DISTINCT
-      SELECT cik, period_end, filing_id, filed, accepted FROM class_lists
+      UNION ALL
+      SELECT cik, period_end, filing_id, class_lists.filed, class_lists.accepted
+      FROM class_lists
+      LEFT JOIN scaled USING (cik, period_end, filing_id)
+      WHERE scaled.cik IS NULL
     )
   ),
   -- Each total with the total of the latest earlier filing that has one, for the same date.
@@ -188,7 +193,20 @@ WITH RECURSIVE
     JOIN filings USING (cik, period_end, filing_id)
     WINDOW by_filing AS (PARTITION BY filings.cik, filings.period_end ORDER BY filings.position)
   ),
-  -- The same for the classes.
+  -- Each filing with a total of the same basis as the total before it. `first_position` is the first
+  -- filing of the unbroken row of totals on that basis.
+  total_runs AS (
+    SELECT
+      cik,
+      period_end,
+      position,
+      MAX(IF(is_same_basis, NULL, position)) OVER (
+        PARTITION BY cik, period_end ORDER BY position
+      ) AS first_position
+    FROM total_pairs
+    QUALIFY is_same_basis
+  ),
+  -- The same as `total_pairs`, for the classes.
   class_pairs AS (
     SELECT
       filings.cik,
@@ -202,7 +220,8 @@ WITH RECURSIVE
     WINDOW by_filing AS (PARTITION BY filings.cik, filings.period_end ORDER BY filings.position)
   ),
   -- The ratios that decide for a filing and date. The total decides if both totals have the same
-  -- basis. Else the classes decide, if both filings count the same classes: one ratio per class.
+  -- basis. The classes decide if both filings count the same classes, and no unbroken row of totals
+  -- on one basis covers the time between the two filings: one ratio per class.
   ratios AS (
     SELECT cik, period_end, position, previous_position, ratio
     FROM total_pairs
@@ -220,15 +239,15 @@ WITH RECURSIVE
     WHERE ARRAY_LENGTH(pair.classes) = ARRAY_LENGTH(pair.previous_classes)
       AND NOT EXISTS (
         SELECT 1
-        FROM total_pairs
-        WHERE total_pairs.is_same_basis
-          AND total_pairs.cik = pair.cik
-          AND total_pairs.period_end = pair.period_end
-          AND total_pairs.position = pair.position
+        FROM total_runs
+        WHERE total_runs.cik = pair.cik
+          AND total_runs.period_end = pair.period_end
+          AND total_runs.position = pair.position
+          AND total_runs.first_position <= pair.previous_position
       )
   ),
   -- A ratio within 0.5% of n, 1/n, 3/2, or 2/3, for n from 2 to 100, as the fraction
-  -- `numerator` / `denominator`.
+  -- `numerator` / `denominator`. `shown` repeats this list of ratios, so change both together.
   fractions AS (
     SELECT
       cik,
@@ -245,7 +264,8 @@ WITH RECURSIVE
       END AS split
     FROM ratios
   ),
-  -- The pairs of filings whose ratios are all the same split, numbered per date.
+  -- The pairs of filings whose ratios are all the same split, numbered per date. If a filing has a
+  -- pair of totals and a pair of classes, the pair with the shorter time comes first.
   split_pairs AS (
     SELECT
       cik,
@@ -254,7 +274,10 @@ WITH RECURSIVE
       previous_position,
       ANY_VALUE(split.numerator) AS numerator,
       ANY_VALUE(split.denominator) AS denominator,
-      ROW_NUMBER() OVER (PARTITION BY cik, period_end ORDER BY position) AS step
+      ROW_NUMBER() OVER (
+        PARTITION BY cik, period_end
+        ORDER BY position, previous_position DESC
+      ) AS step
     FROM fractions
     GROUP BY cik, period_end, position, previous_position
     HAVING COUNTIF(split IS NULL) = 0
@@ -262,7 +285,7 @@ WITH RECURSIVE
   ),
   -- The splits that the filings of a date show, one pair after the other. If a filing between the
   -- two filings of a pair already shows a split, the ratio of the pair is divided by it. `rest` is
-  -- what is left.
+  -- what is left. The list of split ratios is the one of `fractions`.
   shown AS (
     SELECT
       cik,

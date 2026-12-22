@@ -41,7 +41,7 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
    holds for the same date only. A company often leaves an older date as it was, and a division there gives a
    false reverse split.
 
-## Amendment 1: The Filed Ratio Does Not Replace the Comparison
+## Amendment 1: Measurements, and a Total That Covers Only a Part
 
 Date: 2026-12-22. Decided by: the agent of
 [STA-904](https://linear.app/state-machine/issue/STA-904), accessed 2026-12-22. Reason: two
@@ -50,11 +50,20 @@ The project lead allowed the BigQuery use before the reset of the free quota.
 
 1. **The comparison stays, and option E stays rejected.** The filed ratio covers too few splits, and
    many filed values are no split ratio.
-2. **The class rule stays as decided.**
+2. **The class rule stays.** It finds most splits that gold finds from class sums today.
+3. **A total decides against the classes only if it covers their time.** This replaces the order of
+   decisions 1 and 2 for one case. Gold compares two filings by their classes, unless totals on one
+   basis, one after the other without a gap, cover the time between the two filings. Example: the
+   first filing has only classes. The second one, after a split, has only a total. The third one has
+   both. The equal totals of the second and third filing say nothing about the time before the second
+   one, so the classes of the first and third filing decide. If a filing then has a pair of totals
+   and a pair of classes, gold takes the pair with the shorter time first, and decision 5 applies.
 
-**The filed ratio.** The sample is every fact of `StockholdersEquityNoteStockSplitConversionRatio1` in
-the four Notes files of 2024: 13,205 rows of 706 companies. `gold.split_events` holds 352 splits filed
-in 2024.
+**The filed ratio.** The sample is every value of the elements
+`StockholdersEquityNoteStockSplitConversionRatio1` (13,170 rows) and `StockSplitConversionRatio` (35
+rows) in the four Notes files of 2024, from 706 companies. `gold.split_events` holds 352 splits filed
+in 2024. A filed ratio is the same if the company files it in 2024, and it lies within 0.5% of the
+ratio in gold or of its inverse.
 
 | Totals of the company | Splits in gold | With the same filed ratio |
 | --------------------- | -------------- | ------------------------- |
@@ -63,7 +72,7 @@ in 2024.
 | Both, or none | 10 | 4 |
 
 A reverse split of 1 for 10 appears as 0.1 and as 10. 294 companies file a ratio and have no split in
-gold in any year. 78 of the values are 1, 0, or negative, and others are ratios such as 0.9141.
+gold in any year. 78 companies file a value of 1, 0, or below, and others file ratios such as 0.9141.
 
 **The class rule.** The new `split_events.sql` ran on the tables of `gold` of 2026-12-22, with the
 classes that `mirror_share_totals` holds next to its totals. A class without any total is not in that
@@ -73,6 +82,9 @@ table, so the run did not cover it.
 | ----- | -------------------- | ----------- | ---------- |
 | Totals with class sums, as today | 3,946 | 0 | 34 |
 | Totals without class sums, as after STA-896 | 3,897 | 49 | 34 |
+| Totals without class sums, and without the class rule | 3,722 | 224 | 4 |
+
+So 224 of the 3,946 splits come from class sums, and the class rule finds 175 of them.
 
 Of the 34 new splits, 17 come from comparing totals without the version of their rule. The other 17 come
 from the classes. A review of the 49 by hand gives:
@@ -85,9 +97,18 @@ from the classes. A review of the 49 by hand gives:
   classes.
 - 1 is unclear.
 
-Consequences: the class rule removes three times as many false splits as it misses real ones. For the
-12 companies, the shares and the earnings per share before the split stay unadjusted after STA-896.
-[STA-912](https://linear.app/state-machine/issue/STA-912), accessed 2026-12-22, holds this case.
+Consequences: the class rule finds 175 splits that need the classes, and misses 12 real ones. For the 12 companies, the shares and the earnings per share before the split stay unadjusted after STA-896.
+[STA-912](https://linear.app/state-machine/issue/STA-912), accessed 2026-12-22, holds this case. If one
+filing shows two splits of the same ratio, one from the totals and one from the classes, gold counts
+them once.
+
+Sources, all run on 2026-12-22 in dev:
+
+- The filed ratios: `silver.as_is_facts_all_units` with `source = 'notes'`, the unit keys `2024q1` to
+  `2024q4`, and the two concept names, joined with `gold.split_events` on the company.
+- The class rule: `gold/sql/split_events.sql` in four variants, compared with `gold.split_events` on
+  company, filing, and ratio. The variants leave out the rows of `mirror_share_totals` with a rule
+  `core/share-total/class-sum`, the classes, both, or none.
 
 ## Options Considered
 

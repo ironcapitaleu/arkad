@@ -708,7 +708,7 @@ each step in the mode `daily`, from the workflow result of the run `cf65a3ca` on
 | 9. `build_filings` | 0.05 GB | Measured | 5 GB |
 | 10. `build_statement_periods` | 1.26 GB | Measured. The segment rows and the column `dimensions` add an estimated 0.1 GB | 5 GB |
 | 11. `build_statement_lines` | 2.39 GB | Measured. The segment rows add an estimated 0.2 GB | 5 GB |
-| 12. `build_split_events` | About 0.15 GB | It reads `mirror_share_totals` and `mirror_filings`: 0.15 GB by a dry run on 2026-12-22. It also reads the rows of `SharesOutstanding` of `mirror_share_counts`, not measured | 5 GB |
+| 12. `build_split_events` | About 0.15 GB, plus `mirror_share_counts` | It reads `mirror_share_totals` and `mirror_filings`: 0.15 GB by a dry run on 2026-12-22. It also reads the rows of `SharesOutstanding` of `mirror_share_counts`, not measured | 5 GB |
 | 13. `build_shares` | About 0.15 GB | As step 12. Not measured | 5 GB |
 | 14. `build_per_share_lines` | 1.08 GB | Measured | 5 GB |
 | 15. `build_metrics` | 1.00 GB | Measured | 5 GB |

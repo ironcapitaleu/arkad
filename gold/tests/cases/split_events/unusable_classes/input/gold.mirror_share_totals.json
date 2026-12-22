@@ -4,7 +4,7 @@
     "cik": "0000000001",
     "period_end": "2019-12-31",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01",
     "value": 130,

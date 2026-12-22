@@ -12,7 +12,7 @@
     "value": 100,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -46,7 +46,7 @@
     "value": 400,
     "rule": "core/share-total/class@1",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
   },
@@ -80,7 +80,7 @@
     "value": 400,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -97,7 +97,7 @@
     "value": 100,
     "rule": "core/share-total/class@1",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
   },
@@ -114,7 +114,7 @@
     "value": 100,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -131,7 +131,7 @@
     "value": 400,
     "rule": "core/share-total/class@1",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
   },
@@ -148,7 +148,7 @@
     "value": 100,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -165,7 +165,7 @@
     "value": 400,
     "rule": "core/share-total/class@1",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
   },
@@ -182,7 +182,7 @@
     "value": 100,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -199,7 +199,7 @@
     "value": 7,
     "rule": "core/share-total/class@1",
     "filed": "2020-02-01",
-    "accepted": "2020-02-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-02-01"
   },
@@ -216,8 +216,25 @@
     "value": 400,
     "rule": "core/share-total/class@1",
     "filed": "2020-05-01",
-    "accepted": "2020-05-01T21:00:00Z",
+    "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000006-20-000001",
+    "cik": "0000000006",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "class",
+    "axis": "ClassOfStock",
+    "member": "CommonClassA",
+    "period_end": "2019-12-31",
+    "value": 100,
+    "rule": "core/share-total/class@1",
+    "filed": "2020-02-01",
+    "accepted": "2020-02-01T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2020q1"
   }
 ]

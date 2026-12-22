@@ -320,12 +320,11 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    version, and the same members in `input_members`, so a sum over other classes shows no split.
    Divide the later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`,
    `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
-   these values, so a ratio of 19.99 gives 20. The company reports the split in the first filing that
-   shows it. If two filings have no such pair of totals, their classes can show the split
-   ("`share_counts`", "Splits without a total"). A later filing shows the same split if it shows the
-   same ratio and its filing month
-   lies fewer than nine months after the month of the counted filing. It counts once. A filing
-   nine or more months later counts as a new split, and the next nine months run from it. The
+   these values, so a ratio of 19.99 gives 20. If two filings have no such pair of totals, their
+   classes can show the split ("`share_counts`", "Splits without a total"). The company reports the
+   split in the first filing that shows it. A later filing shows the same split if it shows the same
+   ratio and its filing month lies fewer than nine months after the month of the counted filing. It
+   counts once. A filing nine or more months later counts as a new split, and the next nine months run from it. The
    table `split_events` holds one row per counted split. A split adjusts each filing with an
    earlier filing date. The rule fails in two cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
@@ -409,7 +408,9 @@ filing with the latest earlier filing that is usable for the rule, for the same 
 
 1. If both filings have a total from the same rule and the same members, the total decides, by the
    rules of `shares`. The version of the rule does not count.
-2. Else gold compares the classes, if both filings count the same classes above zero. Each ratio
+2. Gold compares the classes, if both filings count the same classes above zero. It does not compare
+   them if totals on the basis of step 1, one after the other without a gap, cover the time between
+   the two filings. Each ratio
    first takes the nearest split ratio. The filing shows a split if every class gives the same split
    ratio. If a class is missing in one of the two filings, gold finds no split. Gold compares only
    the counts of the place `class`. The member names the class.
@@ -424,8 +425,13 @@ filing with the latest earlier filing that is usable for the rule, for the same 
    classes, and the next 10-K gives both. The 10-Q shows the split. The totals of the two 10-Ks give
    4 / 4 = 1, so the second 10-K shows no split.
 
-The rule fails if one class on the element of common shares does not split, such as preferred stock
-that the company files there. Gold then finds no split, and the per-share values stay unadjusted.
+Gold misses a split in four cases, and the per-share values then stay unadjusted
+([ADR 0145](../docs/adr/0145-splits-without-a-filed-total.md), Amendment 1):
+
+- One class does not split, such as a small class, or preferred stock on the element of common shares.
+- The company pays the split in shares of a new class.
+- The ratio of a small class lies outside 0.5% of the split ratio, because its count is rounded.
+- The later filing counts no classes.
 
 ### `segments`
 
