@@ -26,8 +26,8 @@ pub struct StandardizedFiling {
     /// One `Finding::Conflict` per value key whose copy ranks disagree.
     pub conflicts: Vec<Finding>,
     /// The industry template of the consolidated company. `None` if the filing has no period of
-    /// report, or if it reports no total assets near that date that the template rules of the
-    /// registry read. Also `None` if no rule matches.
+    /// report, if it reports no total assets near that date, or if no rule matches. Total assets
+    /// count only if the template rules of the registry name their concept.
     pub template: Option<TemplateAssignment>,
 }
 
