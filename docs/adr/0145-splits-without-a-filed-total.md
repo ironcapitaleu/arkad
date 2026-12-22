@@ -31,8 +31,14 @@ its shares only per class has no total to compare. ADR 0143 leaves the answer to
    same filed value.
 4. **Each rule compares a filing with the latest earlier filing that is usable for that rule**, for
    the same date. For the rule for totals, a filing is usable if it has a total that is not blocked
-   and not in a wrong scale. For the class rule, a filing is usable if it counts at least one class,
-   and no class is blocked or in a wrong scale.
+   and not in a wrong scale. For the class rule, a filing is usable if it counts at least one class
+   above zero, and no class is blocked or in a wrong scale. A class with a count of zero does not
+   count, and the scale check does not read it.
+5. **The two rules count one split once.** Gold takes the filings of a date in the order of filing.
+   If a filing between the two filings of a pair already shows a split for that date, by either
+   rule, gold first divides the ratio of the pair by the ratio of that split. This holds for the
+   same date only. A company often leaves an older date as it was, and a division there gives a
+   false reverse split.
 
 ## Options Considered
 

@@ -407,11 +407,17 @@ filing with the latest earlier filing that is usable for the rule, for the same 
    rules of `shares`. The version of the rule does not count.
 2. Else gold compares the classes, if both filings count the same classes above zero. Each ratio
    first takes the nearest split ratio. The filing shows a split if every class gives the same split
-   ratio. If a class is missing in one of the two filings, gold finds no split. Gold
-   compares only the counts of the place `class`. The member names the class.
+   ratio. If a class is missing in one of the two filings, gold finds no split. Gold compares only
+   the counts of the place `class`. The member names the class.
 3. The check for a wrong scale runs on each class on its own. A filing is usable for step 1 if
    it has a total that is not blocked and not in a wrong scale. It is usable for step 2 if it counts
-   at least one class, and no class is blocked or in a wrong scale.
+   at least one class above zero, and no class is blocked or in a wrong scale. A class with a count
+   of zero does not count, and the scale check does not read it.
+4. Steps 1 and 2 count one split once. If a filing between the two filings of a pair already shows a
+   split for the same date, by either step, gold first divides the ratio of the pair by the ratio of
+   that split. Example: a 10-K gives a total and classes, a 10-Q after a split of 4 for 1 gives only
+   classes, and the next 10-K gives both. The 10-Q shows the split. The totals of the two 10-Ks give
+   4 / 4 = 1, so the second 10-K shows no split.
 
 The rule fails if one class on the element of common shares does not split, such as preferred stock
 that the company files there. Gold then finds no split, and the per-share values stay unadjusted.

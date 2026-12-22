@@ -308,9 +308,10 @@ It has the columns `filing_id`, `cik`, `concept`, `kind`, `measure`, `place`, `a
 `period_start`, `period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`.
 `refresh_mirror.sql` holds one list that maps each standard concept to its kind and measure. A test in
 the crate `gold` compares this list with `ShareCountConcept`. `gold` gets `xbrl` as a
-dev-dependency, so a change to either list runs the test. STA-904 also changes
-`scripts/affected.py`: the key of an image leaves out dev-dependencies, and the selection of the
-tests keeps them. So a change to `xbrl` builds no new `gold-export`. A row without a total of its
+dev-dependency, so a change to either list runs the test. A PR before
+STA-904 changes `scripts/affected.py` and adds an amendment to ADR 0141: the key of an image leaves
+out dev-dependencies, and the selection of the tests keeps them. So a change to `xbrl` builds no new
+`gold-export`. A row without a total of its
 filing and date enters too. Both tables take their rows from one read of the same units, so one
 ledger covers both. A daily run fills the new table only for the units that changed. The one run in
 the mode `full` after the full replay fills it for every unit. Until then, `split_events` finds the
