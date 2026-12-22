@@ -238,9 +238,15 @@ While you work, run the quick check: the tests of each module that you change.
   of the test path, so a short name such as `fact` also selects other modules.
 - Keep `--all-features`. Without it, the build leaves out a module behind a feature, such as
   `lease::gcs` of `storage`. A filter such as `lease::` then passes without the tests of that module.
-- If the module has `#[ignore]` tests, start the service that they need and add
-  `--run-ignored all`. Without it, the check skips them and still passes.
-- Read the number of tests in the result line. If it is 0, the filter is wrong.
+- The check skips each `#[ignore]` test and still passes. The reason in the attribute names what the
+  test needs.
+  - For Postgres or the GCS emulator, start the service, set its variable, and add
+    `--run-ignored all`.
+  - For a live service, such as the SEC, never add that flag. `nextest` starts one process per test,
+    and the SEC rate limit holds only inside one process. When the change is complete, run the
+    command in the docs of the test file once.
+- Read the number of tests in the result line. If it is 0, the filter is wrong, or every test of the
+  module is `#[ignore]`.
 
 The quick check tests no other module of the crate, and it compiles no crate that depends on it. So
 it finds no break there. Before the PR, do the local run.
