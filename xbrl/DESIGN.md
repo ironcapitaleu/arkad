@@ -975,9 +975,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
   both lines gets their sum as `Revenue`, with no finding.
 - The line total runs with the parts, on each set of dimensions, so a bank segment gets a
   `Computed` value (see "Resolution of a Segment Value").
-- `core/period/q4-from-fy@2` can subtract the nine months, from `RevenuesNetOfInterestExpense` or
-  the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
-  is right only if the `Revenues` of the year is net revenue.
+- `core/period/q4-from-fy@2` can subtract the nine months of `RevenuesNetOfInterestExpense` from a
+  `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter is right only if the
+  `Revenues` of the year is net revenue. The rule never subtracts a line total from a `Revenues`
+  (see "Weaker Value of a Newer Filing").
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
@@ -1528,7 +1529,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
   `InterestExpenseDebt`. The rules are `us-gaap/part/revenue@2` and
-  `us-gaap/part/interest-expense@2`. So the
+  `us-gaap/narrow-part/interest-expense@2`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -3095,7 +3096,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   it names no scope (see "Lines of the Bank"). The second concepts of `PolicyholderDeposits` and
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
-  only through the part rule, `us-gaap/part/<standard concept>@<version>`. `PART_CONCEPTS` in
+  only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3403,6 +3405,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/alias/revenue@1`: the alias list of a plug-in.
 - `us-gaap/part/equity@1`: the parts of a standard concept that stand for the whole if the filing
   reports no other part.
+- `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
+  Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
@@ -3505,7 +3509,7 @@ year-to-date only. The result has confidence `Derived`.
 
 - The rule applies only to duration concepts in one currency, with no per-share unit and no dimensions. EPS, share counts,
   and ratios get no Q4 derivation, because they do not add over periods.
-- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with one exception. If
+- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with two exceptions. First, if
   a later 10-K changed the year and the nine months did not change, the rule takes the year as
   originally filed. A later 10-K can restate the year alone, for example for a discontinued
   operation. The newest year less the old nine months is then a quarter of no basis
@@ -3516,6 +3520,8 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
+- Second, a filed total and a narrow part or line total are of two kinds. The rule then replaces one of
+  them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
@@ -3611,7 +3617,7 @@ The as-is layer keeps every copy of every fact. The standardized layer applies t
 | Rule ID | Scope | Rule |
 | ------- | ----- | ---- |
 | `core/dedup/more-precise@1` | Facts of one filing with the same value key except `copy_rank`, whose values agree with rank 0 (see "Agreement of copies") | Take `copy_rank` 0 |
-| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order |
+| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing") |
 
 Agreement of copies:
 
@@ -3638,7 +3644,8 @@ and a length in quarters, as in the value key:
 2. Tiers 1 and 2 on each filing: at most one candidate per standard concept, set of dimensions,
    and filing.
 3. `core/dedup/newest-filing@1` across filings, on the standard concept. A newer filing wins over
-   the alias order, so a restatement under a renamed concept wins.
+   the alias order, so a restatement under a renamed concept wins. "Weaker Value of a Newer Filing"
+   gives the exception.
 4. Tiers 3 and 4 on the values that remain, only on values without dimensions (see "Segment
    Values").
 5. The segment sum, on the segment candidates (see "Segment Sum"). It is not built.
@@ -3720,6 +3727,43 @@ Both are the same fact in a later filing. The value tells them apart:
 
 The as-is layer keeps both in either case. The standardized layer takes the newest value. For a
 restatement, it sets `restated`, and chronology reports it.
+
+### Weaker Value of a Newer Filing
+
+A newer filing can leave out a total and report only a part of it. Such a value is usually no
+restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
+
+| Weaker value | Mark | Gives way to the filed total |
+| ------------ | ---- | ---------------------------- |
+| Value with a scope, such as the debt with finance leases | `scope` | Always |
+| Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
+| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
+
+- A **filed total** is a value with none of these marks.
+- A **narrow part** is an element that filers also report next to the total. The narrow parts are
+  `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
+  `InterestExpenseDebt`. `PartAliases::narrow_parts` holds them.
+- The domestic pretax income is no narrow part, although filers also report it next to the total. It
+  counts only if the filing reports no foreign amount, so it is usually the whole.
+- Every other part can replace a total. Filers use some of them as the new name of the total, such as
+  `InterestExpenseNonoperating` and `RevenueFromContractWithCustomerExcludingAssessedTax`.
+- A line total or a narrow part above the filed total wins, because a total cannot be lower than its
+  part. PepsiCo files 500 million USD as its intangible assets of 2025, and the lines of the next
+  filing give 15,066.
+- The kept total has `restated` only if a filing before it reports another value.
+- If the newest candidate is blocked, the series has no value, also for a narrow part.
+- A line total of `Revenue` replaces the filed total, also if it is lower. The newest filing gives the
+  revenue of two years by one method, so the growth usually compares two values of one
+  kind.
+- The rule covers only values without dimensions. No measurement shows its effect on segment values.
+- A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
+  because the filed element can cover another amount.
+- `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
+  values of one kind: both filed totals, or both weaker by their rule. If the kinds differ, it takes
+  the newest nine months of the kind of the year. If there are none, it takes the newest year of the
+  kind of the nine months. Without such a year, it derives nothing.
+
+[ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
 ### Durations Under 46 Days
 

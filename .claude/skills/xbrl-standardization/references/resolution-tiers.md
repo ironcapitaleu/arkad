@@ -40,7 +40,8 @@ Examples:
 - `Assets` absent, but `Liabilities` and `Equity` present. Derive: `Assets = Liabilities + Equity`
 - `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date. It applies only to duration
   concepts in one currency, with no per-share unit. If a later annual report changed the
-  year and the nine months did not change, the rule takes the original year.
+  year and the nine months did not change, the rule takes the original year. A filed total
+  and a narrow part or line total never give a quarter together.
 
 ## Tier 4: Computed (Confidence::Computed)
 

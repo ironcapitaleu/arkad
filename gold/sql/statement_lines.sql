@@ -26,6 +26,8 @@ WITH
         facts.filing_id,
         filings.filed,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
+        -- A narrow part or a line total can be lower than the total that a filing reports.
+        IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
         facts.unit,
         IFNULL(currencies.currency, 'USD') AS currency
@@ -75,14 +77,15 @@ WITH
     WHERE block = 'quarterly'
   ),
   cumulative AS (
-    SELECT cik, concept, period_start, period_end, quarters, value, filing_id, filed
+    SELECT cik, concept, period_start, period_end, quarters, value, by_weaker_rule, filing_id, filed
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
   year_to_date_lines AS (
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
     -- minus the year-to-date value of the same start that ends at the previous quarter end. The
-    -- shortest year-to-date value wins. The quarter takes the filing of the value that ends at the
+    -- shortest year-to-date value wins. Both values are filed totals, or both have a weaker rule: the
+    -- difference of a total and a part is no quarter. The quarter takes the filing of the value that ends at the
     -- quarter end.
     SELECT
       quarter_ends.cik,
@@ -104,6 +107,7 @@ WITH
       AND earlier.period_start = later.period_start
       AND earlier.period_end = quarter_ends.previous_end
       AND earlier.quarters = later.quarters - 1
+      AND earlier.by_weaker_rule = later.by_weaker_rule
     LEFT JOIN filed_lines
       ON filed_lines.cik = quarter_ends.cik
       AND filed_lines.block = 'quarterly'

@@ -5,7 +5,9 @@
 -- quarter they take.
 WITH
   flows AS (
-    SELECT facts.cik, facts.concept, facts.period_start, facts.period_end, facts.quarters, facts.value, facts.rule, facts.computed_at
+    SELECT facts.cik, facts.concept, facts.period_start, facts.period_end, facts.quarters, facts.value, facts.rule, facts.computed_at,
+      -- A narrow part or a line total can be lower than the total that a filing reports.
+      IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule
     FROM `${gold}.mirror_standardized_facts` AS facts
     JOIN `${gold}.companies` AS company
       ON company.cik = facts.cik
@@ -16,13 +18,19 @@ WITH
   ),
   -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
   -- with a period identity or from a closed group of such quarters.
-  -- Silver can take the year as originally filed, so the two can differ.
+  -- Silver can take the year as originally filed, so the two can differ. If only one of the newest two
+  -- values has a weaker rule, they are of two kinds. The difference is then NULL, so the quarter and
+  -- the TTM have no value.
   newest_year_differences AS (
     SELECT
       fourth.cik,
       fourth.period_end,
       fourth.concept,
-      year.value - nine_months.value - fourth.value AS difference
+      IF(
+        year.by_weaker_rule = nine_months.by_weaker_rule,
+        year.value - nine_months.value - fourth.value,
+        NULL
+      ) AS difference
     FROM flows AS fourth
     JOIN flows AS nine_months
       ON nine_months.cik = fourth.cik
@@ -49,7 +57,8 @@ WITH
       gross.cik,
       gross.period_end,
       'GrossProfit' AS concept,
-      IFNULL(revenue_difference.difference, 0) - IFNULL(cost_difference.difference, 0) AS difference
+      IF(revenue_difference.cik IS NULL, 0, revenue_difference.difference)
+        - IF(cost_difference.cik IS NULL, 0, cost_difference.difference) AS difference
     FROM `${gold}.statement_lines` AS gross
     JOIN `${gold}.statement_lines` AS revenue
       ON revenue.cik = gross.cik
@@ -84,18 +93,19 @@ WITH
     UNION ALL
     SELECT cik, period_end, concept, difference FROM gross_profit_differences
   ),
+  -- A line without a row in `differences` keeps its value. A NULL difference makes the line NULL.
   quarter_lines AS (
     SELECT
       period.cik,
       period.period_end,
-      MAX(IF(line.concept = 'Revenue', line.value + IFNULL(differences.difference, 0), NULL)) AS revenue,
-      MAX(IF(line.concept = 'GrossProfit', line.value + IFNULL(differences.difference, 0), NULL)) AS gross_profit,
-      MAX(IF(line.concept = 'OperatingIncome', line.value + IFNULL(differences.difference, 0), NULL)) AS operating_income,
-      MAX(IF(line.concept = 'PretaxIncome', line.value + IFNULL(differences.difference, 0), NULL)) AS pretax_income,
-      MAX(IF(line.concept = 'NetIncome', line.value + IFNULL(differences.difference, 0), NULL)) AS net_income,
-      MAX(IF(line.concept = 'ResearchDevelopment', line.value + IFNULL(differences.difference, 0), NULL)) AS research_development,
-      MAX(IF(line.concept = 'OperatingCashFlow', line.value + IFNULL(differences.difference, 0), NULL)) AS operating_cash_flow,
-      MAX(IF(line.concept = 'CapitalExpenditures', line.value + IFNULL(differences.difference, 0), NULL)) AS capital_expenditures,
+      MAX(IF(line.concept = 'Revenue', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS revenue,
+      MAX(IF(line.concept = 'GrossProfit', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS gross_profit,
+      MAX(IF(line.concept = 'OperatingIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS operating_income,
+      MAX(IF(line.concept = 'PretaxIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS pretax_income,
+      MAX(IF(line.concept = 'NetIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS net_income,
+      MAX(IF(line.concept = 'ResearchDevelopment', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS research_development,
+      MAX(IF(line.concept = 'OperatingCashFlow', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS operating_cash_flow,
+      MAX(IF(line.concept = 'CapitalExpenditures', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS capital_expenditures,
       MAX(IF(line.concept = 'CashAndEquivalents', line.value, NULL)) AS cash_and_equivalents,
       MAX(IF(line.concept = 'ShortTermInvestments', line.value, NULL)) AS short_term_investments,
       MAX(IF(line.concept = 'LongTermDebt', line.value, NULL)) AS long_term_debt,

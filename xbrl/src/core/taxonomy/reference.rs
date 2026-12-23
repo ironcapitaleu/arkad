@@ -78,9 +78,26 @@ pub struct PartAliases {
     /// the filing reports the part without dimensions in the same span, within 0.5% of the value
     /// of the standard concept without dimensions.
     pub parts_checked_for_segments: Vec<ConceptName>,
+    /// The parts that do not replace a higher filed total of an older filing.
+    /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an
+    /// element that filers also report next to the total, for example `InterestExpenseDebt`. A part
+    /// that a filer uses as the new name of the total is not in the list, for example
+    /// `InterestExpenseNonoperating`.
+    pub narrow_parts: Vec<ConceptName>,
 }
 
 impl PartAliases {
+    /// Returns the ID of the rule that picks `part`: [`PartAliases::rule`], or the same rule with
+    /// the kind [`RuleId::NARROW_PART_KIND`] for one of [`PartAliases::narrow_parts`].
+    #[must_use]
+    pub fn rule_of(&self, part: &ConceptName) -> RuleId {
+        if self.narrow_parts.contains(part) {
+            self.rule.with_kind(RuleId::NARROW_PART_KIND)
+        } else {
+            self.rule.clone()
+        }
+    }
+
     /// Returns the other parts of `part`: each concept of [`PartAliases::other_parts`], then the
     /// own other parts of `part`. The list leaves out `part` itself.
     pub fn other_parts_of<'a>(
@@ -277,6 +294,7 @@ mod tests {
             ],
             other_part_totals: vec![],
             parts_checked_for_segments: vec![],
+            narrow_parts: vec![],
         };
         let part = concept("SalesRevenueGoodsNet");
 
