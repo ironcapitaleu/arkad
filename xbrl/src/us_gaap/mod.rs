@@ -2748,6 +2748,9 @@ mod tests {
         CashFlowConcept::CashAndRestrictedCash.element(),
     ];
 
+    // The test writes out every cash flow concept with its alias list in one place, so a list that
+    // goes missing fails it.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
