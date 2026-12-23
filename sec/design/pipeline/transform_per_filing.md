@@ -361,7 +361,7 @@ pub struct FilingRows {
   `transform_version` 14 or later holds these values. A unit of an older version gets them from a
   full replay, which the project lead starts.
 - `StandardizeFiling` gives the `CashAndEquivalents` of a bank with no total from its lines
-  ([ADR 0156](../../../docs/adr/0156-other-lines-of-a-line-total.md)). A
+  ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md)). A
   unit of `transform_version` 15 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of

@@ -338,7 +338,7 @@ balance sheet then sees no cash.
 
 `CashAndDueFromBanks` is a part of `CashAndEquivalents`, and the sum of `CashAndDueFromBanks` and
 `InterestBearingDepositsInBanks` is its line total
-([ADR 0156](0156-other-lines-of-a-line-total.md)). `DueFromBanks` still gets no mapping. The other
+([ADR 0156](0156-blocking-lines-of-a-line-total.md)). `DueFromBanks` still gets no mapping. The other
 decisions stay.
 
 ## Options Considered

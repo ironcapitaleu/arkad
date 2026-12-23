@@ -549,9 +549,9 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
         rule: RuleId::from_str(definition.total_rule())
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         lines: concepts(definition.lines()),
-        other_lines: concepts_and_trees(
-            definition.other_lines(),
-            definition.other_line_trees(),
+        blocking_lines: concepts_and_trees(
+            definition.blocking_lines(),
+            definition.blocking_line_trees(),
             tree,
         ),
     }
@@ -1381,7 +1381,7 @@ mod tests {
                 let lines = aliases
                     .line_total
                     .iter()
-                    .flat_map(|total| total.lines.iter().chain(&total.other_lines));
+                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| {
@@ -1498,7 +1498,7 @@ mod tests {
                 let lines = aliases
                     .line_total
                     .iter()
-                    .flat_map(|total| total.lines.iter().chain(&total.other_lines));
+                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| us_gaap.element(concept).is_none())
@@ -1794,7 +1794,7 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
-                other_lines: vec![],
+                blocking_lines: vec![],
             },
         )];
 
@@ -1821,7 +1821,7 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
-            other_lines: vec![],
+            blocking_lines: vec![],
         };
 
         let result = line_total(&definition, &CalculationTree::default());
@@ -2374,7 +2374,7 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
-                other_lines: vec![],
+                blocking_lines: vec![],
             }),
             scopes: Vec::new(),
         });
@@ -2398,7 +2398,7 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
-            other_lines: vec![],
+            blocking_lines: vec![],
         });
 
         let result = us_gaap
@@ -6515,19 +6515,19 @@ mod tests {
     }
 
     #[test]
-    fn should_add_each_concept_below_the_other_line_trees_for_a_line_total_definition() {
+    fn should_add_each_concept_below_the_blocking_line_trees_for_a_line_total_definition() {
         let definition = mappings::LineTotalDefinition::new(
             CashFlowConcept::DividendsPaid.element(),
             &["PaymentsOfDividendsCommonStock"],
             "us-gaap/total/dividends-paid@1",
         )
-        .with_other_lines(&["PaymentsOfCapitalDistribution"], &["CashAndDueFromBanks"]);
+        .with_blocking_lines(&["PaymentsOfCapitalDistribution"], &["CashAndDueFromBanks"]);
         let tree = UsGaap::new().calculation_tree().clone();
 
         let expected_result = LineTotal {
             rule: rule("us-gaap/total/dividends-paid@1"),
             lines: vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
-            other_lines: vec![
+            blocking_lines: vec![
                 concept("us-gaap", "PaymentsOfCapitalDistribution"),
                 concept("us-gaap", "CashAndDueFromBanks"),
                 concept("us-gaap", "Cash"),

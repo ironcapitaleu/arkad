@@ -61,7 +61,7 @@ change. The **closing balance** is the balance at the end of the change.
 | Decided by | The agent of [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
 
 `CashAndEquivalents` of a bank now has a value: `CashAndDueFromBanks` plus
-`InterestBearingDepositsInBanks` ([ADR 0156](0156-other-lines-of-a-line-total.md)). That reopens
+`InterestBearingDepositsInBanks` ([ADR 0156](0156-blocking-lines-of-a-line-total.md)). That reopens
 decision 1 for banks.
 
 Decision 1 stays. A bank before 2018 gets the check. If the bank reconciles `CashAndDueFromBanks`

@@ -1724,7 +1724,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
 /// The lines that a filing reports in place of the total of a standard concept.
 ///
 /// The sum of the lines stands for the whole only if no concept of the alias list and no part
-/// resolves, and only if the filing reports none of the other lines in the period.
+/// resolves, and only if the filing reports none of the blocking lines in the period.
 /// [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LineTotalDefinition {
@@ -1732,10 +1732,10 @@ pub struct LineTotalDefinition {
     canonical_element: CanonicalElementKind,
     /// The US GAAP local names of the lines.
     lines: &'static [&'static str],
-    /// The other lines that count alone, without the concepts below them.
-    other_lines: &'static [&'static str],
-    /// The other lines that also count with each concept below them in the 2026 calculation tree.
-    other_line_trees: &'static [&'static str],
+    /// The blocking lines that count alone, without the concepts below them.
+    blocking_lines: &'static [&'static str],
+    /// The blocking lines that also count with each concept below them in the 2026 calculation tree.
+    blocking_line_trees: &'static [&'static str],
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
     total_rule: &'static str,
 }
@@ -1751,24 +1751,24 @@ impl LineTotalDefinition {
         Self {
             canonical_element,
             lines,
-            other_lines: &[],
-            other_line_trees: &[],
+            blocking_lines: &[],
+            blocking_line_trees: &[],
             total_rule,
         }
     }
 
-    /// Returns the definition with the other lines of the total. If a filing reports one of them,
-    /// the sum of the lines is not the whole. `other_lines` count alone, and `other_line_trees`
+    /// Returns the definition with the blocking lines of the total. If a filing reports one of them,
+    /// the sum of the lines is not the whole. `blocking_lines` count alone, and `blocking_line_trees`
     /// count with each concept below them in the 2026 calculation tree.
     #[must_use]
-    pub const fn with_other_lines(
+    pub const fn with_blocking_lines(
         self,
-        other_lines: &'static [&'static str],
-        other_line_trees: &'static [&'static str],
+        blocking_lines: &'static [&'static str],
+        blocking_line_trees: &'static [&'static str],
     ) -> Self {
         Self {
-            other_lines,
-            other_line_trees,
+            blocking_lines,
+            blocking_line_trees,
             ..self
         }
     }
@@ -1785,17 +1785,17 @@ impl LineTotalDefinition {
         self.lines
     }
 
-    /// Returns the other lines that count alone, without the concepts below them.
+    /// Returns the blocking lines that count alone, without the concepts below them.
     #[must_use]
-    pub const fn other_lines(&self) -> &'static [&'static str] {
-        self.other_lines
+    pub const fn blocking_lines(&self) -> &'static [&'static str] {
+        self.blocking_lines
     }
 
-    /// Returns the other lines that also count with each concept below them in the 2026
+    /// Returns the blocking lines that also count with each concept below them in the 2026
     /// calculation tree.
     #[must_use]
-    pub const fn other_line_trees(&self) -> &'static [&'static str] {
-        self.other_line_trees
+    pub const fn blocking_line_trees(&self) -> &'static [&'static str] {
+        self.blocking_line_trees
     }
 
     /// Returns the ID of the line total rule, for example `us-gaap/total/revenue@1`.
@@ -1822,7 +1822,7 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         &["InterestIncomeExpenseNet", "NoninterestIncome"],
         REVENUE_TOTAL_RULE,
     ),
-    // The other lines are the remaining child of `CashAndCashEquivalentsAtCarryingValue`, and
+    // The blocking lines are the remaining child of `CashAndCashEquivalentsAtCarryingValue`, and
     // `FederalFundsSold`, as in the part rule. The wider totals of the part rule do not block the
     // sum, because most of the sums they would stop are right.
     LineTotalDefinition::new(
@@ -1830,5 +1830,5 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         &["CashAndDueFromBanks", "InterestBearingDepositsInBanks"],
         CASH_AND_EQUIVALENTS_TOTAL_RULE,
     )
-    .with_other_lines(&["FederalFundsSold"], &["CashEquivalentsAtCarryingValue"]),
+    .with_blocking_lines(&["FederalFundsSold"], &["CashEquivalentsAtCarryingValue"]),
 ];

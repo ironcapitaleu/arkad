@@ -1,9 +1,9 @@
-# ADR 0156: An Other Line Stops a Line Total
+# ADR 0156: A Blocking Line Stops a Line Total
 
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-23 |
-| Decided by | The project lead chose the lines in the ticket. The agent of STA-844 chose the other lines |
+| Decided by | The project lead chose the lines in the ticket. The agent of STA-844 chose the blocking lines |
 | Ticket | [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
 
 ## Context
@@ -13,7 +13,7 @@ Many filers report the lines of a total and no total. Bank of America reports
 504 of 940 banks and 53 of 217 insurers on 2026-12-23.
 
 A **line total** adds such lines. [ADR 0056](0056-revenue-of-banks-utilities-and-producers.md) added
-the first one, for `Revenue`. It has no check for a third line. An **other line** is an element that
+the first one, for `Revenue`. It has no check for a third line. A **blocking line** is an element that
 belongs to the total but is not in the sum. If a filing reports one, the sum is too low.
 
 ## Assumptions
@@ -25,20 +25,21 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
 
 ## Decision
 
-1. **A line total can name other lines. If the filing reports one of them in the period, the total
-   gets no value.** An other line blocks as an other part blocks a part, so a value of zero does not
+1. **A line total can name blocking lines. If the filing reports one of them in the period, the total
+   gets no value.** A blocking line blocks as an other part blocks a part, so a value of zero does not
    block.
-2. **`CashAndEquivalents`** is `CashAndDueFromBanks` plus `InterestBearingDepositsInBanks`. The other
-   lines are `CashEquivalentsAtCarryingValue` with each element below it, and `FederalFundsSold`.
-3. **`CashAndDueFromBanks` alone is a part.** The deposits, the other lines of the sum, and two wider
+2. **`CashAndEquivalents`** is `CashAndDueFromBanks` plus `InterestBearingDepositsInBanks`. The
+   blocking lines are `CashEquivalentsAtCarryingValue` with each element below it, and `FederalFundsSold`.
+3. **`CashAndDueFromBanks` alone is a part.** The deposits, the blocking lines of the sum, and two wider
    totals block it: `CashCashEquivalentsAndFederalFundsSold` and
    `CashCashEquivalentsAndShortTermInvestments`. A bank that reports a wider total holds more cash,
    often under an element of its own. The wider totals do not block the sum. There,
    `CashCashEquivalentsAndFederalFundsSold` would stop 22 values that agree with the statement of
-   cash flows and 7 that differ.
+   cash flows and 7 that differ. `CashCashEquivalentsAndShortTermInvestments` would stop one of
+   each.
 4. **`FederalFundsSold` also blocks the part `Cash`.** It stops 1 of 404 values, and that value is
    too low.
-5. **`Revenue` keeps its line total without other lines.** The measurement covers cash only.
+5. **`Revenue` keeps its line total without blocking lines.** The measurement covers cash only.
 
 ## Options Considered
 
@@ -48,14 +49,14 @@ the filed total. "New" is a value where the filing reports no total.
 
 | Option | Right | Wrong | New, banks and insurers | New, others |
 | ------ | ----- | ----- | ----------------------- | ----------- |
-| **Cash sum, with `FederalFundsSold` as an other line (chosen)** | 95 | 6 | 88 | 0 |
+| **Cash sum, with `FederalFundsSold` as a blocking line (chosen)** | 95 | 6 | 88 | 0 |
 | Cash sum, cash equivalents only | 95 | 13 | 118 | 11 |
 
 `FederalFundsSold` is not below cash in the 2026 calculation tree, so a second check decides it. This
 table compares each new value with the cash in the statement of cash flows of the same filing. The
 values of the part are not in the sums, because the deposits block the part.
 
-| Value | Other lines or other parts | Equal | Different |
+| Value | Blocking lines or other parts | Equal | Different |
 | ----- | -------------------------- | ----- | --------- |
 | **Sum** | **With `FederalFundsSold` (chosen)** | 59 | 29 |
 | Sum | Cash equivalents only | 66 | 63 |

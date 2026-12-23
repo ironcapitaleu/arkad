@@ -76,7 +76,7 @@ pub struct FilingCandidates {
 ///
 /// If no concept of the list and no part resolves, the line total rule runs on
 /// [`ConceptAliases::line_total`]. Each line must have a value in the period, unit, and set of
-/// dimensions. A line of [`LineTotal::other_lines`](super::taxonomy::reference::LineTotal::other_lines)
+/// dimensions. A line of [`LineTotal::blocking_lines`](super::taxonomy::reference::LineTotal::blocking_lines)
 /// blocks the sum in the way that an other part blocks a part. The candidate holds the sum of the lines, with the rule of the line total and
 /// confidence [`Confidence::Computed`], and `inputs` holds the value key of each line. A conflict on
 /// a line gives a blocked candidate. The line total runs on segment facts, as the part rule does.
@@ -460,7 +460,7 @@ fn pick(
 }
 
 /// Adds the lines of [`ConceptAliases::line_total`] in one period and set of dimensions. Gives no
-/// candidate if a line has no value there, if two lines cover different periods, or if an other line
+/// candidate if a line has no value there, if two lines cover different periods, or if a blocking line
 /// blocks the sum.
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
@@ -475,7 +475,7 @@ fn add_lines(
 ) -> Option<Candidate> {
     let total = aliases.line_total.as_ref()?;
     if total
-        .other_lines
+        .blocking_lines
         .iter()
         .any(|other| (blockers.present)(other))
     {
@@ -905,16 +905,16 @@ mod tests {
         bank_revenue_plugin_with_others(other_parts, vec![])
     }
 
-    /// Returns [`bank_revenue_plugin`] with `other_lines` as the other lines of the line total.
-    fn bank_revenue_plugin_with_other_lines(other_lines: Vec<ConceptName>) -> FakeTaxonomy {
-        bank_revenue_plugin_with_others(vec![], other_lines)
+    /// Returns [`bank_revenue_plugin`] with `blocking_lines` as the blocking lines of the line total.
+    fn bank_revenue_plugin_with_blocking_lines(blocking_lines: Vec<ConceptName>) -> FakeTaxonomy {
+        bank_revenue_plugin_with_others(vec![], blocking_lines)
     }
 
     /// Returns [`bank_revenue_plugin`] with `other_parts` as the other parts of the contract revenue
-    /// part, and `other_lines` as the other lines of the line total.
+    /// part, and `blocking_lines` as the blocking lines of the line total.
     fn bank_revenue_plugin_with_others(
         other_parts: Vec<ConceptName>,
-        other_lines: Vec<ConceptName>,
+        blocking_lines: Vec<ConceptName>,
     ) -> FakeTaxonomy {
         let revenue = ConceptAliases {
             element: IncomeStatementConcept::Revenue.element(),
@@ -937,7 +937,7 @@ mod tests {
                     concept_of("us-gaap", "InterestIncomeExpenseNet"),
                     concept_of("us-gaap", "NoninterestIncome"),
                 ],
-                other_lines,
+                blocking_lines,
             }),
             scopes: Vec::new(),
         };
@@ -2265,8 +2265,9 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_candidate_when_the_filing_reports_an_other_line_next_to_each_line() {
-        let plugin = bank_revenue_plugin_with_other_lines(vec![concept_of("us-gaap", "FeeIncome")]);
+    fn should_give_no_candidate_when_the_filing_reports_a_blocking_line_next_to_each_line() {
+        let plugin =
+            bank_revenue_plugin_with_blocking_lines(vec![concept_of("us-gaap", "FeeIncome")]);
         let registry = Registry::new(vec![&plugin]).expect(
             "Given one plug-in with one family, the registry creation should always succeed",
         );
@@ -2283,8 +2284,9 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_line_total_when_the_other_line_is_zero() {
-        let plugin = bank_revenue_plugin_with_other_lines(vec![concept_of("us-gaap", "FeeIncome")]);
+    fn should_give_the_line_total_when_the_blocking_line_is_zero() {
+        let plugin =
+            bank_revenue_plugin_with_blocking_lines(vec![concept_of("us-gaap", "FeeIncome")]);
         let registry = Registry::new(vec![&plugin]).expect(
             "Given one plug-in with one family, the registry creation should always succeed",
         );

@@ -876,7 +876,7 @@ The changes are to comments and to the new lists.
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
 | `CurrentAssets`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `IntangibleAssets`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
 | `NonCurrentAssets`, `NonCurrentLiabilities` | stays. The comment changes: `core/roll-up/assets@1` and `core/roll-up/liabilities@1` fill most filings, not Tier 4 |
-| `CashAndEquivalents` | `CashAndDueFromBanks` joins the parts, before `Cash`. The line total is `CashAndDueFromBanks` + `InterestBearingDepositsInBanks` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)) |
+| `CashAndEquivalents` | `CashAndDueFromBanks` joins the parts, before `Cash`. The line total is `CashAndDueFromBanks` + `InterestBearingDepositsInBanks` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)) |
 | `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
 | `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
@@ -2202,8 +2202,8 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports both children and no other line of its cash, their sum is
-  `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)). If
+- **Bank cash.** If a bank reports both children and no blocking line of its cash, their sum is
+  `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
   without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
@@ -2977,7 +2977,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     `MinorityInterest`. `Cash` and `CashAndDueFromBanks` stand for `CashAndEquivalents` only if the
     filing reports no cash equivalents, no `InterestBearingDepositsInBanks`, and no
     `FederalFundsSold`. Each also has its own other parts
-    ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
+    ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
   - For `Equity`, `NetIncome`, `OtherComprehensiveIncome`, and `ComprehensiveIncome`, the total is
     also an other part. A filer can tag the total only with a member, such as the noncontrolling
     interest. Then the parent part is not the whole.
@@ -2993,10 +2993,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   a total. It runs only if no alias and no part gives a value in the period and set of dimensions.
   Two standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers") and `CashAndEquivalents`.
-  - An other line stops the line total, because the sum is then not the whole. It blocks as an other
-    part blocks a part. `Revenue` has no other lines. Those of `CashAndEquivalents` are the sibling
+  - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
+    part blocks a part. `Revenue` has no blocking lines. Those of `CashAndEquivalents` are the sibling
     of the lines in the 2026 calculation tree, with each element below it, and `FederalFundsSold`
-    ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
+    ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
 - `NetIncome` is `ProfitLoss`, the net income with the noncontrolling interest, so it matches the
   `Equity` of `Assets = Liabilities + Equity`. `NetIncomeLoss`, the part of the parent, stands for
   it only if the filing reports no `NetIncomeLossAttributableToNoncontrollingInterest`.
@@ -3470,7 +3470,7 @@ Rules the code fixes where the table above leaves a choice:
   dimension. For a segment value, "Resolution of a Segment Value" gives the rule. A value of zero
   does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
-  same period, unit, and set of dimensions. If the filing reports a line of `other_lines`, there is
+  same period, unit, and set of dimensions. If the filing reports a line of `blocking_lines`, there is
   no candidate. Otherwise the candidate holds the sum of the lines, with `Computed`. A conflict on a
   line blocks it.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
