@@ -2014,10 +2014,18 @@ mod tests {
     }
 
     #[test]
-    fn should_name_the_scope_of_each_cash_concept_before_2018_when_created() {
+    fn should_name_the_scope_of_each_concept_that_covers_less_or_more_when_created() {
         let us_gaap = UsGaap::new();
 
         let expected_result = vec![
+            (
+                DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+                concept(
+                    "us-gaap",
+                    "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+                ),
+                Scope::IncludesFinanceLeases,
+            ),
             (
                 CashFlowConcept::NetChangeInCash.element(),
                 concept("us-gaap", "CashAndCashEquivalentsPeriodIncreaseDecrease"),
@@ -3520,6 +3528,65 @@ mod tests {
         )];
 
         let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_long_term_debt_when_the_filing_also_reports_the_debt_with_finance_leases() {
+        let facts = facts_of(&[
+            (
+                "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+                "2150000000",
+            ),
+            ("LongTermDebt", "2100000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/long-term-debt-including-current-maturities@1"),
+            BigDecimal::from(2_100_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_debt_with_finance_leases_when_the_filing_reports_no_long_term_debt() {
+        let facts = facts_of(&[(
+            "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+            "435206000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/long-term-debt-including-current-maturities@1"),
+            BigDecimal::from(435_206_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_debt_when_the_filing_reports_only_the_principal() {
+        let facts = facts_of(&[("DebtInstrumentCarryingAmount", "6950000000")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(
+            &facts,
+            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+        );
 
         assert_eq!(result, expected_result);
     }

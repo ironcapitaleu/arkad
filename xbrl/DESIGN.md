@@ -453,7 +453,7 @@ tree is `NetChangeInCash`.
   before ASU 2016-18 has no value. The balance sheet line stays `CashAndEquivalents`.
 - No rule derives `NetChangeInCash` from two balances. The check of the cash roll forward compares
   it with two balances (see "Checks the Tree Gives").
-- Only `NetChangeInCash` and `ExchangeRateEffect` carry a scope (see "`StandardizedFact`"). A value
+- On the cash flow statement, only `NetChangeInCash` and `ExchangeRateEffect` carry a scope (see "`StandardizedFact`"). A value
   from a concept before ASU 2016-18 has the scope `ExcludesRestrictedCash`. The three cash flow
   totals carry no scope, and they count with either scope. The reasons are in
   [ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md).
@@ -1001,11 +1001,11 @@ parses it.
   of the tables of "Roll-Up Tree". It holds only the members with a value. `reason` holds the name of the group, such as `liabilities`. For the balance sheet identity, `concepts` holds `Assets`, then
   `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
-- `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`, or null
-  for the full scope of the concept.
+- `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
+  `IncludesFinanceLeases`, or null for the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
-  `ExchangeRateEffect` carry a scope. `reason` holds
+  `ExchangeRateEffect` of this group carry a scope. `reason` holds
   `net-change-in-cash`.
 - `MixedStarts` is a value of `findings.kind`. `concepts` holds the members of the group with a
   value, each once, in the order of `RollUpMismatch`. The members that stand for a start with no value take
@@ -1118,7 +1118,7 @@ The SEC submissions API gives the form and the report date of the accession of e
 
 | Concept | Role | Alias list | Filers |
 | ------- | ----- | ---------- | ------ |
-| `LongTermDebtIncludingCurrentMaturities` | total | `LongTermDebt` | 2,219 |
+| `LongTermDebtIncludingCurrentMaturities` | total | `LongTermDebt`, `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities` | 2,219 |
 | `DebtDueInYearOne` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInNextRollingTwelveMonths` | 1,487 |
 | `DebtDueInYearTwo` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearTwo` | 1,495 |
 | `DebtDueInYearThree` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearThree` | 1,434 |
@@ -1131,7 +1131,13 @@ The SEC submissions API gives the form and the report date of the accession of e
   `LongTermDebtMaturingInYearsTwoAndThree` and `LongTermDebtMaturingInYearsFourAndFive`.
 - `us-gaap:LongTermDebt` holds the current maturities. The balance sheet concept `LongTermDebt`
   leaves them out, because its alias is `LongTermDebtNoncurrent`. So the total of the ladder is a
-  concept of its own. Neither concept holds finance leases.
+  concept of its own.
+- `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities` also holds finance leases. It is the
+  last alias, and its value carries the scope `IncludesFinanceLeases`. So `LongTermDebt` wins if a
+  filing reports both ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
+- `DebtInstrumentCarryingAmount`, the principal, is in no list and no part. It differs from
+  `LongTermDebt` in most filings that report both
+  ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
 - A rolling bucket counts from the balance sheet date. A bucket without "rolling" counts in fiscal
   years. At a fiscal year end, the two are the same amount, so the rolling concept is the second
   alias. The rolling aliases add 52 filers that tag no bucket without "rolling".
@@ -1192,6 +1198,8 @@ period. So `DebtDueInYearTwo` of the 10-K for 2024 is a row of `standardized_fac
 
 - The check runs only if all seven concepts have a value at the instant. A missing bucket is not
   reported, so it never counts as zero.
+- A total with a scope gets no check. The buckets hold no finance leases, so the two differ by the
+  leases.
 - The tolerance is ±5% of the largest absolute value in the group (ADR 0028). The buckets hold
   principal. The total holds the carrying amount, net of discounts, premiums, and issuance costs.
 - All seven values must have the same unit. Otherwise the check does not run. The derivation
@@ -1344,7 +1352,7 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 | Order | Alias | Scope |
 | ----- | ----- | ----- |
 | 1 | `DebtLongtermAndShorttermCombinedAmount` | None |
-| 2 | `DebtAndCapitalLeaseObligations` | Includes finance leases, the variant of `Scope` that STA-844 adds |
+| 2 | `DebtAndCapitalLeaseObligations` | `IncludesFinanceLeases` |
 
 - The rule ID is `us-gaap/alias/total-debt@1`. The concept has no part and no line total.
 - It is an instant in one currency. It is not required, and it has no sum.
@@ -2951,9 +2959,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   const next to the list. The rule name is the kebab case of the standard concept, at version 1,
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
-  one total across releases. It holds no concept that is wider than its standard concept, and no
-  part of the total. Such a concept gives the standard concept a different meaning per filer, and
-  the `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds
+  one total across releases. It holds no part of the total. A concept that is wider than its standard
+  concept joins only if its values name a scope, as the debt with finance leases does. Without a
+  scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
+  confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
 - A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
@@ -3226,9 +3235,10 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum. Its one variant, `ExcludesRestrictedCash`, marks a cash
-  value that leaves out restricted cash, from a concept before ASU 2016-18. An alias or a part
-  sets it, and a derived value takes it from the inputs that carry one ("Cash Flow Statement").
+- `Scope` is a `#[non_exhaustive]` enum with two variants. `ExcludesRestrictedCash` marks a cash
+  value that leaves out restricted cash, from a concept before ASU 2016-18. `IncludesFinanceLeases`
+  marks a debt value that also holds finance leases. An alias or a part sets the scope, and a
+  derived value takes it from the inputs that carry one ("Cash Flow Statement").
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
 - `inputs` replaces `sources: Vec<FilingSource>`. The input facts name their filings.
