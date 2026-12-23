@@ -125,6 +125,30 @@ accessed 2026-12-23).
   `PremiumsReceivable` can be too high. No finding shows it.
 - **Limit.** The count holds one date. It does not say which of the 28 filers have a larger total.
 
+## Amendment 3: Two Wider Names of the Insurer
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-986. The project lead fixed both lists on 2026-12-23 |
+
+**`PolicyholderFunds` keeps a wider second name in its alias list, and `FuturePolicyBenefits` keeps a
+wider name as its part.** The agent of [STA-986](https://linear.app/state-machine/issue/STA-986)
+(accessed 2026-12-23) counted the filers in the frame `CY2024Q4I` of the SEC, for example
+([PolicyholderFunds](https://data.sec.gov/api/xbrl/frames/us-gaap/PolicyholderFunds/USD/CY2024Q4I.json),
+accessed 2026-12-23).
+
+- **`PolicyholderFunds`.** The first name is `PolicyholderContractDeposits`, and 25 filers report it.
+  21 filers report only the second name, the element `PolicyholderFunds`. Without it, they get no
+  value. 15 filers report both, and the two are equal for 9.
+- **`FuturePolicyBenefits`.** 12 filers report one line for the future policy benefits and the unpaid
+  claims, and no line for the benefits alone. 6 of the 12 also report the unpaid claims, so the
+  combined line would count the claims twice. They get no value. The other 6 get the combined line.
+- **No `Scope`.** Gold drops each scope that it does not list, so a new scope would hide these values.
+- **Cost.** Both concepts can be too high. The confidence is `Synonym`, and no finding shows the
+  difference.
+- **Limit.** These reasons hold for no other wider concept.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

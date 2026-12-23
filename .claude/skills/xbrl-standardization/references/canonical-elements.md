@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 121 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 126 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -70,6 +70,11 @@ Each value is an instant.
 | ReinsuranceRecoverables | `insurer-assets`, +1 |
 | DeferredPolicyAcquisitionCosts | `insurer-assets`, +1 |
 | SeparateAccountAssets | `insurer-assets`, +1 |
+| UnpaidClaims | `insurer-liabilities`, +1 |
+| FuturePolicyBenefits | `insurer-liabilities`, +1 |
+| UnearnedPremiums | `insurer-liabilities`, +1 |
+| PolicyholderFunds | `insurer-liabilities`, +1 |
+| SeparateAccountLiabilities | `insurer-liabilities`, +1 |
 
 ## Income Statement (`IncomeStatementConcept`)
 
@@ -215,8 +220,8 @@ that names each group in its table
 A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
 `bank-liabilities`, `net-interest-income`, `bank-revenue`, `bank-pretax-income`,
 `noninterest-expense`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
-`insurer-pretax-income`, `benefits-losses-and-expenses`, `insurer-assets`, or
-`insurer-financing-cash-flow`. Such a concept
+`insurer-pretax-income`, `benefits-losses-and-expenses`, `insurer-assets`,
+`insurer-liabilities`, or `insurer-financing-cash-flow`. Such a concept
 resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
 quarter and the chronology check still apply
 ([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).

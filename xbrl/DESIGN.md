@@ -837,6 +837,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `BenefitsLossesAndExpenses` | item of `insurer-pretax-income` |
 | `PolicyholderBenefitsAndClaims`, `PolicyAcquisitionCostAmortization`, `InterestCreditedToPolicyholders` | child of `benefits-losses-and-expenses` |
 | `Investments`, `PremiumsReceivable`, `ReinsuranceRecoverables`, `DeferredPolicyAcquisitionCosts`, `SeparateAccountAssets` | child of `insurer-assets` |
+| `UnpaidClaims`, `FuturePolicyBenefits`, `UnearnedPremiums`, `PolicyholderFunds`, `SeparateAccountLiabilities` | child of `insurer-liabilities` |
 | `PolicyholderDeposits`, `PolicyholderWithdrawals` | child of `insurer-financing-cash-flow` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
@@ -2149,9 +2150,8 @@ pub struct TemplateCheck {
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
-> "Lines of Every Template", of "Lines of the Bank", and of "Lines of the Insurer", except the
-> liabilities of the insurer. It does not hold the other concepts and the groups of the two templates
-> yet.
+> "Lines of Every Template", of "Lines of the Bank", and of "Lines of the Insurer". It does not
+> hold the groups of the two templates yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2466,6 +2466,13 @@ The groups of the insurer template. All are open:
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) says why this part is an alias.
 - **Known limit.** `PremiumsReceivable` can also hold other receivables. Its second alias is wider, and
   it counts if the filing does not report the first. No `Scope` shows it.
+- **Known limit.** `PolicyholderFunds` can also hold other policyholder funds and the dividends payable
+  to policyholders. Its second alias is wider, and it counts if the filing does not report the first.
+  No `Scope` shows it.
+- **Known limit.** `FuturePolicyBenefits` can also hold the unpaid claims. Its part is one line for both,
+  and it counts only if the filing reports no unpaid claims apart. If the filing reports them,
+  `FuturePolicyBenefits` gets no value. Amendment 3 of
+  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the count.
 - **Known limit.** The two aliases of `PolicyholderDeposits` are separate lines in the calculation tree.
   If a filing reports both, the value leaves out the second. The same holds for
   `PolicyholderWithdrawals`. Amendment 2 of
@@ -3087,8 +3094,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   later concept that is no part can still be narrower than the first, as for
   `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider than its
   standard concept joins only if its values name a scope, as the debt with finance leases does. The
-  second concepts of `HeldToMaturitySecurities` and `PremiumsReceivable` are the exceptions. Without
-  a scope, such a concept gives the standard concept a different meaning per filer, and the
+  second concepts of `HeldToMaturitySecurities`, `PremiumsReceivable`, and `PolicyholderFunds` are
+  the exceptions. Without a scope, such a concept gives the standard concept a different meaning per filer, and the
   `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds receivables
   that are not from customers, so it is not an alias of `AccountsReceivable`. `InterestExpense` in the
   list of `OperatingInterestExpense` is an exception too. It can hold interest outside operations, and
@@ -3159,7 +3166,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     exception for `PretaxIncome`. Some filers report it after income tax, and then the part gives
     no value. Without it, a filer that reports this income before income tax gets a pretax value
     that leaves the income out.
-  - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
+  - A wider concept gets no such rule, except for the part of `FuturePolicyBenefits` (see "Lines of the
+    Insurer"). A filer picks a wider concept because its line mixes the
     parts. So the filing reports no other part, and the check passes with the wrong value.
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a

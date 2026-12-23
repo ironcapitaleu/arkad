@@ -99,6 +99,18 @@ innermost_concepts! {
         DeferredPolicyAcquisitionCosts => "Deferred Policy Acquisition Costs",
         /// Assets that an insurer holds in separate accounts for its policyholders.
         SeparateAccountAssets => "Separate Account Assets",
+        /// Claims that an insurer has not yet paid, and the expenses to settle them.
+        UnpaidClaims => "Unpaid Claims and Claim Expenses",
+        /// Benefits that an insurer expects to pay on its long-duration contracts. If the filing
+        /// reports only one line for these benefits and the unpaid claims, the value holds both.
+        FuturePolicyBenefits => "Future Policy Benefits",
+        /// Premiums that an insurer received for coverage that it has not yet provided.
+        UnearnedPremiums => "Unearned Premiums",
+        /// Balances that policyholders hold in their contracts with an insurer. If the filing does not
+        /// report that line, the value can also hold other policyholder funds.
+        PolicyholderFunds => "Policyholder Account Balances",
+        /// Liabilities of an insurer to the policyholders of its separate accounts.
+        SeparateAccountLiabilities => "Separate Account Liabilities",
     }
 }
 
@@ -131,6 +143,8 @@ group_names! {
         BankLiabilities => "bank-liabilities",
         /// The group of an insurer whose parent is [`BalanceSheetConcept::Assets`].
         InsurerAssets => "insurer-assets",
+        /// The group of an insurer whose parent is [`BalanceSheetConcept::Liabilities`].
+        InsurerLiabilities => "insurer-liabilities",
     }
 }
 
@@ -207,6 +221,13 @@ impl Placed for BalanceSheetConcept {
             | Self::DeferredPolicyAcquisitionCosts
             | Self::SeparateAccountAssets => {
                 Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus)
+            }
+            Self::UnpaidClaims
+            | Self::FuturePolicyBenefits
+            | Self::UnearnedPremiums
+            | Self::PolicyholderFunds
+            | Self::SeparateAccountLiabilities => {
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus)
             }
         }
     }
@@ -482,6 +503,26 @@ mod tests {
                 BalanceSheetConcept::SeparateAccountAssets,
                 Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
             ),
+            (
+                BalanceSheetConcept::UnpaidClaims,
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::FuturePolicyBenefits,
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::UnearnedPremiums,
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::PolicyholderFunds,
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountLiabilities,
+                Placement::child(BalanceSheetGroup::InsurerLiabilities.name(), Weight::Plus),
+            ),
         ];
 
         let result: Vec<(BalanceSheetConcept, Placement)> = concepts
@@ -510,6 +551,7 @@ mod tests {
             "bank-assets",
             "bank-liabilities",
             "insurer-assets",
+            "insurer-liabilities",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();
