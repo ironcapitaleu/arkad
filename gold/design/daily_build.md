@@ -356,10 +356,7 @@ totals.
   does not give.
 
 Both tables take their rows from one read of the same units, so one ledger covers both. A daily run
-fills `mirror_share_counts` only for the units that changed. A run in the mode `full` fills it for
-every unit. So the table misses the units that the ledger already holds when the table is new, until
-a run in the mode `full`. Until then, `split_events` finds the older splits only from the totals,
-class sums included.
+fills them only for the units that changed. A run in the mode `full` fills them for every unit.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
