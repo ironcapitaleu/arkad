@@ -9,6 +9,12 @@
 //! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
 //! commercial paper next to other short-term debt.
 //!
+//! `InterestExpense` in the list of `OperatingInterestExpense` is another exception. It can also hold
+//! interest outside operations.
+//!
+//! A later concept that is no part can still be narrower than the first. The comment of its list
+//! then says so, as for `PolicyholderBenefitsAndClaims`.
+//!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`.
 //!
@@ -555,6 +561,37 @@ pub const DEPOSITS_RULE: &str = "us-gaap/alias/deposits@1";
 pub const LOANS_ORIGINATED_NET_RULE: &str = "us-gaap/alias/loans-originated-net@1";
 /// The ID of the alias rule of [`CashFlowConcept::DepositsChange`].
 pub const DEPOSITS_CHANGE_RULE: &str = "us-gaap/alias/deposits-change@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OperatingInterestIncome`].
+pub const OPERATING_INTEREST_INCOME_RULE: &str = "us-gaap/alias/operating-interest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OperatingInterestExpense`].
+pub const OPERATING_INTEREST_EXPENSE_RULE: &str = "us-gaap/alias/operating-interest-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NetInterestIncome`].
+pub const NET_INTEREST_INCOME_RULE: &str = "us-gaap/alias/net-interest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NoninterestIncome`].
+pub const NONINTEREST_INCOME_RULE: &str = "us-gaap/alias/noninterest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::ProvisionForCreditLosses`].
+pub const PROVISION_FOR_CREDIT_LOSSES_RULE: &str = "us-gaap/alias/provision-for-credit-losses@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NoninterestExpense`].
+pub const NONINTEREST_EXPENSE_RULE: &str = "us-gaap/alias/noninterest-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::CompensationExpense`].
+pub const COMPENSATION_EXPENSE_RULE: &str = "us-gaap/alias/compensation-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OccupancyExpense`].
+pub const OCCUPANCY_EXPENSE_RULE: &str = "us-gaap/alias/occupancy-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PremiumsEarned`].
+pub const PREMIUMS_EARNED_RULE: &str = "us-gaap/alias/premiums-earned@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NetInvestmentIncome`].
+pub const NET_INVESTMENT_INCOME_RULE: &str = "us-gaap/alias/net-investment-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::BenefitsLossesAndExpenses`].
+pub const BENEFITS_LOSSES_AND_EXPENSES_RULE: &str = "us-gaap/alias/benefits-losses-and-expenses@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PolicyholderBenefitsAndClaims`].
+pub const POLICYHOLDER_BENEFITS_AND_CLAIMS_RULE: &str =
+    "us-gaap/alias/policyholder-benefits-and-claims@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PolicyAcquisitionCostAmortization`].
+pub const POLICY_ACQUISITION_COST_AMORTIZATION_RULE: &str =
+    "us-gaap/alias/policy-acquisition-cost-amortization@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::InterestCreditedToPolicyholders`].
+pub const INTEREST_CREDITED_TO_POLICYHOLDERS_RULE: &str =
+    "us-gaap/alias/interest-credited-to-policyholders@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -810,7 +847,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ConceptDefinition::new(
         IncomeStatementConcept::PretaxIncome.element(),
         // `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments`
-        // is a part, next to the income of equity method investments. `PART_CONCEPTS` holds it.
+        // is a part, next to the income of equity method investments. The domestic pretax income is a
+        // part, next to the foreign one. `PART_CONCEPTS` holds both.
         &[
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         ],
@@ -1285,6 +1323,107 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         DEPOSITS_CHANGE_RULE,
         false,
     ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OperatingInterestIncome.element(),
+        &["InterestAndDividendIncomeOperating", "InterestIncomeOperating"],
+        OPERATING_INTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OperatingInterestExpense.element(),
+        // `InterestExpense` is also the alias of the standard concept of that name, and
+        // `InterestExpenseOperating` is a part of it.
+        &["InterestExpenseOperating", "InterestExpense"],
+        OPERATING_INTEREST_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NetInterestIncome.element(),
+        &["InterestIncomeExpenseNet"],
+        NET_INTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NoninterestIncome.element(),
+        // `NoninterestIncomeOtherOperatingIncome` is not in the list, because most banks report it as
+        // one line of the total.
+        &["NoninterestIncome"],
+        NONINTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        // `LINE_TOTAL_CONCEPTS` holds the difference that comes before this list. Elements for loans
+        // only, such as `ProvisionForLoanLossesExpensed`, are not in the list, because they leave
+        // out other credit losses.
+        &["ProvisionForLoanLeaseAndOtherLosses"],
+        PROVISION_FOR_CREDIT_LOSSES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NoninterestExpense.element(),
+        &["NoninterestExpense"],
+        NONINTEREST_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::CompensationExpense.element(),
+        &["LaborAndRelatedExpense"],
+        COMPENSATION_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OccupancyExpense.element(),
+        &["OccupancyNet"],
+        OCCUPANCY_EXPENSE_RULE,
+        false,
+    ),
+    // Lines of the insurer. Their groups are not in `statement::groups()` either.
+    ConceptDefinition::new(
+        IncomeStatementConcept::PremiumsEarned.element(),
+        &["PremiumsEarnedNet"],
+        PREMIUMS_EARNED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NetInvestmentIncome.element(),
+        // An insurer can report both concepts with two amounts. The first is the line of its income
+        // statement. Neither is a part: the 2026 calculation tree has no arc between the two.
+        &["NetInvestmentIncome", "InvestmentIncomeNet"],
+        NET_INVESTMENT_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        // `OperatingExpenses` is no alias, because it can leave out the claims.
+        &["BenefitsLossesAndExpenses", "CostsAndExpenses"],
+        BENEFITS_LOSSES_AND_EXPENSES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        // The second concept is the row of the incurred claims in the roll-forward of the liability.
+        // It can leave out other benefits, so the value can be too low. It is no part: the 2026
+        // calculation tree has no arc between the two.
+        &[
+            "PolicyholderBenefitsAndClaimsIncurredNet",
+            "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+        ],
+        POLICYHOLDER_BENEFITS_AND_CLAIMS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+        &["DeferredPolicyAcquisitionCostAmortizationExpense"],
+        POLICY_ACQUISITION_COST_AMORTIZATION_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
+        &["InterestCreditedToPolicyholdersAccountBalances"],
+        INTEREST_CREDITED_TO_POLICYHOLDERS_RULE,
+        false,
+    ),
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
@@ -1316,7 +1455,7 @@ pub const RESEARCH_DEVELOPMENT_PART_RULE: &str = "us-gaap/part/research-developm
 /// The ID of the part rule of [`IncomeStatementConcept::InterestExpense`].
 pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
 /// The ID of the part rule of [`IncomeStatementConcept::PretaxIncome`].
-pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@1";
+pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@2";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
 pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation-amortization@1";
 /// The ID of the part rule of [`CashFlowConcept::CapitalExpenditures`].
@@ -1473,7 +1612,9 @@ macro_rules! with_bank_interest_lines {
 /// often report the concepts below it instead. A sibling that filers also report outside the
 /// total is left out, because its fact does not show a second part of the total. A comment names
 /// each sibling that is left out. `IncomeLossFromEquityMethodInvestments` of `PretaxIncome` is the
-/// one exception, and its comment says why. If two parts of one list are siblings, each is an
+/// one exception, and its comment says why. The two parts of `PretaxIncome` are not siblings. The
+/// first blocks the second, and the foreign amount also blocks the second, although the tree holds
+/// no split by country. If two parts of one list are siblings, each is an
 /// other part of the other.
 pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
@@ -1769,15 +1910,35 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         IncomeStatementConcept::PretaxIncome.element(),
         &[
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            // Pretax income by country, of the tax note. It is the whole if no part is foreign.
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
         ],
-        // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing
-        // projects below it, although some filers report this income after income tax. Such a
-        // filer gets no value from the part. Without it, a filer that reports the income of
-        // equity method investments before income tax gets a value that leaves it out.
         &[],
-        &["IncomeLossFromEquityMethodInvestments"],
+        &[],
         PRETAX_INCOME_PART_RULE,
-    ),
+    )
+    // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
+    // below it, although some filers report this income after income tax. Such a filer gets no value
+    // from the first part. Without it, a filer that reports the income of equity method investments
+    // before income tax gets a value that leaves it out. The first part also blocks the domestic
+    // part, because a split by country often leaves that income out. A filer that reports only the
+    // domestic amount usually includes the income, so the income does not block the domestic part.
+    .with_own_other_parts(&[
+        (
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            &[
+                "IncomeLossFromEquityMethodInvestments",
+                "IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
+            ],
+        ),
+        (
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+            &[
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            ],
+        ),
+    ]),
     // The total of continuing operations is the part of each cash flow total. The flow of
     // discontinued operations is its other part. Neither carries a scope. A filer can report the
     // discontinued operations of all activities as one line,
@@ -2137,6 +2298,9 @@ pub const INVESTMENT_PROCEEDS_TOTAL_RULE: &str = "us-gaap/total/investment-proce
 pub const DEBT_ISSUED_TOTAL_RULE: &str = "us-gaap/total/debt-issued@1";
 /// The ID of the line total rule of [`CashFlowConcept::DebtRepaid`].
 pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
+/// The ID of the line total rule of [`IncomeStatementConcept::ProvisionForCreditLosses`].
+pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
+    "us-gaap/total/provision-for-credit-losses@1";
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
@@ -2272,4 +2436,13 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         DEBT_REPAID_TOTAL_RULE,
     )
     .with_needed_lines(NeededLines::AtLeastOne),
+    // Net interest income before and after the provision. The difference is what the filing takes from
+    // its income, so it comes before the alias list. The filed element can cover another amount.
+    LineTotalDefinition::new(
+        IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        &["InterestIncomeExpenseNet"],
+        PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE,
+    )
+    .with_subtracted_lines(&["InterestIncomeExpenseAfterProvisionForLoanLoss"])
+    .with_order(LineTotalOrder::BeforeAliases),
 ];

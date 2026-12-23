@@ -207,6 +207,29 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ("deposits", "Deposits"),
             ("loans_originated_net", "Net Change in Loans"),
             ("deposits_change", "Net Change in Deposits"),
+            ("operating_interest_income", "Operating Interest Income"),
+            ("operating_interest_expense", "Operating Interest Expense"),
+            ("net_interest_income", "Net Interest Income"),
+            ("noninterest_income", "Noninterest Income"),
+            ("provision_for_credit_losses", "Provision for Credit Losses"),
+            ("noninterest_expense", "Noninterest Expense"),
+            ("compensation_expense", "Compensation Expense"),
+            ("occupancy_expense", "Occupancy Expense"),
+            ("premiums_earned", "Premiums Earned"),
+            ("net_investment_income", "Net Investment Income"),
+            (
+                "benefits_losses_and_expenses",
+                "Benefits, Losses, and Expenses",
+            ),
+            ("policyholder_benefits_and_claims", "Benefits and Claims"),
+            (
+                "policy_acquisition_cost_amortization",
+                "Amortization of Policy Acquisition Costs",
+            ),
+            (
+                "interest_credited_to_policyholders",
+                "Interest Credited to Policyholders",
+            ),
         ]
         .iter()
         .map(|(concept, name)| json!({ "concept": concept, "name": name }))
