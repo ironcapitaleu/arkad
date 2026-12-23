@@ -38,16 +38,18 @@ value in gold.
    the test or of a sum. If a later filing restates the consolidated `Assets`, the older filing no
    longer covers the company.
 2. **The rule never adds an elimination or a corporate item.** These are the values with the role of
-   an elimination or of a corporate item on `ConsolidationItemsAxis`. A member on the tested axis counts, whatever its name.
-   If the members need one to reach `Assets`, they do not cover the company, and the rule gives no value.
-3. **Every covering member must report the concept.** If one does not, the rule gives no value.
+   an elimination or of a corporate item on `ConsolidationItemsAxis`. A member on the tested axis
+   counts, whatever its name. If the members need one to reach `Assets`, they do not cover the company,
+   and the rule gives no value.
+3. **Every covering member must report the concept.** If one does not, the rule gives no value. The same
+   holds if a later filing restates the value of a covering member.
 4. **The rule fills each standard concept below `Assets` in the roll-up tree, and total debt.** It
    fills no other liability, no equity, and no flow.
 5. **The rule runs last.** It fills only a value that no filing reports, no conflict blocks, and no
    other rule gives. No other rule derives a value from its result.
 6. **If two axes cover the company and give different values, the rule gives no value.**
-7. **The newest filing that reports both the concept and `Assets` per member decides.** If that filing
-   gives no sum, the rule gives no value. It never falls back to an older filing.
+7. **The newest filing that reports both the concept and `Assets` for members of one axis decides.** If
+   that filing gives no sum, the rule gives no value. It does not try an older filing.
 8. **The rule ID names the kind of the axis**, such as `core/segment-sum/product@1`, because `core`
    names no axis.
 
@@ -130,8 +132,8 @@ On all five files, for groups that pass test A:
 - Berkshire gets no intangible assets. Only `InsuranceAndOther` reports them.
 - **Ford gets no debt.** Its 10-K for 2025 (`0000037996-26-000015`) reports debt per member:
   141,417 million USD for Ford Credit, and 21,919 million USD for the rest of the company. No value
-  shows that these two members cover the company. `CompanyExcludingFordCredit` reports no `Assets`. The members
-  that do report them add up to 235,791 of 289,160 million USD, and only next to a second axis.
+  shows that these two members cover the company. `CompanyExcludingFordCredit` reports no `Assets`.
+  The members that do report them add up to 235,791 of 289,160 million USD, and only next to a second axis.
 - In the five files, the rule fills 61 values of 13 filers. The count tests each filing alone, before the
   other rules run and without the comparison with a later filing. The filers
   include PACCAR, KKR, NVR, KB Home, and Hertz.

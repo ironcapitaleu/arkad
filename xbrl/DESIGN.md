@@ -1586,9 +1586,9 @@ that have a candidate of `Assets` there are the **covering members** if all of t
 
 1. There are at least two of them.
 2. None of their `Assets` candidates is blocked or negative.
-3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It agrees with the value
-   that the series holds for the date, by the rule of "Agreement of copies" (see "Dedup Rules"). So a
-   later restatement of `Assets` ends the coverage, and another rounding does not.
+3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It agrees with the
+   newest consolidated candidate of `Assets` for the date, by the rule of "Agreement of copies" (see
+   "Dedup Rules"). So a later restatement of `Assets` ends the coverage, and another rounding does not.
 4. Their `Assets` add up exactly to it. No tolerance applies.
 
 A member without `Assets` is ignored. Berkshire also files property for `Railroad` and for
@@ -1605,11 +1605,15 @@ fails. A member on the tested axis itself counts, whatever its name, such as `Co
 joins without a change of the rule. It does not fill `Assets`, `Liabilities`,
 another liability, equity, or a flow.
 
-**The value.** For one concept, the rule gives the sum over the covering members. Two conditions apply:
+**The value.** For one concept, the rule gives the sum over the covering members. Three
+conditions apply:
 
 - Each covering member has a candidate of the concept, and it is not blocked. A member that reports
   zero counts.
 - The candidates all have the same `Scope`, or none has one.
+- Each candidate agrees with the newest candidate of its own series, by the rule of "Agreement of
+  copies". That candidate is not blocked. So a later restatement of a member value ends the sum, and a
+  repeated value does not.
 
 If one condition fails, the rule gives no value.
 
@@ -1620,9 +1624,9 @@ If one condition fails, the rule gives no value.
   filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
 - If a conflict blocks the slot, the rule also gives nothing.
 - One filing decides each slot. It is the newest, in the order of `core/dedup/newest-filing@1`, that has
-  two things: a candidate of the concept for a member, and a candidate of `Assets` for a member. A
+  two things for members of one axis: a candidate of the concept, and a candidate of `Assets`. A
   blocked candidate counts here. If the members of this filing do not cover the company, or if it gives
-  no sum, the slot gets no value. The rule never falls back to an older filing.
+  no sum, the slot gets no value. The rule does not try an older filing.
 - If several axes of that filing give the same sum, the first axis gives the rule ID. Axes sort by
   their kind, in the order of the table in "Segment Axes", and then by name. If two sums differ, that
   filing gives no value.
@@ -1637,7 +1641,7 @@ If one condition fails, the rule gives no value.
 | `confidence` | `Computed` |
 | `inputs` | The inputs of the member candidates of the concept, sorted by member. The `Assets` of the test are no inputs |
 | `scope` | The scope of the members |
-| `restated` | True if the members of an older filing add up to its own `Assets`, and their sum of the concept disagrees with this one by the rule of "Agreement of copies" |
+| `restated` | True if the series fact of a covering member for the concept has `restated`, as for the other derived values |
 | `release` | The release of the first member candidate |
 
 **Results.** ADR 0149, "Consequences", holds the values for Berkshire Hathaway, and says why Ford gets
@@ -1650,6 +1654,7 @@ USD at 2025-12-31. It gets no `Liabilities` from this rule.
 - A company that splits its balance sheet on an axis that is no segment axis gets no value, such as
   Textron on `ConsolidatedEntities`.
 - A member that reports `Assets` only next to a second pair does not count.
+- If a newer filing renames its members, `restated` stays false, because each new name starts a series.
 
 #### Product Levels
 
