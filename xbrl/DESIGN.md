@@ -1490,7 +1490,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
   `InterestExpenseDebt`. The rules are `us-gaap/part/revenue@2` and
-  `us-gaap/part/interest-expense@2`. So the
+  `us-gaap/narrow-part/interest-expense@2`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -3272,6 +3272,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/alias/revenue@1`: the alias list of a plug-in.
 - `us-gaap/part/equity@1`: the parts of a standard concept that stand for the whole if the filing
   reports no other part.
+- `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
+  Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
@@ -3479,7 +3481,7 @@ The as-is layer keeps every copy of every fact. The standardized layer applies t
 | Rule ID | Scope | Rule |
 | ------- | ----- | ---- |
 | `core/dedup/more-precise@1` | Facts of one filing with the same value key except `copy_rank`, whose values agree with rank 0 (see "Agreement of copies") | Take `copy_rank` 0 |
-| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order |
+| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing") |
 
 Agreement of copies:
 
@@ -3588,6 +3590,32 @@ Both are the same fact in a later filing. The value tells them apart:
 
 The as-is layer keeps both in either case. The standardized layer takes the newest value. For a
 restatement, it sets `restated`, and chronology reports it.
+
+### Weaker Value of a Newer Filing
+
+A newer filing can leave out a total and report only a part of it. Such a value is no restatement.
+So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
+
+| Weaker value | Mark | Gives way to the filed total |
+| ------------ | ---- | ---------------------------- |
+| Value with a scope, such as the debt with finance leases | `scope` | Always |
+| Line total | The kind `total` of the rule | If its absolute value is lower |
+| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
+
+- A **filed total** is a value with none of these marks.
+- A **narrow part** is an element that filers also report next to the total. The narrow parts are
+  `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
+  `InterestExpenseDebt`. `PartAliases::narrow_parts` holds them.
+- Every other part can replace a total. Filers use some of them as the new name of the total, such as
+  `InterestExpenseNonoperating` and `RevenueFromContractWithCustomerExcludingAssessedTax`.
+- A line total or a narrow part above the filed total wins, because a total cannot be lower than its
+  part. PepsiCo files 500 million USD as its intangible assets of 2025, and the lines of the next
+  filing give 15,066.
+- The kept total has `restated` only if a filing before it reports another value.
+- If the newest candidate is blocked, the series has no value, also for a narrow part.
+- `core/period/q4-from-fy@2` reads the reports of a period with the same rule.
+
+[ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
 ### Durations Under 46 Days
 

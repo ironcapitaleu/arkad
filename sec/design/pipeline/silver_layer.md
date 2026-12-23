@@ -851,6 +851,7 @@ A value of one period can appear in many rows:
 | Copies in one filing | One value at `decimals = -6` and at `0` | Every copy, with `copy_rank` | `core/dedup/more-precise@1` takes rank 0 |
 | Repeated comparative | Q1 revenue in the Q1 10-Q and again in the next year's Q1 10-Q | Both rows | `core/dedup/newest-filing@1` takes the newer filing |
 | Restatement | A 10-K/A with another value | Both rows | `core/dedup/newest-filing@1` takes the newer filing and sets `restated` |
+| Weaker value | A 10-K with the total, and the next 10-K with a lower part of it | Both rows | `core/dedup/newest-filing@1` keeps the total of the older filing |
 | One filing on both paths | A Notes row and an instance fact | Both rows, with their `source_kind` | The instance, see [Current Facts](#current-facts) |
 | One filing in two Notes files | A monthly file and its merged quarterly file | Both units | The quarterly file, see [Current Facts](#current-facts) |
 

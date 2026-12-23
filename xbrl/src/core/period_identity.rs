@@ -10,7 +10,7 @@ use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
-use super::dedup::{Series, filing_order, numbers_agree, standardize};
+use super::dedup::{Series, drop_weaker_newer, filing_order, numbers_agree, standardize};
 use super::fact::FilingSource;
 use super::period::{Duration, Period};
 use super::rule::RuleId;
@@ -154,7 +154,8 @@ fn reports_later_year(
 }
 
 /// Returns the candidates that report a value for the series and the exact period of `fact`, from
-/// the oldest filing to the newest.
+/// the oldest filing to the newest. The list leaves out the newer candidates that give way to a filed
+/// total, as in `core/dedup/newest-filing@1`.
 fn reports_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&'a Candidate> {
     let mut reports: Vec<&Candidate> = candidates
         .iter()
@@ -168,6 +169,7 @@ fn reports_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&
         })
         .collect();
     reports.sort_by(|left, right| filing_order(&left.source, &right.source));
+    drop_weaker_newer(&mut reports);
     reports
 }
 
@@ -854,6 +856,25 @@ mod tests {
         ];
 
         let expected_result = vec![BigDecimal::from(4_411_500_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_year_as_originally_filed_when_a_newer_part_of_the_nine_months_gives_way() {
+        let mut candidates = dollar_tree_as_filed();
+        let mut part = dollar_tree_nine_months(
+            &source("0000935703-25-000090", date(2025, 12, 3)),
+            "11000000000",
+        );
+        part.rule = RuleId::from_str("us-gaap/total/revenue@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+        candidates.push(part);
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
 
         let result = fourth_quarter_values(&candidates);
 
