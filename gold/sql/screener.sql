@@ -1,4 +1,4 @@
--- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Ticket: STA-711.
+-- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
 -- the latest four quarters of the quarterly block.
@@ -10,6 +10,7 @@ WITH
       MAX(IF(line.concept = 'Revenue', line.value, NULL)) AS revenue,
       MAX(IF(line.concept = 'GrossProfit', line.value, NULL)) AS gross_profit,
       MAX(IF(line.concept = 'OperatingIncome', line.value, NULL)) AS operating_income,
+      MAX(IF(line.concept = 'PretaxIncome', line.value, NULL)) AS pretax_income,
       MAX(IF(line.concept = 'NetIncome', line.value, NULL)) AS net_income,
       MAX(IF(line.concept = 'ResearchDevelopment', line.value, NULL)) AS research_development,
       MAX(IF(line.concept = 'OperatingCashFlow', line.value, NULL)) AS operating_cash_flow,
@@ -39,6 +40,8 @@ WITH
       SUM(gross_profit) OVER four_quarters AS gross_profit_sum,
       COUNT(operating_income) OVER four_quarters AS operating_income_count,
       SUM(operating_income) OVER four_quarters AS operating_income_sum,
+      COUNT(pretax_income) OVER four_quarters AS pretax_income_count,
+      SUM(pretax_income) OVER four_quarters AS pretax_income_sum,
       COUNT(net_income) OVER four_quarters AS net_income_count,
       SUM(net_income) OVER four_quarters AS net_income_sum,
       COUNT(research_development) OVER four_quarters AS research_development_count,
@@ -65,6 +68,7 @@ WITH
       IF(four_quarters AND revenue_count = 4, revenue_sum, NULL) AS revenue,
       IF(four_quarters AND gross_profit_count = 4, gross_profit_sum, NULL) AS gross_profit,
       IF(four_quarters AND operating_income_count = 4, operating_income_sum, NULL) AS operating_income,
+      IF(four_quarters AND pretax_income_count = 4, pretax_income_sum, NULL) AS pretax_income,
       IF(four_quarters AND net_income_count = 4, net_income_sum, NULL) AS net_income,
       IF(four_quarters AND research_development_count = 4, research_development_sum, NULL) AS research_development,
       IF(four_quarters AND operating_cash_flow_count = 4, operating_cash_flow_sum, NULL) AS operating_cash_flow,
@@ -126,8 +130,10 @@ WITH
       latest.revenue AS revenue_ttm,
       NULLIF(latest.revenue, 0) AS revenue_divisor,
       NULLIF(prior_revenue.revenue, 0) AS prior_revenue_divisor,
-      latest.gross_profit,
-      latest.operating_income,
+      -- A bank has no gross margin and no operating margin, as in `metrics.sql`.
+      IF(company.template = 'bank', NULL, latest.gross_profit) AS gross_profit,
+      IF(company.template = 'bank', NULL, latest.operating_income) AS operating_income,
+      latest.pretax_income,
       latest.net_income,
       latest.research_development,
       latest.operating_cash_flow - latest.capital_expenditures AS free_cash_flow,
@@ -159,5 +165,6 @@ SELECT
   long_term_debt - cash_and_investments AS net_debt,
   equity,
   shares_outstanding,
-  CAST(ROUND(CAST(shares_outstanding AS BIGNUMERIC) / prior_shares_divisor - 1, 6) AS FLOAT64) AS shares_change_1y
+  CAST(ROUND(CAST(shares_outstanding AS BIGNUMERIC) / prior_shares_divisor - 1, 6) AS FLOAT64) AS shares_change_1y,
+  CAST(ROUND(pretax_income / revenue_divisor, 6) AS FLOAT64) AS pretax_margin_ttm
 FROM company_values

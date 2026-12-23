@@ -1,0 +1,6 @@
+{
+  "description": "A bank has no gross margin and no operating margin, even with values for the lines. It keeps its net margin. An insurer and a company without a template keep all three.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

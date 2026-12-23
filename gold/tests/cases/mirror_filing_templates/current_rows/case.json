@@ -1,0 +1,17 @@
+{
+  "description": "Checks one row per filing, axis, and member. The row of the instance document wins over a later Notes row. A filing whose instance unit holds no row takes the Notes row, and among Notes rows the latest `loaded_at` wins. A segment member keeps its own row next to the row of the company. A row with two pairs stays out. The CIK gets ten digits.",
+  "sql": "mirror_filing_templates.sql",
+  "mode": "select",
+  "args": {
+    "current_unit_keys": [
+      "2026_02",
+      "2026-02-10",
+      "2026q1"
+    ],
+    "current_paths": [
+      "filing_templates/source=notes/unit_key=2026_02/part-0.parquet",
+      "filing_templates/source=instance/unit_key=2026-02-10/part-0.parquet",
+      "filing_templates/source=notes/unit_key=2026q1/part-0.parquet"
+    ]
+  }
+}

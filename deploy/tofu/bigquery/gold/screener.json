@@ -32,13 +32,13 @@
       "name": "gross_margin_ttm",
       "type": "FLOAT",
       "mode": "NULLABLE",
-      "description": "The gross profit of the last four quarters divided by their revenue"
+      "description": "The gross profit of the last four quarters divided by their revenue. Null for a company with the template `bank`"
     },
     {
       "name": "operating_margin_ttm",
       "type": "FLOAT",
       "mode": "NULLABLE",
-      "description": "The operating income of the last four quarters divided by their revenue"
+      "description": "The operating income of the last four quarters divided by their revenue. Null for a company with the template `bank`"
     },
     {
       "name": "net_income_ttm",
@@ -105,6 +105,12 @@
       "type": "FLOAT",
       "mode": "NULLABLE",
       "description": "The change of the count of shares outstanding over one year"
+    },
+    {
+      "name": "pretax_margin_ttm",
+      "type": "FLOAT",
+      "mode": "NULLABLE",
+      "description": "The income before tax of the last four quarters divided by their revenue"
     }
   ]
 }

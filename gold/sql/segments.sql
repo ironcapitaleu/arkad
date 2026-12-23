@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels. Tickets: STA-771, STA-824.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -266,6 +266,39 @@ WITH
       ORDER BY filed DESC, accepted DESC, filing_id DESC, role = 'terseLabel' DESC
     ) = 1
   ),
+  -- The industry template of each segment, from the filing that `companies.sql` picks among the
+  -- filings with a template of a member of the segment. A row of `mirror_filing_templates` names one
+  -- pair, so an entry inside a parent has no template.
+  segment_templates AS (
+    SELECT members.cik, members.axis, members.shown_member AS member, filing_templates.template
+    FROM (
+      SELECT DISTINCT
+        latest_facts.cik,
+        latest_facts.axis,
+        shown_members.shown_member,
+        latest_facts.filed_axis,
+        latest_facts.member AS filed_member
+      FROM latest_facts
+      JOIN shown_members USING (cik, axis, parent_key, segment_key)
+      WHERE latest_facts.parent_key = ''
+    ) AS members
+    JOIN `${gold}.mirror_filing_templates` AS filing_templates
+      ON filing_templates.cik = members.cik
+      AND filing_templates.axis = members.filed_axis
+      AND filing_templates.member = members.filed_member
+    JOIN `${gold}.mirror_filings` AS filings ON filings.filing_id = filing_templates.filing_id
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY members.cik, members.axis, members.shown_member
+      ORDER BY
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.period_of_report DESC,
+        filings.filed DESC,
+        filings.accepted DESC,
+        filings.accession_number DESC,
+        members.filed_axis,
+        members.filed_member
+    ) = 1
+  ),
   -- The rule for a member without a filed label, steps 1 to 3: drop a final period and a final
   -- `Segment`, `Segments`, or `Member`, split the words, and write the small words in lowercase.
   rule_names AS (
@@ -343,6 +376,12 @@ SELECT
   short_names.name_source,
   segments.fiscal_year_end,
   segments.revenue,
-  segments.operating_income
+  segments.operating_income,
+  segment_templates.template
 FROM parented_segments AS segments
 JOIN short_names USING (cik, member)
+LEFT JOIN segment_templates
+  ON segment_templates.cik = segments.cik
+  AND segment_templates.axis = segments.axis
+  AND segment_templates.member = segments.member
+  AND segments.parent_key = ''

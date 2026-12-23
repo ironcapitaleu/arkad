@@ -67,6 +67,33 @@ silver dataset `filing_templates`, and the gold build.
    counts.
    If no filing has one, the company has no template in gold.
 
+## Amendment 1: A Notes Row Counts if No Instance Row Exists
+
+Date: 2026-12-22. Decided by the agent of
+[STA-877](https://linear.app/state-machine/issue/STA-877), accessed 2026-12-22. Reason: a unit key
+of the instance documents can lack its unit of `filing_templates`, while the Notes unit of the same
+filing has a row. The decision did not say whether gold then reads the Notes row.
+
+1. **Gold takes the instance row of a filing. If none exists, it takes the Notes row.** Gold does not
+   check whether the instance unit is missing, or present without a row for the filing.
+
+| Option | Instance unit missing, Notes row exists | Reads |
+| ------ | --------------------------------------- | ----- |
+| **A (chosen): fall back to the Notes row** | The filing keeps its template | `filing_templates` |
+| B: no fallback | The filing has no template, so an older 10-K or a 10-Q decides | `filing_templates` |
+| C: fall back only if the instance unit is missing | As A | Also `unit_manifests` and `filings`, to find the instance unit of each filing |
+
+- Both rows come from the same filing and the same rules, so a Notes row is a template of that filing.
+  A label of a member falls back in the same way.
+- B lets an older filing or a 10-Q decide the layout, although silver knows the template of the
+  latest 10-K.
+- C differs from A only if the instance facts give no template and the Notes facts give one. No
+  count of such filings exists.
+
+Consequences: a full replay replaces the Notes row with the instance row, and the template can then
+change. The series step of STA-876 makes its own choice. A count that shows many filings of the case
+that separates A from C reopens this amendment.
+
 ## Options Considered
 
 ### Source of the Template

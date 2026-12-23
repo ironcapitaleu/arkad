@@ -1,0 +1,74 @@
+[
+  {
+    "filing_id": "sec:0000000001-26-000001",
+    "cik": "0000000001",
+    "axis": null,
+    "member": null,
+    "template": "real_estate",
+    "rule": "us-gaap/template/real-estate@1"
+  },
+  {
+    "filing_id": "sec:0000000001-26-000002",
+    "cik": "0000000001",
+    "axis": null,
+    "member": null,
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1"
+  },
+  {
+    "filing_id": "sec:0000000002-26-000001",
+    "cik": "0000000002",
+    "axis": null,
+    "member": null,
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1"
+  },
+  {
+    "filing_id": "sec:0000000003-26-000001",
+    "cik": "0000000003",
+    "axis": null,
+    "member": null,
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1"
+  },
+  {
+    "filing_id": "sec:0000000003-26-000002",
+    "cik": "0000000003",
+    "axis": null,
+    "member": null,
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1"
+  },
+  {
+    "filing_id": "sec:0000000005-26-000001",
+    "cik": "0000000005",
+    "axis": null,
+    "member": null,
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1"
+  },
+  {
+    "filing_id": "sec:0000000005-26-000002",
+    "cik": "0000000005",
+    "axis": null,
+    "member": null,
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1"
+  },
+  {
+    "filing_id": "sec:0000000005-26-000003",
+    "cik": "0000000005",
+    "axis": null,
+    "member": null,
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1"
+  },
+  {
+    "filing_id": "sec:0000000006-26-000001",
+    "cik": "0000000006",
+    "axis": "ProductOrService",
+    "member": "InsuranceAndOther",
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1"
+  }
+]

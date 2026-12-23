@@ -1,0 +1,26 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": null,
+    "member": null,
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "cik": "0000000004",
+    "axis": "ProductOrService",
+    "member": "InsuranceAndOther",
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "cik": "0000000004",
+    "axis": null,
+    "member": null,
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1"
+  }
+]

@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "as_of": "2026-12-04",
   "company": {
     "cik": "0001326801",
@@ -7,7 +7,9 @@
     "tickers": ["META", "METAM"],
     "currency": "USD",
     "fiscal_year_end_month": 12,
-    "sic": "7370"
+    "sic": "7370",
+    "template": "industrial",
+    "template_rule": "us-gaap/template/classified@1"
   },
   "financials": {
     "annual": {
@@ -193,6 +195,7 @@
         "member": "FamilyOfApps",
         "name": "Family of Apps",
         "parent_member": null,
+        "template": null,
         "revenue": [70196000000, 84826000000, 115655000000, 114450000000, 133006000000, 162355000000, 198759000000],
         "operating_income": [28489000000, 39294000000, 56946000000, 42661000000, 62871000000, 87109000000, 102469000000]
       },
@@ -201,6 +204,7 @@
         "member": "RealityLabs",
         "name": "Reality Labs",
         "parent_member": null,
+        "template": null,
         "revenue": [501000000, 1139000000, 2274000000, 2159000000, 1896000000, 2146000000, 2207000000],
         "operating_income": [-4503000000, -6623000000, -10193000000, -13717000000, -16120000000, -17729000000, -19193000000]
       },
@@ -209,6 +213,7 @@
         "member": "AsiaPacific",
         "name": "Asia-Pacific",
         "parent_member": null,
+        "template": null,
         "revenue": [null, null, null, null, 36154000000, 45009000000, 53817000000],
         "operating_income": [null, null, null, null, null, null, null]
       },
@@ -217,6 +222,7 @@
         "member": "Europe",
         "name": "Europe",
         "parent_member": null,
+        "template": null,
         "revenue": [null, null, null, null, 31210000000, 38361000000, 46569000000],
         "operating_income": [null, null, null, null, null, null, null]
       },
@@ -225,6 +231,7 @@
         "member": "RestOfWorld",
         "name": "Rest of World",
         "parent_member": null,
+        "template": null,
         "revenue": [null, null, null, null, 14650000000, 17924000000, 21714000000],
         "operating_income": [null, null, null, null, null, null, null]
       },
@@ -233,6 +240,7 @@
         "member": "US",
         "name": "United States",
         "parent_member": null,
+        "template": null,
         "revenue": [null, null, null, null, 49780000000, 59730000000, 74780000000],
         "operating_income": [null, null, null, null, null, null, null]
       },
@@ -241,6 +249,7 @@
         "member": "USCanada",
         "name": "US & Canada",
         "parent_member": null,
+        "template": null,
         "revenue": [null, null, null, null, 52888000000, 63207000000, 78866000000],
         "operating_income": [null, null, null, null, null, null, null]
       }

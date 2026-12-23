@@ -1,0 +1,68 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "SAMPLE 1",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-11-06",
+    "template": "real_estate",
+    "template_rule": "us-gaap/template/real-estate@1"
+  },
+  {
+    "cik": "0000000002",
+    "name": "SAMPLE 2",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-04-30",
+    "template": "bank",
+    "template_rule": "us-gaap/template/deposits@1"
+  },
+  {
+    "cik": "0000000003",
+    "name": "SAMPLE 3",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-08-10",
+    "template": "insurer",
+    "template_rule": "us-gaap/template/policy-liabilities@1"
+  },
+  {
+    "cik": "0000000004",
+    "name": "SAMPLE 4",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-02-20",
+    "template": null,
+    "template_rule": null
+  },
+  {
+    "cik": "0000000005",
+    "name": "SAMPLE 5",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-06-30",
+    "template": "bank",
+    "template_rule": "us-gaap/template/deposits@1"
+  },
+  {
+    "cik": "0000000006",
+    "name": "SAMPLE 6",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7011",
+    "latest_filed": "2026-02-20",
+    "template": null,
+    "template_rule": null
+  }
+]

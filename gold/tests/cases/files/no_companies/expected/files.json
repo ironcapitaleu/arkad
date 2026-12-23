@@ -8,7 +8,7 @@
   {
     "path": "screener.json",
     "kind": "screener",
-    "schema_version": 3,
-    "body": "{\"schema_version\":3,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[],\"ticker\":[],\"name\":[],\"currency\":[],\"latest_quarter_end\":[],\"active\":[],\"latest_filed\":[],\"revenue_ttm\":[],\"revenue_growth_ttm\":[],\"gross_margin_ttm\":[],\"operating_margin_ttm\":[],\"net_income_ttm\":[],\"net_margin_ttm\":[],\"research_development_share_ttm\":[],\"free_cash_flow_ttm\":[],\"free_cash_flow_margin_ttm\":[],\"cash_and_investments\":[],\"long_term_debt\":[],\"net_debt\":[],\"equity\":[],\"shares_outstanding\":[],\"shares_change_1y\":[]}}"
+    "schema_version": 4,
+    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-04\",\"columns\":{\"cik\":[],\"ticker\":[],\"name\":[],\"currency\":[],\"latest_quarter_end\":[],\"active\":[],\"latest_filed\":[],\"template\":[],\"revenue_ttm\":[],\"revenue_growth_ttm\":[],\"gross_margin_ttm\":[],\"operating_margin_ttm\":[],\"pretax_margin_ttm\":[],\"net_income_ttm\":[],\"net_margin_ttm\":[],\"research_development_share_ttm\":[],\"free_cash_flow_ttm\":[],\"free_cash_flow_margin_ttm\":[],\"cash_and_investments\":[],\"long_term_debt\":[],\"net_debt\":[],\"equity\":[],\"shares_outstanding\":[],\"shares_change_1y\":[]}}"
   }
 ]

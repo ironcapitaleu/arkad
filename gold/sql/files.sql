@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events. Tickets: STA-719, STA-848, STA-898.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events. Tickets: STA-719, STA-848, STA-877, STA-898.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -15,9 +15,9 @@
 -- The table tickers reaches the files through companies, so this file does not read it.
 WITH
 -- `companies.json` has schema version 2. `screener.json` and the company files have schema
--- version 3.
+-- version 4.
 contract AS (
-  SELECT 2 AS schema_version, 3 AS screener_schema_version, 3 AS company_schema_version
+  SELECT 2 AS schema_version, 4 AS screener_schema_version, 4 AS company_schema_version
 ),
 
 -- `as_of` of the latest run, by started_at. If no run exists, or the latest run has no as_of, the
@@ -362,7 +362,7 @@ segment_years AS (
 ),
 
 segment_entries AS (
-  SELECT cik, axis, parent_member, member, MAX(name) AS name
+  SELECT cik, axis, parent_member, member, MAX(name) AS name, MAX(template) AS template
   FROM `${gold}.segments`
   GROUP BY cik, axis, parent_member, member
   HAVING IF(
@@ -383,6 +383,7 @@ segment_arrays AS (
       ',"member":', TO_JSON_STRING(segment_entries.member),
       ',"name":', TO_JSON_STRING(segment_entries.name),
       ',"parent_member":', TO_JSON_STRING(segment_entries.parent_member),
+      ',"template":', TO_JSON_STRING(segment_entries.template),
       ',"revenue":[', STRING_AGG(IFNULL(CAST(segments.revenue AS STRING), 'null'), ',' ORDER BY segment_years.fiscal_year_end),
       '],"operating_income":[', STRING_AGG(IFNULL(CAST(segments.operating_income AS STRING), 'null'), ',' ORDER BY segment_years.fiscal_year_end),
       ']}'
@@ -396,7 +397,7 @@ segment_arrays AS (
     AND segments.parent_member IS NOT DISTINCT FROM segment_entries.parent_member
     AND segments.member = segment_entries.member
     AND segments.fiscal_year_end = segment_years.fiscal_year_end
-  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.parent_member, segment_entries.member, segment_entries.name
+  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.parent_member, segment_entries.member, segment_entries.name, segment_entries.template
 ),
 
 segment_year_lists AS (
@@ -460,6 +461,8 @@ company_files AS (
       ',"currency":', TO_JSON_STRING(companies.currency),
       ',"fiscal_year_end_month":', TO_JSON_STRING(companies.fiscal_year_end_month),
       ',"sic":', TO_JSON_STRING(companies.sic),
+      ',"template":', TO_JSON_STRING(companies.template),
+      ',"template_rule":', TO_JSON_STRING(companies.template_rule),
       '},"financials":', financials.financials_json,
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),
@@ -521,10 +524,12 @@ screener_entries AS (
       companies.latest_filed,
       ERROR(CONCAT('gold.companies has no latest_filed for the CIK ', companies.cik))
     ) AS latest_filed,
+    companies.template,
     IFNULL(CAST(screener.revenue_ttm AS STRING), 'null') AS revenue_ttm,
     IF(screener.revenue_growth_ttm IS NULL OR IS_NAN(screener.revenue_growth_ttm) OR IS_INF(screener.revenue_growth_ttm), 'null', CAST(screener.revenue_growth_ttm AS STRING)) AS revenue_growth_ttm,
     IF(screener.gross_margin_ttm IS NULL OR IS_NAN(screener.gross_margin_ttm) OR IS_INF(screener.gross_margin_ttm), 'null', CAST(screener.gross_margin_ttm AS STRING)) AS gross_margin_ttm,
     IF(screener.operating_margin_ttm IS NULL OR IS_NAN(screener.operating_margin_ttm) OR IS_INF(screener.operating_margin_ttm), 'null', CAST(screener.operating_margin_ttm AS STRING)) AS operating_margin_ttm,
+    IF(screener.pretax_margin_ttm IS NULL OR IS_NAN(screener.pretax_margin_ttm) OR IS_INF(screener.pretax_margin_ttm), 'null', CAST(screener.pretax_margin_ttm AS STRING)) AS pretax_margin_ttm,
     IFNULL(CAST(screener.net_income_ttm AS STRING), 'null') AS net_income_ttm,
     IF(screener.net_margin_ttm IS NULL OR IS_NAN(screener.net_margin_ttm) OR IS_INF(screener.net_margin_ttm), 'null', CAST(screener.net_margin_ttm AS STRING)) AS net_margin_ttm,
     IF(screener.research_development_share_ttm IS NULL OR IS_NAN(screener.research_development_share_ttm) OR IS_INF(screener.research_development_share_ttm), 'null', CAST(screener.research_development_share_ttm AS STRING)) AS research_development_share_ttm,
@@ -564,10 +569,12 @@ screener_file AS (
         '],"latest_quarter_end":[', IFNULL(STRING_AGG(TO_JSON_STRING(latest_quarter_end), ',' ORDER BY cik), ''),
         '],"active":[', IFNULL(STRING_AGG(TO_JSON_STRING(active), ',' ORDER BY cik), ''),
         '],"latest_filed":[', IFNULL(STRING_AGG(TO_JSON_STRING(latest_filed), ',' ORDER BY cik), ''),
+        '],"template":[', IFNULL(STRING_AGG(TO_JSON_STRING(template), ',' ORDER BY cik), ''),
         '],"revenue_ttm":[', IFNULL(STRING_AGG(revenue_ttm, ',' ORDER BY cik), ''),
         '],"revenue_growth_ttm":[', IFNULL(STRING_AGG(revenue_growth_ttm, ',' ORDER BY cik), ''),
         '],"gross_margin_ttm":[', IFNULL(STRING_AGG(gross_margin_ttm, ',' ORDER BY cik), ''),
         '],"operating_margin_ttm":[', IFNULL(STRING_AGG(operating_margin_ttm, ',' ORDER BY cik), ''),
+        '],"pretax_margin_ttm":[', IFNULL(STRING_AGG(pretax_margin_ttm, ',' ORDER BY cik), ''),
         '],"net_income_ttm":[', IFNULL(STRING_AGG(net_income_ttm, ',' ORDER BY cik), ''),
         '],"net_margin_ttm":[', IFNULL(STRING_AGG(net_margin_ttm, ',' ORDER BY cik), ''),
         '],"research_development_share_ttm":[', IFNULL(STRING_AGG(research_development_share_ttm, ',' ORDER BY cik), ''),

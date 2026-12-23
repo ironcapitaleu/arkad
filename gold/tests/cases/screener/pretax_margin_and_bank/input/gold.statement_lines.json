@@ -1,0 +1,378 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "PretaxIncome",
+    "value": 25,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": false
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingIncome",
+    "value": 30,
+    "derived": false
+  }
+]

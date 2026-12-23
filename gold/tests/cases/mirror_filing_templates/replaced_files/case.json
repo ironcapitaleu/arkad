@@ -1,0 +1,13 @@
+{
+  "description": "Only the files of the current units count. A newer row in a replaced file of a current unit stays out.",
+  "sql": "mirror_filing_templates.sql",
+  "mode": "select",
+  "args": {
+    "current_unit_keys": [
+      "2026-02-10"
+    ],
+    "current_paths": [
+      "filing_templates/source=instance/unit_key=2026-02-10/part-1.parquet"
+    ]
+  }
+}

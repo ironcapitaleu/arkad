@@ -41,12 +41,11 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key that an ADR names. Two keys are optional at version 3: `classes` of
+  version, except an optional key that an ADR names. Two keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
   an unknown version shows an error and no data. The current version
-  is 2 for `companies.json`, and 3 for `screener.json` and the company files
-  ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
+  is 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`, and
   `filings` in the view `silver.unit_manifests`.
@@ -110,6 +109,11 @@ One label per filing, member, and label role (`label` or `terseLabel`): steps 3 
 per filing pick the row. Gold keeps the labels of the members that a fact of
 `mirror_standardized_facts` names.
 
+One industry template per filing, and one per segment member of the filing: steps 3 and 4 of one row
+per filing pick the row. A Notes row counts if no instance row exists. This also holds for a filing
+whose instance unit lacks its unit of `filing_templates`
+([ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 1).
+
 ## `companies.json`
 
 | Column | Value |
@@ -140,10 +144,12 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `latest_quarter_end` | The end of the latest quarter of the company file |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one |
+| `template` | The industry template, as in the company file |
 | `revenue_ttm` | TTM `Revenue` |
 | `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
-| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says |
-| `operating_margin_ttm` | TTM `OperatingIncome` over `revenue_ttm` |
+| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says. `null` for a company with the template `bank` |
+| `operating_margin_ttm` | TTM `OperatingIncome` over `revenue_ttm`. `null` for a company with the template `bank` |
+| `pretax_margin_ttm` | TTM `PretaxIncome` over `revenue_ttm`, for every template |
 | `net_income_ttm` | TTM `NetIncome` |
 | `net_margin_ttm` | `net_income_ttm` over `revenue_ttm` |
 | `research_development_share_ttm` | TTM `ResearchDevelopment` over `revenue_ttm` |
@@ -169,6 +175,24 @@ ratio that needs a price, such as the price-to-earnings ratio.
 | `currency` | The currency of the amounts, as "Rules for Every File" says |
 | `fiscal_year_end_month` | The month in which the fiscal year of the company ends, 1 to 12, from the latest filing that holds it |
 | `sic` | The SIC code of the latest filing that holds one, four digits |
+| `template` | The industry template of the company: `industrial`, `bank`, `insurer`, `broker_dealer`, or `real_estate`. `null` if no filing has one |
+| `template_rule` | The rule that chose the template, such as `us-gaap/template/deposits@1`. `null` if `template` is `null` |
+
+The template says which statement layout fits the company. Silver assigns it to each filing
+([`xbrl/DESIGN.md`, "Industry Templates"](../xbrl/DESIGN.md#industry-templates)). Gold picks one
+filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
+
+1. Take the annual filings of the company that have a template: `10-K`, `10-KT`, and their
+   amendments. If none has one, take the quarterly filings that have one.
+2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
+
+Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
+template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
+10-K, although its 10-Q of 2026-11-06 has `industrial`.
+
+> **Status:** silver holds the templates of a filing only after it transforms the filing with
+> `transform_version` 11 or later. Until the full silver replay, a company whose annual filings lack
+> them takes the template of a 10-Q, or has none.
 
 ### `financials`
 
@@ -207,8 +231,8 @@ ratio that needs a price, such as the price-to-earnings ratio.
 
 | Metric | Value |
 | ------ | ----- |
-| `gross_margin` | `GrossProfit` over `Revenue` |
-| `operating_margin` | `OperatingIncome` over `Revenue` |
+| `gross_margin` | `GrossProfit` over `Revenue`. `null` for a company with the template `bank` |
+| `operating_margin` | `OperatingIncome` over `Revenue`. `null` for a company with the template `bank` |
 | `net_margin` | `NetIncome` over `Revenue` |
 | `research_development_share` | `ResearchDevelopment` over `Revenue` |
 | `free_cash_flow` | `OperatingCashFlow` minus `CapitalExpenditures` |
@@ -219,6 +243,11 @@ ratio that needs a price, such as the price-to-earnings ratio.
 
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
+
+A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
+for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
+company without a template, keeps both margins where the lines have values. An insurer without these
+lines has no margin, by the rule for a missing input.
 
 Every balance sheet reports cash, so `cash_and_investments` needs `CashAndEquivalents`. A company
 without short-term investments reports no such line, so a missing `ShortTermInvestments` counts as
@@ -280,8 +309,8 @@ The common shares outstanding at each balance sheet date, adjusted for stock spl
   count comes from the latest filing that counts classes at the date. It has the split adjustment
   of that filing. It is `null` where that filing gives no count of the class, and where its total
   differs from the total of the date by 1% or more. A company without classes has an empty
-  list. The schema lists `classes` as optional, so a company file of an earlier build stays valid
-  at `schema_version` 3 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)).
+  list. The schema lists `classes` as optional
+  ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)).
 
 The ratio of a split is the number of new shares per old share. A split of 4 for 1 has the ratio
 4. A reverse split of 1 for 10 has the ratio 0.1. So before a reverse split, `split_factor` is
@@ -364,8 +393,8 @@ uppercase letter that follows a lowercase letter, and before a word that follows
 
 The share counts of the company as filed, for the 17 elements that
 [`xbrl/DESIGN.md`](../xbrl/DESIGN.md), "Share Counts as Filed", lists. Gold adds up no counts, drops no class, and adjusts no
-value. The key is optional in the schema, so a company file of an earlier build stays valid at
-`schema_version` 3 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
+value. The key is optional in the schema
+([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
 in each file. The section holds two lists, and both can be empty.
 
 > **Status:** `mirror_share_counts` holds only the units that changed since the table was added. Until
@@ -481,7 +510,12 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 - **`parent_member`**: the member of the business segment that holds the entry. It is set for each
   `subsegment` entry, and for a `product` entry that the company files inside one business segment,
   as Alphabet files its products inside Google Services. It is `null` for the other entries. No
-  value of an entry counts in its parent: a reader never adds a part to its segment.
+  value of an entry counts in its parent: a reader never adds a part to its segment
+  ([ADR 0122](../docs/adr/0122-company-file-version-3-with-products-and-parts.md)).
+- **`template`**: the industry template of the segment, or `null`. Gold takes it from the filings
+  that give a member of the segment a template, by the two steps of "`company`". An entry with a
+  parent has none, because silver gives a template to a member on one axis only. Silver writes no
+  template of a segment member yet, so the field is `null` in every file.
 
 [`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
 
@@ -589,8 +623,10 @@ with the current `schema_version` of each file. They come from silver in dev on 
 prototype dashboard of [STA-693](https://linear.app/state-machine/issue/STA-693) (accessed
 2026-12-04). The frontend builds and tests against them.
 
-The fixtures follow the rules of this document. Six facts describe their data:
+The fixtures follow the rules of this document. Seven facts describe their data:
 
+- Each company has the template `industrial` by the rule `us-gaap/template/classified@1`, because
+  each has the line `CurrentAssets`. The value is derived from the fixtures, not read from silver.
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
 - The segment names are names that a person chose, not the filed labels of "Segment Labels". A
   member that a company renamed counts as one segment.

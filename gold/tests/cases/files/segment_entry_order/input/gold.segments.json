@@ -58,6 +58,7 @@
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "500.0",
-    "operating_income": "90"
+    "operating_income": "90",
+    "template": "insurer"
   }
 ]

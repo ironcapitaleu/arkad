@@ -1,0 +1,94 @@
+[
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1",
+    "source": "notes",
+    "unit_key": "2026_02",
+    "file_name": "gs://bucket/filing_templates/source=notes/unit_key=2026_02/part-0.parquet",
+    "loaded_at": "2026-03-01T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/filing_templates/source=instance/unit_key=2026-02-10/part-0.parquet",
+    "loaded_at": "2026-02-11T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "InsuranceAndOther"
+        }
+      }
+    ],
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/filing_templates/source=instance/unit_key=2026-02-10/part-0.parquet",
+    "loaded_at": "2026-02-11T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000010",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Assurance"
+        }
+      },
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "InsuranceAndOther"
+        }
+      }
+    ],
+    "template": "insurer",
+    "rule": "us-gaap/template/policy-liabilities@1",
+    "source": "instance",
+    "unit_key": "2026-02-10",
+    "file_name": "gs://bucket/filing_templates/source=instance/unit_key=2026-02-10/part-0.parquet",
+    "loaded_at": "2026-02-11T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "industrial",
+    "rule": "us-gaap/template/default@1",
+    "source": "notes",
+    "unit_key": "2026_02",
+    "file_name": "gs://bucket/filing_templates/source=notes/unit_key=2026_02/part-0.parquet",
+    "loaded_at": "2026-03-01T07:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000000004-26-000020",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "dimensions": [],
+    "template": "bank",
+    "rule": "us-gaap/template/deposits@1",
+    "source": "notes",
+    "unit_key": "2026q1",
+    "file_name": "gs://bucket/filing_templates/source=notes/unit_key=2026q1/part-0.parquet",
+    "loaded_at": "2026-04-20T07:00:00Z"
+  }
+]

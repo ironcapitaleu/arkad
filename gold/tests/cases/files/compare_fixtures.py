@@ -32,7 +32,7 @@ RUNNER = ROOT / "gold" / "tests" / "run.py"
 AS_OF = "2026-12-04"
 PER_SHARE_CONCEPTS = {"EarningsPerShareBasic", "EarningsPerShareDiluted"}
 AMOUNT_METRICS = {"free_cash_flow", "shareholder_returns", "cash_and_investments"}
-SCREENER_SKIPPED = {"cik", "ticker", "name", "currency", "active", "latest_filed"}
+SCREENER_SKIPPED = {"cik", "ticker", "name", "currency", "active", "latest_filed", "template"}
 
 
 def main():
@@ -103,13 +103,15 @@ def list_inputs(companies, screener):
     """Returns the rows of `companies`, `screener`, and `build_runs` for the two list files."""
     columns = companies["columns"]
     company_rows = [
-        {"cik": cik, "name": name, "tickers": tickers, "currency": currency, "latest_filed": latest_filed}
-        for cik, name, tickers, currency, latest_filed in zip(
+        {"cik": cik, "name": name, "tickers": tickers, "currency": currency, "latest_filed": latest_filed,
+         "template": template}
+        for cik, name, tickers, currency, latest_filed, template in zip(
             columns["cik"],
             columns["name"],
             columns["tickers"],
             screener["columns"]["currency"],
             screener["columns"]["latest_filed"],
+            screener["columns"]["template"],
         )
     ]
     return {
@@ -144,6 +146,8 @@ def company_inputs(company, screener):
         "currency": info["currency"],
         "fiscal_year_end_month": info["fiscal_year_end_month"],
         "sic": info["sic"],
+        "template": info["template"],
+        "template_rule": info["template_rule"],
         "latest_filed": max(filings["filed"]) if filings["filed"] else None,
     }
     inputs = {
@@ -225,7 +229,7 @@ def segment_rows(cik, segments):
             revenue, operating_income = entry["revenue"][index], entry["operating_income"][index]
             if revenue is None and operating_income is None:
                 continue
-            row = {"cik": cik, "axis": entry["axis"], "member": entry["member"], "name": entry["name"]}
+            row = {"cik": cik, "axis": entry["axis"], "member": entry["member"], "name": entry["name"], "template": entry["template"]}
             # A person chose the names of the fixtures. `files.sql` does not export `name_source`, so
             # any of its values gives the same body.
             row.update(name_source="filed", fiscal_year_end=end, revenue=revenue, operating_income=operating_income)

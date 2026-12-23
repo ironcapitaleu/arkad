@@ -6,11 +6,11 @@
   "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": 3 },
+    "schema_version": { "const": 4 },
     "as_of": { "$ref": "#/$defs/date" },
     "company": {
       "type": "object",
-      "required": ["cik", "name", "tickers", "currency", "fiscal_year_end_month", "sic"],
+      "required": ["cik", "name", "tickers", "currency", "fiscal_year_end_month", "sic", "template", "template_rule"],
       "additionalProperties": false,
       "properties": {
         "cik": { "$ref": "#/$defs/cik" },
@@ -18,7 +18,9 @@
         "tickers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
         "fiscal_year_end_month": { "type": ["integer", "null"], "minimum": 1, "maximum": 12 },
-        "sic": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" }
+        "sic": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" },
+        "template": { "description": "The industry template of the company. Null if no filing of the company has one. gold/DESIGN.md, `company`, gives the rule.", "$ref": "#/$defs/template" },
+        "template_rule": { "description": "The rule that chose the template, such as `us-gaap/template/deposits@1`. Null if `template` is null.", "type": ["string", "null"], "minLength": 1 }
       }
     },
     "financials": {
@@ -114,13 +116,14 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["axis", "member", "name", "parent_member", "revenue", "operating_income"],
+            "required": ["axis", "member", "name", "parent_member", "template", "revenue", "operating_income"],
             "additionalProperties": false,
             "properties": {
               "axis": { "enum": ["business", "geographic", "product", "subsegment"] },
               "member": { "type": "string", "minLength": 1 },
               "name": { "description": "The label that the company filed for the member, else a name built from the member. gold/DESIGN.md, Segment Labels, gives both rules.", "type": "string", "minLength": 1, "maxLength": 24 },
               "parent_member": { "description": "The member of the business segment that holds the entry: set for each subsegment entry, and for a product entry that the company files inside one business segment. Null for the other entries.", "type": ["string", "null"], "minLength": 1 },
+              "template": { "description": "The industry template of the segment. Null if no filing gives the member one, and for an entry with a parent.", "$ref": "#/$defs/template" },
               "revenue": { "$ref": "#/$defs/values" },
               "operating_income": { "$ref": "#/$defs/values" }
             }
@@ -152,6 +155,7 @@
     },
     "dates": { "type": "array", "items": { "$ref": "#/$defs/date" } },
     "cik": { "type": "string", "pattern": "^[0-9]{10}$" },
+    "template": { "enum": ["industrial", "bank", "insurer", "broker_dealer", "real_estate", null] },
     "values": { "type": "array", "items": { "type": ["number", "null"] } },
     "concept": { "type": "string", "pattern": "^[A-Z][A-Za-z]*$" },
     "periods": {

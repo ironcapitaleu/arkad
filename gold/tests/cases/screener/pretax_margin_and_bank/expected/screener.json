@@ -1,0 +1,23 @@
+[
+  {
+    "cik": "0000000001",
+    "latest_quarter_end": "2025-12-31",
+    "revenue_ttm": 400,
+    "pretax_margin_ttm": 0.25
+  },
+  {
+    "cik": "0000000002",
+    "latest_quarter_end": "2025-12-31",
+    "revenue_ttm": 400,
+    "gross_margin_ttm": 0.6,
+    "operating_margin_ttm": 0.3,
+    "pretax_margin_ttm": 0.25
+  },
+  {
+    "cik": "0000000003",
+    "latest_quarter_end": "2025-12-31",
+    "revenue_ttm": 400,
+    "gross_margin_ttm": 0.6,
+    "operating_margin_ttm": 0.3
+  }
+]

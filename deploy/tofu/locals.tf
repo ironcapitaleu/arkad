@@ -146,13 +146,15 @@ locals {
   # of that dataset. If the external table matches no file, the build procedure leaves the table
   # empty instead of failing.
   gold_optional_silver_tables = {
-    mirror_member_labels = "member_labels_all_units"
-    mirror_segment_axes  = "segment_axes_all_units"
+    mirror_filing_templates = "filing_templates_all_units"
+    mirror_member_labels    = "member_labels_all_units"
+    mirror_segment_axes     = "segment_axes_all_units"
   }
 
   # The staging tables whose SELECT names the current files of silver datasets, by table ID, with
   # those datasets. The build procedure sets the variables `current_unit_keys` and `current_paths`.
   gold_current_files_datasets = {
+    mirror_filing_templates   = ["filing_templates"]
     mirror_member_labels      = ["member_labels"]
     mirror_standardized_facts = ["findings", "standardized_facts"]
   }

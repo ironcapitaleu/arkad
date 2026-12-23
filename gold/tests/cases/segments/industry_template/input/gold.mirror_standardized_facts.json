@@ -1,0 +1,108 @@
+[
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Insurance"
+        }
+      }
+    ],
+    "value": 10,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-25-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "InsuranceSegment"
+        }
+      }
+    ],
+    "value": 20,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Rail"
+        }
+      }
+    ],
+    "value": 30,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Lending"
+        }
+      },
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Rail"
+        }
+      }
+    ],
+    "value": 5,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "ProductOrService",
+          "member": "Lending"
+        }
+      }
+    ],
+    "value": 8,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]
