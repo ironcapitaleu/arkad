@@ -142,5 +142,29 @@
     "accepted": null,
     "source": "instance",
     "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000007-19-000001",
+    "cik": "0000000007",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": 0.01,
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01"
+  },
+  {
+    "filing_id": "sec:0000000007-20-000002",
+    "cik": "0000000007",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 200,
+    "earnings_per_share": 0.0,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01"
   }
 ]

@@ -497,9 +497,12 @@ WITH RECURSIVE
   -- The pairs that show a split of their own, numbered per company in the order of filing. The
   -- earnings per share confirm a split: they change by the inverse of its ratio, within half of the
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
-  -- sign does not count. A pair shows no split of its own if a counted event lies between its two
-  -- filings. A counted event of the same ratio in the first filing is the same split too: that filing
-  -- left the average as it was.
+  -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out. A pair shows
+  -- no split of its own in three cases:
+  -- 1. A counted event lies between its two filings.
+  -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
+  -- 3. A counted event of another ratio compares a filing from before the pair shows its split with
+  --    one from after it. Its ratio holds the split of the pair already.
   average_splits AS (
     SELECT
       pair.cik,
@@ -515,18 +518,24 @@ WITH RECURSIVE
     FROM average_pairs AS pair
     LEFT JOIN counted_events AS event
       ON event.cik = pair.cik
-      AND event.filed <= pair.filed
       AND (
-        event.filed > pair.previous_filed
+        (event.filed > pair.previous_filed AND event.filed <= pair.filed)
         OR (
           event.filed = pair.previous_filed
           AND event.numerator = pair.split.numerator
           AND event.denominator = pair.split.denominator
         )
+        OR (
+          event.previous_filed < pair.filed
+          AND event.filed > pair.filed
+          AND (
+            event.numerator != pair.split.numerator
+            OR event.denominator != pair.split.denominator
+          )
+        )
       )
     WHERE pair.split IS NOT NULL
-      AND pair.earnings_ratio != 0
-      AND ABS(LN(ABS(pair.earnings_ratio)) + LN(pair.ratio)) < ABS(LN(pair.ratio)) / 2
+      AND ABS(SAFE.LN(ABS(pair.earnings_ratio)) + LN(pair.ratio)) < ABS(LN(pair.ratio)) / 2
       AND event.cik IS NULL
   ),
   -- For each such pair, the first later pair whose first filing is not older than the filing that
@@ -555,6 +564,7 @@ WITH RECURSIVE
     JOIN average_splits USING (cik, position)
   )
 -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
+-- That filing can be the one the event compares with: it restates the average and leaves the total.
 SELECT
   event.cik,
   event.filing_id,
@@ -565,7 +575,7 @@ LEFT JOIN average_events AS average
   ON average.cik = event.cik
   AND average.numerator = event.numerator
   AND average.denominator = event.denominator
-  AND average.filed > event.previous_filed
+  AND average.filed >= event.previous_filed
   AND average.filed < event.filed
 WHERE average.cik IS NULL
 UNION ALL

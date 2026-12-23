@@ -119,9 +119,10 @@ IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   );
 END IF;
 
--- Every candidate of a share count, and the averages with their earnings per share, which have no
--- `measure`. One statement reads all of them, because each read of silver bills. A manifest lists a path below the bucket, and `_FILE_NAME`
--- starts with `gs://<bucket>/`.
+-- Every candidate of a share count, of an average, and of the earnings per share. The rows of the
+-- averages and of the earnings per share have no `measure`. One statement reads all of them, because
+-- each read of silver bills. A manifest lists a path below the bucket, and `_FILE_NAME` starts with
+-- `gs://<bucket>/`.
 CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
 SELECT
   filing_id, entity_id, concept, share_concept.kind, share_concept.measure, period_start,

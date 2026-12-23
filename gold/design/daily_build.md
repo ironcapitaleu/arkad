@@ -731,7 +731,7 @@ inserted 24 units and deleted 23, as `build_runs` says. Each value is rounded.
 | 1. Load of the tickers | 0 | | None |
 | 2. `build_mirror_standardized_facts` | 5.94 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.34 GB | | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 1.85 GB | The `DELETE` of step 5 of "The Ledger of Candidate Units" bills the size of `mirror_share_totals` and `mirror_share_counts`, 1.43 GB. The rest reads the ledger and the changed units. A day without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 1.85 GB | The `DELETE` of step 5 of "The Ledger of Candidate Units" bills the size of `mirror_share_totals` and `mirror_share_counts`, 1.43 GB. It also bills the size of `mirror_average_shares`, which that run did not have. The rest reads the ledger and the changed units. A day without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
 | 5. `build_mirror_member_labels` | 3.33 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
