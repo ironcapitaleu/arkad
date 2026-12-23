@@ -1748,7 +1748,7 @@ pub struct ComponentMember {
 
 ### Share Total
 
-A filing can count all its common stock only on an equity component.
+A filing can give no count without dimensions, but give one on the equity component of common stock.
 `core::share_total::add_share_totals` runs after `resolve_aliases` and gives one candidate of
 `SharesOutstanding` without dimensions per entity and date that has none
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)):
@@ -1812,9 +1812,10 @@ and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds a
 filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
 values only, so it derives no fourth quarter of a flow.
 
-**No `Gap` findings.** `ShareCountConcept` implements `Timed`. `SharesOutstanding` has the cadence
-`EveryPeriod`. The 16 other concepts have the cadence `WhenFiled`: `keep_by_cadence` keeps each
-candidate, and `check_chronology` expects no period. The checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
+**No `Gap` findings.** `ShareCountConcept` implements `Timed`. Each concept has the cadence
+`WhenFiled`: `keep_by_cadence` keeps each candidate, and `check_chronology` expects no period. A
+filing that counts its shares only per class has no `SharesOutstanding` for the whole company.
+The checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
 no gap.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:

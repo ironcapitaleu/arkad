@@ -326,13 +326,15 @@ pub struct FilingRows {
   a Notes unit of one filing each write their own `candidates` rows. "Current Facts" of the
   contract picks one unit per filing at read time.
 - `StandardizeFiling` adds one candidate of `SharesOutstanding` without dimensions per date for a
-  filing that counts all its common stock only on an equity component, after the alias rule
+  filing that gives no count without dimensions, but gives one on the equity component of common
+  stock. It runs after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its rule is
   `core/share-total/common-stock`. No rule adds the classes of stock, so a filing that counts its
   shares only per class has no total
-  ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 12
-  or older holds the sum over the classes. A full replay with `ARKAD_UNITS=all` corrects it, and
-  the project lead decides when it runs ("Replays" of the job design).
+  ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 6
+  to 12 holds the sum over the classes. A full replay corrects it: `transform-notes` for the Notes
+  files, and `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead decides
+  when it runs ("Replays" of the job design).
 - `StandardizeFiling` gives one candidate per filed share count, also for preferred,
   redeemable, and treasury shares and for buyback counts
   ([ADR 0144](../../../docs/adr/0144-one-concept-per-filed-share-count.md)). They are rows of

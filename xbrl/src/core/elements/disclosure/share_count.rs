@@ -138,28 +138,10 @@ impl Measured for ShareCountConcept {
 }
 
 impl Timed for ShareCountConcept {
-    /// Gives [`Cadence::EveryPeriod`] for the common shares outstanding, and
-    /// [`Cadence::WhenFiled`] for every other count.
+    /// Gives [`Cadence::WhenFiled`] for each count. A filing that counts its shares only per class has
+    /// no count for the whole company, so a missing count is no gap.
     fn cadence(self) -> Cadence {
-        match self {
-            Self::SharesOutstanding => Cadence::EveryPeriod,
-            Self::CommonSharesIssued
-            | Self::CommonSharesAuthorized
-            | Self::PreferredSharesOutstanding
-            | Self::PreferredSharesIssued
-            | Self::PreferredSharesAuthorized
-            | Self::RedeemableSharesOutstanding
-            | Self::RedeemableSharesIssued
-            | Self::RedeemableSharesAuthorized
-            | Self::UnspecifiedSharesOutstanding
-            | Self::UnspecifiedSharesIssued
-            | Self::TreasurySharesHeld
-            | Self::CommonTreasurySharesHeld
-            | Self::PreferredTreasurySharesHeld
-            | Self::SharesBoughtIntoTreasury
-            | Self::SharesBoughtBack
-            | Self::SharesBoughtAndRetired => Cadence::WhenFiled,
-        }
+        Cadence::WhenFiled
     }
 }
 
@@ -250,11 +232,10 @@ mod tests {
     }
 
     #[test]
-    fn should_expect_a_period_only_for_the_common_shares_outstanding() {
+    fn should_expect_no_period_for_every_share_count() {
         let concepts = ShareCountConcept::ALL;
 
-        let mut expected_result = vec![Cadence::WhenFiled; 17];
-        expected_result[0] = Cadence::EveryPeriod;
+        let expected_result = vec![Cadence::WhenFiled; 17];
 
         let result: Vec<Cadence> = concepts
             .iter()

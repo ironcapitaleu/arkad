@@ -1,7 +1,8 @@
 //! # Share Total
 //!
 //! Provides [`add_share_totals`], which gives one candidate of the shares outstanding per filing
-//! and date when the filing counts all its common stock only on an equity component.
+//! and date when the filing gives no count without dimensions, but gives one on the equity component
+//! of common stock.
 //!
 //! The axis kind and the component role come from
 //! [`ShareClassAxes`] of the plug-in that resolves
@@ -50,6 +51,12 @@ pub fn add_share_totals(
     let mut groups: BTreeMap<GroupKey, Vec<Component<'_>>> = BTreeMap::new();
     let facts = copies.facts.iter().map(|fact| vec![*fact]);
     for ranks in facts.chain(copies.conflicts.iter().cloned()) {
+        let has_value = ranks
+            .iter()
+            .any(|rank| matches!(rank.value, FactValue::Numeric(_)));
+        if !has_value {
+            continue;
+        }
         if let Some((key, role)) = component_of(ranks[0], element, registry) {
             groups.entry(key).or_default().push((role, ranks));
         }
@@ -88,6 +95,7 @@ fn total(
     element: CanonicalElementKind,
     registry: &Registry<'_>,
 ) -> Option<Candidate> {
+    // If two components have the same role, one with a conflict wins, so it blocks the total.
     let of_role = |wanted| {
         let is_wanted = move |(role, _): &&Component<'_>| *role == wanted;
         components
@@ -116,9 +124,6 @@ fn component_of(
     element: CanonicalElementKind,
     registry: &Registry<'_>,
 ) -> Option<(GroupKey, ComponentRole)> {
-    if !matches!(fact.value, FactValue::Numeric(_)) {
-        return None;
-    }
     let has_unit = element
         .unit()
         .is_none_or(|text| fact.unit.as_ref().is_some_and(|unit| unit.has_text(text)));
@@ -362,6 +367,32 @@ mod tests {
         let common_stock = shares(&filing, "EquityComponents", "CommonStock", "1400000000");
         let mut other_rank = common_stock.clone();
         other_rank.value = FactValue::Numeric(BigDecimal::from(1_300_000_000_i64));
+        other_rank.copy_rank = 1;
+        let facts = vec![
+            common_stock,
+            other_rank,
+            shares(
+                &filing,
+                "EquityComponents",
+                "CommonStockIncludingAdditionalPaidInCapital",
+                "1500000000",
+            ),
+        ];
+
+        let expected_result = vec![(COMMON_STOCK.to_owned(), CandidateValue::Blocked)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_block_the_total_when_the_first_copy_of_the_component_has_no_value() {
+        let filing = filing();
+        let other_rank = shares(&filing, "EquityComponents", "CommonStock", "1400000000");
+        let mut common_stock = other_rank.clone();
+        common_stock.value = FactValue::Nil;
+        let mut other_rank = other_rank;
         other_rank.copy_rank = 1;
         let facts = vec![
             common_stock,

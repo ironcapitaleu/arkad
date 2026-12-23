@@ -145,7 +145,14 @@ WITH
     FROM `${gold}.companies` AS company
     LEFT JOIN latest_quarter AS latest ON latest.cik = company.cik
     LEFT JOIN prior_revenue ON prior_revenue.cik = company.cik
-    LEFT JOIN latest_shares ON latest_shares.cik = company.cik
+    -- A count more than about one quarter older than the latest quarter does not count. A company that
+    -- now counts its shares only per class keeps such an old total in `shares`.
+    LEFT JOIN latest_shares
+      ON latest_shares.cik = company.cik
+      AND (
+        latest.period_end IS NULL
+        OR DATE_DIFF(latest.period_end, latest_shares.period_end, DAY) <= 100
+      )
     LEFT JOIN prior_shares ON prior_shares.cik = company.cik
   )
 SELECT

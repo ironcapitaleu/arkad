@@ -159,7 +159,7 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
 | `net_debt` | `long_term_debt` minus `cash_and_investments` |
 | `equity` | `Equity` at the latest quarter end |
-| `shares_outstanding` | The latest value of `shares_outstanding` in the company file |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value |
 | `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
 
 The screener holds fundamentals only. Silver has no prices, so the file has no market value and no
@@ -342,7 +342,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
-   version, and the same members in `input_members`, so a sum over other classes shows no split.
+   version, and the same members in `input_members`, so the totals of two components show no split.
    Divide the later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`,
    `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
    these values, so a ratio of 19.99 gives 20. If two filings have no such pair of totals, their
@@ -357,8 +357,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
-   the dates before and after it is an incomplete total, such as a sum that misses a class of
-   stock. It does not count. At the first and the last date, the check compares with the one
+   the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
 
 Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
