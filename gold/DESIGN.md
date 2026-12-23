@@ -482,7 +482,9 @@ each 10-Q. So the classes of a date come from the latest filing that counts them
 filing of the total. They count only if the total of their filing, after splits, is within 1% of
 the total of the date. A later filing can restate a total by less than 1%, as Meta does for
 2018-09-30 (2873M to 2874M). So the classes can add up to a little less or more than the total
-([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
+([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count.
+A negative count does not count as a class either. It is a deduction, such as the treasury stock of
+MSA Safety at 2014-12-31, and `share_counts` keeps it as filed. The scale check of step 1 covers the totals only. A class that a
 filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final
