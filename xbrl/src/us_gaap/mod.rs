@@ -637,7 +637,7 @@ mod tests {
         AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
         DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
     };
-    use crate::core::fact::{AsIsFact, Decimals, TaxonomyVersion};
+    use crate::core::fact::{AsIsFact, Decimals, Dimensions, TaxonomyVersion};
     use crate::core::finding::Finding;
     use crate::core::scope::Scope;
     use crate::core::taxonomy::reference::{Balance, PeriodType};
@@ -961,6 +961,37 @@ mod tests {
             .into_iter()
             .filter(|candidate| candidate.concept == element)
             .map(|candidate| candidate.value)
+            .collect()
+    }
+
+    /// Returns one fact per pair of a US GAAP name and a value, all of one filing and period.
+    fn facts_of(names_and_values: &[(&str, &str)]) -> Vec<AsIsFact> {
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        names_and_values
+            .iter()
+            .map(|(name, value)| fact(&filing, name, value))
+            .collect()
+    }
+
+    /// Runs `core/dedup/more-precise@1` and tiers 1 and 2 of [`UsGaap`] on `facts`, and returns the
+    /// rule, the value, and the confidence of each reported candidate of `element`.
+    fn reported_values(
+        facts: &[AsIsFact],
+        element: CanonicalElementKind,
+    ) -> Vec<(RuleId, BigDecimal, Confidence)> {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        resolve_aliases(&more_precise(facts), &registry)
+            .candidates
+            .into_iter()
+            .filter(|candidate| candidate.concept == element)
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported {
+                    value, confidence, ..
+                } => Some((candidate.rule, value, confidence)),
+                CandidateValue::Blocked => None,
+            })
             .collect()
     }
 
@@ -1482,6 +1513,8 @@ mod tests {
             ),
             concept("us-gaap", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
             concept("us-gaap", "ShortTermBorrowings"),
+            concept("us-gaap", "InterestExpenseNonoperating"),
+            concept("us-gaap", "InterestExpenseOperating"),
         ];
 
         let result: Vec<ConceptName> = us_gaap
@@ -3597,37 +3630,84 @@ mod tests {
         let us_gaap = UsGaap::new();
 
         let expected_result = Some(PartAliases {
-            rule: rule("us-gaap/part/interest-expense@1"),
-            parts: vec![concept("us-gaap", "InterestExpenseNonoperating")],
-            own_other_parts: vec![],
-            other_part_totals: vec![],
-            parts_checked_for_segments: vec![],
-            other_parts: vec![
+            rule: rule("us-gaap/part/interest-expense@2"),
+            parts: vec![
+                concept("us-gaap", "InterestExpenseNonoperating"),
                 concept("us-gaap", "InterestExpenseOperating"),
-                concept(
-                    "us-gaap",
-                    "InterestExpenseBeneficialInterestsIssuedByConsolidatedVariableInterestEntities",
+                concept("us-gaap", "InterestExpenseDebt"),
+            ],
+            own_other_parts: vec![
+                (
+                    concept("us-gaap", "InterestExpenseNonoperating"),
+                    vec![
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseBeneficialInterestsIssuedByConsolidatedVariableInterestEntities",
+                        ),
+                        concept("us-gaap", "InterestExpenseTradingLiabilities"),
+                        concept("us-gaap", "InterestExpenseTrustPreferredSecurities"),
+                        concept("us-gaap", "InterestExpenseDeposits"),
+                        concept("us-gaap", "InterestExpenseDemandDepositAccounts"),
+                        concept("us-gaap", "InterestExpenseDomesticDeposits"),
+                        concept("us-gaap", "InterestExpenseForeignDeposits"),
+                        concept("us-gaap", "InterestExpenseMoneyMarketDeposits"),
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseNOWAccountsMoneyMarketAccountsAndSavingsDeposits",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseNegotiableOrderOfWithdrawalNOWDeposits",
+                        ),
+                        concept("us-gaap", "InterestExpenseOtherDomesticDeposits"),
+                        concept("us-gaap", "InterestExpenseSavingsDeposits"),
+                        concept("us-gaap", "InterestExpenseTimeDeposits"),
+                        concept("us-gaap", "InterestExpenseTimeDeposits100000OrMore"),
+                        concept("us-gaap", "InterestExpenseTimeDepositsLessThan100000"),
+                    ],
                 ),
-                concept("us-gaap", "InterestExpenseTradingLiabilities"),
-                concept("us-gaap", "InterestExpenseTrustPreferredSecurities"),
-                concept("us-gaap", "InterestExpenseDeposits"),
-                concept("us-gaap", "InterestExpenseDemandDepositAccounts"),
-                concept("us-gaap", "InterestExpenseDomesticDeposits"),
-                concept("us-gaap", "InterestExpenseForeignDeposits"),
-                concept("us-gaap", "InterestExpenseMoneyMarketDeposits"),
-                concept(
-                    "us-gaap",
-                    "InterestExpenseNOWAccountsMoneyMarketAccountsAndSavingsDeposits",
+                (
+                    concept("us-gaap", "InterestExpenseDebt"),
+                    vec![
+                        concept("us-gaap", "DebtRelatedCommitmentFeesAndDebtIssuanceCosts"),
+                        concept("us-gaap", "InterestExpenseCustomerDeposits"),
+                        concept("us-gaap", "InterestAndDebtExpense"),
+                        concept("us-gaap", "InterestExpenseCapitalSecurities"),
+                        concept("us-gaap", "InterestExpenseJuniorSubordinatedDebentures"),
+                        concept("us-gaap", "InterestExpenseOther"),
+                        concept("us-gaap", "InterestExpenseSubordinatedNotesAndDebentures"),
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseBeneficialInterestsIssuedByConsolidatedVariableInterestEntities",
+                        ),
+                        concept("us-gaap", "InterestExpenseTradingLiabilities"),
+                        concept("us-gaap", "InterestExpenseTrustPreferredSecurities"),
+                        concept("us-gaap", "InterestExpenseDeposits"),
+                        concept("us-gaap", "InterestExpenseDemandDepositAccounts"),
+                        concept("us-gaap", "InterestExpenseDomesticDeposits"),
+                        concept("us-gaap", "InterestExpenseForeignDeposits"),
+                        concept("us-gaap", "InterestExpenseMoneyMarketDeposits"),
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseNOWAccountsMoneyMarketAccountsAndSavingsDeposits",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "InterestExpenseNegotiableOrderOfWithdrawalNOWDeposits",
+                        ),
+                        concept("us-gaap", "InterestExpenseOtherDomesticDeposits"),
+                        concept("us-gaap", "InterestExpenseSavingsDeposits"),
+                        concept("us-gaap", "InterestExpenseTimeDeposits"),
+                        concept("us-gaap", "InterestExpenseTimeDeposits100000OrMore"),
+                        concept("us-gaap", "InterestExpenseTimeDepositsLessThan100000"),
+                    ],
                 ),
-                concept(
-                    "us-gaap",
-                    "InterestExpenseNegotiableOrderOfWithdrawalNOWDeposits",
-                ),
-                concept("us-gaap", "InterestExpenseOtherDomesticDeposits"),
-                concept("us-gaap", "InterestExpenseSavingsDeposits"),
-                concept("us-gaap", "InterestExpenseTimeDeposits"),
-                concept("us-gaap", "InterestExpenseTimeDeposits100000OrMore"),
-                concept("us-gaap", "InterestExpenseTimeDepositsLessThan100000"),
+            ],
+            other_part_totals: vec![],
+            parts_checked_for_segments: vec![concept("us-gaap", "InterestExpenseDebt")],
+            other_parts: vec![
+                concept("us-gaap", "InterestExpenseNonoperating"),
+                concept("us-gaap", "InterestExpenseOperating"),
             ],
         });
 
@@ -6109,6 +6189,127 @@ mod tests {
             .flat_map(|arc| [&arc.parent, &arc.child])
             .filter(|concept| us_gaap.element(concept).is_none())
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_operating_interest_expense_when_a_bank_also_reports_the_interest_on_deposits()
+     {
+        let facts = facts_of(&[
+            ("InterestExpenseOperating", "97898000000"),
+            ("InterestExpenseDeposits", "45112000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/interest-expense@2"),
+            BigDecimal::from(97_898_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_interest_expense_when_the_filing_reports_operating_next_to_nonoperating_interest()
+     {
+        let facts = facts_of(&[
+            ("InterestExpenseOperating", "500000000"),
+            ("InterestExpenseNonoperating", "40000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_operating_interest_expense_when_the_filing_also_reports_interest_on_debt() {
+        let facts = facts_of(&[
+            ("InterestExpenseOperating", "500000000"),
+            ("InterestExpenseDebt", "300000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/interest-expense@2"),
+            BigDecimal::from(500_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_interest_expense_on_debt_when_the_filing_reports_no_other_interest() {
+        let facts = facts_of(&[("InterestExpenseDebt", "278000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/interest-expense@2"),
+            BigDecimal::from(278_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_nonoperating_interest_when_the_filing_also_reports_interest_on_debt() {
+        let facts = facts_of(&[
+            ("InterestExpenseNonoperating", "1000000000"),
+            ("InterestExpenseDebt", "700000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/interest-expense@2"),
+            BigDecimal::from(1_000_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_interest_expense_when_the_interest_on_debt_is_less_than_the_total() {
+        let mut facts = facts_of(&[
+            ("InterestExpense", "1000000000"),
+            ("InterestExpenseDebt", "700000000"),
+            ("InterestExpenseDebt", "300000000"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/interest-expense@1"),
+            BigDecimal::from(1_000_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_interest_expense_when_an_insurer_reports_interest_on_debt_next_to_interest_on_subordinated_notes()
+     {
+        let facts = facts_of(&[
+            ("InterestExpenseDebt", "724000000"),
+            ("InterestExpenseSubordinatedNotesAndDebentures", "312000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
 
         assert_eq!(result, expected_result);
     }

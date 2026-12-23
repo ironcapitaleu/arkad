@@ -874,7 +874,8 @@ The changes are to comments and to the new lists.
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
 | `CurrentAssets`, `CashAndEquivalents`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `IntangibleAssets`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
 | `NonCurrentAssets`, `NonCurrentLiabilities` | stays. The comment changes: `core/roll-up/assets@1` and `core/roll-up/liabilities@1` fill most filings, not Tier 4 |
-| `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment`, `InterestExpense` | stays |
+| `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
+| `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
 | `DepreciationAmortization`, `CapitalExpenditures`, `DividendsPaid`, `ShareRepurchases`, `ShareBasedCompensation` | stays |
 | `OtherComprehensiveIncome`, `ComprehensiveIncome` | stays |
@@ -1458,7 +1459,9 @@ segments. No standard concept holds them, so they stay as-is facts.
   the standard concept has no consolidated value, the part gives no segment value. The check reads
   the facts of one filing only. The checked parts of `Revenue` are the five parts below
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
-  `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The rule is `us-gaap/part/revenue@2`. So the
+  `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
+  `InterestExpenseDebt`. The rules are `us-gaap/part/revenue@2` and
+  `us-gaap/part/interest-expense@2`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -2192,9 +2195,11 @@ The groups of the bank template:
   `ProvisionForLoanLossesExpensed`, 47 of 297 filings differ from the difference.
 - **`NoninterestIncomeOtherOperatingIncome` is no alias of `NoninterestIncome`.** 184 of the 331
   banks report it as one line of noninterest income. BancPlus reports its total with it.
-- **`InterestExpense` serves two concepts.** It is the alias of the standard concept
-  `InterestExpense` and the last alias of `OperatingInterestExpense`. A bank reports its operating
-  interest expense with it. The layout of a bank shows only `OperatingInterestExpense`.
+- **`InterestExpense` and `InterestExpenseOperating` serve two concepts.** Both are aliases of
+  `OperatingInterestExpense`. The first is also the alias of the standard concept
+  `InterestExpense`, and the second is a part of it
+  ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
+  shows only `OperatingInterestExpense`.
 - **Bank cash.** If a bank reports no `CashAndEquivalents`, its two children take its place under
   `Assets`, because a parent without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
@@ -2927,11 +2932,15 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     parts below `NoninterestIncome`. The rest holds interest expense and gains that most filers
     report outside revenue.
   - For `InterestExpense`, the 2026 calculation tree has no arc to its parts. Its label, "Interest
-    Expense, Operating and Nonoperating", names the two parts, `InterestExpenseNonoperating` and
-    `InterestExpenseOperating`. The bank lines below `InterestExpenseOperating` also count, and
-    `InterestExpenseDeposits` counts with each concept below it. `InterestExpenseBorrowings` does
-    not count. Commercial filers report its children in the debt note, as parts of
-    `InterestExpenseNonoperating`.
+    Expense, Operating and Nonoperating", names two parts, `InterestExpenseNonoperating` and
+    `InterestExpenseOperating`. Each blocks the other. The third part is `InterestExpenseDebt`.
+    Some insurers and many commercial filers report only this element. It blocks neither of the two, because filers report it as a detail of them.
+    The bank lines below `InterestExpenseOperating` block `InterestExpenseNonoperating` and
+    `InterestExpenseDebt`, but not `InterestExpenseOperating`, which holds them. Other interest,
+    such as `InterestExpenseSubordinatedNotesAndDebentures`, blocks only `InterestExpenseDebt`
+    ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)).
+    `InterestExpenseBorrowings` does not count. Commercial filers report its children in the debt
+    note, as parts of `InterestExpenseNonoperating`.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report

@@ -48,6 +48,22 @@ stores the result in `standardized_facts`, so a change of either one needs a new
    The contract revenue parts give segment values in filings after 2018, and the SPIKE measured
    only the checked parts.
 
+## Amendment 1: The Interest on Debt of a Segment
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
+
+Decision 3 gives the check to the parts of `Revenue` only. `InterestExpenseDebt` is now a part of
+`InterestExpense`, and in 44 of 68 values with a filed total it is not the whole
+([ADR 0153](0153-interest-expense-of-banks-and-insurers.md)). So a segment that reports only its
+interest on debt would show it as its whole interest expense.
+
+`InterestExpenseDebt` gets the check of decision 1 too. The other parts still get none.
+`InterestExpenseOperating` can show the same pattern, but it is not the whole in only 2 of 21
+values.
+
 ## Options Considered
 
 The allowance, measured on 2026-12-05 with the facts of the SPIKE.
