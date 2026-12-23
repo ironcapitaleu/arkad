@@ -220,6 +220,7 @@ rules of the contract in this form:
    ([ADR 0055](../../../docs/adr/0055-byte-form-of-input-digest.md)).
 2. **Skip.** It reads the current unit of the key through the silver reader. If that unit has the
    same `input_digest` and `transform_version`, it writes nothing and reports the unit as skipped.
+   The writers of one task take their current units from one read of the list files.
 3. **Parts.** It writes each part to
    `<dataset>/source=<source>/unit_key=<key>/<digest16>-v<version>/<execution_id>-<attempt>/part-<n>.parquet`
    through `WriteRepository::persist`. The series datasets leave out `source=`. Each part:

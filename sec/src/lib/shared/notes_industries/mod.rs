@@ -48,9 +48,11 @@ impl FromIterator<(Cik, StoredIndustry)> for NotesIndustries {
 /// the filing, the unit of the quarterly Notes file wins.
 type Place = (Date, Option<Timestamp>, FilingId, Reverse<UnitPreference>);
 
-/// Reads the rows of the Notes units of `filings` in the snapshot, and returns the latest SIC of
-/// each company among the filings with a filed date on or before `date`. The snapshot must keep each
-/// of these units.
+/// Reads the Notes units of `filings` in the snapshot, and returns the latest SIC of each company
+/// among the filings with a filed date on or before `date`.
+///
+/// The snapshot must keep each current Notes unit of `filings`. A company of a dropped unit can miss
+/// its SIC.
 ///
 /// A filing without a SIC does not count, so an earlier filing of the company gives the SIC. A
 /// filing whose unit names no fetch time of its Notes file does not count either.

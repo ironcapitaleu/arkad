@@ -28,8 +28,9 @@
 //! - [`taxonomy_elements_writer`]: [`write_release_units()`], which writes the
 //!   `taxonomy_elements` unit and the `segment_axes` unit of one release, and their rows.
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
-//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`read_unit_snapshot()`], [`series_units()`],
-//!   their forms with no `inputs`, [`read_rows()`] with its [`RowFilter`], and [`read_entities()`].
+//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`],
+//!   their forms with no `inputs`, [`read_rows()`] with its [`RowFilter`], [`read_entities()`], and
+//!   [`read_unit_snapshot()`] with its [`UnitSnapshot`].
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
 //! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.

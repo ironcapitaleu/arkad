@@ -76,7 +76,7 @@ pub async fn read_unit_snapshot<S, F>(store: &S, keep: F) -> Result<UnitSnapshot
 where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
-    F: Fn(&UnitManifestRow) -> bool,
+    F: Fn(&UnitManifestRow) -> bool + Send + Sync,
 {
     let mut snapshot = UnitSnapshot::default();
     for_each_manifest_row(store, |row| {
