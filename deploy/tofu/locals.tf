@@ -235,7 +235,7 @@ locals {
         { column = "investment_proceeds", concept = "InvestmentProceeds", quarters = 4, per_share = false, scope = false },
         { column = "investing_cash_flow", concept = "InvestingCashFlow", quarters = 4, per_share = false, scope = false },
         { column = "dividends_paid", concept = "DividendsPaid", quarters = 4, per_share = false, scope = false },
-        { column = "share_repurchases", concept = "ShareRepurchases", quarters = 4, per_share = false, scope = false },
+        { column = "share_repurchases", concept = "ShareRepurchases", quarters = 4, per_share = false, scope = true },
         { column = "debt_issued", concept = "DebtIssued", quarters = 4, per_share = false, scope = false },
         { column = "debt_repaid", concept = "DebtRepaid", quarters = 4, per_share = false, scope = false },
         { column = "debt_change", concept = "DebtChange", quarters = 4, per_share = false, scope = false },

@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000798354",
+    "concept": "ShareRepurchases",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 5601000000,
+    "rule": "us-gaap/narrow-part/share-repurchases@2",
+    "restated": false,
+    "filing_id": "sec:0000798354-26-000009",
+    "computed_at": "2026-12-01T10:00:00Z"
+  }
+]

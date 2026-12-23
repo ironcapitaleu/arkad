@@ -929,7 +929,8 @@ The changes are to comments and to the new lists.
 | `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
 | `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
-| `DepreciationAmortization`, `CapitalExpenditures`, `ShareRepurchases`, `ShareBasedCompensation` | stays |
+| `DepreciationAmortization`, `CapitalExpenditures`, `ShareBasedCompensation` | stays |
+| `ShareRepurchases` | `TreasuryStockValueAcquiredCostMethod` joins the parts, after `PaymentsForRepurchaseOfCommonStock`, with the scope `CostOfTreasuryShares` ([ADR 0163](../docs/adr/0163-treasury-cost-as-share-repurchases.md)) |
 | `OtherComprehensiveIncome`, `ComprehensiveIncome` | stays |
 
 The flag `required` marks the 11 roll-ups of the MVP Decision Spike that map to a standard
@@ -1039,7 +1040,7 @@ parses it.
   `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
 - `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
-  `IncludesFinanceLeases`, or null for the full scope of the concept.
+  `IncludesFinanceLeases`, `CostOfTreasuryShares`, or null for the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
   `ExchangeRateEffect` of this group carry a scope. `reason` holds
@@ -1357,7 +1358,7 @@ these in the standardized layer:
 | Value | In the MVP | Why |
 | ----- | ---------- | --- |
 | Maturity ladder | yes, `DebtMaturities` | 1,634 filers with an annual ladder in `CY2024Q4I` |
-| Buybacks | yes, `ShareRepurchases` of the cash flow statement | |
+| Buybacks | yes, `ShareRepurchases` of the cash flow statement. If the filing reports no cash paid, the cost of the treasury shares | |
 | Dividends paid | yes, `DividendsPaid` of the cash flow statement | |
 | Average interest rates | no, as-is facts | `LongtermDebtWeightedAverageInterestRate` has 87 filers and `ShortTermDebtWeightedAverageInterestRate` 187, of 2,219 filers of `LongTermDebt` |
 | Dividends per share declared | no, as-is facts | `CommonStockDividendsPerShareDeclared` has 1,245 filers in `CY2024`. A later round can add it to `PerShare` |
@@ -3130,6 +3131,22 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     note, as parts of `InterestExpenseNonoperating`.
   - For `PretaxIncome`, the 2026 calculation tree has no arc to the split by country. The foreign amount
     and the existing part block the domestic amount (see "Lines of the Bank").
+  - For `ShareRepurchases`, the last part is `TreasuryStockValueAcquiredCostMethod`, the cost of the
+    shares that the company took into its treasury. Some companies, such as Fiserv, report the cash
+    paid only with an element of their own ([ADR 0163](../docs/adr/0163-treasury-cost-as-share-repurchases.md)).
+    The value carries the scope `CostOfTreasuryShares` and gives no segment value. It counts only if
+    all of these hold:
+    - The value is above zero.
+    - The filing reports the same value for one member of the axis `EquityComponents` in the same span,
+      so it is a line of the statement of equity. A note can hold the cost since the start of a
+      program. `PartAliases::parts_proven_on_axis` names the part and the axis.
+    - The filing reports no other buyback element in any period, with any value, zero included. A nil
+      value does not count. The elements are the concepts of the cash paid, such as
+      `PaymentsForRepurchaseOfEquity`, and two concepts of repurchased shares:
+      `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`.
+      `PartAliases::parts_only_without` names them. A 10-Q can report the cash only for the year to date,
+      and the cost also for each quarter. Next to repurchased shares under another element, the cost can
+      hold only the shares withheld for the taxes of employees.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report
@@ -3387,9 +3404,10 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum with two variants. `ExcludesRestrictedCash` marks a cash
+- `Scope` is a `#[non_exhaustive]` enum with three variants. `ExcludesRestrictedCash` marks a cash
   value that leaves out restricted cash, from a concept before ASU 2016-18. `IncludesFinanceLeases`
-  marks a debt value that also holds finance leases. An alias or a part sets the scope, and a
+  marks a debt value that also holds finance leases. `CostOfTreasuryShares` marks buybacks that hold
+  the cost of the shares, not the cash paid. An alias or a part sets the scope, and a
   derived value takes it from the inputs that carry one ("Cash Flow Statement").
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
@@ -3748,14 +3766,14 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
-| Value with a scope, such as the debt with finance leases | `scope` | Always |
+| Value with a scope, such as the debt with finance leases or the cost of the treasury shares | `scope` | Always |
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
-  `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
-  `InterestExpenseDebt`. `PartAliases::narrow_parts` holds them.
+  `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`,
+  `InterestExpenseDebt`, and `TreasuryStockValueAcquiredCostMethod`. `PartAliases::narrow_parts` holds them.
 - The domestic pretax income is no narrow part, although filers also report it next to the total. It
   counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as

@@ -1,0 +1,13 @@
+{
+  "description": "A buyback value with the scope `CostOfTreasuryShares` enters the table with its rule. The values are the ones of Fiserv for 2025.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select",
+  "args": {
+    "current_unit_keys": [
+      "base-2026-12-04T165348.361Z-t0"
+    ],
+    "current_paths": [
+      "standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+    ]
+  }
+}
