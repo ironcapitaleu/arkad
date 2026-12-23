@@ -11,6 +11,7 @@ use jiff::civil::Date;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
 use super::dedup::{Series, filing_order, numbers_agree, standardize};
+use super::fact::FilingSource;
 use super::period::{Duration, Period};
 use super::rule::RuleId;
 use super::standardized::StandardizedFact;
@@ -43,9 +44,13 @@ const SHORT_YEAR_DAYS: i64 = 357;
 ///
 /// `candidates` holds the candidates that `series` comes from. A later annual report can restate the
 /// year and leave the nine months as they are, for example for a discontinued operation. The newest
-/// two values then have different bases. So if the year changed after its first filing and the nine
-/// months did not, the rule takes the year as first filed. In every other case it takes the newest
-/// year. The four quarters can then differ in total from the restated year.
+/// two values then have different bases. So if a later annual report changed the year and the nine
+/// months did not change, the rule takes the year as originally filed. An amendment of the original
+/// report counts as original. In every other case the rule takes the newest year. The four quarters
+/// can then differ in total from the restated year.
+///
+/// If the original year has another scope than the nine months, or no filing reported the nine
+/// months by then, the rule takes the newest year. The fourth quarter can then mix two bases.
 ///
 /// The rule reads only fiscal year values without dimensions, in one currency, such as `USD`.
 /// Per-share values, share counts, and ratios do not add over periods. The rule derives nothing for a fourth quarter that the
@@ -56,11 +61,11 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// period are such years.
 ///
 /// The confidence is [`Confidence::Derived`], or the weaker confidence of an input. The fact has
-/// `restated` if an input has it. A year as first filed has no `restated`. The fact carries the
-/// release of the fiscal year value that the rule took, and the scope of the inputs. If the two
-/// inputs differ in scope, the rule derives nothing, because the difference of two scopes is a
-/// value of neither. No finding reports such a quarter, and the gap check does not see it, because
-/// the fiscal year value fills its end.
+/// `restated` if an input has it. An original year has no `restated`. The fact carries the release
+/// of the fiscal year value that the rule took, and the scope of the inputs. If the two inputs
+/// differ in scope, the rule derives nothing, because the difference of two scopes is a value of
+/// neither. No finding reports such a quarter, and the gap check does not see it, because the
+/// fiscal year value fills its end.
 #[must_use]
 pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedFact> {
     let known: BTreeSet<SeriesKey> = series
@@ -90,21 +95,23 @@ pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedF
                 .filter_map(|nine_months| fourth_quarter(year, nine_months))
                 .max_by_key(|(quarter, _)| quarter.start())
                 .and_then(|(quarter, nine_months)| {
-                    let first_filed = first_filed_year(year, nine_months, candidates);
-                    let year = first_filed.as_ref().unwrap_or(year);
+                    let original = original_year(year, nine_months, candidates);
+                    let year = original.as_ref().unwrap_or(year);
                     (nine_months.scope == year.scope).then(|| subtract(year, nine_months, quarter))
                 })
         })
         .collect()
 }
 
-/// Returns the year as first filed if only the year changed after that filing, or `None` if the
-/// newest `year` has the basis of `nine_months`.
+/// Returns the year as originally filed if only the year changed after that filing, or `None` if the
+/// newest `year` counts.
 ///
-/// The nine months changed if their newest value disagrees with the newest value known at the first
-/// filing of the year. If no filing reported them by then, their first value counts. A year whose
-/// first value has another scope than `nine_months` gives `None`.
-fn first_filed_year(
+/// The original year is the newest value from a filing that reports no later year. So an
+/// amendment of the annual report corrects it, and the next annual report does not. The nine months
+/// changed if their newest value disagrees with the newest value known at the filing of the original
+/// year. If no filing reported them by then, their basis is unknown, and the result is `None`. An
+/// original year with another scope than `nine_months` also gives `None`.
+fn original_year(
     year: &StandardizedFact,
     nine_months: &StandardizedFact,
     candidates: &[Candidate],
@@ -113,19 +120,36 @@ fn first_filed_year(
         return None;
     }
     let years = reports_of(year, candidates);
-    let first_year = years.first()?;
-    if agree(first_year, years.last()?) {
+    let original = years
+        .iter()
+        .rfind(|report| !reports_later_year(&report.source, year, candidates))
+        .or_else(|| years.first())?;
+    if agree(original, years.last()?) {
         return None;
     }
     let nine_month_reports = reports_of(nine_months, candidates);
     let known = nine_month_reports
         .iter()
-        .rfind(|report| filing_order(&report.source, &first_year.source).is_le())
-        .or_else(|| nine_month_reports.first())?;
+        .rfind(|report| filing_order(&report.source, &original.source).is_le())?;
     if !agree(known, nine_month_reports.last()?) {
         return None;
     }
-    standardize(&[first_year]).filter(|first_year| first_year.scope == nine_months.scope)
+    standardize(&[original]).filter(|original| original.scope == nine_months.scope)
+}
+
+/// Returns `true` if the filing `source` reports a year of the concept of `year` that ends later.
+fn reports_later_year(
+    source: &FilingSource,
+    year: &StandardizedFact,
+    candidates: &[Candidate],
+) -> bool {
+    candidates.iter().any(|candidate| {
+        candidate.source.filing == source.filing
+            && candidate.concept == year.concept
+            && candidate.entity == year.entity
+            && matches!(&candidate.period, Period::Duration(duration)
+                if duration.quarters() == YEAR_LENGTH && duration.end() > year.period.end())
+    })
 }
 
 /// Returns the candidates that report a value for the series and the exact period of `fact`, from
@@ -243,7 +267,7 @@ mod tests {
     use super::*;
     use crate::core::dedup::newest_filing;
     use crate::core::elements::{IncomeStatementConcept, ShareCountConcept};
-    use crate::core::fact::{Dimensions, FilingSource};
+    use crate::core::fact::Dimensions;
     use crate::core::filing::FilingId;
     use crate::core::scope::Scope;
     use crate::core::unit::Unit;
@@ -736,6 +760,14 @@ mod tests {
         }
     }
 
+    /// Returns the candidate of the year of Dollar Tree to 2024-02-03 from `filing`.
+    fn dollar_tree_next_year(filing: &FilingSource, value: &str) -> Candidate {
+        Candidate {
+            period: span(date(2023, 1, 29), date(2024, 2, 3)),
+            ..candidate(filing, value)
+        }
+    }
+
     /// Returns the candidate of the nine months of Dollar Tree to 2022-10-29 from `filing`.
     fn dollar_tree_nine_months(filing: &FilingSource, value: &str) -> Candidate {
         Candidate {
@@ -772,6 +804,7 @@ mod tests {
             dollar_tree_year(&first_annual_report(), "28331700000"),
             dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
             dollar_tree_year(&later_annual_report(), "15411500000"),
+            dollar_tree_next_year(&later_annual_report(), "16770000000"),
         ]
     }
 
@@ -784,7 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_year_as_first_filed_when_only_the_year_changed() {
+    fn should_take_the_year_as_originally_filed_when_only_the_year_changed() {
         let candidates = dollar_tree_as_filed();
 
         let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
@@ -842,7 +875,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_year_as_first_filed_when_the_nine_months_changed_only_before_that_filing() {
+    fn should_take_the_original_year_when_the_nine_months_changed_only_before_it() {
         let mut candidates = dollar_tree_as_filed();
         candidates.push(dollar_tree_nine_months(
             &source("0000935703-22-000050", date(2022, 11, 1)),
@@ -857,11 +890,28 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_year_as_first_filed_when_the_nine_months_were_filed_only_after_it() {
+    fn should_take_the_newest_year_when_the_nine_months_were_filed_only_after_the_original_year() {
         let candidates = vec![
             dollar_tree_year(&first_annual_report(), "28331700000"),
-            dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "11000000000"),
             dollar_tree_year(&later_annual_report(), "15411500000"),
+            dollar_tree_next_year(&later_annual_report(), "16770000000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(4_411_500_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_corrected_year_when_an_amendment_corrects_the_annual_report() {
+        let amendment = source("0000935703-23-000020", date(2023, 4, 10));
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "20611000000"),
+            dollar_tree_year(&first_annual_report(), "28331700"),
+            dollar_tree_year(&amendment, "28331700000"),
         ];
 
         let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
@@ -872,7 +922,35 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_newest_year_when_the_first_filed_year_has_another_scope() {
+    fn should_take_the_corrected_year_when_a_later_annual_report_restates_an_amended_year() {
+        let amendment = source("0000935703-23-000020", date(2023, 4, 10));
+        let mut candidates = dollar_tree_as_filed();
+        candidates[1] = dollar_tree_year(&first_annual_report(), "28331700");
+        candidates.push(dollar_tree_year(&amendment, "28331700000"));
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_year_when_a_later_annual_report_restores_the_original_value() {
+        let last_annual_report = source("0000935703-26-000015", date(2026, 3, 26));
+        let mut candidates = dollar_tree_as_filed();
+        candidates.push(dollar_tree_year(&last_annual_report, "28331700000"));
+        candidates.push(dollar_tree_next_year(&last_annual_report, "30000000000"));
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_year_when_the_original_year_has_another_scope() {
         let mut candidates = dollar_tree_as_filed();
         candidates[1].scope = Some(Scope::ExcludesRestrictedCash);
 
@@ -884,7 +962,7 @@ mod tests {
     }
 
     #[test]
-    fn should_name_the_first_filing_of_the_year_in_the_inputs_when_only_the_year_changed() {
+    fn should_name_the_original_filing_of_the_year_in_the_inputs_when_only_the_year_changed() {
         let candidates = dollar_tree_as_filed();
 
         let expected_result = vec![
@@ -902,7 +980,7 @@ mod tests {
     }
 
     #[test]
-    fn should_not_mark_the_fourth_quarter_restated_when_it_takes_the_year_as_first_filed() {
+    fn should_not_mark_the_fourth_quarter_restated_when_it_takes_the_year_as_originally_filed() {
         let candidates = dollar_tree_as_filed();
 
         let expected_result = vec![false];

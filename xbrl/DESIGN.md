@@ -3298,17 +3298,21 @@ year-to-date only. The result has confidence `Derived`.
 - The rule applies only to duration concepts in one currency, with no per-share unit and no dimensions. EPS, share counts,
   and ratios get no Q4 derivation, because they do not add over periods.
 - Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with one exception. If
-  the year changed after its first filing and the nine months did not, the rule takes the year as
-  first filed. A later 10-K can restate the year alone, for example for a discontinued operation.
-  The newest year less the old nine months is then a quarter of no basis. The nine months changed if
-  their newest value disagrees with the newest value known at the first filing of the year
+  a later 10-K changed the year and the nine months did not change, the rule takes the year as
+  originally filed. A later 10-K can restate the year alone, for example for a discontinued
+  operation. The newest year less the old nine months is then a quarter of no basis
   ([ADR 0157](../docs/adr/0157-fourth-quarter-of-one-basis.md)).
-- With a year as first filed, the four quarters can differ in total from the restated year. The Q4
-  names the first filing of the year in its `inputs`. That year has no `restated`, so the Q4 has it
+- The original year is the newest value from a filing that reports no later year. So a
+  10-K/A corrects the original year. The nine months changed if their newest value disagrees with
+  the newest value known at the filing of the original year.
+- The rule takes the newest year if no filing reported the nine months by then, or if the original
+  year has another scope than the nine months. The Q4 can then mix two bases.
+- With the original year, the four quarters can differ in total from the restated year. The Q4 names
+  the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
 - If an input has `restated`, the Q4 value has `restated` too, and chronology reports it.
 - `core::period_identity::derive_q4` runs on the output of `core::dedup::newest_filing`, and reads
-  the candidates of all filings for the first filed year. A nine-month value belongs to a
+  the candidates of all filings for the original year. A nine-month value belongs to a
   fiscal year if its end lies one quarter before the end of the year, and its exact start equals
   the start of the year. The Q4 period runs from the day after the nine-month end to the
   year end.
@@ -3806,7 +3810,7 @@ The measurement also counted four cases that the signals do not catch. Each has 
 
 | Case | Count | Decision |
 | ---- | ----- | -------- |
-| Short fiscal year: 320 to 349 days, USD, no dimensions, with a 9-month value of the same filer and concept that ends 46 to 136 days earlier | 95 years of 93 entities | `core/period/q4-from-fy@2` derived a wrong fourth quarter from them. The rule skips a short year ("Period identities" in "Three Layers") |
+| Short fiscal year: 320 to 349 days, USD, no dimensions, with a 9-month value of the same filer and concept that ends 46 to 136 days earlier | 95 years of 93 entities | The identity gives no right fourth quarter for a short year. The rule `core/period/q4-from-fy@2` skips it ("Period identities" in "Three Layers") |
 | Transition reports and fiscal year changes | 41 `10-KT` and 6 `10-QT` filings, 276 changes of `fye` of 184 entities | The guard above reads the day count of the year, so it needs none of these filings |
 | Duration under 46 days, which rounds to 0 quarters like an instant | 595,875 rows in 52,253 filings of 7,517 entities, 1.4% of all durations | Keep the value with no finding, and key its series on the exact start ("Durations Under 46 Days") |
 | Copies of one value key whose lengths differ by at least 0.1 quarters and whose values disagree, such as a 4-month stub and a quarter | 3,291 keys in 510 filings of 311 entities | The exact start splits them into two facts ("Dedup Rules", "Agreement of copies") |
