@@ -2974,8 +2974,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     parts of `Revenue` ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md),
     Amendments 2 and 4).
   - For example, `StockholdersEquity` stands for `Equity` only if the filing reports no
-    `MinorityInterest`. `Cash` stands for `CashAndEquivalents` only if the filing reports no cash
-    equivalents.
+    `MinorityInterest`. `Cash` and `CashAndDueFromBanks` stand for `CashAndEquivalents` only if the
+    filing reports no cash equivalents, no `InterestBearingDepositsInBanks`, and no
+    `FederalFundsSold`. Each also has its own other parts
+    ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
   - For `Equity`, `NetIncome`, `OtherComprehensiveIncome`, and `ComprehensiveIncome`, the total is
     also an other part. A filer can tag the total only with a member, such as the noncontrolling
     interest. Then the parent part is not the whole.

@@ -19,7 +19,7 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
 ## Assumptions
 
 - A filer that reports `FederalFundsSold` next to its cash counts them as cash. The tables below
-  hold 7 sums where this is false.
+  hold 7 sums and 3 values of the part where this is false.
 - A filer reports a third line with a US GAAP element. No rule sees a line under an element of the
   filer.
 
@@ -33,7 +33,9 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
 3. **`CashAndDueFromBanks` alone is a part.** The deposits, the other lines of the sum, and two wider
    totals block it: `CashCashEquivalentsAndFederalFundsSold` and
    `CashCashEquivalentsAndShortTermInvestments`. A bank that reports a wider total holds more cash,
-   often under an element of its own.
+   often under an element of its own. The wider totals do not block the sum. There,
+   `CashCashEquivalentsAndFederalFundsSold` would stop 22 values that agree with the statement of
+   cash flows and 7 that differ.
 4. **`FederalFundsSold` also blocks the part `Cash`.** It stops 1 of 404 values, and that value is
    too low.
 5. **`Revenue` keeps its line total without other lines.** The measurement covers cash only.

@@ -6422,6 +6422,25 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_sum_of_cash_and_deposits_in_banks_when_a_bank_reports_a_wider_total() {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "28595000000"),
+            ("InterestBearingDepositsInBanks", "203250000000"),
+            ("CashCashEquivalentsAndFederalFundsSold", "240000000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/cash-and-equivalents@1"),
+            BigDecimal::from(231_845_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_cash_and_equivalents_when_a_bank_reports_cash_and_deposits_in_banks_next_to_a_cash_equivalent()
      {
         let facts = facts_of(&[

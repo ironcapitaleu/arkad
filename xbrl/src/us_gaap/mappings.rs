@@ -1823,7 +1823,8 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         REVENUE_TOTAL_RULE,
     ),
     // The other lines are the remaining child of `CashAndCashEquivalentsAtCarryingValue`, and
-    // `FederalFundsSold`, as in the part rule.
+    // `FederalFundsSold`, as in the part rule. The wider totals of the part rule do not block the
+    // sum, because most of the sums they would stop are right.
     LineTotalDefinition::new(
         BalanceSheetConcept::CashAndEquivalents.element(),
         &["CashAndDueFromBanks", "InterestBearingDepositsInBanks"],
