@@ -9,6 +9,9 @@
 //! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
 //! commercial paper next to other short-term debt.
 //!
+//! A later concept that is no part can still be narrower than the first. The comment of its list
+//! then says so, as for `PolicyholderBenefitsAndClaims`.
+//!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`.
 //!
@@ -555,6 +558,21 @@ pub const DEPOSITS_RULE: &str = "us-gaap/alias/deposits@1";
 pub const LOANS_ORIGINATED_NET_RULE: &str = "us-gaap/alias/loans-originated-net@1";
 /// The ID of the alias rule of [`CashFlowConcept::DepositsChange`].
 pub const DEPOSITS_CHANGE_RULE: &str = "us-gaap/alias/deposits-change@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PremiumsEarned`].
+pub const PREMIUMS_EARNED_RULE: &str = "us-gaap/alias/premiums-earned@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NetInvestmentIncome`].
+pub const NET_INVESTMENT_INCOME_RULE: &str = "us-gaap/alias/net-investment-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::BenefitsLossesAndExpenses`].
+pub const BENEFITS_LOSSES_AND_EXPENSES_RULE: &str = "us-gaap/alias/benefits-losses-and-expenses@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PolicyholderBenefitsAndClaims`].
+pub const POLICYHOLDER_BENEFITS_AND_CLAIMS_RULE: &str =
+    "us-gaap/alias/policyholder-benefits-and-claims@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::PolicyAcquisitionCostAmortization`].
+pub const POLICY_ACQUISITION_COST_AMORTIZATION_RULE: &str =
+    "us-gaap/alias/policy-acquisition-cost-amortization@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::InterestCreditedToPolicyholders`].
+pub const INTEREST_CREDITED_TO_POLICYHOLDERS_RULE: &str =
+    "us-gaap/alias/interest-credited-to-policyholders@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -1283,6 +1301,52 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         CashFlowConcept::DepositsChange.element(),
         &["IncreaseDecreaseInDeposits"],
         DEPOSITS_CHANGE_RULE,
+        false,
+    ),
+    // Lines of the insurer. Their groups are not in `statement::groups()` either.
+    ConceptDefinition::new(
+        IncomeStatementConcept::PremiumsEarned.element(),
+        &["PremiumsEarnedNet"],
+        PREMIUMS_EARNED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NetInvestmentIncome.element(),
+        // An insurer can report both concepts with two amounts. The first is the line of its income
+        // statement. Neither is a part: the 2026 calculation tree has no arc between the two.
+        &["NetInvestmentIncome", "InvestmentIncomeNet"],
+        NET_INVESTMENT_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        // `OperatingExpenses` is no alias, because it can leave out the claims.
+        &["BenefitsLossesAndExpenses", "CostsAndExpenses"],
+        BENEFITS_LOSSES_AND_EXPENSES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        // The second concept is the row of the incurred claims in the roll-forward of the liability.
+        // It can leave out other benefits, so the value can be too low. It is no part: the 2026
+        // calculation tree has no arc between the two.
+        &[
+            "PolicyholderBenefitsAndClaimsIncurredNet",
+            "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+        ],
+        POLICYHOLDER_BENEFITS_AND_CLAIMS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+        &["DeferredPolicyAcquisitionCostAmortizationExpense"],
+        POLICY_ACQUISITION_COST_AMORTIZATION_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
+        &["InterestCreditedToPolicyholdersAccountBalances"],
+        INTEREST_CREDITED_TO_POLICYHOLDERS_RULE,
         false,
     ),
 ];
