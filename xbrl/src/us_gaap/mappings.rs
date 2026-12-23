@@ -10,7 +10,7 @@
 //! part next to a sibling, such as the commercial paper next to other short-term debt.
 //!
 //! `InterestExpense` in the list of `OperatingInterestExpense` is another exception. It can also hold
-//! interest outside operations.
+//! interest outside operations, and it names no scope.
 //!
 //! A later concept that is no part can still be narrower than the first. The comment of its list
 //! then says so, as for `PolicyholderBenefitsAndClaims`.
