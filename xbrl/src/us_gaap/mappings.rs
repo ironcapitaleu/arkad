@@ -125,7 +125,7 @@ pub struct PartDefinition {
     parts_checked_for_segments: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
     part_rule: &'static str,
-    /// The scope of each part that covers less than the standard concept.
+    /// The scope of each part that covers less or more than the standard concept.
     scopes: &'static [(&'static str, Scope)],
 }
 
@@ -152,8 +152,8 @@ impl PartDefinition {
         }
     }
 
-    /// Returns the definition with the scope of each part that covers less than the standard
-    /// concept.
+    /// Returns the definition with the scope of each part that covers less or more than the
+    /// standard concept.
     #[must_use]
     pub const fn with_scopes(self, scopes: &'static [(&'static str, Scope)]) -> Self {
         Self { scopes, ..self }
@@ -247,7 +247,7 @@ impl PartDefinition {
         self.part_rule
     }
 
-    /// Returns the scope of each part that covers less than the standard concept.
+    /// Returns the scope of each part that covers less or more than the standard concept.
     #[must_use]
     pub const fn scopes(&self) -> &'static [(&'static str, Scope)] {
         self.scopes
