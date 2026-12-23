@@ -1542,6 +1542,26 @@ mod tests {
                 CashFlowConcept::PolicyholderWithdrawals.element(),
                 "us-gaap/alias/policyholder-withdrawals@1",
             ),
+            (
+                BalanceSheetConcept::UnpaidClaims.element(),
+                "us-gaap/alias/unpaid-claims@1",
+            ),
+            (
+                BalanceSheetConcept::FuturePolicyBenefits.element(),
+                "us-gaap/alias/future-policy-benefits@1",
+            ),
+            (
+                BalanceSheetConcept::UnearnedPremiums.element(),
+                "us-gaap/alias/unearned-premiums@1",
+            ),
+            (
+                BalanceSheetConcept::PolicyholderFunds.element(),
+                "us-gaap/alias/policyholder-funds@1",
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountLiabilities.element(),
+                "us-gaap/alias/separate-account-liabilities@1",
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, &str)> = us_gaap
@@ -2192,6 +2212,7 @@ mod tests {
             IncomeStatementConcept::OtherComprehensiveIncome.element(),
             IncomeStatementConcept::ComprehensiveIncome.element(),
             BalanceSheetConcept::Deposits.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
         ];
 
         let result: Vec<CanonicalElementKind> = us_gaap
@@ -2898,7 +2919,7 @@ mod tests {
     }
 
     /// The balance sheet concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const BALANCE_SHEET: [CanonicalElementKind; 39] = [
+    const BALANCE_SHEET: [CanonicalElementKind; 44] = [
         BalanceSheetConcept::CurrentAssets.element(),
         BalanceSheetConcept::NonCurrentAssets.element(),
         BalanceSheetConcept::CashAndEquivalents.element(),
@@ -2938,6 +2959,11 @@ mod tests {
         BalanceSheetConcept::ReinsuranceRecoverables.element(),
         BalanceSheetConcept::DeferredPolicyAcquisitionCosts.element(),
         BalanceSheetConcept::SeparateAccountAssets.element(),
+        BalanceSheetConcept::UnpaidClaims.element(),
+        BalanceSheetConcept::FuturePolicyBenefits.element(),
+        BalanceSheetConcept::UnearnedPremiums.element(),
+        BalanceSheetConcept::PolicyholderFunds.element(),
+        BalanceSheetConcept::SeparateAccountLiabilities.element(),
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
@@ -4833,6 +4859,37 @@ mod tests {
                 rule("us-gaap/alias/separate-account-assets@1"),
                 vec![concept("us-gaap", "SeparateAccountAssets")],
             ),
+            (
+                BalanceSheetConcept::UnpaidClaims.element(),
+                rule("us-gaap/alias/unpaid-claims@1"),
+                vec![concept(
+                    "us-gaap",
+                    "LiabilityForClaimsAndClaimsAdjustmentExpense",
+                )],
+            ),
+            (
+                BalanceSheetConcept::FuturePolicyBenefits.element(),
+                rule("us-gaap/alias/future-policy-benefits@1"),
+                vec![concept("us-gaap", "LiabilityForFuturePolicyBenefits")],
+            ),
+            (
+                BalanceSheetConcept::UnearnedPremiums.element(),
+                rule("us-gaap/alias/unearned-premiums@1"),
+                vec![concept("us-gaap", "UnearnedPremiums")],
+            ),
+            (
+                BalanceSheetConcept::PolicyholderFunds.element(),
+                rule("us-gaap/alias/policyholder-funds@1"),
+                vec![
+                    concept("us-gaap", "PolicyholderContractDeposits"),
+                    concept("us-gaap", "PolicyholderFunds"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountLiabilities.element(),
+                rule("us-gaap/alias/separate-account-liabilities@1"),
+                vec![concept("us-gaap", "SeparateAccountsLiability")],
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, RuleId, Vec<ConceptName>)> = us_gaap
@@ -5090,6 +5147,29 @@ mod tests {
                         concept("us-gaap", "InterestBearingForeignDepositTimeDeposits"),
                         concept("us-gaap", "NoninterestBearingDepositLiabilitiesForeign"),
                     ],
+                },
+            ),
+            (
+                BalanceSheetConcept::FuturePolicyBenefits.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/future-policy-benefits@1"),
+                    parts: vec![concept(
+                        "us-gaap",
+                        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                    )],
+                    own_other_parts: vec![],
+                    parts_proven_on_axis: vec![],
+                    parts_only_without: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![concept(
+                        "us-gaap",
+                        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                    )],
+                    narrow_parts: vec![],
+                    other_parts: vec![concept(
+                        "us-gaap",
+                        "LiabilityForClaimsAndClaimsAdjustmentExpense",
+                    )],
                 },
             ),
         ];
@@ -8384,6 +8464,147 @@ mod tests {
         )];
 
         let result = reported_values(&facts, BalanceSheetConcept::PremiumsReceivable.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_combined_benefits_and_claims_when_the_filing_reports_no_unpaid_claims() {
+        let facts = facts_of(&[(
+            "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+            "900000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/future-policy-benefits@1"),
+            BigDecimal::from(900_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_future_policy_benefits_when_the_filing_reports_the_combined_line_next_to_unpaid_claims()
+     {
+        let facts = facts_of(&[
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "300000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_future_policy_benefits_when_the_filing_also_reports_the_combined_line() {
+        let facts = facts_of(&[
+            ("LiabilityForFuturePolicyBenefits", "600000000"),
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "300000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/future-policy-benefits@1"),
+            BigDecimal::from(600_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_future_policy_benefits_when_only_a_segment_reports_the_unpaid_claims() {
+        let mut facts = facts_of(&[
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "300000000"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_future_policy_benefits_when_the_combined_line_is_more_than_the_benefits()
+     {
+        let mut facts = facts_of(&[
+            ("LiabilityForFuturePolicyBenefits", "600000000"),
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "800000000",
+            ),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/future-policy-benefits@1"),
+            BigDecimal::from(600_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_wider_policyholder_funds_when_the_filing_reports_no_contract_deposits() {
+        let facts = facts_of(&[("PolicyholderFunds", "500000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policyholder-funds@1"),
+            BigDecimal::from(500_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::PolicyholderFunds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_unpaid_claims_for_the_2025_balance_sheet_of_progressive() {
+        let facts = facts_of(&[
+            (
+                "LiabilityForClaimsAndClaimsAdjustmentExpense",
+                "43310000000",
+            ),
+            ("UnearnedPremiums", "25219000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/unpaid-claims@1"),
+            BigDecimal::from(43_310_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::UnpaidClaims.element());
 
         assert_eq!(result, expected_result);
     }

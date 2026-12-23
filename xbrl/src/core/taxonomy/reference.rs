@@ -58,6 +58,10 @@ impl ConceptAliases {
 /// part and none of its other parts in one period, the part equals the whole. The other parts of a
 /// part are the concepts that [`PartAliases::other_parts_of`] lists. An other part counts in any
 /// dimension of the period, and only with a value other than zero.
+///
+/// A part can also be one line for the standard concept and its other part, for example the future
+/// policy benefits with the unpaid claims. Then a value of the part can be higher than the standard
+/// concept.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct PartAliases {
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.

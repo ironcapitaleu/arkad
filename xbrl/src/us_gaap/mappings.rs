@@ -16,8 +16,8 @@
 //! then says so, as for `PolicyholderBenefitsAndClaims`.
 //!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
-//! with finance leases, names its [`Scope`] in `with_scopes`. `HeldToMaturitySecurities`
-//! and `PremiumsReceivable` are the exceptions: the second concept of each list is wider, and it
+//! with finance leases, names its [`Scope`] in `with_scopes`. `HeldToMaturitySecurities`,
+//! `PremiumsReceivable`, and `PolicyholderFunds` are the exceptions: the second concept of each list is wider, and it
 //! names no scope. The second concepts of `PolicyholderDeposits` and `PolicyholderWithdrawals` are
 //! separate lines.
 //!
@@ -676,6 +676,16 @@ pub const SEPARATE_ACCOUNT_ASSETS_RULE: &str = "us-gaap/alias/separate-account-a
 pub const POLICYHOLDER_DEPOSITS_RULE: &str = "us-gaap/alias/policyholder-deposits@1";
 /// The ID of the alias rule of [`CashFlowConcept::PolicyholderWithdrawals`].
 pub const POLICYHOLDER_WITHDRAWALS_RULE: &str = "us-gaap/alias/policyholder-withdrawals@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::UnpaidClaims`].
+pub const UNPAID_CLAIMS_RULE: &str = "us-gaap/alias/unpaid-claims@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::FuturePolicyBenefits`].
+pub const FUTURE_POLICY_BENEFITS_RULE: &str = "us-gaap/alias/future-policy-benefits@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::UnearnedPremiums`].
+pub const UNEARNED_PREMIUMS_RULE: &str = "us-gaap/alias/unearned-premiums@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::PolicyholderFunds`].
+pub const POLICYHOLDER_FUNDS_RULE: &str = "us-gaap/alias/policyholder-funds@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::SeparateAccountLiabilities`].
+pub const SEPARATE_ACCOUNT_LIABILITIES_RULE: &str = "us-gaap/alias/separate-account-liabilities@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -1557,6 +1567,38 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         POLICYHOLDER_WITHDRAWALS_RULE,
         false,
     ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::UnpaidClaims.element(),
+        &["LiabilityForClaimsAndClaimsAdjustmentExpense"],
+        UNPAID_CLAIMS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::FuturePolicyBenefits.element(),
+        &["LiabilityForFuturePolicyBenefits"],
+        FUTURE_POLICY_BENEFITS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::UnearnedPremiums.element(),
+        &["UnearnedPremiums"],
+        UNEARNED_PREMIUMS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::PolicyholderFunds.element(),
+        // The second concept is wider: it also holds other policyholder funds and the dividends payable
+        // to policyholders. It names no scope.
+        &["PolicyholderContractDeposits", "PolicyholderFunds"],
+        POLICYHOLDER_FUNDS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::SeparateAccountLiabilities.element(),
+        &["SeparateAccountsLiability"],
+        SEPARATE_ACCOUNT_LIABILITIES_RULE,
+        false,
+    ),
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
@@ -1615,6 +1657,8 @@ pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-compr
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
 /// The ID of the part rule of [`BalanceSheetConcept::Deposits`].
 pub const DEPOSITS_PART_RULE: &str = "us-gaap/part/deposits@1";
+/// The ID of the part rule of [`BalanceSheetConcept::FuturePolicyBenefits`].
+pub const FUTURE_POLICY_BENEFITS_PART_RULE: &str = "us-gaap/part/future-policy-benefits@1";
 
 /// Builds the own other parts of a revenue line below `SalesRevenueNet`. The list holds the given
 /// concepts first. Then it holds the siblings that the revenue lines share below
@@ -1749,6 +1793,9 @@ macro_rules! with_bank_interest_lines {
 /// first blocks the second, and the foreign amount also blocks the second, although the tree holds
 /// no split by country. If two parts of one list are siblings, each is an
 /// other part of the other.
+///
+/// The part of `FuturePolicyBenefits` is wider than its standard concept. It is one line for the
+/// benefits and the unpaid claims, and the claims block it.
 pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         IncomeStatementConcept::Revenue.element(),
@@ -2296,6 +2343,20 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["DepositsForeign"],
         DEPOSITS_PART_RULE,
     ),
+    PartDefinition::new(
+        BalanceSheetConcept::FuturePolicyBenefits.element(),
+        // One line for the future policy benefits and the unpaid claims, so it is wider than the
+        // standard concept. If the filing also reports the claims, with or without a member, the
+        // line would count them twice.
+        &["LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense"],
+        &["LiabilityForClaimsAndClaimsAdjustmentExpense"],
+        &[],
+        FUTURE_POLICY_BENEFITS_PART_RULE,
+    )
+    // A segment can report the line while the company reports the narrower benefits.
+    .with_parts_checked_for_segments(&[
+        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+    ]),
 ];
 
 /// The lines that a filing reports in place of the total of a standard concept.
