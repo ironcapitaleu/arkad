@@ -163,8 +163,9 @@ gold missed their splits. Global Brokerage is one. Its averages show 1 for 10 fo
 filing of 2015-11-06.
 
 **If one of the two filings gives no basic earnings per share, two or more periods of the later filing
-must show the same split ratio, each with the same net income.** This changes item 1 of Amendment 1 for
-missing earnings only. Earnings of zero still show no split.
+must confirm the split. Each must show the same split ratio and the same net income.** If the earnings
+of one period contradict the ratio, the filing confirms no split of that ratio. This changes item 1 of
+Amendment 1 for missing earnings only. Earnings of zero still show no split.
 
 Amendment 1 rejects a pair without earnings, because nothing then separates a split from a wrong
 scale. The bulk file shows how often two periods with the same net income are wrong. There, 4,650
@@ -174,8 +175,12 @@ of them, which is 1.1%. With one period or more, it is 164 of 8,167, which is 2.
 The test of the new `split_events` on the averages of dev:
 
 - 17 splits are new, such as 1 for 10 at Global Brokerage.
-- 6 splits move to an earlier filing. The totals or the classes show the same ratio there later, so
-  they confirm the rule.
+- For 12 of the 17, the company also filed the ratio, or it reported a change of its charter (item 5.03
+  of Form 8-K) or of the rights of its shareholders (item 3.03) between the two filings.
+- The other 5 have no such report: Endurance Exploration, Emeren, Auscrete, Kinder Morgan Canada, and
+  Huachen AI Parking. No one has compared them with an announcement of the company.
+- 6 splits move to an earlier filing. For these 6, the totals or the classes show the same ratio in a
+  later filing, so they confirm the rule.
 
 **Gold cannot find the split of Cloudastructure from its averages.** Two of its filings of 2026 show
 two ratios, 1:32 and 1:36, and the totals gave 1:30. So the averages do not tell the ratio.
