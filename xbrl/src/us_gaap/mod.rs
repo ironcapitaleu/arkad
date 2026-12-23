@@ -541,6 +541,11 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
         other_part_totals: concepts(definition.other_part_totals()),
         parts_checked_for_segments: concepts(definition.parts_checked_for_segments()),
         narrow_parts: concepts(definition.narrow_parts()),
+        parts_proven_on_axis: definition
+            .parts_proven_on_axis()
+            .iter()
+            .map(|(part, axis)| (concept(US_GAAP_FAMILY, part), (*axis).to_string()))
+            .collect(),
     }
 }
 
@@ -657,7 +662,7 @@ mod tests {
         AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
         DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
     };
-    use crate::core::fact::{AsIsFact, Decimals, Dimensions, TaxonomyVersion};
+    use crate::core::fact::{AsIsFact, Decimals, Dimensions, FactValue, TaxonomyVersion};
     use crate::core::finding::Finding;
     use crate::core::scope::Scope;
     use crate::core::taxonomy::reference::{Balance, LineTotalOrder, NeededLines, PeriodType};
@@ -1726,6 +1731,7 @@ mod tests {
                 "us-gaap",
                 "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
             ),
+            concept("us-gaap", "PaymentsForRepurchaseOfCommonStock"),
         ];
 
         let result: Vec<ConceptName> = us_gaap
@@ -2188,6 +2194,11 @@ mod tests {
                 Scope::IncludesFinanceLeases,
             ),
             (
+                CashFlowConcept::ShareRepurchases.element(),
+                concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
+                Scope::CostOfTreasuryShares,
+            ),
+            (
                 CashFlowConcept::NetChangeInCash.element(),
                 concept("us-gaap", "CashAndCashEquivalentsPeriodIncreaseDecrease"),
                 Scope::ExcludesRestrictedCash,
@@ -2645,6 +2656,7 @@ mod tests {
                     concept("us-gaap", "OilAndGasRevenue"),
                 ],
                 narrow_parts: vec![],
+                parts_proven_on_axis: vec![],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -2743,6 +2755,7 @@ mod tests {
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
                 narrow_parts: vec![],
+                parts_proven_on_axis: vec![],
                 other_parts: vec![
                     concept("us-gaap", "ProfitLoss"),
                     concept(
@@ -2829,6 +2842,7 @@ mod tests {
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
                 narrow_parts: vec![],
+                parts_proven_on_axis: vec![],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -3122,6 +3136,7 @@ mod tests {
             other_part_totals: vec![],
             parts_checked_for_segments: vec![],
             narrow_parts: vec![],
+            parts_proven_on_axis: vec![],
             other_parts: vec![
                 concept("us-gaap", "AdjustmentForAmortization"),
                 concept(
@@ -3186,6 +3201,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "PaymentForAcquisitionCryptoAsset"),
                         concept("us-gaap", "PaymentsForDelayedTaxExemptExchange"),
@@ -3221,18 +3237,33 @@ mod tests {
                         concept("us-gaap", "PaymentsOfOrdinaryDividends"),
                         concept("us-gaap", "PaymentsOfDividendsCommonStock"),
                     ],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
                 },
             ),
             (
                 CashFlowConcept::ShareRepurchases.element(),
                 PartAliases {
-                    rule: rule("us-gaap/part/share-repurchases@1"),
-                    parts: vec![concept("us-gaap", "PaymentsForRepurchaseOfCommonStock")],
-                    own_other_parts: vec![],
+                    rule: rule("us-gaap/part/share-repurchases@2"),
+                    parts: vec![
+                        concept("us-gaap", "PaymentsForRepurchaseOfCommonStock"),
+                        concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
+                    ],
+                    own_other_parts: vec![(
+                        concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
+                        vec![
+                            concept("us-gaap", "PaymentsForRepurchaseOfCommonStock"),
+                            concept("us-gaap", "StockRepurchasedAndRetiredDuringPeriodValue"),
+                            concept("us-gaap", "StockRepurchasedDuringPeriodValue"),
+                        ],
+                    )],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    narrow_parts: vec![],
+                    narrow_parts: vec![concept("us-gaap", "TreasuryStockValueAcquiredCostMethod")],
+                    parts_proven_on_axis: vec![(
+                        concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
+                        EQUITY_COMPONENTS_AXIS.to_string(),
+                    )],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3261,6 +3292,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![concept(
                         "us-gaap",
                         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
@@ -3306,6 +3338,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3340,6 +3373,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -3385,6 +3419,7 @@ mod tests {
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
                 narrow_parts: vec![],
+                parts_proven_on_axis: vec![],
                 other_parts: vec![
                     concept("us-gaap", "OtherComprehensiveIncomeLossNetOfTax"),
                     concept(
@@ -3540,6 +3575,7 @@ mod tests {
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
                 narrow_parts: vec![],
+                parts_proven_on_axis: vec![],
                 other_parts: vec![
                     concept(
                         "us-gaap",
@@ -4345,6 +4381,7 @@ mod tests {
             other_part_totals: vec![],
             parts_checked_for_segments: vec![concept("us-gaap", "InterestExpenseDebt")],
             narrow_parts: vec![concept("us-gaap", "InterestExpenseDebt")],
+            parts_proven_on_axis: vec![],
             other_parts: vec![
                 concept("us-gaap", "InterestExpenseNonoperating"),
                 concept("us-gaap", "InterestExpenseOperating"),
@@ -4376,6 +4413,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "AmortizationOfMortgageServicingRightsMSRs"),
                         concept("us-gaap", "AmortizationOfValueOfBusinessAcquiredVOBA"),
@@ -4406,6 +4444,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "MarketingExpense"),
                         concept("us-gaap", "OtherSellingGeneralAndAdministrativeExpense"),
@@ -4426,6 +4465,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -4486,6 +4526,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![],
                 },
             ),
@@ -4794,6 +4835,7 @@ mod tests {
                         concept("us-gaap", "CashAndDueFromBanks"),
                         concept("us-gaap", "Cash"),
                     ],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "InterestBearingDepositsInBanks"),
                         concept("us-gaap", "FederalFundsSold"),
@@ -4820,6 +4862,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "EquitySecuritiesFvNi"),
                         concept("us-gaap", "OtherShortTermInvestments"),
@@ -4847,6 +4890,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -4895,6 +4939,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept(
                             "us-gaap",
@@ -4919,6 +4964,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
                         concept("us-gaap", "ShortTermBorrowings"),
@@ -4934,6 +4980,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![concept("us-gaap", "AdditionalPaidInCapitalPreferredStock")],
                 },
             ),
@@ -4946,6 +4993,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![concept("us-gaap", "TreasuryStockPreferredValue")],
                 },
             ),
@@ -4958,6 +5006,7 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                     other_parts: vec![
                         concept("us-gaap", "DepositsForeign"),
                         concept("us-gaap", "InterestBearingDepositLiabilitiesForeign"),
@@ -5449,6 +5498,7 @@ mod tests {
                     )],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                 },
             ),
             (
@@ -5470,6 +5520,7 @@ mod tests {
                     )],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                 },
             ),
             (
@@ -5491,6 +5542,7 @@ mod tests {
                     )],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
                 },
             ),
         ];
@@ -7283,6 +7335,147 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the cost of the treasury shares without dimensions, and with `axis_and_member`.
+    fn treasury_cost(value: &str, axis_and_member: (&str, &str)) -> Vec<AsIsFact> {
+        let cost = ("TreasuryStockValueAcquiredCostMethod", value);
+        let mut facts = facts_of(&[cost, cost]);
+        facts[1].context.dimensions = Dimensions::new([axis_and_member])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        facts
+    }
+
+    /// The values of Fiserv for 2025. Its cash flow statement has only an element of its own.
+    #[test]
+    fn should_give_the_treasury_cost_as_share_repurchases_when_the_filing_reports_no_cash_paid() {
+        let facts = treasury_cost("5601000000", ("EquityComponents", "TreasuryStockCommon"));
+
+        let expected_result = vec![(
+            rule("us-gaap/narrow-part/share-repurchases@2"),
+            BigDecimal::from(5_601_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The values of Fiserv for 2017.
+    #[test]
+    fn should_give_the_cash_paid_when_the_filing_also_reports_the_treasury_cost() {
+        let mut facts = treasury_cost("1171000000", ("EquityComponents", "TreasuryStock"));
+        facts.extend(facts_of(&[(
+            "PaymentsForRepurchaseOfCommonStock",
+            "1223000000",
+        )]));
+
+        let expected_result = vec![(
+            rule("us-gaap/part/share-repurchases@2"),
+            BigDecimal::from(1_223_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_the_cash_paid_is_blocked_next_to_the_treasury_cost() {
+        let mut facts = treasury_cost("900000000", ("EquityComponents", "TreasuryStock"));
+        facts.extend(facts_of(&[
+            ("PaymentsForRepurchaseOfCommonStock", "900000000"),
+            (
+                "PaymentsForRepurchaseOfPreferredStockAndPreferenceStock",
+                "100000000",
+            ),
+        ]));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The value of Southern Copper for 2025. Its statement of equity does not hold it.
+    #[test]
+    fn should_give_no_share_repurchases_when_only_a_note_holds_the_treasury_cost() {
+        let facts = facts_of(&[("TreasuryStockValueAcquiredCostMethod", "2900000000")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_the_treasury_cost_has_a_member_of_another_axis() {
+        let facts = treasury_cost("2900000000", ("ShareRepurchaseProgram", "Program2008"));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_the_component_holds_another_treasury_cost() {
+        let mut facts = treasury_cost("2900000000", ("EquityComponents", "TreasuryStock"));
+        facts[1].value = FactValue::Numeric(BigDecimal::from(100_000_000));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_the_treasury_cost_is_below_zero() {
+        let facts = treasury_cost("-3300000", ("EquityComponents", "TreasuryStock"));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The values of Viant for 2025. The treasury cost holds only the shares withheld for taxes.
+    #[test]
+    fn should_give_no_share_repurchases_when_another_element_holds_the_repurchased_shares() {
+        let mut facts = treasury_cost("3232000", ("EquityComponents", "TreasuryStockCommon"));
+        facts.extend(facts_of(&[(
+            "StockRepurchasedDuringPeriodValue",
+            "37945000",
+        )]));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_share_repurchases_when_the_treasury_cost_has_a_segment_value() {
+        let mut facts = treasury_cost("5601000000", ("EquityComponents", "TreasuryStockCommon"));
+        facts.extend(treasury_cost("400000000", ("BusinessSegments", "Merchant")).split_off(1));
+
+        let expected_result = vec![(
+            rule("us-gaap/narrow-part/share-repurchases@2"),
+            BigDecimal::from(5_601_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
 
         assert_eq!(result, expected_result);
     }

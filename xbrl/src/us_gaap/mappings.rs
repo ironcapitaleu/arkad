@@ -140,6 +140,8 @@ pub struct PartDefinition {
     own_other_parts: &'static [(&'static str, &'static [&'static str])],
     /// The parts that give a segment value only if the filing shows that the part is the whole.
     parts_checked_for_segments: &'static [&'static str],
+    /// Each part that counts only with a proof on an axis, with the axis.
+    parts_proven_on_axis: &'static [(&'static str, &'static str)],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -166,6 +168,7 @@ impl PartDefinition {
             other_part_totals: &[],
             own_other_parts: &[],
             parts_checked_for_segments: &[],
+            parts_proven_on_axis: &[],
             narrow_parts: &[],
             part_rule,
             scopes: &[],
@@ -227,6 +230,20 @@ impl PartDefinition {
         }
     }
 
+    /// Returns the definition with `parts_proven_on_axis`. Each entry names a part and an axis. Such
+    /// a part counts only if it is above zero and the filing reports the same value for one member
+    /// of the axis in the same span.
+    #[must_use]
+    pub const fn with_parts_proven_on_axis(
+        self,
+        parts_proven_on_axis: &'static [(&'static str, &'static str)],
+    ) -> Self {
+        Self {
+            parts_proven_on_axis,
+            ..self
+        }
+    }
+
     /// Returns the standard concept the parts stand for.
     #[must_use]
     pub const fn canonical_element(&self) -> CanonicalElementKind {
@@ -276,6 +293,12 @@ impl PartDefinition {
     #[must_use]
     pub const fn narrow_parts(&self) -> &'static [&'static str] {
         self.narrow_parts
+    }
+
+    /// Returns each part that counts only with a proof on an axis, with the axis.
+    #[must_use]
+    pub const fn parts_proven_on_axis(&self) -> &'static [(&'static str, &'static str)] {
+        self.parts_proven_on_axis
     }
 
     /// Returns the ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -1183,7 +1206,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::ShareRepurchases.element(),
-        // `PaymentsForRepurchaseOfCommonStock` is a part. `PART_CONCEPTS` holds it.
+        // `PaymentsForRepurchaseOfCommonStock` and the cost of the treasury shares are parts.
+        // `PART_CONCEPTS` holds them.
         &["PaymentsForRepurchaseOfEquity"],
         SHARE_REPURCHASES_RULE,
         false,
@@ -1549,7 +1573,7 @@ pub const CAPITAL_EXPENDITURES_PART_RULE: &str = "us-gaap/part/capital-expenditu
 /// The ID of the part rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_PART_RULE: &str = "us-gaap/part/dividends-paid@2";
 /// The ID of the part rule of [`CashFlowConcept::ShareRepurchases`].
-pub const SHARE_REPURCHASES_PART_RULE: &str = "us-gaap/part/share-repurchases@1";
+pub const SHARE_REPURCHASES_PART_RULE: &str = "us-gaap/part/share-repurchases@2";
 /// The ID of the part rule of [`CashFlowConcept::NetChangeInCash`].
 pub const NET_CHANGE_IN_CASH_PART_RULE: &str = "us-gaap/part/net-change-in-cash@1";
 /// The ID of the part rule of [`CashFlowConcept::ExchangeRateEffect`].
@@ -2134,7 +2158,12 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     .with_narrow_parts(&["PaymentsOfOrdinaryDividends", "PaymentsOfDividendsCommonStock"]),
     PartDefinition::new(
         CashFlowConcept::ShareRepurchases.element(),
-        &["PaymentsForRepurchaseOfCommonStock"],
+        // The cost stands in for the cash if a filer reports the cash with an element of its own, as
+        // Fiserv does.
+        &[
+            "PaymentsForRepurchaseOfCommonStock",
+            "TreasuryStockValueAcquiredCostMethod",
+        ],
         &[
             "PaymentsForRepurchaseOfConvertiblePreferredStock",
             "PaymentsForRepurchaseOfInitialPublicOffering",
@@ -2145,7 +2174,27 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         ],
         &[],
         SHARE_REPURCHASES_PART_RULE,
-    ),
+    )
+    // If a filer also reports repurchased shares with another element, the treasury cost can hold only
+    // the shares withheld for taxes.
+    .with_own_other_parts(&[(
+        "TreasuryStockValueAcquiredCostMethod",
+        &[
+            "PaymentsForRepurchaseOfCommonStock",
+            "StockRepurchasedAndRetiredDuringPeriodValue",
+            "StockRepurchasedDuringPeriodValue",
+        ],
+    )])
+    // A note can hold the cost since the start of a program. A line of the statement of equity cannot.
+    .with_parts_proven_on_axis(&[(
+        "TreasuryStockValueAcquiredCostMethod",
+        "EquityComponents",
+    )])
+    .with_narrow_parts(&["TreasuryStockValueAcquiredCostMethod"])
+    .with_scopes(&[(
+        "TreasuryStockValueAcquiredCostMethod",
+        Scope::CostOfTreasuryShares,
+    )]),
     PartDefinition::new(
         CashFlowConcept::NetChangeInCash.element(),
         &[

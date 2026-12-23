@@ -78,6 +78,12 @@ pub struct PartAliases {
     /// the filing reports the part without dimensions in the same span, within 0.5% of the value
     /// of the standard concept without dimensions.
     pub parts_checked_for_segments: Vec<ConceptName>,
+    /// The parts that count only with a proof on an axis. Each entry names the part and the axis, as
+    /// written in the dimensions of a fact. Such a part must be above zero, and the filing must
+    /// report the same value for one member of the axis in the same span. It gives no segment value.
+    /// For example, the cost of the treasury shares must also be a line of the statement of equity,
+    /// because a note can hold a cumulative cost.
+    pub parts_proven_on_axis: Vec<(ConceptName, String)>,
     /// The parts that do not replace a higher filed total of an older filing.
     /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an
     /// element that filers also report next to the total, for example `InterestExpenseDebt`. A part
@@ -295,6 +301,7 @@ mod tests {
             other_part_totals: vec![],
             parts_checked_for_segments: vec![],
             narrow_parts: vec![],
+            parts_proven_on_axis: vec![],
         };
         let part = concept("SalesRevenueGoodsNet");
 
