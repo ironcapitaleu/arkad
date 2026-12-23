@@ -45,8 +45,8 @@ flowchart LR
 
 | Environment | Git ref that deploys it | Project | Region | Data |
 | ----------- | ----------------------- | ------- | ------ | ---- |
-| `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | Every company with a 10-K or 10-Q in silver |
-| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | None yet: production has no pipeline |
+| `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | Silver: every company with a 10-K, 10-Q, 20-F, or 40-F. Gold: every company with a 10-K or 10-Q ([ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)) |
+| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | None: no data pipeline runs there. `arkadic.com` reads the gold files of `development` ([ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md), Amendment 2) |
 
 A person creates each project and links its billing once. OpenTofu manages every resource inside
 the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
