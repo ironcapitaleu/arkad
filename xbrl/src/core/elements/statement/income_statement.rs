@@ -47,6 +47,20 @@ innermost_concepts! {
         /// Comprehensive income (net income + OCI), including the portion of the noncontrolling
         /// interest.
         ComprehensiveIncome => "Comprehensive Income",
+        /// Premiums that an insurer earned in the period, after reinsurance.
+        PremiumsEarned => "Premiums Earned",
+        /// Income of the investments of an insurer, after the investment expenses.
+        NetInvestmentIncome => "Net Investment Income",
+        /// All costs of an insurer: benefits, claims, and expenses.
+        BenefitsLossesAndExpenses => "Benefits, Losses, and Expenses",
+        /// Benefits and claims that an insurer incurred in the period, after reinsurance. If the
+        /// filing does not report that line, the value is the incurred claims of the liability
+        /// roll-forward, which can leave out other benefits.
+        PolicyholderBenefitsAndClaims => "Benefits and Claims",
+        /// Amortization of the deferred costs to acquire insurance policies.
+        PolicyAcquisitionCostAmortization => "Amortization of Policy Acquisition Costs",
+        /// Interest that an insurer credits to the account balances of its policyholders.
+        InterestCreditedToPolicyholders => "Interest Credited to Policyholders",
     }
 }
 
@@ -69,6 +83,14 @@ group_names! {
         NetIncomeAttribution => "net-income-attribution",
         /// The group whose parent is [`IncomeStatementConcept::ComprehensiveIncome`].
         ComprehensiveIncome => "comprehensive-income",
+        /// The group of an insurer whose parent is [`IncomeStatementConcept::Revenue`].
+        InsurerRevenue => "insurer-revenue",
+        /// The group of an insurer whose parent is [`IncomeStatementConcept::PretaxIncome`]: the
+        /// step from revenue.
+        InsurerPretaxIncome => "insurer-pretax-income",
+        /// The group of an insurer whose parent is
+        /// [`IncomeStatementConcept::BenefitsLossesAndExpenses`].
+        BenefitsLossesAndExpenses => "benefits-losses-and-expenses",
     }
 }
 
@@ -108,14 +130,28 @@ impl Placed for IncomeStatementConcept {
                 IncomeStatementGroup::ComprehensiveIncome.name(),
                 Weight::Plus,
             ),
+            Self::PremiumsEarned | Self::NetInvestmentIncome => {
+                Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus)
+            }
+            Self::BenefitsLossesAndExpenses => Placement::child(
+                IncomeStatementGroup::InsurerPretaxIncome.name(),
+                Weight::Minus,
+            ),
+            Self::PolicyholderBenefitsAndClaims
+            | Self::PolicyAcquisitionCostAmortization
+            | Self::InterestCreditedToPolicyholders => Placement::child(
+                IncomeStatementGroup::BenefitsLossesAndExpenses.name(),
+                Weight::Plus,
+            ),
         }
     }
 }
 
-/// The groups whose parent is an income statement concept.
+/// The groups of every company whose parent is an income statement concept.
 ///
-/// The list follows the order of the first row that names each group in the table of the income
-/// statement.
+/// The list holds no group of an insurer, so a concept in such a group gets no line, enters no
+/// roll-up check, and derives no value from a group. The list follows the order of the first row
+/// that names each group in the table of the income statement.
 pub const GROUPS: &[Group] = &[
     Group {
         name: IncomeStatementGroup::GrossProfit.name(),
@@ -241,6 +277,42 @@ mod tests {
                 ),
             ),
             (IncomeStatementConcept::ComprehensiveIncome, Placement::Top),
+            (
+                IncomeStatementConcept::PremiumsEarned,
+                Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::NetInvestmentIncome,
+                Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::BenefitsLossesAndExpenses,
+                Placement::child(
+                    IncomeStatementGroup::InsurerPretaxIncome.name(),
+                    Weight::Minus,
+                ),
+            ),
+            (
+                IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+                Placement::child(
+                    IncomeStatementGroup::BenefitsLossesAndExpenses.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                IncomeStatementConcept::PolicyAcquisitionCostAmortization,
+                Placement::child(
+                    IncomeStatementGroup::BenefitsLossesAndExpenses.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                IncomeStatementConcept::InterestCreditedToPolicyholders,
+                Placement::child(
+                    IncomeStatementGroup::BenefitsLossesAndExpenses.name(),
+                    Weight::Plus,
+                ),
+            ),
         ];
 
         let result: Vec<(IncomeStatementConcept, Placement)> = concepts
@@ -263,6 +335,9 @@ mod tests {
             "net-income",
             "net-income-attribution",
             "comprehensive-income",
+            "insurer-revenue",
+            "insurer-pretax-income",
+            "benefits-losses-and-expenses",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();
