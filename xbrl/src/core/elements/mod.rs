@@ -258,7 +258,7 @@ mod tests {
     fn should_match_innermost_when_parsing_the_name_of_every_concept_back() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        // The expected result is INNERMOST itself, the reference path: 106 written-out entries
+        // The expected result is INNERMOST itself, the reference path: 114 written-out entries
         // would repeat the enums.
         let expected_result: Vec<Result<CanonicalElementKind, InvalidValue>> =
             elements.iter().copied().map(Ok).collect();
@@ -272,10 +272,10 @@ mod tests {
     }
 
     #[test]
-    fn should_give_one_distinct_name_per_concept_for_the_106_concepts_in_innermost() {
+    fn should_give_one_distinct_name_per_concept_for_the_114_concepts_in_innermost() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        let expected_result = (106, 106);
+        let expected_result = (114, 114);
 
         let result = (
             elements.len(),

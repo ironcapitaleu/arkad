@@ -47,6 +47,24 @@ innermost_concepts! {
         /// Comprehensive income (net income + OCI), including the portion of the noncontrolling
         /// interest.
         ComprehensiveIncome => "Comprehensive Income",
+        /// Interest and dividend income of the operations of a bank.
+        OperatingInterestIncome => "Operating Interest Income",
+        /// Interest expense of the operations of a bank. For a company that is no bank, the value can
+        /// be its total interest expense.
+        OperatingInterestExpense => "Operating Interest Expense",
+        /// Interest income less interest expense, before the provision for credit losses.
+        NetInterestIncome => "Net Interest Income",
+        /// Total income of a bank other than interest, such as fees.
+        NoninterestIncome => "Noninterest Income",
+        /// The amount that a bank takes from its income for expected credit losses. A release gives a
+        /// negative value.
+        ProvisionForCreditLosses => "Provision for Credit Losses",
+        /// Total expenses of a bank other than interest and the provision for credit losses.
+        NoninterestExpense => "Noninterest Expense",
+        /// Salaries and benefits of the employees.
+        CompensationExpense => "Compensation Expense",
+        /// Net cost of the premises that a bank occupies.
+        OccupancyExpense => "Occupancy Expense",
         /// Premiums that an insurer earned in the period, after reinsurance.
         PremiumsEarned => "Premiums Earned",
         /// Income of the investments of an insurer, after the investment expenses.
@@ -83,6 +101,14 @@ group_names! {
         NetIncomeAttribution => "net-income-attribution",
         /// The group whose parent is [`IncomeStatementConcept::ComprehensiveIncome`].
         ComprehensiveIncome => "comprehensive-income",
+        /// The group of a bank whose parent is [`IncomeStatementConcept::NetInterestIncome`].
+        NetInterestIncome => "net-interest-income",
+        /// The group of a bank whose parent is [`IncomeStatementConcept::Revenue`].
+        BankRevenue => "bank-revenue",
+        /// The group of a bank whose parent is [`IncomeStatementConcept::PretaxIncome`].
+        BankPretaxIncome => "bank-pretax-income",
+        /// The group of a bank whose parent is [`IncomeStatementConcept::NoninterestExpense`].
+        NoninterestExpense => "noninterest-expense",
         /// The group of an insurer whose parent is [`IncomeStatementConcept::Revenue`].
         InsurerRevenue => "insurer-revenue",
         /// The group of an insurer whose parent is [`IncomeStatementConcept::PretaxIncome`]: the
@@ -130,6 +156,23 @@ impl Placed for IncomeStatementConcept {
                 IncomeStatementGroup::ComprehensiveIncome.name(),
                 Weight::Plus,
             ),
+            Self::OperatingInterestIncome => {
+                Placement::child(IncomeStatementGroup::NetInterestIncome.name(), Weight::Plus)
+            }
+            Self::OperatingInterestExpense => Placement::child(
+                IncomeStatementGroup::NetInterestIncome.name(),
+                Weight::Minus,
+            ),
+            Self::NetInterestIncome | Self::NoninterestIncome => {
+                Placement::child(IncomeStatementGroup::BankRevenue.name(), Weight::Plus)
+            }
+            Self::ProvisionForCreditLosses | Self::NoninterestExpense => {
+                Placement::child(IncomeStatementGroup::BankPretaxIncome.name(), Weight::Minus)
+            }
+            Self::CompensationExpense | Self::OccupancyExpense => Placement::child(
+                IncomeStatementGroup::NoninterestExpense.name(),
+                Weight::Plus,
+            ),
             Self::PremiumsEarned | Self::NetInvestmentIncome => {
                 Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus)
             }
@@ -149,8 +192,8 @@ impl Placed for IncomeStatementConcept {
 
 /// The groups of every company whose parent is an income statement concept.
 ///
-/// The list holds no group of an insurer, so a concept in such a group gets no line, enters no
-/// roll-up check, and derives no value from a group. The list follows the order of the first row
+/// The list holds no group of a bank or an insurer, so a concept in such a group gets no line, enters
+/// no roll-up check, and derives no value from a group. The list follows the order of the first row
 /// that names each group in the table of the income statement.
 pub const GROUPS: &[Group] = &[
     Group {
@@ -221,6 +264,9 @@ mod tests {
         implements_auto_traits::<IncomeStatementConcept>();
     }
 
+    // The test writes out the placement of every income statement concept in one place, so it reads
+    // as the table.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_place_every_income_statement_concept_as_the_table_gives_it() {
         let concepts = IncomeStatementConcept::ALL;
@@ -277,6 +323,47 @@ mod tests {
                 ),
             ),
             (IncomeStatementConcept::ComprehensiveIncome, Placement::Top),
+            (
+                IncomeStatementConcept::OperatingInterestIncome,
+                Placement::child(IncomeStatementGroup::NetInterestIncome.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::OperatingInterestExpense,
+                Placement::child(
+                    IncomeStatementGroup::NetInterestIncome.name(),
+                    Weight::Minus,
+                ),
+            ),
+            (
+                IncomeStatementConcept::NetInterestIncome,
+                Placement::child(IncomeStatementGroup::BankRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::NoninterestIncome,
+                Placement::child(IncomeStatementGroup::BankRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::ProvisionForCreditLosses,
+                Placement::child(IncomeStatementGroup::BankPretaxIncome.name(), Weight::Minus),
+            ),
+            (
+                IncomeStatementConcept::NoninterestExpense,
+                Placement::child(IncomeStatementGroup::BankPretaxIncome.name(), Weight::Minus),
+            ),
+            (
+                IncomeStatementConcept::CompensationExpense,
+                Placement::child(
+                    IncomeStatementGroup::NoninterestExpense.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                IncomeStatementConcept::OccupancyExpense,
+                Placement::child(
+                    IncomeStatementGroup::NoninterestExpense.name(),
+                    Weight::Plus,
+                ),
+            ),
             (
                 IncomeStatementConcept::PremiumsEarned,
                 Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
@@ -335,6 +422,10 @@ mod tests {
             "net-income",
             "net-income-attribution",
             "comprehensive-income",
+            "net-interest-income",
+            "bank-revenue",
+            "bank-pretax-income",
+            "noninterest-expense",
             "insurer-revenue",
             "insurer-pretax-income",
             "benefits-losses-and-expenses",
