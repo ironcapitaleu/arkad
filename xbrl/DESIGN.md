@@ -2202,8 +2202,8 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports both children and no blocking line of its cash, their sum is
-  `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
+- **Bank cash.** If a bank reports no total, both children, and no blocking line of its cash,
+  their sum is `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
   without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
