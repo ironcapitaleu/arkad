@@ -65,8 +65,9 @@ in `gold.shares`, so the screener showed a total of any age.
    the 511 more than a year. For another 316 it was 8 to 100 days older. A limit of 7 days drops
    these 316 too.
    These counts are from before the replay of STA-896, so the totals still include the class sums. For
-   up to 1,732 more companies, only a class sum lies within the 100 days. They have no recent total
-   after the replay, and 1,262 of them never filed one.
+   up to 1,732 more companies, only a class sum lies within the 100 days, and up to 1,262 of them
+   have no other total at any date. Both are upper limits: a class sum hides a count on the component
+   of common stock, and the replay gives that count as the total.
 3. **`SharesOutstanding` has the cadence `WhenFiled` too.** A filing that counts its shares only per
    class has no total, so a missing total is no gap. The cost: silver reports no gap in the totals of
    a company that files them.
