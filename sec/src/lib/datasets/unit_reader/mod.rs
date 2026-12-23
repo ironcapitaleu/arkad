@@ -12,7 +12,7 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The column of the bucket filter.
+//! - [`constants`]: The column of the bucket filter, and the count of list files read at once.
 //! - [`entity_reader`]: [`read_entities()`], the entities of the rows of one unit.
 //! - [`row_filter`]: The [`RowFilter`] of [`read_rows()`].
 //! - [`row_reader`]: [`read_rows()`], [`read_files()`], and [`read_files_with_inputs()`], the rows
@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use bytes::Bytes;
-use futures_util::TryStreamExt;
+use futures_util::{StreamExt, TryStreamExt, stream};
 use jiff::Timestamp;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
@@ -40,6 +40,7 @@ pub(crate) mod fixtures;
 pub mod row_filter;
 pub mod row_reader;
 
+use constants::LIST_FILES_IN_FLIGHT;
 pub use entity_reader::read_entities;
 pub use row_filter::RowFilter;
 pub use row_reader::{read_files, read_files_with_inputs, read_rows};
@@ -379,8 +380,9 @@ fn keep_latest<K: Ord>(units: &mut BTreeMap<K, UnitManifestRow>, key: K, row: Un
 
 /// Passes each row of every list file below `unit_manifests/` to `visit`.
 ///
-/// Decodes one list file at a time, and passes its rows before it reads the next. So the caller
-/// keeps only the rows it needs, and the read holds the rows of one list file, not of all.
+/// Reads the bytes of up to [`LIST_FILES_IN_FLIGHT`] list files at once. Decodes one list file at a
+/// time, in key order, and passes its rows before it decodes the next. So the caller keeps only the
+/// rows it needs, and the read holds the rows of one list file, not of all.
 async fn for_each_manifest_row<S, F>(store: &S, mut visit: F) -> Result<(), UnitReadError>
 where
     S: ReadRepository<Key = DocumentKey, Record = Blob>
@@ -394,21 +396,28 @@ where
         .try_collect()
         .await
         .map_err(|source| UnitReadError::FailedManifestListing { source })?;
-    for key in keys {
-        let path = key.as_path().to_string_lossy().into_owned();
-        let blob = store
-            .get(key)
-            .await
-            .map_err(|source| UnitReadError::FailedManifestRead {
-                path: path.clone(),
-                source,
-            })?
-            .ok_or_else(|| UnitReadError::MissingManifestFile { path: path.clone() })?;
-        decode_manifest(&path, blob.bytes)?
+    let mut files = stream::iter(keys)
+        .map(|key| read_manifest(store, key))
+        .buffered(LIST_FILES_IN_FLIGHT);
+    while let Some((path, bytes)) = files.try_next().await? {
+        decode_manifest(&path, bytes)?
             .into_iter()
             .for_each(&mut visit);
     }
     Ok(())
+}
+
+/// Returns the path and the bytes of one list file.
+async fn read_manifest<S>(store: &S, key: DocumentKey) -> Result<(String, Bytes), UnitReadError>
+where
+    S: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let path = key.as_path().to_string_lossy().into_owned();
+    match store.get(key).await {
+        Ok(Some(blob)) => Ok((path, blob.bytes)),
+        Ok(None) => Err(UnitReadError::MissingManifestFile { path }),
+        Err(source) => Err(UnitReadError::FailedManifestRead { path, source }),
+    }
 }
 
 /// Decodes the rows of one list file, with the schema version that its footer names.
@@ -452,8 +461,14 @@ fn decode_manifest(path: &str, bytes: Bytes) -> Result<Vec<UnitManifestRow>, Uni
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use async_trait::async_trait;
+    use futures_util::stream::BoxStream;
     use parquet::arrow::ArrowWriter;
     use pretty_assertions::assert_eq;
+    use storage::ReadError;
+    use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
     use uuid::Uuid;
 
     use super::fixtures::{DATASET, notes_unit, series_unit, store, time, write_units};
@@ -462,6 +477,138 @@ mod tests {
 
     const BASE: UnitKind = UnitKind::SeriesBase;
     const DELTA: UnitKind = UnitKind::SeriesDelta;
+
+    /// A store that holds its first read open. If the caller starts another read, the first read
+    /// ends after it. `peak` holds the highest count of reads at once.
+    struct OverlappingReads {
+        inner: WriteOnceFilesystemRepository,
+        /// Whether each read finds no file.
+        finds_no_file: bool,
+        started: AtomicUsize,
+        ended: AtomicUsize,
+        active: AtomicUsize,
+        peak: AtomicUsize,
+    }
+
+    impl OverlappingReads {
+        /// The first read ends after this count of turns of the runtime, so a caller that reads one
+        /// file at a time does not hang.
+        const LONGEST_WAIT: usize = 10_000;
+
+        const fn new(inner: WriteOnceFilesystemRepository) -> Self {
+            Self {
+                inner,
+                finds_no_file: false,
+                started: AtomicUsize::new(0),
+                ended: AtomicUsize::new(0),
+                active: AtomicUsize::new(0),
+                peak: AtomicUsize::new(0),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl ReadRepository for OverlappingReads {
+        type Record = Blob;
+        type Key = DocumentKey;
+
+        async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
+            let is_first = self.started.fetch_add(1, Ordering::SeqCst) == 0;
+            let active = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+            self.peak.fetch_max(active, Ordering::SeqCst);
+            let blob = self.inner.get(key).await;
+            // One turn for each read, so a fast read does not end before the caller starts the others.
+            tokio::task::yield_now().await;
+            let mut turns = 1;
+            while is_first && self.ended.load(Ordering::SeqCst) == 0 && turns < Self::LONGEST_WAIT {
+                tokio::task::yield_now().await;
+                turns += 1;
+            }
+            self.ended.fetch_add(1, Ordering::SeqCst);
+            self.active.fetch_sub(1, Ordering::SeqCst);
+            if self.finds_no_file { Ok(None) } else { blob }
+        }
+    }
+
+    impl ListRepository for OverlappingReads {
+        type Key = DocumentKey;
+        type Entry = <WriteOnceFilesystemRepository as ListRepository>::Entry;
+        type Filter = KeyPrefix;
+
+        fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
+            self.inner.list_keys(filter)
+        }
+
+        fn list(&self, filter: KeyPrefix) -> BoxStream<'_, Result<Self::Entry, ReadError>> {
+            self.inner.list(filter)
+        }
+    }
+
+    #[tokio::test]
+    async fn should_read_16_list_files_at_once_when_the_store_holds_more() {
+        let (_directory, inner) = store();
+        for task_index in 0..20 {
+            let unit = notes_unit(&format!("unit-{task_index}"), 1);
+            write_units(&inner, task_index, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+        }
+        let store = OverlappingReads::new(inner);
+
+        let expected_result = 16;
+
+        current_units(&store, DATASET, Some(SourceKind::Notes))
+            .await
+            .expect("Given list files that the writer wrote, the read should always succeed");
+        let result = store.peak.load(Ordering::SeqCst);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_unit_of_the_first_key_when_its_read_ends_last_and_the_times_are_equal()
+    {
+        let (_directory, inner) = store();
+        let first_execution = 1;
+        for execution in [first_execution, 2] {
+            let unit = notes_unit("2024q1", execution);
+            write_units(&inner, 0, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+        }
+        let store = OverlappingReads::new(inner);
+
+        let expected_result = vec![Uuid::from_u128(first_execution)];
+
+        let result: Vec<Uuid> = current_units(&store, DATASET, Some(SourceKind::Notes))
+            .await
+            .expect("Given list files that the writer wrote, the read should always succeed")
+            .into_values()
+            .map(|unit| unit.execution_id)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_error_of_the_first_key_when_its_read_ends_last() {
+        let (_directory, inner) = store();
+        for execution in [1, 2] {
+            let unit = notes_unit("2024q1", execution);
+            write_units(&inner, 0, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+        }
+        let store = OverlappingReads {
+            finds_no_file: true,
+            ..OverlappingReads::new(inner)
+        };
+
+        let expected_result = Some(UnitReadError::MissingManifestFile {
+            path: "unit_manifests/execution=00000000-0000-0000-0000-000000000001/task=0-0.parquet"
+                .to_owned(),
+        });
+
+        let result = current_units(&store, DATASET, Some(SourceKind::Notes))
+            .await
+            .err();
+
+        assert_eq!(result, expected_result);
+    }
 
     /// Returns `unit` with one input, a part of another dataset.
     fn with_one_input(unit: UnitManifestRow) -> UnitManifestRow {

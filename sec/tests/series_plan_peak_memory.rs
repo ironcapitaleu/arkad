@@ -6,13 +6,13 @@
 //!
 //! - Every `candidates` unit holds the same 2,000 entities. The step keeps one set of the entities
 //!   of all units, not a set per unit.
-//! - Each older series unit names 2,000 parts in its `inputs`. The step reads no `inputs` of a
-//!   unit, and decodes one list file at a time.
+//! - Each older series unit names 1,000 parts in its `inputs`. The step reads no `inputs` of a
+//!   unit. It holds the bytes of up to 16 list files, and decodes one list file at a time.
 //!
-//! So the peak of the step grows with the count of entities and with the widest list file, not
-//! with the count of units, and the two peaks stay within 50%. A step that kept a set of entities
-//! per unit, or the `inputs` of every unit, has a peak at least three times as high on the second
-//! store.
+//! So the peak of the step grows with the count of entities and with the bytes of at most 16 list
+//! files, not with the count of units, and the two peaks stay within 50%. A step that kept a set of
+//! entities per unit, or the `inputs` of every unit, has a peak more than twice as high on the
+//! second store.
 //!
 //! A global allocator applies to a whole test binary, so this file holds one test.
 //!
@@ -38,11 +38,15 @@ use sec::tests::fixtures::sample_series_store::{SeriesHistory, write_series_hist
 static ALLOCATOR: dhat::Alloc = dhat::Alloc;
 
 /// The units of the first store. The second store holds four times the units of each kind.
+///
+/// The list files of the older series units are the largest. The first store holds as many of them
+/// as the reader reads at once, so both stores reach the same bytes in flight.
+/// If `LIST_FILES_IN_FLIGHT` changes, set `older_series_units` to the same value.
 const HISTORY: SeriesHistory = SeriesHistory {
     candidates_units: 6,
     entities_per_unit: 2_000,
-    older_series_units: 6,
-    inputs_per_unit: 2_000,
+    older_series_units: 16,
+    inputs_per_unit: 1_000,
 };
 
 /// A data store and a control store with the lease repository of the control store.
