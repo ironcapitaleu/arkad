@@ -204,6 +204,18 @@ is in 2013 and later. Option B keeps the high value with no finding.
   `xbrl/tests/acceptance_balance_sheet_identity.rs`, and `xbrl/tests/acceptance_cash_identity.rs`
   at `d323ded`, run on 2026-11-29 with the local copy of `mappings.rs`.
 
+## Amendment 3: The Bank Template Checks the Revenue
+
+Date: 2026-12-23. Decided by the agent of
+[STA-845](https://linear.app/state-machine/issue/STA-845), accessed 2026-12-23. Reason: this ADR
+rejected a closed group for the revenue of a bank, because net interest income of a commercial
+company means something else. Since [ADR 0142](0142-industry-template-per-filing.md), silver knows
+the template of each filing.
+
+- [ADR 0152](0152-bank-income-groups-are-closed.md) adds the closed group for filings with the bank
+  template only. It also adds the two standard concepts that option B needs.
+- The alias list, the parts, and the line total of `Revenue` stay. A filed total still wins.
+
 ## Options Considered
 
 Measured on 2026-11-28 on `main` at `79f7276`. A local copy of `mappings.rs` held decisions 4 and
