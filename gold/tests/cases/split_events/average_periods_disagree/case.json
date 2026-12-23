@@ -1,5 +1,5 @@
 {
-  "description": "The averages of one filing show different splits, and the shortest period wins, then the latest one. Company 1: the quarter shows 1 for 25 and the nine months show 1 for 31, as at Jaguar Health in 2025. Company 2: the quarter shows 1 for 30 and the nine months show 1 for 15, as at CIK 1208261 in 2013. The nine months of company 2 are closer to their ratio. Company 3: the year 2024 shows 1 for 25 and the year 2023 shows 1 for 31, and 2024 is one day longer. Company 4: the quarter shows 1 for 31 and the nine months show 1 for 25, and the nine months have the later earlier filing.",
+  "description": "The averages of one filing show different splits. The period with the latest earlier filing wins, then the shortest one, then the latest one. Company 1: the quarter shows 1 for 25 and the nine months show 1 for 31, as at Jaguar Health in 2025. Company 2: the quarter shows 1 for 30 and the nine months show 1 for 15, as at CIK 1208261 in 2013. The nine months of company 2 are closer to their ratio. Company 3: the year 2024 shows 1 for 25 and the year 2023 shows 1 for 31, and 2024 is one day longer. Company 4: the quarter shows 1 for 31 and the nine months show 1 for 25, and the nine months have the later earlier filing.",
   "sql": "split_events.sql",
   "mode": "select",
   "args": {}
