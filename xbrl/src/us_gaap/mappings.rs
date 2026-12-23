@@ -24,6 +24,7 @@ use crate::core::elements::{
     DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use crate::core::scope::Scope;
+use crate::core::taxonomy::reference::{LineTotalOrder, NeededLines};
 
 /// A mapping from one or more XBRL concept names to a standard concept.
 ///
@@ -1738,19 +1739,27 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
 
 /// The lines that a filing reports in place of the total of a standard concept.
 ///
-/// The sum of the lines stands for the whole only if no concept of the alias list and no part
-/// resolves, and only if the filing reports none of the blocking lines in the period.
-/// [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
+/// A new definition adds its lines, needs a value of each, and counts only if no concept of the alias
+/// list and no part resolves. The `with_` methods change these forms. A blocking line in the period
+/// stops the sum. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LineTotalDefinition {
     /// The standard concept the lines add up to.
     canonical_element: CanonicalElementKind,
-    /// The US GAAP local names of the lines.
+    /// The US GAAP local names of the lines that the sum adds.
     lines: &'static [&'static str],
+    /// The US GAAP local names of the lines that the sum subtracts.
+    subtracted_lines: &'static [&'static str],
+    /// The lines that must have a value.
+    needed_lines: NeededLines,
+    /// Each upper line with the parts that it replaces.
+    replaced_parts: &'static [(&'static str, &'static [&'static str])],
     /// The blocking lines that count alone, without the concepts below them.
     blocking_lines: &'static [&'static str],
     /// The blocking lines that also count with each concept below them in the 2026 calculation tree.
     blocking_line_trees: &'static [&'static str],
+    /// The place of the sum in the order of the resolution.
+    order: LineTotalOrder,
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
     total_rule: &'static str,
 }
@@ -1766,10 +1775,52 @@ impl LineTotalDefinition {
         Self {
             canonical_element,
             lines,
+            subtracted_lines: &[],
+            needed_lines: NeededLines::Each,
+            replaced_parts: &[],
             blocking_lines: &[],
             blocking_line_trees: &[],
+            order: LineTotalOrder::AfterParts,
             total_rule,
         }
+    }
+
+    /// Returns the definition with the lines that the sum subtracts.
+    #[must_use]
+    pub const fn with_subtracted_lines(self, subtracted_lines: &'static [&'static str]) -> Self {
+        Self {
+            subtracted_lines,
+            ..self
+        }
+    }
+
+    /// Returns the definition with the lines that must have a value.
+    #[must_use]
+    pub const fn with_needed_lines(self, needed_lines: NeededLines) -> Self {
+        Self {
+            needed_lines,
+            ..self
+        }
+    }
+
+    /// Returns the definition with the replaced parts. Each entry names an upper line and its parts.
+    /// If a filing reports the upper line with a value other than zero, the sum leaves out the parts.
+    /// The form needs [`NeededLines::AtLeastOne`], so that the parts count without the upper line.
+    #[must_use]
+    pub const fn with_replaced_parts(
+        self,
+        replaced_parts: &'static [(&'static str, &'static [&'static str])],
+    ) -> Self {
+        Self {
+            replaced_parts,
+            ..self
+        }
+    }
+
+    /// Returns the definition with the place of the sum in the order of the resolution.
+    #[must_use]
+    pub const fn with_order(self, order: LineTotalOrder) -> Self {
+        Self { order, ..self }
     }
 
     /// Returns the definition with the blocking lines of the total. If a filing reports one of them,
@@ -1794,10 +1845,34 @@ impl LineTotalDefinition {
         self.canonical_element
     }
 
-    /// Returns the US GAAP local names of the lines.
+    /// Returns the US GAAP local names of the lines that the sum adds.
     #[must_use]
     pub const fn lines(&self) -> &'static [&'static str] {
         self.lines
+    }
+
+    /// Returns the US GAAP local names of the lines that the sum subtracts.
+    #[must_use]
+    pub const fn subtracted_lines(&self) -> &'static [&'static str] {
+        self.subtracted_lines
+    }
+
+    /// Returns the lines that must have a value.
+    #[must_use]
+    pub const fn needed_lines(&self) -> NeededLines {
+        self.needed_lines
+    }
+
+    /// Returns each upper line with the parts that it replaces.
+    #[must_use]
+    pub const fn replaced_parts(&self) -> &'static [(&'static str, &'static [&'static str])] {
+        self.replaced_parts
+    }
+
+    /// Returns the place of the sum in the order of the resolution.
+    #[must_use]
+    pub const fn order(&self) -> LineTotalOrder {
+        self.order
     }
 
     /// Returns the blocking lines that count alone, without the concepts below them.
