@@ -329,10 +329,13 @@ pub struct FilingRows {
   filing that gives no count without dimensions, but gives one on the equity component of common
   stock. It runs after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its rule is
-  `core/share-total/common-stock`. No rule adds the classes of stock, so a filing that counts its
+  `core/share-total/common-stock`. If the component counts the issued shares, the total is that count
+  less the treasury shares, with the rule `core/share-total/issued-less-treasury` (`xbrl/DESIGN.md`,
+  "Issued Shares on the Component"). No rule adds the classes of stock, so a filing that counts its
   shares only per class has no total
   ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 6
-  to 12 holds the sum over the classes. A full replay corrects it: `transform-notes` for the Notes
+  to 12 holds the sum over the classes. A unit of `transform_version` 23 or older holds the issued
+  shares where the component counts them. A full replay corrects both: `transform-notes` for the Notes
   files, and `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead decides
   when it runs ("Replays" of the job design).
 - `StandardizeFiling` gives one candidate per filed share count, also for preferred,
@@ -401,7 +404,7 @@ pub struct FilingRows {
 - `StandardizeFiling` gives the asset and cash flow lines of the insurer, such as `Investments` and
   `PolicyholderDeposits`, for every filing that reports them
   ([ADR 0159](../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)). A unit of
-  `transform_version` 24 or later holds these candidates. A unit of an older version gets them from
+  `transform_version` 25 or later holds these candidates. A unit of an older version gets them from
   a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
