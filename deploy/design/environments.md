@@ -45,8 +45,8 @@ flowchart LR
 
 | Environment | Git ref that deploys it | Project | Region | Data |
 | ----------- | ----------------------- | ------- | ------ | ---- |
-| `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | A subset of companies |
-| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | All S&P 500 companies |
+| `development` | A merge to `main` | `arkad-dev-516509` | `europe-west6` (Zürich) | Every company with a 10-K or 10-Q in silver |
+| `production` | A tag `vX.Y.Z` | `arkad-prod` | `europe-west6` (Zürich) | None yet: production has no pipeline |
 
 A person creates each project and links its billing once. OpenTofu manages every resource inside
 the project ([ADR 0088](../../docs/adr/0088-gcp-projects-created-by-hand.md)).
