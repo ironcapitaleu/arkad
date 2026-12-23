@@ -549,8 +549,8 @@ WITH RECURSIVE
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
-  --    1 for 95 and 1 for 97 are one split. Case 3 and the final join repeat this limit, so change
-  --    all three together.
+  --    1 for 95 and 1 for 97 are one split. Case 3, `found_events`, and the final SELECT repeat
+  --    this limit, so change all four together.
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
@@ -767,32 +767,38 @@ WITH RECURSIVE
       ) AS first_filing
     FROM bounded_events AS event
   ),
-  -- The events of each company next to each other, to find a split that two events show.
+  -- `split_filed` is the date of the split. `others` holds the events of the company, to find a split
+  -- that two events show.
   company_events AS (
     SELECT
       *,
-      ARRAY_AGG(
-        STRUCT(filed, COALESCE(first_filing.filed, filed) AS split_filed, numerator, denominator)
-      ) OVER (PARTITION BY cik) AS others
-    FROM dated_events
+      ARRAY_AGG(STRUCT(filed, split_filed, numerator, denominator)) OVER (PARTITION BY cik) AS others
+    FROM (
+      SELECT
+        *,
+        COALESCE(first_filing.filed, filed) AS split_filed
+      FROM dated_events
+    )
   )
 -- An event belongs to the first filing on the new share basis. A filing without a period from before
--- the split does not show the split itself, so an event can lie on a later filing at first. If an event
--- moves next to an older event of the same ratio, less than nine months away as in `successors`, both
--- show one split, and only the older event counts.
+-- the split does not show the split itself, so an event can lie on a later filing at first. An event
+-- shows the split of an older event again if the older one has the same ratio and lies after the filing
+-- that the event compares with. Two splits between the two filings would show the ratio twice over.
 SELECT
   cik,
   COALESCE(first_filing.filing_id, filing_id) AS filing_id,
-  COALESCE(first_filing.filed, filed) AS filed,
+  split_filed AS filed,
   numerator / denominator AS ratio
 FROM company_events AS event
-WHERE first_filing IS NULL
-  OR NOT EXISTS (
-    SELECT 1
-    FROM UNNEST(event.others) AS other
-    WHERE other.filed < event.filed
-      AND ABS(
-        (other.numerator * event.denominator) / (other.denominator * event.numerator) - 1
-      ) < 0.03
-      AND ABS(DATE_DIFF(event.first_filing.filed, other.split_filed, MONTH)) < 9
-  )
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM UNNEST(event.others) AS other
+  WHERE other.split_filed > event.previous_filed
+    AND (
+      other.split_filed < event.split_filed
+      OR (other.split_filed = event.split_filed AND other.filed < event.filed)
+    )
+    AND ABS(
+      (other.numerator * event.denominator) / (other.denominator * event.numerator) - 1
+    ) < 0.03
+)
