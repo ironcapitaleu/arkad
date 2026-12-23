@@ -2166,8 +2166,8 @@ cash flow total. The remaining filings of each row show no difference.
 | `PaymentsToAcquireInvestments` | 9 | 7 | alias, because the tree makes it the total |
 | `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities` | 12 | 26 | it replaces its two parts |
 
-- **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`,
-  the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
+- **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`
+  with a value other than zero, the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
   `ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities`.
 - **Net and gross debt lines.** `DebtChange` is a net flow, and `DebtIssued` and `DebtRepaid` are gross
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
@@ -3019,7 +3019,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
     parts. So the filing reports no other part, and the check passes with the wrong value.
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
-  a total. It runs only if no alias and no part gives a value in the period and set of dimensions.
+  a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
+  value in the period and set of dimensions.
   Four standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, and `DividendsPaid`.
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
@@ -3321,6 +3322,29 @@ facts, so they run with tiers 1 and 2, after the parts. Their `Computed` values 
 totals. The one of the provision runs before the alias list (see "Lines of the Bank"). Every
 resolved value carries which tier produced it.
 
+**Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
+`us_gaap::mappings` names each form that differs from the default. Each definition in
+`LINE_TOTAL_CONCEPTS` uses the defaults, and some also name blocking lines.
+
+| Field | Default | Other form |
+| ----- | ------- | ---------- |
+| `subtracted_lines` | None | The sum subtracts these lines, so each has the weight -1 |
+| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one |
+| `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
+| `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
+| `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
+
+- A blocking line stops a line total in every form.
+- `replaced_parts` needs `AtLeastOne`. With `Each`, the upper line must have a value, so a filing that
+  reports only the parts gets no value.
+- A subtracted line alone gives no value, also with `AtLeastOne`.
+- An upper line of zero does not replace its parts. The conflict of a replaced part does not block the
+  sum, but the conflict of an upper line does.
+- If two lines of the sum have different start dates, there is no value, also with `AtLeastOne`.
+- If a line total with `BeforeAliases` gives no value, the alias list and the parts run. A conflict on
+  one of its lines blocks the candidate, as a conflict on the winning alias does.
+- [ADR 0158](../docs/adr/0158-forms-of-a-line-total.md) gives the reasons.
+
 The level of a derived or computed fact is the weakest of its own level and the levels of its
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.
 
@@ -3504,9 +3528,10 @@ Rules the code fixes where the table above leaves a choice:
   dimension. For a segment value, "Resolution of a Segment Value" gives the rule. A value of zero
   does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
-  same period, unit, and set of dimensions. If the filing reports a line of `blocking_lines`, there is
-  no candidate. Otherwise the candidate holds the sum of the lines, with `Computed`. A conflict on a
-  line blocks it.
+  same period, unit, and set of dimensions. A line total with `BeforeAliases` runs before the alias
+  list. If the filing reports a line of `blocking_lines`, the line total gives no candidate. Otherwise
+  the candidate holds the sum of the lines, with `Computed`. A conflict on a line blocks it. "Three
+  Layers" gives every form.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
   part, or no scope. A candidate of the line total carries no scope. A definition of `us_gaap::mappings` names its scopes with `with_scopes`. Step 3
   copies the scope to the value.
