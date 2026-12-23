@@ -1586,9 +1586,10 @@ that have a candidate of `Assets` there are the **covering members** if all of t
 
 1. There are at least two of them.
 2. None of their `Assets` candidates is blocked or negative.
-3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It agrees with the
-   newest consolidated candidate of `Assets` for the date, by the rule of "Agreement of copies" (see
-   "Dedup Rules"). So a later restatement of `Assets` ends the coverage, and another rounding does not.
+3. The filing has a consolidated candidate of `Assets`. It agrees with the newest consolidated
+   candidate of `Assets` for the date, by the rule of "Agreement of copies" (see "Dedup Rules").
+   Neither candidate is blocked. So a later restatement of `Assets` ends the coverage, and another
+   rounding does not.
 4. Their `Assets` add up exactly to it. No tolerance applies.
 
 A member without `Assets` is ignored. Berkshire also files property for `Railroad` and for
@@ -1620,6 +1621,8 @@ If one condition fails, the rule gives no value.
 **Order.** The rule is the last one in `standardize_series` that gives a value, after
 `derive_from_closed_groups` and before the checks:
 
+- `standardize_series` takes the `Registry` as a new input, because the plug-in gives the kind of an
+  axis. The state `StandardizeSeries` of `sec` passes it.
 - A slot is a concept, a date, and a unit, without dimensions. If the slot has a value from any
   filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
 - If a conflict blocks the slot, the rule also gives nothing.
