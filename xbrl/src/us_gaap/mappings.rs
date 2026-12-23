@@ -396,6 +396,8 @@ pub const PROPERTY_PLANT_EQUIPMENT_RULE: &str = "us-gaap/alias/property-plant-eq
 pub const GOODWILL_RULE: &str = "us-gaap/alias/goodwill@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::IntangibleAssets`].
 pub const INTANGIBLE_ASSETS_RULE: &str = "us-gaap/alias/intangible-assets@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseAssets`].
+pub const OPERATING_LEASE_ASSETS_RULE: &str = "us-gaap/alias/operating-lease-assets@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::LiabilitiesAndEquity`].
 pub const LIABILITIES_AND_EQUITY_RULE: &str = "us-gaap/alias/liabilities-and-equity@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::TemporaryEquity`].
@@ -408,8 +410,20 @@ pub const NON_CURRENT_LIABILITIES_RULE: &str = "us-gaap/alias/non-current-liabil
 pub const ACCOUNTS_PAYABLE_RULE: &str = "us-gaap/alias/accounts-payable@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::ShortTermDebt`].
 pub const SHORT_TERM_DEBT_RULE: &str = "us-gaap/alias/short-term-debt@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::AccruedLiabilities`].
+pub const ACCRUED_LIABILITIES_RULE: &str = "us-gaap/alias/accrued-liabilities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::DeferredRevenue`].
+pub const DEFERRED_REVENUE_RULE: &str = "us-gaap/alias/deferred-revenue@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent`].
+pub const OPERATING_LEASE_LIABILITIES_CURRENT_RULE: &str =
+    "us-gaap/alias/operating-lease-liabilities-current@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::LongTermDebt`].
 pub const LONG_TERM_DEBT_RULE: &str = "us-gaap/alias/long-term-debt@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent`].
+pub const OPERATING_LEASE_LIABILITIES_NON_CURRENT_RULE: &str =
+    "us-gaap/alias/operating-lease-liabilities-non-current@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::DeferredTaxLiabilities`].
+pub const DEFERRED_TAX_LIABILITIES_RULE: &str = "us-gaap/alias/deferred-tax-liabilities@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::EquityAttributableToParent`].
 pub const EQUITY_ATTRIBUTABLE_TO_PARENT_RULE: &str =
     "us-gaap/alias/equity-attributable-to-parent@1";
@@ -543,6 +557,24 @@ pub const CASH_AND_RESTRICTED_CASH_RULE: &str = "us-gaap/alias/cash-and-restrict
 pub const OTHER_COMPREHENSIVE_INCOME_RULE: &str = "us-gaap/alias/other-comprehensive-income@1";
 /// The ID of the alias rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_RULE: &str = "us-gaap/alias/comprehensive-income@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::CashAndDueFromBanks`].
+pub const CASH_AND_DUE_FROM_BANKS_RULE: &str = "us-gaap/alias/cash-and-due-from-banks@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::InterestBearingDepositsInBanks`].
+pub const INTEREST_BEARING_DEPOSITS_IN_BANKS_RULE: &str =
+    "us-gaap/alias/interest-bearing-deposits-in-banks@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::AvailableForSaleSecurities`].
+pub const AVAILABLE_FOR_SALE_SECURITIES_RULE: &str =
+    "us-gaap/alias/available-for-sale-securities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::HeldToMaturitySecurities`].
+pub const HELD_TO_MATURITY_SECURITIES_RULE: &str = "us-gaap/alias/held-to-maturity-securities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::LoansNet`].
+pub const LOANS_NET_RULE: &str = "us-gaap/alias/loans-net@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::Deposits`].
+pub const DEPOSITS_RULE: &str = "us-gaap/alias/deposits@1";
+/// The ID of the alias rule of [`CashFlowConcept::LoansOriginatedNet`].
+pub const LOANS_ORIGINATED_NET_RULE: &str = "us-gaap/alias/loans-originated-net@1";
+/// The ID of the alias rule of [`CashFlowConcept::DepositsChange`].
+pub const DEPOSITS_CHANGE_RULE: &str = "us-gaap/alias/deposits-change@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -615,6 +647,12 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseAssets.element(),
+        &["OperatingLeaseRightOfUseAsset"],
+        OPERATING_LEASE_ASSETS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         BalanceSheetConcept::LiabilitiesAndEquity.element(),
         &["LiabilitiesAndStockholdersEquity"],
         LIABILITIES_AND_EQUITY_RULE,
@@ -660,6 +698,28 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        BalanceSheetConcept::AccruedLiabilities.element(),
+        // `AccountsPayableAndAccruedLiabilitiesCurrent` is not in the list. It is wider than the
+        // standard concept: it also holds accounts payable.
+        &["AccruedLiabilitiesCurrent"],
+        ACCRUED_LIABILITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::DeferredRevenue.element(),
+        // `DeferredRevenueCurrent` is not in the list. It is wider than the standard concept: it also
+        // holds `DeferredIncomeCurrent`.
+        &["ContractWithCustomerLiabilityCurrent"],
+        DEFERRED_REVENUE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+        &["OperatingLeaseLiabilityCurrent"],
+        OPERATING_LEASE_LIABILITIES_CURRENT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         BalanceSheetConcept::LongTermDebt.element(),
         // The parent is `NonCurrentLiabilities`, so the list holds the noncurrent part only.
         // Two concepts are not in the list, because they are wider than the standard concept.
@@ -668,6 +728,19 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         // line gets no value.
         &["LongTermDebtNoncurrent"],
         LONG_TERM_DEBT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+        // `OperatingLeaseLiability` is not in the list. It also holds the current part.
+        &["OperatingLeaseLiabilityNoncurrent"],
+        OPERATING_LEASE_LIABILITIES_NON_CURRENT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::DeferredTaxLiabilities.element(),
+        &["DeferredIncomeTaxLiabilitiesNet"],
+        DEFERRED_TAX_LIABILITIES_RULE,
         false,
     ),
     ConceptDefinition::new(
@@ -1166,6 +1239,72 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         COMPREHENSIVE_INCOME_RULE,
         false,
     ),
+    // Lines of the bank. Their groups are not in `statement::groups()`, so no line of another
+    // company changes.
+    ConceptDefinition::new(
+        BalanceSheetConcept::CashAndDueFromBanks.element(),
+        // The element is also a part and a line of `CashAndEquivalents`.
+        &["CashAndDueFromBanks"],
+        CASH_AND_DUE_FROM_BANKS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+        &["InterestBearingDepositsInBanks"],
+        INTEREST_BEARING_DEPOSITS_IN_BANKS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::AvailableForSaleSecurities.element(),
+        &[
+            "DebtSecuritiesAvailableForSaleExcludingAccruedInterest",
+            "AvailableForSaleSecuritiesDebtSecurities",
+        ],
+        AVAILABLE_FOR_SALE_SECURITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::HeldToMaturitySecurities.element(),
+        &[
+            "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            // The amount before the allowance. It names no scope: `xbrl/DESIGN.md`, "Lines of the
+            // Bank", lists it as a known limit.
+            "HeldToMaturitySecurities",
+        ],
+        HELD_TO_MATURITY_SECURITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::LoansNet.element(),
+        &[
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            "LoansAndLeasesReceivableNetReportedAmount",
+            "NotesReceivableNet",
+        ],
+        LOANS_NET_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::Deposits.element(),
+        // `DepositsDomestic` is a part, next to `DepositsForeign`. `PART_CONCEPTS` holds it.
+        &["Deposits"],
+        DEPOSITS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::LoansOriginatedNet.element(),
+        // The second concept names loans only, so it can leave out leases. It is no part: the 2026
+        // calculation tree has no arc between the two.
+        &["PaymentsForProceedsFromLoansAndLeases", "PaymentsForProceedsFromLoansReceivable"],
+        LOANS_ORIGINATED_NET_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::DepositsChange.element(),
+        &["IncreaseDecreaseInDeposits"],
+        DEPOSITS_CHANGE_RULE,
+        false,
+    ),
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
@@ -1222,6 +1361,8 @@ pub const CASH_AND_RESTRICTED_CASH_PART_RULE: &str = "us-gaap/part/cash-and-rest
 pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-comprehensive-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
+/// The ID of the part rule of [`BalanceSheetConcept::Deposits`].
+pub const DEPOSITS_PART_RULE: &str = "us-gaap/part/deposits@1";
 
 /// Builds the own other parts of a revenue line below `SalesRevenueNet`. The list holds the given
 /// concepts first. Then it holds the siblings that the revenue lines share below
@@ -1835,6 +1976,15 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest"],
         &["ComprehensiveIncomeNetOfTaxAttributableToNoncontrollingInterest"],
         COMPREHENSIVE_INCOME_PART_RULE,
+    ),
+    PartDefinition::new(
+        BalanceSheetConcept::Deposits.element(),
+        &["DepositsDomestic"],
+        &[],
+        // The deposits in foreign offices are the other child of `Deposits`. Each concept below it
+        // is also a foreign deposit.
+        &["DepositsForeign"],
+        DEPOSITS_PART_RULE,
     ),
 ];
 

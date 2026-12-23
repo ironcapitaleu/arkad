@@ -29,6 +29,8 @@ innermost_concepts! {
         Goodwill => "Goodwill",
         /// Intangible assets (net, excluding goodwill).
         IntangibleAssets => "Intangible Assets",
+        /// Right-of-use assets of operating leases.
+        OperatingLeaseAssets => "Operating Lease Assets",
         /// Total liabilities, temporary equity, and equity.
         LiabilitiesAndEquity => "Liabilities and Equity",
         /// Total liabilities.
@@ -47,8 +49,18 @@ innermost_concepts! {
         /// Short-term borrowings and current maturities of long-term debt, including current
         /// finance lease obligations.
         ShortTermDebt => "Short-Term Debt",
+        /// Accrued liabilities (current).
+        AccruedLiabilities => "Accrued Liabilities",
+        /// Deferred revenue from contracts with customers (current).
+        DeferredRevenue => "Deferred Revenue",
+        /// Operating lease liabilities (current).
+        OperatingLeaseLiabilitiesCurrent => "Operating Lease Liabilities (Current)",
         /// Long-term debt.
         LongTermDebt => "Long-Term Debt",
+        /// Operating lease liabilities (non-current).
+        OperatingLeaseLiabilitiesNonCurrent => "Operating Lease Liabilities (Non-Current)",
+        /// Deferred tax liabilities, net of deferred tax assets.
+        DeferredTaxLiabilities => "Deferred Tax Liabilities",
         /// Stockholders' equity attributable to the parent.
         EquityAttributableToParent => "Equity Attributable to Parent",
         /// Equity of the noncontrolling interest.
@@ -61,6 +73,20 @@ innermost_concepts! {
         TreasuryStock => "Treasury Stock",
         /// Accumulated other comprehensive income (loss), net of tax.
         AccumulatedOtherComprehensiveIncome => "Accumulated Other Comprehensive Income",
+        /// Cash on hand and the noninterest-bearing balances of a bank at other banks.
+        CashAndDueFromBanks => "Cash and Due from Banks",
+        /// Interest-bearing deposits of a bank at other banks, including the central bank.
+        InterestBearingDepositsInBanks => "Interest-Bearing Deposits in Banks",
+        /// Debt securities that are available for sale, at fair value.
+        AvailableForSaleSecurities => "Securities Available for Sale",
+        /// Debt securities that are held to maturity, after the allowance for credit losses. If the
+        /// filing does not report that amount without accrued interest, the value is the amount
+        /// before the allowance.
+        HeldToMaturitySecurities => "Securities Held to Maturity",
+        /// Loans and leases of a bank, after the allowance for credit losses.
+        LoansNet => "Loans, Net of the Allowance",
+        /// Deposits of the customers of a bank, a liability.
+        Deposits => "Deposits",
     }
 }
 
@@ -85,6 +111,12 @@ group_names! {
         Equity => "equity",
         /// The group whose parent is [`BalanceSheetConcept::EquityAttributableToParent`].
         EquityAttributableToParent => "equity-attributable-to-parent",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::CashAndEquivalents`].
+        BankCash => "bank-cash",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Assets`].
+        BankAssets => "bank-assets",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Liabilities`].
+        BankLiabilities => "bank-liabilities",
     }
 }
 
@@ -101,7 +133,10 @@ impl Placed for BalanceSheetConcept {
             | Self::Inventory => {
                 Placement::child(BalanceSheetGroup::CurrentAssets.name(), Weight::Plus)
             }
-            Self::PropertyPlantEquipment | Self::Goodwill | Self::IntangibleAssets => {
+            Self::PropertyPlantEquipment
+            | Self::Goodwill
+            | Self::IntangibleAssets
+            | Self::OperatingLeaseAssets => {
                 Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus)
             }
             Self::Liabilities | Self::Equity => {
@@ -114,10 +149,16 @@ impl Placed for BalanceSheetConcept {
             Self::CurrentLiabilities | Self::NonCurrentLiabilities => {
                 Placement::child(BalanceSheetGroup::Liabilities.name(), Weight::Plus)
             }
-            Self::AccountsPayable | Self::ShortTermDebt => {
+            Self::AccountsPayable
+            | Self::ShortTermDebt
+            | Self::AccruedLiabilities
+            | Self::DeferredRevenue
+            | Self::OperatingLeaseLiabilitiesCurrent => {
                 Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus)
             }
-            Self::LongTermDebt => Placement::child(
+            Self::LongTermDebt
+            | Self::OperatingLeaseLiabilitiesNonCurrent
+            | Self::DeferredTaxLiabilities => Placement::child(
                 BalanceSheetGroup::NonCurrentLiabilities.name(),
                 Weight::Plus,
             ),
@@ -137,14 +178,24 @@ impl Placed for BalanceSheetConcept {
                 BalanceSheetGroup::EquityAttributableToParent.name(),
                 Weight::Minus,
             ),
+            Self::CashAndDueFromBanks | Self::InterestBearingDepositsInBanks => {
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus)
+            }
+            Self::AvailableForSaleSecurities | Self::HeldToMaturitySecurities | Self::LoansNet => {
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus)
+            }
+            Self::Deposits => {
+                Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus)
+            }
         }
     }
 }
 
-/// The groups whose parent is a balance sheet concept.
+/// The groups of every company whose parent is a balance sheet concept.
 ///
-/// The list follows the order of the first row that names each group in the table of the balance
-/// sheet.
+/// The list holds no group of a bank, so a concept in such a group gets no line, enters no roll-up
+/// check, and derives no value from a group. The list follows the order of the first row that names
+/// each group in the table of the balance sheet.
 pub const GROUPS: &[Group] = &[
     Group {
         name: BalanceSheetGroup::Assets.name(),
@@ -261,6 +312,10 @@ mod tests {
                 BalanceSheetConcept::IntangibleAssets,
                 Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus),
             ),
+            (
+                BalanceSheetConcept::OperatingLeaseAssets,
+                Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus),
+            ),
             (BalanceSheetConcept::LiabilitiesAndEquity, Placement::Top),
             (
                 BalanceSheetConcept::Liabilities,
@@ -294,7 +349,33 @@ mod tests {
                 Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
             ),
             (
+                BalanceSheetConcept::AccruedLiabilities,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::DeferredRevenue,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
                 BalanceSheetConcept::LongTermDebt,
+                Placement::child(
+                    BalanceSheetGroup::NonCurrentLiabilities.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent,
+                Placement::child(
+                    BalanceSheetGroup::NonCurrentLiabilities.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                BalanceSheetConcept::DeferredTaxLiabilities,
                 Placement::child(
                     BalanceSheetGroup::NonCurrentLiabilities.name(),
                     Weight::Plus,
@@ -336,6 +417,30 @@ mod tests {
                     Weight::Plus,
                 ),
             ),
+            (
+                BalanceSheetConcept::CashAndDueFromBanks,
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::InterestBearingDepositsInBanks,
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::AvailableForSaleSecurities,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::HeldToMaturitySecurities,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::LoansNet,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::Deposits,
+                Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus),
+            ),
         ];
 
         let result: Vec<(BalanceSheetConcept, Placement)> = concepts
@@ -360,6 +465,9 @@ mod tests {
             "non-current-liabilities",
             "equity",
             "equity-attributable-to-parent",
+            "bank-cash",
+            "bank-assets",
+            "bank-liabilities",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();

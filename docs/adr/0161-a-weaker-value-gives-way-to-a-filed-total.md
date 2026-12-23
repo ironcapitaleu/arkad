@@ -87,7 +87,7 @@ The chosen row also counts the 22 cases in which the debt with finance leases is
 - `FiniteLivedIntangibleAssetsNet` still replaces a higher total. In 7 of 17 clear cases, that is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
-  `TRANSFORM_VERSION` goes to 20.
+  `TRANSFORM_VERSION` goes to 22.
 - A new part needs the decision narrow or not.
 
 ## Open Questions

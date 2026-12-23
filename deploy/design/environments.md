@@ -344,7 +344,7 @@ The statement views `income_statements`, `balance_sheets`, and `cash_flow_statem
 view `standardized_facts`. Each holds one row per entity, fiscal year, and currency, with one
 column per line of the statement. They follow these rules:
 
-- **Shape.** One view per statement, so each view has 17 to 25 columns. The years of Apple come
+- **Shape.** One view per statement, so each view has 17 to 31 columns. The years of Apple come
   from `SELECT * FROM silver.income_statements WHERE entity_id = '0000320193'`. A query of two
   statements joins them on `entity_scheme`, `entity_id`, `fiscal_year_end`, and `currency`.
 - **Values.** A line holds the current value of its key without dimensions, as for `segments`. A
@@ -367,7 +367,8 @@ column per line of the statement. They follow these rules:
   the fiscal year end. `income_statements` also holds `EarningsPerShareBasic` and
   `EarningsPerShareDiluted`, of the disclosure `PerShare`. `cash_flow_statements` also holds
   `NetIncome`, the start of the step to `OperatingCashFlow`, and the balance
-  `CashAndRestrictedCash`. The debt maturity ladder is in no view.
+  `CashAndRestrictedCash`. The debt maturity ladder is in no view. A concept whose group
+  `statement::groups()` does not list, such as `Deposits`, is also in no view.
 - **Cash scope.** `scope` is not part of the key, so a period has one value of `NetChangeInCash`
   and one of `ExchangeRateEffect`. Each of these two lines shows that value with its scope in the
   column `<line>_scope`: NULL for the full scope, or `ExcludesRestrictedCash` (`xbrl/DESIGN.md`,

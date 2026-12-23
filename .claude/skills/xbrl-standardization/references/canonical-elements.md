@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 86 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 100 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -38,6 +38,7 @@ Each value is an instant.
 | PropertyPlantEquipment | `non-current-assets`, +1 |
 | Goodwill | `non-current-assets`, +1 |
 | IntangibleAssets | `non-current-assets`, +1 |
+| OperatingLeaseAssets | `non-current-assets`, +1 |
 | LiabilitiesAndEquity | Top |
 | Liabilities | `liabilities-and-equity`, +1 |
 | TemporaryEquity | `liabilities-and-equity`, +1, zero if absent |
@@ -46,13 +47,24 @@ Each value is an instant.
 | NonCurrentLiabilities | `liabilities`, +1 |
 | AccountsPayable | `current-liabilities`, +1 |
 | ShortTermDebt | `current-liabilities`, +1 |
+| AccruedLiabilities | `current-liabilities`, +1 |
+| DeferredRevenue | `current-liabilities`, +1 |
+| OperatingLeaseLiabilitiesCurrent | `current-liabilities`, +1 |
 | LongTermDebt | `non-current-liabilities`, +1 |
+| OperatingLeaseLiabilitiesNonCurrent | `non-current-liabilities`, +1 |
+| DeferredTaxLiabilities | `non-current-liabilities`, +1 |
 | EquityAttributableToParent | `equity`, +1 |
 | NoncontrollingInterest | `equity`, +1, zero if absent |
 | AdditionalPaidInCapital | `equity-attributable-to-parent`, +1 |
 | RetainedEarnings | `equity-attributable-to-parent`, +1 |
 | TreasuryStock | `equity-attributable-to-parent`, −1 |
 | AccumulatedOtherComprehensiveIncome | `equity-attributable-to-parent`, +1 |
+| CashAndDueFromBanks | `bank-cash`, +1 |
+| InterestBearingDepositsInBanks | `bank-cash`, +1 |
+| AvailableForSaleSecurities | `bank-assets`, +1 |
+| HeldToMaturitySecurities | `bank-assets`, +1 |
+| LoansNet | `bank-assets`, +1 |
+| Deposits | `bank-liabilities`, +1 |
 
 ## Income Statement (`IncomeStatementConcept`)
 
@@ -104,6 +116,8 @@ Each value is a duration, except the values of `CashAndRestrictedCash`, which ar
 | DebtChange | `financing-cash-flow`, +1 |
 | StockIssued | `financing-cash-flow`, +1 |
 | CashAndRestrictedCash | Top |
+| LoansOriginatedNet | `bank-investing-cash-flow`, −1 |
+| DepositsChange | `bank-financing-cash-flow`, +1 |
 
 ## Per Share (`PerShareConcept`)
 
@@ -176,3 +190,9 @@ that names each group in its table
 `gross-profit`, `operating-income`, `operating-expenses`, `pretax-income`, `net-income`,
 `net-income-attribution`, `comprehensive-income`, `net-change-in-cash`, `operating-cash-flow`,
 `investing-cash-flow`, `financing-cash-flow`.
+
+A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
+`bank-liabilities`, `bank-investing-cash-flow`, or `bank-financing-cash-flow`. Such a concept
+resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
+quarter and the chronology check still apply
+([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).
