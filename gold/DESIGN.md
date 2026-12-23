@@ -190,10 +190,6 @@ Gold never replaces a missing template with `industrial`. If an annual filing ha
 template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
 10-K, although its 10-Q of 2026-11-06 has `industrial`.
 
-> **Status:** silver holds the templates of a filing only after it transforms the filing with
-> `transform_version` 11 or later. Until the full silver replay, a company whose annual filings lack
-> them takes the template of a 10-Q, or has none.
-
 ### `financials`
 
 `financials` has two blocks with the same fields: `annual` and `quarterly`.
@@ -396,11 +392,6 @@ The share counts of the company as filed, for the 17 elements that
 value. The key is optional in the schema
 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
 in each file. The section holds two lists, and both can be empty.
-
-> **Status:** `mirror_share_counts` holds only the units that changed since the table was added. Until
-> the full silver replay and the next run in the mode `full`, `counts` misses values for most
-> companies, and `splits` can miss a split that only the classes show. Until then, an empty list does
-> not say that the company files no counts or had no split.
 
 **`counts`** has one entry per concept, place, and member, sorted by concept, then by place (`company`,
 `class`, `component`), then by member. The arrays of an entry run by
