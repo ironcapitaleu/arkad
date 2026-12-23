@@ -369,10 +369,15 @@ pub struct FilingRows {
   ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 1). A
   unit of `transform_version` 16 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
+- `StandardizeFiling` gives `LongTermDebtIncludingCurrentMaturities` also from the debt with finance
+  leases, with a scope
+  ([ADR 0157](../../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)). A unit of
+  `transform_version` 17 or later holds these values. A unit of an older version gets them from a
+  full replay, which the project lead starts.
 - `StandardizeFiling` gives candidates of six balance sheet lines of every company, such as
   `AccruedLiabilities` and `OperatingLeaseAssets`
   ([ADR 0151](../../../docs/adr/0151-statement-lines-per-template.md)). A unit of
-  `transform_version` 17 or later holds them. A unit of an older version gets them from a full
+  `transform_version` 18 or later holds them. A unit of an older version gets them from a full
   replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

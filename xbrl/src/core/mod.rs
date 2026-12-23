@@ -38,7 +38,7 @@
 //! - [`required_check`]: The check for required standard concepts without a value.
 //! - [`roll_up_check`]: The checks of the roll-up tree on a standardized series.
 //! - [`rule`]: The ID of a rule.
-//! - [`scope`]: The part of a standard concept that a value covers.
+//! - [`scope`]: How the coverage of a value differs from its standard concept.
 //! - [`segment`]: The segment reconciliation of one filing.
 //! - [`series`]: The rules that run on every filing of one entity.
 //! - [`share_place`]: The share counts of one filing per class of stock and per component of equity.
