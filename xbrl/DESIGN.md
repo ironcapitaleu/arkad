@@ -274,8 +274,9 @@ A group has one of two kinds:
   `OperatingCashFlow`.
 
 A placement can name a group that `statement::groups()` does not list, such as `bank-assets`. Its
-concept resolves, but it gets no line, enters no check and no other line, and derives nothing
-([ADR 0158](../docs/adr/0158-template-concepts-in-unlisted-groups.md)). "Statement Lines of Each
+concept resolves, but it gets no line, and it enters no other line, no roll-up check, and no roll-up
+derivation. The fourth quarter and the chronology check still apply
+([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)). "Statement Lines of Each
 Template" says which concepts these are.
 
 A concept is a child in at most one group. It can be the parent of more than one group and the
@@ -2163,8 +2164,8 @@ cash flow total. The remaining filings of each row show no difference.
 
 #### Lines of the Bank
 
-The code holds the 8 concepts from `CashAndDueFromBanks` to `DepositsChange`. Each filing that reports
-one gets its value, whatever its template. The code does not hold the 8 income statement concepts.
+A filing that reports a concept of the balance sheet or the cash flow statement gets its value, whatever
+its template.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -2281,6 +2282,12 @@ MDB Capital its revenue. The layout rule below leaves the line out.
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding.
+- `HeldToMaturitySecurities` can hold the amount before the allowance. Its second alias is that amount,
+  and it counts if the filing does not report the first. The list does not hold
+  `DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss`.
+- `AvailableForSaleSecurities` has no value for a filing that reports only the element
+  `AvailableForSaleSecurities`, which is deprecated since 2023. That element can also hold equity
+  securities.
 
 #### Lines of the Insurer
 

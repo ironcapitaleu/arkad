@@ -1,4 +1,4 @@
-# ADR 0158: A Template Concept Sits in a Group That No List Holds Yet
+# ADR 0159: A Template Concept Sits in a Group That No List Holds Yet
 
 | Field | Value |
 | ----- | ----- |
@@ -35,7 +35,8 @@ list holds it.
 1. **A template concept is a child of its template group from the start.** It has the group and the
    weight of ADR 0151. The enum of its statement, such as `BalanceSheetGroup`, holds the group name.
 2. **`statement::groups()` does not list the group.** So the concept resolves and reaches silver, but
-   it gets no line, enters no check and no other line, and derives nothing.
+   it gets no line, and it enters no other line, no roll-up check, and no roll-up derivation. The rules
+   that read a series, such as the fourth quarter and the chronology check, still apply.
 3. **The rule binds STA-947, STA-948, and STA-950.** STA-876 adds the groups to the lists of the
    templates and moves no concept.
 
@@ -61,9 +62,12 @@ Read on 2026-12-23 in `xbrl/src/core/statement/mod.rs` and `xbrl/src/core/roll_u
   A reader finds the value in the standardized facts.
 - A template concept resolves for every company that reports the element. For example, an industrial
   company with debt securities gets `AvailableForSaleSecurities`.
+- A flow such as `DepositsChange` gets a derived fourth quarter. The chronology check reports a `Gap`
+  if a company reports a concept in its 10-K and leaves it out of its 10-Q.
 - **Gold shows these values too early.** ADR 0154 leaves a template concept out of the file of a company
   with another template. The build of gold has no such filter on 2026-12-23. Until it has one, a
-  company file holds each template concept with a value.
+  company file holds each template concept with a value. The filter has its own ticket
+  ([STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2026-12-23).
 
 ## Open Questions
 

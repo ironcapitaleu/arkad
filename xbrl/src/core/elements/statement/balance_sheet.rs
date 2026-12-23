@@ -67,7 +67,8 @@ innermost_concepts! {
         InterestBearingDepositsInBanks => "Interest-Bearing Deposits in Banks",
         /// Debt securities that are available for sale, at fair value.
         AvailableForSaleSecurities => "Securities Available for Sale",
-        /// Debt securities that are held to maturity, after the allowance for credit losses.
+        /// Debt securities that are held to maturity, after the allowance for credit losses. If the
+        /// filing reports only the amount before the allowance, the value is that amount.
         HeldToMaturitySecurities => "Securities Held to Maturity",
         /// Loans and leases of a bank, after the allowance for credit losses.
         LoansNet => "Loans, Net of the Allowance",
@@ -98,13 +99,10 @@ group_names! {
         /// The group whose parent is [`BalanceSheetConcept::EquityAttributableToParent`].
         EquityAttributableToParent => "equity-attributable-to-parent",
         /// The group of a bank whose parent is [`BalanceSheetConcept::CashAndEquivalents`].
-        /// [`GROUPS`] does not list it.
         BankCash => "bank-cash",
-        /// The group of a bank whose parent is [`BalanceSheetConcept::Assets`]. [`GROUPS`] does
-        /// not list it.
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Assets`].
         BankAssets => "bank-assets",
-        /// The group of a bank whose parent is [`BalanceSheetConcept::Liabilities`]. [`GROUPS`]
-        /// does not list it.
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Liabilities`].
         BankLiabilities => "bank-liabilities",
     }
 }
@@ -173,9 +171,9 @@ impl Placed for BalanceSheetConcept {
 
 /// The groups of every company whose parent is a balance sheet concept.
 ///
-/// The list holds no group of a bank, so a concept in such a group gets no line, enters no check,
-/// and derives no value. The list follows the order of the first row that names each group in the table of the balance
-/// sheet.
+/// The list holds no group of a bank, so a concept in such a group gets no line, enters no roll-up
+/// check, and derives no value from a group. The list follows the order of the first row that names
+/// each group in the table of the balance sheet.
 pub const GROUPS: &[Group] = &[
     Group {
         name: BalanceSheetGroup::Assets.name(),

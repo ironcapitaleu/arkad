@@ -180,5 +180,6 @@ that names each group in its table
 
 A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
 `bank-liabilities`, `bank-investing-cash-flow`, or `bank-financing-cash-flow`. Such a concept
-resolves, but it gets no line, no check, and no derived value
-([ADR 0158](../../../../docs/adr/0158-template-concepts-in-unlisted-groups.md)).
+resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
+quarter and the chronology check still apply
+([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).

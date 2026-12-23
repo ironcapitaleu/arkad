@@ -61,11 +61,9 @@ group_names! {
         InvestingCashFlow => "investing-cash-flow",
         /// The group whose parent is [`CashFlowConcept::FinancingCashFlow`].
         FinancingCashFlow => "financing-cash-flow",
-        /// The group of a bank whose parent is [`CashFlowConcept::InvestingCashFlow`]. [`GROUPS`]
-        /// does not list it.
+        /// The group of a bank whose parent is [`CashFlowConcept::InvestingCashFlow`].
         BankInvestingCashFlow => "bank-investing-cash-flow",
-        /// The group of a bank whose parent is [`CashFlowConcept::FinancingCashFlow`]. [`GROUPS`]
-        /// does not list it.
+        /// The group of a bank whose parent is [`CashFlowConcept::FinancingCashFlow`].
         BankFinancingCashFlow => "bank-financing-cash-flow",
     }
 }
@@ -113,9 +111,9 @@ impl Placed for CashFlowConcept {
 
 /// The groups of every company whose parent is a cash flow concept.
 ///
-/// The list holds no group of a bank, so a concept in such a group gets no line, enters no check,
-/// and derives no value. The list follows the order of the first row that names each group in the
-/// table of the cash flow statement.
+/// The list holds no group of a bank, so a concept in such a group gets no line, enters no roll-up
+/// check, and derives no value from a group. The list follows the order of the first row that names
+/// each group in the table of the cash flow statement.
 ///
 /// `operating-cash-flow` starts from `NetIncome` of the income statement, because the indirect
 /// method starts from net income.
