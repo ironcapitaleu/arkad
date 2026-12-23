@@ -4,8 +4,9 @@ name: Supabase Config
 # environment. With `apply`, it then pushes them (ADR 0126). A pull request that changes either
 # gets the comparison only, against `development`.
 on:
-  pull_request_target:
+  pull_request:
     paths:
+      - .github/workflows/supabase-config.yml
       - supabase/config.toml
       - supabase/templates/**
   workflow_call:
@@ -25,10 +26,10 @@ permissions:
 jobs:
   config:
     name: ${{ inputs.apply && 'Push' || 'Compare' }} Supabase Config
-    # `pull_request_target` also gives the secrets to a pull request from a fork. Only a branch of
-    # this repository gets the access token.
+    # GitHub gives no secret to a pull request from a fork, so the comparison cannot run there. The
+    # job skips it instead of failing.
     if: >-
-      github.event_name != 'pull_request_target'
+      github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment || 'development' }}
@@ -58,7 +59,7 @@ jobs:
 
     steps:
     # The job checks out only `config.toml` and the templates, as data. On a pull request it takes
-    # them from the head of the pull request. No code of the pull request runs with the token.
+    # them from the head of the pull request.
     - uses: actions/checkout@v7
       with:
         ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -73,7 +74,7 @@ jobs:
     # comparison prints the content of a template, so it would print that file. A key that ends in
     # `url_path` names a path of a URL, not a file.
     - name: Check the Paths
-      if: github.event_name == 'pull_request_target'
+      if: github.event_name == 'pull_request'
       shell: python3 -I {0}
       run: |
         import os
