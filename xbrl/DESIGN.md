@@ -2282,9 +2282,13 @@ MDB Capital its revenue. The layout rule below leaves the line out.
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding.
-- `Deposits` has no value for a filing that reports only the lines of its deposits, such as
-  `DepositsDomestic` and `DepositsForeign`. The template rule adds these lines, so the filing can still
-  have the template `bank`.
+- `Deposits` has no value for a filing that reports no total and splits its deposits into lines, such
+  as `DepositsDomestic` next to `DepositsForeign`. The template rule adds these two lines, so the
+  filing can still have the template `bank`.
+- `Deposits` is too low for a filing that reports no total and no `DepositsForeign`, but
+  `DepositsDomestic` next to a concept below `DepositsForeign`, such as
+  `InterestBearingDepositLiabilitiesForeign`. Only `DepositsForeign` blocks the part, so `Deposits`
+  holds the domestic deposits alone.
 - `HeldToMaturitySecurities` can hold the amount before the allowance. Its second alias is that amount,
   and it counts if the filing does not report the first. The list does not hold
   `DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss`.
