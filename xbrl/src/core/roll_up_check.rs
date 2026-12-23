@@ -46,7 +46,7 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 /// failed check.
 ///
 /// `added` holds the facts that later rules give for the series, such as
-/// `core/period/q4-from-fy@1` and `core/roll-up/<group>@1`. The checks read them as they read
+/// `core/period/q4-from-fy@2` and `core/roll-up/<group>@1`. The checks read them as they read
 /// `series.facts`. The checks read only values without dimensions. They run on each period and
 /// unit, in this order:
 ///

@@ -377,7 +377,7 @@ pub struct FilingRows {
 - `StandardizeFiling` gives candidates of six balance sheet lines of every company, such as
   `AccruedLiabilities` and `OperatingLeaseAssets`
   ([ADR 0151](../../../docs/adr/0151-statement-lines-per-template.md)). A unit of
-  `transform_version` 18 or later holds them. A unit of an older version gets them from a full
+  `transform_version` 19 or later holds them. A unit of an older version gets them from a full
   replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

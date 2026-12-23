@@ -1,0 +1,13 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "Example Corp",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2025-11-01"
+  }
+]

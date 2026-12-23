@@ -67,7 +67,7 @@ xbrl/
       alias.rs             <- tiers 1 and 2 on one filing
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
-      period_identity.rs   <- core/period/q4-from-fy@1
+      period_identity.rs   <- core/period/q4-from-fy@2
       chronology.rs        <- order over time, gap check
       suspicious_period.rs <- periods that no filer means, and the filing that confirms the value
     us_gaap/
@@ -466,7 +466,7 @@ have no parent, no other line, and no roll-up check. EPS sits on the face of the
 sum implements the trait `Summed` (see "Extension Model").
 
 - `PerShare`: `EarningsPerShareBasic` and `EarningsPerShareDiluted`. A per-share value does not add
-  with other lines, and it does not add over periods. `core/period/q4-from-fy@1` already skips it.
+  with other lines, and it does not add over periods. `core/period/q4-from-fy@2` already skips it.
 - `DebtMaturities`: the maturity ladder and its total (see "Debt Maturities").
 - `ShareCount`: 17 share counts, such as `SharesOutstanding`, the common shares outstanding at an
   instant (see "Shares Outstanding" and "Share Counts as Filed").
@@ -668,7 +668,7 @@ A value that `core/roll-up/<group>@1` derived from a group makes that group hold
 So the check of that group is skipped for that period.
 
 - `check_roll_ups` in `core/roll_up_check.rs` runs the checks on the series of one entity. It
-  takes the facts of `core/period/q4-from-fy@1` and of `core/roll-up/<group>@1` next to the
+  takes the facts of `core/period/q4-from-fy@2` and of `core/roll-up/<group>@1` next to the
   series.
 - A closed group gets no check for a period if a member has no value and is not zero if absent,
   or if dedup blocks a member. `ExchangeRateEffect` counts as zero in the check.
@@ -694,7 +694,7 @@ So the check of that group is skipped for that period.
   the first day of the fiscal year, so its opening balance is the balance at the end of the prior
   fiscal year.
 - The cash roll forward checks every change without dimensions, of any length, and the derived
-  changes of `core/period/q4-from-fy@1` and `core/roll-up/net-change-in-cash@1`. The three values
+  changes of `core/period/q4-from-fy@2` and `core/roll-up/net-change-in-cash@1`. The three values
   must share one unit. A balance can come from any filing of the entity.
 - The cash roll forward gets no check and reports nothing if the change, the opening balance, or
   the closing balance has no value, or if dedup blocks one of them.
@@ -715,7 +715,7 @@ be the parent, the start, or a child. A child that is zero if absent counts as k
   entity.
 - The rule ID is `core/roll-up/<group>@1`, for example `core/roll-up/liabilities@1`. The balance
   sheet identity keeps `core/identity/balance-sheet@1`.
-- The rule runs after `core/period/q4-from-fy@1` and fills only a period that has no value.
+- The rule runs after `core/period/q4-from-fy@2` and fills only a period that has no value.
 - The rule repeats until no group gives a new value. For example, `Liabilities` comes from
   `liabilities-and-equity`, and then `NonCurrentLiabilities` comes from `liabilities`.
 - Every member must have the same unit. The confidence is `Derived`, or the weakest confidence of
@@ -941,7 +941,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
   both lines gets their sum as `Revenue`, with no finding.
 - The line total runs with the parts, on each set of dimensions, so a bank segment gets a
   `Computed` value (see "Resolution of a Segment Value").
-- `core/period/q4-from-fy@1` can subtract the nine months, from `RevenuesNetOfInterestExpense` or
+- `core/period/q4-from-fy@2` can subtract the nine months, from `RevenuesNetOfInterestExpense` or
   the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
   is right only if the `Revenues` of the year is net revenue.
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
@@ -1380,7 +1380,7 @@ records why it is a disclosure with a fixed unit.
 
 - It has no placement, so no group, no roll-up check, and no derivation of the tree reads it. It
   does not implement `Summed`. Its cadence is `EveryPeriod`.
-- `core/period/q4-from-fy@1` skips it, because each value is an instant.
+- `core/period/q4-from-fy@2` skips it, because each value is an instant.
 - `resolve_aliases` gives it no candidate from a fact with dimensions, as for every disclosure.
   "Share Total" says what a filing with a count per class of stock gives.
 - `ShareCountConcept` implements `Concept`, `Timed`, and `Measured`, the trait of a concept whose
@@ -1501,7 +1501,7 @@ segments. No standard concept holds them, so they stay as-is facts.
 - **`core/dedup/newest-filing@1`** keys on the dimensions already. A segment series is one entity,
   standard concept, period end, length in quarters, unit, and set of dimensions.
 - **The tree, the identities, the period identity, and Tier 4** run only on values without
-  dimensions: `core/roll-up/<group>@1`, `core/identity/balance-sheet@1`, `core/period/q4-from-fy@1`,
+  dimensions: `core/roll-up/<group>@1`, `core/identity/balance-sheet@1`, `core/period/q4-from-fy@2`,
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
@@ -1958,7 +1958,7 @@ disclosure `ShareCount` holds one standard concept per element. Other share elem
 **Balances and flows.** The three buyback counts, `SharesBoughtIntoTreasury`, `SharesBoughtBack`,
 and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds at one date
 (`quarters` 0). A flow covers a period, from `period_start` to `period_end`. It keeps the period as
-filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
+filed, such as three months, nine months, or a year. `core/period/q4-from-fy@2` runs on currency
 values only, so it derives no fourth quarter of a flow.
 
 **No `Gap` findings.** `ShareCountConcept` implements `Timed`. Each concept has the cadence
@@ -2004,7 +2004,7 @@ also counts securities that can become common shares.
 - **A fact with a dimension**, such as an average per class of stock, gives no candidate. It stays in
   `as_is_facts`. So a company that files the average only per class has no value, and the cadence is
   `WhenFiled`.
-- **The values do not add over periods.** `core/period/q4-from-fy@1` runs on currency values only,
+- **The values do not add over periods.** `core/period/q4-from-fy@2` runs on currency values only,
   so it derives no fourth quarter.
 
 [ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md) records why silver holds the
@@ -2182,7 +2182,7 @@ cash flow total. The remaining filings of each row show no difference.
   cash flow fits better with both. So both count, and no rule drops one.
 - **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
   other line then has the wrong sign.
-- **Known limit: fourth quarter.** `core/period/q4-from-fy@1` subtracts nine months from the year. If
+- **Known limit: fourth quarter.** `core/period/q4-from-fy@2` subtracts nine months from the year. If
   the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
 #### Lines of the Bank
@@ -3273,7 +3273,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   (see "Template of a Segment Member"). No code uses this kind yet.
 - `core/identity/balance-sheet@1`: an accounting identity.
 - `core/roll-up/liabilities@1`: a closed group of the roll-up tree.
-- `core/period/q4-from-fy@1`: a period identity.
+- `core/period/q4-from-fy@2`: a period identity.
 - `core/dedup/newest-filing@1`: a dedup rule.
 - `core/sum/debt-maturities@1`: the check of a sum of a disclosure, `core/sum/<SUM_NAME>@1`. It
   gives findings and no value. Its own kind keeps the names of sums apart from other checks.
@@ -3359,15 +3359,29 @@ The level of a derived or computed fact is the weakest of its own level and the 
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.
 
 **Period identities.** A 10-Q reports Q1 to Q3 and year-to-date values. A 10-K reports the fiscal
-year. `core/period/q4-from-fy@1` derives Q4 = FY − 9-month YTD, which is the same as
+year. `core/period/q4-from-fy@2` derives Q4 = FY − 9-month YTD, which is the same as
 FY − Q1 − Q2 − Q3. The YTD form also works for the cash flow statement, which a 10-Q reports as
 year-to-date only. The result has confidence `Derived`.
 
 - The rule applies only to duration concepts in one currency, with no per-share unit and no dimensions. EPS, share counts,
   and ratios get no Q4 derivation, because they do not add over periods.
-- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`.
+- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with one exception. If
+  a later 10-K changed the year and the nine months did not change, the rule takes the year as
+  originally filed. A later 10-K can restate the year alone, for example for a discontinued
+  operation. The newest year less the old nine months is then a quarter of no basis
+  ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)).
+- The original year is the newest value from a filing that reports no later year. So a
+  10-K/A corrects the original year. The nine months changed if their newest value disagrees with
+  the newest value known at the filing of the original year.
+- The rule takes the newest year in three more cases: every filing with the year also reports a later
+  year, no filing reported the nine months by then, or the original year has another scope than the
+  nine months. The Q4 can then mix two bases.
+- With the original year, the four quarters can differ in total from the restated year. The Q4 names
+  the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
+  only if the nine months have it.
 - If an input has `restated`, the Q4 value has `restated` too, and chronology reports it.
-- `core::period_identity::derive_q4` runs on the output of `core::dedup::newest_filing`. A nine-month value belongs to a
+- `core::period_identity::derive_q4` runs on the output of `core::dedup::newest_filing`, and reads
+  the candidates of all filings for the original year. A nine-month value belongs to a
   fiscal year if its end lies one quarter before the end of the year, and its exact start equals
   the start of the year. The Q4 period runs from the day after the nine-month end to the
   year end.
@@ -3581,7 +3595,7 @@ duration from replacing an instant, a quarter, or another short duration:
 | `core/dedup/more-precise@1` | A rank with another exact start is another fact with no candidate, and never a `Conflict` by its length. Rank 0 enters the series |
 | Chronology | Fills only an expected period of 0 quarters, such as a `10-KT` within 45 days of the previous fiscal year end. It fills no expected quarter or fiscal year. A blocked short key gives the reason `Conflict` only to a gap of 0 quarters |
 | Required check | Fills the period of report only of a `10-KT` within 45 days of the previous fiscal year end. A blocked short key gives the reason `Conflict` only to such a period |
-| `core/period/q4-from-fy@1` | Reads only 4 and 3 quarters, so it never reads a short duration |
+| `core/period/q4-from-fy@2` | Reads only 4 and 3 quarters, so it never reads a short duration |
 | Closed groups and the roll-up check | Keep their slots on the end and the length in quarters. A slot keeps every value of a concept. If a group holds two values of one concept, or two members, with different starts, it gives `MixedStarts`, no derived value, and no other check. The blocked balances are the blocked keys without a start |
 
 - A duration of 1 quarter or more has a series key without the start, so a 52-53 week quarter of
@@ -3766,7 +3780,7 @@ Finding::SuspiciousPeriod {
 
 **Signals.** A value that hits a signal gets one finding. The finding names every signal the value
 hits, so an instant before 1900 names both. A value whose period differs from the period of its
-first input, such as a Q4 of `core/period/q4-from-fy@1`, gets no finding. The finding on the
+first input, such as a Q4 of `core/period/q4-from-fy@2`, gets no finding. The finding on the
 input names the typo.
 
 | Signal | Rule |
@@ -3866,7 +3880,7 @@ The measurement also counted four cases that the signals do not catch. Each has 
 
 | Case | Count | Decision |
 | ---- | ----- | -------- |
-| Short fiscal year: 320 to 349 days, USD, no dimensions, with a 9-month value of the same filer and concept that ends 46 to 136 days earlier | 95 years of 93 entities | `core/period/q4-from-fy@1` derived a wrong fourth quarter from them. The rule skips a short year ("Period identities" in "Three Layers") |
+| Short fiscal year: 320 to 349 days, USD, no dimensions, with a 9-month value of the same filer and concept that ends 46 to 136 days earlier | 95 years of 93 entities | The identity gives no right fourth quarter for a short year. The rule `core/period/q4-from-fy@2` skips it ("Period identities" in "Three Layers") |
 | Transition reports and fiscal year changes | 41 `10-KT` and 6 `10-QT` filings, 276 changes of `fye` of 184 entities | The guard above reads the day count of the year, so it needs none of these filings |
 | Duration under 46 days, which rounds to 0 quarters like an instant | 595,875 rows in 52,253 filings of 7,517 entities, 1.4% of all durations | Keep the value with no finding, and key its series on the exact start ("Durations Under 46 Days") |
 | Copies of one value key whose lengths differ by at least 0.1 quarters and whose values disagree, such as a 4-month stub and a quarter | 3,291 keys in 510 filings of 311 entities | The exact start splits them into two facts ("Dedup Rules", "Agreement of copies") |
@@ -4062,7 +4076,7 @@ never fails. The shape of its finding follows
 - **Filled.** A value without dimensions of the concept fills the period of report if its end lies
   within 7 days of it. A value of any length fills it, except a short duration (see "Durations
   Under 46 Days"). A value of the series counts, from any
-  filing, and so does a value of Tier 3 or of `core/period/q4-from-fy@1`.
+  filing, and so does a value of Tier 3 or of `core/period/q4-from-fy@2`.
 - **Finding.** Each required concept that no value fills gives one `MissingRequired` finding with
   the entity, the filing, the concept, and the period of report.
 - **Reason.** `Conflict` if dedup blocks a value of the concept at the period of report.
