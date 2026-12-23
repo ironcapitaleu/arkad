@@ -829,6 +829,10 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `Deposits` | child of `bank-liabilities` |
 | `LoansOriginatedNet` | child of `bank-investing-cash-flow` |
 | `DepositsChange` | child of `bank-financing-cash-flow` |
+| `OperatingInterestIncome`, `OperatingInterestExpense` | child of `net-interest-income` |
+| `NetInterestIncome`, `NoninterestIncome` | child of `bank-revenue` |
+| `ProvisionForCreditLosses`, `NoninterestExpense` | child of `bank-pretax-income` |
+| `CompensationExpense`, `OccupancyExpense` | child of `noninterest-expense` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
@@ -859,7 +863,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `TreasuryStock` | `TreasuryStockValue` | `TreasuryStockCommonValue` (1,056), other part `TreasuryStockPreferredValue` | 854 |
 | `AccumulatedOtherComprehensiveIncome` | `AccumulatedOtherComprehensiveIncomeLossNetOfTax` | | 3,821 |
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
-| `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it | 4,561 |
+| `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other part `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
 | `NetIncomeAttributableToParent` | `NetIncomeLoss` | | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
@@ -2101,8 +2105,8 @@ pub struct TemplateCheck {
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
-> "Lines of Every Template", and the concepts of the balance sheet and the cash flow statement of the
-> bank. It does not hold the other concepts and groups of this section yet.
+> "Lines of Every Template" and of "Lines of the Bank". It does not hold the concepts of the insurer
+> and the groups of the two templates yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2226,8 +2230,7 @@ cash flow total. The remaining filings of each row show no difference.
 
 #### Lines of the Bank
 
-A filing that reports a concept of the balance sheet or the cash flow statement gets its value, whatever
-its template.
+A filing that reports a concept of this table gets its value, whatever its template.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -2323,7 +2326,10 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
 filing with the alias or the existing part does not reach it. In the sample, 15 filings of all
 templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
-Banner is one of the 15. The rule ID becomes `us-gaap/part/pretax-income@2`.
+Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
+`IncomeLossFromEquityMethodInvestments` blocks only the existing part, because the domestic amount
+already holds that income. For example, the domestic and the foreign amount of AMD for 2025 add up to
+its pretax income with the income of equity method investments.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

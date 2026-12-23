@@ -555,6 +555,22 @@ pub const DEPOSITS_RULE: &str = "us-gaap/alias/deposits@1";
 pub const LOANS_ORIGINATED_NET_RULE: &str = "us-gaap/alias/loans-originated-net@1";
 /// The ID of the alias rule of [`CashFlowConcept::DepositsChange`].
 pub const DEPOSITS_CHANGE_RULE: &str = "us-gaap/alias/deposits-change@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OperatingInterestIncome`].
+pub const OPERATING_INTEREST_INCOME_RULE: &str = "us-gaap/alias/operating-interest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OperatingInterestExpense`].
+pub const OPERATING_INTEREST_EXPENSE_RULE: &str = "us-gaap/alias/operating-interest-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NetInterestIncome`].
+pub const NET_INTEREST_INCOME_RULE: &str = "us-gaap/alias/net-interest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NoninterestIncome`].
+pub const NONINTEREST_INCOME_RULE: &str = "us-gaap/alias/noninterest-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::ProvisionForCreditLosses`].
+pub const PROVISION_FOR_CREDIT_LOSSES_RULE: &str = "us-gaap/alias/provision-for-credit-losses@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::NoninterestExpense`].
+pub const NONINTEREST_EXPENSE_RULE: &str = "us-gaap/alias/noninterest-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::CompensationExpense`].
+pub const COMPENSATION_EXPENSE_RULE: &str = "us-gaap/alias/compensation-expense@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::OccupancyExpense`].
+pub const OCCUPANCY_EXPENSE_RULE: &str = "us-gaap/alias/occupancy-expense@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -810,7 +826,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ConceptDefinition::new(
         IncomeStatementConcept::PretaxIncome.element(),
         // `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments`
-        // is a part, next to the income of equity method investments. `PART_CONCEPTS` holds it.
+        // is a part, next to the income of equity method investments. The domestic pretax income is a
+        // part, next to the foreign one. `PART_CONCEPTS` holds both.
         &[
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
         ],
@@ -1285,6 +1302,61 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         DEPOSITS_CHANGE_RULE,
         false,
     ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OperatingInterestIncome.element(),
+        &["InterestAndDividendIncomeOperating", "InterestIncomeOperating"],
+        OPERATING_INTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OperatingInterestExpense.element(),
+        // `InterestExpense` is also the alias of the standard concept of that name, and
+        // `InterestExpenseOperating` is a part of it.
+        &["InterestExpenseOperating", "InterestExpense"],
+        OPERATING_INTEREST_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NetInterestIncome.element(),
+        &["InterestIncomeExpenseNet"],
+        NET_INTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NoninterestIncome.element(),
+        // `NoninterestIncomeOtherOperatingIncome` is not in the list, because most banks report it as
+        // one line of the total.
+        &["NoninterestIncome"],
+        NONINTEREST_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        // `LINE_TOTAL_CONCEPTS` holds the difference that comes before this list. Elements for loans
+        // only, such as `ProvisionForLoanLossesExpensed`, are not in the list, because they leave
+        // out other credit losses.
+        &["ProvisionForLoanLeaseAndOtherLosses"],
+        PROVISION_FOR_CREDIT_LOSSES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::NoninterestExpense.element(),
+        &["NoninterestExpense"],
+        NONINTEREST_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::CompensationExpense.element(),
+        &["LaborAndRelatedExpense"],
+        COMPENSATION_EXPENSE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::OccupancyExpense.element(),
+        &["OccupancyNet"],
+        OCCUPANCY_EXPENSE_RULE,
+        false,
+    ),
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
@@ -1316,7 +1388,7 @@ pub const RESEARCH_DEVELOPMENT_PART_RULE: &str = "us-gaap/part/research-developm
 /// The ID of the part rule of [`IncomeStatementConcept::InterestExpense`].
 pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
 /// The ID of the part rule of [`IncomeStatementConcept::PretaxIncome`].
-pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@1";
+pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@2";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
 pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation-amortization@1";
 /// The ID of the part rule of [`CashFlowConcept::CapitalExpenditures`].
@@ -1769,15 +1841,28 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         IncomeStatementConcept::PretaxIncome.element(),
         &[
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            // Pretax income by country, of the tax note. It is the whole if no part is foreign.
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
         ],
-        // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing
-        // projects below it, although some filers report this income after income tax. Such a
-        // filer gets no value from the part. Without it, a filer that reports the income of
-        // equity method investments before income tax gets a value that leaves it out.
         &[],
-        &["IncomeLossFromEquityMethodInvestments"],
+        &[],
         PRETAX_INCOME_PART_RULE,
-    ),
+    )
+    // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
+    // below it, although some filers report this income after income tax. Such a filer gets no value
+    // from the first part. Without it, a filer that reports the income of equity method investments
+    // before income tax gets a value that leaves it out. The domestic part holds that income
+    // already, so only the foreign part blocks it.
+    .with_own_other_parts(&[
+        (
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            &[
+                "IncomeLossFromEquityMethodInvestments",
+                "IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
+            ],
+        ),
+        ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic", &["IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign"]),
+    ]),
     // The total of continuing operations is the part of each cash flow total. The flow of
     // discontinued operations is its other part. Neither carries a scope. A filer can report the
     // discontinued operations of all activities as one line,
@@ -2137,6 +2222,9 @@ pub const INVESTMENT_PROCEEDS_TOTAL_RULE: &str = "us-gaap/total/investment-proce
 pub const DEBT_ISSUED_TOTAL_RULE: &str = "us-gaap/total/debt-issued@1";
 /// The ID of the line total rule of [`CashFlowConcept::DebtRepaid`].
 pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
+/// The ID of the line total rule of [`IncomeStatementConcept::ProvisionForCreditLosses`].
+pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
+    "us-gaap/total/provision-for-credit-losses@1";
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
@@ -2272,4 +2360,13 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         DEBT_REPAID_TOTAL_RULE,
     )
     .with_needed_lines(NeededLines::AtLeastOne),
+    // Net interest income before and after the provision. The difference is what the filing takes from
+    // its income, so it comes before the alias list. The filed element can cover another amount.
+    LineTotalDefinition::new(
+        IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        &["InterestIncomeExpenseNet"],
+        PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE,
+    )
+    .with_subtracted_lines(&["InterestIncomeExpenseAfterProvisionForLoanLoss"])
+    .with_order(LineTotalOrder::BeforeAliases),
 ];
