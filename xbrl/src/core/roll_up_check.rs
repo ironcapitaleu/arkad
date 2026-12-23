@@ -68,7 +68,7 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 ///
 /// `templates` gives the groups and the template checks of each period. A period of a bank also gets
 /// the groups of a bank, such as `bank-pretax-income`. A period whose filing has no classified
-/// balance sheet gets no `assets` and no `liabilities`.
+/// balance sheet skips the groups `assets` and `liabilities`.
 ///
 /// A check passes within ±0.1% of the largest absolute value of its values, not of the parent. In
 /// a step, the parent can be near zero while its members are large.
@@ -519,10 +519,11 @@ mod tests {
     use crate::core::confidence::Confidence;
     use crate::core::elements::IncomeStatementConcept;
     use crate::core::elements::statement::cash_flow::CashFlowGroup;
+    use crate::core::filing::Filing;
     use crate::core::period::Duration;
     use crate::core::rule::RuleId;
     use crate::core::scope::Scope;
-    use crate::core::template::Template;
+    use crate::core::template::{Template, TemplateAssignment};
     use crate::tests::fixtures::sample_fact::{date, filing, in_cloud_segment, standardized};
     use crate::tests::fixtures::sample_template::{QUARTER_END, assignment};
 
@@ -1796,13 +1797,17 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the check and the concepts of each [`Finding::RollUpMismatch`] on `facts`, if the
-    /// 10-Q for 2026-09-30 has `template` and an unclassified balance sheet.
-    fn mismatches(template: Template, facts: &Series) -> Vec<(&'static str, Vec<&'static str>)> {
-        let filings = [filing("10-Q", QUARTER_END, "1231")];
-        let assignments = [assignment(&filings[0], template, false)];
-        let templates = PeriodTemplates::new(&filings, &assignments);
-        check_roll_ups(facts, &[], &templates)
+    /// Returns the 10-Q for 2026-09-30, and its assignment of `template` with an unclassified balance
+    /// sheet.
+    fn quarterly_report(template: Template) -> ([Filing; 1], [TemplateAssignment; 1]) {
+        let filing = filing("10-Q", QUARTER_END, "1231");
+        let assignment = assignment(&filing, template, false);
+        ([filing], [assignment])
+    }
+
+    /// Returns the check and the concepts of each [`Finding::RollUpMismatch`] of `findings`.
+    fn mismatches(findings: Vec<Finding>) -> Vec<(&'static str, Vec<&'static str>)> {
+        findings
             .into_iter()
             .filter_map(|finding| match finding {
                 Finding::RollUpMismatch {
@@ -1838,10 +1843,12 @@ mod tests {
     #[test]
     fn should_report_nothing_when_the_pretax_identity_of_a_bank_holds() {
         let facts = jpmorgan_chase("72595");
+        let (filings, assignments) = quarterly_report(Template::Bank);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
 
-        let result = mismatches(Template::Bank, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1849,6 +1856,8 @@ mod tests {
     #[test]
     fn should_report_the_bank_pretax_income_when_the_pretax_identity_of_a_bank_fails() {
         let facts = jpmorgan_chase("70000");
+        let (filings, assignments) = quarterly_report(Template::Bank);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![(
             "bank-pretax-income",
@@ -1860,7 +1869,7 @@ mod tests {
             ],
         )];
 
-        let result = mismatches(Template::Bank, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1868,10 +1877,12 @@ mod tests {
     #[test]
     fn should_report_nothing_when_the_pretax_identity_of_a_bank_fails_for_another_template() {
         let facts = jpmorgan_chase("70000");
+        let (filings, assignments) = quarterly_report(Template::Industrial);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
 
-        let result = mismatches(Template::Industrial, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1879,10 +1890,12 @@ mod tests {
     #[test]
     fn should_not_check_the_assets_group_when_the_balance_sheet_is_not_classified() {
         let facts = assets("30000");
+        let (filings, assignments) = quarterly_report(Template::Industrial);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
 
-        let result = mismatches(Template::Industrial, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1902,10 +1915,12 @@ mod tests {
             "53959",
         );
         let facts = claims_and_costs(claims);
+        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
 
-        let result = mismatches(Template::Insurer, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1917,13 +1932,15 @@ mod tests {
             "80000",
         );
         let facts = claims_and_costs(claims);
+        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![(
             "insurer-claims",
             vec!["PolicyholderBenefitsAndClaims", "BenefitsLossesAndExpenses"],
         )];
 
-        let result = mismatches(Template::Insurer, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1936,10 +1953,102 @@ mod tests {
             "80000",
         );
         let facts = claims_and_costs(claims);
+        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
 
-        let result = mismatches(Template::Insurer, &facts);
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_check_the_insurer_claims_when_dedup_blocks_the_claims() {
+        let claims = income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "80000",
+        );
+        let mut facts = claims_and_costs(claims);
+        facts.blocked = vec![facts.facts[0].series_key()];
+        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_check_the_insurer_claims_when_the_claims_have_two_values() {
+        let claims = income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "80000",
+        );
+        let mut facts = claims_and_costs(claims);
+        facts.facts.push(value(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+            four_months(),
+            "90000",
+        ));
+        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_mixed_starts_when_an_open_group_of_the_template_has_two_exact_starts() {
+        let facts = series(vec![
+            income(IncomeStatementConcept::NoninterestExpense, "100"),
+            value(
+                IncomeStatementConcept::CompensationExpense.element(),
+                four_months(),
+                "60",
+            ),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec!["noninterest-expense"];
+
+        let result: Vec<&str> = check_roll_ups(&facts, &[], &templates)
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::MixedStarts { reason, .. } => Some(reason.as_str()),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_an_equal_check_but_not_an_at_most_check_when_the_sum_is_below_the_whole() {
+        const TERMS: &[(CanonicalElementKind, Weight)] = &[(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+            Weight::Plus,
+        )];
+        let claims = income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "53959",
+        );
+        let facts = claims_and_costs(claims);
+        let slots = Slot::all(&facts, &[]);
+        let checks = [Relation::Equal, Relation::AtMost].map(|relation| {
+            let whole = IncomeStatementConcept::BenefitsLossesAndExpenses.element();
+            TemplateCheck::new("claims", TERMS, relation, whole)
+        });
+
+        let expected_result = [true, false];
+
+        let result = checks.map(|check| slots[0].check_template(&check).is_some());
 
         assert_eq!(result, expected_result);
     }

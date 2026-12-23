@@ -146,7 +146,7 @@ impl TemplateCheck {
         }
     }
 
-    /// Returns the name of the check in kebab case, for example `bank-pretax-income`.
+    /// Returns the name of the check in kebab case, for example `insurer-claims`.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         self.name
@@ -1121,10 +1121,10 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the name of each group that only `template` has, and whether it is closed.
-    fn own_groups(template: Template) -> Vec<(&'static str, bool)> {
-        template
-            .groups()
+    /// Returns the name of each group of `groups` that not every company has, and whether it is
+    /// closed.
+    fn own_groups(groups: impl Iterator<Item = &'static Group>) -> Vec<(&'static str, bool)> {
+        groups
             .skip(statement::groups().count())
             .map(|group| (group.name.as_str(), group.closed))
             .collect()
@@ -1146,7 +1146,7 @@ mod tests {
             ("bank-financing-cash-flow", false),
         ];
 
-        let result = own_groups(template);
+        let result = own_groups(template.groups());
 
         assert_eq!(result, expected_result);
     }
@@ -1163,7 +1163,7 @@ mod tests {
             ("insurer-financing-cash-flow", false),
         ];
 
-        let result = own_groups(template);
+        let result = own_groups(template.groups());
 
         assert_eq!(result, expected_result);
     }
@@ -1180,7 +1180,7 @@ mod tests {
 
         let result = templates.map(|template| {
             (
-                own_groups(template).len(),
+                own_groups(template.groups()).len(),
                 template.required_concepts().len(),
                 template.checks().len(),
             )

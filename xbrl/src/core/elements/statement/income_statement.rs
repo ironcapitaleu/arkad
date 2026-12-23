@@ -251,8 +251,8 @@ pub const GROUPS: &[Group] = &[
 
 /// The groups of a bank whose parent is an income statement concept.
 ///
-/// The first three groups are closed. The derivation visits them in this order, so a derived
-/// `NetInterestIncome` can feed `bank-revenue`.
+/// The first three groups are closed. The derivation visits them in this order. If two groups
+/// can give the same line, the first one wins.
 pub const BANK_GROUPS: &[Group] = &[
     Group {
         name: IncomeStatementGroup::NetInterestIncome.name(),

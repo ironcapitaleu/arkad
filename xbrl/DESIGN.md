@@ -1043,7 +1043,8 @@ parses it.
 - `RollUpMismatch` and `NegativeOther` are new values of `findings.kind`. For a group,
   `concepts` holds the parent first, then the start of a step, then the other members in the order
   of the tables of "Roll-Up Tree". It holds only the members with a value. `reason` holds the name of the group, such as `liabilities`. For the balance sheet identity, `concepts` holds `Assets`, then
-  `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. `confidence` holds the weakest
+  `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. For a template check, `concepts` holds the terms, then the whole,
+  and `reason` holds the name of the check, such as `insurer-claims`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
 - `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
   `IncludesFinanceLeases`, or null for the full scope of the concept.
@@ -2128,7 +2129,7 @@ impl Template {
 
 /// A signed sum of standard concepts that equals another concept, or is at most that concept.
 pub struct TemplateCheck {
-    name: &'static str,                                // "bank-pretax-income"
+    name: &'static str,                                // "insurer-claims"
     terms: &'static [(CanonicalElementKind, Weight)],  // Weight: Plus | Minus
     relation: Relation,                                // Equal | AtMost
     whole: CanonicalElementKind,

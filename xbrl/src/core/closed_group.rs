@@ -62,8 +62,8 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// derives `GrossProfit`.
 ///
 /// `templates` gives the groups of each period. A period of a bank also gets the closed groups of a
-/// bank, such as `bank-revenue`. A period whose filing has no classified balance sheet gets no
-/// `assets` and no `liabilities`.
+/// bank, such as `bank-revenue`. A period whose filing has no classified balance sheet skips the
+/// groups `assets` and `liabilities`.
 ///
 /// The rule reads only values without dimensions. The identities of the tree do not hold for the
 /// value of one segment.
@@ -368,8 +368,10 @@ mod tests {
     use super::*;
     use crate::core::elements::BalanceSheetConcept;
     use crate::core::fact::FactKey;
+    use crate::core::filing::Filing;
     use crate::core::period::{Duration, Period};
     use crate::core::release::{Sha256, TaxonomyRelease};
+    use crate::core::template::TemplateAssignment;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, filing, in_cloud_segment, standardized};
     use crate::tests::fixtures::sample_template::{QUARTER_END, assignment};
@@ -1242,13 +1244,14 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the facts that the rule derives from `facts` if the 10-Q for 2026-09-30 has
-    /// `template` and the flag `classified`.
-    fn derived_with(template: Template, classified: bool, facts: &Series) -> Vec<Summary> {
-        let filings = [filing("10-Q", QUARTER_END, "1231")];
-        let assignments = [assignment(&filings[0], template, classified)];
-        let templates = PeriodTemplates::new(&filings, &assignments);
-        summary(derive_from_closed_groups(facts, &[], &templates))
+    /// Returns the 10-Q for 2026-09-30, and its assignment of `template` with the flag `classified`.
+    fn quarterly_report(
+        template: Template,
+        classified: bool,
+    ) -> ([Filing; 1], [TemplateAssignment; 1]) {
+        let filing = filing("10-Q", QUARTER_END, "1231");
+        let assignment = assignment(&filing, template, classified);
+        ([filing], [assignment])
     }
 
     fn income(concept: IncomeStatementConcept, amount: &str) -> StandardizedFact {
@@ -1269,6 +1272,8 @@ mod tests {
     #[test]
     fn should_derive_the_revenue_and_then_the_noninterest_income_when_the_filing_is_a_bank() {
         let facts = banner();
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![
             derived(
@@ -1283,7 +1288,7 @@ mod tests {
             ),
         ];
 
-        let result = derived_with(Template::Bank, false, &facts);
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1291,10 +1296,12 @@ mod tests {
     #[test]
     fn should_derive_no_line_of_a_bank_when_the_filing_has_another_template() {
         let facts = banner();
+        let (filings, assignments) = quarterly_report(Template::Industrial, true);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = derived_with(Template::Industrial, true, &facts);
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1327,10 +1334,12 @@ mod tests {
     #[test]
     fn should_derive_no_current_subtotal_when_the_balance_sheet_is_not_classified() {
         let facts = only_non_current_subtotals();
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = derived_with(Template::Bank, false, &facts);
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }
@@ -1338,6 +1347,8 @@ mod tests {
     #[test]
     fn should_derive_both_current_subtotals_when_the_balance_sheet_is_classified() {
         let facts = only_non_current_subtotals();
+        let (filings, assignments) = quarterly_report(Template::Industrial, true);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![
             derived(
@@ -1352,7 +1363,7 @@ mod tests {
             ),
         ];
 
-        let result = derived_with(Template::Industrial, true, &facts);
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }

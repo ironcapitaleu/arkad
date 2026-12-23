@@ -1,7 +1,7 @@
 //! # Period Template
 //!
 //! Provides [`PeriodTemplates`], which gives the industry template of each period of an entity.
-//! The rules of the series step read their groups, checks, and required concepts from it.
+//! The template decides the groups, the checks, and the required concepts of a period.
 
 use std::collections::BTreeMap;
 
@@ -40,6 +40,8 @@ pub struct PeriodTemplates<'a> {
 
 impl<'a> PeriodTemplates<'a> {
     /// Creates the [`PeriodTemplates`] of `filings` from their `assignments`.
+    ///
+    /// `assignments` holds at most one assignment without dimensions per filing.
     ///
     /// An assignment with dimensions belongs to a segment member, and one whose filing is not in
     /// `filings` has no period. Neither one counts.
@@ -142,10 +144,8 @@ mod tests {
         filing("10-Q", QUARTER_END, "1231")
     }
 
-    /// Returns `true` for `bank-revenue`, `assets`, and `liabilities` if `templates` gives the group
-    /// to a period of the entity that ends on `end`.
-    fn has_groups(templates: &PeriodTemplates<'_>, end: Date) -> [bool; 3] {
-        let groups = templates.groups_at(&apple(), end);
+    /// Returns `true` for `bank-revenue`, `assets`, and `liabilities` if `groups` holds the group.
+    fn has_groups(groups: &[&Group]) -> [bool; 3] {
         ["bank-revenue", "assets", "liabilities"]
             .map(|name| groups.iter().any(|group| group.name.as_str() == name))
     }
@@ -164,7 +164,7 @@ mod tests {
 
         let expected_result = [false, true, true, false];
 
-        let result = ends.map(|end| has_groups(&templates, end)[0]);
+        let result = ends.map(|end| has_groups(&templates.groups_at(&apple(), end))[0]);
 
         assert_eq!(result, expected_result);
     }
@@ -182,7 +182,7 @@ mod tests {
 
         let expected_result = [true, false, false];
 
-        let result = has_groups(&templates, QUARTER_END);
+        let result = has_groups(&templates.groups_at(&apple(), QUARTER_END));
 
         assert_eq!(result, expected_result);
     }
@@ -197,7 +197,7 @@ mod tests {
 
         let expected_result = [true, true, true];
 
-        let result = has_groups(&templates, QUARTER_END);
+        let result = has_groups(&templates.groups_at(&apple(), QUARTER_END));
 
         assert_eq!(result, expected_result);
     }
@@ -213,7 +213,7 @@ mod tests {
 
         let expected_result = [false, true, true];
 
-        let result = has_groups(&templates, QUARTER_END);
+        let result = has_groups(&templates.groups_at(&apple(), QUARTER_END));
 
         assert_eq!(result, expected_result);
     }
