@@ -6,8 +6,11 @@
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
 //! one total across releases. It holds no part of the total. `DebtChange` and `StockIssued` are the
 //! exceptions: each later concept of their lists is a part, and a sibling that no other concept maps
-//! lands in the other line. A concept that covers another scope than the total, such as cash without
-//! restricted cash or debt with finance leases, names its [`Scope`] in `with_scopes`.
+//! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
+//! commercial paper next to other short-term debt.
+//!
+//! A concept that covers another scope than the total, such as cash without restricted cash or debt
+//! with finance leases, names its [`Scope`] in `with_scopes`.
 //!
 //! If no concept equals the whole standard concept, the list is empty. Then only the line total
 //! gives a value, as for `DebtIssued`.
