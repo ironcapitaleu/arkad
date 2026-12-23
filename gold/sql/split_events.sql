@@ -492,6 +492,7 @@ WITH RECURSIVE
         period_end,
         LAG(filed) OVER by_filing AS previous_filed,
         shares / LAG(shares) OVER by_filing AS ratio,
+        earnings IS NOT NULL AND LAG(earnings) OVER by_filing IS NOT NULL AS has_earnings,
         SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio,
         IF(
           net_income_unit = LAG(net_income_unit) OVER by_filing,
@@ -515,10 +516,31 @@ WITH RECURSIVE
       )
     )
   ),
+  -- The filings that show one split ratio, with the same net income, for two or more periods. A pair
+  -- without earnings per share needs such a filing: one period alone can hold a value in a wrong scale.
+  -- If the earnings of one period contradict the ratio or are zero, the filing confirms no split of
+  -- that ratio. For earnings of zero, the comparison gives null, and COALESCE makes it false. If
+  -- only one filing gives a value, the earnings count as missing, even if the value is zero. A
+  -- period without a net income in both filings confirms nothing.
+  repeated_ratios AS (
+    SELECT cik, filing_id, split.numerator, split.denominator
+    FROM average_pairs
+    WHERE split IS NOT NULL
+    GROUP BY cik, filing_id, split.numerator, split.denominator
+    HAVING COUNTIF(is_same_income OR is_same_income_to_parent) >= 2
+      AND COUNTIF(
+        has_earnings
+        AND NOT COALESCE(
+          ABS(SAFE.LN(ABS(earnings_ratio)) + LN(ratio)) < ABS(LN(ratio)) / 2,
+          FALSE
+        )
+      ) = 0
+  ),
   -- The pairs that show a split of their own, numbered per company in the order of filing. The
   -- earnings per share confirm a split: they change by the inverse of its ratio, within half of the
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
-  -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out.
+  -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out. If one of the
+  -- two filings gives no earnings per share, `repeated_ratios` confirms the split in their place.
   -- A split changes no amount of money, so the net income of the period must be the same. A correction
   -- of up to 10% of the larger value is allowed. The sign of the income does not count either. After a
   -- merger, a filing can show the past of the other company, with another income. One of the two
@@ -556,6 +578,11 @@ WITH RECURSIVE
           pair.period_start DESC
       ) AS position
     FROM average_pairs AS pair
+    LEFT JOIN repeated_ratios AS repeated
+      ON repeated.cik = pair.cik
+      AND repeated.filing_id = pair.filing_id
+      AND repeated.numerator = pair.split.numerator
+      AND repeated.denominator = pair.split.denominator
     LEFT JOIN counted_events AS event
       ON event.cik = pair.cik
       AND (
@@ -580,7 +607,11 @@ WITH RECURSIVE
         )
       )
     WHERE pair.split IS NOT NULL
-      AND ABS(SAFE.LN(ABS(pair.earnings_ratio)) + LN(pair.ratio)) < ABS(LN(pair.ratio)) / 2
+      AND IF(
+        pair.has_earnings,
+        ABS(SAFE.LN(ABS(pair.earnings_ratio)) + LN(pair.ratio)) < ABS(LN(pair.ratio)) / 2,
+        repeated.cik IS NOT NULL
+      )
       AND COALESCE(
         pair.is_same_income OR pair.is_same_income_to_parent,
         pair.is_same_income,
