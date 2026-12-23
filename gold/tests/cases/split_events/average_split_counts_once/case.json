@@ -1,0 +1,6 @@
+{
+  "description": "Company 1: three later filings each restate another period for one split of 2 for 1, and the last one compares with a filing from before the split. The split counts once. Company 2: a second split of 2 for 1 comes after the filing that shows the first one, so both count.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

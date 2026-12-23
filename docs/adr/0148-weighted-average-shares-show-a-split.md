@@ -36,6 +36,61 @@ of the same past period, and the later value is the earlier one times the split 
    once.
 5. **A value in a wrong scale shows no split**, as for the two other rules.
 
+## Amendment 1: The Earnings per Share Confirm the Split
+
+Date: 2026-12-23. Decided by: the agent of [STA-912](https://linear.app/state-machine/issue/STA-912),
+accessed 2026-12-23. Reason: a test of the rule on every company shows which check stops a value in a
+wrong scale.
+
+1. **The basic earnings per share must confirm the ratio.** This says how item 5 of the decision
+   works. After a split, the earnings per share of the same period change by the inverse of the ratio.
+   A pair without two earnings values other than zero shows no split.
+2. **A pair counts only if its two filings enclose no counted split.** The totals and the classes come
+   first. So one split counts once, also when each later filing restates another period.
+3. **A total of another ratio wins if it encloses the split of an average.** The totals can show 1 for
+   50 over two splits, and an average the first of the two, 1 for 10. The total holds both, so the
+   average does not count. A total holds the split if its ratio is larger and in the same direction.
+   Four companies have such a total. If two filings in a row show different ratios, both count. This
+   is so at 15 companies. Read by hand, 11 of them made two splits, such as Jiuzi Holdings and SU
+   Group. TransCode Therapeutics and Stablecoin Development made one, and gold counts it twice. At
+   PURE Bioscience and Bridgeway National, a later filing gives the totals from before the split, so
+   gold shows a split and its reverse. This is correct for Bridgeway National, whose averages also go
+   back. It is wrong for PURE Bioscience, whose later filing repeats one old total.
+4. **Two ratios that differ by less than 3% are one split.** One company shows 1 for 95 in its totals
+   and 1 for 97 in its averages.
+5. **Two splits of one ratio in two neighboring filings count once.** The averages can show a split in
+   the latest filing that the totals compare with. Read by hand, this is one split in each of the 10
+   companies that show it: the filing restates its averages and leaves the past totals.
+6. **An average less than nine months before a total of the same ratio shows the same split.** This is
+   the limit that `split_events` uses for two totals. Three companies, such as Alaska Air Group,
+   restate their past totals two or more filings after their averages. MARA Holdings shows the ratio
+   again after 18 months, and both splits count. No company lies between 8 and 17 months. No limit
+   applies if the total comes first, or between two averages. Up to a distance of 18 months, the test
+   found no split that counts twice in these two orders.
+
+The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
+of gold on 2026-12-23:
+
+- The rule adds 578 splits of 510 companies: 396 reverse splits and 182 forward splits.
+- The test drops amendments, as gold does. `gold.mirror_filings` names them, because the bulk file
+  gives some of them the form of the original filing. In a sample of 1 in 40 companies, these are
+  79 of 461 amendments.
+- For 93 of the 578, the totals or the classes show the same split in a later filing. The rule moves
+  these splits to the earlier filing.
+- The earnings contradict 100 other changes that look like new splits. Agenus is one: its
+  average changes by 50:1 on paper, while its loss per share grows by a factor of 20. The company
+  made a reverse split of 1:20, and its older values are in thousands.
+- The scale check of the two other rules does not stop such a value. It drops only a value 500 times
+  above or below the median.
+- Berkshire Hathaway shows no split.
+
+Rejected: a pair without earnings counts too. It finds more splits, but nothing then separates a
+split from a wrong scale, and one false split changes every older value of the company.
+
+Source: the file `companyfacts.zip` of the SEC
+([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
+accessed 2026-12-23), and `gold.split_events` and `gold.mirror_filings` in dev, on 2026-12-23.
+
 ## Options Considered
 
 | Option | Found | Verdict |

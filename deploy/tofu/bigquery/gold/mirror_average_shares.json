@@ -1,0 +1,68 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per silver unit, filing, and period with a weighted average of the common shares of the whole company. A filing in an instance unit and in a Notes unit has each period twice",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the average"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the period"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period"
+    },
+    {
+      "name": "shares",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The weighted average shares of basic earnings per share as filed, null if the transform blocked it"
+    },
+    {
+      "name": "earnings_per_share",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The basic earnings per share of the same filing and period, null if the filing gives none or the transform blocked it"
+    },
+    {
+      "name": "filed",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The date the SEC received the filing"
+    },
+    {
+      "name": "accepted",
+      "type": "TIMESTAMP",
+      "mode": "NULLABLE",
+      "description": "The time the SEC accepted the filing"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the silver unit, such as `instance`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the silver unit that holds the average"
+    }
+  ]
+}
