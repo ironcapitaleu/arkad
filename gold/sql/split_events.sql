@@ -549,8 +549,8 @@ WITH RECURSIVE
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
-  --    1 for 95 and 1 for 97 are one split. Case 3 and the final join repeat this limit, so change
-  --    all three together.
+  --    1 for 95 and 1 for 97 are one split. Case 3, `found_events`, and the final SELECT repeat
+  --    this limit, so change all four together.
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
@@ -644,32 +644,166 @@ WITH RECURSIVE
     SELECT average_splits.*
     FROM counted_averages
     JOIN average_splits USING (cik, position)
+  ),
+  -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
+  -- That filing can be the one the event compares with: it restates the average and leaves the total. An
+  -- average from before that filing shows the same split if it is less than nine months older than the
+  -- event, as in `successors`. Otherwise it shows an earlier split, so the event stays.
+  found_events AS (
+    SELECT
+      event.cik,
+      event.filing_id,
+      event.filed,
+      event.previous_filed,
+      event.numerator,
+      event.denominator
+    FROM counted_events AS event
+    LEFT JOIN average_events AS average
+      ON average.cik = event.cik
+      AND ABS(
+        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
+      ) < 0.03
+      AND (
+        average.filed >= event.previous_filed
+        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
+      )
+      AND average.filed < event.filed
+    WHERE average.cik IS NULL
+    UNION ALL
+    SELECT
+      cik,
+      filing_id,
+      filed,
+      previous_filed,
+      numerator,
+      denominator
+    FROM average_events
+  ),
+  -- The averages of each company. `is_newest` marks the average of the newest period of a filing, and
+  -- of the shortest one that ends then. It shows a change of the share count the most.
+  company_averages AS (
+    SELECT
+      cik,
+      ARRAY_AGG(
+        STRUCT(filing_id, filed, accepted, period_start, period_end, shares, is_newest)
+      ) AS averages
+    FROM (
+      SELECT
+        *,
+        ROW_NUMBER() OVER (
+          PARTITION BY cik, filing_id
+          ORDER BY period_end DESC, period_start DESC
+        ) = 1 AS is_newest
+      FROM averages
+    )
+    GROUP BY cik
+  ),
+  -- Each event with the newest average from before its split.
+  sized_events AS (
+    SELECT
+      event.*,
+      company.averages,
+      (
+        SELECT shares
+        FROM UNNEST(company.averages)
+        WHERE is_newest
+          AND filed <= event.previous_filed
+        ORDER BY filed DESC, accepted DESC, filing_id DESC
+        LIMIT 1
+      ) AS old_shares
+    FROM found_events AS event
+    LEFT JOIN company_averages AS company USING (cik)
+  ),
+  -- `last_old_filed` is the date of the last filing before the event that still has the old size: on a
+  -- log scale, its newest average lies closer to `old_shares` than to the shares after the split.
+  bounded_events AS (
+    SELECT
+      *,
+      (
+        SELECT IFNULL(MAX(filed), event.previous_filed)
+        FROM UNNEST(event.averages)
+        WHERE is_newest
+          AND filed > event.previous_filed
+          AND filed < event.filed
+          AND LN(shares / event.old_shares) / LN(event.numerator / event.denominator) <= 0.5
+      ) AS last_old_filed
+    FROM sized_events AS event
+  ),
+  -- `first_filing` is the first filing before the event that already has the new shares. The first
+  -- filing from the event on that gives one of its periods again repeats the average within 1%, so no
+  -- split lies between the two. A company can also copy an old average by mistake, so the size must
+  -- agree too, in this filing and in each one up to the event.
+  dated_events AS (
+    SELECT
+      * EXCEPT (averages),
+      (
+        SELECT AS STRUCT filing_id, filed
+        FROM (
+          SELECT
+            average.filing_id,
+            average.filed,
+            average.accepted,
+            average.shares,
+            ARRAY_AGG(
+              later.shares
+              ORDER BY later.filed, later.accepted, later.filing_id
+              LIMIT 1
+            )[OFFSET(0)] AS later_shares
+          FROM UNNEST(event.averages) AS average
+          JOIN UNNEST(event.averages) AS later
+            ON later.period_start = average.period_start
+            AND later.period_end = average.period_end
+          WHERE average.filed > event.last_old_filed
+            AND average.filed < event.filed
+            AND later.filed >= event.filed
+          GROUP BY
+            average.filing_id, average.filed, average.accepted, average.period_start,
+            average.period_end, average.shares
+        )
+        WHERE event.old_shares IS NOT NULL
+          AND ABS(later_shares / shares - 1) < 0.01
+        ORDER BY filed, accepted, filing_id
+        LIMIT 1
+      ) AS first_filing
+    FROM bounded_events AS event
+  ),
+  -- `split_filed` is the date of the split. `others` holds the events of the company, to find a split
+  -- that two events show.
+  company_events AS (
+    SELECT
+      *,
+      ARRAY_AGG(STRUCT(filed, previous_filed, split_filed, numerator, denominator))
+        OVER (PARTITION BY cik) AS others
+    FROM (
+      SELECT
+        *,
+        COALESCE(first_filing.filed, filed) AS split_filed
+      FROM dated_events
+    )
   )
--- An event from totals or classes drops out if an average shows the same split in an earlier filing.
--- That filing can be the one the event compares with: it restates the average and leaves the total. An
--- average from before that filing shows the same split if it is less than nine months older than the
--- event, as in `successors`. Otherwise it shows an earlier split, so the event stays.
-SELECT
-  event.cik,
-  event.filing_id,
-  event.filed,
-  event.numerator / event.denominator AS ratio
-FROM counted_events AS event
-LEFT JOIN average_events AS average
-  ON average.cik = event.cik
-  AND ABS(
-    (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
-  ) < 0.03
-  AND (
-    average.filed >= event.previous_filed
-    OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
-  )
-  AND average.filed < event.filed
-WHERE average.cik IS NULL
-UNION ALL
+-- An event belongs to the first filing on the new share basis. A filing without a period from before
+-- the split does not show the split itself, so an event can lie on a later filing at first. The
+-- window of an event starts the day after its earlier filing and ends on the day of its later filing.
+-- Two events of one ratio show one split if the date of one lies in the window of the other. Two
+-- splits in one window would show the ratio twice over. The earlier date counts.
 SELECT
   cik,
-  filing_id,
-  filed,
+  COALESCE(first_filing.filing_id, filing_id) AS filing_id,
+  split_filed AS filed,
   numerator / denominator AS ratio
-FROM average_events
+FROM company_events AS event
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM UNNEST(event.others) AS other
+  WHERE (
+      other.split_filed < event.split_filed
+      OR (other.split_filed = event.split_filed AND other.filed < event.filed)
+    )
+    AND (
+      other.split_filed > event.previous_filed
+      OR (event.split_filed > other.previous_filed AND event.split_filed <= other.filed)
+    )
+    AND ABS(
+      (other.numerator * event.denominator) / (other.denominator * event.numerator) - 1
+    ) < 0.03
+)

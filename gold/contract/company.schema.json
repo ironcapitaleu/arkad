@@ -99,7 +99,7 @@
             "required": ["filed", "ratio"],
             "additionalProperties": false,
             "properties": {
-              "filed": { "description": "The date of the first filing that shows the split.", "$ref": "#/$defs/date" },
+              "filed": { "description": "The date of the first filing with the new shares, as far as gold can tell.", "$ref": "#/$defs/date" },
               "ratio": { "description": "The number of new shares per old share.", "type": "number", "exclusiveMinimum": 0 }
             }
           }
