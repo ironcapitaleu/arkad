@@ -165,9 +165,10 @@ accessed 2026-12-23).
   accessed 2026-12-23).
 - **Fix.** A fix changes the rule across filings, so
   [STA-990](https://linear.app/state-machine/issue/STA-990) (accessed 2026-12-23) holds it. The error
-  needs the candidates of both filings, and an older filing gets them only from a full replay. If the
-  replay runs after the fix, it writes the correct values. If it runs before, the 18 filers get the
-  errors until the series are written again. The project lead decides when the replay runs.
+  needs the candidates of both filings. New filings have them, and an older filing gets them only from
+  a full replay. If the replay runs after the fix, it writes the correct values. If it runs before, the
+  18 filers get the errors until the series are written again. If the fix adds a rule kind, that needs
+  a second full replay. The project lead decides when the replay runs.
 - **Not a narrow part.** A narrow part gives way only to a higher total
   ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). The combined line is higher than the
   benefits, so the mark has no effect.
