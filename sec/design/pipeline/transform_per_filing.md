@@ -353,8 +353,8 @@ pub struct FilingRows {
   both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements. A unit of
   `transform_version` 11 or later holds them. A unit of an older version gets them from the full
   replay of STA-896, which the project lead starts.
-- `StandardizeFiling` gives one candidate per filed weighted average of shares without dimensions,
-  basic and diluted
+- `StandardizeFiling` gives one candidate per period for the basic and one for the diluted weighted
+  average shares, from the values without dimensions. One filed value for both gives two candidates
   ([ADR 0148](../../../docs/adr/0148-weighted-average-shares-show-a-split.md)). A unit of
   `transform_version` 12 or later holds them. A unit of an older version gets them from a full
   replay, which the project lead starts.

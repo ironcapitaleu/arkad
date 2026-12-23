@@ -10,8 +10,8 @@
 
 Gold finds a stock split if two filings give a share count for the same date, and the counts differ
 by a split ratio. [ADR 0145](0145-splits-without-a-filed-total.md) holds the two rules: one for
-totals and one for classes. Its Amendment 1 lists 12 real splits that both rules miss once the sum
-over the classes is gone. For these companies, the shares and the earnings per share before the
+totals and one for classes. Its Amendment 1 counts 12 real splits that both rules miss once the sum
+over the classes is gone. "Measurements" names the 12 companies. For these companies, the shares and the earnings per share before the
 split stay unadjusted.
 
 A company divides its earnings by the weighted average shares of the period. After a split, US GAAP
@@ -107,7 +107,8 @@ within 0.5% of a split ratio. Gold already had 216 of these splits. Of the 21 ot
 - The restatement after a split: SEC staff, Topic 4.D, which cites ASC 260-10-55-12
   ([Codification of Staff Accounting Bulletins, Topic 4](https://www.sec.gov/interps/account/sabcodet4.htm),
   accessed 2026-12-23).
-- The 12 splits: ADR 0145, Amendment 1. Their averages: `data.sec.gov/api/xbrl/companyconcept`, with
+- The 12 splits: ADR 0145, Amendment 1, gives the count. The list of the companies comes from the
+  review by hand of its 49 lost splits, which STA-912 holds. Their averages: `data.sec.gov/api/xbrl/companyconcept`, with
   the CIK and the two elements `WeightedAverageNumberOfSharesOutstandingBasic` and
   `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, read on 2026-12-23.
 - The 4,480 companies: `silver.as_is_facts_all_units` in dev with `source = 'notes'`, the unit keys

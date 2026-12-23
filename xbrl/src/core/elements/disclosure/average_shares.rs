@@ -9,8 +9,8 @@ innermost_concepts! {
     /// The average number of common shares outstanding over a period, weighted by time.
     ///
     /// A company divides its earnings by it to get earnings per share. The diluted average also
-    /// counts securities that can become common shares. It adds to no line of a statement and does
-    /// not add over periods. Each value is in `shares`.
+    /// counts securities that can become common shares. Neither average adds to a line
+    /// of a statement or adds over periods. Each value is in `shares`.
     pub enum AverageSharesConcept in Disclosure(DisclosureConcept::AverageShares) {
         /// The weighted average shares of basic earnings per share.
         WeightedAverageSharesBasic => "Weighted Average Shares (Basic)",
