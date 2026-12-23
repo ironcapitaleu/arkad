@@ -250,3 +250,14 @@ run "should_reject_an_empty_dkim_key" {
 
   expect_failures = [var.mail_dkim_key]
 }
+
+run "should_reject_a_dkim_key_over_255_characters" {
+  command = plan
+
+  variables {
+    # `p=` and 254 characters: one more than the limit.
+    mail_dkim_key = "p=${join("", [for _ in range(254) : "A"])}"
+  }
+
+  expect_failures = [var.mail_dkim_key]
+}

@@ -25,8 +25,8 @@ resource "cloudflare_dns_record" "mail_return_path" {
   comment = "SPF and bounces of Resend (${var.environment})"
 }
 
-# The policy covers the domain and each subdomain. `p=none` asks a receiving server to deliver a
-# mail that fails the check.
+# The policy covers the domain and each subdomain. `p=none` requests no action for a mail that fails
+# the check, so the receiving server decides.
 resource "cloudflare_dns_record" "dmarc" {
   zone_id = data.cloudflare_zone.zones[var.canonical_domain].id
   name    = "_dmarc.${var.canonical_domain}"

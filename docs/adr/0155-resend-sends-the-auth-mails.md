@@ -31,7 +31,8 @@ The sign-in needs the templates, because they hold the code and the link
 2. **Each environment sends from `mail.<canonical domain>`**, such as `mail.arkadic.dev`, in the
    Resend region `eu-west-1`. A subdomain keeps the reputation of these mails apart from the main
    domain.
-3. **OpenTofu creates the DNS records.** The domain and the API key in Resend are made by hand.
+3. **OpenTofu creates the DNS records.** The owner makes the domain and the API key in Resend by
+   hand.
 
 ## Options Considered
 
@@ -52,11 +53,16 @@ Compared on 2026-12-23 from the documentation of the services and the two ticket
 
 - Both environments share the 100 mails a day if they use one Resend account.
 - `mail.<canonical domain>` has no MX record, so nobody can reply to a sign-in mail.
-- The DMARC policy is `p=none`. A receiving server gets no request to reject a forged mail.
+- The DMARC record is on the canonical domain, so it covers every mail of that domain and of its
+  subdomains. The policy is `p=none`. A receiving server gets no request to reject a forged mail.
+- Resend receives the email address of each user who signs in.
 
 ## Open Questions
 
-- When to set a stricter DMARC policy. The first real users in production raise this question.
+- When to set a stricter DMARC policy. The first real users in production raise this question. The
+  record names no address for reports (`rua`), so no data shows yet when a stricter policy is safe.
+- Whether the project needs a data processing agreement with Resend. The owner answers this before
+  the first real user signs up.
 - When to pay for Resend. A day near 100 mails reopens the choice of the plan.
 
 ## Sources
