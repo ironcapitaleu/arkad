@@ -1116,6 +1116,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         BalanceSheetConcept::HeldToMaturitySecurities.element(),
         &[
             "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            // The amount before the allowance. It names no scope: `xbrl/DESIGN.md`, "Lines of the
+            // Bank", lists it as a known limit.
             "HeldToMaturitySecurities",
         ],
         HELD_TO_MATURITY_SECURITIES_RULE,
