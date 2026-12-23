@@ -3032,20 +3032,22 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   lists from the definitions, so the `xbrl` crate holds each list once. Each definition names its rule ID as a
   const next to the list. The rule name is the kebab case of the standard concept, at version 1,
   for example `us-gaap/alias/operating-cash-flow@1`.
-- An alias list holds only concepts that equal the whole standard concept, such as the names of
-  one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
-  (see "Lines of Every Template") and `ReinsuranceRecoverables` (see "Lines of the Insurer"). A later concept that is no part can still be narrower than the
-  first, as for `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider
-  than its standard concept joins only if its values name a scope, as the debt with finance leases
-  does. The second concepts of `HeldToMaturitySecurities` and
-  `PremiumsReceivable` are the exceptions. Without a
-  scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
-  confidence does not show it. For example, `ReceivablesNetCurrent` also holds
-  receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
-  `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
-  other parts are the concepts that sum to the total with the part: the siblings of the part, and
-  the siblings of each concept between the part and the total, in the 2026 calculation tree.
+- An alias list holds only concepts that equal the whole standard concept, such as the names of one
+  total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
+  (see "Lines of Every Template") and `ReinsuranceRecoverables` (see "Lines of the Insurer"). A
+  later concept that is no part can still be narrower than the first, as for
+  `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider than its
+  standard concept joins only if its values name a scope, as the debt with finance leases does. The
+  second concepts of `HeldToMaturitySecurities` and `PremiumsReceivable` are the exceptions. Without
+  a scope, such a concept gives the standard concept a different meaning per filer, and the
+  `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds receivables
+  that are not from customers, so it is not an alias of `AccountsReceivable`. The second concepts of
+  `PolicyholderDeposits` and `PolicyholderWithdrawals` are separate lines.
+- Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
+  only through the part rule, `us-gaap/part/<standard concept>@<version>`. `PART_CONCEPTS` in
+  `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
+  concepts that sum to the total with the part: the siblings of the part, and the siblings of each
+  concept between the part and the total, in the 2026 calculation tree.
   - An other part in `other_part_trees` also counts with each concept below it, because filers
     often report those concepts instead. Of the concepts below `NoninterestIncome`,
     `NetInvestmentIncome`, and `InterestIncomeExpenseAfterProvisionForLoanLoss`, only

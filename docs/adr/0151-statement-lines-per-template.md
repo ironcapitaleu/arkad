@@ -110,15 +110,17 @@ accessed 2026-12-23).
 - **`ReinsuranceRecoverables`.** The calculation tree makes the total the sum of the part and
   `PrepaidReinsurancePremiums`. 14 filers report the total and the part, and for none of them is the
   total that sum. For 7 of the 14, the total equals the part, and all 7 also report prepaid premiums
-  above zero. So the total of these filers leaves out the prepaid premiums, and the part is the correct
-  value. 22 of the 28 filers with only the part also report the prepaid premiums. The part rule would
-  drop their values, which is the case that Amendment 1 allows.
+  above zero. So the total of these filers leaves out the prepaid premiums, and the part is the
+  correct value. The other 7 report a total that differs from the part and from the sum. 22 of the
+  28 filers with only the part also report the prepaid premiums. The part rule would drop their
+  values, which is the case that Amendment 1 allows.
 - **`PremiumsReceivable`.** Without the second name, the 25 filers get no value. The name gets no
   `Scope`, because gold drops each scope that it does not list, so a new scope would hide the value.
   This reason holds for no other wider concept: the project lead fixed this list.
 - **`PolicyholderDeposits` and `PolicyholderWithdrawals`.** For the year 2024 (frame `CY2024`), 17 and
-  18 filers report only the second name, and 2 and 1 filers report both. In one filer the two amounts
-  are equal, so a sum would count them twice. In the other, the value leaves out 796 million USD.
+  18 filers report only the second name, and 2 and 1 filers report both. For both concepts, the two
+  amounts of CIK 318673 are equal, so a sum would count them twice. For CIK 850141,
+  `PolicyholderDeposits` leaves out 796 million USD.
 - **Cost.** `ReinsuranceRecoverables` and the two cash flow concepts can be too low, and
   `PremiumsReceivable` can be too high. No finding shows it.
 - **Limit.** The count holds one date. It does not say which of the 28 filers have a larger total.

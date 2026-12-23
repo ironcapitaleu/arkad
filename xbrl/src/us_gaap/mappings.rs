@@ -15,7 +15,8 @@
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`. `HeldToMaturitySecurities`
 //! and `PremiumsReceivable` are the exceptions: the second concept of each list is wider, and it
-//! names no scope.
+//! names no scope. The second concepts of `PolicyholderDeposits` and `PolicyholderWithdrawals` are
+//! separate lines.
 //!
 //! If no concept equals the whole standard concept, the list is empty. Then only the line total
 //! gives a value, as for `DebtIssued`.
