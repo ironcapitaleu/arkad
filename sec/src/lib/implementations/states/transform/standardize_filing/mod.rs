@@ -350,7 +350,7 @@ mod tests {
     async fn should_give_candidates_when_standardizing_the_fixture_filing() {
         let input = fixture_parsed_filing().await;
 
-        let expected_result = 129;
+        let expected_result = 133;
 
         let result = output_of(input).await.candidates.len();
 
@@ -379,7 +379,7 @@ mod tests {
     async fn should_drop_the_debt_maturity_bucket_when_the_filing_reports_no_fiscal_year() {
         let input = parsed_filing_with_debt_maturity_bucket().await;
 
-        let expected_result = 129;
+        let expected_result = 133;
 
         let result = output_of(input).await.candidates.len();
 
@@ -394,7 +394,7 @@ mod tests {
                 .expect("Given a hardcoded fiscal period, the creation should always succeed"),
         );
 
-        let expected_result = 130;
+        let expected_result = 134;
 
         let result = output_of(input).await.candidates.len();
 
@@ -587,7 +587,7 @@ mod tests {
 
         let expected_result = serde_json::json!({
             "accession_number": "0001628280-26-068246",
-            "candidates_count": 129,
+            "candidates_count": 133,
             "conflicts_count": 0,
         });
 
