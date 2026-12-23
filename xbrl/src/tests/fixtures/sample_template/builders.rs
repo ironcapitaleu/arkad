@@ -14,7 +14,7 @@ use crate::core::period::{Duration, Period};
 use crate::core::rule::RuleId;
 use crate::core::taxonomy::registry::Registry;
 use crate::core::template::{Template, TemplateAssignment};
-use crate::tests::fixtures::sample_fact::{date, fact, source, standardized};
+use crate::tests::fixtures::sample_fact::{date, fact, filing, source, standardized};
 use crate::us_gaap::UsGaap;
 
 /// The period of report and the balance sheet date of the template tests.
@@ -93,4 +93,20 @@ pub fn assignment(filing: &Filing, template: Template, classified: bool) -> Temp
         reason: "No rule matched".to_owned(),
         inputs: assets.inputs,
     }
+}
+
+/// Returns the 10-Q for [`QUARTER_END`], and its [`assignment`] of `template` with the flag
+/// `classified`.
+///
+/// # Panics
+///
+/// Panics if the hardcoded filing breaks its form. It does not.
+#[must_use]
+pub fn quarterly_report(
+    template: Template,
+    classified: bool,
+) -> ([Filing; 1], [TemplateAssignment; 1]) {
+    let filing = filing("10-Q", QUARTER_END, "1231");
+    let assignment = assignment(&filing, template, classified);
+    ([filing], [assignment])
 }

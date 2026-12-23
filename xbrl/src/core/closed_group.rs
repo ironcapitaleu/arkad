@@ -111,8 +111,8 @@ pub fn derive_from_closed_groups(
     loop {
         let before = derived.len();
         for (group, members) in &closed {
-            for (slot, _) in slots.iter().filter(|(_, groups)| groups.contains(group)) {
-                if let Some(fact) = known.derive(group, members, slot) {
+            for (slot, groups) in slots.iter().filter(|(_, groups)| groups.contains(group)) {
+                if let Some(fact) = known.derive(group, members, slot, groups) {
                     known.insert(slot.clone(), fact.clone());
                     derived.push(fact);
                 }
@@ -299,8 +299,14 @@ impl KnownValues {
     }
 
     /// Returns the value that `group` with `members` gives for its one unknown member in `slot`,
-    /// or `None` if the group gives no value.
-    fn derive(&self, group: &Group, members: &[Member], slot: &Slot) -> Option<StandardizedFact> {
+    /// or `None` if the group gives no value. `groups` holds the groups of the period.
+    fn derive(
+        &self,
+        group: &Group,
+        members: &[Member],
+        slot: &Slot,
+        groups: &[&Group],
+    ) -> Option<StandardizedFact> {
         let values = self.values.get(slot)?;
         let value_of = |concept| match values.get(&concept).map(Vec::as_slice) {
             Some([fact]) => Some(fact),
@@ -311,7 +317,9 @@ impl KnownValues {
                 .get(&concept)
                 .map_or_else(Vec::new, |facts| facts.iter().collect())
         };
-        if mixed_starts(*group, facts_of).is_some() || mixed_scopes(*group, value_of).is_some() {
+        if mixed_starts(*group, groups, facts_of).is_some()
+            || mixed_scopes(*group, value_of).is_some()
+        {
             return None;
         }
         let blocked = self.blocked.get(slot);
@@ -368,13 +376,11 @@ mod tests {
     use super::*;
     use crate::core::elements::BalanceSheetConcept;
     use crate::core::fact::FactKey;
-    use crate::core::filing::Filing;
     use crate::core::period::{Duration, Period};
     use crate::core::release::{Sha256, TaxonomyRelease};
-    use crate::core::template::TemplateAssignment;
     use crate::core::unit::Unit;
-    use crate::tests::fixtures::sample_fact::{date, filing, in_cloud_segment, standardized};
-    use crate::tests::fixtures::sample_template::{QUARTER_END, assignment};
+    use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
+    use crate::tests::fixtures::sample_template::{QUARTER_END, quarterly_report};
 
     /// The concept, value, confidence, and rule of a derived fact.
     type Summary = (CanonicalElementKind, BigDecimal, Confidence, String);
@@ -1244,16 +1250,6 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the 10-Q for 2026-09-30, and its assignment of `template` with the flag `classified`.
-    fn quarterly_report(
-        template: Template,
-        classified: bool,
-    ) -> ([Filing; 1], [TemplateAssignment; 1]) {
-        let filing = filing("10-Q", QUARTER_END, "1231");
-        let assignment = assignment(&filing, template, classified);
-        ([filing], [assignment])
-    }
-
     fn income(concept: IncomeStatementConcept, amount: &str) -> StandardizedFact {
         value(concept.element(), quarter(), amount)
     }
@@ -1364,6 +1360,64 @@ mod tests {
         ];
 
         let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_revenue_of_a_bank_when_the_lines_of_the_revenue_have_two_exact_starts() {
+        let facts = series(vec![
+            value(
+                IncomeStatementConcept::NetInterestIncome.element(),
+                since(date(2026, 6, 1)),
+                "60",
+            ),
+            income(IncomeStatementConcept::NoninterestIncome, "40"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "10"),
+            income(IncomeStatementConcept::NoninterestExpense, "50"),
+            income(IncomeStatementConcept::PretaxIncome, "30"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_bank_step_of_the_pretax_income_when_the_pretax_income_has_no_value() {
+        let facts = series(vec![
+            value(
+                IncomeStatementConcept::NoninterestExpense.element(),
+                since(date(2026, 6, 1)),
+                "50",
+            ),
+            income(IncomeStatementConcept::NetIncome, "30"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+        let groups = templates.groups_at(&facts.facts[0].entity, QUARTER_END);
+        let net_income = groups
+            .iter()
+            .find(|group| group.name.as_str() == "net-income")
+            .expect("Given a bank, the groups should always hold the net income step");
+        let facts_of = |concept| {
+            facts
+                .facts
+                .iter()
+                .filter(|fact| fact.concept == concept)
+                .collect()
+        };
+
+        let expected_result = Some(vec![
+            IncomeStatementConcept::NetIncome.element(),
+            IncomeStatementConcept::NoninterestExpense.element(),
+        ]);
+
+        let result = mixed_starts(**net_income, &groups, facts_of);
 
         assert_eq!(result, expected_result);
     }

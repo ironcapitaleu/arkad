@@ -267,7 +267,7 @@ pub enum Finding {
     },
 }
 
-/// The check of the roll-up tree that a [`Finding::RollUpMismatch`] fails.
+/// The check that a [`Finding::RollUpMismatch`] fails.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RollUpCheck {

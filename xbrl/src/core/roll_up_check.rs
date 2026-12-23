@@ -110,11 +110,15 @@ pub fn check_roll_ups(
     for slot in Slot::all(series, added) {
         let groups = templates.groups_at(&slot.entity, slot.period.end());
         let closed = || groups.iter().filter(|group| group.closed);
-        findings.extend(groups.iter().filter_map(|group| slot.check_starts(**group)));
-        findings.extend(closed().filter_map(|group| slot.check_scopes(**group)));
-        findings.extend(closed().filter_map(|group| slot.check_closed_group(**group)));
+        findings.extend(
+            groups
+                .iter()
+                .filter_map(|group| slot.check_starts(**group, &groups)),
+        );
+        findings.extend(closed().filter_map(|group| slot.check_scopes(**group, &groups)));
+        findings.extend(closed().filter_map(|group| slot.check_closed_group(**group, &groups)));
         findings.extend(slot.check_balance_sheet());
-        findings.extend(slot.check_negative_others());
+        findings.extend(slot.check_negative_others(&groups));
         findings.extend(slot.check_cash_roll_forward(&balances));
         findings.extend(
             templates
@@ -272,17 +276,17 @@ impl<'a> Slot<'a> {
 
     /// Returns the concepts of the facts that [`Statement`] counts in `group`, if two of them
     /// have different exact starts, or if a counted concept has two values with different exact
-    /// starts.
-    fn mixed_starts(&self, group: Group) -> Option<Vec<CanonicalElementKind>> {
-        mixed_starts(group, |concept| {
+    /// starts. `groups` holds the groups of the period.
+    fn mixed_starts(&self, group: Group, groups: &[&Group]) -> Option<Vec<CanonicalElementKind>> {
+        mixed_starts(group, groups, |concept| {
             self.values.get(&concept).cloned().unwrap_or_default()
         })
     }
 
     /// Returns a [`Finding::MixedStarts`] if two facts that [`Statement`] counts in `group` have
     /// different exact starts, or if a counted concept has two values with different exact starts.
-    fn check_starts(&self, group: Group) -> Option<Finding> {
-        let concepts = self.mixed_starts(group)?;
+    fn check_starts(&self, group: Group, groups: &[&Group]) -> Option<Finding> {
+        let concepts = self.mixed_starts(group, groups)?;
         Some(Finding::MixedStarts {
             entity: self.entity.clone(),
             period: self.period,
@@ -296,8 +300,8 @@ impl<'a> Slot<'a> {
     /// Returns a [`Finding::MixedScopes`] if two members of `group` with a value differ in scope.
     /// A group with two exact starts gets no [`Finding::MixedScopes`], because
     /// [`Self::check_starts`] reports it.
-    fn check_scopes(&self, group: Group) -> Option<Finding> {
-        if self.mixed_starts(group).is_some() {
+    fn check_scopes(&self, group: Group, groups: &[&Group]) -> Option<Finding> {
+        if self.mixed_starts(group, groups).is_some() {
             return None;
         }
         let concepts = mixed_scopes(group, |concept| self.value(concept))?;
@@ -312,12 +316,12 @@ impl<'a> Slot<'a> {
     }
 
     /// Checks the closed group `group`, and returns a [`Finding::RollUpMismatch`] if it fails.
-    fn check_closed_group(&self, group: Group) -> Option<Finding> {
+    fn check_closed_group(&self, group: Group, groups: &[&Group]) -> Option<Finding> {
         let rule = roll_up_rule(group.name);
         if self.values.values().flatten().any(|fact| fact.rule == rule) {
             return None;
         }
-        if self.mixed_starts(group).is_some()
+        if self.mixed_starts(group, groups).is_some()
             || mixed_scopes(group, |concept| self.value(concept)).is_some()
         {
             return None;
@@ -380,7 +384,7 @@ impl<'a> Slot<'a> {
 
     /// Checks the other line of each group of [`NEGATIVE_OTHER_GROUPS`], and returns a
     /// [`Finding::NegativeOther`] for each other line below zero.
-    fn check_negative_others(&self) -> Vec<Finding> {
+    fn check_negative_others(&self, period_groups: &[&Group]) -> Vec<Finding> {
         let statements: Vec<Statement> =
             [StatementKind::BalanceSheet, StatementKind::IncomeStatement]
                 .into_iter()
@@ -389,7 +393,7 @@ impl<'a> Slot<'a> {
         let mut findings = Vec::new();
         for group in groups()
             .filter(|group| NEGATIVE_OTHER_GROUPS.contains(&group.name))
-            .filter(|group| self.mixed_starts(**group).is_none())
+            .filter(|group| self.mixed_starts(**group, period_groups).is_none())
         {
             let other = Line::Other { group: group.name };
             let Some(value) = statements
@@ -519,13 +523,12 @@ mod tests {
     use crate::core::confidence::Confidence;
     use crate::core::elements::IncomeStatementConcept;
     use crate::core::elements::statement::cash_flow::CashFlowGroup;
-    use crate::core::filing::Filing;
     use crate::core::period::Duration;
     use crate::core::rule::RuleId;
     use crate::core::scope::Scope;
-    use crate::core::template::{Template, TemplateAssignment};
-    use crate::tests::fixtures::sample_fact::{date, filing, in_cloud_segment, standardized};
-    use crate::tests::fixtures::sample_template::{QUARTER_END, assignment};
+    use crate::core::template::Template;
+    use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
+    use crate::tests::fixtures::sample_template::quarterly_report;
 
     /// Returns the entity of [`standardized`].
     fn entity() -> EntityId {
@@ -1797,14 +1800,6 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the 10-Q for 2026-09-30, and its assignment of `template` with an unclassified balance
-    /// sheet.
-    fn quarterly_report(template: Template) -> ([Filing; 1], [TemplateAssignment; 1]) {
-        let filing = filing("10-Q", QUARTER_END, "1231");
-        let assignment = assignment(&filing, template, false);
-        ([filing], [assignment])
-    }
-
     /// Returns the check and the concepts of each [`Finding::RollUpMismatch`] of `findings`.
     fn mismatches(findings: Vec<Finding>) -> Vec<(&'static str, Vec<&'static str>)> {
         findings
@@ -1843,7 +1838,7 @@ mod tests {
     #[test]
     fn should_report_nothing_when_the_pretax_identity_of_a_bank_holds() {
         let facts = jpmorgan_chase("72595");
-        let (filings, assignments) = quarterly_report(Template::Bank);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1856,7 +1851,7 @@ mod tests {
     #[test]
     fn should_report_the_bank_pretax_income_when_the_pretax_identity_of_a_bank_fails() {
         let facts = jpmorgan_chase("70000");
-        let (filings, assignments) = quarterly_report(Template::Bank);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![(
@@ -1877,7 +1872,7 @@ mod tests {
     #[test]
     fn should_report_nothing_when_the_pretax_identity_of_a_bank_fails_for_another_template() {
         let facts = jpmorgan_chase("70000");
-        let (filings, assignments) = quarterly_report(Template::Industrial);
+        let (filings, assignments) = quarterly_report(Template::Industrial, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1890,7 +1885,7 @@ mod tests {
     #[test]
     fn should_not_check_the_assets_group_when_the_balance_sheet_is_not_classified() {
         let facts = assets("30000");
-        let (filings, assignments) = quarterly_report(Template::Industrial);
+        let (filings, assignments) = quarterly_report(Template::Industrial, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1915,7 +1910,7 @@ mod tests {
             "53959",
         );
         let facts = claims_and_costs(claims);
-        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1932,7 +1927,7 @@ mod tests {
             "80000",
         );
         let facts = claims_and_costs(claims);
-        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![(
@@ -1953,7 +1948,7 @@ mod tests {
             "80000",
         );
         let facts = claims_and_costs(claims);
-        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1971,7 +1966,7 @@ mod tests {
         );
         let mut facts = claims_and_costs(claims);
         facts.blocked = vec![facts.facts[0].series_key()];
-        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -1993,7 +1988,7 @@ mod tests {
             four_months(),
             "90000",
         ));
-        let (filings, assignments) = quarterly_report(Template::Insurer);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = Vec::new();
@@ -2013,7 +2008,7 @@ mod tests {
                 "60",
             ),
         ]);
-        let (filings, assignments) = quarterly_report(Template::Bank);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec!["noninterest-expense"];
@@ -2049,6 +2044,58 @@ mod tests {
         let expected_result = [true, false];
 
         let result = checks.map(|check| slots[0].check_template(&check).is_some());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_check_the_insurer_claims_when_the_total_costs_have_no_value() {
+        let facts = series(vec![income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "80000",
+        )]);
+        let (filings, assignments) = quarterly_report(Template::Insurer, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(check_roll_ups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_mixed_starts_of_each_step_from_the_revenue_when_the_missing_revenue_of_a_bank_has_two_starts()
+     {
+        let facts = series(vec![
+            value(
+                IncomeStatementConcept::NetInterestIncome.element(),
+                four_months(),
+                "60",
+            ),
+            income(IncomeStatementConcept::NoninterestIncome, "40"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "10"),
+            income(IncomeStatementConcept::NoninterestExpense, "50"),
+            income(IncomeStatementConcept::PretaxIncome, "30"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![
+            "gross-profit",
+            "operating-income",
+            "pretax-income",
+            "bank-revenue",
+            "bank-pretax-income",
+        ];
+
+        let result: Vec<&str> = check_roll_ups(&facts, &[], &templates)
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::MixedStarts { reason, .. } => Some(reason.as_str()),
+                _ => None,
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

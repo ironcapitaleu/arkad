@@ -444,7 +444,7 @@ pub enum InvalidStatementFacts {
 struct Tree {
     kind: StatementKind,
     placements: Vec<(CanonicalElementKind, Placement)>,
-    groups: &'static [Group],
+    groups: Vec<Group>,
 }
 
 impl Tree {
@@ -475,7 +475,7 @@ impl Tree {
         Self {
             kind,
             placements,
-            groups,
+            groups: groups.to_vec(),
         }
     }
 
@@ -561,10 +561,11 @@ impl Tree {
     }
 
     /// Returns the group that makes `parent` when it has no value: its step, or else its first
-    /// group.
+    /// group. The last step wins, because the groups of a template follow those of every company.
     fn source_of(&self, parent: CanonicalElementKind) -> Option<Group> {
         self.groups_of(parent)
-            .find(|group| matches!(group.kind, GroupKind::Step { .. }))
+            .filter(|group| matches!(group.kind, GroupKind::Step { .. }))
+            .last()
             .or_else(|| self.groups_of(parent).next())
     }
 
@@ -627,15 +628,21 @@ impl Tree {
 /// facts have different exact starts, or if a counted concept has two values with different exact
 /// starts. Returns `None` otherwise.
 ///
-/// `facts_of` gives the facts of a concept in one period. The statement counts the first fact of
-/// each concept: the parent, then each member in the order of the table. A member with no value
-/// counts as the members of the group that makes it, as in [`Statement::build`].
+/// `groups` holds the groups of the period, those of every company first. `facts_of` gives the
+/// facts of a concept in one period. The statement counts the first fact of each concept: the
+/// parent, then each member in the order of the table. A member with no value counts as the members
+/// of the group of `groups` that makes it, as in [`Statement::build`].
 pub(crate) fn mixed_starts<'a>(
     group: Group,
+    groups: &[&Group],
     facts_of: impl Fn(CanonicalElementKind) -> Vec<&'a StandardizedFact>,
 ) -> Option<Vec<CanonicalElementKind>> {
     let value_of = |concept| facts_of(concept).first().copied();
-    let counted = Tree::of(StatementKind::of_group(group.name)).counted(group, &value_of);
+    let tree = Tree {
+        groups: groups.iter().map(|group| **group).collect(),
+        ..Tree::of(StatementKind::of_group(group.name))
+    };
+    let counted = tree.counted(group, &value_of);
     let is_mixed = has_two_starts(&counted)
         || counted
             .iter()

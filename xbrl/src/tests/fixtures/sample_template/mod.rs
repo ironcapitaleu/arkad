@@ -9,4 +9,6 @@
 
 pub mod builders;
 
-pub use builders::{QUARTER_END, US_GAAP, assignment, instant, over, since, us_gaap_registry};
+pub use builders::{
+    QUARTER_END, US_GAAP, assignment, instant, over, quarterly_report, since, us_gaap_registry,
+};
