@@ -519,7 +519,8 @@ WITH RECURSIVE
   -- The filings that show one split ratio, with the same net income, for two or more periods. A pair
   -- without earnings per share needs such a filing: one period alone can hold a value in a wrong scale.
   -- If the earnings of one period contradict the ratio or are zero, the filing confirms no split of
-  -- that ratio. For earnings of zero, the comparison gives null, and COALESCE makes it false. A
+  -- that ratio. For earnings of zero, the comparison gives null, and COALESCE makes it false. If
+  -- only one filing gives a value, the earnings count as missing, even if the value is zero. A
   -- period without a net income in both filings confirms nothing.
   repeated_ratios AS (
     SELECT cik, filing_id, split.numerator, split.denominator

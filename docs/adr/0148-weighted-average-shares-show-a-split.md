@@ -164,8 +164,9 @@ filing of 2015-11-06.
 
 **If one of the two filings gives no basic earnings per share, two or more periods of the later filing
 must confirm the split. Each must show the same split ratio and the same net income.** If the earnings
-of one period contradict the ratio or are zero, the filing confirms no split of that ratio. This changes
-item 1 of Amendment 1 for missing earnings only.
+of one period contradict the ratio or are zero, the filing confirms no split of that ratio. If only
+one filing gives a value for a period, the earnings of that period count as missing, even if the value
+is zero. This changes item 1 of Amendment 1 for missing earnings only.
 
 Amendment 1 rejects a pair without earnings, because nothing then separates a split from a wrong
 scale. The bulk file shows how often two periods with the same net income are wrong. There, 4,650
