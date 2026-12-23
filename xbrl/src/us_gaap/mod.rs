@@ -656,6 +656,7 @@ fn removed_element(row: &table::RemovedElementRow) -> RemovedElement {
 
 #[cfg(test)]
 mod tests {
+    use jiff::civil::Date;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -3260,13 +3261,7 @@ mod tests {
                         concept("us-gaap", "PaymentsForRepurchaseOfCommonStock"),
                         concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
                     ],
-                    own_other_parts: vec![(
-                        concept("us-gaap", "TreasuryStockValueAcquiredCostMethod"),
-                        vec![
-                            concept("us-gaap", "StockRepurchasedAndRetiredDuringPeriodValue"),
-                            concept("us-gaap", "StockRepurchasedDuringPeriodValue"),
-                        ],
-                    )],
+                    own_other_parts: vec![],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     narrow_parts: vec![concept("us-gaap", "TreasuryStockValueAcquiredCostMethod")],
@@ -3279,6 +3274,20 @@ mod tests {
                         vec![
                             concept("us-gaap", "PaymentsForRepurchaseOfEquity"),
                             concept("us-gaap", "PaymentsForRepurchaseOfCommonStock"),
+                            concept(
+                                "us-gaap",
+                                "PaymentsForRepurchaseOfConvertiblePreferredStock",
+                            ),
+                            concept("us-gaap", "PaymentsForRepurchaseOfInitialPublicOffering"),
+                            concept("us-gaap", "PaymentsForRepurchaseOfOtherEquity"),
+                            concept(
+                                "us-gaap",
+                                "PaymentsForRepurchaseOfPreferredStockAndPreferenceStock",
+                            ),
+                            concept("us-gaap", "PaymentsForRepurchaseOfPrivatePlacement"),
+                            concept("us-gaap", "PaymentsForRepurchaseOfWarrants"),
+                            concept("us-gaap", "StockRepurchasedAndRetiredDuringPeriodValue"),
+                            concept("us-gaap", "StockRepurchasedDuringPeriodValue"),
                         ],
                     )],
                     other_parts: vec![
@@ -7437,29 +7446,66 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns `facts` with the period from `start` to `end`.
+    fn over(start: Date, end: Date, mut facts: Vec<AsIsFact>) -> Vec<AsIsFact> {
+        let duration = Duration::from_dates(start, end)
+            .expect("Given an end after the start, the creation should always succeed");
+        for fact in &mut facts {
+            fact.context.period = Period::Duration(duration);
+        }
+        facts
+    }
+
+    /// Returns the treasury cost of the second quarter of 2024, as a line of the statement of equity.
+    fn second_quarter_cost(value: &str) -> Vec<AsIsFact> {
+        let cost = treasury_cost(value, ("EquityComponents", "TreasuryStock"));
+        over(date(2024, 4, 1), date(2024, 6, 30), cost)
+    }
+
     /// A 10-Q of the third quarter. Its statement of equity also holds the second quarter alone, and its
     /// cash flow statement holds only the nine months.
     #[test]
     fn should_give_only_the_year_to_date_cash_when_the_treasury_cost_covers_an_earlier_quarter() {
-        let mut facts = treasury_cost("630000000", ("EquityComponents", "TreasuryStock"));
-        for cost in &mut facts {
-            cost.context.period = Period::Duration(
-                Duration::from_dates(date(2024, 4, 1), date(2024, 6, 30))
-                    .expect("Given an end after the start, the creation should always succeed"),
-            );
-        }
-        let mut cash = facts_of(&[("PaymentsForRepurchaseOfEquity", "1500000000")]);
-        cash[0].context.period = Period::Duration(
-            Duration::from_dates(date(2024, 1, 1), date(2024, 9, 30))
-                .expect("Given an end after the start, the creation should always succeed"),
-        );
-        facts.extend(cash);
+        let mut facts = second_quarter_cost("630000000");
+        let cash = facts_of(&[("PaymentsForRepurchaseOfEquity", "1500000000")]);
+        facts.extend(over(date(2024, 1, 1), date(2024, 9, 30), cash));
 
         let expected_result = vec![(
             rule("us-gaap/alias/share-repurchases@1"),
             BigDecimal::from(1_500_000_000_i64),
             Confidence::Exact,
         )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_zero_cash_when_the_treasury_cost_covers_a_shorter_period() {
+        let mut facts = second_quarter_cost("3000000");
+        let cash = facts_of(&[("PaymentsForRepurchaseOfCommonStock", "0")]);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), cash));
+
+        let expected_result = vec![(
+            rule("us-gaap/part/share-repurchases@2"),
+            BigDecimal::from(0),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_another_element_covers_a_longer_period_than_the_treasury_cost()
+     {
+        let mut facts = second_quarter_cost("1000000");
+        let repurchased = facts_of(&[("StockRepurchasedDuringPeriodValue", "38000000")]);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), repurchased));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
 

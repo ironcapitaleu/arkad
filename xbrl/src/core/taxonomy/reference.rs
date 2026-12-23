@@ -88,7 +88,7 @@ pub struct PartAliases {
     /// the part and those concepts. A value of such a concept stops the part in every period of the
     /// filing, with any length, dimensions, and value, zero included. For example, a 10-Q can report
     /// the cash paid for buybacks only for the year to date, and the cost of the shares also for the
-    /// quarter. The cost of the quarter is then no missing cash value.
+    /// quarter. The cost of the quarter then replaces no missing cash value. A nil value does not count.
     pub parts_only_without: Vec<(ConceptName, Vec<ConceptName>)>,
     /// The parts that do not replace a higher filed total of an older filing.
     /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an

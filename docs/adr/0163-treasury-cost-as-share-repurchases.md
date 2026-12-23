@@ -33,16 +33,16 @@ ways: the date of the payment, the excise tax, and the shares withheld for the t
 
 ## Decision
 
-1. **The cost is the last part of `ShareRepurchases`.** It counts only if the filing reports no cash in any
-   period, zero included.
+1. **The cost is the last part of `ShareRepurchases`.** It counts only if the filing reports no
+   cash in any period, zero included.
 2. **Its value carries the new scope `CostOfTreasuryShares`.** The rule of the value has the kind
    `narrow-part`, so no quarter is the difference of a cost and a cash value.
 3. **The cost counts only if the statement of equity holds it.** The filing must report the same value
    above zero for one member of the axis `EquityComponents` in the same span. A note can hold the cost since
    the start of a program. Southern Copper reports 2.9 billion USD this way.
-4. **The cost gives no value next to another element for repurchased shares.** These are
-   `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`. Then the cost can
-   hold only the withheld shares. Viant reports a cost of 3 million USD next to 38 million USD of
+4. **The same holds for every other element for repurchased shares.** These are
+   `StockRepurchasedDuringPeriodValue`, `StockRepurchasedAndRetiredDuringPeriodValue`, and the cash paid for
+   other equity, such as preferred stock and warrants. Next to them, the cost can hold only the withheld shares. Viant reports a cost of 3 million USD next to 38 million USD of
    repurchased shares.
 5. **Gold shows a value with this scope as it shows a value with none.** `shareholder_returns` counts it.
 6. **The cost never replaces the cash of an older filing.**
@@ -61,8 +61,9 @@ columns show only how well the cost fits. "Pairs without the cash" counts the va
 | ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
 | It is above zero | 1,527 | 1,215 | 1,383 | 81 | 131 | 62 |
 | The statement of equity also holds it | 1,279 | 1,038 | 1,181 | 57 | 97 | 44 |
-| No other element holds repurchased shares either | 1,105 | 910 | 1,038 | 28 | 75 | 34 |
-| **The filing also has no cash in any period (chosen)** | 1,105 | 910 | 1,038 | 28 | 74 | 33 |
+| No other element holds repurchased shares in the same period | 1,105 | 910 | 1,038 | 28 | 75 | 34 |
+| The filing also has no cash in any period | 1,105 | 910 | 1,038 | 28 | 74 | 33 |
+| **Nor any other of these elements in any period (chosen)** | 1,105 | 910 | 1,038 | 28 | 66 | 28 |
 
 10-Ks of the first quarter of 2015:
 
@@ -70,8 +71,9 @@ columns show only how well the cost fits. "Pairs without the cash" counts the va
 | ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
 | It is above zero | 1,600 | 1,326 | 1,439 | 81 | 143 | 80 |
 | The statement of equity also holds it | 1,422 | 1,196 | 1,290 | 59 | 101 | 52 |
-| No other element holds repurchased shares either | 1,257 | 1,065 | 1,144 | 46 | 87 | 47 |
-| **The filing also has no cash in any period (chosen)** | 1,257 | 1,065 | 1,144 | 46 | 79 | 42 |
+| No other element holds repurchased shares in the same period | 1,257 | 1,065 | 1,144 | 46 | 87 | 47 |
+| The filing also has no cash in any period | 1,257 | 1,065 | 1,144 | 46 | 79 | 42 |
+| **Nor any other of these elements in any period (chosen)** | 1,257 | 1,065 | 1,144 | 46 | 69 | 33 |
 
 10-Qs of August 2026:
 
@@ -79,12 +81,15 @@ columns show only how well the cost fits. "Pairs without the cash" counts the va
 | ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
 | It is above zero | 448 | 336 | 396 | 30 | 965 | 432 |
 | The statement of equity also holds it | 350 | 273 | 315 | 20 | 822 | 375 |
-| No other element holds repurchased shares either | 312 | 241 | 280 | 19 | 765 | 355 |
-| **The filing also has no cash in any period (chosen)** | 312 | 241 | 280 | 19 | 74 | 28 |
+| No other element holds repurchased shares in the same period | 312 | 241 | 280 | 19 | 765 | 355 |
+| The filing also has no cash in any period | 312 | 241 | 280 | 19 | 74 | 28 |
+| **Nor any other of these elements in any period (chosen)** | 312 | 241 | 280 | 19 | 70 | 25 |
 
-In the 10-Qs of August 2026, the last condition removes 691 values of 327 companies. These filings report
+In the 10-Qs of August 2026, the condition on the cash removes 691 values of 327 companies. These filings report
 the cash for the year to date, and the cost also for single quarters. A check of only the periods with
 the same end removes 456 of them, because the statement of equity also holds earlier quarters.
+The last condition removes 4 more values. NI Holdings reports 2.3 million USD of cash for six months, and a cost of
+1.4 million for one quarter.
 
 The gap, for all industries. A name search finds the own elements, so a few hits are no buyback:
 
@@ -97,8 +102,8 @@ The gap, for all industries. A name search finds the own elements, so a few hits
 - **A map of the own elements, one by one (rejected).** Each company has its own element, and it can
   change the element in each filing. A list of about 100 companies needs a check each year.
 - **The cost without a scope (rejected).** A reader of silver cannot tell the cost from the cash.
-- **A block if the cost equals the tax payment for withheld shares (rejected).** In 2026 it removes 7 of
-  the 74 gained pairs, all below 11 million USD. It needs a second kind of check.
+- **A block if the cost equals the tax payment for withheld shares (rejected).** In 2026 it removes 6 of
+  the 66 gained pairs, all below 11 million USD. It needs a second kind of check.
 - **No value if the filing reports any tax payment for withheld shares (rejected).** Fiserv reports one, so
   it stays empty.
 
@@ -111,10 +116,11 @@ The gap, for all industries. A name search finds the own elements, so a few hits
   not show the scope.
 - **Some right values stay out.** The cost of Belden is right, but no member of the statement of equity
   holds it.
-- Of the 33 gained companies of 2026, 21 have an own buyback element, such as Range Resources, Evercore, and
-  APA. The other 12 have no line that the name search finds, such as BlackRock and CNH Industrial.
+- Of the 28 gained companies of 2026, 18 have an own buyback element, such as Range Resources, Evercore, and
+  APA. The other 10 have no line that the name search finds, such as CNH Industrial.
 - Most companies with an own element and no cost stay empty, such as Progressive.
-- **A few years stay empty.** ATN International reports the cash for one year and only the cost for another.
+- **A few years stay empty.** BlackRock reports 2025 with another element
+  and 2023 and 2024 only with the cost, so it gets no value for the three years.
 - If a newer filing reports the cash of a period whose older value is the cost, the value gets `restated`,
   although the company restated nothing.
 - The cost is one more narrow part. It extends the list of

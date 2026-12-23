@@ -437,7 +437,8 @@ const MATERIAL_SHARE_PERCENT: u32 = 1;
 /// 0.5% of a revenue of 100 million.
 const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
 
-/// The checks of the part rule and the line total rule on the concepts of the periods that fall within one period.
+/// The checks of the part rule and the line total rule on the concepts of the periods that fall within
+/// one period. [`PartBlockers::reported_anywhere`] looks at every period.
 struct PartBlockers<'a> {
     /// Accepts a concept with a value other than zero, or with a conflict.
     present: &'a dyn Fn(&ConceptName) -> bool,

@@ -2198,21 +2198,22 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &[],
         SHARE_REPURCHASES_PART_RULE,
     )
-    // If a filer also reports repurchased shares with another element, the treasury cost can hold only
-    // the shares withheld for taxes.
-    .with_own_other_parts(&[(
-        "TreasuryStockValueAcquiredCostMethod",
-        &[
-            "StockRepurchasedAndRetiredDuringPeriodValue",
-            "StockRepurchasedDuringPeriodValue",
-        ],
-    )])
-    // A filing that reports the cash in one period leaves no cash value open in another one.
+    // A 10-Q can report the cash only for the year to date. The cost of one quarter must not stand next
+    // to it. Next to another element for repurchased shares, the cost can hold only the shares withheld
+    // for taxes.
     .with_parts_only_without(&[(
         "TreasuryStockValueAcquiredCostMethod",
         &[
             "PaymentsForRepurchaseOfEquity",
             "PaymentsForRepurchaseOfCommonStock",
+            "PaymentsForRepurchaseOfConvertiblePreferredStock",
+            "PaymentsForRepurchaseOfInitialPublicOffering",
+            "PaymentsForRepurchaseOfOtherEquity",
+            "PaymentsForRepurchaseOfPreferredStockAndPreferenceStock",
+            "PaymentsForRepurchaseOfPrivatePlacement",
+            "PaymentsForRepurchaseOfWarrants",
+            "StockRepurchasedAndRetiredDuringPeriodValue",
+            "StockRepurchasedDuringPeriodValue",
         ],
     )])
     // A note can hold the cost since the start of a program. A line of the statement of equity cannot.
