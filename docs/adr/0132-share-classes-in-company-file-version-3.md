@@ -47,18 +47,33 @@ accessed 2026-12-23. Reason: the export of a full gold build in dev failed, beca
 allowed no class count below 0.
 
 MSA Safety (CIK 0000066570) files its treasury stock as a class with a count of -24,633,081 at
-2014-12-31. Its common stock of 62,081,391 less that count is its total of 37,448,310. It was the only
+2014-12-31. That count plus its common stock of 62,081,391 is its total of 37,448,310. It was the only
 one of 15,314 files that failed the schema.
 
 1. **The schema sets no lower limit for a class count.** The total still has the limit 0.
 2. **The company file keeps its `schema_version`.** The frontend parser takes any finite number
-   for a class count (`readShareClasses`, at frontend `dev` on 2026-12-23), so no reader fails.
+   for a class count (`readShareClasses`, at frontend commit `357cd95`), so no reader fails.
 
 | Option | Why |
 | ------ | --- |
 | **No lower limit (chosen)** | Follows [ADR 0143](0143-share-counts-as-filed.md), Decision 1: no rule drops a class because of its value |
-| Gold drops a negative count | Breaks ADR 0143. The rest of the classes shows 62,081,391 shares next to a total of 37,448,310 |
+| Gold drops a negative count | Breaks ADR 0143. The other class then shows 62,081,391 shares next to a total of 37,448,310 |
 | A new `schema_version` | Needs a frontend that reads both versions first, for a value that each reader already takes |
+
+Consequences:
+
+- A reader can get a negative class count. A chart of the classes must handle it.
+- MSA Safety files the same class with a positive count from its 10-K of 2017-02-28 on. The classes
+  then add up to more than the total.
+
+Sources:
+
+- The 15,314 files of the gold build `84db85d2` of 2026-12-23 in dev, checked against
+  `gold/contract/company.schema.json` with and without the limit.
+- `gold.mirror_share_totals` in dev on 2026-12-23, for CIK 0000066570.
+- The frontend parser:
+  [ironcapitaleu/frontend `357cd95`](https://github.com/ironcapitaleu/frontend/blob/357cd95a386b445d9b7a9eb1be93114b67455578/src/lib/company/parseCompanyFile.ts),
+  accessed 2026-12-23.
 
 ## Options Considered
 

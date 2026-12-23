@@ -482,10 +482,10 @@ classes. A filing often repeats the total of an earlier date without its classes
 each 10-Q. So the classes of a date come from the latest filing that counts them, not from the
 filing of the total. They count only if the total of their filing, after splits, is within 1% of
 the total of the date. A later filing can restate a total by less than 1%, as Meta does for
-2018-09-30 (2873M to 2874M). So the classes can add up to a little less or more than the total
+2018-09-30 (2873M to 2874M). So a restated total can differ a little from the sum of the classes
 ([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count. A
 negative count stays in, because the company files it. MSA Safety files its treasury stock as a class
-with a negative count up to 2015, and with a positive count after that
+with a negative count in its older filings, and with a positive count since 2017
 ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md), Amendment 1). The scale check of step 1 covers the totals only. A class that a
 filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
