@@ -255,8 +255,8 @@ run "should_reject_a_dkim_key_over_255_characters" {
   command = plan
 
   variables {
-    # `p=` and 254 characters: one more than the limit.
-    mail_dkim_key = "p=${join("", [for _ in range(254) : "A"])}"
+    # `p=` and 254 characters: one more than the limit. OpenTofu 1.10 calls no function here.
+    mail_dkim_key = "p=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   }
 
   expect_failures = [var.mail_dkim_key]
