@@ -29,7 +29,8 @@ accessed 2026-12-23).
 ## Assumptions
 
 - A list file has at most about 115 KB. If the files grow, 16 of them take more than 2 MB.
-- At most 4 tasks of `transform-daily-work` and 8 tasks of `transform-notes-work` run at once.
+- At most 4 tasks of `transform-daily-work`, 4 tasks of `series-work`, and 8 tasks of
+  `transform-notes-work` run at once.
 - The bucket serves about 5,000 object reads per second before it scales.
 
 ## Decision
