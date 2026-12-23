@@ -625,7 +625,10 @@ the latest earlier filing that has it
    own. For example, 1 for 50 holds 1 for 10, and 1 for 5 does not.
 4. One split shows in several filings, because each one restates another period. A pair counts as a
    new split only if its earlier filing is not older than the last filing that got a split from the
-   averages.
+   averages. If two periods of that filing show different ratios, the one with the latest earlier
+   filing counts, then the shortest one, then the latest one. Fewer changes of the share count fall
+   into a short period, so its average is more exact. Gold measures the length in quarters, so a leap
+   day or a 53rd week makes no difference.
 5. The averages can show a split before the totals or the classes do. The split of the same ratio
    from the totals or the classes then drops out, and the earlier filing keeps the split. That filing
    can be the latest one that the totals compare with. Some companies restate the averages in one
