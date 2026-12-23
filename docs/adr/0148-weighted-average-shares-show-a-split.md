@@ -125,21 +125,25 @@ can change like in a split.
 
 After a merger, a filing can show the past of the other company. BigBear.ai shows 11,662,811 shares
 for a quarter of 2021 in one filing and 105,000,000 in the next one. That is 9:1, and the earnings per
-share confirm it. But the loss belongs to another company.
+share confirm it. But the loss belongs to another company. This is the other cause that "Assumptions"
+names. The decision stays, with this check.
 
-**A pair shows a split only if the net income of the period is the same in both filings, within 10%.**
-The sign does not count. The net income or the net income of the parent is enough. If the filings
-share neither, the pair stays.
+**A pair shows a split only if the net income of the period is the same in both filings, within 10%
+of the larger value.** The sign does not count. The net income or the net income of the parent is
+enough. If the filings share neither in one currency, the pair stays.
 
 A test ran the new `split_events` on the averages of dev, with the net income from the bulk file:
 
 - 30 of the 526 splits from averages drop out. 3 more move to a later filing.
 - For 26 of the 30, the company reported a completed acquisition (item 2.01 of Form 8-K) between the
   two filings. BigBear.ai, Spruce Power, and Hagerty are among them.
-- About 3 of the 30 are probably real splits: Phoenix Companies, Dolphin Entertainment, and
-  Quantum X Labs. They changed the net income of the period too. Gold misses them now.
-- The limit of 10% lies in a gap. INVO Fertility corrects its income by 7.3% and Armata by 9.9%,
-  and both keep their split. The smallest change of a merger is 15%, at AgileThought.
+- The other 4 are Phoenix Companies, Quantum X Labs, LakeShore Biopharma, and Newpoint Financial.
+  LakeShore is a foreign company and files no Form 8-K.
+- 3 of the 30 are probably real splits, and gold misses them now: Phoenix Companies, Quantum X Labs,
+  and Dolphin Entertainment, which is one of the 26. They changed the net income of the period too.
+- No limit separates all splits from all mergers. Armata corrects its income by 9.9% of the larger
+  value and keeps its split. ShiftPixy corrects it by 11.0%, so its split moves to a later filing.
+  Immune Pharmaceuticals is a merger with a change of 11.5%. 10% is the round number below them.
 
 Rejected: an exact match of the income. It drops the splits of companies with a small correction.
 

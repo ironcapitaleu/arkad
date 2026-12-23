@@ -11,7 +11,8 @@
     "source": "instance",
     "unit_key": "2026-12-03",
     "net_income": 91500000000,
-    "net_income_to_parent": 91400000000
+    "net_income_to_parent": 91400000000,
+    "net_income_unit": "EUR"
   },
   {
     "filing_id": "sec:0001652044-26-000084",
@@ -25,7 +26,8 @@
     "source": "instance",
     "unit_key": "2026-12-03",
     "net_income": null,
-    "net_income_to_parent": null
+    "net_income_to_parent": null,
+    "net_income_unit": null
   },
   {
     "filing_id": "sec:0001652044-26-000084",
@@ -39,6 +41,7 @@
     "source": "notes",
     "unit_key": "2026_12",
     "net_income": null,
-    "net_income_to_parent": null
+    "net_income_to_parent": null,
+    "net_income_unit": null
   }
 ]

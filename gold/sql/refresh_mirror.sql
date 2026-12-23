@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed candidate units in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and writes one row of `build_runs`.
@@ -191,8 +191,8 @@ WHERE measure IS NOT NULL
     )
   );
 
--- Each weighted average of the shares of the whole company, with the basic earnings per share and the
--- net income of the same filing, period, and silver unit. If a filing gives one of them in two
+-- Each weighted average of the shares of the whole company. The basic earnings per share and the net
+-- income come from the same filing, period, and silver unit. If a filing gives one of them in two
 -- currencies, the first unit in alphabetical order counts.
 CREATE OR REPLACE TEMP TABLE refresh_new_averages AS
 WITH
@@ -213,7 +213,10 @@ WITH
       unit_key,
       MAX(IF(concept = 'EarningsPerShareBasic', value, NULL)) AS earnings_per_share,
       MAX(IF(concept = 'NetIncome', value, NULL)) AS net_income,
-      MAX(IF(concept = 'NetIncomeAttributableToParent', value, NULL)) AS net_income_to_parent
+      MAX(IF(concept = 'NetIncomeAttributableToParent', value, NULL)) AS net_income_to_parent,
+      MIN(
+        IF(concept IN ('NetIncome', 'NetIncomeAttributableToParent'), unit, NULL)
+      ) AS net_income_unit
     FROM (
       SELECT *
       FROM company_rows
@@ -237,7 +240,8 @@ SELECT
   average.source,
   average.unit_key,
   earnings.net_income,
-  earnings.net_income_to_parent
+  earnings.net_income_to_parent,
+  earnings.net_income_unit
 FROM company_rows AS average
 LEFT JOIN earnings
   ON earnings.filing_id = average.filing_id
@@ -409,11 +413,11 @@ BEGIN
 
     INSERT INTO `${gold}.mirror_average_shares` (
       filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
-      unit_key, net_income, net_income_to_parent
+      unit_key, net_income, net_income_to_parent, net_income_unit
     )
     SELECT
       filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
-      unit_key, net_income, net_income_to_parent
+      unit_key, net_income, net_income_to_parent, net_income_unit
     FROM refresh_new_averages;
   END IF;
 

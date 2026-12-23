@@ -361,11 +361,11 @@ totals.
 `mirror_average_shares` holds one row per candidate of `WeightedAverageSharesBasic` without
 dimensions and with a period ([ADR 0148](../../docs/adr/0148-weighted-average-shares-show-a-split.md)).
 It has the columns `filing_id`, `cik`, `period_start`, `period_end`, `shares`, `earnings_per_share`,
-`filed`, `accepted`, `source`, `unit_key`, `net_income`, and `net_income_to_parent`. The columns
+`filed`, `accepted`, `source`, `unit_key`, `net_income`, `net_income_to_parent`, and `net_income_unit`. The columns
 `earnings_per_share`, `net_income`, and `net_income_to_parent` are the candidates of
 `EarningsPerShareBasic`, `NetIncome`, and `NetIncomeAttributableToParent` of the same filing, entity,
 period, `source`, and `unit_key`. If a filing gives one of them in two currencies, the first unit in
-alphabetical order counts. Only `split_events` reads the
+alphabetical order counts. `net_income_unit` is the currency of the two net incomes. Only `split_events` reads the
 table, so no file of gold holds an average.
 
 The three tables take their rows from one read of the same units, so one ledger covers them. A daily run

@@ -612,9 +612,10 @@ the latest earlier filing that has it
    sign does not count. If one of the two values is missing or zero, gold finds no split. This check
    stops a value in a wrong scale.
 3. The net income of the period must be the same in the two filings, because a split changes no amount
-   of money. A difference of up to 10% counts as the same, so a small correction stops no split. The
-   sign does not count. Gold compares the net income, and the net income of the parent. One of the two
-   is enough. If the filings share neither, this check does not apply. The check stops a merger: the
+   of money. A difference of up to 10% of the larger value counts as the same, so a small correction
+   stops no split. The sign does not count. Gold compares the net income, and the net income of the
+   parent. One of the two is enough. If the filings share neither in one currency, this check does not
+   apply. The check stops a merger: the
    later filing can show the past of the other company, with other shares and another income.
 4. The totals and the classes can show the split already. If they give a split to a filing after the
    earlier filing of the pair, and not after its later filing, the pair shows no split of its own.

@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -453,7 +453,8 @@ WITH RECURSIVE
         CAST(average.shares AS FLOAT64) AS shares,
         CAST(average.earnings_per_share AS FLOAT64) AS earnings,
         average.net_income,
-        average.net_income_to_parent
+        average.net_income_to_parent,
+        average.net_income_unit
       FROM `${gold}.mirror_average_shares` AS average
       WHERE NOT EXISTS (
         SELECT 1
@@ -492,13 +493,21 @@ WITH RECURSIVE
         LAG(filed) OVER by_filing AS previous_filed,
         shares / LAG(shares) OVER by_filing AS ratio,
         SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio,
-        ABS(ABS(net_income) - ABS(LAG(net_income) OVER by_filing))
-          <= 0.1 * GREATEST(ABS(net_income), ABS(LAG(net_income) OVER by_filing)) AS is_same_income,
-        ABS(ABS(net_income_to_parent) - ABS(LAG(net_income_to_parent) OVER by_filing))
-          <= 0.1 * GREATEST(
-            ABS(net_income_to_parent),
-            ABS(LAG(net_income_to_parent) OVER by_filing)
-          ) AS is_same_income_to_parent
+        IF(
+          net_income_unit = LAG(net_income_unit) OVER by_filing,
+          ABS(ABS(net_income) - ABS(LAG(net_income) OVER by_filing))
+            <= 0.1 * GREATEST(ABS(net_income), ABS(LAG(net_income) OVER by_filing)),
+          NULL
+        ) AS is_same_income,
+        IF(
+          net_income_unit = LAG(net_income_unit) OVER by_filing,
+          ABS(ABS(net_income_to_parent) - ABS(LAG(net_income_to_parent) OVER by_filing))
+            <= 0.1 * GREATEST(
+              ABS(net_income_to_parent),
+              ABS(LAG(net_income_to_parent) OVER by_filing)
+            ),
+          NULL
+        ) AS is_same_income_to_parent
       FROM averages
       WINDOW by_filing AS (
         PARTITION BY cik, period_start, period_end
@@ -511,9 +520,10 @@ WITH RECURSIVE
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
   -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out.
   -- A split changes no amount of money, so the net income of the period must be the same, within 10%
-  -- for a correction. Its sign does not count either. After a merger, a filing can show the past of the
-  -- other company, with another income. One of the two incomes is enough. If the filings share no
-  -- income, the pair stays. A pair shows no split of its own in three cases:
+  -- of the larger value for a correction. Its sign does not count either. After a merger, a filing can
+  -- show the past of the other company, with another income. One of the two incomes is enough. If the
+  -- filings share no income in one currency, the pair stays. A pair shows no split of its own in three
+  -- cases:
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:

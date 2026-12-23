@@ -75,6 +75,12 @@
       "type": "BIGNUMERIC",
       "mode": "NULLABLE",
       "description": "The net income of the same filing and period without the part of the noncontrolling interest, null if the filing gives none or the transform blocked it"
+    },
+    {
+      "name": "net_income_unit",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The currency of the two net incomes, such as `USD`, null if the filing gives none"
     }
   ]
 }
