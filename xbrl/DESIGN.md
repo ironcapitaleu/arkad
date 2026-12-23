@@ -1341,7 +1341,7 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 | Order | Alias | Scope |
 | ----- | ----- | ----- |
 | 1 | `DebtLongtermAndShorttermCombinedAmount` | None |
-| 2 | `DebtAndCapitalLeaseObligations` | Includes finance leases, the variant of `Scope` that STA-844 adds |
+| 2 | `DebtAndCapitalLeaseObligations` | `IncludesFinanceLeases` |
 
 - The rule ID is `us-gaap/alias/total-debt@1`. The concept has no part and no line total.
 - It is an instant in one currency. It is not required, and it has no sum.
@@ -3206,9 +3206,10 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum. Its one variant, `ExcludesRestrictedCash`, marks a cash
-  value that leaves out restricted cash, from a concept before ASU 2016-18. An alias or a part
-  sets it, and a derived value takes it from the inputs that carry one ("Cash Flow Statement").
+- `Scope` is a `#[non_exhaustive]` enum with two variants. `ExcludesRestrictedCash` marks a cash
+  value that leaves out restricted cash, from a concept before ASU 2016-18. `IncludesFinanceLeases`
+  marks a debt value that also holds finance leases. An alias or a part sets the scope, and a
+  derived value takes it from the inputs that carry one ("Cash Flow Statement").
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
 - `inputs` replaces `sources: Vec<FilingSource>`. The input facts name their filings.

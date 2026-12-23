@@ -49,9 +49,10 @@ February and March 2026: 4,964 filings, 458 of them of banks and insurers.
 | Last alias without a scope | 10 | 110 | A reader cannot see that the value holds leases |
 | No mapping | 0 | 0 | JPMorgan Chase has no long-term debt |
 
-- For the 120 new balances, the share of finance leases has a median of 1.2%. One in ten is above
-  10.6%, and the highest is near 100%. For the banks and insurers that report the lease value, the
-  share is 0.04% to 1.2%.
+- Of the 120 new balances, 96 also report `FinanceLeaseLiability`. For these, the median share of
+  leases is 1.1%, and 10 are above 10%. One filing reports more leases than debt. The share of the
+  other 24 is unknown.
+- For the banks and insurers that report the liability, the share is 0.04% to 1.2%.
 
 The principal as a part, against a filed `LongTermDebt` in one filing. A value is right if it differs
 by at most 0.5%. Measured on the Notes files of February to October 2026. In each row, a discount or
@@ -63,11 +64,11 @@ an issuance cost also blocks the part:
 | Any of 12 debt types, such as `SubordinatedDebt` | 67 | 138 | 55 | 367 |
 | Any principal with a member | 22 | 56 | 33 | 277 |
 
-- The new balances have no filed total to check them, so a similar share of them would be wrong.
+- The new balances have no filed total to check them, and a similar share of them can be wrong.
 - The cause is the discount that the filer does not tag, or a principal of one instrument only.
 - `LongTermDebt` with the member `CarryingReportedAmountFairValueDisclosure` is a better source. It is
   right in 200 of 251 balances. Progressive files 6,897 million USD with it, the value of its balance
-  sheet. A total from a member needs a rule of its own.
+  sheet. A total from a member needs a rule of its own (STA-976).
 
 ## Consequences
 
@@ -78,7 +79,8 @@ an issuance cost also blocks the part:
 - **A newer lease value replaces an older `LongTermDebt`.** The order of the list holds inside one
   filing. Across filings, the newest filing wins and reads no scope. In nine months of filings, this
   happens for 28 of 7,866 balances. In 15 of them the value differs, and it carries `restated`
-  although the company restated nothing. For Phreesia, 2.7 becomes 100.1 million USD.
+  although the company restated nothing. For Phreesia, 2.7 becomes 100.1 million USD. A newer
+  `LongTermDebt` that replaces an older lease value also carries `restated` if the two differ.
 - A few companies that are not banks get a value that holds mostly leases. Gold does not show the
   scope, so a reader of gold cannot tell.
 - Silver runs again after the merge.
@@ -87,6 +89,10 @@ an issuance cost also blocks the part:
 
 - Gold has no column for the scope. STA-855 chooses the debt figures of the screener and can add a
   mark.
+- [STA-977](https://linear.app/state-machine/issue/STA-977), accessed 2026-12-23, decides whether a
+  weaker value of a newer filing can replace a filed total.
+- [STA-976](https://linear.app/state-machine/issue/STA-976), accessed 2026-12-23, adds the rule that
+  reads the total from the member. Progressive needs it.
 
 ## Sources
 
