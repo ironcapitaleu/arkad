@@ -49,8 +49,8 @@ const TREASURY_CONCEPTS: [ShareCountConcept; 2] = [
 /// of equity repeats earlier dates without an issued count. Only dates with treasury shares count:
 ///
 /// 1. If any date has a plain value of the shares outstanding, the latest such date decides. The
-///    component counts the issued shares if it lies closer to the plain value after the subtraction
-///    than before.
+///    component counts the issued shares if the subtraction closes more than half of its gap to the
+///    plain value.
 /// 2. Else the latest date with an issued count decides. The component must lie within 0.5% of it.
 ///    The latest weighted average shares of the filing must also lie closer to the component after
 ///    the subtraction. If the filing gives no average above zero, the issued count alone decides.
@@ -124,7 +124,7 @@ fn counts_issued_shares(
     if let Some((count, held, outstanding)) =
         latest_with(ShareCountConcept::SharesOutstanding.element())
     {
-        return fits_better_without(count, held, outstanding);
+        return closes_most_of_the_gap(count, held, outstanding);
     }
     let Some((count, held, issued)) = latest_with(ShareCountConcept::CommonSharesIssued.element())
     else {
@@ -135,12 +135,20 @@ fn counts_issued_shares(
             .is_none_or(|average| fits_better_without(count, held, average))
 }
 
+/// Whether the subtraction of `held` closes more than half of the gap between `count` and
+/// `reference`.
+///
+/// A small gap can come from rounding, so a count that lies only a little closer proves nothing.
+fn closes_most_of_the_gap(count: &BigDecimal, held: &BigDecimal, reference: &BigDecimal) -> bool {
+    (count - held - reference).abs() * BigDecimal::from(2) < (count - reference).abs()
+}
+
 /// Whether `count` lies closer to `reference` after the subtraction of `held` than before.
 fn fits_better_without(count: &BigDecimal, held: &BigDecimal, reference: &BigDecimal) -> bool {
     (count - held - reference).abs() < (count - reference).abs()
 }
 
-/// Returns the basic weighted average shares of the shortest period with the latest end.
+/// Returns the basic weighted average shares above zero of the shortest period with the latest end.
 fn latest_average<'a>(entity: &EntityId, plain: &'a [Candidate]) -> Option<&'a BigDecimal> {
     let element = AverageSharesConcept::WeightedAverageSharesBasic.element();
     without_dimensions(plain, element)
@@ -322,6 +330,16 @@ mod tests {
         average
     }
 
+    /// Returns the basic weighted average shares of the last three months of `year`, in millions.
+    fn quarter_average(year: i16, millions: i64) -> AsIsFact {
+        let mut average = average(year, millions);
+        average.context.period = Period::Duration(
+            Duration::from_dates(date(year, 10, 1), year_end(year))
+                .expect("Given a start before the end, the creation should always succeed"),
+        );
+        average
+    }
+
     /// Returns the totals of the shares outstanding that the filing of `facts` gives.
     fn total_candidates(facts: &[AsIsFact]) -> Vec<Candidate> {
         let us_gaap = UsGaap::new();
@@ -482,7 +500,7 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_average_before_it_when_the_latest_average_is_zero() {
+    fn should_take_the_earlier_average_when_the_latest_average_is_zero() {
         let facts = vec![
             shares(OUTSTANDING, COMMON, 2025, 117),
             shares(ISSUED, "", 2025, 117),
@@ -492,6 +510,56 @@ mod tests {
         ];
 
         let expected_result = vec![row(2025, COMMON_STOCK, 117)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_common_stock_when_the_subtraction_closes_half_of_the_gap_to_the_plain_value()
+    {
+        let facts = vec![
+            shares(OUTSTANDING, "", 2025, 593),
+            shares(OUTSTANDING, COMMON, 2025, 595),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 3),
+            shares(OUTSTANDING, COMMON, 2023, 610),
+        ];
+
+        let expected_result = vec![row(2023, COMMON_STOCK, 610), row(2025, ALIAS, 593)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_subtract_the_treasury_shares_when_the_common_stock_lies_within_the_tolerance() {
+        let facts = vec![
+            // 2M of 784M is 0.26%.
+            shares(OUTSTANDING, COMMON, 2025, 782),
+            shares(ISSUED, "", 2025, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 250),
+        ];
+
+        let expected_result = vec![row(2025, ISSUED_LESS_TREASURY, 532)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_average_of_the_quarter_when_two_averages_have_the_same_end() {
+        let facts = vec![
+            shares(OUTSTANDING, COMMON, 2025, 784),
+            shares(ISSUED, "", 2025, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 100),
+            average(2025, 740),
+            quarter_average(2025, 690),
+        ];
+
+        let expected_result = vec![row(2025, ISSUED_LESS_TREASURY, 684)];
 
         let result = totals(&facts);
 

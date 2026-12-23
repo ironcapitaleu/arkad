@@ -149,9 +149,9 @@ each date. The component then gives the total of the earlier dates. Gold shows 1
 2. **One comparison decides for all dates of a filing.** The statement of equity repeats earlier
    dates without an issued count. A test per date would give 784M again for 2022-12-31.
 3. **The latest date with a plain value decides. If no date has one, the latest date with an issued
-   count decides.** Only dates with treasury shares count. With a plain value, the
-   component counts the issued shares if it fits better after the subtraction. With an issued count,
-   the component must equal it within 0.5%, and the weighted average shares must not contradict.
+   count decides.** Only dates with treasury shares count. With a plain value, the subtraction must
+   close more than half of the gap between the component and that value. With an issued count, the
+   component must equal it within 0.5%, and the weighted average shares must not contradict.
 4. **A date without treasury shares gives no total.** The filing does not say whether the company held
    none or left the count out, so the total is unknown. An earlier filing can still give it. A
    correct count from before the first buyback is lost too.
@@ -165,11 +165,11 @@ component, for 5,865 dates.
 
 | Measure | Plain value decides | Issued count decides |
 | ------- | ------------------- | -------------------- |
-| Filings with a corrected total | 192 | 113 |
-| Dates with a corrected total | 290 | 341 |
-| Dates without a total now | 127 | 98 |
-| Filings whose corrected count lies closer to the average shares of the same date | 164 of 175 | 106 of 106 |
-| Dates closer to a plain total of another filing | 204 of 205 | 4 of 14 |
+| Filings with a corrected total | 189 | 113 |
+| Dates with a corrected total | 288 | 341 |
+| Dates without a total now | 123 | 98 |
+| Filings whose corrected count lies closer to the average shares of the same date | 161 of 172 | 106 of 106 |
+| Dates closer to a plain total of another filing | 202 of 203 | 4 of 14 |
 
 - The average shares are part of the test in the last column, so 106 of 106 proves nothing alone.
 - The one date in the first column is US Foods: 224.8M against a plain total of 225M, which is
@@ -184,10 +184,10 @@ component, for 5,865 dates.
   Edison and Texas Capital are right to stay: the first counts its shares outstanding, and the second
   gives its treasury shares in dollars. Ingersoll-Rand bought nearly all its treasury shares in the
   year, so it keeps a count that is 1.3% too high. The others are Panhandle (2 filings), T-Mobile, KLX, and
-  Restaurant Brands, with treasury shares below 3% of the component.
-- 219 of the 225 dates without a total lie before the first treasury count of the filing. Discover and
+  Restaurant Brands. If their component counts the issued shares, the error is below 3%.
+- 215 of the 221 dates without a total lie before the first treasury count of the filing. Discover and
   American Tower are examples.
-- Gold shows the uncorrected count for at least one of these dates at 173 companies, in the release
+- Gold shows the uncorrected count for at least one of these dates at 172 companies, in the release
   of 2026-12-23.
 
 Gold drops a total more than 25% below its neighbors, so a corrected 10-K next to uncorrected 10-Qs
@@ -200,11 +200,16 @@ filing of late 2026 for 35 of them on 2026-12-23:
 | Has no value on the component of common stock | 3 |
 | Has no plain value and no issued count, so the component stays: Avient, eHealth, Smith & Wesson | 3 |
 
+With a plain value, the subtraction must close more than half of the gap. In 27 filings, the gap is
+below 0.5% of the plain value, and in 24 of them the subtraction closes at least 90% of it. So a
+minimum gap would leave correct cases out. The half excludes Roper, Pennant, and Q2, where the
+subtraction closes about 0% to 2% of the gap.
+
 ### Options Considered
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): one decision per filing, from the plain value or the issued count** | 305 filings corrected |
+| **A (chosen): one decision per filing, from the plain value or the issued count** | 302 filings corrected |
 | B: the issued count only | 113 filings corrected. Union Pacific stays wrong |
 | C: a test per date | Earlier dates without an issued count stay wrong |
 | D: always subtract the treasury shares | Wrong where the component already leaves them out, such as Consolidated Edison |
@@ -216,7 +221,8 @@ filing of late 2026 for 35 of them on 2026-12-23:
   rule to the new one shows no split. A change of the source of the treasury shares hides a real split
   between two totals. The average shares can still show it.
 - Gold can drop the corrected 10-K totals of Avient and eHealth, because their 10-Qs keep the issued
-  count.
+  count. Smith & Wesson keeps the issued count for its dates of 2025, because its 10-Q repeats them.
+  Its dates of 2026 give the shares outstanding.
 - A company that reports its treasury shares as `CommonStockSharesOutstanding` on the treasury
   component keeps its uncorrected total. The files of 2014 and 2015 hold most of these filings.
 

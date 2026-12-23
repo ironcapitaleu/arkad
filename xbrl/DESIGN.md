@@ -1962,8 +1962,8 @@ treasury shares count, and the first row that applies wins:
 
 | The date that decides | The component counts the issued shares if |
 | --------------------- | ----------------------------------------- |
-| The latest date with a plain value of the shares outstanding | The component less the treasury shares lies closer to the plain value than the component does |
-| The latest date with an issued count | The component lies within 0.5% of the issued count, and the component less the treasury shares lies closer to the latest basic weighted average shares. Without an average, the issued count alone decides |
+| The latest date with a plain value of the shares outstanding | The subtraction of the treasury shares closes more than half of the gap to the plain value |
+| The latest date with an issued count | The component lies within 0.5% of the issued count, and the component less the treasury shares lies closer to the latest basic weighted average shares. Without an average above zero, the issued count alone decides |
 | No such date | Never |
 
 - **The average is a guard.** Some companies leave the treasury shares out of the issued count. PBF
