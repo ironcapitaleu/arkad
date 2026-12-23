@@ -49,8 +49,9 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// report counts as original. In every other case the rule takes the newest year. The four quarters
 /// can then differ in total from the restated year.
 ///
-/// If the original year has another scope than the nine months, or no filing reported the nine
-/// months by then, the rule takes the newest year. The fourth quarter can then mix two bases.
+/// If no filing reports the year without a later year, the rule takes the newest year. It also does
+/// so if the original year has another scope than the nine months, or if no filing reported the nine
+/// months by then. The fourth quarter can then mix two bases.
 ///
 /// The rule reads only fiscal year values without dimensions, in one currency, such as `USD`.
 /// Per-share values, share counts, and ratios do not add over periods. The rule derives nothing for a fourth quarter that the
@@ -107,7 +108,8 @@ pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedF
 /// newest `year` counts.
 ///
 /// The original year is the newest value from a filing that reports no later year. So an
-/// amendment of the annual report corrects it, and the next annual report does not. The nine months
+/// amendment of the annual report corrects it, and the next annual report does not. If every filing
+/// with the year reports a later year, there is no original year, and the result is `None`. The nine months
 /// changed if their newest value disagrees with the newest value known at the filing of the original
 /// year. If no filing reported them by then, their basis is unknown, and the result is `None`. An
 /// original year with another scope than `nine_months` also gives `None`.
@@ -122,8 +124,7 @@ fn original_year(
     let years = reports_of(year, candidates);
     let original = years
         .iter()
-        .rfind(|report| !reports_later_year(&report.source, year, candidates))
-        .or_else(|| years.first())?;
+        .rfind(|report| !reports_later_year(&report.source, year, candidates))?;
     if agree(original, years.last()?) {
         return None;
     }
@@ -849,6 +850,7 @@ mod tests {
             dollar_tree_year(&first_annual_report(), "28331700000"),
             dollar_tree_nine_months(&later_quarterly_report(), "11000000000"),
             dollar_tree_year(&later_annual_report(), "15411500000"),
+            dollar_tree_next_year(&later_annual_report(), "16770000000"),
         ];
 
         let expected_result = vec![BigDecimal::from(4_411_500_000_i64)];
@@ -936,11 +938,33 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_newest_year_when_a_later_annual_report_restores_the_original_value() {
+    fn should_name_the_newest_filing_when_a_later_annual_report_restores_the_original_value() {
         let last_annual_report = source("0000935703-26-000015", date(2026, 3, 26));
         let mut candidates = dollar_tree_as_filed();
         candidates.push(dollar_tree_year(&last_annual_report, "28331700000"));
         candidates.push(dollar_tree_next_year(&last_annual_report, "30000000000"));
+
+        let expected_result = vec![last_annual_report.filing, later_quarterly_report().filing];
+
+        let result: Vec<FilingId> = derive_q4(&newest_filing(&candidates), &candidates)
+            .into_iter()
+            .flat_map(|fact| fact.inputs)
+            .map(|input| input.filing)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_year_when_every_filing_of_the_year_reports_a_later_year() {
+        let amendment = source("0000935703-25-000020", date(2025, 4, 10));
+        let candidates = vec![
+            dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
+            dollar_tree_year(&later_annual_report(), "28331700"),
+            dollar_tree_next_year(&later_annual_report(), "16770000000"),
+            dollar_tree_year(&amendment, "28331700000"),
+            dollar_tree_next_year(&amendment, "16770000000"),
+        ];
 
         let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
 

@@ -14,7 +14,8 @@ WITH
       AND facts.quarters IN (1, 3, 4)
       AND facts.value IS NOT NULL
   ),
-  -- What the newest year less the newest nine months adds to a fourth quarter that silver derived.
+  -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
+  -- with a period identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the two can differ.
   newest_year_differences AS (
     SELECT
@@ -34,7 +35,8 @@ WITH
       AND year.quarters = 4
       AND year.period_start = nine_months.period_start
       AND year.period_end = fourth.period_end
-    WHERE fourth.quarters = 1 AND fourth.rule LIKE 'core/period/%'
+    WHERE fourth.quarters = 1
+      AND (fourth.rule LIKE 'core/period/%' OR fourth.rule LIKE 'core/roll-up/%')
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY fourth.cik, fourth.period_end, fourth.concept
       ORDER BY fourth.computed_at DESC, fourth.period_start DESC, year.period_start DESC

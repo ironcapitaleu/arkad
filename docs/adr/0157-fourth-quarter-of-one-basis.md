@@ -35,14 +35,17 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 1. **If a later 10-K changed the year and the nine months did not change, the rule takes the year as
    originally filed.** In every other case it takes the newest year. Version 2 of the rule does this.
 2. **The original year is the newest value from a filing that reports no later year.** So a
-   10-K/A that corrects the first 10-K counts, and the next 10-K does not.
+   10-K/A that corrects the first 10-K counts, and the next 10-K does not. If every filing with the
+   year also reports a later year, the newest year counts.
 3. **The nine months changed if their newest value disagrees with the newest value known at the
    filing of the original year.** If no filing reported them by then, their basis is unknown, and the
    newest year counts.
 4. **If the original year has another scope than the nine months, the newest year counts.** The
    fourth quarter can then mix two bases, as in version 1.
-5. **The TTM of the screener takes the newest year less the newest nine months for such a quarter.**
-   So its values stay as they are with version 1.
+5. **The TTM of the screener takes the newest year less the newest nine months for a derived fourth
+   quarter.** This holds for a rule `core/period/` and for a rule `core/roll-up/`. So the values stay
+   as they are with version 1. One exception: if a roll-up adds up filed fourth quarters, and these
+   do not add up to the year, the TTM now follows the year.
 
 ## Options Considered
 
@@ -51,14 +54,17 @@ table counts the derived quarters where only the year changed. "Near" means at m
 from the median of the neighbouring quarters. "Lost" counts the quarters that are near with version
 1 and not with the option.
 
+Revenue is the first of these US GAAP concepts that a filing reports for the period:
+`RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `SalesRevenueNet`.
+
 | Concept | Quarters | Near, version 1 | Near, decisions 1 to 3 | Lost |
 | ------- | -------- | --------------- | ---------------------- | ---- |
-| Revenue | 182 | 102 | 152 | 3 |
-| Cost of revenue | 202 | 118 | 177 | 5 |
-| Selling, general, and administrative | 218 | 156 | 194 | 7 |
+| Revenue | 182 | 102 | 151 | 3 |
+| Cost of revenue | 202 | 118 | 177 | 4 |
+| Selling, general, and administrative | 218 | 156 | 193 | 6 |
 | Operating income | 138 | 59 | 80 | 3 |
-| Depreciation and amortization | 241 | 142 | 206 | 6 |
-| Operating cash flow | 212 | 96 | 98 | 8 |
+| Depreciation and amortization | 241 | 142 | 203 | 6 |
+| Operating cash flow | 212 | 96 | 97 | 7 |
 | Share-based compensation | 144 | 88 | 109 | 3 |
 
 - **The very first value of the year:** 153 revenue quarters are near, and 5 are lost. It keeps an
@@ -79,10 +85,10 @@ and the last annual report give for the same months.
 | Latest quarter | Pairs | Right with version 1 | Right if the TTM adds the new quarter | Right with the annual value at a year end |
 | -------------- | ----- | -------------------- | ------------------------------------- | ----------------------------------------- |
 | Fourth | 11 | 11 | 4 | 11 |
-| First | 19 | 13 | 7 | 7 |
-| Second | 19 | 12 | 7 | 7 |
-| Third | 28 | 11 | 13 | 13 |
-| All | 77 | 47 | 31 | 38 |
+| First | 18 | 12 | 6 | 6 |
+| Second | 18 | 11 | 6 | 6 |
+| Third | 27 | 10 | 12 | 12 |
+| All | 74 | 44 | 28 | 35 |
 
 In version 1, the errors of the latest and of the prior TTM often cancel. A right fourth quarter
 removes only one of the two errors.

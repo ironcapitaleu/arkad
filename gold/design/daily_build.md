@@ -744,21 +744,22 @@ inserted 24 units and deleted 23, as `build_runs` says. Each value is rounded.
 | 14. `build_shares` | 0.18 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.18 GB | | 5 GB |
 | 16. `build_metrics` | 1.08 GB | | 5 GB |
-| 17. `build_screener` | 1.09 GB | Without `mirror_standardized_facts`, which the step also reads | 5 GB |
+| 17. `build_screener` | 1.09 GB | Measured without `mirror_standardized_facts`. With it, the estimate is 3.4 GB | 5 GB |
 | 18. `build_segments` | 1.94 GB | | 5 GB |
 | 19. `build_share_counts` | 1.10 GB | | 5 GB |
 | 20. `build_files` | 1.66 GB | | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room.
+Each step stays under its cap. Of the steps with a cap of 5 GB, step 17 has the
+least room, by its estimate.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit. It billed 20.29 GB on
 2026-12-22, in the run `49fb6936`, and the whole run billed 44.8 GB. A full silver replay changes
 every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 4 and fails. After a
 full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The run of 2026-12-23 billed 25.8 GB. So 30 daily runs bill about 774 GB, 70% of the free tier of
-1,100 GB. That leaves about 326 GB of each month for the other work in development. Each 100 GB above
+The run of 2026-12-23 billed 25.8 GB. With the estimate of step 17, a daily run bills about 28.1 GB.
+So 30 daily runs bill about 843 GB, 77% of the free tier of 1,100 GB. That leaves about 257 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB.

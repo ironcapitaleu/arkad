@@ -3336,8 +3336,9 @@ year-to-date only. The result has confidence `Derived`.
 - The original year is the newest value from a filing that reports no later year. So a
   10-K/A corrects the original year. The nine months changed if their newest value disagrees with
   the newest value known at the filing of the original year.
-- The rule takes the newest year if no filing reported the nine months by then, or if the original
-  year has another scope than the nine months. The Q4 can then mix two bases.
+- The rule takes the newest year in three more cases: every filing with the year also reports a later
+  year, no filing reported the nine months by then, or the original year has another scope than the
+  nine months. The Q4 can then mix two bases.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
