@@ -1917,6 +1917,9 @@ pub struct TemplateCheck {
   concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
   broker-dealer and real estate. In the code, the three lists of each template are empty. Metrics are
   part of gold.
+- **Concepts without a row.** A fourth list of a template, planned, names the children of
+  `statement::groups()` that are no row and no term of an other line in its layout. Only the insurer
+  has one: `ShortTermInvestments`. The concept still resolves, and its group still checks and derives.
 - **Groups.** No template removes a group. Whether a balance sheet is classified is a fact of the
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
   `liabilities` give no derivation and no check for its period of report.
@@ -1948,7 +1951,7 @@ lines and its other line.
 | `industrial` | 1,539 | 23%, then 18% | 69%, then 33% | 24%, then 8% | 25%, then 12% |
 | `real_estate` | 119 | 96%, then 95% | 100%, then 100% | 100%, then 100% | 16%, then 7% |
 
-Each template counts its own lines and those of every template. An amount in two lines decreases the
+Each template counts its own lines and the lines of "Lines of Every Template". An amount in two lines decreases the
 other share without a new name, so the overlaps count too. The other line is negative here:
 
 | Template | `Assets` | `Liabilities` |
@@ -1958,7 +1961,9 @@ other share without a new name, so the overlaps count too. The other line is neg
 | `industrial` | 2 of 1,530 | 17 of 1,253 |
 | `real_estate` | 0 of 118 | 0 of 118 |
 
-The negative other check finds these filings. An overlap that leaves the other line positive gives no
+`assets` and `liabilities` join the groups of the negative other check, for every template (see
+"Checks the Tree Gives"). The check reads the one other line of each parent. So it also covers a
+balance sheet without current subtotals. An overlap that leaves the other line positive gives no
 finding. For example, a company can hold its current lease liability in `AccruedLiabilitiesCurrent`
 and report `OperatingLeaseLiabilityCurrent` in a note.
 
@@ -2081,8 +2086,6 @@ The groups of the bank template:
   interest expense with it. The layout of a bank shows only `OperatingInterestExpense`.
 - **Bank cash.** If a bank reports no `CashAndEquivalents`, its two children take its place under
   `Assets`, because a parent without a value is transparent.
-- **Negative other.** `bank-assets` and `bank-liabilities` join the groups of the negative other check
-  (see "Checks the Tree Gives"). The check reads the one other line of `Assets` and of `Liabilities`.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
   rule `us-gaap/template/deposits@1` tests it before it assigns the template.
 
@@ -2184,12 +2187,10 @@ The groups of the insurer template. All are open:
   apart. The other line holds these amounts.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
-- **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` gets
-  no row for an insurer and does not count in the other line of its `Assets`.
-- **Known limit.** Voya Retirement Insurance and UTG report one liability in two of the lines, such as
+- **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` is
+  no row and no term for an insurer (rule 7 of "Layout of a Template").
+- **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
   future policy benefits with the claims. The negative other check finds them.
-- **Negative other.** `insurer-assets` and `insurer-liabilities` join the groups of the negative other
-  check.
 - **Template check.** One check holds for the insurer:
 
 | Check | Terms | Relation | Whole | Holds in |
@@ -2216,7 +2217,7 @@ The members in million USD, for the 10-K of 2025:
 > [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The code does not hold the
 > join yet.
 
-The layout of a statement comes from the groups of its template. Six rules join the groups of
+The layout of a statement comes from the groups of its template. Seven rules join the groups of
 `statement::groups()` and those of the template:
 
 1. **One other line per parent.** If an open breakdown of a template shares its parent with a group of
@@ -2230,14 +2231,18 @@ The layout of a statement comes from the groups of its template. Six rules join 
 4. **A template step replaces the steps it spans.** `bank-pretax-income` and `insurer-pretax-income`
    lead from `Revenue` to `PretaxIncome`. So the layout leaves out the subtotals `GrossProfit` and
    `OperatingIncome`, and the items of `gross-profit`, `operating-income`, `operating-expenses`, and
-   `pretax-income`. The groups still check and derive, because no
+   `pretax-income`, and their other lines. The groups still check and derive, because no
    template removes a group.
 5. **Closed groups.** `assets` and `liabilities` get an other line, because each group opens for a
    balance sheet without current subtotals ("Other" Lines). If all members have a value, the
    other line is 0, and a reader hides it. No other closed group gets an other line.
 6. **No current subtotals for a bank or an insurer.** `CurrentAssets`, `NonCurrentAssets`,
    `CurrentLiabilities`, and `NonCurrentLiabilities` and their other lines get no row there. Their
-   children take their place, one level below `Assets` or `Liabilities`.
+   children take their place, one level below `Assets` or `Liabilities`, as rows and as terms of the
+   other line. A value of a subtotal does not count, even if a period has one.
+7. **Short-term investments of an insurer.** `ShortTermInvestments` is no row and no term, because
+   `Investments` holds them. The negative other check leaves it out too. If an insurer reports no
+   `Investments`, the other line holds the amount.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.

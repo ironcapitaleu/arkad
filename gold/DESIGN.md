@@ -191,7 +191,7 @@ of rows:
 | `label` | The label for people, such as "Net interest income" |
 | `depth` | The level of the row, from 0 |
 | `weight` | 1 or -1: how the row counts in its parent |
-| `terms` | Only for an `other` row: the members of the group, each with `concept`, `weight`, and `children`, a list of terms of the same shape |
+| `terms` | Only for an `other` row: the members of the group, each with `concept`, `weight`, and `children`, a list of terms of the same shape. A concept that the layout leaves out, such as `CurrentAssets` for a bank, is no term |
 
 - **Source.** The build writes the file from the groups of the `xbrl` crate, by the rules of
   [`xbrl/DESIGN.md`, "Layout of a Template"](../xbrl/DESIGN.md#layout-of-a-template). No second list of

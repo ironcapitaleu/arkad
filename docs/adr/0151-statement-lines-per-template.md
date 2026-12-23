@@ -56,9 +56,10 @@ Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, 
 | `industrial` | 1,539 | 23%, 18% | 69%, 33% | 24%, 8% | 25%, 12% |
 | `real_estate` | 119 | 96%, 95% | 100%, 100% | 100%, 100% | 16%, 7% |
 
-The lines add up to more than the total in 5 of 331 banks for `Assets`, and in 3 of 107 insurers and 17
-of 1,253 industrial companies for `Liabilities`. An overlap decreases the other share, so the shares
-are too low by a small amount.
+The lines add up to more than the total in these filings: 5 of 331 banks and 2 of 1,530 industrial
+companies for `Assets`, and 1 of 331 banks, 3 of 107 insurers, and 17 of 1,253 industrial companies for
+`Liabilities`. An overlap decreases the other share, so the shares are too low by an amount that this
+ADR does not measure.
 
 Which lines a company shows:
 
