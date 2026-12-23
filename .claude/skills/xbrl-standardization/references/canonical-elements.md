@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 85 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 92 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -100,8 +100,15 @@ Each value is a duration, except the values of `CashAndRestrictedCash`, which ar
 | DepreciationAmortization | `operating-cash-flow`, +1 |
 | ShareBasedCompensation | `operating-cash-flow`, +1 |
 | CapitalExpenditures | `investing-cash-flow`, −1 |
+| Acquisitions | `investing-cash-flow`, −1 |
+| InvestmentPurchases | `investing-cash-flow`, −1 |
+| InvestmentProceeds | `investing-cash-flow`, +1 |
 | DividendsPaid | `financing-cash-flow`, −1 |
 | ShareRepurchases | `financing-cash-flow`, −1 |
+| DebtIssued | `financing-cash-flow`, +1 |
+| DebtRepaid | `financing-cash-flow`, −1 |
+| DebtChange | `financing-cash-flow`, +1 |
+| StockIssued | `financing-cash-flow`, +1 |
 | CashAndRestrictedCash | Top |
 
 ## Per Share (`PerShareConcept`)

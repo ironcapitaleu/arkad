@@ -126,6 +126,7 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
         (PerShareConcept::EarningsPerShareDiluted.element(), 4),
         (CashFlowConcept::DepreciationAmortization.element(), 4),
         (CashFlowConcept::CapitalExpenditures.element(), 2),
+        (CashFlowConcept::StockIssued.element(), 2),
         (CashFlowConcept::ShareBasedCompensation.element(), 2),
         (IncomeStatementConcept::PretaxIncome.element(), 4),
         (IncomeStatementConcept::IncomeTaxExpense.element(), 4),
@@ -404,7 +405,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 }
 
 #[test]
-fn should_give_111_standardized_facts_in_43_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
+fn should_give_113_standardized_facts_in_44_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
     let facts = parse_notes_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -415,7 +416,7 @@ fn should_give_111_standardized_facts_in_43_concepts_when_the_dedup_rules_run_on
 }
 
 #[test]
-fn should_give_111_standardized_facts_in_43_concepts_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_give_113_standardized_facts_in_44_concepts_when_the_dedup_rules_run_on_the_instance_facts()
  {
     let facts = parse_instance_fixture().facts;
 
@@ -511,6 +512,10 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         (
             CashFlowConcept::CapitalExpenditures.element(),
             rule("us-gaap/alias/capital-expenditures@1"),
+        ),
+        (
+            CashFlowConcept::StockIssued.element(),
+            rule("us-gaap/alias/stock-issued@1"),
         ),
         (
             CashFlowConcept::ShareBasedCompensation.element(),

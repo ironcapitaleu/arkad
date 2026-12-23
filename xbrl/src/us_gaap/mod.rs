@@ -1354,12 +1354,40 @@ mod tests {
                 "us-gaap/alias/capital-expenditures@1",
             ),
             (
+                CashFlowConcept::Acquisitions.element(),
+                "us-gaap/alias/acquisitions@1",
+            ),
+            (
+                CashFlowConcept::InvestmentPurchases.element(),
+                "us-gaap/alias/investment-purchases@1",
+            ),
+            (
+                CashFlowConcept::InvestmentProceeds.element(),
+                "us-gaap/alias/investment-proceeds@1",
+            ),
+            (
                 CashFlowConcept::DividendsPaid.element(),
                 "us-gaap/alias/dividends-paid@1",
             ),
             (
                 CashFlowConcept::ShareRepurchases.element(),
                 "us-gaap/alias/share-repurchases@1",
+            ),
+            (
+                CashFlowConcept::DebtIssued.element(),
+                "us-gaap/alias/debt-issued@1",
+            ),
+            (
+                CashFlowConcept::DebtRepaid.element(),
+                "us-gaap/alias/debt-repaid@1",
+            ),
+            (
+                CashFlowConcept::DebtChange.element(),
+                "us-gaap/alias/debt-change@1",
+            ),
+            (
+                CashFlowConcept::StockIssued.element(),
+                "us-gaap/alias/stock-issued@1",
             ),
             (
                 CashFlowConcept::ShareBasedCompensation.element(),
@@ -2732,17 +2760,27 @@ mod tests {
     ];
 
     /// The cash flow concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const CASH_FLOW: [CanonicalElementKind; 8] = [
+    const CASH_FLOW: [CanonicalElementKind; 15] = [
         CashFlowConcept::DepreciationAmortization.element(),
         CashFlowConcept::CapitalExpenditures.element(),
+        CashFlowConcept::Acquisitions.element(),
+        CashFlowConcept::InvestmentPurchases.element(),
+        CashFlowConcept::InvestmentProceeds.element(),
         CashFlowConcept::DividendsPaid.element(),
         CashFlowConcept::ShareRepurchases.element(),
+        CashFlowConcept::DebtIssued.element(),
+        CashFlowConcept::DebtRepaid.element(),
+        CashFlowConcept::DebtChange.element(),
+        CashFlowConcept::StockIssued.element(),
         CashFlowConcept::ShareBasedCompensation.element(),
         CashFlowConcept::NetChangeInCash.element(),
         CashFlowConcept::ExchangeRateEffect.element(),
         CashFlowConcept::CashAndRestrictedCash.element(),
     ];
 
+    // The test writes out every cash flow concept with its alias list in one place, so a list that
+    // goes missing fails it.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
@@ -2759,6 +2797,27 @@ mod tests {
                 vec![concept("us-gaap", "PaymentsToAcquireProductiveAssets")],
             ),
             (
+                CashFlowConcept::Acquisitions.element(),
+                rule("us-gaap/alias/acquisitions@1"),
+                vec![concept(
+                    "us-gaap",
+                    "PaymentsToAcquireBusinessesNetOfCashAcquired",
+                )],
+            ),
+            (
+                CashFlowConcept::InvestmentPurchases.element(),
+                rule("us-gaap/alias/investment-purchases@1"),
+                vec![concept("us-gaap", "PaymentsToAcquireInvestments")],
+            ),
+            (
+                CashFlowConcept::InvestmentProceeds.element(),
+                rule("us-gaap/alias/investment-proceeds@1"),
+                vec![concept(
+                    "us-gaap",
+                    "ProceedsFromSaleMaturityAndCollectionsOfInvestments",
+                )],
+            ),
+            (
                 CashFlowConcept::DividendsPaid.element(),
                 rule("us-gaap/alias/dividends-paid@1"),
                 vec![concept("us-gaap", "PaymentsOfDividends")],
@@ -2767,6 +2826,33 @@ mod tests {
                 CashFlowConcept::ShareRepurchases.element(),
                 rule("us-gaap/alias/share-repurchases@1"),
                 vec![concept("us-gaap", "PaymentsForRepurchaseOfEquity")],
+            ),
+            (
+                CashFlowConcept::DebtIssued.element(),
+                rule("us-gaap/alias/debt-issued@1"),
+                vec![],
+            ),
+            (
+                CashFlowConcept::DebtRepaid.element(),
+                rule("us-gaap/alias/debt-repaid@1"),
+                vec![],
+            ),
+            (
+                CashFlowConcept::DebtChange.element(),
+                rule("us-gaap/alias/debt-change@1"),
+                vec![
+                    concept("us-gaap", "ProceedsFromRepaymentsOfDebt"),
+                    concept("us-gaap", "ProceedsFromRepaymentsOfShortTermDebt"),
+                    concept("us-gaap", "ProceedsFromRepaymentsOfCommercialPaper"),
+                ],
+            ),
+            (
+                CashFlowConcept::StockIssued.element(),
+                rule("us-gaap/alias/stock-issued@1"),
+                vec![
+                    concept("us-gaap", "ProceedsFromIssuanceOrSaleOfEquity"),
+                    concept("us-gaap", "ProceedsFromIssuanceOfCommonStock"),
+                ],
             ),
             (
                 CashFlowConcept::ShareBasedCompensation.element(),
@@ -6807,6 +6893,245 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_every_line_as_investment_purchases_when_the_filing_reports_no_total()
+    {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        let facts = facts_of(&[
+            ("PaymentsToAcquireAvailableForSaleSecuritiesDebt", "1"),
+            ("PaymentsToAcquireHeldToMaturitySecurities", "2"),
+            ("PaymentsToAcquireMarketableSecurities", "4"),
+            ("PaymentsToAcquireShortTermInvestments", "8"),
+            ("PaymentsToAcquireEquitySecuritiesFvNi", "16"),
+            ("PaymentsToAcquireOtherInvestments", "32"),
+            ("PaymentsToAcquireMortgageNotesReceivable", "64"),
+            ("PaymentsToAcquireEquityMethodInvestments", "128"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/investment-purchases@1"),
+            BigDecimal::from(255),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::InvestmentPurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_the_other_lines_as_investment_proceeds_when_the_filing_reports_no_upper_line()
+     {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        let facts = facts_of(&[
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "1"),
+            (
+                "ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities",
+                "2",
+            ),
+            (
+                "ProceedsFromMaturitiesPrepaymentsAndCallsOfHeldToMaturitySecurities",
+                "4",
+            ),
+            ("ProceedsFromSaleAndMaturityOfMarketableSecurities", "8"),
+            (
+                "ProceedsFromSaleMaturityAndCollectionOfShorttermInvestments",
+                "16",
+            ),
+            ("ProceedsFromSaleOfEquitySecuritiesFvNi", "32"),
+            (
+                "ProceedsFromSaleAndCollectionOfMortgageNotesReceivable",
+                "64",
+            ),
+            ("ProceedsFromSaleAndMaturityOfOtherInvestments", "128"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/investment-proceeds@1"),
+            BigDecimal::from(255),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::InvestmentProceeds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_every_line_as_debt_issued_when_the_filing_reports_no_total() {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        let facts = facts_of(&[
+            ("ProceedsFromIssuanceOfDebt", "1"),
+            ("ProceedsFromIssuanceOfLongTermDebt", "2"),
+            ("ProceedsFromLinesOfCredit", "4"),
+            ("ProceedsFromLongTermLinesOfCredit", "8"),
+            ("ProceedsFromIssuanceOfUnsecuredDebt", "16"),
+            ("ProceedsFromIssuanceOfSecuredDebt", "32"),
+            ("ProceedsFromIssuanceOfSeniorLongTermDebt", "64"),
+            ("ProceedsFromIssuanceOfSubordinatedLongTermDebt", "128"),
+            ("ProceedsFromNotesPayable", "256"),
+            ("ProceedsFromFederalHomeLoanBankBorrowings", "512"),
+            ("ProceedsFromShortTermDebt", "1024"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/debt-issued@1"),
+            BigDecimal::from(2047),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DebtIssued.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_every_line_as_debt_repaid_when_the_filing_reports_no_total() {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        let facts = facts_of(&[
+            ("RepaymentsOfDebt", "1"),
+            ("RepaymentsOfLongTermDebt", "2"),
+            ("RepaymentsOfLinesOfCredit", "4"),
+            ("RepaymentsOfLongTermLinesOfCredit", "8"),
+            ("RepaymentsOfUnsecuredDebt", "16"),
+            ("RepaymentsOfSecuredDebt", "32"),
+            ("RepaymentsOfSeniorDebt", "64"),
+            ("RepaymentsOfConvertibleDebt", "128"),
+            ("RepaymentsOfSubordinatedDebt", "256"),
+            ("RepaymentsOfNotesPayable", "512"),
+            ("RepaymentsOfFederalHomeLoanBankBorrowings", "1024"),
+            ("RepaymentsOfShortTermDebt", "2048"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/debt-repaid@1"),
+            BigDecimal::from(4095),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DebtRepaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filed_total_as_investment_purchases_when_the_filing_also_reports_lines_of_the_sum()
+     {
+        let facts = facts_of(&[
+            ("PaymentsToAcquireInvestments", "1000"),
+            ("PaymentsToAcquireAvailableForSaleSecuritiesDebt", "700"),
+            ("PaymentsToAcquireOtherInvestments", "400"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/investment-purchases@1"),
+            BigDecimal::from(1000),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::InvestmentPurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_two_parts_of_investment_proceeds_when_the_filing_reports_the_upper_line()
+     {
+        let facts = facts_of(&[
+            (
+                "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities",
+                "900",
+            ),
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "300"),
+            (
+                "ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities",
+                "600",
+            ),
+            ("ProceedsFromSaleAndMaturityOfOtherInvestments", "50"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/investment-proceeds@1"),
+            BigDecimal::from(950),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::InvestmentProceeds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_both_debt_change_and_debt_repaid_when_the_filing_reports_a_net_and_a_gross_flow()
+    {
+        let facts = facts_of(&[
+            ("ProceedsFromRepaymentsOfShortTermDebt", "-200"),
+            ("RepaymentsOfLongTermDebt", "500"),
+        ]);
+
+        let expected_result = (
+            vec![(
+                rule("us-gaap/alias/debt-change@1"),
+                BigDecimal::from(-200),
+                Confidence::Synonym,
+            )],
+            vec![(
+                rule("us-gaap/total/debt-repaid@1"),
+                BigDecimal::from(500),
+                Confidence::Computed,
+            )],
+        );
+
+        let result = (
+            reported_values(&facts, CashFlowConcept::DebtChange.element()),
+            reported_values(&facts, CashFlowConcept::DebtRepaid.element()),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filed_total_as_investment_proceeds_when_the_filing_also_reports_lines_of_the_sum()
+     {
+        let facts = facts_of(&[
+            (
+                "ProceedsFromSaleMaturityAndCollectionsOfInvestments",
+                "1000",
+            ),
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "700"),
+            ("ProceedsFromSaleAndMaturityOfOtherInvestments", "400"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/investment-proceeds@1"),
+            BigDecimal::from(1000),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::InvestmentProceeds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_equity_total_as_stock_issued_when_the_filing_also_reports_the_common_stock()
+    {
+        let facts = facts_of(&[
+            ("ProceedsFromIssuanceOfCommonStock", "100"),
+            ("ProceedsFromIssuanceOrSaleOfEquity", "600"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/stock-issued@1"),
+            BigDecimal::from(600),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::StockIssued.element());
 
         assert_eq!(result, expected_result);
     }

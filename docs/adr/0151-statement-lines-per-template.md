@@ -44,6 +44,47 @@ broker-dealer and real estate.
 4. **A step of a template from `Revenue` to `PretaxIncome` replaces gross profit and operating income
    in the layout.** The groups of these subtotals still check and derive.
 
+## Amendment 1: Parts in Two Alias Lists
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-951 |
+
+The later concepts of `DebtChange` and `StockIssued` are parts of the first concept. **They stay in the
+alias list and do not use the part rule.** That rule gives no value if the filing reports a sibling of
+the part.
+
+The agent of [STA-951](https://linear.app/state-machine/issue/STA-951) (accessed 2026-12-23) ran the
+options on the 105 fixture filings of `xbrl`, without dimensions. A temporary test on commits
+`a41ae5a` and `17569d2` listed the values. The repository does not hold the test.
+
+| Concept | Option | Values from a part | Values lost |
+| ------- | ------ | ------------------ | ----------- |
+| `DebtChange` | Alias list (chosen) | 101 in 39 filings | 0 |
+| `DebtChange` | Part rule with every sibling | 88 | 13 in 6 filings |
+| `DebtChange` | Part rule without the two maturity siblings and without the lines of `DebtIssued` and `DebtRepaid` | 95 | 6 in 3 filings |
+| `StockIssued` | Alias list (chosen) | 59 in 23 filings | 0 |
+| `StockIssued` | Part rule with every sibling | 58 | 1 in 1 filing |
+
+- **`DebtChange`.** Each part rule loses filed net flows.
+  - 7 of the 13 values are of Apple. A note splits its commercial paper by maturity, with two
+    siblings in the tree. The third option keeps these values.
+  - The other 6 are two each of AES, AbbVie, and Evergy. Both part rules lose them. For example,
+    AbbVie reports commercial paper of 499 million USD for 2025 next to other short-term debt repaid of
+    2,798 million USD. The two are different debts, so the second does not make the first wrong.
+- **`StockIssued`.** The count does not decide this one. The one loss is Dow for 2011: common stock of
+  236 million USD next to treasury stock sold of 98 million USD. The list stays, because the
+  measurement of this ADR used it. `ShareRepurchases` has the same shape and uses the part rule.
+  No property of the filings makes the two differ.
+- **Cost.** The value can leave out a sibling, and no finding shows it.
+- **Limit.** The 105 filings are of 33 companies. If more than 5% of the filings of a larger sample
+  that report `ProceedsFromIssuanceOfCommonStock` without the total also report a sibling, decide
+  `StockIssued` again. The fixture filings give 1 of 23, or 4%.
+
+**A later concept uses the part rule.** It uses an alias list with a part only if a count shows that the
+part rule loses correct values, as for `DebtChange`.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

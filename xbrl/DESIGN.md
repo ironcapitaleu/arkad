@@ -438,8 +438,15 @@ tree is `NetChangeInCash`.
 | `DepreciationAmortization` | `operating-cash-flow` | step | `OperatingCashFlow` | `NetIncome` | +1 | no |
 | `ShareBasedCompensation` | `operating-cash-flow` | step | `OperatingCashFlow` | `NetIncome` | +1 | no |
 | `CapitalExpenditures` | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`Acquisitions`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`InvestmentPurchases`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`InvestmentProceeds`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | +1 | no |
 | `DividendsPaid` | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
 | `ShareRepurchases` | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
+| **`DebtIssued`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
+| **`DebtRepaid`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
+| **`DebtChange`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
+| **`StockIssued`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
 
 - `operating-cash-flow` is a step from `NetIncome`, because the indirect method starts from net
   income. Its other line holds the other adjustments and the changes in working capital. A filer
@@ -793,8 +800,15 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `EarningsPerShareDiluted` | disclosure `PerShare` |
 | `DepreciationAmortization` | item of `operating-cash-flow` |
 | `CapitalExpenditures` | child of `investing-cash-flow` |
+| `Acquisitions` | child of `investing-cash-flow` |
+| `InvestmentPurchases` | child of `investing-cash-flow` |
+| `InvestmentProceeds` | child of `investing-cash-flow` |
 | `DividendsPaid` | child of `financing-cash-flow` |
 | `ShareRepurchases` | child of `financing-cash-flow` |
+| `DebtIssued` | child of `financing-cash-flow` |
+| `DebtRepaid` | child of `financing-cash-flow` |
+| `DebtChange` | child of `financing-cash-flow` |
+| `StockIssued` | child of `financing-cash-flow` |
 | `ShareBasedCompensation` | item of `operating-cash-flow` |
 | `OperatingExpenses` | item of `operating-income` |
 | `PretaxIncome` | top of the income statement |
@@ -1075,6 +1089,8 @@ filing reports its cash flow lines only for this period:
 | Capital expenditures | 151 | `PaymentsToAcquireProductiveAssets`, weight −1 |
 | Other investing cash flow | 13 | other line: proceeds from the sale of equipment |
 | Investing cash flow | −138 | |
+| Stock issued | 1 | `ProceedsFromIssuanceOfCommonStock` |
+| Other financing cash flow | −115 | other line |
 | Financing cash flow | −114 | |
 | Exchange rate effect | −1 | |
 | Net change in cash | 137 | 390 − 138 − 114 − 1. The closed group holds |
@@ -2073,9 +2089,8 @@ pub struct TemplateCheck {
 ### Statement Lines of Each Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the six balance sheet
-> concepts of "Lines of Every Template". It does not hold the other concepts and groups of this
-> section yet.
+> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
+> "Lines of Every Template". It does not hold the other concepts and groups of this section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2180,8 +2195,21 @@ cash flow total. The remaining filings of each row show no difference.
 - **Net and gross debt lines.** `DebtChange` is a net flow, and `DebtIssued` and `DebtRepaid` are gross
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
   cash flow fits better with both. So both count, and no rule drops one.
+- **Parts in an alias list.** The later concepts of `DebtChange` and `StockIssued` are parts of the
+  first. They get `Synonym` also if the filing reports a sibling, such as preferred stock issued. A
+  sibling that no other concept maps lands in the other line. If a later filing reports the total, the
+  new values cover more than the old ones, and no `Scope` shows it. Amendment 1 of ADR 0151 says why
+  the two concepts do not use the part rule
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md)).
+- **Known limit: the filed total of investments.** `PaymentsToAcquireInvestments` and
+  `ProceedsFromSaleMaturityAndCollectionsOfInvestments` win over the sum. Some lines of the sum, such
+  as the short-term investments, are not below these totals in the calculation tree. If the filing
+  reports the total, they land in the other line.
 - **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
-  other line then has the wrong sign.
+  other line then has the wrong sign. For example, the 10-Q of Disney for June 2025 reports the
+  long-term debt repaid of 2,969 million USD and, in a note, the debt repaid of 5,497 million USD.
+  `DebtRepaid` is 8,466 million USD. The 10-Q of the next year reports only the first line, so
+  `DebtRepaid` of the same period becomes 2,969 million USD.
 - **Known limit: fourth quarter.** `core/period/q4-from-fy@2` subtracts nine months from the year. If
   the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
@@ -2958,12 +2986,13 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   const next to the list. The rule name is the kebab case of the standard concept, at version 1,
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
-  one total across releases. It holds no part of the total. A concept that is wider than its standard
+  one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
+  (see "Lines of Every Template"). A concept that is wider than its standard
   concept joins only if its values name a scope, as the debt with finance leases does. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
@@ -3030,14 +3059,17 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-  Four standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
-  Producers"), `CashAndEquivalents`, `IntangibleAssets`, and `DividendsPaid`.
+  Eight standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, and the four sums of
+  "Lines of Every Template".
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
-    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Three totals
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Seven totals
     differ:
+    - The four sums of "Lines of Every Template" have no blocking lines. A line outside the list
+      lands in the other line.
     - `CashAndEquivalents` also has `FederalFundsSold`, and `Revenue` has no blocking lines.
     - `IntangibleAssets` leaves out `CapitalizedComputerSoftwareNet`, because filers also report it
       for internal-use software in property, plant, and equipment.
@@ -3333,8 +3365,9 @@ totals. The one of the provision runs before the alias list (see "Lines of the B
 resolved value carries which tier produced it.
 
 **Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
-`us_gaap::mappings` names each form that differs from the default. Each definition in
-`LINE_TOTAL_CONCEPTS` uses the defaults, and some also name blocking lines.
+`us_gaap::mappings` names each form that differs from the default. The four sums of "Lines of Every
+Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts. The other definitions
+use the defaults, and some also name blocking lines.
 
 | Field | Default | Other form |
 | ----- | ------- | ---------- |

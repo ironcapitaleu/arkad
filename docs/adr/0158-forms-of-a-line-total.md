@@ -31,6 +31,30 @@ maturity of securities. A **conflict** is two copies of one fact that disagree i
    take its place. If the sum has no value for another reason, such as a missing line, the alias list
    and the parts run.
 
+## Amendment 1: Count of Smaller Sums
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-951 |
+
+The open question asks how often a smaller sum of a newer filing replaces a full one. The agent
+counted the seven cash flow concepts of [STA-951](https://linear.app/state-machine/issue/STA-951)
+(accessed 2026-12-23) on the 105 fixture filings of `xbrl`, without dimensions. A temporary test on
+commit `4f5fff9` ran tiers 1 and 2 on each filing and compared the values per company, concept, and
+period. The repository does not hold the test.
+
+- **21 values have the same concept and period in more than one filing. 2 of them differ:**
+  `DebtIssued` and `DebtRepaid` of Disney for the nine months to June 2025. In both, the newer
+  sum is smaller.
+- **Both smaller sums are the better value.** The 10-Q of 2025 reports the debt lines of the
+  statement and also totals in a note, so its sum counts an amount twice. The 10-Q of 2026 reports
+  only the lines of the statement.
+- **No filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities` as zero.** So
+  decision 1 changes no value of the fixture filings.
+
+The decisions stay. The sample is small, so it does not prove that every smaller sum is better.
+
 ## Options Considered
 
 No count exists: no definition used a form on 2026-12-23. The mechanism decides each choice.
