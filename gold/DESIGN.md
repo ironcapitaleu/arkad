@@ -507,12 +507,17 @@ the latest earlier filing that has it
    filing that the totals compare with. If the filing months of the two events are less than nine
    months apart, it is the same split. Otherwise it is an earlier split, and both count.
 
-This rule misses a split in three cases. No filing shows a period from before the split again, the
-company files the average only per class, or the earnings per share round to zero. If two splits come
-within about a year, gold can give the second one to a later filing, or miss it. It counts two splits
-of one ratio in two neighboring filings once. The averages can show one split, and the totals or the
-classes another one of the same ratio. If less than nine months lie between them, gold counts one. If
-two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
+This rule misses a split in these cases, among others:
+
+- No filing shows a period from before the split again.
+- The company files the average only per class.
+- The earnings per share are missing or round to zero.
+- The company rounds the average, so the ratio lies outside 0.5% of the split ratio.
+
+If two splits come within about a year, gold can give the second one to a later filing, or miss it.
+Gold counts two splits of one ratio in two neighboring filings once. The averages can show one split,
+and the totals or the classes another one of the same ratio. If less than nine months lie between
+them, gold counts one. If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
 
 ### `segments`
 
