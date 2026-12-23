@@ -20,7 +20,9 @@ use super::finding::Finding;
 use super::rule::RuleId;
 use super::scope::Scope;
 use super::taxonomy::Taxonomy;
-use super::taxonomy::reference::{ConceptAliases, PartAliases};
+use super::taxonomy::reference::{
+    ConceptAliases, LineTotal, LineTotalOrder, NeededLines, PartAliases,
+};
 use super::taxonomy::registry::Registry;
 use super::unit::Unit;
 
@@ -75,11 +77,17 @@ pub struct FilingCandidates {
 /// this filing only.
 ///
 /// If no concept of the list and no part resolves, the line total rule runs on
-/// [`ConceptAliases::line_total`]. Each line must have a value in the period, unit, and set of
-/// dimensions. A line of [`LineTotal::blocking_lines`](super::taxonomy::reference::LineTotal::blocking_lines)
-/// blocks the sum in the way that an other part blocks a part. The candidate holds the sum of the lines, with the rule of the line total and
-/// confidence [`Confidence::Computed`], and `inputs` holds the value key of each line. A conflict on
-/// a line gives a blocked candidate. The line total runs on segment facts, as the part rule does.
+/// [`ConceptAliases::line_total`]. A line total with [`LineTotalOrder::BeforeAliases`] runs before the
+/// list. If it gives no candidate, the list and the parts run. The sum adds [`LineTotal::lines`] and
+/// subtracts [`LineTotal::subtracted_lines`], in one period, unit, and set of dimensions.
+/// [`LineTotal::needed_lines`] says which lines must have a value there. If the filing reports the
+/// upper line of an entry of [`LineTotal::replaced_parts`], the sum leaves out the parts of the entry.
+/// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
+///
+/// The candidate holds the sum, with the rule of the line total and confidence
+/// [`Confidence::Computed`], and `inputs` holds the value key of each line in the sum. A conflict on
+/// a line of the sum gives a blocked candidate. The line total runs on segment facts, as the part
+/// rule does.
 ///
 /// The candidate takes the scope that [`ConceptAliases::scopes`] names for the winning concept or
 /// part. A candidate of the line total carries no scope.
@@ -409,8 +417,9 @@ impl PartBlockers<'_> {
     }
 }
 
-/// Picks the candidate of one alias list in one period. `resolves` accepts a concept that routes to
-/// `plugin` and whose plug-in names each axis of the period.
+/// Picks the candidate of one alias list in one period, from the list, the parts, or the line total.
+/// `resolves` accepts a concept that routes to `plugin` and whose plug-in names each axis of the
+/// period.
 fn pick(
     plugin: &dyn Taxonomy,
     aliases: &ConceptAliases,
@@ -418,7 +427,26 @@ fn pick(
     resolves: &dyn Fn(&ConceptName) -> bool,
     blockers: &PartBlockers<'_>,
 ) -> Option<Candidate> {
-    let Some((confidence, reported, rule)) = first_reported(&aliases.concepts, concepts, resolves)
+    let total_at = |order: LineTotalOrder| {
+        let total = aliases.line_total.as_ref()?;
+        (total.order == order)
+            .then(|| add_lines(plugin, aliases, total, concepts, resolves, blockers))
+            .flatten()
+    };
+    total_at(LineTotalOrder::BeforeAliases)
+        .or_else(|| pick_filed(plugin, aliases, concepts, resolves, blockers))
+        .or_else(|| total_at(LineTotalOrder::AfterParts))
+}
+
+/// Picks the candidate of one alias list in one period from the list, then from the parts.
+fn pick_filed(
+    plugin: &dyn Taxonomy,
+    aliases: &ConceptAliases,
+    concepts: &BTreeMap<&ConceptName, Reported<'_>>,
+    resolves: &dyn Fn(&ConceptName) -> bool,
+    blockers: &PartBlockers<'_>,
+) -> Option<Candidate> {
+    let (confidence, reported, rule) = first_reported(&aliases.concepts, concepts, resolves)
         .map(|(position, reported)| {
             let confidence = if position == 0 {
                 Confidence::Exact
@@ -436,10 +464,7 @@ fn pick(
                 .filter_map(|part| Some((part, *concepts.get(part)?)))
                 .find(|(part, _)| !blockers.block(part, parts))
                 .map(|(_, reported)| (Confidence::Synonym, reported, &parts.rule))
-        })
-    else {
-        return add_lines(plugin, aliases, concepts, resolves, blockers);
-    };
+        })?;
     let fact = reported.first();
     let (value, inputs) = match reported {
         Reported::Single(fact) => {
@@ -459,8 +484,8 @@ fn pick(
     candidate(plugin, aliases, fact, value, rule, inputs, scope)
 }
 
-/// Adds the lines of [`ConceptAliases::line_total`] in one period and set of dimensions. Gives no
-/// candidate if a line has no value there, if two lines cover different periods, or if a blocking line
+/// Adds and subtracts the lines of `total` in one period and set of dimensions. Gives no candidate if
+/// a needed line has no value there, if two lines cover different periods, or if a blocking line
 /// blocks the sum.
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
@@ -469,11 +494,11 @@ fn pick(
 fn add_lines(
     plugin: &dyn Taxonomy,
     aliases: &ConceptAliases,
+    total: &LineTotal,
     concepts: &BTreeMap<&ConceptName, Reported<'_>>,
     resolves: &dyn Fn(&ConceptName) -> bool,
     blockers: &PartBlockers<'_>,
 ) -> Option<Candidate> {
-    let total = aliases.line_total.as_ref()?;
     if total
         .blocking_lines
         .iter()
@@ -481,16 +506,27 @@ fn add_lines(
     {
         return None;
     }
-    let lines = total
-        .lines
+    let filed = |line: &ConceptName| concepts.get(line).copied().filter(|_| resolves(line));
+    let replaced: BTreeSet<&ConceptName> = total
+        .replaced_parts
         .iter()
-        .map(|line| {
-            resolves(line)
-                .then(|| concepts.get(line).copied())
-                .flatten()
-        })
-        .collect::<Option<Vec<Reported<'_>>>>()?;
-    let first = lines.first()?.first();
+        .filter(|(upper, _)| filed(upper).is_some())
+        .flat_map(|(_, parts)| parts)
+        .collect();
+    let filed_of = |lines: &[ConceptName]| -> Option<Vec<Reported<'_>>> {
+        let values = lines
+            .iter()
+            .filter(|line| !replaced.contains(line))
+            .map(filed);
+        match total.needed_lines {
+            NeededLines::Each => values.collect(),
+            NeededLines::AtLeastOne => Some(values.flatten().collect()),
+        }
+    };
+    let added = filed_of(&total.lines)?;
+    let subtracted = filed_of(&total.subtracted_lines)?;
+    let first = added.first()?.first();
+    let lines: Vec<Reported<'_>> = added.iter().chain(&subtracted).copied().collect();
     if lines
         .iter()
         .any(|line| line.first().context.period != first.context.period)
@@ -506,7 +542,10 @@ fn add_lines(
         .flatten()
         .collect();
     let (value, inputs) = if conflicts.is_empty() {
-        let value = computed_sum(lines.iter().map(|line| line.first()))?;
+        let value = computed_sum(
+            added.iter().map(|line| line.first()),
+            subtracted.iter().map(|line| line.first()),
+        )?;
         (value, lines.iter().map(|line| line.first().key()).collect())
     } else {
         (CandidateValue::Blocked, conflicts)
@@ -514,23 +553,34 @@ fn add_lines(
     candidate(plugin, aliases, first, value, &total.rule, inputs, None)
 }
 
-/// Returns the sum of the values of `facts`, with confidence [`Confidence::Computed`] and the
-/// least precise `decimals` of the facts, or `None` if `facts` is empty or a fact is not numeric.
+/// Returns the sum of the values of `added` less the values of `subtracted`, with confidence
+/// [`Confidence::Computed`] and the least precise `decimals` of the facts. Returns `None` if `added`
+/// is empty or a fact is not numeric.
 ///
 /// A fact without `decimals` gives the sum no `decimals`.
-fn computed_sum<'a>(facts: impl IntoIterator<Item = &'a AsIsFact>) -> Option<CandidateValue> {
-    let mut facts = facts.into_iter();
-    let first = facts.next()?;
+fn computed_sum<'a>(
+    added: impl IntoIterator<Item = &'a AsIsFact>,
+    subtracted: impl IntoIterator<Item = &'a AsIsFact>,
+) -> Option<CandidateValue> {
+    let mut added = added.into_iter();
+    let first = added.next()?;
     let FactValue::Numeric(first_value) = &first.value else {
         return None;
     };
     let mut sum = first_value.clone();
     let mut decimals = first.decimals;
-    for fact in facts {
+    let signed = added
+        .map(|fact| (fact, false))
+        .chain(subtracted.into_iter().map(|fact| (fact, true)));
+    for (fact, is_subtracted) in signed {
         let FactValue::Numeric(value) = &fact.value else {
             return None;
         };
-        sum += value;
+        if is_subtracted {
+            sum -= value;
+        } else {
+            sum += value;
+        }
         decimals = decimals
             .zip(fact.decimals)
             .map(|(left, right)| left.min(right));
@@ -631,10 +681,11 @@ fn conflict(ranks: &[&AsIsFact], registry: &Registry<'_>) -> Finding {
                             .parts
                             .as_ref()
                             .is_some_and(|parts| parts.parts.contains(&first.concept))
-                        || aliases
-                            .line_total
-                            .as_ref()
-                            .is_some_and(|total| total.lines.contains(&first.concept))
+                        || aliases.line_total.as_ref().is_some_and(|total| {
+                            total
+                                .added_and_subtracted_lines()
+                                .any(|line| line == &first.concept)
+                        })
                 })
                 .map(|aliases| aliases.element)
         });
@@ -664,7 +715,6 @@ mod tests {
     use crate::core::release::TaxonomyReleaseId;
     use crate::core::rule::RuleId;
     use crate::core::scope::Scope;
-    use crate::core::taxonomy::reference::{LineTotal, PartAliases};
     use crate::core::taxonomy::registry::Plugin;
     use crate::tests::fixtures::sample_fact::{apple, date, fact, source, us_gaap_plugin};
     use crate::tests::fixtures::sample_taxonomy::{FakeTaxonomy, declaration, plugin_with_aliases};
@@ -937,7 +987,11 @@ mod tests {
                     concept_of("us-gaap", "InterestIncomeExpenseNet"),
                     concept_of("us-gaap", "NoninterestIncome"),
                 ],
+                subtracted_lines: vec![],
+                needed_lines: NeededLines::Each,
+                replaced_parts: vec![],
                 blocking_lines,
+                order: LineTotalOrder::AfterParts,
             }),
             scopes: Vec::new(),
         };
@@ -2347,6 +2401,454 @@ mod tests {
         }];
 
         let result = resolve_aliases(&copies, &registry).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the line total `us-gaap/total/operating-expenses@1` that needs and adds each of
+    /// `lines`, after the parts.
+    fn total_of(lines: &[&str]) -> LineTotal {
+        LineTotal {
+            rule: rule_of("us-gaap/total/operating-expenses@1"),
+            lines: lines
+                .iter()
+                .map(|line| concept_of("us-gaap", line))
+                .collect(),
+            subtracted_lines: vec![],
+            needed_lines: NeededLines::Each,
+            replaced_parts: vec![],
+            blocking_lines: vec![],
+            order: LineTotalOrder::AfterParts,
+        }
+    }
+
+    /// Returns the line total that subtracts the net interest income after the provision from the one
+    /// before it.
+    fn provision_total() -> LineTotal {
+        LineTotal {
+            subtracted_lines: vec![concept_of(
+                "us-gaap",
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+            )],
+            ..total_of(&["InterestIncomeExpenseNet"])
+        }
+    }
+
+    /// Returns the line total of three lines that needs one of them. `RepaymentsOfDebt` replaces
+    /// `RepaymentsOfSecuredDebt`.
+    fn repayments_total() -> LineTotal {
+        LineTotal {
+            needed_lines: NeededLines::AtLeastOne,
+            replaced_parts: vec![(
+                concept_of("us-gaap", "RepaymentsOfDebt"),
+                vec![concept_of("us-gaap", "RepaymentsOfSecuredDebt")],
+            )],
+            ..total_of(&[
+                "RepaymentsOfDebt",
+                "RepaymentsOfSecuredDebt",
+                "RepaymentsOfNotesPayable",
+            ])
+        }
+    }
+
+    /// Returns a plug-in whose list of the operating expenses holds `OperatingExpenses`, with
+    /// `line_total`.
+    fn line_total_plugin(line_total: LineTotal) -> FakeTaxonomy {
+        let operating_expenses = ConceptAliases {
+            element: IncomeStatementConcept::OperatingExpenses.element(),
+            rule: rule_of("us-gaap/alias/operating-expenses@1"),
+            concepts: vec![concept_of("us-gaap", "OperatingExpenses")],
+            parts: None,
+            line_total: Some(line_total),
+            scopes: Vec::new(),
+        };
+        plugin_with_aliases(
+            "us-gaap/2026",
+            vec![declaration(
+                "us-gaap",
+                "http://fasb.org/us-gaap/{release}",
+                true,
+            )],
+            vec![operating_expenses],
+        )
+    }
+
+    /// Returns the computed value `value` with the `decimals` -6.
+    fn computed(value: i64) -> CandidateValue {
+        CandidateValue::Reported {
+            value: BigDecimal::from(value),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Computed,
+        }
+    }
+
+    fn registry_of(plugin: &FakeTaxonomy) -> Registry<'_> {
+        Registry::new(vec![plugin]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        )
+    }
+
+    /// Returns one fact of one filing for each name and value of `facts`.
+    fn filed(facts: &[(&str, &str)]) -> Vec<AsIsFact> {
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        facts
+            .iter()
+            .map(|(name, value)| fact(&filing, name, value))
+            .collect()
+    }
+
+    /// Returns a second copy of `fact` with another value.
+    fn conflicting_copy(fact: &AsIsFact) -> AsIsFact {
+        AsIsFact {
+            value: FactValue::Numeric(BigDecimal::from(100_000_000)),
+            copy_rank: 1,
+            ..fact.clone()
+        }
+    }
+
+    #[test]
+    fn should_give_the_difference_when_the_line_total_subtracts_a_line() {
+        let plugin = line_total_plugin(provision_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(14_212_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_a_subtracted_line_has_no_value() {
+        let plugin = line_total_plugin(provision_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("InterestIncomeExpenseNet", "95443000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_the_line_when_the_filing_reports_one_line_and_the_line_total_needs_one()
+     {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("RepaymentsOfNotesPayable", "20000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(20_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_the_filing_reports_no_line_and_the_line_total_needs_one() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("Assets", "364980000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_the_filing_reports_only_a_subtracted_line_and_the_line_total_needs_one()
+     {
+        let plugin = line_total_plugin(LineTotal {
+            needed_lines: NeededLines::AtLeastOne,
+            ..provision_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[(
+            "InterestIncomeExpenseAfterProvisionForLoanLoss",
+            "81231000000",
+        )]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_replaced_part_when_the_filing_reports_the_upper_line() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("RepaymentsOfDebt", "700000000"),
+            ("RepaymentsOfSecuredDebt", "300000000"),
+            ("RepaymentsOfNotesPayable", "20000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(720_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_replaced_part_when_the_upper_line_is_zero() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("RepaymentsOfDebt", "0"),
+            ("RepaymentsOfSecuredDebt", "300000000"),
+            ("RepaymentsOfNotesPayable", "20000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(20_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_part_when_the_filing_does_not_report_the_upper_line() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("RepaymentsOfSecuredDebt", "300000000"),
+            ("RepaymentsOfNotesPayable", "20000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(320_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_a_blocking_line_stops_a_line_total_that_needs_one_line() {
+        let plugin = line_total_plugin(LineTotal {
+            blocking_lines: vec![concept_of("us-gaap", "RepaymentsOfOtherDebt")],
+            ..repayments_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("RepaymentsOfNotesPayable", "20000000"),
+            ("RepaymentsOfOtherDebt", "5000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_total_when_it_runs_before_the_aliases_and_the_filing_reports_the_alias()
+    {
+        let plugin = line_total_plugin(LineTotal {
+            order: LineTotalOrder::BeforeAliases,
+            ..provision_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+            ("OperatingExpenses", "90000000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(14_212_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_alias_when_the_line_total_before_the_aliases_misses_a_line() {
+        let plugin = line_total_plugin(LineTotal {
+            order: LineTotalOrder::BeforeAliases,
+            ..provision_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            ("OperatingExpenses", "90000000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/alias/operating-expenses@1"),
+            CandidateValue::Reported {
+                value: BigDecimal::from(90_000_000_000_i64),
+                decimals: Some(Decimals::Finite(-6)),
+                confidence: Confidence::Exact,
+            },
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_alias_when_a_blocking_line_stops_the_line_total_before_the_aliases() {
+        let plugin = line_total_plugin(LineTotal {
+            blocking_lines: vec![concept_of("us-gaap", "FeeIncome")],
+            order: LineTotalOrder::BeforeAliases,
+            ..provision_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+            ("OperatingExpenses", "90000000000"),
+            ("FeeIncome", "5000000"),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/alias/operating-expenses@1"),
+            CandidateValue::Reported {
+                value: BigDecimal::from(90_000_000_000_i64),
+                decimals: Some(Decimals::Finite(-6)),
+                confidence: Confidence::Exact,
+            },
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_total_when_a_replaced_part_has_a_conflict() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[
+            ("RepaymentsOfDebt", "700000000"),
+            ("RepaymentsOfSecuredDebt", "300000000"),
+        ]);
+        facts.push(conflicting_copy(&facts[1]));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![computed(700_000_000)];
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_blocked_candidate_when_a_subtracted_line_has_a_conflict() {
+        let plugin = line_total_plugin(provision_total());
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+        ]);
+        facts.push(conflicting_copy(&facts[1]));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![CandidateValue::Blocked];
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_standard_concept_in_the_conflict_when_the_concept_is_a_subtracted_line() {
+        let plugin = line_total_plugin(provision_total());
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[(
+            "InterestIncomeExpenseAfterProvisionForLoanLoss",
+            "81231000000",
+        )]);
+        facts.push(conflicting_copy(&facts[0]));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![Finding::Conflict {
+            entity: apple(),
+            key: facts[0].key(),
+            ranks: vec![1],
+            standard_concept: Some(IncomeStatementConcept::OperatingExpenses.element()),
+        }];
+
+        let result = resolve_aliases(&copies, &registry).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_key_of_the_added_and_the_subtracted_line_when_the_difference_resolves()
+    {
+        let plugin = line_total_plugin(provision_total());
+        let registry = registry_of(&plugin);
+        let facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+        ]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![vec![facts[0].key(), facts[1].key()]];
+
+        let result: Vec<Vec<FactKey>> = resolve_aliases(&copies, &registry)
+            .candidates
+            .into_iter()
+            .map(|candidate| candidate.inputs)
+            .collect();
 
         assert_eq!(result, expected_result);
     }

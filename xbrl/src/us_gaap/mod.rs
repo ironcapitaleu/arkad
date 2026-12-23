@@ -549,11 +549,19 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
         rule: RuleId::from_str(definition.total_rule())
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         lines: concepts(definition.lines()),
+        subtracted_lines: concepts(definition.subtracted_lines()),
+        needed_lines: definition.needed_lines(),
+        replaced_parts: definition
+            .replaced_parts()
+            .iter()
+            .map(|(upper, parts)| (concept(US_GAAP_FAMILY, upper), concepts(parts)))
+            .collect(),
         blocking_lines: concepts_and_trees(
             definition.blocking_lines(),
             definition.blocking_line_trees(),
             tree,
         ),
+        order: definition.order(),
     }
 }
 
@@ -651,7 +659,7 @@ mod tests {
     use crate::core::fact::{AsIsFact, Decimals, Dimensions, TaxonomyVersion};
     use crate::core::finding::Finding;
     use crate::core::scope::Scope;
-    use crate::core::taxonomy::reference::{Balance, PeriodType};
+    use crate::core::taxonomy::reference::{Balance, LineTotalOrder, NeededLines, PeriodType};
     use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{apple, date, fact, source};
@@ -1378,10 +1386,11 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases
-                    .line_total
-                    .iter()
-                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
+                let lines = aliases.line_total.iter().flat_map(|total| {
+                    total
+                        .added_and_subtracted_lines()
+                        .chain(&total.blocking_lines)
+                });
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| {
@@ -1495,10 +1504,11 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases
-                    .line_total
-                    .iter()
-                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
+                let lines = aliases.line_total.iter().flat_map(|total| {
+                    total
+                        .added_and_subtracted_lines()
+                        .chain(&total.blocking_lines)
+                });
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| us_gaap.element(concept).is_none())
@@ -1794,7 +1804,11 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
+                subtracted_lines: vec![],
+                needed_lines: NeededLines::Each,
+                replaced_parts: vec![],
                 blocking_lines: vec![],
+                order: LineTotalOrder::AfterParts,
             },
         )];
 
@@ -1821,7 +1835,51 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
+            subtracted_lines: vec![],
+            needed_lines: NeededLines::Each,
+            replaced_parts: vec![],
             blocking_lines: vec![],
+            order: LineTotalOrder::AfterParts,
+        };
+
+        let result = line_total(&definition, &CalculationTree::default());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_each_form_for_a_line_total_definition_with_every_form() {
+        let definition = mappings::LineTotalDefinition::new(
+            CashFlowConcept::DividendsPaid.element(),
+            &[
+                "PaymentsOfOrdinaryDividends",
+                "PaymentsOfDividendsCommonStock",
+            ],
+            "us-gaap/total/dividends-paid@1",
+        )
+        .with_subtracted_lines(&["PaymentsOfDividendsMinorityInterest"])
+        .with_needed_lines(NeededLines::AtLeastOne)
+        .with_replaced_parts(&[(
+            "PaymentsOfOrdinaryDividends",
+            &["PaymentsOfDividendsCommonStock"],
+        )])
+        .with_order(LineTotalOrder::BeforeAliases);
+
+        let expected_result = LineTotal {
+            rule: RuleId::from_str("us-gaap/total/dividends-paid@1")
+                .expect("Given a hardcoded rule ID, the parse should always succeed"),
+            lines: vec![
+                concept("us-gaap", "PaymentsOfOrdinaryDividends"),
+                concept("us-gaap", "PaymentsOfDividendsCommonStock"),
+            ],
+            subtracted_lines: vec![concept("us-gaap", "PaymentsOfDividendsMinorityInterest")],
+            needed_lines: NeededLines::AtLeastOne,
+            replaced_parts: vec![(
+                concept("us-gaap", "PaymentsOfOrdinaryDividends"),
+                vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
+            )],
+            blocking_lines: vec![],
+            order: LineTotalOrder::BeforeAliases,
         };
 
         let result = line_total(&definition, &CalculationTree::default());
@@ -2374,7 +2432,11 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
+                subtracted_lines: vec![],
+                needed_lines: NeededLines::Each,
+                replaced_parts: vec![],
                 blocking_lines: vec![],
+                order: LineTotalOrder::AfterParts,
             }),
             scopes: Vec::new(),
         });
@@ -2398,7 +2460,11 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
+            subtracted_lines: vec![],
+            needed_lines: NeededLines::Each,
+            replaced_parts: vec![],
             blocking_lines: vec![],
+            order: LineTotalOrder::AfterParts,
         });
 
         let result = us_gaap
@@ -6527,6 +6593,9 @@ mod tests {
         let expected_result = LineTotal {
             rule: rule("us-gaap/total/dividends-paid@1"),
             lines: vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
+            subtracted_lines: vec![],
+            needed_lines: NeededLines::Each,
+            replaced_parts: vec![],
             blocking_lines: vec![
                 concept("us-gaap", "PaymentsOfCapitalDistribution"),
                 concept("us-gaap", "CashAndDueFromBanks"),
@@ -6537,6 +6606,7 @@ mod tests {
                 concept("us-gaap", "CashUninsuredAmount"),
                 concept("us-gaap", "DueFromBanks"),
             ],
+            order: LineTotalOrder::AfterParts,
         };
 
         let result = line_total(&definition, &tree);
