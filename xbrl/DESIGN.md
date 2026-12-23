@@ -2101,8 +2101,7 @@ other share without a new name, so the overlaps count too. The other line is neg
 balance sheet without current subtotals. Rules 1, 6, and 7 of "Layout of a Template" hold for the
 check too. The finding names the parent and each concept that counts in the other line, such as
 `LoansNet`. Its confidence is the weakest of these values. An overlap that leaves the other line positive gives no
-finding. For example, a company can hold its current lease liability in `AccruedLiabilitiesCurrent`
-and report `OperatingLeaseLiabilityCurrent` in a note.
+finding. "Lines of Every Template" names one such overlap.
 
 The target is a median other share of at most 25% for each of the four totals. The bank and the
 insurer meet it. Two cases miss it:
@@ -2132,14 +2131,14 @@ These concepts join the groups of `statement::groups()`, so every company gets t
 | `DebtChange` | `financing-cash-flow` | +1 | flow | `ProceedsFromRepaymentsOfDebt`, `ProceedsFromRepaymentsOfShortTermDebt`, `ProceedsFromRepaymentsOfCommercialPaper` |
 | `StockIssued` | `financing-cash-flow` | +1 | flow | `ProceedsFromIssuanceOrSaleOfEquity`, `ProceedsFromIssuanceOfCommonStock` |
 
-The six balance sheet concepts are in the code. Each resolves through its alias rule, such as
-`us-gaap/alias/accrued-liabilities@1`. The seven cash flow concepts are not in the code yet.
+Each balance sheet concept resolves through its alias rule, such as
+`us-gaap/alias/accrued-liabilities@1`.
 
 **Known limit: accrued liabilities can hold another line.** Some filers include the current lease
 liability or the deferred revenue in `AccruedLiabilitiesCurrent` and also report it in a note. Then
 `current-liabilities` counts the amount twice. If the other line falls below zero, the check reports
-a `NegativeOther` finding. In 4 of the 105 fixture filings the check reports it: Emerson 2025, Amazon
-2025, and Procter & Gamble 2025 and 2026.
+a `NegativeOther` finding. On 2026-12-23, 4 of the 105 fixture filings had this finding: Emerson
+2025, Amazon 2025, and Procter & Gamble 2025 and 2026.
 
 **Sum of filed lines.** Filers split a cash flow such as debt repaid over several concepts, and no
 filer reports all of them. So this line total adds the lines that the filing reports, and it needs at least

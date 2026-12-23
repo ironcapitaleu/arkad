@@ -647,6 +647,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         BalanceSheetConcept::DeferredRevenue.element(),
+        // `DeferredRevenueCurrent` is not in the list. It is wider than the standard concept: it also
+        // holds `DeferredIncomeCurrent`.
         &["ContractWithCustomerLiabilityCurrent"],
         DEFERRED_REVENUE_RULE,
         false,
@@ -670,6 +672,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+        // `OperatingLeaseLiability` is not in the list. It also holds the current part.
         &["OperatingLeaseLiabilityNoncurrent"],
         OPERATING_LEASE_LIABILITIES_NON_CURRENT_RULE,
         false,

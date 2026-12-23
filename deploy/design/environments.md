@@ -344,7 +344,7 @@ The statement views `income_statements`, `balance_sheets`, and `cash_flow_statem
 view `standardized_facts`. Each holds one row per entity, fiscal year, and currency, with one
 column per line of the statement. They follow these rules:
 
-- **Shape.** One view per statement, so each view has 12 to 25 columns. The years of Apple come
+- **Shape.** One view per statement, so each view has 12 to 31 columns. The years of Apple come
   from `SELECT * FROM silver.income_statements WHERE entity_id = '0000320193'`. A query of two
   statements joins them on `entity_scheme`, `entity_id`, `fiscal_year_end`, and `currency`.
 - **Values.** A line holds the current value of its key without dimensions, as for `segments`. A
