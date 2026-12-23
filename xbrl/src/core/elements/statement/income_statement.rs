@@ -264,6 +264,9 @@ mod tests {
         implements_auto_traits::<IncomeStatementConcept>();
     }
 
+    // The test writes out the placement of every income statement concept in one place, so it reads
+    // as the table.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_place_every_income_statement_concept_as_the_table_gives_it() {
         let concepts = IncomeStatementConcept::ALL;
