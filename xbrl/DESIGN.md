@@ -1943,8 +1943,8 @@ lines and its other line.
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
-| `bank` | 331 | 94%, then 5% | 100%, then 6% | 28%, then 10% | 55%, then 10% |
-| `insurer` | 107 | 96%, then 11% | 100%, then 19% | 13%, then 6% | 22%, then 6% |
+| `bank` | 331 | 94%, then 5% | 100%, then 6% | 29%, then 10% | 55%, then 10% |
+| `insurer` | 107 | 96%, then 11% | 100%, then 19% | 13%, then 4% | 22%, then 6% |
 | `industrial` | 1,539 | 23%, then 16% | 69%, then 32% | 24%, then 8% | 25%, then 12% |
 | `real_estate` | 119 | 96%, then 94% | 100%, then 100% | 100%, then 100% | 16%, then 7% |
 
@@ -1969,11 +1969,11 @@ These concepts join the groups of `statement::groups()`, so every company gets t
 | `OperatingLeaseLiabilitiesNonCurrent` | `non-current-liabilities` | +1 | balance | `OperatingLeaseLiabilityNoncurrent` |
 | `DeferredTaxLiabilities` | `non-current-liabilities` | +1 | balance | `DeferredIncomeTaxLiabilitiesNet` |
 | `Acquisitions` | `investing-cash-flow` | −1 | flow | `PaymentsToAcquireBusinessesNetOfCashAcquired` |
-| `InvestmentPurchases` | `investing-cash-flow` | −1 | flow | sum of filed lines |
+| `InvestmentPurchases` | `investing-cash-flow` | −1 | flow | `PaymentsToAcquireInvestments`, then the sum of filed lines |
 | `InvestmentProceeds` | `investing-cash-flow` | +1 | flow | `ProceedsFromSaleMaturityAndCollectionsOfInvestments`, then the sum of filed lines |
 | `DebtIssued` | `financing-cash-flow` | +1 | flow | sum of filed lines |
 | `DebtRepaid` | `financing-cash-flow` | −1 | flow | sum of filed lines |
-| `ShortTermDebtChange` | `financing-cash-flow` | +1 | flow | sum of filed lines |
+| `DebtChange` | `financing-cash-flow` | +1 | flow | `ProceedsFromRepaymentsOfDebt`, `ProceedsFromRepaymentsOfShortTermDebt`, `ProceedsFromRepaymentsOfCommercialPaper` |
 | `StockIssued` | `financing-cash-flow` | +1 | flow | `ProceedsFromIssuanceOrSaleOfEquity`, `ProceedsFromIssuanceOfCommonStock` |
 
 **Sum of filed lines.** Filers split a cash flow such as debt repaid over several concepts, and no
@@ -1983,17 +1983,32 @@ ID is `us-gaap/total/<standard concept>@1`, and the confidence is `Computed`. Th
 
 | Concept | Lines |
 | ------- | ----- |
-| `InvestmentPurchases` | `PaymentsToAcquireInvestments`, `PaymentsToAcquireAvailableForSaleSecuritiesDebt`, `PaymentsToAcquireHeldToMaturitySecurities`, `PaymentsToAcquireMarketableSecurities`, `PaymentsToAcquireShortTermInvestments`, `PaymentsToAcquireEquitySecuritiesFvNi`, `PaymentsToAcquireOtherInvestments`, `PaymentsToAcquireMortgageNotesReceivable`, `PaymentsToAcquireEquityMethodInvestments` |
+| `InvestmentPurchases` | `PaymentsToAcquireAvailableForSaleSecuritiesDebt`, `PaymentsToAcquireHeldToMaturitySecurities`, `PaymentsToAcquireMarketableSecurities`, `PaymentsToAcquireShortTermInvestments`, `PaymentsToAcquireEquitySecuritiesFvNi`, `PaymentsToAcquireOtherInvestments`, `PaymentsToAcquireMortgageNotesReceivable`, `PaymentsToAcquireEquityMethodInvestments` |
 | `InvestmentProceeds` | `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt`, `ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities`, `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`, `ProceedsFromMaturitiesPrepaymentsAndCallsOfHeldToMaturitySecurities`, `ProceedsFromSaleAndMaturityOfMarketableSecurities`, `ProceedsFromSaleMaturityAndCollectionOfShorttermInvestments`, `ProceedsFromSaleOfEquitySecuritiesFvNi`, `ProceedsFromSaleAndCollectionOfMortgageNotesReceivable`, `ProceedsFromSaleAndMaturityOfOtherInvestments` |
 | `DebtIssued` | `ProceedsFromIssuanceOfDebt`, `ProceedsFromIssuanceOfLongTermDebt`, `ProceedsFromLinesOfCredit`, `ProceedsFromLongTermLinesOfCredit`, `ProceedsFromIssuanceOfUnsecuredDebt`, `ProceedsFromIssuanceOfSecuredDebt`, `ProceedsFromIssuanceOfSeniorLongTermDebt`, `ProceedsFromIssuanceOfSubordinatedLongTermDebt`, `ProceedsFromNotesPayable`, `ProceedsFromFederalHomeLoanBankBorrowings`, `ProceedsFromShortTermDebt` |
 | `DebtRepaid` | `RepaymentsOfDebt`, `RepaymentsOfLongTermDebt`, `RepaymentsOfLinesOfCredit`, `RepaymentsOfLongTermLinesOfCredit`, `RepaymentsOfUnsecuredDebt`, `RepaymentsOfSecuredDebt`, `RepaymentsOfSeniorDebt`, `RepaymentsOfConvertibleDebt`, `RepaymentsOfSubordinatedDebt`, `RepaymentsOfNotesPayable`, `RepaymentsOfFederalHomeLoanBankBorrowings`, `RepaymentsOfShortTermDebt` |
-| `ShortTermDebtChange` | `ProceedsFromRepaymentsOfDebt`, `ProceedsFromRepaymentsOfShortTermDebt`, `ProceedsFromRepaymentsOfCommercialPaper` |
 
 Some lines are above others in the 2026 calculation tree, such as `RepaymentsOfLongTermDebt`
-above `RepaymentsOfSecuredDebt`. Filers mostly report them side by side. Of 92 filings with
-`RepaymentsOfLongTermDebt` and a second line on the statement, the sum fits
-`FinancingCashFlow` better in 82, and the first line alone in 9. In the 9, the sum counts an amount
-twice, and the other line has the wrong sign.
+above `RepaymentsOfSecuredDebt`. The table compares two readings, for the filings that report the upper
+line and at least one other line of the list. The better reading leaves the smaller other line in the
+cash flow total. The remaining filings of each row show no difference.
+
+| Upper line | The sum is better | The upper line alone is better | Rule |
+| ---------- | ----------------- | ------------------------------ | ---- |
+| `RepaymentsOfLongTermDebt` | 78 | 13 | sum |
+| `RepaymentsOfDebt` | 25 | 14 | sum |
+| `ProceedsFromIssuanceOfLongTermDebt` | 40 | 23 | sum |
+| `ProceedsFromIssuanceOfDebt` | 16 | 7 | sum |
+| `PaymentsToAcquireInvestments` | 9 | 7 | alias, because the tree makes it the total |
+| `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities` | 12 | 26 | it replaces its two parts |
+
+- **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`,
+  the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
+  `ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities`.
+- **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
+  other line then has the wrong sign.
+- **Known limit: fourth quarter.** `core/period/q4-from-fy@1` subtracts nine months from the year. If
+  the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
 #### Lines of the Bank
 
@@ -2003,7 +2018,7 @@ twice, and the other line has the wrong sign.
 | `OperatingInterestExpense` | Interest expense | `net-interest-income` | −1 | flow | `InterestExpenseOperating`, `InterestExpense` |
 | `NetInterestIncome` | Net interest income | `bank-revenue` | +1 | flow | `InterestIncomeExpenseNet` |
 | `NoninterestIncome` | Noninterest income | `bank-revenue` | +1 | flow | `NoninterestIncome` |
-| `ProvisionForCreditLosses` | Provision for credit losses | `bank-pretax-income` | −1 | flow | `ProvisionForLoanLeaseAndOtherLosses`, then the difference below |
+| `ProvisionForCreditLosses` | Provision for credit losses | `bank-pretax-income` | −1 | flow | the difference below, then `ProvisionForLoanLeaseAndOtherLosses` |
 | `NoninterestExpense` | Noninterest expense | `bank-pretax-income` | −1 | flow | `NoninterestExpense` |
 | `CompensationExpense` | Salaries and benefits | `noninterest-expense` | +1 | flow | `LaborAndRelatedExpense` |
 | `OccupancyExpense` | Occupancy | `noninterest-expense` | +1 | flow | `OccupancyNet` |
@@ -2032,11 +2047,15 @@ The groups of the bank template:
 
 - **Required concepts:** `NetInterestIncome`, `NoninterestIncome`, `NoninterestExpense`, and
   `Deposits`.
-- **Provision.** If the filing reports no `ProvisionForLoanLeaseAndOtherLosses`, the provision is
-  `InterestIncomeExpenseNet` less `InterestIncomeExpenseAfterProvisionForLoanLoss`, with the rule
+- **Provision.** The provision is `InterestIncomeExpenseNet` less
+  `InterestIncomeExpenseAfterProvisionForLoanLoss`, with the rule
   `us-gaap/total/provision-for-credit-losses@1`. So a line total can subtract a line. Both lines need
-  a value. Elements for loans only, such as `ProvisionForLoanLossesExpensed`, are no alias. With
-  them, the provision breaks `bank-pretax-income` in 47 filings instead of 12.
+  a value. This line total runs before the alias list, unlike the one of `Revenue`. The
+  difference is what the filing takes from its income. `ProvisionForLoanLeaseAndOtherLosses` can
+  cover another amount: it differs in 12 of 177 filings. With the difference first,
+  `bank-pretax-income` holds in 271 filings, and with the element first, in 260.
+- **Elements for loans only are no alias of the provision.** With elements such as
+  `ProvisionForLoanLossesExpensed`, 47 of 297 filings differ from the difference.
 - **`NoninterestIncomeOtherOperatingIncome` is no alias of `NoninterestIncome`.** 184 of the 331
   banks report it as one line of noninterest income. BancPlus reports its total with it.
 - **`InterestExpense` serves two concepts.** It is the alias of the standard concept
@@ -2044,12 +2063,14 @@ The groups of the bank template:
   interest expense with it. The layout of a bank shows only `OperatingInterestExpense`.
 - **Bank cash.** If a bank reports no `CashAndEquivalents`, its two children take its place under
   `Assets`, because a parent without a value is transparent.
+- **Negative other.** `bank-assets` and `bank-liabilities` join the groups of the negative other check
+  (see "Checks the Tree Gives"). The check reads the one other line of `Assets` and of `Liabilities`.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
   rule `us-gaap/template/deposits@1` tests it before it assigns the template.
 
 **Closed groups of the bank.** On the 331 10-Ks, `net-interest-income` holds in all 295 filings with
-every member. `bank-revenue` holds in 292 of 313, and `bank-pretax-income` in 260 of 295. In 21 of
-these 35 failures, `Revenues` is not net revenue (see "Known limits" below). The members in million
+every member. `bank-revenue` holds in 292 of 313, and `bank-pretax-income` in 271 of 295. In 21 of
+these 24 failures, `Revenues` is not net revenue (see "Known limits" below). The members in million
 USD:
 
 | Filing | `NetInterestIncome` | `NoninterestIncome` | `Revenue` | Provision | `NoninterestExpense` | `PretaxIncome` |
@@ -2073,15 +2094,16 @@ two more rules:
    closed group of the template that fails its check. The rule holds in each pass, with the values
    derived so far. It stops a wrong `Revenue` from spreading.
 
-To test the groups, each filed value was removed and derived again. The result equals the filed value in 267 of 281 cases for `NoninterestIncome`, 304 of 306
-for `NetInterestIncome`, and 259 of 273 for `PretaxIncome`.
+To test the groups, each filed value was removed and derived again. The result equals the filed value in 278 of 281 cases for `NoninterestIncome`, 304 of 306
+for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:
+`bank-pretax-income` holds in 423 of 447.
 
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
 filing with the alias or the existing part does not reach it. In the sample, 15 filings of all
 templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
-Banner is one of the 15.
+Banner is one of the 15. The rule ID becomes `us-gaap/part/pretax-income@2`.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -2100,6 +2122,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
   `Revenue` stays open for that year.
 - 3 of 331 banks report a security in two lines of the balance sheet, so the lines are more than
   `Assets`. The negative other check finds them.
+- If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
+  fail. The derived members are then wrong, with no finding.
 
 #### Lines of the Insurer
 
@@ -2142,15 +2166,17 @@ The groups of the insurer template. All are open:
   apart. The other line holds these amounts.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
-- **Template checks.** Two checks hold for the insurer:
+- **Negative other.** `insurer-assets` and `insurer-liabilities` join the groups of the negative other
+  check.
+- **Template check.** One check holds for the insurer:
 
 | Check | Terms | Relation | Whole | Holds in |
 | ----- | ----- | -------- | ----- | -------- |
-| `insurer-premiums` | `PremiumsEarned` | `AtMost` | `Revenue` | 99 of 99 10-Ks |
 | `insurer-claims` | `PolicyholderBenefitsAndClaims` | `AtMost` | `BenefitsLossesAndExpenses` | 82 of 82 10-Ks |
 
-- **Premiums and investment income get no joint check.** Their sum is more than `Revenue` in 18 of 92
-  10-Ks, among them Chubb, Aflac, and AIG. Realized investment losses decrease `Revenue`.
+- **`Revenue` gets no check against its lines.** Premiums plus investment income are more than
+  `Revenue` in 18 of 92 10-Ks, among them Chubb, Aflac, and AIG. Investment losses decrease
+  `Revenue`. In a year of large losses, `Revenue` can fall below the premiums alone.
 
 The members in million USD, for the 10-K of 2025:
 
@@ -2164,20 +2190,27 @@ The members in million USD, for the 10-K of 2025:
 
 #### Layout of a Template
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md). The code does
-> not hold the join yet.
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
+> [ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md). The code does not hold the
+> join yet.
 
-The layout of a statement comes from the groups of its template. Two rules join the groups of
+The layout of a statement comes from the groups of its template. Five rules join the groups of
 `statement::groups()` and those of the template:
 
-1. **One other line per parent.** An open breakdown of a template shares its parent with a group of
-   `statement::groups()`. The children of both groups follow the parent, those of the template first,
-   and the parent gets one other line. For example, `Assets` of a bank shows its cash, securities,
-   loans, premises, goodwill, and one other line.
-2. **A template step replaces the steps it spans.** `bank-pretax-income` and `insurer-pretax-income`
+1. **One other line per parent.** If an open breakdown of a template shares its parent with a group of
+   `statement::groups()`, the children of both groups join, and the parent gets one other line.
+2. **Order of a joined breakdown.** Cash comes first: `CashAndEquivalents`, then its children. The
+   children of the template follow, in the order of the tables above. The children of
+   `statement::groups()` follow in their own order. The other line comes last.
+3. **Place of the parent.** The children of `NetInterestIncome` and `Revenue` stand above their
+   parent. The children of every other breakdown stand below it, one level deeper.
+4. **A template step replaces the steps it spans.** `bank-pretax-income` and `insurer-pretax-income`
    lead from `Revenue` to `PretaxIncome`. So the layout leaves out `gross-profit`, `operating-income`,
    and `pretax-income`, with their items and subtotals. The groups still check and derive, because no
    template removes a group.
+5. **Closed groups.** `assets` and `liabilities` get an other line, because each group opens for a
+   balance sheet without current subtotals ("Other" Lines). If all members have a value, the
+   other line is 0, and a reader hides it. No other closed group gets an other line.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.
@@ -2197,7 +2230,10 @@ Revenue
     Other noninterest expense
 Pretax income
   Income tax expense
+  Other items after tax
 Net income
+  Other comprehensive income
+Comprehensive income
 ```
 
 The income statement of an insurer:
@@ -2215,11 +2251,19 @@ Revenue
   Other income
 Pretax income
   Income tax expense
+  Other items after tax
 Net income
+  Other comprehensive income
+Comprehensive income
 ```
 
 A company with no template, and a template without lines of its own, has the layout of
 `statement::groups()`.
+
+**Lines of another template.** Every filing resolves every concept, so silver holds
+`NetInterestIncome` for a commercial company too. There, it is interest outside operations. Gold
+publishes a concept of a template only for a company of that template
+([ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md)).
 
 The counts of this section come from the Notes data sets of February, March, and June 2026. The
 industrial and real estate counts come from February 2026 only. They read the consolidated values of

@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-23 |
-| Decided by | The project lead asked on 2026-12-23 for three meaningful statements for every company, independent of its sector. The agent of STA-845 chose the measure, the target, the lines, and the layout file |
+| Decided by | The project lead asked on 2026-12-23 for three meaningful statements for every company, independent of its sector. The agent of STA-845 chose the measure, the target, and the lines |
 | Ticket | [STA-845](https://linear.app/state-machine/issue/STA-845), accessed 2026-12-23 |
 
 ## Context
@@ -37,12 +37,12 @@ broker-dealer and real estate.
 2. **Lines that are common in every industry join the tree of every company.** These are leases,
    accrued liabilities, deferred revenue, deferred taxes, acquisitions, investments bought and sold,
    debt issued and repaid, and stock issued. Lines of one industry belong to its template.
-3. **Five cash flow lines are sums of the lines that a filing reports.** The sum needs one line, not
-   all. Its confidence is `Computed`.
+3. **Four cash flow lines are sums of the lines that a filing reports:** investments bought,
+   investments sold, debt issued, and debt repaid. The sum needs one line, not all. A total of all
+   investments bought or sold wins over the sum. Proceeds from available-for-sale
+   securities replace their two parts. The confidence of a sum is `Computed`.
 4. **A step of a template from `Revenue` to `PretaxIncome` replaces gross profit and operating income
    in the layout.** The groups of these subtotals still check and derive.
-5. **Gold publishes the layouts as one file, `layouts.json`.** The build writes it from the groups of
-   the `xbrl` crate. The frontend holds no list of lines.
 
 ## Options Considered
 
@@ -51,8 +51,8 @@ Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, 
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
-| `bank` | 331 | 94%, 5% | 100%, 6% | 28%, 10% | 55%, 10% |
-| `insurer` | 107 | 96%, 11% | 100%, 19% | 13%, 6% | 22%, 6% |
+| `bank` | 331 | 94%, 5% | 100%, 6% | 29%, 10% | 55%, 10% |
+| `insurer` | 107 | 96%, 11% | 100%, 19% | 13%, 4% | 22%, 6% |
 | `industrial` | 1,539 | 23%, 16% | 69%, 32% | 24%, 8% | 25%, 12% |
 | `real_estate` | 119 | 96%, 94% | 100%, 100% | 100%, 100% | 16%, 7% |
 
@@ -67,31 +67,29 @@ Which lines a company shows:
 - B fills the metrics, and it leaves the statements as the lead found them.
 - C gives up the standard concepts, which let a user compare companies.
 
-Where the layout lives:
-
-| Option | New line needs |
-| ------ | -------------- |
-| **A (chosen): a gold file from the groups** | A change in `xbrl` |
-| B: a list in the frontend | A change in `xbrl` and in the frontend. The two lists can drift |
-| C: the layout inside each company file | As A, but about 15,000 copies of five layouts |
-
 How a cash flow line with several elements gets its value:
 
-| Option | Debt repaid |
-| ------ | ----------- |
-| **A (chosen): sum of the filed lines** | Fits `FinancingCashFlow` better than the first line alone in 82 of 92 filings with several lines |
-| B: alias list, first line wins | Leaves out the other lines |
-| C: a sum that needs every line | No filing reports all 12 elements |
+| Option | Better for debt repaid | Better for debt issued | Better for investments bought | Better for available-for-sale proceeds |
+| ------ | ---------------------- | ---------------------- | ----------------------------- | -------------------------------------- |
+| **A (chosen for debt): sum of the filed lines** | 103 filings | 56 | 9 | 12 |
+| B (chosen for the other two): the upper line wins | 27 | 30 | 7 | 26 |
+| C: a sum that needs every line | No filing reports all elements | | | |
+
+- An option is better if it leaves a smaller unnamed rest in the cash flow total. The counts cover the
+  filings that report an upper line and one more line.
+- For investments bought, the counts are close. The calculation tree makes the upper line the total, so
+  it wins.
 
 ## Consequences
 
 - Silver gets rows of 47 more standard concepts: 13 common, 16 of banks, and 18 of insurers. Every
   filing resolves them, so `transform_version` increases and a full replay follows.
-- In 9 of those 92 filings, the sum of debt repaid counts an amount twice.
+- In 27 filings, the sum of debt repaid counts an amount twice, and in 30, the sum of debt issued.
+- If a 10-K and its 10-Qs report different lines, a fourth quarter of a sum mixes two sets of lines.
 - The liabilities of industrial companies miss the target at 32%. Real estate misses it for three
   totals.
 - The company page of a bank shows no operating income.
-- A frontend must read `layouts.json` to show the new lines.
+- [ADR 0153](0153-gold-publishes-the-lines-of-a-template.md) says how gold publishes the lines.
 
 ## Open Questions
 

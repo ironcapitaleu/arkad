@@ -169,8 +169,8 @@ ratio that needs a price, such as the price-to-earnings ratio.
 
 ## Statement Layouts
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md). The build does
-> not write the file yet.
+> **Status:** decided in [ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md). The build
+> does not write the file yet.
 
 `layouts.json` holds the lines of the three statements for each industry template, in their order. A
 reader draws the statements of every company from it and from the `lines` of the company file. So a
@@ -201,6 +201,10 @@ of rows:
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
   the parent has none. For a step, the start is a term too, and a start without a value gives `null`.
+- **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
+- **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
+  only if the company has that template. Every company has the concepts of `statement::groups()` and of
+  the disclosures.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -297,12 +301,13 @@ fixtures.
 > **Status:** decided for STA-845. The build does not compute these metrics yet. They raise
 > `schema_version` of the company files and of `screener.json` to 5.
 
-Each metric reads the lines of its own period. A company with another template has `null`.
+A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
+company with another template has `null`. "Every company" includes a company without a template.
 
 | Metric | Value | Templates |
 | ------ | ----- | --------- |
-| `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every template |
-| `pretax_margin` | `PretaxIncome` over `Revenue` | every template |
+| `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every company |
+| `pretax_margin` | `PretaxIncome` over `Revenue` | every company |
 | `efficiency_ratio` | `NoninterestExpense` over net revenue | `bank` |
 | `provision_share` | `ProvisionForCreditLosses` over net revenue | `bank` |
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
@@ -312,19 +317,19 @@ Each metric reads the lines of its own period. A company with another template h
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
   efficiency ratio means low costs.
-- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0 or
-  less. No missing line counts as 0. For example, a bank without `LoansNet` has no
+- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0. For example, a bank without `LoansNet` has no
   `loans_to_deposits`.
 - **`return_on_equity`** is a rate of a year, so the `quarterly` block has `null`. The screener gives
-  the TTM value. If equity is negative at one of the two ends, the value is `null`.
+  the TTM value. If equity is 0 or negative at one of the two ends, the value is `null`.
 - **`loss_ratio`** describes property and casualty insurance. A life insurer pays benefits from
   reserves of earlier years, so the ratio has no such meaning there: Jackson Financial has 6.22. The
   value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
   10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
   Presurance Holdings has a ratio above 0.8.
-- **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. The
-  lines `GrossProfit` and `OperatingIncome` of a bank are `null` too, because the elements mean
-  something else there. On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
+- **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
+  version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
+  place of the rule above that the line keeps its value. The elements mean something else there
+  ([ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table

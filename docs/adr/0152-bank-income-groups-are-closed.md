@@ -23,8 +23,14 @@ gold. Five lack one of the two lines under its usual element, and MDB Capital la
 | MDB Capital | `0001493152-26-013924` | Is a broker-dealer, not a bank. Tags its revenue as `OperatingIncomeLoss` |
 
 In this ADR, a **closed group** is a sum whose members are complete. If exactly one member has no
-value, the rule `core/roll-up/<group>@1` derives it. The choice binds the `xbrl` crate, silver, and the
-bank metrics of gold.
+value, the rule `core/roll-up/<group>@1` derives it.
+
+ADR 0056 rejected a closed group for the revenue of a bank. Its reason: commercial companies report
+net interest income as interest outside operations, such as Walmart 2013 with −2,216 million USD.
+One standard concept then means two things. On 2026-11-28, no filing had a template. Since
+[ADR 0142](0142-industry-template-per-filing.md), silver knows which filing is a bank.
+
+The choice binds the `xbrl` crate, silver, and the bank metrics of gold.
 
 ## Assumptions
 
@@ -39,12 +45,16 @@ bank metrics of gold.
    - `net-interest-income`: operating interest income less operating interest expense.
    - `bank-revenue`: `Revenue` is `NetInterestIncome` plus `NoninterestIncome`.
    - `bank-pretax-income`: `PretaxIncome` is `Revenue` less the provision and `NoninterestExpense`.
-2. **The groups run in the order above, and a failed check stops the neighbors.** A closed group of a template derives nothing if a member of it
-   is also a member of another closed group of the template that fails its check.
-3. **A missing provision is the difference of two filed lines:** net interest income before and
-   after the provision.
+2. **The groups run in the order above. If a group fails its check, each closed group of the
+   template that shares a member with it derives nothing.**
+3. **The provision is the difference of two filed lines:** net interest income before and
+   after the provision. The filed element counts only if one of the lines has no value.
 4. **A filed `Revenue` stays, even if `bank-revenue` fails.** A finding names the failure.
-5. **The insurer template has no closed group.** Its totals leave out lines that filers show apart.
+5. **The concept `NetInterestIncome` holds what each company files.** For a company without the bank
+   template, no group reads it, and gold does not publish it
+   ([ADR 0153](0153-gold-publishes-the-lines-of-a-template.md)). The same holds for
+   operating interest expense and for the total expenses of an insurer.
+6. **The insurer template has no closed group.** Its totals leave out lines that filers show apart.
 
 ## Options Considered
 
@@ -52,13 +62,14 @@ Measured on 2026-12-23, on 331 10-Ks of banks for fiscal year 2025 and 107 of in
 
 | Option | The 5 banks | Risk |
 | ------ | ----------- | ---- |
-| **A (chosen): closed groups with the stop of decision 2** | Filled | A filed value, removed and derived again, comes back wrong in 14 of 281 cases for noninterest income, 2 of 306 for net interest income, and 14 of 273 for pretax income |
+| **A (chosen): closed groups with the stop of decision 2** | Filled | A filed value, removed and derived again, comes back wrong in 3 of 281 cases for noninterest income, 2 of 306 for net interest income, and 3 of 273 for pretax income |
 | B: closed groups without the stop, `bank-revenue` first | Filled | A wrong `Revenues` spreads: two derived values of ACNB are wrong |
 | C: more aliases, such as `OperatingIncomeLoss` for noninterest income | Banner and BancPlus filled | Wrong for others. 184 of 331 banks use the element of BancPlus for one line of the total |
 | D: the elements of each filer by hand | Filled | A list to maintain per company |
 
 - `net-interest-income` holds in 295 of 295 filings with every member, `bank-revenue` in 292 of 313, and
-  `bank-pretax-income` in 260 of 295.
+  `bank-pretax-income` in 271 of 295. If the filed provision element counts first, the last
+  group holds in 260. On 495 10-Ks of fiscal year 2014, it holds in 423 of 447.
 - For insurers, revenue less total expenses equals pretax income in 77 of 87 filings. A closed group
   derives a wrong value for the other 10.
 
@@ -68,8 +79,11 @@ Measured on 2026-12-23, on 331 10-Ks of banks for fiscal year 2025 and 107 of in
   127.5, and Franklin 47.3 million USD.
 - MDB Capital stays without `Revenue`. It has the bank template because it tags a deposit that it
   paid as `Deposits`.
-- 35 filings fail `bank-pretax-income` and get a finding. In 21 of them, `Revenue` is not
+- 24 filings fail `bank-pretax-income` and get a finding. In 21 of them, `Revenue` is not
   net revenue, such as Zions with 662 against 3,385 million USD.
+- If `Revenue` is wrong, and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
+  fail. The derived members are then wrong, with no finding.
+- A reader of silver must check the template before a comparison of `NetInterestIncome`.
 - The bank metrics of gold use net interest income plus noninterest income, not `Revenue`.
 
 ## Open Questions
