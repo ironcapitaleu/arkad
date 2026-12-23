@@ -129,9 +129,9 @@ where
         }
     }
 
-    /// Reads the current units of the key once, writes both units and the list file of the task, and
-    /// returns the row counts of the units
-    /// and the count of skipped units.
+    /// Writes both units and the list file of the task, from one read of the current units.
+    ///
+    /// Returns the row counts of the units and the count of skipped units.
     async fn write_units(&self) -> Result<(u64, u64, usize), UnitWriteError> {
         let entities = &self.input.entities;
         let spec = self.spec();
@@ -531,7 +531,8 @@ mod tests {
         let (_directory, store) = store();
         let mut first = state(store.clone(), Vec::new(), 0);
         written(&mut first).await;
-        let second = state_in(SeriesMode::Base, CountingStore::new(store), Vec::new(), 1);
+        // Another unit kind, so the second task writes its units.
+        let second = state_in(SeriesMode::Delta, CountingStore::new(store), Vec::new(), 1);
 
         // One listing, and one read of the one list file.
         let expected_result = (1, 1);

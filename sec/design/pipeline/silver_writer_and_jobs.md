@@ -247,8 +247,9 @@ in its one list file, at its end. So the units of one task appear together, or n
 The writer never holds a whole unit. It flushes a part when the rows of the part reach about 256
 MB of input text, and drops them. For each digest group, it keeps only the 32-byte hash.
 
-In the code, `UnitWriter::start` runs rules 1 and 2, `UnitWriter::push_groups` takes the rows of
-whole digest groups, and `UnitWriter::finish` writes the last part and computes `content_digest`.
+In the code, `UnitWriter::start` and `UnitWriter::start_from` run rules 1 and 2. `start` reads the
+list files, and `start_from` takes a snapshot. `UnitWriter::push_groups` takes the rows of whole
+digest groups, and `UnitWriter::finish` writes the last part and computes `content_digest`.
 The size of the rows is the length of their `ByteForm`, so a part flushes at 256,000,000 bytes of
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
@@ -272,7 +273,7 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - `current_units(dataset, source)` takes, per unit key, the unit with the latest `written_at`.
 - `read_unit_snapshot(keep)` takes the current units of every dataset and source whose rows `keep`
   accepts, from one read of the list files. `UnitWriter::start_from` takes the current unit of its
-  key from the snapshot. So the writers of a transform task or a series task share one read.
+  key from the snapshot. So the writers of one task share one read.
 - `current_units_as_of(dataset, source, t)` takes the units with `written_at` at or before `t`.
 - `series_units(dataset)` takes the newest `series_base` of a run that counts, and every
   `series_delta` of a run that counts after it, as "Series Deltas" of the contract says. It groups

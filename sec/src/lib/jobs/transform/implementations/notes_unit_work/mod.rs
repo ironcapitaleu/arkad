@@ -312,7 +312,11 @@ mod tests {
         let second_work = NotesUnitWork {
             raw_store: &stores.raw_store,
             datasets: &store,
-            context: us_gaap_context(),
+            // Another version, so the second run writes the unit again.
+            context: FilingContext {
+                transform_version: us_gaap_context().transform_version + 1,
+                ..us_gaap_context()
+            },
             task_index: 0,
             attempt: TaskAttempt {
                 number: 1,

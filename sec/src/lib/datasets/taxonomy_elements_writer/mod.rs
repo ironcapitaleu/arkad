@@ -30,8 +30,8 @@ use xbrl::core::taxonomy::segment::SegmentAxes;
 use crate::datasets::implementations::{UnitInput, UnitKind};
 use crate::datasets::{
     ArrowRow, PartOrder, ReconciliationMember, RunColumns, SegmentAxisRow, TaskLocation,
-    TaxonomyElementRow, UnitSpec, UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
-    write_task_manifest,
+    TaxonomyElementRow, UnitSnapshot, UnitSpec, UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
+    read_unit_snapshot, write_task_manifest,
 };
 use crate::shared::row_digest::{ByteForm, DigestRow};
 use crate::shared::transform_version::TRANSFORM_VERSION;
@@ -65,7 +65,7 @@ pub enum ReleaseUnitWrite {
 ///
 /// Each unit holds its rows in one digest group, the release. `now` is the `loaded_at` of each
 /// row, and the earliest `written_at` of each unit. If the current unit of a dataset has the same
-/// inputs, the function skips that unit only.
+/// inputs, the function skips that unit only. The function reads the list files once.
 ///
 /// # Errors
 ///
@@ -102,6 +102,8 @@ where
         attempt: task.attempt,
         ingestion_mode,
     };
+    let key = spec(Vec::new());
+    let snapshot = read_unit_snapshot(store, |row| key.has_key_of(row)).await?;
     let mut units = Vec::new();
     let element_rows = taxonomy_element_rows(taxonomy, run);
     let removed = rows_input(
@@ -111,6 +113,7 @@ where
     let taxonomy_elements = write_unit(
         store,
         spec(vec![release_input(release), removed]),
+        &snapshot,
         element_rows,
         &mut units,
     )
@@ -120,6 +123,7 @@ where
     let segment_axes = write_unit(
         store,
         spec(vec![release_input(release), axes]),
+        &snapshot,
         axis_rows,
         &mut units,
     )
@@ -132,10 +136,11 @@ where
 }
 
 /// Writes the unit of `spec` with `rows` in one digest group, and adds it to `units`, unless the
-/// current unit of its key has the same inputs.
+/// current unit of its key in the snapshot has the same inputs.
 async fn write_unit<R, S>(
     store: &S,
     spec: UnitSpec,
+    snapshot: &UnitSnapshot,
     rows: Vec<R>,
     units: &mut Vec<WrittenUnit>,
 ) -> Result<ReleaseUnitWrite, UnitWriteError>
@@ -145,7 +150,7 @@ where
         + ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
-    let mut writer = match UnitWriter::start(store, spec).await? {
+    let mut writer = match UnitWriter::start_from(store, spec, snapshot) {
         UnitStart::Skipped(current) => {
             return Ok(ReleaseUnitWrite::Skipped {
                 current_execution_id: current.execution_id,
@@ -297,6 +302,7 @@ mod tests {
     use crate::datasets::{
         ArrowRow, RowFilter, TaskAttempt, UnitManifestRow, current_units, read_rows,
     };
+    use crate::tests::fixtures::sample_counting_store::CountingStore;
 
     /// The rows of the `us-gaap/2026` release: the elements of the release and the removed elements.
     const ROW_COUNT: u64 = 24_634;
@@ -336,6 +342,28 @@ mod tests {
         .expect(
             "Given an empty store or a store this writer filled, the write should always succeed",
         )
+    }
+
+    #[tokio::test]
+    async fn should_list_the_list_files_once_when_the_function_writes_both_units() {
+        let (_directory, store) = store();
+        let store = CountingStore::new(store);
+
+        // One listing. The store holds no list file to read.
+        let expected_result = (1, 0);
+
+        write_release_units(
+            &store,
+            &UsGaap::new(),
+            &task(1),
+            IngestionMode::Backfill,
+            time("2026-11-29T12:00:00Z"),
+        )
+        .await
+        .expect("Given an empty store, the write should always succeed");
+        let result = store.counts();
+
+        assert_eq!(result, expected_result);
     }
 
     /// `UsGaap` with another table of removed elements or of member roles: the same release, and

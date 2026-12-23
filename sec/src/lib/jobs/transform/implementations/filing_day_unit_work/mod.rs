@@ -234,8 +234,9 @@ mod tests {
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
-    use crate::datasets::UnitWriteError;
-    use crate::datasets::{AsIsFactRow, RowFilter, SicSource, current_units, read_rows};
+    use crate::datasets::{
+        AsIsFactRow, RowFilter, SicSource, UnitReadError, UnitWriteError, current_units, read_rows,
+    };
     use crate::implementations::filing_machine::RejectedFiling;
     use crate::jobs::transform::FilingDayPipelineError;
     use crate::shared::filing_day_reader::FilingDayReaderError;
@@ -347,6 +348,30 @@ mod tests {
             .await
             .expect("Given a stored day, the write should always succeed");
         let result = store.counts();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_unit_write_when_a_list_file_is_not_valid() {
+        let roots = roots().await;
+        let key = DocumentKey::new("unit_manifests/execution=e/task=0-0.parquet")
+            .expect("Given a hardcoded valid relative path, the key should always build");
+        roots
+            .datasets
+            .persist(Blob::new(key, "not a list file"))
+            .await
+            .expect("Given an empty store, the write should always succeed");
+
+        let expected_result = true;
+
+        // Leaves out the reason of the decoder, which can change with its version.
+        let result = matches!(
+            work(&roots).write_unit(&unit(&DAY.to_string())).await,
+            Err(FilingDayUnitError::FailedUnitWrite(
+                UnitWriteError::FailedCurrentUnitRead(UnitReadError::FailedManifestDecoding { .. })
+            ))
+        );
 
         assert_eq!(result, expected_result);
     }

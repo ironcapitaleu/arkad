@@ -3,9 +3,10 @@
 //! Provides the [`UnitWriter`], which writes the parts of one unit of a dataset, and
 //! [`input_digest()`], the digest of the inputs of a unit.
 //!
-//! The writer follows rules 1 to 3 of a write. [`UnitWriter::start`] computes the `input_digest`
-//! (rule 1), and skips the unit if the current unit of its key has the same digest and
-//! `transform_version` (rule 2). [`UnitWriter::push_groups`] collects the rows of whole digest
+//! The writer follows rules 1 to 3 of a write. [`UnitWriter::start`] and
+//! [`UnitWriter::start_from`] compute the `input_digest` (rule 1), and skip the unit if the current
+//! unit of its key has the same digest and `transform_version` (rule 2). `start` reads the list
+//! files, and `start_from` takes a [`UnitSnapshot`]. [`UnitWriter::push_groups`] collects the rows of whole digest
 //! groups and writes a part through [`write_part()`] when the rows reach [`PART_FLUSH_BYTES`]
 //! (rule 3). [`UnitWriter::finish`] writes the last part and computes the `content_digest`. Its
 //! [`WrittenUnit`] stays invisible until
