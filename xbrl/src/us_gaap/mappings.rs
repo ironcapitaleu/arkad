@@ -1748,7 +1748,8 @@ macro_rules! with_bank_interest_lines {
 /// other part of the other.
 ///
 /// The part of `FuturePolicyBenefits` is wider than its standard concept. It is one line for the
-/// benefits and the unpaid claims, and the claims block it.
+/// benefits and the unpaid claims, and the claims block it. It has the scope
+/// [`Scope::IncludesUnpaidClaims`].
 pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         IncomeStatementConcept::Revenue.element(),
@@ -2276,7 +2277,12 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // A segment can report the line while the company reports the narrower benefits.
     .with_parts_checked_for_segments(&[
         "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
-    ]),
+    ])
+    // The scope also lets the line give way to a better value of another filing.
+    .with_scopes(&[(
+        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+        Scope::IncludesUnpaidClaims,
+    )]),
 ];
 
 /// The lines that a filing reports in place of the total of a standard concept.

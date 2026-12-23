@@ -6,16 +6,19 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use bigdecimal::{BigDecimal, RoundingMode};
+use bigdecimal::{BigDecimal, RoundingMode, Zero};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
-use super::elements::IncomeStatementConcept;
+use super::elements::{BalanceSheetConcept, IncomeStatementConcept};
 use super::fact::{AsIsFact, Decimals, FactValue, FilingSource};
+use super::filing::EntityId;
 use super::period::{Duration, Period};
 use super::rule::RuleId;
+use super::scope::Scope;
 use super::standardized::StandardizedFact;
+use super::unit::Unit;
 
 /// The ID of the rule that picks one copy of a value key in one filing.
 pub const MORE_PRECISE: &str = "core/dedup/more-precise@1";
@@ -120,7 +123,7 @@ pub struct Series {
 /// disagrees with it.
 ///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
-/// weaker if it has a [`Scope`](super::scope::Scope), or if the kind of its rule is
+/// weaker if it has a [`Scope`], or if the kind of its rule is
 /// [`RuleId::NARROW_PART_KIND`] or [`RuleId::LINE_TOTAL_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
 ///
@@ -135,6 +138,12 @@ pub struct Series {
 ///   compares two values of one kind.
 /// - `ProvisionForCreditLosses`: its line total comes before its alias, because the filed element can
 ///   cover another amount.
+///
+/// **Double count.** A value without dimensions that has the scope [`Scope::IncludesUnpaidClaims`] also
+/// holds the claims. If `UnpaidClaims` has a value other than zero at the same date in the same unit, the
+/// two values count the claims twice. Then the rule gives no fact for the first one, and the series key
+/// does not go to [`Series::blocked`]. [`resolve_aliases`](super::alias::resolve_aliases) does the same
+/// inside one filing.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -176,7 +185,29 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
             None => result.blocked.push(key),
         }
     }
+    drop_double_claims(&mut result.facts);
     result
+}
+
+/// Drops each value that also holds the unpaid claims, if `facts` holds these claims too, as
+/// [`newest_filing`] defines it.
+fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
+    let claims: Vec<(EntityId, Period, Unit)> = facts
+        .iter()
+        .filter(|fact| {
+            fact.concept == BalanceSheetConcept::UnpaidClaims.element()
+                && fact.dimensions.is_empty()
+                && !fact.value.is_zero()
+        })
+        .map(|fact| (fact.entity.clone(), fact.period, fact.unit.clone()))
+        .collect();
+    facts.retain(|fact| {
+        fact.scope != Some(Scope::IncludesUnpaidClaims)
+            || !fact.dimensions.is_empty()
+            || !claims.iter().any(|(entity, period, unit)| {
+                *entity == fact.entity && *period == fact.period && *unit == fact.unit
+            })
+    });
 }
 
 /// Drops the candidates that are newer than the filed total, if the newest one is weaker and gives
@@ -335,10 +366,9 @@ mod tests {
 
     use super::*;
     use crate::core::confidence::Confidence;
-    use crate::core::elements::BalanceSheetConcept;
+    use crate::core::elements::CanonicalElementKind;
     use crate::core::fact::Dimensions;
-    use crate::core::period::{Duration, Period};
-    use crate::core::scope::Scope;
+    use crate::core::period::Duration;
     use crate::tests::fixtures::sample_fact::{candidate, date, fact, source};
 
     fn moment(year: i16, month: i8, day: i8, hour: i8) -> Timestamp {
@@ -902,6 +932,167 @@ mod tests {
             .collect();
 
         assert_eq!(result, expected_result);
+    }
+
+    /// Returns the combined line of the future benefits and the claims from a filing of 2024, and a
+    /// value of `concept` from a filing of `year`, both for one date.
+    fn combined_line_and(concept: BalanceSheetConcept, value: &str, year: i16) -> Vec<Candidate> {
+        let combined = Candidate {
+            concept: BalanceSheetConcept::FuturePolicyBenefits.element(),
+            period: end_of_2021(),
+            scope: Some(Scope::IncludesUnpaidClaims),
+            ..candidate(
+                &source("0001137774-24-000045", date(2024, 2, 21)),
+                "324942000000",
+            )
+        };
+        let other = Candidate {
+            concept: concept.element(),
+            period: end_of_2021(),
+            ..candidate(&source("0001137774-23-000040", date(year, 2, 16)), value)
+        };
+        vec![combined, other]
+    }
+
+    fn end_of_2021() -> Period {
+        Period::Instant {
+            end: date(2021, 12, 31),
+        }
+    }
+
+    /// The future policy benefits of Prudential Financial at the end of 2021.
+    #[test]
+    fn should_keep_the_benefits_alone_when_a_newer_filing_gives_only_the_combined_line() {
+        let candidates = combined_line_and(
+            BalanceSheetConcept::FuturePolicyBenefits,
+            "287589000000",
+            2023,
+        );
+
+        let expected_result = vec![(BigDecimal::from(287_589_000_000_i64), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_claims_when_an_older_filing_reports_them_next_to_a_combined_line() {
+        let candidates = combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+
+        let expected_result = vec![BalanceSheetConcept::UnpaidClaims.element()];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_claims_when_a_newer_filing_reports_them_next_to_a_combined_line() {
+        let candidates = combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2025);
+
+        let expected_result = vec![BalanceSheetConcept::UnpaidClaims.element()];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_when_the_claims_come_from_a_filing_after_the_as_of_time() {
+        let candidates = combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2025);
+        let as_of = Timestamp::from_str("2024-12-31T00:00:00Z")
+            .expect("Given a hardcoded RFC 3339 text, the parse should always succeed");
+
+        let expected_result = vec![BalanceSheetConcept::FuturePolicyBenefits.element()];
+
+        let result = concepts_of(&newest_filing_as_of(&candidates, as_of));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_block_the_series_when_the_claims_drop_the_combined_line() {
+        let candidates = combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+
+        let expected_result: Vec<SeriesKey> = Vec::new();
+
+        let result = newest_filing(&candidates).blocked;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_when_the_claims_are_zero() {
+        let candidates = combined_line_and(BalanceSheetConcept::UnpaidClaims, "0", 2023);
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_when_the_claims_are_of_another_date() {
+        let mut candidates =
+            combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+        candidates[1].period = Period::Instant {
+            end: date(2022, 12, 31),
+        };
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_when_only_a_segment_of_another_filing_has_claims() {
+        let mut candidates =
+            combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+        candidates[1].dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_benefits_and_the_claims_when_no_value_has_a_scope() {
+        let mut candidates =
+            combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+        candidates[0].scope = None;
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn concepts_of(series: &Series) -> Vec<CanonicalElementKind> {
+        series.facts.iter().map(|fact| fact.concept).collect()
     }
 
     #[test]

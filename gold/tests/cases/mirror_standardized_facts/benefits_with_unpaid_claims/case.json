@@ -1,0 +1,13 @@
+{
+  "description": "A value of the future policy benefits with the scope `IncludesUnpaidClaims` enters the table.",
+  "sql": "mirror_standardized_facts.sql",
+  "mode": "select",
+  "args": {
+    "current_unit_keys": [
+      "base-2026-12-04T165348.361Z-t0"
+    ],
+    "current_paths": [
+      "standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+    ]
+  }
+}

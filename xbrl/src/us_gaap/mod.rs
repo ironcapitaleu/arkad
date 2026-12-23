@@ -2231,6 +2231,14 @@ mod tests {
                 ),
                 Scope::ExcludesRestrictedCash,
             ),
+            (
+                BalanceSheetConcept::FuturePolicyBenefits.element(),
+                concept(
+                    "us-gaap",
+                    "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                ),
+                Scope::IncludesUnpaidClaims,
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, ConceptName, Scope)> = us_gaap

@@ -1039,7 +1039,7 @@ parses it.
   `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
 - `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
-  `IncludesFinanceLeases`, or null for the full scope of the concept.
+  `IncludesFinanceLeases`, `IncludesUnpaidClaims`, or null for the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
   `ExchangeRateEffect` of this group carry a scope. `reason` holds
@@ -2474,10 +2474,9 @@ The groups of the insurer template. All are open:
   No `Scope` shows it.
 - **Known limit.** `FuturePolicyBenefits` can also hold the unpaid claims. Its part is one line for both,
   and it counts only if the filing reports no unpaid claims apart. If the filing reports them,
-  `FuturePolicyBenefits` gets no value. The rule reads one filing. If a later filing
-  reports only the combined line for an old date, that line wins. It then counts the claims of an
-  older filing twice, or replaces the narrower benefits of an older filing. Amendment 3 of
-  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the counts.
+  `FuturePolicyBenefits` gets no value. The value has the scope `IncludesUnpaidClaims`. "Weaker Value of
+  a Newer Filing" gives the rule across filings. Amendment 4 of
+  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) records why.
 - **Known limit.** The two aliases of `PolicyholderDeposits` are separate lines in the calculation tree.
   If a filing reports both, the value leaves out the second. The same holds for
   `PolicyholderWithdrawals`. Amendment 2 of
@@ -3387,9 +3386,10 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum with two variants. `ExcludesRestrictedCash` marks a cash
+- `Scope` is a `#[non_exhaustive]` enum with three variants. `ExcludesRestrictedCash` marks a cash
   value that leaves out restricted cash, from a concept before ASU 2016-18. `IncludesFinanceLeases`
-  marks a debt value that also holds finance leases. An alias or a part sets the scope, and a
+  marks a debt value that also holds finance leases. `IncludesUnpaidClaims` marks future policy
+  benefits that also hold the unpaid claims. An alias or a part sets the scope, and a
   derived value takes it from the inputs that carry one ("Cash Flow Statement").
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
@@ -3748,7 +3748,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
-| Value with a scope, such as the debt with finance leases | `scope` | Always |
+| Value with a scope, such as the debt with finance leases or the future policy benefits with the unpaid claims | `scope` | Always |
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 
@@ -3768,6 +3768,10 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `Revenue` replaces the filed total, also if it is lower. The newest filing gives the
   revenue of two years by one method, so the growth usually compares two values of one
   kind.
+- **Double count.** A value with the scope `IncludesUnpaidClaims` also holds the claims. If `UnpaidClaims`
+  has a value other than zero at the same date, from any filing, `FuturePolicyBenefits` gets no value. The
+  claims of a later filing also remove the combined line of an earlier one. The view as of a time reads
+  only the filings known then.
 - The rule covers only values without dimensions. No measurement shows its effect on segment values.
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.

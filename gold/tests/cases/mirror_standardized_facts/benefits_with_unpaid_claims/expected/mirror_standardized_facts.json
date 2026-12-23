@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000059558",
+    "concept": "FuturePolicyBenefits",
+    "period_start": null,
+    "period_end": "2025-12-31",
+    "quarters": 0,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 22116000000,
+    "rule": "us-gaap/part/future-policy-benefits@1",
+    "restated": false,
+    "filing_id": "sec:0001628280-26-008131",
+    "computed_at": "2026-12-01T10:00:00Z"
+  }
+]
