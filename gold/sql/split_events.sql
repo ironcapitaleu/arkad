@@ -512,8 +512,8 @@ WITH RECURSIVE
   --    dates must differ: two filings in a row that show different ratios show two splits.
   -- If two periods of one filing show different ratios, the one with the latest earlier filing comes
   -- first, then the shortest one, then the latest one. Fewer changes of the share count fall into a
-  -- short period, so its average is more exact. The length counts in quarters, so a leap day or a 53rd
-  -- week makes no difference.
+  -- short period, so its average is more exact. The unit of the length is a quarter, so a leap day or
+  -- a 53rd week makes no difference.
   average_splits AS (
     SELECT
       pair.cik,

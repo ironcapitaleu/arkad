@@ -91,15 +91,16 @@ Source: the file `companyfacts.zip` of the SEC
 ([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
 accessed 2026-12-23), and `gold.split_events` and `gold.mirror_filings` in dev, on 2026-12-23.
 
-## Amendment 2: The Shortest Period Decides Between Two Ratios
+## Amendment 2: One Filing Can Show Two Ratios
 
 Date: 2026-12-23. Decided by: the agent of [STA-979](https://linear.app/state-machine/issue/STA-979),
 accessed 2026-12-23. Reason: two periods of one filing can show different ratios, and gold had no
 order between them. So the ratio of a split changed from one build to the next.
 
 **The period with the latest earlier filing counts, then the shortest one, then the latest one.**
-Fewer changes of the share count fall into a short period, so its average is more exact. The length
-counts in quarters.
+The pair with the latest earlier filing spans the shortest time, so it holds the fewest other splits.
+Fewer changes of the share count fall into a short period, so its average is more exact. Gold measures
+the length in quarters, so a leap day makes no difference.
 
 On 2026-12-23, 7 filings in dev showed two ratios. Gold takes the split of 3 of them from an average:
 
