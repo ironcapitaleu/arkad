@@ -660,6 +660,25 @@ This rule misses a split in these cases, among others:
 
 If two splits come within about a year, gold can give the second one to a later filing, or miss it.
 
+**The first filing with the new shares gets the split.** A filing can use the new shares without a
+period from before the split. The first filing that shows an old period again then comes later. So
+gold looks at the filings between the two filings that show the split. It takes the first one that
+meets both conditions:
+
+1. A later filing repeats one of its averages within 1%. Gold takes the first such filing from the one
+   that shows the split on. An equal average means that no split lies between the two filings.
+2. Its average of the newest period lies closer to the shares after the split than to the shares
+   before it, on a logarithmic scale. This must also hold for each filing between it and the one that
+   shows the split. The check stops an old average that a company copies by mistake.
+
+If no filing meets both, the split stays where the comparison finds it. Example: Zillow Group split 3
+for 1 in August 2015. Its filing of 2015-11-05 shows the new shares, but no period from before the
+split. The filing of 2016-05-04 is the first one that does. The split belongs to 2015-11-05.
+
+A split can move next to an older split of the same ratio, less than nine months away. Then both are
+one split, and gold counts it once. A company shows a split again for each older date that it restates.
+[ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md), Amendment 5, holds the numbers.
+
 Gold counts two splits of one ratio once in two cases. In both, the averages show one split, and the
 totals or the classes show the other one:
 

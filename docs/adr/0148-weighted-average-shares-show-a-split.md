@@ -190,6 +190,44 @@ Rejected: one period is enough. It is wrong about twice as often.
 
 Sources: as in Amendment 3.
 
+## Amendment 5: The First Filing with the New Shares Gets the Split
+
+Date: 2026-12-23. Decided by: the agent of [STA-979](https://linear.app/state-machine/issue/STA-979),
+accessed 2026-12-23. Reason: gold gave the split of Zillow Group to the filing of 2016-05-04. The filing
+of 2015-11-05 already has the new shares, so gold divided its earnings per share by 3 once more.
+
+**If a filing between the two filings of a split already has the new shares, it gets the split.** Two
+facts must show it. A filing from the split on repeats one of its averages within 1%, and the size of
+its newest average fits the new shares. `gold/DESIGN.md`, "Splits from the average shares", holds the
+rule. It applies to each split, also to one from the totals or the classes.
+
+**If a split then lies less than nine months from an older split of the same ratio, both are one
+split.** So one case of [STA-907](https://linear.app/state-machine/issue/STA-907), accessed 2026-12-23,
+is real: gold counted a split twice if a company restated two dates nine or more months apart.
+
+The test of the new `split_events` on the averages of dev:
+
+| Result | Splits |
+| ------ | ------ |
+| All splits before | 4,389 |
+| Moved to an earlier filing, such as Zillow Group | 69 |
+| Merged with an older split, such as Aflac (2018), Palo Alto Networks (2022), and GameStop (2022) | 48 |
+| All splits after | 4,341 |
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): an average that a later filing repeats, and its size** | Uses data that gold has. Covers each company with averages |
+| B: the split ratio that the company files, in a new field of silver | An earlier filing states the ratio for 158 splits. In 98 of them, that filing still has the old shares, because the company announces the split. In 54, it has the new shares |
+| C: only an average that a later filing repeats | Moves 54 more splits to a filing with the old size. Some companies copy an old average, such as Ostin Technology |
+| D: only the size | A sale of new shares looks like a split |
+
+Pairs of splits of one ratio that lie 9 to 12 months apart fall from 65 to 20. No one has checked
+the 20. Some can be real, and others can still be one split without a repeated average.
+
+The counts of options B and C come from the bulk file of the SEC, compared with the splits of the test.
+
+Sources: as in Amendment 3.
+
 ## Options Considered
 
 | Option | Found | Verdict |
