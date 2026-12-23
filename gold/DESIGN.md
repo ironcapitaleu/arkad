@@ -515,9 +515,14 @@ This rule misses a split in these cases, among others:
 - The company rounds the average, so the ratio lies outside 0.5% of the split ratio.
 
 If two splits come within about a year, gold can give the second one to a later filing, or miss it.
-Gold counts two splits of one ratio in two neighboring filings once. The averages can show one split,
-and the totals or the classes another one of the same ratio. If less than nine months lie between
-them, gold counts one. If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
+
+Gold counts two splits of one ratio once in two cases. In both, the averages show one split, and the
+totals or the classes show the other one:
+
+- The two splits are in neighboring filings.
+- The averages show their split first, and the other one follows less than nine months later.
+
+If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
 
 ### `segments`
 
