@@ -485,6 +485,8 @@ WITH RECURSIVE
         filing_id,
         filed,
         accepted,
+        period_start,
+        period_end,
         LAG(filed) OVER by_filing AS previous_filed,
         shares / LAG(shares) OVER by_filing AS ratio,
         SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio
@@ -508,6 +510,8 @@ WITH RECURSIVE
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
+  -- If two periods of one filing show different ratios, the shortest period comes first, then the latest
+  -- one. Fewer changes of the share count fall into a short period, so its average is more exact.
   average_splits AS (
     SELECT
       pair.cik,
@@ -518,7 +522,13 @@ WITH RECURSIVE
       pair.split.denominator,
       ROW_NUMBER() OVER (
         PARTITION BY pair.cik
-        ORDER BY pair.filed, pair.previous_filed DESC, pair.accepted, pair.filing_id
+        ORDER BY
+          pair.filed,
+          pair.previous_filed DESC,
+          pair.accepted,
+          pair.filing_id,
+          DATE_DIFF(pair.period_end, pair.period_start, DAY),
+          pair.period_end DESC
       ) AS position
     FROM average_pairs AS pair
     LEFT JOIN counted_events AS event
