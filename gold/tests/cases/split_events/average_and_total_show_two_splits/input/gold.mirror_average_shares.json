@@ -118,5 +118,77 @@
     "accepted": null,
     "source": "instance",
     "unit_key": "2020-08-01"
+  },
+  {
+    "filing_id": "sec:0000000005-19-000001",
+    "cik": "0000000005",
+    "period_start": "2019-04-01",
+    "period_end": "2019-06-30",
+    "shares": 1000,
+    "earnings_per_share": -0.1,
+    "filed": "2019-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-08-01"
+  },
+  {
+    "filing_id": "sec:0000000005-20-000003",
+    "cik": "0000000005",
+    "period_start": "2019-04-01",
+    "period_end": "2019-06-30",
+    "shares": 100,
+    "earnings_per_share": -1.0,
+    "filed": "2020-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-08-01"
+  },
+  {
+    "filing_id": "sec:0000000006-19-000001",
+    "cik": "0000000006",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 2500,
+    "earnings_per_share": -0.1,
+    "filed": "2019-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-08-01"
+  },
+  {
+    "filing_id": "sec:0000000006-20-000003",
+    "cik": "0000000006",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": -2.5,
+    "filed": "2020-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-08-01"
+  },
+  {
+    "filing_id": "sec:0000000007-19-000001",
+    "cik": "0000000007",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 9700,
+    "earnings_per_share": -0.1,
+    "filed": "2019-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-08-01"
+  },
+  {
+    "filing_id": "sec:0000000007-20-000003",
+    "cik": "0000000007",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": -9.7,
+    "filed": "2020-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-08-01"
   }
 ]
