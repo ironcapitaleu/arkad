@@ -485,11 +485,11 @@ the latest earlier filing that has it
 1. The ratio of the two averages must be a split ratio, by the list of `shares`. An amendment, a
    blocked average, and an average of zero do not count.
 2. The basic earnings per share of the two filings must confirm the ratio. After a split of 2 for 1
-   they fall to one half. Gold compares logarithms, because a company rounds its earnings per share: the
-   change can differ from the inverse of the ratio by less than half of the logarithm of the ratio.
-   For 2 for 1, the later earnings must lie between 0.35 and 0.71 of the earlier ones. The sign does not count.
-   If one of the two values is missing or zero, gold finds no split. This check stops a value in a
-   wrong scale.
+   they fall to one half. Gold compares logarithms, because a company rounds its earnings per share.
+   The change can differ from the inverse of the ratio by less than half of the logarithm of the
+   ratio. For 2 for 1, the later earnings must lie between 0.35 and 0.71 of the earlier ones. The
+   sign does not count. If one of the two values is missing or zero, gold finds no split. This check
+   stops a value in a wrong scale.
 3. The totals and the classes can show the split already. If they give a split to a filing after the
    earlier filing of the pair, and not after its later filing, the pair shows no split of its own.
    The same is true for a split of the same ratio in the earlier filing itself. Two ratios are the
@@ -503,16 +503,16 @@ the latest earlier filing that has it
 5. The averages can show a split before the totals or the classes do. The split of the same ratio
    from the totals or the classes then drops out, and the earlier filing keeps the split. That filing
    can be the latest one that the totals compare with. Some companies restate the averages in one
-   filing and the past totals in the next one. The averages can also show the split before the latest filing
-   that the totals compare with. If the filing months of the two events are less than nine months
-   apart, it is the same split. Otherwise it is an earlier split, and both count.
+   filing and the past totals in the next one. The averages can also show the split before the latest
+   filing that the totals compare with. If the filing months of the two events are less than nine
+   months apart, it is the same split. Otherwise it is an earlier split, and both count.
 
-This rule misses a split if no filing shows a period from before the split again, if a company files
-the average only per class, or if the earnings per share round to zero. If two splits come within
-about a year, gold can give the second one to a later filing, or miss it. It counts two splits of one
-ratio in two neighboring filings once. The averages can show one split, and the totals or the
-classes another one of the same ratio. If less than nine months lie between them, gold counts one. If two
-filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
+This rule misses a split in three cases. No filing shows a period from before the split again, the
+company files the average only per class, or the earnings per share round to zero. If two splits come
+within about a year, gold can give the second one to a later filing, or miss it. It counts two splits
+of one ratio in two neighboring filings once. The averages can show one split, and the totals or the
+classes another one of the same ratio. If less than nine months lie between them, gold counts one. If
+two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
 
 ### `segments`
 

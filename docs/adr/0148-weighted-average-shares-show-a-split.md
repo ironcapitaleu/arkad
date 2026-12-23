@@ -73,7 +73,8 @@ of gold on 2026-12-23:
 
 - The rule adds 578 splits of 510 companies: 396 reverse splits and 182 forward splits.
 - The test drops amendments, as gold does. `gold.mirror_filings` names them, because the bulk file
-  gives some of them the form of the original filing.
+  gives some of them the form of the original filing. In a sample of 1 in 40 companies, these are
+  79 of 461 amendments.
 - For 93 of the 578, the totals or the classes show the same split in a later filing. The rule moves
   these splits to the earlier filing.
 - The earnings contradict 100 other changes that look like new splits. Agenus is one: its
@@ -88,7 +89,7 @@ split from a wrong scale, and one false split changes every older value of the c
 
 Source: the file `companyfacts.zip` of the SEC
 ([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
-accessed 2026-12-23), and `gold.split_events` in dev, on 2026-12-23.
+accessed 2026-12-23), and `gold.split_events` and `gold.mirror_filings` in dev, on 2026-12-23.
 
 ## Options Considered
 
