@@ -1548,7 +1548,9 @@ macro_rules! with_bank_interest_lines {
 /// often report the concepts below it instead. A sibling that filers also report outside the
 /// total is left out, because its fact does not show a second part of the total. A comment names
 /// each sibling that is left out. `IncomeLossFromEquityMethodInvestments` of `PretaxIncome` is the
-/// one exception, and its comment says why. If two parts of one list are siblings, each is an
+/// one exception, and its comment says why. The two parts of `PretaxIncome` are not siblings. The
+/// first blocks the second, and the foreign amount also blocks the second, although the tree holds
+/// no split by country. If two parts of one list are siblings, each is an
 /// other part of the other.
 pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
@@ -1855,8 +1857,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // below it, although some filers report this income after income tax. Such a filer gets no value
     // from the first part. Without it, a filer that reports the income of equity method investments
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
-    // part. The two are often the same amount, so the domestic part would give the value that the
-    // income of equity method investments blocks.
+    // part, because a split by country often leaves that income out. A filer that reports only the
+    // domestic amount includes the income, so the income does not block the domestic part.
     .with_own_other_parts(&[
         (
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",

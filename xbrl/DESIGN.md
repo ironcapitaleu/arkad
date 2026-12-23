@@ -2325,10 +2325,10 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
 filing with the alias or the existing part does not reach it, also if another part blocks the
-existing part. In the sample, 15 filings of all
-templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
+existing part. In the sample, 15 filings of all templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
 Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
-`IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone.
+`IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone
+([ADR 0162](../docs/adr/0162-domestic-pretax-income-next-to-equity-method-income.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3045,6 +3045,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)).
     `InterestExpenseBorrowings` does not count. Commercial filers report its children in the debt
     note, as parts of `InterestExpenseNonoperating`.
+  - For `PretaxIncome`, the 2026 calculation tree has no arc to the split by country. The foreign amount
+    and the existing part block the domestic amount (see "Lines of the Bank").
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report

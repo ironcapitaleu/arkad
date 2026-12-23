@@ -8013,15 +8013,21 @@ mod tests {
     // The own other parts count without the tree, so a new release can add a concept that the list
     // lacks.
     #[test]
-    fn should_block_the_wider_part_of_pretax_income_by_each_concept_below_equity_method_income() {
+    fn should_list_each_concept_below_equity_method_income_for_the_wider_part_of_pretax_income() {
         let us_gaap = UsGaap::new();
         let equity_method_income = concept("us-gaap", "IncomeLossFromEquityMethodInvestments");
+        let wider_part = concept(
+            "us-gaap",
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+        );
         let own_other_parts: Vec<ConceptName> = us_gaap
             .aliases()
             .iter()
             .filter(|aliases| aliases.element == IncomeStatementConcept::PretaxIncome.element())
             .filter_map(|aliases| aliases.parts.as_ref())
-            .flat_map(|parts| parts.own_other_parts[0].1.clone())
+            .flat_map(|parts| parts.own_other_parts.iter())
+            .filter(|(part, _)| *part == wider_part)
+            .flat_map(|(_, others)| others.clone())
             .collect();
 
         let expected_result: Vec<ConceptName> = Vec::new();
