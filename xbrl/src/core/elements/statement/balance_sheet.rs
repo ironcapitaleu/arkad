@@ -214,8 +214,7 @@ impl Placed for BalanceSheetConcept {
 
 /// The groups of every company whose parent is a balance sheet concept.
 ///
-/// The list holds no group of a bank or an insurer, so a concept in such a group gets no line, enters
-/// no roll-up check, and derives no value from a group. The list follows the order of the first row
+/// The list holds no group of a bank or an insurer. [`BANK_GROUPS`] and [`INSURER_GROUPS`] hold them. The list follows the order of the first row
 /// that names each group in the table of the balance sheet.
 pub const GROUPS: &[Group] = &[
     Group {
@@ -273,6 +272,36 @@ pub const GROUPS: &[Group] = &[
         closed: false,
     },
 ];
+
+/// The groups of a bank whose parent is a balance sheet concept.
+pub const BANK_GROUPS: &[Group] = &[
+    Group {
+        name: BalanceSheetGroup::BankCash.name(),
+        parent: BalanceSheetConcept::CashAndEquivalents.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+    Group {
+        name: BalanceSheetGroup::BankAssets.name(),
+        parent: BalanceSheetConcept::Assets.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+    Group {
+        name: BalanceSheetGroup::BankLiabilities.name(),
+        parent: BalanceSheetConcept::Liabilities.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+];
+
+/// The groups of an insurer whose parent is a balance sheet concept.
+pub const INSURER_GROUPS: &[Group] = &[Group {
+    name: BalanceSheetGroup::InsurerAssets.name(),
+    parent: BalanceSheetConcept::Assets.element(),
+    kind: GroupKind::Breakdown,
+    closed: false,
+}];
 
 #[cfg(test)]
 mod tests {

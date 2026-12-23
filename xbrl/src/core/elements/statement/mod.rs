@@ -31,13 +31,29 @@ pub use income_statement::IncomeStatementConcept;
 /// groups in this order.
 ///
 /// The list holds a group only if its parent, its start if it is a step, and at least one child
-/// are standard concepts. It holds no group of an industry template, such as `bank-assets`. A
-/// concept can name such a group in its placement.
+/// are standard concepts. It holds no group of an industry template, such as `bank-assets`:
+/// [`bank_groups`] and [`insurer_groups`] list them.
 pub fn groups() -> impl Iterator<Item = &'static Group> {
     balance_sheet::GROUPS
         .iter()
         .chain(income_statement::GROUPS)
         .chain(cash_flow::GROUPS)
+}
+
+/// Returns the groups that only a bank has, in the order of the statements, as in [`groups`].
+pub fn bank_groups() -> impl Iterator<Item = &'static Group> {
+    balance_sheet::BANK_GROUPS
+        .iter()
+        .chain(income_statement::BANK_GROUPS)
+        .chain(cash_flow::BANK_GROUPS)
+}
+
+/// Returns the groups that only an insurer has, in the order of the statements, as in [`groups`].
+pub fn insurer_groups() -> impl Iterator<Item = &'static Group> {
+    balance_sheet::INSURER_GROUPS
+        .iter()
+        .chain(income_statement::INSURER_GROUPS)
+        .chain(cash_flow::INSURER_GROUPS)
 }
 
 /// Returns each concept of the three statements with its placement.
@@ -103,6 +119,8 @@ mod tests {
         let expected_result: Vec<GroupName> = Vec::new();
 
         let result: Vec<GroupName> = groups()
+            .chain(bank_groups())
+            .chain(insurer_groups())
             .map(|group| group.name)
             .filter(|name| {
                 !placements.iter().any(|placement| {
@@ -162,6 +180,36 @@ mod tests {
         let expected_result = (20, 20);
 
         let result = (names.len(), names.iter().collect::<BTreeSet<_>>().len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_list_each_group_name_exactly_once_for_every_company_the_bank_and_the_insurer() {
+        let mut names: Vec<GroupName> = balance_sheet::BalanceSheetGroup::ALL
+            .iter()
+            .map(|group| group.name())
+            .chain(
+                income_statement::IncomeStatementGroup::ALL
+                    .iter()
+                    .map(|group| group.name()),
+            )
+            .chain(
+                cash_flow::CashFlowGroup::ALL
+                    .iter()
+                    .map(|group| group.name()),
+            )
+            .collect();
+        names.sort();
+
+        let expected_result = names;
+
+        let mut result: Vec<GroupName> = groups()
+            .chain(bank_groups())
+            .chain(insurer_groups())
+            .map(|group| group.name)
+            .collect();
+        result.sort();
 
         assert_eq!(result, expected_result);
     }
