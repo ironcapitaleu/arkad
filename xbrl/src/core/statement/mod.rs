@@ -1657,17 +1657,9 @@ mod tests {
 
     #[test]
     fn should_count_the_bank_step_of_the_pretax_income_when_the_pretax_income_has_no_value() {
-        let fact = |concept: IncomeStatementConcept, start| {
-            let duration = Duration::from_dates(start, date(2026, 9, 30))
-                .expect("Given an end after the start, the creation should always succeed");
-            StandardizedFact {
-                concept: concept.element(),
-                ..standardized(Period::Duration(duration), "30")
-            }
-        };
         let facts = [
-            fact(IncomeStatementConcept::NetIncome, date(2026, 7, 1)),
-            fact(IncomeStatementConcept::NoninterestExpense, date(2026, 6, 1)),
+            three_months(IncomeStatementConcept::NetIncome, "30"),
+            four_months(IncomeStatementConcept::NoninterestExpense, "30"),
         ];
         let groups: Vec<&Group> = Template::Bank.groups().collect();
         let net_income = groups
@@ -1693,17 +1685,9 @@ mod tests {
 
     #[test]
     fn should_count_only_the_first_breakdown_when_a_parent_with_two_breakdowns_has_no_value() {
-        let fact = |concept: CashFlowConcept, start| {
-            let duration = Duration::from_dates(start, date(2026, 9, 30))
-                .expect("Given an end after the start, the creation should always succeed");
-            StandardizedFact {
-                concept: concept.element(),
-                ..standardized(Period::Duration(duration), "30")
-            }
-        };
         let facts = [
-            fact(CashFlowConcept::OperatingCashFlow, date(2026, 7, 1)),
-            fact(CashFlowConcept::LoansOriginatedNet, date(2026, 6, 1)),
+            three_months(CashFlowConcept::OperatingCashFlow, "30"),
+            four_months(CashFlowConcept::LoansOriginatedNet, "30"),
         ];
         let groups: Vec<&Group> = Template::Bank.groups().collect();
         let net_change = groups
