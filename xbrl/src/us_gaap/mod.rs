@@ -1502,6 +1502,34 @@ mod tests {
                 IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
                 "us-gaap/alias/interest-credited-to-policyholders@1",
             ),
+            (
+                BalanceSheetConcept::Investments.element(),
+                "us-gaap/alias/investments@1",
+            ),
+            (
+                BalanceSheetConcept::PremiumsReceivable.element(),
+                "us-gaap/alias/premiums-receivable@1",
+            ),
+            (
+                BalanceSheetConcept::ReinsuranceRecoverables.element(),
+                "us-gaap/alias/reinsurance-recoverables@1",
+            ),
+            (
+                BalanceSheetConcept::DeferredPolicyAcquisitionCosts.element(),
+                "us-gaap/alias/deferred-policy-acquisition-costs@1",
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountAssets.element(),
+                "us-gaap/alias/separate-account-assets@1",
+            ),
+            (
+                CashFlowConcept::PolicyholderDeposits.element(),
+                "us-gaap/alias/policyholder-deposits@1",
+            ),
+            (
+                CashFlowConcept::PolicyholderWithdrawals.element(),
+                "us-gaap/alias/policyholder-withdrawals@1",
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, &str)> = us_gaap
@@ -2829,7 +2857,7 @@ mod tests {
     }
 
     /// The balance sheet concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const BALANCE_SHEET: [CanonicalElementKind; 34] = [
+    const BALANCE_SHEET: [CanonicalElementKind; 39] = [
         BalanceSheetConcept::CurrentAssets.element(),
         BalanceSheetConcept::NonCurrentAssets.element(),
         BalanceSheetConcept::CashAndEquivalents.element(),
@@ -2864,6 +2892,11 @@ mod tests {
         BalanceSheetConcept::HeldToMaturitySecurities.element(),
         BalanceSheetConcept::LoansNet.element(),
         BalanceSheetConcept::Deposits.element(),
+        BalanceSheetConcept::Investments.element(),
+        BalanceSheetConcept::PremiumsReceivable.element(),
+        BalanceSheetConcept::ReinsuranceRecoverables.element(),
+        BalanceSheetConcept::DeferredPolicyAcquisitionCosts.element(),
+        BalanceSheetConcept::SeparateAccountAssets.element(),
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
@@ -2897,7 +2930,7 @@ mod tests {
     ];
 
     /// The cash flow concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const CASH_FLOW: [CanonicalElementKind; 17] = [
+    const CASH_FLOW: [CanonicalElementKind; 19] = [
         CashFlowConcept::DepreciationAmortization.element(),
         CashFlowConcept::CapitalExpenditures.element(),
         CashFlowConcept::Acquisitions.element(),
@@ -2915,6 +2948,8 @@ mod tests {
         CashFlowConcept::CashAndRestrictedCash.element(),
         CashFlowConcept::LoansOriginatedNet.element(),
         CashFlowConcept::DepositsChange.element(),
+        CashFlowConcept::PolicyholderDeposits.element(),
+        CashFlowConcept::PolicyholderWithdrawals.element(),
     ];
 
     // The test writes out every cash flow concept with its alias list in one place, so a list that
@@ -3041,6 +3076,22 @@ mod tests {
                 CashFlowConcept::DepositsChange.element(),
                 rule("us-gaap/alias/deposits-change@1"),
                 vec![concept("us-gaap", "IncreaseDecreaseInDeposits")],
+            ),
+            (
+                CashFlowConcept::PolicyholderDeposits.element(),
+                rule("us-gaap/alias/policyholder-deposits@1"),
+                vec![
+                    concept("us-gaap", "AdditionsToContractHoldersFunds"),
+                    concept("us-gaap", "ProceedsFromAnnuitiesAndInvestmentCertificates"),
+                ],
+            ),
+            (
+                CashFlowConcept::PolicyholderWithdrawals.element(),
+                rule("us-gaap/alias/policyholder-withdrawals@1"),
+                vec![
+                    concept("us-gaap", "WithdrawalFromContractHoldersFunds"),
+                    concept("us-gaap", "RepaymentsOfAnnuitiesAndInvestmentCertificates"),
+                ],
             ),
         ];
 
@@ -4655,6 +4706,37 @@ mod tests {
                 BalanceSheetConcept::Deposits.element(),
                 rule("us-gaap/alias/deposits@1"),
                 vec![concept("us-gaap", "Deposits")],
+            ),
+            (
+                BalanceSheetConcept::Investments.element(),
+                rule("us-gaap/alias/investments@1"),
+                vec![concept("us-gaap", "Investments")],
+            ),
+            (
+                BalanceSheetConcept::PremiumsReceivable.element(),
+                rule("us-gaap/alias/premiums-receivable@1"),
+                vec![
+                    concept("us-gaap", "PremiumsReceivableAtCarryingValue"),
+                    concept("us-gaap", "PremiumsAndOtherReceivablesNet"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::ReinsuranceRecoverables.element(),
+                rule("us-gaap/alias/reinsurance-recoverables@1"),
+                vec![
+                    concept("us-gaap", "ReinsuranceRecoverables"),
+                    concept("us-gaap", "ReinsuranceRecoverablesOnPaidAndUnpaidLosses"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::DeferredPolicyAcquisitionCosts.element(),
+                rule("us-gaap/alias/deferred-policy-acquisition-costs@1"),
+                vec![concept("us-gaap", "DeferredPolicyAcquisitionCosts")],
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountAssets.element(),
+                rule("us-gaap/alias/separate-account-assets@1"),
+                vec![concept("us-gaap", "SeparateAccountAssets")],
             ),
         ];
 
@@ -7928,6 +8010,43 @@ mod tests {
             &facts,
             IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_reinsurance_recoverables_on_losses_when_the_filing_reports_no_total() {
+        let facts = facts_of(&[
+            ("ReinsuranceRecoverablesOnPaidAndUnpaidLosses", "4083000000"),
+            ("PrepaidReinsurancePremiums", "197000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/reinsurance-recoverables@1"),
+            BigDecimal::from(4_083_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            BalanceSheetConcept::ReinsuranceRecoverables.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_premiums_and_other_receivables_when_the_filing_reports_no_premiums_receivable()
+     {
+        let facts = facts_of(&[("PremiumsAndOtherReceivablesNet", "700000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/premiums-receivable@1"),
+            BigDecimal::from(700_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::PremiumsReceivable.element());
 
         assert_eq!(result, expected_result);
     }

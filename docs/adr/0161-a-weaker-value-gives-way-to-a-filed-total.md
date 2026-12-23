@@ -131,7 +131,7 @@ The second and third quarters from year-to-date values, for the same concepts:
 - `FiniteLivedIntangibleAssetsNet` still replaces a higher total. In 7 of 17 clear cases, that is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
-  `TRANSFORM_VERSION` goes to 25.
+  `TRANSFORM_VERSION` goes to 26.
 - Of 1,424 fourth quarters with two kinds, 717 get inputs of one kind, and 707 stay empty. Decision
   7 amends [ADR 0160](0160-fourth-quarter-of-one-basis.md).
 - A quarter with a replaced input is right in 62 of 82 cases, against 94% for a
