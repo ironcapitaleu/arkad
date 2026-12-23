@@ -464,8 +464,8 @@ Cloudflare Pages serves the frontend. Both environments share the Pages project 
 and each environment adds its own canonical domain to it
 ([ADR 0107](../../docs/adr/0107-shared-pages-project-with-a-domain-per-environment.md)). The root
 configuration `deploy/tofu/cloudflare/` holds the resources of an environment: the records,
-the custom domain, the redirect rules, the list item, the Turnstile widget, and the KV namespace
-of the feedback reports. Its [`README.md`](../tofu/cloudflare/README.md) lists
+the custom domain, the redirect rules, the list item, the mail records, the Turnstile widget, and
+the KV namespace of the feedback reports. Its [`README.md`](../tofu/cloudflare/README.md) lists
 the values.
 
 | Environment | Canonical domain | Points to | Serves | Redirects with a 301 |
@@ -489,6 +489,10 @@ flowchart LR
   item of the Bulk Redirect list `arkad_frontend` of the account. The item leaves the subdomains alone, so the
   preview of each branch stays reachable.
 - Each zone has SSL mode `strict`, and HTTPS always on.
+- Resend sends the mails of Supabase Auth from `mail.<canonical domain>`
+  ([ADR 0155](../../docs/adr/0155-resend-sends-the-auth-mails.md)). The zone holds the DKIM
+  record, the two return paths with SPF, and the DMARC record. The mail domain has no MX record,
+  so it receives no reply. The domain in Resend exists outside OpenTofu.
 - The Turnstile widget of an environment allows only its canonical domain. Its site key is the
   variable `VITE_TURNSTILE_SITE_KEY` of the Pages project: under "Production" for production,
   under "Preview" for development.

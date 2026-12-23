@@ -77,3 +77,14 @@ variable "redirect_list_id" {
     error_message = "The variable `redirect_list_id` must be 32 lowercase hex digits. Got '${var.redirect_list_id}'."
   }
 }
+
+variable "mail_dkim_key" {
+  description = "The content of the DKIM record that Resend shows for `mail.<canonical_domain>`, such as `p=MIGf…`. The key is public."
+  type        = string
+
+  validation {
+    # One string of a TXT record holds at most 255 characters.
+    condition     = can(regex("^p=[A-Za-z0-9+/]+=*$", var.mail_dkim_key)) && length(var.mail_dkim_key) <= 255
+    error_message = "The variable `mail_dkim_key` must be `p=` and a Base64 key, at most 255 characters. Got '${var.mail_dkim_key}'."
+  }
+}
