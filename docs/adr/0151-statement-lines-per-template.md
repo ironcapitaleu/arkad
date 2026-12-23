@@ -189,8 +189,9 @@ Amendment 3 for this line: "No `Scope`" and "Limit across filings".
 2. **The claims remove the line.** If `UnpaidClaims` has a value other than zero at the same date, from an
    older or a newer filing, `FuturePolicyBenefits` gets no value. The part rule is stricter inside one filing:
    claims with a member or with a conflict also block the line.
-3. **Gold shows the scope.** Gold lists `IncludesUnpaidClaims` next to `IncludesFinanceLeases`, so no value
-   leaves the products because of its scope.
+3. **Gold keeps the value.** Gold accepts the scope `IncludesUnpaidClaims`, so no value leaves the
+   products because of its scope. Gold has no column for the scope, so a reader of gold cannot tell
+   that the value also holds the claims.
 
 The effect, from the concept data of the 48 filers of Amendment 3. The count holds 1,735 dates with a
 value of `FuturePolicyBenefits`, and only facts without dimensions:
