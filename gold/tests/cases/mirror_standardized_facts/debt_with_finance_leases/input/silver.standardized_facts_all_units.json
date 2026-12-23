@@ -7,17 +7,12 @@
     "quarters": 0,
     "dimensions": [],
     "unit": "USD",
-    "value": 435206,
+    "value": 435206000000,
     "rule": "core/direct",
     "inputs": [
       {
         "item": {
-          "filing_id": "sec:0000320193-26-000001"
-        }
-      },
-      {
-        "item": {
-          "filing_id": "sec:0000320193-25-000009"
+          "filing_id": "sec:0001628280-26-008131"
         }
       }
     ],
@@ -42,12 +37,7 @@
     "inputs": [
       {
         "item": {
-          "filing_id": "sec:0000320193-26-000001"
-        }
-      },
-      {
-        "item": {
-          "filing_id": "sec:0000320193-25-000009"
+          "filing_id": "sec:0001628280-26-008131"
         }
       }
     ],

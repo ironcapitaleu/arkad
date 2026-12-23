@@ -1124,10 +1124,9 @@ The SEC submissions API gives the form and the report date of the accession of e
 - `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities` also holds finance leases. It is the
   last alias, and its value carries the scope `IncludesFinanceLeases`. So `LongTermDebt` wins if a
   filing reports both ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
-- `DebtInstrumentCarryingAmount` is a part of the total. It is the principal, without discounts and
-  issuance costs. If the filing reports
-  `DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet`, a concept below it, or
-  `UnamortizedDebtIssuanceExpense`, the part gives no value.
+- `DebtInstrumentCarryingAmount`, the principal, is in no list and no part. It differs from
+  `LongTermDebt` in most filings that report both
+  ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
 - A rolling bucket counts from the balance sheet date. A bucket without "rolling" counts in fiscal
   years. At a fiscal year end, the two are the same amount, so the rolling concept is the second
   alias. The rolling aliases add 52 filers that tag no bucket without "rolling".

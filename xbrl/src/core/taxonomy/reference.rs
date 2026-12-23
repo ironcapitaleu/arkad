@@ -33,8 +33,8 @@ pub struct ConceptAliases {
     /// The lines whose sum stands for the standard concept when no concept of the list and no part
     /// resolves.
     pub line_total: Option<LineTotal>,
-    /// The scope of each concept of the list or of the parts that covers less than the standard
-    /// concept. A concept that is not here covers the full scope.
+    /// The scope of each concept of the list or of the parts that covers less or more than the
+    /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
 }
 

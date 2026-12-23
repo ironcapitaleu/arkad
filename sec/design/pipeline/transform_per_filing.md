@@ -370,7 +370,7 @@ pub struct FilingRows {
   unit of `transform_version` 16 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
 - `StandardizeFiling` gives `LongTermDebtIncludingCurrentMaturities` also from the debt with finance
-  leases, with a scope, and from the principal
+  leases, with a scope
   ([ADR 0157](../../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)). A unit of
   `transform_version` 17 or later holds these values. A unit of an older version gets them from a
   full replay, which the project lead starts.

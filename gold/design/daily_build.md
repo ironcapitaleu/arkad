@@ -237,8 +237,8 @@ measured bills with and without the variables.
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
-- It has no `scope`, or the scope `IncludesFinanceLeases`. A debt value with finance leases is close
-  to the value without them, and many banks report no other
+- It has no `scope`, or the scope `IncludesFinanceLeases`. Some banks report no other debt
+  value. The median share of leases is 1.2%, but one value in ten holds more than 10.6%
   ([ADR 0157](../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.

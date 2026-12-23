@@ -11,7 +11,8 @@
 `LongTermDebtIncludingCurrentMaturities` had one alias, `LongTermDebt`. It was empty for 720 of 940
 banks and 129 of 217 insurers in gold on 2026-12-23. JPMorgan Chase reports only
 `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`, which also holds the finance
-lease obligations. Progressive reports only `DebtInstrumentCarryingAmount`, the principal.
+lease obligations. Progressive reports `LongTermDebt` only with members, and the principal,
+`DebtInstrumentCarryingAmount`, without one.
 
 A **scope** says how the coverage of a value differs from its standard concept.
 [ADR 0049](0049-concepts-before-2018-and-the-cash-scope.md) added the first one,
@@ -22,8 +23,6 @@ and checks only values of one scope.
 
 - Finance leases are a small share of the long-term debt of a bank or an insurer. A bank with a large
   share would make the value misleading.
-- A filer that tags a discount or an issuance cost does so in the same filing and period as the
-  principal.
 
 ## Decision
 
@@ -36,10 +35,8 @@ and checks only values of one scope.
    leases.
 5. **Gold shows a value with this scope as it shows a value with none.** A cash value with
    `ExcludesRestrictedCash` stays out of gold.
-6. **`DebtInstrumentCarryingAmount` is a part.**
-   `DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet`, each element below it, and
-   `UnamortizedDebtIssuanceExpense` block it. The last one lies in another branch of the calculation
-   tree, but filers also report the issuance costs of their debt with it.
+6. **`DebtInstrumentCarryingAmount` gives no value.** It is wrong more often than right, and no
+   blocking element changes that.
 
 ## Options Considered
 
@@ -56,25 +53,32 @@ February and March 2026: 4,964 filings, 458 of them of banks and insurers.
   10.6%, and the highest is near 100%. For the banks and insurers that report the lease value, the
   share is 0.04% to 1.2%.
 
-The part, against a filed `LongTermDebt`. A value is right if it differs by at most 0.5%:
+The principal as a part, against a filed `LongTermDebt` in one filing. A value is right if it differs
+by at most 0.5%. Measured on the Notes files of February to October 2026. In each row, a discount or
+an issuance cost also blocks the part:
 
-| Elements that block the part | Right | Wrong | New, banks and insurers | New, others |
-| ---------------------------- | ----- | ----- | ----------------------- | ----------- |
-| **With `UnamortizedDebtIssuanceExpense` (chosen)** | 32 | 29 | 6 | 41 |
-| Without it | 39 | 53 | 6 | 57 |
+| Elements that also block the part | Right | Wrong | Wrong by more than 10% | New balances |
+| --------------------------------- | ----- | ----- | ---------------------- | ------------ |
+| None | 117 | 175 | 77 | 523 |
+| Any of 12 debt types, such as `SubordinatedDebt` | 67 | 138 | 55 | 367 |
+| Any principal with a member | 22 | 56 | 33 | 277 |
 
-Of the 29 wrong values, 4 are of banks and insurers. The part stays, because the ticket asks for the
-debt of Progressive, and no filed total loses to it. A wrong value is most often 0.5% to 3% too
-high, because the principal leaves out the discount. Some are far off, because the filer tags the
-principal of one instrument only.
+- The new balances have no filed total to check them, so a similar share of them would be wrong.
+- The cause is the discount that the filer does not tag, or a principal of one instrument only.
+- `LongTermDebt` with the member `CarryingReportedAmountFairValueDisclosure` is a better source. It is
+  right in 200 of 251 balances. Progressive files 6,897 million USD with it, the value of its balance
+  sheet. A total from a member needs a rule of its own.
 
 ## Consequences
 
-- For fiscal year 2025, JPMorgan Chase gets 435,206 million USD, and Progressive gets 6,950.
+- For fiscal year 2025, JPMorgan Chase gets 435,206 million USD.
 - The filing of JPMorgan Chase has no `FinanceLeaseLiability`, so its share of leases is unknown. The
   share of MetLife is 0.04%.
-- **The value of Progressive is the principal.** Its balance sheet carries 6,897, which is 0.8% less.
-  The filing tags no discount, so no rule can see the difference.
+- **Progressive stays empty.** Its principal is 6,950 million USD, 0.8% above its balance sheet.
+- **A newer lease value replaces an older `LongTermDebt`.** The order of the list holds inside one
+  filing. Across filings, the newest filing wins and reads no scope. In nine months of filings, this
+  happens for 28 of 7,866 balances. In 15 of them the value differs, and it carries `restated`
+  although the company restated nothing. For Phreesia, 2.7 becomes 100.1 million USD.
 - A few companies that are not banks get a value that holds mostly leases. Gold does not show the
   scope, so a reader of gold cannot tell.
 - Silver runs again after the merge.
@@ -87,6 +91,7 @@ principal of one instrument only.
 ## Sources
 
 - The facts of the measurement: `as_is_facts` of `source=notes`, unit keys `2026_02` and `2026_03`,
+  and `2026_02` to `2026_10` for the principal and the replaced values,
   transform version 11, in the silver bucket of `arkad-dev-516509`. The script was not committed.
 - The values of the companies: the same units, filings `0001628280-26-008131` and
   `0000080661-26-000086`.

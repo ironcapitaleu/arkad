@@ -1852,7 +1852,6 @@ mod tests {
             IncomeStatementConcept::ResearchDevelopment.element(),
             IncomeStatementConcept::InterestExpense.element(),
             IncomeStatementConcept::PretaxIncome.element(),
-            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
             CashFlowConcept::DepreciationAmortization.element(),
             CashFlowConcept::CapitalExpenditures.element(),
             CashFlowConcept::DividendsPaid.element(),
@@ -3410,46 +3409,8 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_principal_when_the_filing_reports_no_discount_and_no_issuance_cost() {
+    fn should_give_no_debt_when_the_filing_reports_only_the_principal() {
         let facts = facts_of(&[("DebtInstrumentCarryingAmount", "6950000000")]);
-
-        let expected_result = vec![(
-            rule("us-gaap/part/long-term-debt-including-current-maturities@1"),
-            BigDecimal::from(6_950_000_000_i64),
-            Confidence::Synonym,
-        )];
-
-        let result = reported_values(
-            &facts,
-            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
-        );
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_give_no_debt_when_the_filing_reports_the_principal_next_to_issuance_costs() {
-        let facts = facts_of(&[
-            ("DebtInstrumentCarryingAmount", "6950000000"),
-            ("DeferredFinanceCostsNet", "53000000"),
-        ]);
-
-        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
-
-        let result = reported_values(
-            &facts,
-            DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
-        );
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_give_no_debt_when_the_filing_reports_the_principal_next_to_an_issuance_expense() {
-        let facts = facts_of(&[
-            ("DebtInstrumentCarryingAmount", "6950000000"),
-            ("UnamortizedDebtIssuanceExpense", "53000000"),
-        ]);
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
