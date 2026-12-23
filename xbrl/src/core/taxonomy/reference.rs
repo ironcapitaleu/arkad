@@ -30,11 +30,11 @@ pub struct ConceptAliases {
     pub concepts: Vec<ConceptName>,
     /// The parts that stand for the whole standard concept when no concept of the list resolves.
     pub parts: Option<PartAliases>,
-    /// The lines whose sum stands for the standard concept when no concept of the list and no part
-    /// resolves.
+    /// The lines whose sum stands for the standard concept. [`LineTotal::order`] says whether the sum
+    /// comes before the list or after the parts.
     pub line_total: Option<LineTotal>,
-    /// The scope of each concept of the list or of the parts that covers less than the standard
-    /// concept. A concept that is not here covers the full scope.
+    /// The scope of each concept of the list or of the parts that covers less or more than the
+    /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
 }
 
@@ -101,17 +101,53 @@ impl PartAliases {
 /// The lines that a filing reports in place of the total of one standard concept.
 ///
 /// The sum of the lines stands for the standard concept, for example `InterestIncomeExpenseNet`
-/// plus `NoninterestIncome` for the net revenue of a bank. Each line must have a value in the same
-/// period, unit, and dimensions. If the filing reports a blocking line, the sum is not the whole.
+/// plus `NoninterestIncome` for the net revenue of a bank. The lines count in one period, unit, and
+/// set of dimensions. If the filing reports a blocking line, the sum is not the whole.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct LineTotal {
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
     pub rule: RuleId,
-    /// The lines that add up to the standard concept.
+    /// The lines that the sum adds, each with the weight 1.
     pub lines: Vec<ConceptName>,
+    /// The lines that the sum subtracts, each with the weight -1.
+    pub subtracted_lines: Vec<ConceptName>,
+    /// The lines that must have a value.
+    pub needed_lines: NeededLines,
+    /// The replaced parts. Each entry names an upper line and its parts. An upper line is a line
+    /// whose value already holds its parts. If a filing reports the upper line with a value other
+    /// than zero, the sum leaves out the parts. With [`NeededLines::Each`], the upper line must have a
+    /// value, so its parts count only next to an upper line of zero.
+    pub replaced_parts: Vec<(ConceptName, Vec<ConceptName>)>,
     /// The blocking lines of the standard concept. If a filing reports one of them in the period, the
     /// sum does not stand for the whole.
     pub blocking_lines: Vec<ConceptName>,
+    /// The place of the sum in the order of the resolution.
+    pub order: LineTotalOrder,
+}
+
+impl LineTotal {
+    /// Returns each line that the sum adds, then each line that it subtracts.
+    pub fn added_and_subtracted_lines(&self) -> impl Iterator<Item = &ConceptName> {
+        self.lines.iter().chain(&self.subtracted_lines)
+    }
+}
+
+/// The lines of a [`LineTotal`] that must have a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+pub enum NeededLines {
+    /// Each added and each subtracted line, without the replaced parts.
+    Each,
+    /// At least one added line. The sum leaves out each line without a value.
+    AtLeastOne,
+}
+
+/// The place of a [`LineTotal`] in the order of the resolution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+pub enum LineTotalOrder {
+    /// The sum wins over the alias list and the parts.
+    BeforeAliases,
+    /// The sum counts only if no concept of the alias list and no part resolves.
+    AfterParts,
 }
 
 /// One arc of a calculation linkbase: within one role, the parent sums its children, each times its
@@ -258,6 +294,16 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_line_total() {
         implements_auto_traits::<LineTotal>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_needed_lines() {
+        implements_auto_traits::<NeededLines>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_line_total_order() {
+        implements_auto_traits::<LineTotalOrder>();
     }
 
     #[test]

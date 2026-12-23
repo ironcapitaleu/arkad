@@ -48,7 +48,8 @@ pub struct StandardizedFact {
     pub inputs: Vec<FactKey>,
     /// `true` if an earlier filing reported another value for this value or for one of its inputs.
     pub restated: bool,
-    /// The part of the standard concept the value covers, or `None` for the full scope.
+    /// How the coverage of the value differs from the standard concept, or `None` for the full
+    /// scope.
     pub scope: Option<Scope>,
 }
 

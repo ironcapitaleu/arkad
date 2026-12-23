@@ -64,7 +64,7 @@ FROM (
       ARRAY_LENGTH(dimensions) = 0
       OR (concept IN ('Revenue', 'OperatingIncome') AND quarters = 4)
     )
-    AND scope IS NULL
+    AND (scope IS NULL OR scope = 'IncludesFinanceLeases')
     AND period_end >= DATE '2014-01-01'
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY LPAD(entity_id, 10, '0'), concept, period_start, period_end, unit, TO_JSON_STRING(dimensions)

@@ -32,7 +32,8 @@ pub use super::elements::check_all_sums;
 /// [`Summed::TOLERANCE_BASIS_POINTS`] of the largest absolute value of the check.
 ///
 /// The check runs only if every concept of `S` has a value for the period and the unit. A missing
-/// part never counts as zero. So values of mixed units get no check.
+/// part never counts as zero. So values of mixed units get no check. A value with a scope gets no
+/// check either, because it covers less or more than its concept.
 #[must_use]
 pub fn check_sums<S>(series: &Series, added: &[StandardizedFact]) -> Vec<Finding>
 where
@@ -101,13 +102,16 @@ impl<'a> Slot<'a> {
     }
 
     /// Checks the sum of `S`, and returns a [`Finding::SumMismatch`] if it fails. Returns `None` if
-    /// a concept of `S` has no value.
+    /// a concept of `S` has no value, or if a value carries a scope.
     fn check<S>(&self) -> Option<Finding>
     where
         S: Summed + TryFrom<CanonicalElementKind>,
     {
         let totals = self.facts_of::<S>(SumRole::Total)?;
         let parts = self.facts_of::<S>(SumRole::Part)?;
+        if totals.iter().chain(&parts).any(|fact| fact.scope.is_some()) {
+            return None;
+        }
         let difference: BigDecimal = parts.iter().map(|fact| &fact.value).sum::<BigDecimal>()
             - totals.iter().map(|fact| &fact.value).sum::<BigDecimal>();
         let facts: Vec<&StandardizedFact> = totals.into_iter().chain(parts).collect();
@@ -154,6 +158,7 @@ mod tests {
     use crate::core::confidence::Confidence;
     use crate::core::elements::{Concept, DebtMaturityConcept};
     use crate::core::period::Period;
+    use crate::core::scope::Scope;
     use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
 
     /// Returns the fiscal year end of the ladder.
@@ -287,6 +292,20 @@ mod tests {
     fn should_return_no_finding_when_the_total_has_no_value() {
         let mut facts = ladder("5000");
         facts.remove(0);
+        let facts = series(facts);
+        let added = Vec::new();
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = check_sums::<DebtMaturityConcept>(&facts, &added);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_finding_when_the_total_also_holds_finance_leases() {
+        let mut facts = ladder("5000");
+        facts[0].scope = Some(Scope::IncludesFinanceLeases);
         let facts = series(facts);
         let added = Vec::new();
 

@@ -447,7 +447,7 @@ tree is `NetChangeInCash`.
   before ASU 2016-18 has no value. The balance sheet line stays `CashAndEquivalents`.
 - No rule derives `NetChangeInCash` from two balances. The check of the cash roll forward compares
   it with two balances (see "Checks the Tree Gives").
-- Only `NetChangeInCash` and `ExchangeRateEffect` carry a scope (see "`StandardizedFact`"). A value
+- On the cash flow statement, only `NetChangeInCash` and `ExchangeRateEffect` carry a scope (see "`StandardizedFact`"). A value
   from a concept before ASU 2016-18 has the scope `ExcludesRestrictedCash`. The three cash flow
   totals carry no scope, and they count with either scope. The reasons are in
   [ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md).
@@ -990,11 +990,11 @@ parses it.
   of the tables of "Roll-Up Tree". It holds only the members with a value. `reason` holds the name of the group, such as `liabilities`. For the balance sheet identity, `concepts` holds `Assets`, then
   `LiabilitiesAndEquity`, and `reason` holds `balance-sheet`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
-- `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`, or null
-  for the full scope of the concept.
+- `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
+  `IncludesFinanceLeases`, or null for the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
-  `ExchangeRateEffect` carry a scope. `reason` holds
+  `ExchangeRateEffect` of this group carry a scope. `reason` holds
   `net-change-in-cash`.
 - `MixedStarts` is a value of `findings.kind`. `concepts` holds the members of the group with a
   value, each once, in the order of `RollUpMismatch`. The members that stand for a start with no value take
@@ -1107,7 +1107,7 @@ The SEC submissions API gives the form and the report date of the accession of e
 
 | Concept | Role | Alias list | Filers |
 | ------- | ----- | ---------- | ------ |
-| `LongTermDebtIncludingCurrentMaturities` | total | `LongTermDebt` | 2,219 |
+| `LongTermDebtIncludingCurrentMaturities` | total | `LongTermDebt`, `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities` | 2,219 |
 | `DebtDueInYearOne` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInNextRollingTwelveMonths` | 1,487 |
 | `DebtDueInYearTwo` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearTwo` | 1,495 |
 | `DebtDueInYearThree` | part | `LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree`, `LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearThree` | 1,434 |
@@ -1120,7 +1120,13 @@ The SEC submissions API gives the form and the report date of the accession of e
   `LongTermDebtMaturingInYearsTwoAndThree` and `LongTermDebtMaturingInYearsFourAndFive`.
 - `us-gaap:LongTermDebt` holds the current maturities. The balance sheet concept `LongTermDebt`
   leaves them out, because its alias is `LongTermDebtNoncurrent`. So the total of the ladder is a
-  concept of its own. Neither concept holds finance leases.
+  concept of its own.
+- `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities` also holds finance leases. It is the
+  last alias, and its value carries the scope `IncludesFinanceLeases`. So `LongTermDebt` wins if a
+  filing reports both ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
+- `DebtInstrumentCarryingAmount`, the principal, is in no list and no part. It differs from
+  `LongTermDebt` in most filings that report both
+  ([ADR 0157](../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
 - A rolling bucket counts from the balance sheet date. A bucket without "rolling" counts in fiscal
   years. At a fiscal year end, the two are the same amount, so the rolling concept is the second
   alias. The rolling aliases add 52 filers that tag no bucket without "rolling".
@@ -1181,6 +1187,8 @@ period. So `DebtDueInYearTwo` of the 10-K for 2024 is a row of `standardized_fac
 
 - The check runs only if all seven concepts have a value at the instant. A missing bucket is not
   reported, so it never counts as zero.
+- A total with a scope gets no check. The buckets hold no finance leases, so the two differ by the
+  leases.
 - The tolerance is ±5% of the largest absolute value in the group (ADR 0028). The buckets hold
   principal. The total holds the carrying amount, net of discounts, premiums, and issuance costs.
 - All seven values must have the same unit. Otherwise the check does not run. The derivation
@@ -1333,7 +1341,7 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 | Order | Alias | Scope |
 | ----- | ----- | ----- |
 | 1 | `DebtLongtermAndShorttermCombinedAmount` | None |
-| 2 | `DebtAndCapitalLeaseObligations` | Includes finance leases, the variant of `Scope` that STA-844 adds |
+| 2 | `DebtAndCapitalLeaseObligations` | `IncludesFinanceLeases` |
 
 - The rule ID is `us-gaap/alias/total-debt@1`. The concept has no part and no line total.
 - It is an instant in one currency. It is not required, and it has no sum.
@@ -2139,8 +2147,8 @@ cash flow total. The remaining filings of each row show no difference.
 | `PaymentsToAcquireInvestments` | 9 | 7 | alias, because the tree makes it the total |
 | `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities` | 12 | 26 | it replaces its two parts |
 
-- **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`,
-  the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
+- **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`
+  with a value other than zero, the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
   `ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities`.
 - **Net and gross debt lines.** `DebtChange` is a net flow, and `DebtIssued` and `DebtRepaid` are gross
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
@@ -2923,9 +2931,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   const next to the list. The rule name is the kebab case of the standard concept, at version 1,
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
-  one total across releases. It holds no concept that is wider than its standard concept, and no
-  part of the total. Such a concept gives the standard concept a different meaning per filer, and
-  the `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds
+  one total across releases. It holds no part of the total. A concept that is wider than its standard
+  concept joins only if its values name a scope, as the debt with finance leases does. Without a
+  scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
+  confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
 - A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
@@ -2992,7 +3001,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
     parts. So the filing reports no other part, and the check passes with the wrong value.
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
-  a total. It runs only if no alias and no part gives a value in the period and set of dimensions.
+  a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
+  value in the period and set of dimensions.
   Four standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, and `DividendsPaid`.
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
@@ -3197,9 +3207,10 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum. Its one variant, `ExcludesRestrictedCash`, marks a cash
-  value that leaves out restricted cash, from a concept before ASU 2016-18. An alias or a part
-  sets it, and a derived value takes it from the inputs that carry one ("Cash Flow Statement").
+- `Scope` is a `#[non_exhaustive]` enum with two variants. `ExcludesRestrictedCash` marks a cash
+  value that leaves out restricted cash, from a concept before ASU 2016-18. `IncludesFinanceLeases`
+  marks a debt value that also holds finance leases. An alias or a part sets the scope, and a
+  derived value takes it from the inputs that carry one ("Cash Flow Statement").
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
 - `inputs` replaces `sources: Vec<FilingSource>`. The input facts name their filings.
@@ -3293,6 +3304,29 @@ facts, so they run with tiers 1 and 2, after the parts. Their `Computed` values 
 "Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs more line
 totals. The one of the provision runs before the alias list (see "Lines of the Bank"). Every
 resolved value carries which tier produced it.
+
+**Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
+`us_gaap::mappings` names each form that differs from the default. Each definition in
+`LINE_TOTAL_CONCEPTS` uses the defaults, and some also name blocking lines.
+
+| Field | Default | Other form |
+| ----- | ------- | ---------- |
+| `subtracted_lines` | None | The sum subtracts these lines, so each has the weight -1 |
+| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one |
+| `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
+| `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
+| `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
+
+- A blocking line stops a line total in every form.
+- `replaced_parts` needs `AtLeastOne`. With `Each`, the upper line must have a value, so a filing that
+  reports only the parts gets no value.
+- A subtracted line alone gives no value, also with `AtLeastOne`.
+- An upper line of zero does not replace its parts. The conflict of a replaced part does not block the
+  sum, but the conflict of an upper line does.
+- If two lines of the sum have different start dates, there is no value, also with `AtLeastOne`.
+- If a line total with `BeforeAliases` gives no value, the alias list and the parts run. A conflict on
+  one of its lines blocks the candidate, as a conflict on the winning alias does.
+- [ADR 0158](../docs/adr/0158-forms-of-a-line-total.md) gives the reasons.
 
 The level of a derived or computed fact is the weakest of its own level and the levels of its
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.
@@ -3477,9 +3511,10 @@ Rules the code fixes where the table above leaves a choice:
   dimension. For a segment value, "Resolution of a Segment Value" gives the rule. A value of zero
   does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
-  same period, unit, and set of dimensions. If the filing reports a line of `blocking_lines`, there is
-  no candidate. Otherwise the candidate holds the sum of the lines, with `Computed`. A conflict on a
-  line blocks it.
+  same period, unit, and set of dimensions. A line total with `BeforeAliases` runs before the alias
+  list. If the filing reports a line of `blocking_lines`, the line total gives no candidate. Otherwise
+  the candidate holds the sum of the lines, with `Computed`. A conflict on a line blocks it. "Three
+  Layers" gives every form.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
   part, or no scope. A candidate of the line total carries no scope. A definition of `us_gaap::mappings` names its scopes with `with_scopes`. Step 3
   copies the scope to the value.
