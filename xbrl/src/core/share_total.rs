@@ -67,10 +67,13 @@ pub fn add_share_totals(
             groups.entry(key).or_default().push((role, ranks));
         }
     }
-    let totals = groups
+    let totals: Vec<Candidate> = groups
         .values()
         .filter_map(|components| total(components, element, registry))
         .collect();
+    if totals.is_empty() {
+        return resolved;
+    }
     let places = share_places(copies, registry);
     let mut candidates = resolved.candidates;
     let mut added = subtract_treasury(totals, &candidates, &places);

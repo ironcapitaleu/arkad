@@ -334,7 +334,8 @@ pub struct FilingRows {
   "Issued Shares on the Component"). No rule adds the classes of stock, so a filing that counts its
   shares only per class has no total
   ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 6
-  to 12 holds the sum over the classes. A full replay corrects it: `transform-notes` for the Notes
+  to 12 holds the sum over the classes. A unit of `transform_version` 21 or older holds the issued
+  shares where the component counts them. A full replay corrects both: `transform-notes` for the Notes
   files, and `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead decides
   when it runs ("Replays" of the job design).
 - `StandardizeFiling` gives one candidate per filed share count, also for preferred,

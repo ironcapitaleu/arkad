@@ -1954,25 +1954,30 @@ at 2025-12-31 gives 784M on the component and holds 250M, so 534M shares are out
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 3).
 
 **One decision per filing and entity.** The statement of equity repeats earlier dates, for which the
-filing gives no issued count. So the latest date with treasury shares that allows a comparison
-decides for every date of the filing:
+filing gives no issued count. So one date decides for every date of the filing. Only dates with
+treasury shares count, and the first row that applies wins:
 
-| The filing gives for that date | The component counts the issued shares if |
-| ------------------------------ | ----------------------------------------- |
-| A plain value of the shares outstanding | The component less the treasury shares lies closer to the plain value than the component does |
-| Else an issued count | The component lies within 0.5% of the issued count, and the component less the treasury shares lies closer to the latest basic weighted average shares. Without an average, the issued count alone decides |
-| Neither | Never |
+| The date that decides | The component counts the issued shares if |
+| --------------------- | ----------------------------------------- |
+| The latest date with a plain value of the shares outstanding | The component less the treasury shares lies closer to the plain value than the component does |
+| The latest date with an issued count | The component lies within 0.5% of the issued count, and the component less the treasury shares lies closer to the latest basic weighted average shares. Without an average, the issued count alone decides |
+| No such date | Never |
 
-- **The average is a guard.** PBF Energy holds 32M treasury shares and gives 117M on the component and
-  as issued. Its average is 114M, so 117M is the count outstanding and stays.
+- **The average is a guard.** Some companies leave the treasury shares out of the issued count. PBF
+  Energy gives 117M issued shares and holds 32M, but its average is 114M. So 117M is the count
+  outstanding, and a component with that count stays.
+- **Limit of the guard.** The average lags the balance sheet date. If a company bought most of its
+  treasury shares in the period of the average, the total can stay at the issued count.
 - **The treasury shares of a date** come from a component of equity, else from the value without
   dimensions. If two components disagree, the value without dimensions counts. A negative count
   loses its sign.
 - **No usable treasury shares, no total.** If a date of such a filing has none, or has at least as
   many as issued shares, the filing gives no total for the date. An earlier filing can still give
   one.
-- **Limit.** A plain value always wins, also if the company tags its issued shares as the plain
-  value.
+- **Limit of the plain value.** A plain value always wins. If a company tags its issued shares as the
+  plain value, the other dates of the filing keep the issued count too.
+- **Limit of the comparison.** A filing with neither a plain value nor an issued count keeps the
+  component. The 10-Qs of Avient are such filings.
 
 ### Share Counts as Filed
 

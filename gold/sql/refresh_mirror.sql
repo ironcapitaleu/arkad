@@ -149,8 +149,8 @@ WHERE scope IS NULL
 
 -- Each share count as filed. A count without dimensions is a count of the whole company. The rule
 -- tells whether the one pair of any other count names a class of stock or a component of equity. A
--- candidate without dimensions of a share-total rule is the count of a component, which has a row of
--- its own, so it stays out.
+-- candidate without dimensions of a share-total rule is the count of a component, or that count less
+-- the treasury shares. The component has a row of its own, so the candidate stays out.
 CREATE OR REPLACE TEMP TABLE refresh_new_counts AS
 SELECT
   filing_id,

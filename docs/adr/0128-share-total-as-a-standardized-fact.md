@@ -148,11 +148,13 @@ each date. The component then gives the total of the earlier dates. Gold shows 1
    `inputs` the keys of both counts.
 2. **One comparison decides for all dates of a filing.** The statement of equity repeats earlier
    dates without an issued count. A test per date would give 784M again for 2022-12-31.
-3. **The plain value of a date decides first, then the issued count.** With a plain value, the
+3. **The latest date with a plain value decides. If no date has one, the latest date with an issued
+   count decides.** Only dates with treasury shares count. With a plain value, the
    component counts the issued shares if it fits better after the subtraction. With an issued count,
    the component must equal it within 0.5%, and the weighted average shares must not contradict.
-4. **A date without treasury shares gives no total.** The issued count is known to be wrong there. An
-   earlier filing can still give the total.
+4. **A date without treasury shares gives no total.** The filing does not say whether the company held
+   none or left the count out, so the total is unknown. An earlier filing can still give it. A
+   correct count from before the first buyback is lost too.
 5. Decision 3 stays: a plain value wins.
 
 ### Measurements
@@ -175,10 +177,28 @@ component, for 5,865 dates.
 - The 10 dates in the last column belong to Logitech, Mohawk, Tyler Technologies, and Artivion. The
   plain total of their other filing equals the issued count, so the company tags it wrongly there
   too. Decision 5 keeps that value.
-- In 8 filings, the average shares contradict the issued count, and the total stays. PBF Energy is
-  such a company.
+- In 11 filings of the first column, such as Newmont and Pacira, the corrected count does not lie
+  closer to the average. The average covers the whole period, so it can differ from the count at its
+  end. The corrected count lies closer to the plain total of the same filing.
+- In 8 filings, the average shares contradict the issued count, and the total stays. Consolidated
+  Edison and Texas Capital are right to stay: the first counts its shares outstanding, and the second
+  gives its treasury shares in dollars. Ingersoll-Rand bought nearly all its treasury shares in the
+  year, so it keeps a count that is 1.3% too high. The others are Panhandle (2 filings), T-Mobile, KLX, and
+  Restaurant Brands, with treasury shares below 3% of the component.
+- 219 of the 225 dates without a total lie before the first treasury count of the filing. Discover and
+  American Tower are examples.
 - Gold shows the uncorrected count for at least one of these dates at 173 companies, in the release
   of 2026-12-23.
+
+Gold drops a total more than 25% below its neighbors, so a corrected 10-K next to uncorrected 10-Qs
+disappears. 41 companies of the 2026 files have a correction of that size. The raw bucket held a
+filing of late 2026 for 35 of them on 2026-12-23:
+
+| The rule on that filing | Companies |
+| ----------------------- | --------- |
+| Corrects the component. Fiserv gives 531M for 2026-09-30, and its average is 532M | 29 |
+| Has no value on the component of common stock | 3 |
+| Has no plain value and no issued count, so the component stays: Avient, eHealth, Smith & Wesson | 3 |
 
 ### Options Considered
 
@@ -187,13 +207,16 @@ component, for 5,865 dates.
 | **A (chosen): one decision per filing, from the plain value or the issued count** | 305 filings corrected |
 | B: the issued count only | 113 filings corrected. Union Pacific stays wrong |
 | C: a test per date | Earlier dates without an issued count stay wrong |
-| D: always subtract the treasury shares | Wrong where the component already leaves them out, such as PBF Energy |
+| D: always subtract the treasury shares | Wrong where the component already leaves them out, such as Consolidated Edison |
 
 ### Consequences
 
 - Silver needs a replay of the transform before gold shows the corrected counts.
-- `split_events` compares two totals of one rule only, so a change from the old rule to the new one
-  shows no split.
+- `split_events` compares two totals of one rule and one set of inputs only, so a change from the old
+  rule to the new one shows no split. A change of the source of the treasury shares hides a real split
+  between two totals. The average shares can still show it.
+- Gold can drop the corrected 10-K totals of Avient and eHealth, because their 10-Qs keep the issued
+  count.
 - A company that reports its treasury shares as `CommonStockSharesOutstanding` on the treasury
   component keeps its uncorrected total. The files of 2014 and 2015 hold most of these filings.
 

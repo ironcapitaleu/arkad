@@ -46,14 +46,14 @@ const TREASURY_CONCEPTS: [ShareCountConcept; 2] = [
 /// dimensions count, and `places` its share counts per component of equity.
 ///
 /// The whole filing decides whether the component counts the issued shares, because the statement
-/// of equity repeats earlier dates without an issued count. The latest date with treasury shares
-/// that allows a comparison decides:
+/// of equity repeats earlier dates without an issued count. Only dates with treasury shares count:
 ///
-/// 1. If a date has a plain value of the shares outstanding, the component counts the issued shares
-///    if it lies closer to the plain value after the subtraction than before.
-/// 2. Else the component must lie within 0.5% of the issued shares of the date. The latest weighted
-///    average shares of the filing must also lie closer to the component after the subtraction. If
-///    the filing gives no average, the issued shares alone decide.
+/// 1. If any date has a plain value of the shares outstanding, the latest such date decides. The
+///    component counts the issued shares if it lies closer to the plain value after the subtraction
+///    than before.
+/// 2. Else the latest date with an issued count decides. The component must lie within 0.5% of it.
+///    The latest weighted average shares of the filing must also lie closer to the component after
+///    the subtraction. If the filing gives no average above zero, the issued count alone decides.
 ///
 /// A corrected total has the rule [`ISSUED_LESS_TREASURY`] and the confidence
 /// [`Confidence::Derived`]. A date without treasury shares, or with at least as many treasury shares
@@ -146,6 +146,7 @@ fn latest_average<'a>(entity: &EntityId, plain: &'a [Candidate]) -> Option<&'a B
     without_dimensions(plain, element)
         .filter(|candidate| candidate.entity == *entity)
         .filter_map(|candidate| Some((candidate.period, reported(candidate)?)))
+        .filter(|(_, average)| is_positive(average))
         .max_by_key(|(period, _)| (period.end(), Reverse(period.quarters())))
         .map(|(_, average)| average)
 }
@@ -404,6 +405,90 @@ mod tests {
             shares(ISSUED, "", 2025, 117),
             shares(TREASURY, TREASURY_COMPONENT, 2025, 32),
             average(2025, 114),
+        ];
+
+        let expected_result = vec![row(2025, COMMON_STOCK, 117)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_common_stock_when_the_plain_value_equals_the_issued_shares() {
+        let facts = vec![
+            shares(OUTSTANDING, "", 2025, 784),
+            shares(ISSUED, "", 2025, 784),
+            shares(OUTSTANDING, COMMON, 2025, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 250),
+            shares(OUTSTANDING, COMMON, 2022, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2022, 154),
+        ];
+
+        let expected_result = vec![row(2022, COMMON_STOCK, 784), row(2025, ALIAS, 784)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_let_the_latest_date_decide_when_two_dates_have_an_issued_count() {
+        let facts = vec![
+            shares(OUTSTANDING, COMMON, 2025, 534),
+            shares(ISSUED, "", 2025, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 250),
+            shares(OUTSTANDING, COMMON, 2022, 784),
+            shares(ISSUED, "", 2022, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2022, 154),
+        ];
+
+        let expected_result = vec![row(2022, COMMON_STOCK, 784), row(2025, COMMON_STOCK, 534)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_common_stock_when_it_lies_just_outside_the_tolerance() {
+        let facts = vec![
+            // 4M of 784M is 0.51%.
+            shares(OUTSTANDING, COMMON, 2025, 780),
+            shares(ISSUED, "", 2025, 784),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 250),
+        ];
+
+        let expected_result = vec![row(2025, COMMON_STOCK, 780)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_subtract_the_treasury_shares_when_the_filing_does_not_name_their_kind() {
+        let facts = vec![
+            shares(OUTSTANDING, COMMON, 2025, 784),
+            shares(ISSUED, "", 2025, 784),
+            shares("TreasuryStockShares", "", 2025, 250),
+        ];
+
+        let expected_result = vec![row(2025, ISSUED_LESS_TREASURY, 534)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_average_before_it_when_the_latest_average_is_zero() {
+        let facts = vec![
+            shares(OUTSTANDING, COMMON, 2025, 117),
+            shares(ISSUED, "", 2025, 117),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 32),
+            average(2025, 0),
+            average(2024, 114),
         ];
 
         let expected_result = vec![row(2025, COMMON_STOCK, 117)];
