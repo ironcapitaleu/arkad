@@ -205,8 +205,8 @@ facts must show it:
 The rule applies to each split, also to one from the totals or the classes. A recent split stays on the
 later filing until a filing repeats the average. For Zillow Group, that was the filing of 2016-11-02.
 
-**Two splits of one ratio are one split if the date of one lies after the earlier filing of the other,
-and not after its later filing.** Two splits would show the ratio twice over. The earlier date counts. This rule has no limit in months. It comes after the limit of
+The window of a split starts the day after its earlier filing and ends on the day of its later filing.
+**Two splits of one ratio are one split if the date of one lies in the window of the other.** Two splits would show the ratio twice over. The earlier date counts. This rule has no limit in months. It comes after the limit of
 nine months of Amendment 1, item 6, and that limit stays. So
 [STA-907](https://linear.app/state-machine/issue/STA-907), accessed 2026-12-23, is real: gold counted a
 split twice if a company restated two dates nine or more months apart.
