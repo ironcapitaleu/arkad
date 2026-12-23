@@ -276,7 +276,7 @@ the rule that picked the conflicting concept.
 | Column | Arrow type | From |
 | ------ | ---------- | ---- |
 | `value`, `confidence` | `decimal128(38, 10)`, `utf8`, both nullable | Null for a blocked candidate |
-| `scope` | `utf8`, nullable | `Candidate::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, `IncludesFinanceLeases` for a debt value that also holds finance leases, `IncludesUnpaidClaims` for future policy benefits that also hold the unpaid claims, null for the full scope of the concept |
+| `scope` | `utf8`, nullable | `Candidate::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, `IncludesFinanceLeases` for a debt value that also holds finance leases, `CostOfTreasuryShares` for buybacks that hold the cost of the shares and not the cash paid, `IncludesUnpaidClaims` for future policy benefits that also hold the unpaid claims, null for the full scope of the concept |
 | `filing_id`, `filed`, `accepted` | as in `as_is_facts` | `Candidate::source` |
 | `decimals`, `decimals_infinite` | as in `as_is_facts` | The decimals of a reported value. Null and false for a blocked candidate |
 | `blocked` | `bool` | `CandidateValue::Blocked` |
@@ -366,7 +366,7 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 | `release_id`, `release_checksum` | `utf8`, `utf8` | `TaxonomyRelease` |
 | `inputs` | `list<struct<FactKey>>` | The value keys of the as-is facts, with every key field |
 | `restated` | `bool` | |
-| `scope` | `utf8`, nullable | `StandardizedFact::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, `IncludesFinanceLeases` for a debt value that also holds finance leases, `IncludesUnpaidClaims` for future policy benefits that also hold the unpaid claims, null for the full scope of the concept |
+| `scope` | `utf8`, nullable | `StandardizedFact::scope`: `ExcludesRestrictedCash` for a cash value that leaves out restricted cash, `IncludesFinanceLeases` for a debt value that also holds finance leases, `CostOfTreasuryShares` for buybacks that hold the cost of the shares and not the cash paid, `IncludesUnpaidClaims` for future policy benefits that also hold the unpaid claims, null for the full scope of the concept |
 | `change` | `utf8` | `new`, `changed`, or `removed` against the current value of the key |
 | `computed_at` | `timestamp[ms, +00:00]` | The start time of the series run that computed the row |
 | `entity_bucket` | `uint8` | 0 to 63, see `silver_writer_and_jobs.md`, "Entity Buckets" |

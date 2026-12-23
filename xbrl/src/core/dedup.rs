@@ -142,8 +142,9 @@ pub struct Series {
 /// **Double count.** A value without dimensions that has the scope [`Scope::IncludesUnpaidClaims`] also
 /// holds the claims. If `UnpaidClaims` has a value other than zero at the same date in the same unit, the
 /// two values count the claims twice. Then the rule gives no fact for the first one, and the series key
-/// does not go to [`Series::blocked`]. [`resolve_aliases`](super::alias::resolve_aliases) does the same
-/// inside one filing.
+/// does not go to [`Series::blocked`]. Inside one filing,
+/// [`resolve_aliases`](super::alias::resolve_aliases) is stricter: claims with a member or with a
+/// conflict also block the line.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -1064,6 +1065,40 @@ mod tests {
             combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
         candidates[1].dimensions = Dimensions::new([("BusinessSegments", "Life")])
             .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_of_a_segment_when_the_company_reports_claims() {
+        let mut candidates =
+            combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+        candidates[0].dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![
+            BalanceSheetConcept::UnpaidClaims.element(),
+            BalanceSheetConcept::FuturePolicyBenefits.element(),
+        ];
+
+        let result = concepts_of(&newest_filing(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_combined_line_when_the_claims_have_another_unit() {
+        let mut candidates =
+            combined_line_and(BalanceSheetConcept::UnpaidClaims, "3000000000", 2023);
+        candidates[1].unit = Unit::from_str("EUR")
+            .expect("Given a hardcoded currency code, the parse should always succeed");
 
         let expected_result = vec![
             BalanceSheetConcept::UnpaidClaims.element(),

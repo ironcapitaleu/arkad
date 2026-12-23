@@ -36,6 +36,10 @@ pub enum Scope {
     /// A debt value that also holds the finance lease obligations, for example from
     /// `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`.
     IncludesFinanceLeases,
+    /// A buyback value that is the cost of the shares the company took into its treasury, not the cash
+    /// it paid, from `TreasuryStockValueAcquiredCostMethod`. It can hold shares withheld for the taxes
+    /// of employees.
+    CostOfTreasuryShares,
     /// A value of the future policy benefits that also holds the unpaid claims, from
     /// `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`.
     IncludesUnpaidClaims,
@@ -43,9 +47,10 @@ pub enum Scope {
 
 impl Scope {
     /// Every scope, in declaration order.
-    const ALL: [Self; 3] = [
+    const ALL: [Self; 4] = [
         Self::ExcludesRestrictedCash,
         Self::IncludesFinanceLeases,
+        Self::CostOfTreasuryShares,
         Self::IncludesUnpaidClaims,
     ];
 }
@@ -55,6 +60,7 @@ impl fmt::Display for Scope {
         match self {
             Self::ExcludesRestrictedCash => write!(f, "ExcludesRestrictedCash"),
             Self::IncludesFinanceLeases => write!(f, "IncludesFinanceLeases"),
+            Self::CostOfTreasuryShares => write!(f, "CostOfTreasuryShares"),
             Self::IncludesUnpaidClaims => write!(f, "IncludesUnpaidClaims"),
         }
     }
@@ -114,6 +120,17 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_variant_name_for_cost_of_treasury_shares() {
+        let scope = Scope::CostOfTreasuryShares;
+
+        let expected_result = "CostOfTreasuryShares";
+
+        let result = scope.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_display_the_variant_name_for_includes_unpaid_claims() {
         let scope = Scope::IncludesUnpaidClaims;
 
@@ -131,6 +148,7 @@ mod tests {
         let expected_result = vec![
             Ok(Scope::ExcludesRestrictedCash),
             Ok(Scope::IncludesFinanceLeases),
+            Ok(Scope::CostOfTreasuryShares),
             Ok(Scope::IncludesUnpaidClaims),
         ];
 

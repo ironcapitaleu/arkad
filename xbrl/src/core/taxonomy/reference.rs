@@ -82,6 +82,18 @@ pub struct PartAliases {
     /// the filing reports the part without dimensions in the same span, within 0.5% of the value
     /// of the standard concept without dimensions.
     pub parts_checked_for_segments: Vec<ConceptName>,
+    /// The parts that count only with a proof on an axis. Each entry names the part and the axis, as
+    /// written in the dimensions of a fact. Such a part must be above zero, and the filing must
+    /// report the same value for one member of the axis in the same span. It gives no segment value.
+    /// For example, the cost of the treasury shares must also be a line of the statement of equity,
+    /// because a note can hold a cumulative cost.
+    pub parts_proven_on_axis: Vec<(ConceptName, String)>,
+    /// The parts that count only if the filing does not report some concepts at all. Each entry names
+    /// the part and those concepts. A value of such a concept stops the part in every period of the
+    /// filing, with any length, dimensions, and value, zero included. For example, a 10-Q can report
+    /// the cash paid for buybacks only for the year to date, and the cost of the shares also for the
+    /// quarter. The cost of the quarter then replaces no missing cash value. A nil value does not count.
+    pub parts_only_without: Vec<(ConceptName, Vec<ConceptName>)>,
     /// The parts that do not replace a higher filed total of an older filing.
     /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an
     /// element that filers also report next to the total, for example `InterestExpenseDebt`. A part
@@ -299,6 +311,8 @@ mod tests {
             other_part_totals: vec![],
             parts_checked_for_segments: vec![],
             narrow_parts: vec![],
+            parts_proven_on_axis: vec![],
+            parts_only_without: vec![],
         };
         let part = concept("SalesRevenueGoodsNet");
 

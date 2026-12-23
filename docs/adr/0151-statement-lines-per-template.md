@@ -187,8 +187,8 @@ Amendment 3 for this line: "No `Scope`" and "Limit across filings".
 1. **The benefits alone win.** A value with a scope never replaces a filed total
    ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)), so the line needs no new rule for this.
 2. **The claims remove the line.** If `UnpaidClaims` has a value other than zero at the same date, from an
-   older or a newer filing, `FuturePolicyBenefits` gets no value. The part rule does the same inside one
-   filing.
+   older or a newer filing, `FuturePolicyBenefits` gets no value. The part rule is stricter inside one filing:
+   claims with a member or with a conflict also block the line.
 3. **Gold shows the scope.** Gold lists `IncludesUnpaidClaims` next to `IncludesFinanceLeases`, so no value
    leaves the products because of its scope.
 
@@ -224,10 +224,11 @@ Options:
 Consequences:
 
 - 74 dates get no value, although a filing reports one line. A sum of two lines that overlap is worse.
+- If a removed date lies between two dates with a value, the check over time can report a `Gap`.
 - In 8 of the 74 dates, the claims are higher than the combined line. The part rule has the same limit.
 - If an older filing gives the line and a newer one the benefits alone, the newer value still sets
   `restated`. 34 dates of 7 filers have this case, and no restatement caused it.
-- The stored candidates need a full replay, because the scope is new. `TRANSFORM_VERSION` goes to 28.
+- The stored candidates need a full replay, because the scope is new. `TRANSFORM_VERSION` goes to 29.
 
 ## Options Considered
 
