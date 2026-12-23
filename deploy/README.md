@@ -395,9 +395,9 @@ OpenTofu creates the project and sets none of its settings
 - **On a merge to `main`**, `cd.yaml` runs the push against `development`. The job runs
   `supabase config diff`, then `supabase config push --yes`. The CLI documents that a push with no
   change asks nothing and writes nothing.
-- **On a pull request** that changes `config.toml` or a template, the job runs only
-  `supabase config diff` against `development`. Its log shows each setting that the merge would
-  change.
+- **On a pull request** that changes `config.toml`, a template, or `supabase-config.yml`, the job
+  runs only `supabase config diff` against `development`. Its log shows each setting that the merge
+  would change.
 - **`production`** has no push yet. It follows with the deploy path of `production`
   ([STA-327](https://linear.app/state-machine/issue/STA-327), accessed 2026-12-21).
 
@@ -439,19 +439,22 @@ gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<v
 
 ### The Comparison on a Pull Request
 
-The comparison needs the access token, which can change and delete projects. So the job runs on
-`pull_request_target`:
+The comparison needs the access token, which can change and delete projects. The job runs on
+`pull_request`, because GitHub blocks `pull_request_target` in public repositories by default
+([docs](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target),
+accessed 2026-12-23):
 
-- GitHub runs the workflow file of `main`, not the one of the pull request.
+- GitHub runs the workflow file of the pull request. So a person who can push a branch to this
+  repository can use the token. Give write access only to a person whom you trust with this token.
+- GitHub gives no Actions secret to a pull request from a fork or from Dependabot, so the job skips
+  both.
 - The job checks out only `config.toml` and `supabase/templates/` of the pull request, as data.
-  No code of the pull request runs with the token.
 - Before the CLI runs, the job checks each path in `config.toml`. It fails on a path that starts
   with `/` or `~`, holds `..`, or takes a file path from `env()`. It also fails if the checkout
   holds a link. Otherwise a template path such as `/proc/self/environ` makes the comparison print
   the environment of the job. A key that ends in `url_path` names a path of a URL, and the check
   skips it.
-- A pull request from a fork gets no comparison, because the job skips it.
 - GitHub masks the token in the log, also where `config.toml` names it in `env()`.
 
-A change to `supabase-config.yml` itself takes effect on a pull request only after it reaches
-`main`.
+A pull request that changes `supabase-config.yml` also gets the comparison, with its own version of
+the workflow.
