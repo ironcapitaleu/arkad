@@ -273,6 +273,11 @@ A group has one of two kinds:
   statement. The start can belong to another statement: `NetIncome` starts the cash flow step of
   `OperatingCashFlow`.
 
+A placement can name a group that `statement::groups()` does not list, such as `bank-assets`. Its
+concept resolves, but it gets no line, enters no check and no other line, and derives nothing
+([ADR 0158](../docs/adr/0158-template-concepts-in-unlisted-groups.md)). "Statement Lines of Each
+Template" says which concepts these are.
+
 A concept is a child in at most one group. It can be the parent of more than one group and the
 start of more than one step. For example, `NetIncome` is the result of the step from
 `PretaxIncome`. It is also the parent of its split between the parent and the noncontrolling
@@ -792,6 +797,11 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `NetChangeInCash` | top of the cash flow statement |
 | `ExchangeRateEffect` | child of `net-change-in-cash` |
 | `CashAndRestrictedCash` | top of the cash flow statement |
+| `CashAndDueFromBanks`, `InterestBearingDepositsInBanks` | child of `bank-cash` |
+| `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
+| `Deposits` | child of `bank-liabilities` |
+| `LoansOriginatedNet` | child of `bank-investing-cash-flow` |
+| `DepositsChange` | child of `bank-financing-cash-flow` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
@@ -2045,8 +2055,9 @@ pub struct TemplateCheck {
 ### Statement Lines of Each Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code does not hold the concepts
-> and groups of this section yet.
+> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of the
+> balance sheet and the cash flow statement of the bank. It does not hold the other concepts of this
+> section yet. No list of groups holds a group of this section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2149,6 +2160,9 @@ cash flow total. The remaining filings of each row show no difference.
   the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
 #### Lines of the Bank
+
+The code holds the 8 concepts from `CashAndDueFromBanks` to `DepositsChange`. Each filing that reports
+one gets its value, whatever its template. The code does not hold the 8 income statement concepts.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |

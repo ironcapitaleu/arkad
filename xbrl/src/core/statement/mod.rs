@@ -995,6 +995,29 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_line_and_no_term_to_a_concept_when_the_list_does_not_hold_its_group() {
+        let facts = [
+            fact(BalanceSheetConcept::Assets, "100"),
+            fact(BalanceSheetConcept::CashAndEquivalents, "30"),
+            fact(BalanceSheetConcept::LoansNet, "60"),
+        ];
+
+        let expected_result = Ok((
+            false,
+            vec![(BalanceSheetGroup::Assets.name(), Some(number("70")))],
+        ));
+
+        let result = Statement::build(StatementKind::BalanceSheet, &facts).map(|statement| {
+            let has_line = layout(&statement)
+                .iter()
+                .any(|(line, _)| *line == standard(BalanceSheetConcept::LoansNet));
+            (has_line, others(&statement))
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_line_to_a_parent_with_no_value() {
         let facts = [
             fact(BalanceSheetConcept::Assets, "100"),

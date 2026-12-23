@@ -42,6 +42,11 @@ innermost_concepts! {
         /// cash of disposal groups and discontinued operations: the balance that the statement
         /// reconciles. A period before ASU 2016-18 has no value.
         CashAndRestrictedCash => "Cash and Restricted Cash",
+        /// The net cash that a bank pays out for loans. The value is positive if the loans grow.
+        LoansOriginatedNet => "Net Change in Loans",
+        /// The net cash that a bank receives from deposits. The value is positive if the deposits
+        /// grow.
+        DepositsChange => "Net Change in Deposits",
     }
 }
 
@@ -56,6 +61,12 @@ group_names! {
         InvestingCashFlow => "investing-cash-flow",
         /// The group whose parent is [`CashFlowConcept::FinancingCashFlow`].
         FinancingCashFlow => "financing-cash-flow",
+        /// The group of a bank whose parent is [`CashFlowConcept::InvestingCashFlow`]. [`GROUPS`]
+        /// does not list it.
+        BankInvestingCashFlow => "bank-investing-cash-flow",
+        /// The group of a bank whose parent is [`CashFlowConcept::FinancingCashFlow`]. [`GROUPS`]
+        /// does not list it.
+        BankFinancingCashFlow => "bank-financing-cash-flow",
     }
 }
 
@@ -90,14 +101,21 @@ impl Placed for CashFlowConcept {
             Self::DividendsPaid | Self::ShareRepurchases => {
                 Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus)
             }
+            Self::LoansOriginatedNet => {
+                Placement::child(CashFlowGroup::BankInvestingCashFlow.name(), Weight::Minus)
+            }
+            Self::DepositsChange => {
+                Placement::child(CashFlowGroup::BankFinancingCashFlow.name(), Weight::Plus)
+            }
         }
     }
 }
 
-/// The groups whose parent is a cash flow concept.
+/// The groups of every company whose parent is a cash flow concept.
 ///
-/// The list follows the order of the first row that names each group in the table of the cash
-/// flow statement.
+/// The list holds no group of a bank, so a concept in such a group gets no line, enters no check,
+/// and derives no value. The list follows the order of the first row that names each group in the
+/// table of the cash flow statement.
 ///
 /// `operating-cash-flow` starts from `NetIncome` of the income statement, because the indirect
 /// method starts from net income.
@@ -190,6 +208,14 @@ mod tests {
                 Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus),
             ),
             (CashFlowConcept::CashAndRestrictedCash, Placement::Top),
+            (
+                CashFlowConcept::LoansOriginatedNet,
+                Placement::child(CashFlowGroup::BankInvestingCashFlow.name(), Weight::Minus),
+            ),
+            (
+                CashFlowConcept::DepositsChange,
+                Placement::child(CashFlowGroup::BankFinancingCashFlow.name(), Weight::Plus),
+            ),
         ];
 
         let result: Vec<(CashFlowConcept, Placement)> = concepts
@@ -222,6 +248,8 @@ mod tests {
             (CashFlowConcept::DividendsPaid, PeriodType::Duration),
             (CashFlowConcept::ShareRepurchases, PeriodType::Duration),
             (CashFlowConcept::CashAndRestrictedCash, PeriodType::Instant),
+            (CashFlowConcept::LoansOriginatedNet, PeriodType::Duration),
+            (CashFlowConcept::DepositsChange, PeriodType::Duration),
         ];
 
         let result: Vec<(CashFlowConcept, PeriodType)> = concepts
@@ -241,6 +269,8 @@ mod tests {
             "operating-cash-flow",
             "investing-cash-flow",
             "financing-cash-flow",
+            "bank-investing-cash-flow",
+            "bank-financing-cash-flow",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();

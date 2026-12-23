@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 79 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 87 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -53,6 +53,12 @@ Each value is an instant.
 | RetainedEarnings | `equity-attributable-to-parent`, +1 |
 | TreasuryStock | `equity-attributable-to-parent`, −1 |
 | AccumulatedOtherComprehensiveIncome | `equity-attributable-to-parent`, +1 |
+| CashAndDueFromBanks | `bank-cash`, +1 |
+| InterestBearingDepositsInBanks | `bank-cash`, +1 |
+| AvailableForSaleSecurities | `bank-assets`, +1 |
+| HeldToMaturitySecurities | `bank-assets`, +1 |
+| LoansNet | `bank-assets`, +1 |
+| Deposits | `bank-liabilities`, +1 |
 
 ## Income Statement (`IncomeStatementConcept`)
 
@@ -97,6 +103,8 @@ Each value is a duration, except the values of `CashAndRestrictedCash`, which ar
 | DividendsPaid | `financing-cash-flow`, −1 |
 | ShareRepurchases | `financing-cash-flow`, −1 |
 | CashAndRestrictedCash | Top |
+| LoansOriginatedNet | `bank-investing-cash-flow`, −1 |
+| DepositsChange | `bank-financing-cash-flow`, +1 |
 
 ## Per Share (`PerShareConcept`)
 
@@ -169,3 +177,8 @@ that names each group in its table
 `gross-profit`, `operating-income`, `operating-expenses`, `pretax-income`, `net-income`,
 `net-income-attribution`, `comprehensive-income`, `net-change-in-cash`, `operating-cash-flow`,
 `investing-cash-flow`, `financing-cash-flow`.
+
+A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
+`bank-liabilities`, `bank-investing-cash-flow`, or `bank-financing-cash-flow`. Such a concept
+resolves, but it gets no line, no check, and no derived value
+([ADR 0158](../../../../docs/adr/0158-template-concepts-in-unlisted-groups.md)).

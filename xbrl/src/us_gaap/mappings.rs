@@ -501,6 +501,24 @@ pub const CASH_AND_RESTRICTED_CASH_RULE: &str = "us-gaap/alias/cash-and-restrict
 pub const OTHER_COMPREHENSIVE_INCOME_RULE: &str = "us-gaap/alias/other-comprehensive-income@1";
 /// The ID of the alias rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_RULE: &str = "us-gaap/alias/comprehensive-income@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::CashAndDueFromBanks`].
+pub const CASH_AND_DUE_FROM_BANKS_RULE: &str = "us-gaap/alias/cash-and-due-from-banks@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::InterestBearingDepositsInBanks`].
+pub const INTEREST_BEARING_DEPOSITS_IN_BANKS_RULE: &str =
+    "us-gaap/alias/interest-bearing-deposits-in-banks@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::AvailableForSaleSecurities`].
+pub const AVAILABLE_FOR_SALE_SECURITIES_RULE: &str =
+    "us-gaap/alias/available-for-sale-securities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::HeldToMaturitySecurities`].
+pub const HELD_TO_MATURITY_SECURITIES_RULE: &str = "us-gaap/alias/held-to-maturity-securities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::LoansNet`].
+pub const LOANS_NET_RULE: &str = "us-gaap/alias/loans-net@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::Deposits`].
+pub const DEPOSITS_RULE: &str = "us-gaap/alias/deposits@1";
+/// The ID of the alias rule of [`CashFlowConcept::LoansOriginatedNet`].
+pub const LOANS_ORIGINATED_NET_RULE: &str = "us-gaap/alias/loans-originated-net@1";
+/// The ID of the alias rule of [`CashFlowConcept::DepositsChange`].
+pub const DEPOSITS_CHANGE_RULE: &str = "us-gaap/alias/deposits-change@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -1060,6 +1078,68 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         COMPREHENSIVE_INCOME_RULE,
         false,
     ),
+    // Lines of the bank. Their groups are not in `statement::groups()`, so no line of another
+    // company changes.
+    ConceptDefinition::new(
+        BalanceSheetConcept::CashAndDueFromBanks.element(),
+        // The element is also a part and a line of `CashAndEquivalents`.
+        &["CashAndDueFromBanks"],
+        CASH_AND_DUE_FROM_BANKS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+        &["InterestBearingDepositsInBanks"],
+        INTEREST_BEARING_DEPOSITS_IN_BANKS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::AvailableForSaleSecurities.element(),
+        &[
+            "DebtSecuritiesAvailableForSaleExcludingAccruedInterest",
+            "AvailableForSaleSecuritiesDebtSecurities",
+        ],
+        AVAILABLE_FOR_SALE_SECURITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::HeldToMaturitySecurities.element(),
+        &[
+            "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            "HeldToMaturitySecurities",
+        ],
+        HELD_TO_MATURITY_SECURITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::LoansNet.element(),
+        &[
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            "LoansAndLeasesReceivableNetReportedAmount",
+            "NotesReceivableNet",
+        ],
+        LOANS_NET_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::Deposits.element(),
+        // `DepositsDomestic` is a part, next to `DepositsForeign`. `PART_CONCEPTS` holds it.
+        &["Deposits"],
+        DEPOSITS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::LoansOriginatedNet.element(),
+        &["PaymentsForProceedsFromLoansAndLeases", "PaymentsForProceedsFromLoansReceivable"],
+        LOANS_ORIGINATED_NET_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::DepositsChange.element(),
+        &["IncreaseDecreaseInDeposits"],
+        DEPOSITS_CHANGE_RULE,
+        false,
+    ),
 ];
 
 /// The ID of the part rule of [`IncomeStatementConcept::Revenue`].
@@ -1116,6 +1196,8 @@ pub const CASH_AND_RESTRICTED_CASH_PART_RULE: &str = "us-gaap/part/cash-and-rest
 pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-comprehensive-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
+/// The ID of the part rule of [`BalanceSheetConcept::Deposits`].
+pub const DEPOSITS_PART_RULE: &str = "us-gaap/part/deposits@1";
 
 /// Builds the own other parts of a revenue line below `SalesRevenueNet`. The list holds the given
 /// concepts first. Then it holds the siblings that the revenue lines share below
@@ -1718,6 +1800,14 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest"],
         &["ComprehensiveIncomeNetOfTaxAttributableToNoncontrollingInterest"],
         COMPREHENSIVE_INCOME_PART_RULE,
+    ),
+    PartDefinition::new(
+        BalanceSheetConcept::Deposits.element(),
+        &["DepositsDomestic"],
+        // The deposits in foreign offices are the other child of `Deposits`.
+        &["DepositsForeign"],
+        &[],
+        DEPOSITS_PART_RULE,
     ),
 ];
 
