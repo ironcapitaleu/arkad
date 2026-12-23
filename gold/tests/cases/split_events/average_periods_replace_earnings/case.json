@@ -1,0 +1,6 @@
+{
+  "description": "If a filing gives no earnings per share, two of its periods must show the same ratio with the same net income. Company 1: two periods show 1 for 10, as at Global Brokerage. Company 2: only one period shows it. Company 3: the two periods show 1 for 10 and 1 for 5. Company 4: the later filing gives no net income. Company 5: two periods show 1 for 10, but the earnings per share do not change.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

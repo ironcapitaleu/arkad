@@ -609,8 +609,9 @@ the latest earlier filing that has it
    they fall to one half. Gold compares logarithms, because a company rounds its earnings per share.
    The change can differ from the inverse of the ratio by less than half of the logarithm of the
    ratio. For 2 for 1, the later earnings must lie between 0.35 and 0.71 of the earlier ones. The
-   sign does not count. If one of the two values is missing or zero, gold finds no split. This check
-   stops a value in a wrong scale.
+   sign does not count. If one of the two values is zero, gold finds no split. This check stops a value
+   in a wrong scale. If one of the two values is missing, two or more periods of the later filing must
+   show the same split ratio, each with the same net income as in rule 3.
 3. The net income of the period must be the same in the two filings, because a split changes no amount
    of money. A difference of up to 10% of the larger value counts as the same, so a small correction
    stops no split. The sign does not count. Gold compares the net income, and the net income of the
@@ -641,7 +642,7 @@ This rule misses a split in these cases, among others:
 
 - No filing shows a period from before the split again.
 - The company files the average only per class.
-- The earnings per share are missing or round to zero.
+- The earnings per share round to zero, or they are missing and only one period shows the split.
 - The company also corrects the net income of the period by more than 10%.
 - The company rounds the average, so the ratio lies outside 0.5% of the split ratio.
 

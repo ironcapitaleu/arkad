@@ -152,6 +152,35 @@ Sources: `gold.mirror_average_shares` and `gold.split_events` in dev, on 2026-12
 ([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
 accessed 2026-12-23).
 
+## Amendment 4: Two Periods Replace Missing Earnings
+
+Date: 2026-12-23. Decided by: the agent of [STA-979](https://linear.app/state-machine/issue/STA-979),
+accessed 2026-12-23. Reason: some companies file no basic earnings per share for a past period, and
+gold missed their splits. Global Brokerage is one. Its averages show 1 for 10 for two periods of the
+filing of 2015-11-06.
+
+**If one of the two filings gives no basic earnings per share, two or more periods of the later filing
+must show the same split ratio, each with the same net income.** This changes item 1 of Amendment 1 for
+missing earnings only. Earnings of zero still show no split.
+
+Amendment 1 rejects a pair without earnings, because nothing then separates a split from a wrong
+scale. The bulk file shows how often two periods with the same net income are wrong. There, 4,650
+filings show one ratio for two or more periods and also give the earnings. The earnings contradict 51
+of them, which is 1.1%. With one period or more, it is 164 of 8,167, which is 2.0%.
+
+The test of the new `split_events` on the averages of dev:
+
+- 17 splits are new, such as 1 for 10 at Global Brokerage.
+- 6 splits move to an earlier filing. The totals or the classes show the same ratio there later, so
+  they confirm the rule.
+
+**Gold cannot find the split of Cloudastructure from its averages.** Two of its filings of 2026 show
+two ratios, 1:32 and 1:36, and the totals gave 1:30. So the averages do not tell the ratio.
+
+Rejected: one period is enough. It is wrong about twice as often.
+
+Sources: as in Amendment 3.
+
 ## Options Considered
 
 | Option | Found | Verdict |
