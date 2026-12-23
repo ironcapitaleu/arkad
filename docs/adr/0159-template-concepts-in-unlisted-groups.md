@@ -62,8 +62,9 @@ Read on 2026-12-23 in `xbrl/src/core/statement/mod.rs` and `xbrl/src/core/roll_u
   A reader finds the value in the standardized facts.
 - A template concept resolves for every company that reports the element. For example, an industrial
   company with debt securities gets `AvailableForSaleSecurities`.
-- A flow such as `DepositsChange` gets a derived fourth quarter. The chronology check reports a `Gap`
-  if a company reports a concept in its 10-K and leaves it out of its 10-Q.
+- A flow such as `DepositsChange` gets a derived fourth quarter. If a company
+  reports a concept in two 10-Ks and leaves it out of the 10-Qs between them, the chronology check
+  reports a `Gap` for each of these quarters.
 - **Gold shows these values too early.** ADR 0154 leaves a template concept out of the file of a company
   with another template. The build of gold has no such filter on 2026-12-23. Until it has one, a
   company file holds each template concept with a value. The filter has its own ticket

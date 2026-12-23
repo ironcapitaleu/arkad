@@ -68,7 +68,8 @@ innermost_concepts! {
         /// Debt securities that are available for sale, at fair value.
         AvailableForSaleSecurities => "Securities Available for Sale",
         /// Debt securities that are held to maturity, after the allowance for credit losses. If the
-        /// filing reports only the amount before the allowance, the value is that amount.
+        /// filing does not report that amount without accrued interest, the value is the amount
+        /// before the allowance.
         HeldToMaturitySecurities => "Securities Held to Maturity",
         /// Loans and leases of a bank, after the allowance for credit losses.
         LoansNet => "Loans, Net of the Allowance",
