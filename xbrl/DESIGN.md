@@ -2096,11 +2096,10 @@ A statement must name the lines that make up its totals, for every template. The
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
 decreases the other share of a template.
 
-The table gives the median other share of the 10-Ks of fiscal year 2025, with the lines of
-"Placement of the Concepts" and with the lines of this section. The base of `Assets` and
-`Liabilities` is the total. The base of a cash flow total is the sum of the absolute values of its
-lines and its other line. Both shares of a cash flow total use the lines after the change as the
-base.
+The table gives the median other share of the 10-Ks of fiscal year 2025, first without the lines of
+this section and then with them. The base of `Assets` and `Liabilities` is the total. The base of a
+cash flow total is the sum of the absolute values of its lines and its other line. Both shares of a
+cash flow total use the lines of this section as the base.
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
