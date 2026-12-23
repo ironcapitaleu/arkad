@@ -972,7 +972,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
-        // `PaymentsOfDividendsCommonStock` is a part. `PART_CONCEPTS` holds it.
+        // `PaymentsOfOrdinaryDividends` and `PaymentsOfDividendsCommonStock` are parts.
+        // `PART_CONCEPTS` holds them.
         &["PaymentsOfDividends"],
         DIVIDENDS_PAID_RULE,
         false,
@@ -1634,8 +1635,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         CashFlowConcept::DividendsPaid.element(),
         &["PaymentsOfOrdinaryDividends", "PaymentsOfDividendsCommonStock"],
         // The capital distributions are the sibling of `PaymentsOfOrdinaryDividends`. That part
-        // also blocks `PaymentsOfDividendsCommonStock`, which sits below it.
-        &["PaymentsOfCapitalDistribution", "PaymentsOfOrdinaryDividends"],
+        // holds `PaymentsOfDividendsCommonStock`, but it does not block it. If the filing reports
+        // it for the whole company, it wins as the first part. Filers also report it with a member,
+        // for the dividends of one subsidiary, and those say nothing about the whole company.
+        &["PaymentsOfCapitalDistribution"],
         &[],
         DIVIDENDS_PAID_PART_RULE,
     )
@@ -1839,7 +1842,9 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         CASH_AND_EQUIVALENTS_TOTAL_RULE,
     )
     .with_blocking_lines(&["FederalFundsSold"], &["CashEquivalentsAtCarryingValue"]),
-    // `CapitalizedComputerSoftwareNet` is no blocking line, for the reason that the part rule gives.
+    // The blocking line holds the finite-lived line and the software to sell, so the sum is too low
+    // next to it. `CapitalizedComputerSoftwareNet` alone is no blocking line, for the reason that the
+    // part rule gives.
     LineTotalDefinition::new(
         BalanceSheetConcept::IntangibleAssets.element(),
         &[
@@ -1847,9 +1852,15 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
             "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
         ],
         INTANGIBLE_ASSETS_TOTAL_RULE,
+    )
+    .with_blocking_lines(
+        &[
+            "IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization",
+        ],
+        &[],
     ),
-    // `PaymentsOfOrdinaryDividends` holds both lines. It blocks the sum if the filing reports it
-    // next to a capital distribution, or only with a member.
+    // `PaymentsOfOrdinaryDividends` holds both lines. It is no blocking line, for the reason that the
+    // part rule gives.
     LineTotalDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
         &[
@@ -1862,7 +1873,6 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         &[
             "PaymentsOfCapitalDistribution",
             "PaymentsOfDividendsMinorityInterest",
-            "PaymentsOfOrdinaryDividends",
         ],
         &[],
     ),

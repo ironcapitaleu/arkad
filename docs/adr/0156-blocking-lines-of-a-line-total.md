@@ -53,36 +53,45 @@ same for its two kinds of intangible assets.
 
 1. **`DividendsPaid`** is `PaymentsOfDividendsCommonStock` plus
    `PaymentsOfDividendsPreferredStockAndPreferenceStock`. The blocking lines are
-   `PaymentsOfDividendsMinorityInterest`, `PaymentsOfCapitalDistribution`, and
-   `PaymentsOfOrdinaryDividends`, which holds both lines.
-2. **`PaymentsOfOrdinaryDividends` is a part of `DividendsPaid`.** Only
+   `PaymentsOfDividendsMinorityInterest` and `PaymentsOfCapitalDistribution`.
+2. **`PaymentsOfOrdinaryDividends` is the first part of `DividendsPaid`.** Only
    `PaymentsOfCapitalDistribution` blocks it.
-3. **`IntangibleAssets`** is `FiniteLivedIntangibleAssetsNet` plus
-   `IndefiniteLivedIntangibleAssetsExcludingGoodwill`, with no blocking line. The sibling
+3. **`PaymentsOfOrdinaryDividends` blocks neither the common dividends nor the sum**, although it
+   holds both lines. Consolidated Edison, RLI, Radian, Corebridge, Community Financial System, and
+   First Bancorp report it only for a subsidiary or for the parent. A block would remove their
+   common dividends, such as 1,166 million USD of Consolidated Edison.
+4. **`IntangibleAssets`** is `FiniteLivedIntangibleAssetsNet` plus
+   `IndefiniteLivedIntangibleAssetsExcludingGoodwill`. The blocking line is
+   `IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization`,
+   which holds the finite-lived line and software. No filing of the measurement reports it.
    `CapitalizedComputerSoftwareNet` does not block, as in the part rule.
 
-Measured on the filings of the next section:
+Measured on the filings of the next section. A sum counts only if each line is other than zero:
 
 | Rule | Right | Wrong | New, banks and insurers | New, others |
 | ---- | ----- | ----- | ----------------------- | ----------- |
-| `PaymentsOfOrdinaryDividends` | 3 | 1 | 14 | 65 |
-| Dividend sum | 0 | 2 | 59 | 67 |
-| Intangible sum | 209 | 27 | 7 | 44 |
+| `PaymentsOfOrdinaryDividends` | 3 | 1 | 14 | 57 |
+| Dividend sum | 0 | 2 | 58 | 55 |
+| Intangible sum | 201 | 26 | 5 | 39 |
 
+- **No filing loses a value.** In 8 filings, `PaymentsOfOrdinaryDividends` replaces the common
+  dividends. The value changes by more than 0.5% in 3 of them: Main Street Capital, MSC Income Fund,
+  and Star Mountain Lower Middle-Market Capital.
 - **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
   of 320.4.
 - **Dividend sum against a filed total:** only two filings report both lines and a total, and both
   differ. The total of Community Bancorp equals its common dividends alone. The total of Cottonwood
   Communities is 21.6 million USD, and its lines add up to 25.1.
-- **Dividend sum against the declared dividends**, `DividendsCommonStockCash` and
-  `DividendsPreferredStockCash` or their siblings: 93 of the 126 new sums have both. 50 differ by at
-  most 0.5%, 33 by at most 10%, and 10 by more. Declared and paid dividends differ in timing, so a
-  difference does not prove an error. This check supports the rule.
-- **Intangible sum:** 6 of the 27 wrong sums are too low. None of the 6 filings reports
-  `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 22 right sums, 3 that
-  are too high, and 4 new ones, so it does not block.
+- **Dividend sum against the declared dividends:** the check adds `DividendsCommonStockCash` and
+  `DividendsPreferredStockCash`, or `DividendsCommonStock` and `DividendsPreferredStock` if a filing
+  lacks them. 93 of the 113 new sums have both. 50 agree within 0.5%, 34 more within 10%, and 9
+  differ by more. One of the 9 differs only in the sign. Declared and paid dividends differ in
+  timing, so a difference does not prove an error.
+- **Intangible sum:** 5 of the 26 wrong sums are too low. None of the 5 filings reports
+  `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 20 right sums, 3 that
+  are too high, and 2 new ones.
 - **A wrong intangible sum does not always come from the lines.** The lines of PepsiCo add up to
-  15,066 million USD, and its filed total is 500. A filed total wins over the sum, so none of the 27
+  15,066 million USD, and its filed total is 500. A filed total wins over the sum, so none of the 26
   sums reaches gold.
 
 The part rule changes, so its ID is `us-gaap/part/dividends-paid@2`.

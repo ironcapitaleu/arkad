@@ -2999,12 +2999,11 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
-    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. There are two
-    exceptions:
-    - `CashAndEquivalents` also has `FederalFundsSold`, and `DividendsPaid` also has
-      `PaymentsOfOrdinaryDividends`, which holds both lines.
-    - `Revenue` and `IntangibleAssets` have no blocking lines. Filers also report the sibling
-      `CapitalizedComputerSoftwareNet` for internal-use software in property, plant, and equipment.
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Three totals
+    differ:
+    - `CashAndEquivalents` also has `FederalFundsSold`, and `Revenue` has no blocking lines.
+    - `IntangibleAssets` leaves out `CapitalizedComputerSoftwareNet`, because filers also report it
+      for internal-use software in property, plant, and equipment.
 - `NetIncome` is `ProfitLoss`, the net income with the noncontrolling interest, so it matches the
   `Equity` of `Assets = Liabilities + Equity`. `NetIncomeLoss`, the part of the parent, stands for
   it only if the filing reports no `NetIncomeLossAttributableToNoncontrollingInterest`.

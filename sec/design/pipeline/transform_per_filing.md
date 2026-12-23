@@ -365,7 +365,8 @@ pub struct FilingRows {
   unit of `transform_version` 15 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
 - `StandardizeFiling` gives the `DividendsPaid` and the `IntangibleAssets` of a filing with no total
-  from its lines ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 1). A
+  from its lines, and `PaymentsOfOrdinaryDividends` stands for `DividendsPaid`
+  ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 1). A
   unit of `transform_version` 16 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
