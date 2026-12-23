@@ -1,0 +1,6 @@
+{
+  "description": "No filing shows a split. Company 1: the later filing is an amendment. Company 2: the average of the later filing is blocked, and the one of the earlier filing is zero. Company 3: the two averages are of two periods. Company 4: the ratio is 1.7. Company 5: the instance unit wins over the Notes unit of the same filing, and its average did not change.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,8 +1,8 @@
--- Table: mirror_share_totals, mirror_share_counts, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
--- It replaces the rows of the changed candidate units in `mirror_share_totals` and
--- `mirror_share_counts`, and writes one row of `build_runs`. `gold/design/daily_build.md`, "Staging",
--- describes each step.
+-- It replaces the rows of the changed candidate units in `mirror_share_totals`,
+-- `mirror_share_counts`, and `mirror_average_shares`, and writes one row of `build_runs`.
+-- `gold/design/daily_build.md`, "Staging", describes each step.
 
 -- The tables have columns named `mode` and `build_id`. In a query, a column name wins over a
 -- variable of the same name, so the script copies the arguments into variables of other names.
@@ -119,8 +119,10 @@ IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   );
 END IF;
 
--- Every candidate of a share count. A manifest lists a path below the bucket, and `_FILE_NAME`
--- starts with `gs://<bucket>/`.
+-- Every candidate of a share count, of an average, and of the earnings per share. The rows of the
+-- averages and of the earnings per share have no `measure`. One statement reads all of them, because
+-- each read of silver bills. A manifest lists a path below the bucket, and `_FILE_NAME` starts with
+-- `gs://<bucket>/`.
 CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
 SELECT
   filing_id, entity_id, concept, share_concept.kind, share_concept.measure, period_start,
@@ -138,8 +140,12 @@ FROM (
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
-JOIN UNNEST(share_concepts) AS share_concept USING (concept)
-WHERE scope IS NULL;
+LEFT JOIN UNNEST(share_concepts) AS share_concept USING (concept)
+WHERE scope IS NULL
+  AND (
+    share_concept.measure IS NOT NULL
+    OR concept IN ('WeightedAverageSharesBasic', 'EarningsPerShareBasic')
+  );
 
 -- Each share count as filed. A count without dimensions is a count of the whole company. The rule
 -- tells whether the one pair of any other count names a class of stock or a component of equity. A
@@ -168,14 +174,59 @@ SELECT
   source,
   unit_key
 FROM refresh_share_rows
-WHERE (ARRAY_LENGTH(dimensions) = 0 AND NOT STARTS_WITH(rule, 'core/share-total/'))
-  OR (
-    ARRAY_LENGTH(dimensions) = 1
-    AND (
-      STARTS_WITH(rule, 'core/share-total/class@')
-      OR STARTS_WITH(rule, 'core/share-total/component@')
+WHERE measure IS NOT NULL
+  AND (
+    (ARRAY_LENGTH(dimensions) = 0 AND NOT STARTS_WITH(rule, 'core/share-total/'))
+    OR (
+      ARRAY_LENGTH(dimensions) = 1
+      AND (
+        STARTS_WITH(rule, 'core/share-total/class@')
+        OR STARTS_WITH(rule, 'core/share-total/component@')
+      )
     )
   );
+
+-- Each weighted average of the shares of the whole company, with the basic earnings per share of the
+-- same filing, period, and silver unit. If a filing gives the earnings in two currencies, the first
+-- unit in alphabetical order counts.
+CREATE OR REPLACE TEMP TABLE refresh_new_averages AS
+WITH
+  company_rows AS (
+    SELECT *
+    FROM refresh_share_rows
+    WHERE measure IS NULL
+      AND ARRAY_LENGTH(dimensions) = 0
+      AND period_start IS NOT NULL
+  ),
+  earnings AS (
+    SELECT filing_id, entity_id, period_start, period_end, source, unit_key, value
+    FROM company_rows
+    WHERE concept = 'EarningsPerShareBasic'
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY filing_id, entity_id, period_start, period_end, source, unit_key
+      ORDER BY unit
+    ) = 1
+  )
+SELECT
+  average.filing_id,
+  LPAD(average.entity_id, 10, '0') AS cik,
+  average.period_start,
+  average.period_end,
+  average.value AS shares,
+  earnings.value AS earnings_per_share,
+  average.filed,
+  average.accepted,
+  average.source,
+  average.unit_key
+FROM company_rows AS average
+LEFT JOIN earnings
+  ON earnings.filing_id = average.filing_id
+  AND earnings.entity_id = average.entity_id
+  AND earnings.period_start = average.period_start
+  AND earnings.period_end = average.period_end
+  AND earnings.source = average.source
+  AND earnings.unit_key = average.unit_key
+WHERE average.concept = 'WeightedAverageSharesBasic';
 
 -- Each total, with the classes of the same filing, entity, date, unit, and silver unit. A total is a
 -- candidate of `SharesOutstanding` without dimensions. A class is a candidate of
@@ -322,6 +373,28 @@ BEGIN
       filing_id, cik, concept, kind, measure, place, axis, member, period_start, period_end, value,
       rule, filed, accepted, source, unit_key
     FROM refresh_new_counts;
+
+    DELETE FROM `${gold}.mirror_average_shares` AS fact
+    WHERE run_mode = 'full'
+      OR EXISTS (
+        SELECT 1
+        FROM (
+          SELECT source, unit_key FROM refresh_delete_set
+          UNION ALL
+          SELECT source, unit_key FROM refresh_insert_set
+        ) AS changed
+        WHERE changed.source = fact.source
+          AND changed.unit_key = fact.unit_key
+      );
+
+    INSERT INTO `${gold}.mirror_average_shares` (
+      filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
+      unit_key
+    )
+    SELECT
+      filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
+      unit_key
+    FROM refresh_new_averages;
   END IF;
 
   DELETE FROM `${gold}.built_units` AS ledger
