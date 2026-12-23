@@ -121,7 +121,8 @@ pub struct Series {
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover a line total of `Revenue`: the newest filing then gives the revenue
-/// of two years by one method, so the growth compares two values of one kind.
+/// of two years by one method, so the growth usually compares two values of one
+/// kind.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -181,7 +182,8 @@ pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
     }
 }
 
-/// Returns `true` if `candidate` can be less than the total, or covers another scope.
+/// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
+/// total of `Revenue` does not give way, but [`has_weaker_rule`] still counts it as another kind.
 fn is_weaker(candidate: &Candidate) -> bool {
     let is_revenue_line_total = candidate.concept == IncomeStatementConcept::Revenue.element()
         && candidate.rule.kind() == RuleId::LINE_TOTAL_KIND;

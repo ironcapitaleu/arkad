@@ -57,8 +57,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:** the rule also needs a year and nine months of one kind, as decision 7 of ADR 0161 says.
   If no filing gives such a pair, it derives no fourth quarter. Gold compares the kinds too, so it does
   not subtract the two values itself.
-- **Consequence:** decision 5 does not hold for two values of two kinds. The TTM then takes the fourth
-  quarter of silver.
+- **Consequence:** decision 5 does not hold for two values of two kinds. The TTM is then
+  `null`, because its quarters would be of two kinds.
 
 ## Options Considered
 

@@ -1,5 +1,5 @@
 {
-  "description": "The newest nine months of revenue are a filed total of 460, and the newest year is a line total of 167. Silver derives the fourth quarter of 42 from two line totals. The TTM keeps the quarter of silver, so it is 502, not 167.",
+  "description": "The newest nine months of revenue are a filed total of 460, and the newest year is a line total of 167. Silver derives the fourth quarter of 42 from two line totals. The first three quarters are filed totals, so a sum of 502 has two kinds. The TTM revenue is null, and so is the TTM of the gross profit that gold derives.",
   "sql": "screener.sql",
   "mode": "select",
   "args": {}

@@ -95,6 +95,9 @@ newer value is higher and has no scope, so no option keeps the total.
   last annual growth of a company has this problem for 6 companies, against 2 with the newest filing.
 - **Every part, line total, and scope** also drops the restatements of a discontinued
   operation, which companies often file under a new element.
+- **Every line total, and no growth for two kinds**, needs a new column in the table `statement_lines`
+  and a kind for each derived quarter, which its rule does not show. It keeps 141 more totals. No
+  example of STA-977 needs them.
 - **The history of the company** does not separate the cases. For `Cash`, the part equals the total in
   another period for all 6 restatements, but also for 13 of the 30 cases in which the total stands.
 - **A narrow part in the revenue lines** is left out. Their share of restatements is one third.
@@ -136,6 +139,11 @@ The second and third quarters from year-to-date values, for the same concepts:
   `DebtIssued`, and `DebtRepaid`, which also have a line total. The count of 1,424 has the same limit.
 - A lower line total of `Revenue` still replaces a filed total. The growth of the revenue still compares
   two kinds where the newest filing gives them: in 71 of 58,456 pairs of two years, as before.
+- If the newest year and nine months of `Revenue` are of two kinds, the TTM of the screener is `null`.
+  This holds for 8 companies with a filing for 2026. Gold cannot tell if silver took a year of the
+  right kind, so some of them lose a right value.
+- The TTM can still add up two kinds. Example: the fourth quarter comes from two line totals, and the
+  10-Qs of the next year report a filed total. The newest filing alone gives the same sum.
 - A TTM with an empty quarter is `null`.
 - A new part needs the decision narrow or not.
 

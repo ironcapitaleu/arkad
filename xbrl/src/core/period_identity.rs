@@ -999,6 +999,26 @@ mod tests {
     }
 
     #[test]
+    fn should_derive_nothing_when_only_the_year_is_a_line_total_of_revenue() {
+        let line_total_year = Candidate {
+            rule: RuleId::from_str("us-gaap/total/revenue@1").expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            ),
+            ..dollar_tree_year(&first_annual_report(), "167000000")
+        };
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            line_total_year,
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_derive_nothing_when_a_conflict_blocks_the_newest_nine_months_of_the_kind_of_the_year()
     {
         let earliest_quarterly_report = source("0000935703-22-000068", date(2022, 11, 18));

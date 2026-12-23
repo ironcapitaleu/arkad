@@ -3666,7 +3666,8 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - The kept total has `restated` only if a filing before it reports another value.
 - If the newest candidate is blocked, the series has no value, also for a narrow part.
 - A line total of `Revenue` replaces the filed total, also if it is lower. The newest filing gives the
-  revenue of two years by one method, so the growth compares two values of one kind.
+  revenue of two years by one method, so the growth usually compares two values of one
+  kind.
 - The rule covers only values without dimensions. No measurement shows its effect on segment values.
 - A line total that runs before the alias list is also weaker. No line total does so today.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two

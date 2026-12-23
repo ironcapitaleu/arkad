@@ -142,8 +142,8 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 not the value of the quarterly block. Silver can derive that quarter from the year as originally
 filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If only one of the newest two values
-has a rule of the kind `narrow-part` or `total`, the sum keeps the value of the quarterly block. A
-gross profit that gold derives
+has a rule of the kind `narrow-part` or `total`, the TTM is `null`, because its quarters would be of two
+kinds. The TTM does not compare the kinds of the other quarters. A gross profit that gold derives
 follows the revenue and the cost.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
