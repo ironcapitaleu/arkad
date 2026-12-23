@@ -469,12 +469,14 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
    these values, so a ratio of 19.99 gives 20. If two filings have no such pair of totals, their
    classes can show the split ("`share_counts`", "Splits without a total"). The average shares can
-   show it too ("`share_counts`", "Splits from the average shares"). The company reports the
-   split in the first filing that shows it. A later filing shows the same split if it shows the same
-   ratio and its filing month lies fewer than nine months after the month of the counted filing. It
-   counts once. A filing nine or more months later counts as a new split, and the next nine months run from it. The
-   table `split_events` holds one row per counted split. A split adjusts each filing with an
-   earlier filing date. The rule fails in two cases:
+   show it too ("`share_counts`", "Splits from the average shares"). The first filing that shows the
+   split counts first. An earlier filing can have the new shares already, and then gets the split
+   ("The first filing with the new shares gets the split"). A later filing shows the same split if
+   it shows the same ratio and its filing month lies fewer than nine months after the month of the
+   counted filing. It counts once. A filing nine or more months later counts as a new split, and the
+   next nine months run from it. It does not count if it only shows the older split again ("One
+   split that two filings show"). The table `split_events` holds one row per counted split. A split
+   adjusts each filing with an earlier filing date. The rule fails in two cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
@@ -535,7 +537,7 @@ the last day of the period, then by the first day:
 | `filed` | The filing date of each value |
 
 **`splits`** has one entry per stock split that gold finds, sorted by `filed`. `filed` is the date of the first
-filing that shows the split. `ratio` is the number of new shares per old share. To bring a value to the basis of
+filing with the new shares, as far as gold can tell. `ratio` is the number of new shares per old share. To bring a value to the basis of
 the latest split, a reader multiplies it by the ratio of each split with a later `filed` date. The
 reader decides for which counts this is correct. A split of common stock often leaves preferred and
 authorized shares as they are.
@@ -660,8 +662,35 @@ This rule misses a split in these cases, among others:
 
 If two splits come within about a year, gold can give the second one to a later filing, or miss it.
 
-Gold counts two splits of one ratio once in two cases. In both, the averages show one split, and the
-totals or the classes show the other one:
+**The first filing with the new shares gets the split.** A filing can use the new shares without a
+period from before the split. The first filing that shows an old period again then comes later. So
+gold looks at the filings between the two filings that show the split. It takes the first one that
+meets both conditions:
+
+1. A later filing repeats one of its averages within 1%. Gold starts at the filing that shows the
+   split and takes the first one that gives the period again. An equal average means that no split
+   lies between the two filings.
+2. Its average of the newest period lies closer to the shares after the split than to the shares
+   before it, on a logarithmic scale. This must also hold for each filing between it and the one that
+   shows the split. The check stops an old average that a company copies by mistake.
+
+If no filing meets both, the split stays where the comparison finds it. Example: Zillow Group split 3
+for 1 in August 2015. Its filing of 2015-11-05 shows the new shares, but no period from before the
+split. The filing of 2016-05-04 is the first one that does. The split belongs to 2015-11-05.
+
+A recent split can stay on the later filing for some quarters, until a filing repeats the average.
+Until then, gold adjusts the filings between the two once too often.
+
+**One split that two filings show counts once.** A company shows a split again for each older date that
+it restates. Each split compares two filings. The window of a split starts the day after its
+earlier filing and ends on the day of its later filing. Two splits of one ratio are one split if the
+date of one lies in the window of the other. Two real splits would show the ratio twice over, such as
+4 for 1 instead of 2 for 1. Gold keeps the earlier date.
+
+[ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md), Amendment 5, holds the numbers.
+
+Gold also counts two real splits of one ratio once in two cases. In both, the averages show one split,
+and the totals or the classes show the other one:
 
 - The two splits are in neighboring filings.
 - The averages show their split first, and the other one follows less than nine months later.
