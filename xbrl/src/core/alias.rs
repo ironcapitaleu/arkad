@@ -508,9 +508,7 @@ fn add_lines(
 /// least precise `decimals` of the facts, or `None` if `facts` is empty or a fact is not numeric.
 ///
 /// A fact without `decimals` gives the sum no `decimals`.
-pub(crate) fn computed_sum<'a>(
-    facts: impl IntoIterator<Item = &'a AsIsFact>,
-) -> Option<CandidateValue> {
+fn computed_sum<'a>(facts: impl IntoIterator<Item = &'a AsIsFact>) -> Option<CandidateValue> {
     let mut facts = facts.into_iter();
     let first = facts.next()?;
     let FactValue::Numeric(first_value) = &first.value else {

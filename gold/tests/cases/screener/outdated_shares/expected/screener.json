@@ -1,0 +1,17 @@
+[
+  {
+    "cik": "0000000001",
+    "latest_quarter_end": "2025-06-30",
+    "shares_outstanding": 1100,
+    "shares_change_1y": 0.1
+  },
+  {
+    "cik": "0000000002",
+    "latest_quarter_end": "2025-06-30"
+  },
+  {
+    "cik": "0000000003",
+    "latest_quarter_end": "2025-06-30",
+    "shares_outstanding": 1100
+  }
+]

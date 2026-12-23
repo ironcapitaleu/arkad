@@ -21,6 +21,8 @@ same when its ticker changes, so the path stays the same too.
 The schemas use JSON Schema, draft 2020-12. [`fixtures/`](fixtures/) holds the three kinds of file
 for six companies.
 
+"Statement Layouts" designs a fourth file, `layouts.json`. The build does not write it yet.
+
 ## Coverage
 
 The files cover every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`,
@@ -159,11 +161,52 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
 | `net_debt` | `long_term_debt` minus `cash_and_investments` |
 | `equity` | `Equity` at the latest quarter end |
-| `shares_outstanding` | The latest value of `shares_outstanding` in the company file |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md), Amendment 1) |
 | `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
 
 The screener holds fundamentals only. Silver has no prices, so the file has no market value and no
 ratio that needs a price, such as the price-to-earnings ratio.
+
+## Statement Layouts
+
+> **Status:** decided in [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The build
+> does not write the file yet.
+
+`layouts.json` holds the lines of the three statements for each industry template, in their order. A
+reader draws the statements of every company from it and from the `lines` of the company file. So a
+new line or a new template needs no change in the reader.
+
+| Field | Value |
+| ----- | ----- |
+| `schema_version` | 1 |
+| `layouts` | One entry per template: `industrial`, `bank`, `insurer`, `broker_dealer`, and `real_estate` |
+
+Each entry has the keys `income_statement`, `balance_sheet`, and `cash_flow`. Each key holds an array
+of rows:
+
+| Field | Value |
+| ----- | ----- |
+| `kind` | `concept` or `other` |
+| `concept` | The key in `lines`. For an `other` row, the parent whose rest it holds |
+| `label` | The label for people, such as "Net interest income" |
+| `depth` | The level of the row, from 0 |
+| `weight` | 1 or -1: how the row counts in its parent |
+| `terms` | Only for an `other` row: the members of the group, each with `concept`, `weight`, and `children`, a list of terms of the same shape. A concept that the layout leaves out, such as `CurrentAssets` for a bank, is no term |
+
+- **Source.** The build writes the file from the groups of the `xbrl` crate, by the rules of
+  [`xbrl/DESIGN.md`, "Layout of a Template"](../xbrl/DESIGN.md#layout-of-a-template). No second list of
+  lines exists.
+- **Company without a template.** A reader uses the layout `industrial`.
+- **Empty rows.** A reader hides a row with no value in every shown period.
+- **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
+  without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
+  the parent has none. For a step, the start is a term too, and a start without a value gives `null`.
+- **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
+- **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
+  only if the company has that template. Every company has the concepts of `statement::groups()` and of
+  the disclosures. A bank is the one exception: it has no `GrossProfit` and no `OperatingIncome`.
+- **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
+- The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
 ## `companies/{cik}.json`
 
@@ -240,6 +283,8 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
+"Metrics of Each Template" designs seven more metrics. The build does not compute them yet.
+
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
 company without a template, keeps both margins where the lines have values. An insurer without these
@@ -250,6 +295,70 @@ without short-term investments reports no such line, so a missing `ShortTermInve
 none. A company that tags its investments with a concept that silver does not map to
 `ShortTermInvestments` gets a value that is too low. Alphabet shows this in many periods of the
 fixtures.
+
+#### Metrics of Each Template
+
+> **Status:** decided for STA-845. The build does not compute these metrics yet. They raise
+> `schema_version` of the company files and of `screener.json` to 5.
+
+A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
+company with another template has `null`. "Every company" includes a company without a template.
+
+| Metric | Value | Templates |
+| ------ | ----- | --------- |
+| `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every company |
+| `pretax_margin` | `PretaxIncome` over `Revenue` | every company |
+| `efficiency_ratio` | `NoninterestExpense` over net revenue | `bank` |
+| `provision_share` | `ProvisionForCreditLosses` over net revenue | `bank` |
+| `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
+| `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
+| `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+
+- **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
+  because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
+  efficiency ratio means low costs.
+- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0. For example, a bank without `LoansNet` has no
+  `loans_to_deposits`.
+- **`return_on_equity`** is a rate of a year, so the `quarterly` block has `null`. The screener gives
+  the TTM value. If equity is 0 or negative at one of the two ends, the value is `null`.
+- **`loss_ratio`** describes property and casualty insurance. A life insurer pays benefits from
+  reserves of earlier years, so the ratio has no such meaning there: Jackson Financial has 6.22. The
+  value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
+  10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
+  Presurance Holdings has a ratio above 0.8.
+- **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
+  version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
+  place of the rule above that the line keeps its value. The elements mean something else there
+  ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
+  `GrossProfit` value.
+- **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
+  own concepts. A net interest margin needs the average interest-earning assets, which only a table
+  of average balances holds.
+
+Examples from the 10-Ks for 2025:
+
+| Company | Metric | Calculation | Value |
+| ------- | ------ | ----------- | ----- |
+| JPMorgan Chase | `efficiency_ratio` | 95,640 / (95,443 + 87,004) | 0.524207 |
+| JPMorgan Chase | `provision_share` | 14,212 / 182,447 | 0.077897 |
+| JPMorgan Chase | `loans_to_deposits` | 1,467,664 / 2,559,320 | 0.573459 |
+| Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
+| Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
+| MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+
+`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
+
+The screener gets these columns. It fills them by the same rules:
+
+| Column | Value |
+| ------ | ----- |
+| `return_on_equity_ttm` | `net_income_ttm` over the mean of `Equity` at the latest quarter end and at the end 355 to 375 days earlier |
+| `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
+| `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
+| `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+
+`provision_share` and `investment_income_share` are on the company page only. The screener keeps
+`pretax_margin_ttm` for every template.
 
 #### Quarters From Year-to-Date Values
 
@@ -316,8 +425,7 @@ a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
 The values come from `mirror_share_totals`: the total of shares outstanding that silver gives for
 each filing and date, a candidate of `SharesOutstanding` without dimensions
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1). Its `rule` says
-how silver got it: the value without dimensions, the sum over the classes of stock, or an equity
-component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
+how silver got it: the value without dimensions, or the count on an equity component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
 file. It counts once, with the total of the instance unit. A blocked total has no value and does
 not count, and the Notes total of the same filing does not fill in for it. The latest filing for a date has the latest filing date, then the latest
 acceptance time, then the largest filing ID.
@@ -343,7 +451,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
-   version, and the same members in `input_members`, so a sum over other classes shows no split.
+   version, and the same members in `input_members`, so the totals of two components show no split.
    Divide the later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`,
    `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
    these values, so a ratio of 19.99 gives 20. If two filings have no such pair of totals, their
@@ -358,8 +466,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
-   the dates before and after it is an incomplete total, such as a sum that misses a class of
-   stock. It does not count. At the first and the last date, the check compares with the one
+   the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
 
 Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
@@ -423,13 +530,12 @@ authorized shares as they are.
 - A member that a filing gives as a class and as a component has two entries, one per place.
 - A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
-  A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
-  because its inputs are entries of their own. Silver gives the entries for the inputs of
-  `common-stock` with STA-896. A unit written before STA-896 gets them from the full replay.
+  A total of the rule `core/share-total/common-stock` stays out, because its component is an entry
+  of its own.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
-- `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
-  dates with a filed total. The screener then shows no count for a company without one.
+- `shares` holds only the dates with a filed total. The screener shows no count for a company without
+  a recent one ("`screener.json`").
 - Shares bought back often have several periods with one last day, such as a quarter and a year. Each
   period keeps its own value.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries

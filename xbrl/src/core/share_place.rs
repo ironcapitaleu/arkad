@@ -11,27 +11,23 @@ use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
 use super::confidence::Confidence;
 use super::dedup::Copies;
-use super::elements::{CanonicalElementKind, DisclosureConcept, ShareCountConcept};
+use super::elements::{CanonicalElementKind, DisclosureConcept};
 use super::fact::{AsIsFact, FactKey, FactValue};
 use super::share_total::candidate;
 use super::taxonomy::registry::Registry;
 use super::taxonomy::share_class::ShareClassAxisKind;
 
-/// The rule ID of the count of one class of stock, for each share count except the common shares
-/// outstanding.
+/// The rule ID of the count of one class of stock.
 pub const CLASS: &str = "core/share-total/class@3";
 
-/// The rule ID of the count of one component of equity, for each share count except the common
-/// shares outstanding.
+/// The rule ID of the count of one component of equity.
 pub const COMPONENT: &str = "core/share-total/component@1";
 
 /// Adds one candidate for each share count with one dimension on a share-class axis.
 ///
 /// A fact counts if all of these hold:
 ///
-/// - The plug-in that resolves its concept lists the concept for a [`ShareCountConcept`] other than
-///   [`ShareCountConcept::SharesOutstanding`]. The classes of that concept come from
-///   [`add_share_totals`](super::share_total::add_share_totals).
+/// - The plug-in that resolves its concept lists the concept for a [`ShareCountConcept`](super::elements::ShareCountConcept).
 /// - Its value is numeric, and its unit is the unit of the share count.
 /// - It has exactly one dimension, on an axis of
 ///   [`share_class_axes`](super::taxonomy::share_class::ShareClassAxes::share_class_axes).
@@ -96,7 +92,7 @@ fn share_count_of(fact: &AsIsFact, registry: &Registry<'_>) -> Option<CanonicalE
     let element = plugin
         .aliases()
         .iter()
-        .filter(|aliases| is_placed_count(aliases.element))
+        .filter(|aliases| is_share_count(aliases.element))
         .find(|aliases| aliases.concepts.contains(&fact.concept))?
         .element;
     let unit = fact.unit.as_ref()?;
@@ -106,12 +102,11 @@ fn share_count_of(fact: &AsIsFact, registry: &Registry<'_>) -> Option<CanonicalE
         .then_some(element)
 }
 
-/// Whether `element` is a share count whose classes come from [`add_share_places`].
-fn is_placed_count(element: CanonicalElementKind) -> bool {
+/// Whether `element` is a share count.
+const fn is_share_count(element: CanonicalElementKind) -> bool {
     matches!(
         element,
-        CanonicalElementKind::Disclosure(DisclosureConcept::ShareCount(count))
-            if count != ShareCountConcept::SharesOutstanding
+        CanonicalElementKind::Disclosure(DisclosureConcept::ShareCount(_))
     )
 }
 
@@ -149,6 +144,7 @@ mod tests {
     use crate::core::fact::Dimensions;
     use crate::core::period::{Duration, Period};
     use crate::core::rule::RuleId;
+    use crate::core::share_total::{COMMON_STOCK, add_share_totals};
     use crate::core::taxonomy::registry::Plugin;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
@@ -175,7 +171,8 @@ mod tests {
         count
     }
 
-    /// Runs tiers 1 and 2 and the share places on `facts` with the US GAAP plug-in.
+    /// Runs tiers 1 and 2, the share total, and the share places on `facts` with the US GAAP
+    /// plug-in.
     fn placed(facts: &[AsIsFact]) -> Vec<Candidate> {
         let us_gaap = UsGaap::new();
         let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
@@ -184,7 +181,8 @@ mod tests {
             .expect("Given the axes of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_share_places(resolved, &copies, &registry).candidates
+        let totaled = add_share_totals(resolved, &copies, &registry);
+        add_share_places(totaled, &copies, &registry).candidates
     }
 
     fn rows(facts: &[AsIsFact]) -> Vec<Row> {
@@ -333,11 +331,37 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_candidate_when_the_class_counts_the_common_shares_outstanding() {
-        let pairs = [("ClassOfStock", "CommonClassA")];
-        let facts = vec![count("CommonStockSharesOutstanding", &pairs, "5000")];
+    fn should_keep_each_class_and_no_total_when_berkshire_reports_an_equivalent_class() {
+        let element = "CommonStockSharesOutstanding";
+        let facts = vec![
+            count(element, &[("ClassOfStock", "CommonClassA")], "481584"),
+            count(element, &[("ClassOfStock", "CommonClassB")], "1405974025"),
+            count(element, &[("ClassOfStock", "EquivalentClassA")], "1418900"),
+        ];
 
-        let expected_result: Vec<Row> = Vec::new();
+        // The counts of 2026-09-30. The equivalent class counts the two others in terms of class A.
+        let name = "SharesOutstanding";
+        let expected_result = vec![
+            row(name, "CommonClassA", CLASS, Some(481_584)),
+            row(name, "CommonClassB", CLASS, Some(1_405_974_025)),
+            row(name, "EquivalentClassA", CLASS, Some(1_418_900)),
+        ];
+
+        let result = rows(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_total_and_the_component_when_the_common_stock_has_a_count() {
+        let common = [("EquityComponents", "CommonStock")];
+        let facts = vec![count("CommonStockSharesOutstanding", &common, "7000")];
+
+        let name = "SharesOutstanding";
+        let expected_result = vec![
+            row(name, "", COMMON_STOCK, Some(7000)),
+            row(name, "CommonStock", COMPONENT, Some(7000)),
+        ];
 
         let result = rows(&facts);
 

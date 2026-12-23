@@ -187,7 +187,6 @@ mod tests {
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
-    use xbrl::core::share_total::CLASS_SUM;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
     use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant};
@@ -403,23 +402,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_add_the_class_sum_when_the_filing_reports_the_shares_only_per_class() {
+    async fn should_add_each_class_and_no_total_when_the_filing_reports_the_shares_only_per_class()
+    {
         let input = parsed_filing_with_share_classes().await;
 
-        // The fixture 10-Q reports 150,000,000 shares at 2 dates, so each date sums two classes.
+        // The fixture 10-Q reports 150,000,000 shares at 2 dates, so each date has two classes.
         let expected_result = vec![
-            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
-            (CLASS_SUM.to_owned(), Some(BigDecimal::from(300_000_000))),
+            (CLASS.to_owned(), Some(BigDecimal::from(150_000_000))),
+            (CLASS.to_owned(), Some(BigDecimal::from(150_000_000))),
+            (CLASS.to_owned(), Some(BigDecimal::from(150_000_000))),
+            (CLASS.to_owned(), Some(BigDecimal::from(150_000_000))),
         ];
 
         let result: Vec<(String, Option<BigDecimal>)> = output_of(input)
             .await
             .candidates
             .iter()
-            .filter(|candidate| {
-                candidate.concept == ShareCountConcept::SharesOutstanding.element()
-                    && candidate.dimensions.is_empty()
-            })
+            .filter(|candidate| candidate.concept == ShareCountConcept::SharesOutstanding.element())
             .map(|candidate| {
                 let value = match &candidate.value {
                     CandidateValue::Reported { value, .. } => Some(value.clone()),
