@@ -55,6 +55,27 @@ SMTP server ([ADR 0155](0155-resend-sends-the-auth-mails.md)).
   the push fails and changes no Auth setting.
 - If someone turns SMTP off, the next push fails in the same way.
 
+## Amendment 2: The Sources of Amendment 1, and One Untested Claim
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of [STA-586](https://linear.app/state-machine/issue/STA-586) (accessed 2026-12-23) |
+
+**Reason.** Amendment 1 names no source for its facts, and it states an expectation as a fact.
+
+**Correction.** Nobody tested what a push does after someone turns SMTP off. We expect it to fail as
+the first push did, because the push then sends the templates without a custom SMTP server again.
+The decision of Amendment 1 stays.
+
+**Sources.**
+
+- [STA-586 comment `eec8a7f4`](https://linear.app/state-machine/issue/STA-586#comment-eec8a7f4),
+  accessed 2026-12-23: the push of 2026-12-21 and the answer of Supabase.
+- [CD run 51344432782](https://github.com/ironcapitaleu/arkad/actions/runs/51344432782), accessed
+  2026-12-23: the push that turned SMTP on and changed both templates in one request. A second run
+  of the job found no difference.
+
 ## Options Considered
 
 | Option | Cost a month | Paused after a week of low activity | Database storage |
