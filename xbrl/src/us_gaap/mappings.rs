@@ -4,9 +4,9 @@
 //! concepts.
 //!
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
-//! one total across releases. It holds no wider concept and no part of the total. A concept that
-//! covers a narrower scope of the total, such as cash without restricted cash, names its
-//! [`Scope`] in `with_scopes`.
+//! one total across releases. It holds no part of the total. A concept that covers another scope than
+//! the total, such as cash without restricted cash or debt with finance leases, names its [`Scope`] in
+//! `with_scopes`.
 //!
 //! Each definition names the ID of its alias rule. The rule name is the kebab case of its
 //! standard concept, at version 1, for example `us-gaap/alias/operating-cash-flow@1`.
@@ -40,7 +40,7 @@ pub struct ConceptDefinition {
     alias_rule: &'static str,
     /// Whether a filing without a value of this concept gets a finding.
     required: bool,
-    /// The scope of each XBRL concept that covers less than the standard concept.
+    /// The scope of each XBRL concept that covers less or more than the standard concept.
     scopes: &'static [(&'static str, Scope)],
 }
 
@@ -62,8 +62,8 @@ impl ConceptDefinition {
         }
     }
 
-    /// Returns the definition with the scope of each XBRL concept that covers less than the
-    /// standard concept.
+    /// Returns the definition with the scope of each XBRL concept that covers less or more than
+    /// the standard concept.
     #[must_use]
     pub const fn with_scopes(self, scopes: &'static [(&'static str, Scope)]) -> Self {
         Self { scopes, ..self }
@@ -94,7 +94,7 @@ impl ConceptDefinition {
         self.required
     }
 
-    /// Returns the scope of each XBRL concept that covers less than the standard concept.
+    /// Returns the scope of each XBRL concept that covers less or more than the standard concept.
     #[must_use]
     pub const fn scopes(&self) -> &'static [(&'static str, Scope)] {
         self.scopes
@@ -126,7 +126,7 @@ pub struct PartDefinition {
     parts_checked_for_segments: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
     part_rule: &'static str,
-    /// The scope of each part that covers less than the standard concept.
+    /// The scope of each part that covers less or more than the standard concept.
     scopes: &'static [(&'static str, Scope)],
 }
 
@@ -153,8 +153,8 @@ impl PartDefinition {
         }
     }
 
-    /// Returns the definition with the scope of each part that covers less than the standard
-    /// concept.
+    /// Returns the definition with the scope of each part that covers less or more than the
+    /// standard concept.
     #[must_use]
     pub const fn with_scopes(self, scopes: &'static [(&'static str, Scope)]) -> Self {
         Self { scopes, ..self }
@@ -248,7 +248,7 @@ impl PartDefinition {
         self.part_rule
     }
 
-    /// Returns the scope of each part that covers less than the standard concept.
+    /// Returns the scope of each part that covers less or more than the standard concept.
     #[must_use]
     pub const fn scopes(&self) -> &'static [(&'static str, Scope)] {
         self.scopes
@@ -892,10 +892,18 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
         // The total of the ladder, current maturities included. `BalanceSheetConcept::LongTermDebt`
         // takes `LongTermDebtNoncurrent`, which leaves them out.
-        &["LongTermDebt"],
+        // The wide concept also holds finance leases, so it comes last and names its scope.
+        &[
+            "LongTermDebt",
+            "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+        ],
         LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_RULE,
         false,
-    ),
+    )
+    .with_scopes(&[(
+        "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+        Scope::IncludesFinanceLeases,
+    )]),
     // A bucket lists the concept in fiscal years first and the rolling concept second. At a fiscal
     // year end, the two hold the same amount.
     ConceptDefinition::new(
