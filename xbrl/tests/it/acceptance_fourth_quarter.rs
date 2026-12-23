@@ -1,6 +1,6 @@
 //! # Acceptance Test A5: Fourth Quarter From the Fiscal Year
 //!
-//! Runs `core/period/q4-from-fy@1` on the 10-K and the three 10-Qs of fiscal year 2025 of each of
+//! Runs `core/period/q4-from-fy@2` on the 10-K and the three 10-Qs of fiscal year 2025 of each of
 //! the 10 companies with 10-Qs in the fixture set, after the rules of one filing and
 //! `core/dedup/newest-filing@1`. Each test lists the derived fourth quarter of fiscal year 2025 for
 //! revenue, net income, and operating cash flow. Each value equals the fiscal year less the nine
@@ -28,7 +28,7 @@ use xbrl::tests::fixtures::sample_fact::date;
 const CONCEPTS: [&str; 3] = ["Revenue", "NetIncome", "OperatingCashFlow"];
 
 /// The confidence and the rule of every derived fourth quarter.
-const Q4_RULE: &str = "Derived core/period/q4-from-fy@1";
+const Q4_RULE: &str = "Derived core/period/q4-from-fy@2";
 
 /// The concept, the period, the value, and the confidence with the rule of a derived fact.
 type Summary = (&'static str, String, BigDecimal, String);
@@ -61,14 +61,15 @@ macro_rules! fourth_quarter_tests {
         $(
             #[test]
             fn $name() {
-                let series = resolve_fixture_filings(&[$($accession),+]).series();
+                let resolved = resolve_fixture_filings(&[$($accession),+]);
+                let series = resolved.series();
                 let year_end: Date = $year_end;
 
                 let expected_result: Vec<Summary> = vec![
                     $(($concept, $period.to_string(), BigDecimal::from($value), Q4_RULE.to_string()),)*
                 ];
 
-                let result = fourth_quarters(&derive_q4(&series), year_end);
+                let result = fourth_quarters(&derive_q4(&series, &resolved.candidates), year_end);
 
                 assert_eq!(result, expected_result);
             }

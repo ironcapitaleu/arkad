@@ -58,7 +58,7 @@ flowchart TD
         se --> sh["Step 14<br/>build_shares<br/>in: mirror_share_totals, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 15<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 16<br/>build_metrics<br/>in: statement_lines, statement_periods, companies<br/>out: metrics"]
-        met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
+        met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies,<br/>mirror_standardized_facts<br/>out: screener"]
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> files["Step 20<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
@@ -108,7 +108,7 @@ is a UUID, so neither can hold a quote.
 | 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 5 GB |
-| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
+| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies`, `mirror_standardized_facts` | `screener` | 5 GB |
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
 | 20 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
@@ -747,21 +747,22 @@ inserted 24 units and deleted 23, as `build_runs` says. Each value is rounded.
 | 14. `build_shares` | 0.18 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.18 GB | | 5 GB |
 | 16. `build_metrics` | 1.08 GB | | 5 GB |
-| 17. `build_screener` | 1.09 GB | | 5 GB |
+| 17. `build_screener` | 1.09 GB | Measured without `mirror_standardized_facts`. With it, the estimate is 3.4 GB | 5 GB |
 | 18. `build_segments` | 1.94 GB | | 5 GB |
 | 19. `build_share_counts` | 1.10 GB | | 5 GB |
 | 20. `build_files` | 1.66 GB | | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room.
+Each step stays under its cap. Of the steps with a cap of 5 GB, step 17 has the
+least room, by its estimate.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit. It billed 20.29 GB on
 2026-12-22, in the run `49fb6936`, and the whole run billed 44.8 GB. A full silver replay changes
 every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 4 and fails. After a
 full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The run of 2026-12-23 billed 25.8 GB. So 30 daily runs bill about 774 GB, 70% of the free tier of
-1,100 GB. That leaves about 326 GB of each month for the other work in development. Each 100 GB above
+The run of 2026-12-23 billed 25.8 GB. With the estimate of step 17, a daily run bills about 28.1 GB.
+So 30 daily runs bill about 843 GB, 77% of the free tier of 1,100 GB. That leaves about 257 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB.

@@ -92,6 +92,10 @@ const GOLDEN_DIGESTS: [(u32, &str); 18] = [
         18,
         "512cb2e35253c41117e31412379e1b7013e0933b15d7c0fb5810e11f03d548b2",
     ),
+    (
+        19,
+        "512cb2e35253c41117e31412379e1b7013e0933b15d7c0fb5810e11f03d548b2",
+    ),
 ];
 
 /// One dimension of a fixture row: an axis and a member, which can be null.

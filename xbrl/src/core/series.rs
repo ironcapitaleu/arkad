@@ -39,7 +39,7 @@ pub struct SeriesOutcome {
 /// The function calls, in this order:
 ///
 /// 1. [`newest_filing`] on `candidates`, which gives the series.
-/// 2. [`derive_q4`] on the series, which gives the fourth quarters.
+/// 2. [`derive_q4`] on the series, with `candidates`, which gives the fourth quarters.
 /// 3. [`derive_from_closed_groups`] on the series and the fourth quarters, which gives the roll-up
 ///    values.
 /// 4. `added` is the fourth quarters, then the roll-up values.
@@ -63,7 +63,7 @@ pub fn standardize_series(
     required: &[CanonicalElementKind],
 ) -> SeriesOutcome {
     let series = newest_filing(candidates);
-    let mut added = derive_q4(&series);
+    let mut added = derive_q4(&series, candidates);
     let roll_ups = derive_from_closed_groups(&series, &added);
     added.extend(roll_ups);
     let mut findings = check_roll_ups(&series, &added);
@@ -307,7 +307,7 @@ mod tests {
             (
                 IncomeStatementConcept::Revenue.element(),
                 "2024-06-30 to 2024-09-28".to_string(),
-                "core/period/q4-from-fy@1".to_string(),
+                "core/period/q4-from-fy@2".to_string(),
             ),
         ];
 
@@ -423,7 +423,7 @@ mod tests {
             (
                 IncomeStatementConcept::Revenue.element(),
                 "2024-06-30 to 2024-09-28".to_string(),
-                "core/period/q4-from-fy@1".to_string(),
+                "core/period/q4-from-fy@2".to_string(),
             ),
             (
                 IncomeStatementConcept::CostOfRevenue.element(),

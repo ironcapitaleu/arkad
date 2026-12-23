@@ -320,6 +320,30 @@ mod tests {
     }
 
     #[test]
+    fn should_pass_the_schema_check_when_a_share_class_has_a_negative_count() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["shares"] = json!({
+            "period_ends": ["2014-12-31"],
+            "shares_outstanding": [37_448_310],
+            "split_factor": [1],
+            "classes": [
+                {"member": "CommonStock", "name": "Common Stock", "shares_outstanding": [62_081_391]},
+                {"member": "TreasuryStock", "name": "Treasury Stock", "shares_outstanding": [-24_633_081]}
+            ]
+        });
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_the_schema_check_when_a_share_count_has_an_unknown_place() {
         let contract = Contract::new();
         let mut body: Value = serde_json::from_str(include_str!(

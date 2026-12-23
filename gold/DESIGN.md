@@ -43,7 +43,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key that an ADR names. Two keys are optional: `classes` of
+  version, except an optional key or a wider limit that an ADR names. Two keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
   an unknown version shows an error and no data. The current version
@@ -137,6 +137,12 @@ One entry per company. The screener filters and sorts these columns in the brows
 The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+
+For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes the newest year less the newest nine months,
+not the value of the quarterly block. Silver can derive that quarter from the year as originally
+filed. The sum would then keep the old basis, and the growth would compare two bases
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). A gross profit that gold derives
+follows the revenue and the cost.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
@@ -482,8 +488,12 @@ classes. A filing often repeats the total of an earlier date without its classes
 each 10-Q. So the classes of a date come from the latest filing that counts them, not from the
 filing of the total. They count only if the total of their filing, after splits, is within 1% of
 the total of the date. A later filing can restate a total by less than 1%, as Meta does for
-2018-09-30 (2873M to 2874M). So the classes can add up to a little less or more than the total
-([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count. The scale check of step 1 covers the totals only. A class that a
+2018-09-30 (2873M to 2874M). So a restated total can differ a little from the sum of the classes
+([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count. A
+negative count stays in, because the company files it. MSA Safety files its treasury stock as a class
+with a negative count in its older filings, and with a positive count since 2017
+([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md), Amendment 1). So the classes
+do not always add up to the total. The scale check of step 1 covers the totals only. A class that a
 filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final

@@ -93,7 +93,7 @@ open_roll_up_tests! {
 fn should_derive_liabilities_and_equity_from_its_closed_group_for_general_mills_10_k_2013_fy() {
     let resolved = resolve_fixture_filings(&["0001193125-13-282371"]);
     let series = resolved.series();
-    let fourth_quarters = derive_q4(&series);
+    let fourth_quarters = derive_q4(&series, &resolved.candidates);
 
     let expected_result = Some((
         Confidence::Derived,

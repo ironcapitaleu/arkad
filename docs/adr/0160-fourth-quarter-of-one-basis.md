@@ -1,0 +1,123 @@
+# ADR 0160: The Fourth Quarter Comes From a Year and Nine Months of One Basis
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-944 |
+| Ticket | [STA-944](https://linear.app/state-machine/issue/STA-944), accessed 2026-12-23: wrong fourth quarters after a restated year |
+
+## Context
+
+No filing reports the fourth quarter. The rule `core/period/q4-from-fy` subtracts the first nine
+months from the fiscal year. Version 1 took the newest value of each.
+
+A later 10-K can restate the year alone, for example after the company sells a business. The nine
+months then keep the old basis. A **basis** is the set of businesses and accounting rules that a
+value covers. Example: the revenue of Dollar Tree for the year to 2023-01-28.
+
+| Value | Filing | Amount |
+| ----- | ------ | ------ |
+| Nine months | `0000935703-22-000073`, `0000935703-23-000063` | 20,611.0M |
+| Year, first filed | `0000935703-23-000016` | 28,331.7M |
+| Year, restated | `0000935703-25-000015` | 15,411.5M |
+
+Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,720.7M.
+
+## Assumptions
+
+- The nine months that a company never restates have the basis of the first 10-K of that year. This
+  is false if the first 10-K already leaves out a business that its 10-Qs include. See
+  "Consequences".
+- The random sample of 500 active companies stands for all companies that the screener shows.
+
+## Decision
+
+1. **If a later 10-K changed the year and the nine months did not change, the rule takes the year as
+   originally filed.** In every other case it takes the newest year. Version 2 of the rule does this.
+2. **The original year is the newest value from a filing that reports no later year.** So a
+   10-K/A that corrects the first 10-K counts, and the next 10-K does not. If every filing with the
+   year also reports a later year, the newest year counts.
+3. **The nine months changed if their newest value disagrees with the newest value known at the
+   filing of the original year.** If no filing reported them by then, their basis is unknown, and the
+   newest year counts.
+4. **If the original year has another scope than the nine months, the newest year counts.** The
+   fourth quarter can then mix two bases, as in version 1.
+5. **The TTM of the screener takes the newest year less the newest nine months for a derived fourth
+   quarter.** This holds for a rule `core/period/` and for a rule `core/roll-up/`. So the values stay
+   as they are with version 1. One exception: a roll-up can give a fourth quarter that is not
+   the year less the nine months. This happens if its members are filed quarters, or if a member that
+   counts as zero if absent has a value for the year only. The TTM then follows the year.
+
+## Options Considered
+
+Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The
+table counts the derived quarters where only the year changed. "Near" means at most 1.6 times away
+from the median of the neighbouring quarters. "Lost" counts the quarters that are near with version
+1 and not with the option.
+
+Revenue is the first of these US GAAP concepts that a filing reports for the period:
+`RevenueFromContractWithCustomerExcludingAssessedTax`, `Revenues`, `SalesRevenueNet`.
+
+| Concept | Quarters | Near, version 1 | Near, decisions 1 to 3 | Lost |
+| ------- | -------- | --------------- | ---------------------- | ---- |
+| Revenue | 182 | 102 | 151 | 3 |
+| Cost of revenue | 202 | 118 | 177 | 4 |
+| Selling, general, and administrative | 218 | 156 | 193 | 6 |
+| Operating income | 138 | 59 | 80 | 3 |
+| Depreciation and amortization | 241 | 142 | 203 | 6 |
+| Operating cash flow | 212 | 96 | 97 | 7 |
+| Share-based compensation | 144 | 88 | 109 | 3 |
+
+- **The very first value of the year:** 153 revenue quarters are near, and 5 are lost. It keeps an
+  error that a 10-K/A corrects. If the first 10-K has a scale error, the quarter is negative.
+- **The newest year known at the last report of the nine months:** 150 revenue quarters are near with
+  decision 3, and 6 are lost.
+- **The original year also if the nine months came later:** 45 of 68 such quarters are near, against
+  43 with the newest year. The data does not decide it, so the rule does not guess.
+- **Always the first filed pair:** it breaks quarters that are right with version 1. If only the nine
+  months changed, 21 of 46 revenue quarters are near, against 37 with the newest pair.
+- **No fourth quarter if the two bases differ:** gold then subtracts the same two values itself.
+
+Decision 5 rests on the revenue growth of the same sample, with the filings known on 11 dates from
+2024-05-31 to 2026-11-30. The table counts the pairs of a company and a date where decision 1 moves
+the growth by more than 1 point. "Right" means within 10 points of the growth that the newest filing
+and the last annual report give for the same months.
+
+| Latest quarter | Pairs | Right with version 1 | Right if the TTM adds the new quarter | Right with the annual value at a year end |
+| -------------- | ----- | -------------------- | ------------------------------------- | ----------------------------------------- |
+| Fourth | 11 | 11 | 4 | 11 |
+| First | 18 | 12 | 6 | 6 |
+| Second | 18 | 11 | 6 | 6 |
+| Third | 27 | 10 | 12 | 12 |
+| All | 74 | 44 | 28 | 35 |
+
+In version 1, the errors of the latest and of the prior TTM often cancel. A right fourth quarter
+removes only one of the two errors.
+
+## Consequences
+
+- The four quarters of a restated year can differ in total from the year.
+- A quarter that comes from the original year does not carry `restated`, unless the nine months do.
+  The year still carries it, and chronology still reports it.
+- The TTM values of the screener can still mix two bases, as with version 1. The sum of the four
+  quarters on a company page can differ from the TTM of the screener.
+- If the first 10-K of a year already leaves out a sold business, its nine months keep the old basis.
+  The year never changes, so the fourth quarter stays wrong until a 10-Q of the next year restates
+  the nine months.
+  [STA-978](https://linear.app/state-machine/issue/STA-978), accessed 2026-12-23, covers this case.
+- A year and nine months that both changed, but in two different ways, still give a wrong quarter.
+- The step `build_screener` also reads `mirror_standardized_facts`, so it bills more bytes per day.
+- `TRANSFORM_VERSION` goes up by 1, so the next series run computes every company again. It reads the
+  stored candidates, so the fix needs no replay of the filings.
+
+## Open Questions
+
+- Which TTM is right for every quarter? The last year, plus the year to date, less the year to date
+  of the prior year, takes each pair of values from one filing. No one has measured it.
+
+## Sources
+
+- The amounts and the sample: the company facts of `https://data.sec.gov/api/xbrl/companyfacts/`,
+  read by 2026-12-23.
+- [STA-944](https://linear.app/state-machine/issue/STA-944), accessed 2026-12-23: the first
+  measurement of the revenue.

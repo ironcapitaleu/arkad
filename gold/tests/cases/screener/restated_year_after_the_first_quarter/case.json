@@ -1,0 +1,6 @@
+{
+  "description": "A company sells a business in the fourth quarter of 2024. The 10-K of 2024 restates the year 2023 to 400, and silver keeps 180 for its fourth quarter. The TTM to 2024-03-31 takes 400 less 540 for that quarter, so it is 320, and the growth is 0.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
