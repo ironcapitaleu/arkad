@@ -118,6 +118,85 @@ under a cap of 20 GB.
 - B gives the value of each input, but an alias total has no class input.
 - C breaks the cap of `refresh_mirror`, and a full run then bills about 47 GB more.
 
+## Amendment 3: Issued Shares on the Component Lose the Treasury Shares
+
+Date: 2026-12-23. Decided by: the agent of [STA-982](https://linear.app/state-machine/issue/STA-982),
+accessed 2026-12-23. Reason: a user reported that the share count of Fiserv is flat.
+
+### Why
+
+Decision 1 takes the component of common stock as the total. Some companies give the issued shares
+there. The 10-K `0000798354-26-000009` of Fiserv gives 784M on the component for 2025-12-31, 784M
+issued shares, and 250M treasury shares. So 534M shares are outstanding. Its cover page gives 534.8M
+for 2026-02-13.
+
+Union Pacific gives a plain total for the balance sheet date, and issued shares on the component for
+each date. The component then gives the total of the earlier dates. Gold shows 1,113M shares for
+2023-12-31. About 610M were outstanding.
+
+### Assumptions
+
+- A filing counts on one basis on the component of common stock. A filing that gives issued shares
+  for one date and shares outstanding for another shows this to be false.
+- The treasury shares of a filing are in shares. A filing that gives their cost under a share element
+  shows this to be false.
+
+### Decision
+
+1. **If the component counts the issued shares, the total is the component less the treasury
+   shares.** The rule is `core/share-total/issued-less-treasury@1`, the confidence `Derived`, and
+   `inputs` the keys of both counts.
+2. **One comparison decides for all dates of a filing.** The statement of equity repeats earlier
+   dates without an issued count. A test per date would give 784M again for 2022-12-31.
+3. **The plain value of a date decides first, then the issued count.** With a plain value, the
+   component counts the issued shares if it fits better after the subtraction. With an issued count,
+   the component must equal it within 0.5%, and the weighted average shares must not contradict.
+4. **A date without treasury shares gives no total.** The issued count is known to be wrong there. An
+   earlier filing can still give the total.
+5. Decision 3 stays: a plain value wins.
+
+### Measurements
+
+Source: the SEC financial statement and notes files of 2014 Q4, 2015 Q1, 2026-02, and 2026-03, and a
+file of 2026-06, read on 2026-12-23. They hold 2,590 10-K and 10-Q filings with a total from the
+component, for 5,865 dates.
+
+| Measure | Plain value decides | Issued count decides |
+| ------- | ------------------- | -------------------- |
+| Filings with a corrected total | 192 | 113 |
+| Dates with a corrected total | 290 | 341 |
+| Dates without a total now | 127 | 98 |
+| Filings whose corrected count lies closer to the average shares of the same date | 164 of 175 | 106 of 106 |
+| Dates closer to a plain total of another filing | 204 of 205 | 4 of 14 |
+
+- The average shares are part of the test in the last column, so 106 of 106 proves nothing alone.
+- The one date in the first column is US Foods: 224.8M against a plain total of 225M, which is
+  rounded.
+- The 10 dates in the last column belong to Logitech, Mohawk, Tyler Technologies, and Artivion. The
+  plain total of their other filing equals the issued count, so the company tags it wrongly there
+  too. Decision 5 keeps that value.
+- In 8 filings, the average shares contradict the issued count, and the total stays. PBF Energy is
+  such a company.
+- Gold shows the uncorrected count for at least one of these dates at 173 companies, in the release
+  of 2026-12-23.
+
+### Options Considered
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): one decision per filing, from the plain value or the issued count** | 305 filings corrected |
+| B: the issued count only | 113 filings corrected. Union Pacific stays wrong |
+| C: a test per date | Earlier dates without an issued count stay wrong |
+| D: always subtract the treasury shares | Wrong where the component already leaves them out, such as PBF Energy |
+
+### Consequences
+
+- Silver needs a replay of the transform before gold shows the corrected counts.
+- `split_events` compares two totals of one rule only, so a change from the old rule to the new one
+  shows no split.
+- A company that reports its treasury shares as `CommonStockSharesOutstanding` on the treasury
+  component keeps its uncorrected total. The files of 2014 and 2015 hold most of these filings.
+
 ## Options Considered
 
 Measured on 2026-12-15 on `main` at `5b951074`.

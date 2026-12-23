@@ -329,7 +329,9 @@ pub struct FilingRows {
   filing that gives no count without dimensions, but gives one on the equity component of common
   stock. It runs after the alias rule
   ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its rule is
-  `core/share-total/common-stock`. No rule adds the classes of stock, so a filing that counts its
+  `core/share-total/common-stock`. If the component counts the issued shares, the total is that count
+  less the treasury shares, with the rule `core/share-total/issued-less-treasury` (`xbrl/DESIGN.md`,
+  "Issued Shares on the Component"). No rule adds the classes of stock, so a filing that counts its
   shares only per class has no total
   ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 6
   to 12 holds the sum over the classes. A full replay corrects it: `transform-notes` for the Notes

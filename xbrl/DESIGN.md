@@ -1934,6 +1934,9 @@ A filing can give no count without dimensions, but give one on the equity compon
 2. Else the equity component of the first `ComponentRole` gives its value, with the rule
    `core/share-total/common-stock@1` and confidence `Synonym`. A conflict on that component
    blocks the total, and the next role does not fill in.
+3. If that component counts the issued shares, the total is its value less the treasury shares, with
+   the rule `core/share-total/issued-less-treasury@1` and confidence `Derived`. See "Issued Shares on
+   the Component".
 
 No rule adds the classes of stock. So a filing that counts its shares only per class has no total
 ([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
@@ -1941,6 +1944,35 @@ No rule adds the classes of stock. So a filing that counts its shares only per c
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
 it has exactly one pair, a component with a role of that plug-in. The rule names no axis and no
 member.
+
+#### Issued Shares on the Component
+
+Some companies tag the issued shares as `CommonStockSharesOutstanding` on the component of common
+stock, and the shares they hold themselves as treasury shares on another component. Example: Fiserv
+at 2025-12-31 gives 784M on the component and holds 250M, so 534M shares are outstanding.
+`core::issued_shares` finds such a filing and subtracts the treasury shares
+([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 3).
+
+**One decision per filing and entity.** The statement of equity repeats earlier dates, for which the
+filing gives no issued count. So the latest date with treasury shares that allows a comparison
+decides for every date of the filing:
+
+| The filing gives for that date | The component counts the issued shares if |
+| ------------------------------ | ----------------------------------------- |
+| A plain value of the shares outstanding | The component less the treasury shares lies closer to the plain value than the component does |
+| Else an issued count | The component lies within 0.5% of the issued count, and the component less the treasury shares lies closer to the latest basic weighted average shares. Without an average, the issued count alone decides |
+| Neither | Never |
+
+- **The average is a guard.** PBF Energy holds 32M treasury shares and gives 117M on the component and
+  as issued. Its average is 114M, so 117M is the count outstanding and stays.
+- **The treasury shares of a date** come from a component of equity, else from the value without
+  dimensions. If two components disagree, the value without dimensions counts. A negative count
+  loses its sign.
+- **No usable treasury shares, no total.** If a date of such a filing has none, or has at least as
+  many as issued shares, the filing gives no total for the date. An earlier filing can still give
+  one.
+- **Limit.** A plain value always wins, also if the company tags its issued shares as the plain
+  value.
 
 ### Share Counts as Filed
 

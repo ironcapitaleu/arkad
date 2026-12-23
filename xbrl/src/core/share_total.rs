@@ -18,8 +18,10 @@ use super::dedup::Copies;
 use super::elements::{CanonicalElementKind, ShareCountConcept};
 use super::fact::{AsIsFact, Dimensions, FactKey, FactValue};
 use super::filing::EntityId;
+use super::issued_shares::subtract_treasury;
 use super::period::Period;
 use super::rule::RuleId;
+use super::share_place::share_places;
 use super::taxonomy::registry::Registry;
 use super::taxonomy::share_class::{ComponentMember, ComponentRole, ShareClassAxes};
 
@@ -39,6 +41,10 @@ pub const COMMON_STOCK: &str = "core/share-total/common-stock@1";
 /// [`ComponentRole::ALL`] gives its value, with the rule [`COMMON_STOCK`] and confidence
 /// [`Confidence::Synonym`]. A conflict on that component blocks the total, and the next role does
 /// not fill in. `inputs` of a blocked total names each rank with a conflict, sorted.
+///
+/// If the component of common stock counts the issued shares, the total is that count less the
+/// treasury shares, with the rule [`ISSUED_LESS_TREASURY`](super::issued_shares::ISSUED_LESS_TREASURY)
+/// and confidence [`Confidence::Derived`]. A date without treasury shares then gets no total.
 ///
 /// No rule adds the classes of stock. A filing that counts its shares only per class gets no total.
 #[must_use]
@@ -61,18 +67,22 @@ pub fn add_share_totals(
             groups.entry(key).or_default().push((role, ranks));
         }
     }
+    let totals = groups
+        .values()
+        .filter_map(|components| total(components, element, registry))
+        .collect();
+    let places = share_places(copies, registry);
     let mut candidates = resolved.candidates;
-    for (key, components) in groups {
-        let has_total = candidates.iter().any(|candidate| {
+    let mut added = subtract_treasury(totals, &candidates, &places);
+    added.retain(|total| {
+        !candidates.iter().any(|candidate| {
             candidate.concept == element
                 && candidate.dimensions.is_empty()
-                && candidate.entity == key.entity
-                && candidate.period == key.period
-        });
-        if !has_total {
-            candidates.extend(total(&components, element, registry));
-        }
-    }
+                && candidate.entity == total.entity
+                && candidate.period == total.period
+        })
+    });
+    candidates.extend(added);
     FilingCandidates {
         candidates,
         findings: resolved.findings,

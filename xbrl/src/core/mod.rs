@@ -30,6 +30,7 @@
 //! - [`form`]: The form type of a filing as filed.
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
+//! - [`issued_shares`]: The correction of a share total that counts the issued shares.
 //! - [`member_label`]: The label that a filing gives one member of an axis.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
@@ -73,6 +74,7 @@ pub mod fiscal_year_end;
 pub mod form;
 pub mod graph;
 pub mod invalid_value;
+pub mod issued_shares;
 pub mod member_label;
 pub mod period;
 pub mod period_identity;

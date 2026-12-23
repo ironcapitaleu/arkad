@@ -46,6 +46,16 @@ pub fn add_share_places(
     copies: &Copies<'_>,
     registry: &Registry<'_>,
 ) -> FilingCandidates {
+    let mut candidates = resolved.candidates;
+    candidates.extend(share_places(copies, registry));
+    FilingCandidates {
+        candidates,
+        findings: resolved.findings,
+    }
+}
+
+/// Returns the candidates that [`add_share_places`] adds.
+pub(super) fn share_places(copies: &Copies<'_>, registry: &Registry<'_>) -> Vec<Candidate> {
     let reported = copies.facts.iter().filter_map(|fact| {
         let FactValue::Numeric(value) = &fact.value else {
             return None;
@@ -61,12 +71,7 @@ pub fn add_share_places(
         let inputs = ranks.iter().map(|rank| rank.key()).collect();
         place_candidate(ranks[0], registry, CandidateValue::Blocked, inputs)
     });
-    let mut candidates = resolved.candidates;
-    candidates.extend(reported.chain(blocked));
-    FilingCandidates {
-        candidates,
-        findings: resolved.findings,
-    }
+    reported.chain(blocked).collect()
 }
 
 /// Returns the candidate of `fact` under its own dimension, or `None` if the fact does not count
