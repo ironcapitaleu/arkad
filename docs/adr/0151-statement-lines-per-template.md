@@ -52,9 +52,13 @@ Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
 | `bank` | 331 | 94%, 5% | 100%, 6% | 29%, 10% | 55%, 10% |
-| `insurer` | 107 | 96%, 11% | 100%, 19% | 13%, 4% | 22%, 6% |
-| `industrial` | 1,539 | 23%, 16% | 69%, 32% | 24%, 8% | 25%, 12% |
-| `real_estate` | 119 | 96%, 94% | 100%, 100% | 100%, 100% | 16%, 7% |
+| `insurer` | 107 | 96%, 13% | 100%, 19% | 13%, 4% | 23%, 6% |
+| `industrial` | 1,539 | 23%, 18% | 69%, 33% | 24%, 8% | 25%, 12% |
+| `real_estate` | 119 | 96%, 95% | 100%, 100% | 100%, 100% | 16%, 7% |
+
+The lines add up to more than the total in 5 of 331 banks for `Assets`, and in 3 of 107 insurers and 17
+of 1,253 industrial companies for `Liabilities`. An overlap decreases the other share, so the shares
+are too low by a small amount.
 
 Which lines a company shows:
 
@@ -86,7 +90,7 @@ How a cash flow line with several elements gets its value:
   filing resolves them, so `transform_version` increases and a full replay follows.
 - In 27 filings, the sum of debt repaid counts an amount twice, and in 30, the sum of debt issued.
 - If a 10-K and its 10-Qs report different lines, a fourth quarter of a sum mixes two sets of lines.
-- The liabilities of industrial companies miss the target at 32%. Real estate misses it for three
+- The liabilities of industrial companies miss the target at 33%. Real estate misses it for three
   totals.
 - The company page of a bank shows no operating income.
 - [ADR 0154](0154-gold-publishes-the-lines-of-a-template.md) says how gold publishes the lines.

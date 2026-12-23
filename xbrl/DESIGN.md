@@ -1944,9 +1944,23 @@ lines and its other line.
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
 | `bank` | 331 | 94%, then 5% | 100%, then 6% | 29%, then 10% | 55%, then 10% |
-| `insurer` | 107 | 96%, then 11% | 100%, then 19% | 13%, then 4% | 22%, then 6% |
-| `industrial` | 1,539 | 23%, then 16% | 69%, then 32% | 24%, then 8% | 25%, then 12% |
-| `real_estate` | 119 | 96%, then 94% | 100%, then 100% | 100%, then 100% | 16%, then 7% |
+| `insurer` | 107 | 96%, then 13% | 100%, then 19% | 13%, then 4% | 23%, then 6% |
+| `industrial` | 1,539 | 23%, then 18% | 69%, then 33% | 24%, then 8% | 25%, then 12% |
+| `real_estate` | 119 | 96%, then 95% | 100%, then 100% | 100%, then 100% | 16%, then 7% |
+
+Each template counts its own lines and those of every template. An amount in two lines decreases the
+other share without a new name, so the overlaps count too. The other line is negative here:
+
+| Template | `Assets` | `Liabilities` |
+| -------- | -------- | ------------- |
+| `bank` | 5 of 331 | 1 of 331 |
+| `insurer` | 0 of 107 | 3 of 107 |
+| `industrial` | 2 of 1,530 | 17 of 1,253 |
+| `real_estate` | 0 of 118 | 0 of 118 |
+
+The negative other check finds these filings. An overlap that leaves the other line positive gives no
+finding. For example, a company can hold its current lease liability in `AccruedLiabilitiesCurrent`
+and report `OperatingLeaseLiabilityCurrent` in a note.
 
 The target is a median other share of at most 25% for each of the four totals. The bank and the
 insurer meet it. Two cases miss it:
@@ -2005,6 +2019,9 @@ cash flow total. The remaining filings of each row show no difference.
 - **Replaced parts.** If a filing reports `ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities`,
   the sum leaves out `ProceedsFromSaleOfAvailableForSaleSecuritiesDebt` and
   `ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities`.
+- **Net and gross debt lines.** `DebtChange` is a net flow, and `DebtIssued` and `DebtRepaid` are gross
+  flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
+  cash flow fits better with both. So both count, and no rule drops one.
 - **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
   other line then has the wrong sign.
 - **Known limit: fourth quarter.** `core/period/q4-from-fy@1` subtracts nine months from the year. If
@@ -2053,7 +2070,8 @@ The groups of the bank template:
   a value. This line total runs before the alias list, unlike the one of `Revenue`. The
   difference is what the filing takes from its income. `ProvisionForLoanLeaseAndOtherLosses` can
   cover another amount: it differs in 12 of 177 filings. With the difference first,
-  `bank-pretax-income` holds in 271 filings, and with the element first, in 260.
+  `bank-pretax-income` holds in 271 filings, and with the element first, in 260. The difference has
+  the confidence `Computed`, also if the filed element agrees.
 - **Elements for loans only are no alias of the provision.** With elements such as
   `ProvisionForLoanLossesExpensed`, 47 of 297 filings differ from the difference.
 - **`NoninterestIncomeOtherOperatingIncome` is no alias of `NoninterestIncome`.** 184 of the 331
@@ -2120,7 +2138,7 @@ MDB Capital its revenue. The layout rule below leaves the line out.
   of 2.0 million USD, as `Deposits`, which is 63% of its liabilities.
 - Arrow Financial and New Peoples Bankshares report too few members in their 10-Ks of 2025, so their
   `Revenue` stays open for that year.
-- 3 of 331 banks report a security in two lines of the balance sheet, so the lines are more than
+- 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding.
@@ -2166,6 +2184,10 @@ The groups of the insurer template. All are open:
   apart. The other line holds these amounts.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
+- **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` gets
+  no row for an insurer and does not count in the other line of its `Assets`.
+- **Known limit.** Voya Retirement Insurance and UTG report one liability in two of the lines, such as
+  future policy benefits with the claims. The negative other check finds them.
 - **Negative other.** `insurer-assets` and `insurer-liabilities` join the groups of the negative other
   check.
 - **Template check.** One check holds for the insurer:
@@ -2194,7 +2216,7 @@ The members in million USD, for the 10-K of 2025:
 > [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The code does not hold the
 > join yet.
 
-The layout of a statement comes from the groups of its template. Five rules join the groups of
+The layout of a statement comes from the groups of its template. Six rules join the groups of
 `statement::groups()` and those of the template:
 
 1. **One other line per parent.** If an open breakdown of a template shares its parent with a group of
@@ -2203,14 +2225,19 @@ The layout of a statement comes from the groups of its template. Five rules join
    children of the template follow, in the order of the tables above. The children of
    `statement::groups()` follow in their own order. The other line comes last.
 3. **Place of the parent.** The children of `NetInterestIncome` and `Revenue` stand above their
-   parent. The children of every other breakdown stand below it, one level deeper.
+   parent. The children of every other breakdown stand below it. Both stand one level deeper than the
+   parent.
 4. **A template step replaces the steps it spans.** `bank-pretax-income` and `insurer-pretax-income`
-   lead from `Revenue` to `PretaxIncome`. So the layout leaves out `gross-profit`, `operating-income`,
-   and `pretax-income`, with their items and subtotals. The groups still check and derive, because no
+   lead from `Revenue` to `PretaxIncome`. So the layout leaves out the subtotals `GrossProfit` and
+   `OperatingIncome`, and the items of `gross-profit`, `operating-income`, `operating-expenses`, and
+   `pretax-income`. The groups still check and derive, because no
    template removes a group.
 5. **Closed groups.** `assets` and `liabilities` get an other line, because each group opens for a
    balance sheet without current subtotals ("Other" Lines). If all members have a value, the
    other line is 0, and a reader hides it. No other closed group gets an other line.
+6. **No current subtotals for a bank or an insurer.** `CurrentAssets`, `NonCurrentAssets`,
+   `CurrentLiabilities`, and `NonCurrentLiabilities` and their other lines get no row there. Their
+   children take their place, one level below `Assets` or `Liabilities`.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.
@@ -2218,10 +2245,10 @@ an industrial company with `Deposits` has the amount in an other line.
 The income statement of a bank:
 
 ```text
-  Interest income
-  Interest expense
-Net interest income
-Noninterest income
+    Interest income
+    Interest expense
+  Net interest income
+  Noninterest income
 Revenue
   Provision for credit losses
   Noninterest expense
@@ -2232,6 +2259,8 @@ Pretax income
   Income tax expense
   Other items after tax
 Net income
+  Attributable to the parent
+  Attributable to noncontrolling interests
   Other comprehensive income
 Comprehensive income
 ```
@@ -2253,9 +2282,45 @@ Pretax income
   Income tax expense
   Other items after tax
 Net income
+  Attributable to the parent
+  Attributable to noncontrolling interests
   Other comprehensive income
 Comprehensive income
 ```
+
+The assets and liabilities of a bank:
+
+```text
+Assets
+  Cash and equivalents
+    Cash and due from banks
+    Interest-bearing deposits in banks
+    Other cash
+  Securities available for sale
+  Securities held to maturity
+  Loans, net of the allowance
+  Short-term investments
+  Accounts receivable
+  Inventory
+  Property, plant, and equipment
+  Goodwill
+  Intangible assets
+  Operating lease assets
+  Other assets
+Liabilities
+  Deposits
+  Accounts payable
+  Short-term debt
+  Accrued liabilities
+  Deferred revenue
+  Operating lease liabilities, current
+  Long-term debt
+  Operating lease liabilities, noncurrent
+  Deferred tax liabilities
+  Other liabilities
+```
+
+A reader hides a row without a value, so most banks show no inventory.
 
 A company with no template, and a template without lines of its own, has the layout of
 `statement::groups()`.
@@ -3023,9 +3088,11 @@ Element: "Total Assets"
   Tier 4  Computed:  AssetsCurrent + AssetsNoncurrent       -> confidence: Computed
 ```
 
-The first tier that resolves wins. The line total is the one exception: it reads as-is facts, so
-it runs with tiers 1 and 2, after the parts, and its `Computed` value wins over tier 3 (see
-"Revenue of Banks, Utilities, and Producers"). Every resolved value carries which tier produced it.
+The first tier that resolves wins. The line total of `Revenue` is the one exception in the code. It
+reads as-is facts, so it runs with tiers 1 and 2, after the parts. Its `Computed` value wins over
+tier 3 (see "Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs
+more line totals. The one of the provision runs before the alias list (see "Lines of the Bank").
+Every resolved value carries which tier produced it.
 
 The level of a derived or computed fact is the weakest of its own level and the levels of its
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.
