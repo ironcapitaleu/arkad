@@ -1,7 +1,7 @@
 //! # Acceptance Test A1: Roll-Ups per 10-K
 //!
 //! Runs the rules of the standardized layer on each fixture 10-K alone: `core/dedup/more-precise@1`,
-//! tiers 1 and 2 with [`UsGaap`], `core/dedup/newest-filing@1`, `core/period/q4-from-fy@1`, and the
+//! tiers 1 and 2 with [`UsGaap`], `core/dedup/newest-filing@1`, `core/period/q4-from-fy@2`, and the
 //! derivation from a closed group. For the fiscal year of the 10-K, each test lists the 11 roll-ups
 //! of the spike that map to a standard concept, with the confidence, the rule, the value in USD,
 //! and the scope if the value has one, or `open` if no rule gives one. A roll-up of the balance

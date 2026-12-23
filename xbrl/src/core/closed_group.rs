@@ -50,7 +50,7 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// Applies the rules `core/roll-up/<group>@1` to the series of one entity, and returns the derived
 /// facts.
 ///
-/// `fourth_quarters` holds the facts of `core/period/q4-from-fy@1` for the same series. The rule
+/// `fourth_quarters` holds the facts of `core/period/q4-from-fy@2` for the same series. The rule
 /// reads them as it reads `series.facts`.
 ///
 /// A closed group with exactly one unknown member gives that member: the parent, the start of a
