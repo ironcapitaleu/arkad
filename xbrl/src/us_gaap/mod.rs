@@ -1446,6 +1446,38 @@ mod tests {
                 "us-gaap/alias/deposits-change@1",
             ),
             (
+                IncomeStatementConcept::OperatingInterestIncome.element(),
+                "us-gaap/alias/operating-interest-income@1",
+            ),
+            (
+                IncomeStatementConcept::OperatingInterestExpense.element(),
+                "us-gaap/alias/operating-interest-expense@1",
+            ),
+            (
+                IncomeStatementConcept::NetInterestIncome.element(),
+                "us-gaap/alias/net-interest-income@1",
+            ),
+            (
+                IncomeStatementConcept::NoninterestIncome.element(),
+                "us-gaap/alias/noninterest-income@1",
+            ),
+            (
+                IncomeStatementConcept::ProvisionForCreditLosses.element(),
+                "us-gaap/alias/provision-for-credit-losses@1",
+            ),
+            (
+                IncomeStatementConcept::NoninterestExpense.element(),
+                "us-gaap/alias/noninterest-expense@1",
+            ),
+            (
+                IncomeStatementConcept::CompensationExpense.element(),
+                "us-gaap/alias/compensation-expense@1",
+            ),
+            (
+                IncomeStatementConcept::OccupancyExpense.element(),
+                "us-gaap/alias/occupancy-expense@1",
+            ),
+            (
                 IncomeStatementConcept::PremiumsEarned.element(),
                 "us-gaap/alias/premiums-earned@1",
             ),
@@ -1689,6 +1721,10 @@ mod tests {
             concept("us-gaap", "ShortTermBorrowings"),
             concept("us-gaap", "InterestExpenseNonoperating"),
             concept("us-gaap", "InterestExpenseOperating"),
+            concept(
+                "us-gaap",
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            ),
         ];
 
         let result: Vec<ConceptName> = us_gaap
@@ -2840,7 +2876,7 @@ mod tests {
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const INCOME_STATEMENT: [CanonicalElementKind; 18] = [
+    const INCOME_STATEMENT: [CanonicalElementKind; 26] = [
         IncomeStatementConcept::CostOfRevenue.element(),
         IncomeStatementConcept::GrossProfit.element(),
         IncomeStatementConcept::SellingGeneralAdmin.element(),
@@ -2853,6 +2889,14 @@ mod tests {
         IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest.element(),
         PerShareConcept::EarningsPerShareBasic.element(),
         PerShareConcept::EarningsPerShareDiluted.element(),
+        IncomeStatementConcept::OperatingInterestIncome.element(),
+        IncomeStatementConcept::OperatingInterestExpense.element(),
+        IncomeStatementConcept::NetInterestIncome.element(),
+        IncomeStatementConcept::NoninterestIncome.element(),
+        IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        IncomeStatementConcept::NoninterestExpense.element(),
+        IncomeStatementConcept::CompensationExpense.element(),
+        IncomeStatementConcept::OccupancyExpense.element(),
         IncomeStatementConcept::PremiumsEarned.element(),
         IncomeStatementConcept::NetInvestmentIncome.element(),
         IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
@@ -3992,7 +4036,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    // The test writes out the alias list of each income statement concept, so it passes 100 lines.
+    // The test writes out every income statement concept with its alias list in one place, so a list
+    // that changes fails it.
     #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_income_statement_concepts_in_priority_order_when_created() {
@@ -4070,6 +4115,52 @@ mod tests {
                     concept("us-gaap", "EarningsPerShareDiluted"),
                     concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
                 ],
+            ),
+            (
+                IncomeStatementConcept::OperatingInterestIncome.element(),
+                rule("us-gaap/alias/operating-interest-income@1"),
+                vec![
+                    concept("us-gaap", "InterestAndDividendIncomeOperating"),
+                    concept("us-gaap", "InterestIncomeOperating"),
+                ],
+            ),
+            (
+                IncomeStatementConcept::OperatingInterestExpense.element(),
+                rule("us-gaap/alias/operating-interest-expense@1"),
+                vec![
+                    concept("us-gaap", "InterestExpenseOperating"),
+                    concept("us-gaap", "InterestExpense"),
+                ],
+            ),
+            (
+                IncomeStatementConcept::NetInterestIncome.element(),
+                rule("us-gaap/alias/net-interest-income@1"),
+                vec![concept("us-gaap", "InterestIncomeExpenseNet")],
+            ),
+            (
+                IncomeStatementConcept::NoninterestIncome.element(),
+                rule("us-gaap/alias/noninterest-income@1"),
+                vec![concept("us-gaap", "NoninterestIncome")],
+            ),
+            (
+                IncomeStatementConcept::ProvisionForCreditLosses.element(),
+                rule("us-gaap/alias/provision-for-credit-losses@1"),
+                vec![concept("us-gaap", "ProvisionForLoanLeaseAndOtherLosses")],
+            ),
+            (
+                IncomeStatementConcept::NoninterestExpense.element(),
+                rule("us-gaap/alias/noninterest-expense@1"),
+                vec![concept("us-gaap", "NoninterestExpense")],
+            ),
+            (
+                IncomeStatementConcept::CompensationExpense.element(),
+                rule("us-gaap/alias/compensation-expense@1"),
+                vec![concept("us-gaap", "LaborAndRelatedExpense")],
+            ),
+            (
+                IncomeStatementConcept::OccupancyExpense.element(),
+                rule("us-gaap/alias/occupancy-expense@1"),
+                vec![concept("us-gaap", "OccupancyNet")],
             ),
             (
                 IncomeStatementConcept::PremiumsEarned.element(),
@@ -4310,21 +4401,51 @@ mod tests {
             (
                 IncomeStatementConcept::PretaxIncome.element(),
                 PartAliases {
-                    rule: rule("us-gaap/part/pretax-income@1"),
-                    parts: vec![concept(
-                        "us-gaap",
-                        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
-                    )],
-                    own_other_parts: vec![],
-                    other_part_totals: vec![],
-                    parts_checked_for_segments: vec![],
-                    other_parts: vec![
-                        concept("us-gaap", "IncomeLossFromEquityMethodInvestments"),
+                    rule: rule("us-gaap/part/pretax-income@2"),
+                    parts: vec![
                         concept(
                             "us-gaap",
-                            "IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
+                            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
                         ),
                     ],
+                    own_other_parts: vec![
+                        (
+                            concept(
+                                "us-gaap",
+                                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                            ),
+                            vec![
+                                concept("us-gaap", "IncomeLossFromEquityMethodInvestments"),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
+                                ),
+                            ],
+                        ),
+                        (
+                            concept(
+                                "us-gaap",
+                                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                            ),
+                            vec![
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                                ),
+                            ],
+                        ),
+                    ],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
+                    other_parts: vec![],
                 },
             ),
         ];
@@ -5023,7 +5144,7 @@ mod tests {
 
         let expected_result = vec![(
             IncomeStatementConcept::PretaxIncome.element(),
-            rule("us-gaap/part/pretax-income@1"),
+            rule("us-gaap/part/pretax-income@2"),
             Some(Confidence::Synonym),
         )];
 
@@ -7971,6 +8092,319 @@ mod tests {
         )];
 
         let result = reported_values(&facts, BalanceSheetConcept::CashAndDueFromBanks.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_net_interest_income_for_the_2025_income_statement_of_jpmorgan_chase() {
+        let facts = facts_of(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/net-interest-income@1"),
+            BigDecimal::from(95_443_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::NetInterestIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_noninterest_income_for_the_2025_income_statement_of_jpmorgan_chase() {
+        let facts = facts_of(&[("NoninterestIncome", "87004000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/noninterest-income@1"),
+            BigDecimal::from(87_004_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::NoninterestIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_noninterest_expense_for_the_2025_income_statement_of_jpmorgan_chase() {
+        let facts = facts_of(&[("NoninterestExpense", "95640000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/noninterest-expense@1"),
+            BigDecimal::from(95_640_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::NoninterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_provision_for_credit_losses_for_the_2025_income_statement_of_jpmorgan_chase()
+    {
+        let facts = facts_of(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+            ("ProvisionForLoanLeaseAndOtherLosses", "14212000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/provision-for-credit-losses@1"),
+            BigDecimal::from(14_212_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_difference_as_the_provision_when_the_filed_element_holds_another_amount() {
+        let facts = facts_of(&[
+            ("InterestIncomeExpenseNet", "1000"),
+            ("InterestIncomeExpenseAfterProvisionForLoanLoss", "900"),
+            ("ProvisionForLoanLeaseAndOtherLosses", "130"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/provision-for-credit-losses@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filed_provision_when_net_interest_income_after_the_provision_has_no_value() {
+        let facts = facts_of(&[
+            ("InterestIncomeExpenseNet", "1000"),
+            ("ProvisionForLoanLeaseAndOtherLosses", "130"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/provision-for-credit-losses@1"),
+            BigDecimal::from(130),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_negative_provision_when_the_bank_releases_its_allowance() {
+        let facts = facts_of(&[
+            ("InterestIncomeExpenseNet", "3914000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "4438000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/provision-for-credit-losses@1"),
+            BigDecimal::from(-524_000_000),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::ProvisionForCreditLosses.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_domestic_pretax_income_when_the_filing_reports_no_foreign_pretax_income() {
+        let facts = facts_of(&[(
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+            "238914000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/pretax-income@2"),
+            BigDecimal::from(238_914_000),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_domestic_pretax_income_when_the_filing_also_reports_equity_method_income() {
+        let facts = facts_of(&[
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                "500",
+            ),
+            ("IncomeLossFromEquityMethodInvestments", "20"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/pretax-income@2"),
+            BigDecimal::from(500),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filing_reports_domestic_next_to_foreign_pretax_income()
+    {
+        let facts = facts_of(&[
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                "500",
+            ),
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                "100",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_equity_method_income_blocks_the_wider_part_next_to_the_domestic_part()
+     {
+        let facts = facts_of(&[
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                "500",
+            ),
+            ("IncomeLossFromEquityMethodInvestments", "20"),
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                "500",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    // The own other parts count without the tree, so a new release can add a concept that the list
+    // lacks.
+    #[test]
+    fn should_list_each_concept_below_equity_method_income_for_the_wider_part_of_pretax_income() {
+        let us_gaap = UsGaap::new();
+        let equity_method_income = concept("us-gaap", "IncomeLossFromEquityMethodInvestments");
+        let wider_part = concept(
+            "us-gaap",
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+        );
+        let own_other_parts: Vec<ConceptName> = us_gaap
+            .aliases()
+            .iter()
+            .filter(|aliases| aliases.element == IncomeStatementConcept::PretaxIncome.element())
+            .filter_map(|aliases| aliases.parts.as_ref())
+            .flat_map(|parts| parts.own_other_parts.iter())
+            .filter(|(part, _)| *part == wider_part)
+            .flat_map(|(_, others)| others.clone())
+            .collect();
+
+        let expected_result: Vec<ConceptName> = Vec::new();
+
+        let result: Vec<ConceptName> = below(&equity_method_income, us_gaap.calculation_tree())
+            .into_iter()
+            .filter(|child| !own_other_parts.contains(child))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_wider_part_of_pretax_income_when_the_filing_also_reports_its_split_by_country()
+     {
+        let facts = facts_of(&[
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                "600",
+            ),
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                "500",
+            ),
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                "100",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/pretax-income@2"),
+            BigDecimal::from(600),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_part_of_interest_expense_when_it_is_also_the_operating_interest_expense() {
+        let facts = facts_of(&[("InterestExpenseOperating", "97898000000")]);
+
+        let expected_result = (
+            vec![(
+                rule("us-gaap/part/interest-expense@2"),
+                BigDecimal::from(97_898_000_000_i64),
+                Confidence::Synonym,
+            )],
+            vec![(
+                rule("us-gaap/alias/operating-interest-expense@1"),
+                BigDecimal::from(97_898_000_000_i64),
+                Confidence::Exact,
+            )],
+        );
+
+        let result = (
+            reported_values(&facts, IncomeStatementConcept::InterestExpense.element()),
+            reported_values(
+                &facts,
+                IncomeStatementConcept::OperatingInterestExpense.element(),
+            ),
+        );
 
         assert_eq!(result, expected_result);
     }

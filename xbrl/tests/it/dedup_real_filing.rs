@@ -139,6 +139,7 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
             IncomeStatementConcept::NetIncomeAttributableToParent.element(),
             4,
         ),
+        (IncomeStatementConcept::CompensationExpense.element(), 4),
         (CashFlowConcept::NetChangeInCash.element(), 2),
         (CashFlowConcept::ExchangeRateEffect.element(), 2),
         (CashFlowConcept::CashAndRestrictedCash.element(), 4),
@@ -410,7 +411,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 }
 
 #[test]
-fn should_give_117_standardized_facts_in_45_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
+fn should_give_121_standardized_facts_in_46_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
     let facts = parse_notes_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -421,7 +422,7 @@ fn should_give_117_standardized_facts_in_45_concepts_when_the_dedup_rules_run_on
 }
 
 #[test]
-fn should_give_117_standardized_facts_in_45_concepts_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_give_121_standardized_facts_in_46_concepts_when_the_dedup_rules_run_on_the_instance_facts()
  {
     let facts = parse_instance_fixture().facts;
 
@@ -541,6 +542,10 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         (
             IncomeStatementConcept::NetIncomeAttributableToParent.element(),
             rule("us-gaap/alias/net-income-attributable-to-parent@1"),
+        ),
+        (
+            IncomeStatementConcept::CompensationExpense.element(),
+            rule("us-gaap/alias/compensation-expense@1"),
         ),
         (
             CashFlowConcept::NetChangeInCash.element(),
@@ -681,7 +686,7 @@ const fn june(concept: CanonicalElementKind, year: i16) -> ShortKey {
     (concept, Some(date(year, 6, 1)), date(year, 6, 30), 0)
 }
 
-/// The series keys of the 24 short durations of the fixture filing: June 2025 and June 2026 for 12
+/// The series keys of the 26 short durations of the fixture filing: June 2025 and June 2026 for 13
 /// standard concepts. Each holds its exact start.
 fn expected_short_keys() -> Vec<ShortKey> {
     vec![
@@ -703,6 +708,8 @@ fn expected_short_keys() -> Vec<ShortKey> {
             IncomeStatementConcept::NetIncomeAttributableToParent.element(),
             2026,
         ),
+        june(IncomeStatementConcept::CompensationExpense.element(), 2025),
+        june(IncomeStatementConcept::CompensationExpense.element(), 2026),
         june(
             IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
             2025,
@@ -737,7 +744,7 @@ fn expected_short_keys() -> Vec<ShortKey> {
 }
 
 #[test]
-fn should_key_each_of_the_24_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_notes_facts()
+fn should_key_each_of_the_26_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_notes_facts()
  {
     let facts = parse_notes_fixture().facts;
 
@@ -749,7 +756,7 @@ fn should_key_each_of_the_24_june_values_on_its_exact_start_when_the_dedup_rules
 }
 
 #[test]
-fn should_key_each_of_the_24_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_key_each_of_the_26_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_instance_facts()
  {
     let facts = parse_instance_fixture().facts;
 
