@@ -41,6 +41,7 @@ static ALLOCATOR: dhat::Alloc = dhat::Alloc;
 ///
 /// The list files of the older series units are the largest. The first store holds as many of them
 /// as the reader reads at once, so both stores reach the same bytes in flight.
+/// If `LIST_FILES_IN_FLIGHT` changes, set `older_series_units` to the same value.
 const HISTORY: SeriesHistory = SeriesHistory {
     candidates_units: 6,
     entities_per_unit: 2_000,
