@@ -4,10 +4,11 @@
 //! concepts.
 //!
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
-//! one total across releases. It holds no part of the total. `DebtChange` and `StockIssued` are the
-//! exceptions: each later concept of their lists is a part, and a sibling that no other concept maps
-//! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
-//! commercial paper next to other short-term debt.
+//! one total across releases. It holds no part of the total, with three exceptions. In the lists of
+//! `DebtChange` and `StockIssued`, each later concept is a part, and a sibling that no other concept
+//! maps lands in the other line. The part rule would drop the filed part next to a sibling, such as
+//! the commercial paper next to other short-term debt. The second concept of
+//! `PolicyholderBenefitsAndClaims` can hold only the claims, so the value can be too low.
 //!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`.
@@ -1325,8 +1326,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ConceptDefinition::new(
         IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
         // The second concept is the row of the incurred claims in the roll-forward of the liability.
-        // It can leave out other benefits. It names no scope: `xbrl/DESIGN.md`, "Lines of the
-        // Insurer", lists it as a known limit.
+        // It can leave out other benefits, so the value can be too low.
         &[
             "PolicyholderBenefitsAndClaimsIncurredNet",
             "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
