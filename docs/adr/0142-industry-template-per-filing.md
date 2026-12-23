@@ -94,6 +94,70 @@ Consequences: a full replay replaces the Notes row with the instance row, and th
 change. The series step of STA-876 makes its own choice. A count that shows many filings of the case
 that separates A from C reopens this amendment.
 
+## Amendment 2: A Segment Member Has Rules of Its Own, Without the SIC Code
+
+Date: 2026-12-23. Decided by the agent of
+[STA-878](https://linear.app/state-machine/issue/STA-878), accessed 2026-12-23. Reason:
+decision 5 lets a segment member have a row, and the open question leaves its rules to
+STA-878. The seven rules do not fit a member. The SIC code names the industry of the company, so `insurance-carrier` makes the railroad
+and energy member of Berkshire Hathaway an insurer. Few members report `Liabilities`, the whole of two
+rules: 71 of the 1,312 below.
+
+1. **A member with `Assets` gets a template from five rules of its own.** They run in
+   this order, and the first match wins:
+
+   | Name | Template | The rule matches if the member reports |
+   | ---- | -------- | -------------------------------------- |
+   | `classified` | `industrial` | `AssetsCurrent` |
+   | `deposits` | `bank` | Deposits of at least 25% of its assets |
+   | `policy-liabilities` | `insurer` | Policy liabilities of at least 10% of its assets |
+   | `real-estate` | `real_estate` | Real estate of at least 40% of its assets |
+   | `property` | `industrial` | Property, plant, and equipment of at least 40% of its assets |
+
+2. **No rule reads the SIC code or the template of the company.**
+3. **A member that matches no rule gets no template.** There is no `default`.
+4. **A member is one pair on an axis of business segments, products, or regions.** A member with
+   `Assets` only next to a second axis gets no template.
+
+Measured on 2026-12-23 on the 10-K and 10-Q filings of the Notes files of February, March, and
+October 2026. They hold 1,312 members with positive `Assets` at the period of report, of 415 companies:
+
+| Rule | Members | Companies |
+| ---- | ------- | --------- |
+| `classified` | 17 | 7 |
+| `deposits` | 7 | 3 |
+| `policy-liabilities` | 25 | 12 |
+| `real-estate` | 5 | 1 |
+| `property` | 20 | 12 |
+| No rule | 1,238 | 401 |
+
+- **Limit of 10%.** Berkshire's `InsuranceAndOther` has policy liabilities of 18.5% of its assets at
+  2025-12-31, and 17.6% at 2026-09-30. The Context figure of 17% leaves out its policyholder funds. The
+  life segment of Brighthouse Financial has 10.4%. The asset manager of Principal has 8.8%, so 10%
+  keeps it out.
+- **No upper limit.** A member can lend its deposits to another member. The Virgin Islands of First
+  BanCorp have deposits of 276% of their assets. For a filing, an upper limit catches an asset
+  that is tagged as a deposit. For a member, the whole is its assets, so an asset cannot exceed it.
+- **`property`.** It gives Berkshire's `RailroadUtilitiesAndEnergy` the template `industrial`, with a
+  share of 75.0%. Without it, that member has none.
+
+| Option | Railroad and energy member | A member that reports only `Assets` |
+| ------ | -------------------------- | ----------------------------------- |
+| **A (chosen): own rules, no `default`** | `industrial` | None |
+| B: the seven rules of a filing | `insurer`, from the SIC code | `insurer`, `real_estate`, or `industrial`, from the SIC code or `default` |
+| C: own rules, with `default` | `industrial` | `industrial` |
+| D: the template of the company | `insurer` | That of the company |
+
+- C calls a member industrial although nothing shows it: 690 of the 1,312 members report only
+  `Assets`.
+- D says nothing that a reader cannot read from the company.
+
+Consequences: 74 of the 1,312 members get a template, and every other segment stays without one.
+`property` also matches a segment that tags its real estate as `PropertyPlantAndEquipmentNet`, such
+as the real estate segment of Icahn Enterprises (70.0%). Two segments of Aflac, Japan (1.4%) and the
+United States (0.4%), get none, although they sell insurance. No rule finds a broker-dealer. A
+segment with a wrong template reopens the limit of its rule.
+
 ## Options Considered
 
 ### Source of the Template

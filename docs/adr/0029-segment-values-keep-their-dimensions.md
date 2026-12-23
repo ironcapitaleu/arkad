@@ -203,6 +203,34 @@ in an instance unit, for example a filing whose `lab.xml` the store does not hol
 - The gold `segments` table reads the dataset in a later ticket (STA-764). Until then, it keeps
   `gold/segment_labels.csv`.
 
+## Amendment 4: A Segment Fact Gives a Candidate of Total Debt
+
+Date: 2026-12-23. Decided by the agent of
+[STA-878](https://linear.app/state-machine/issue/STA-878), accessed 2026-12-23.
+
+**Reason.** [ADR 0150](0150-total-debt-as-its-own-concept.md) adds the disclosure concept `TotalDebt`.
+Amendment 1 gives a segment fact no candidate of a disclosure concept. It asks for a further
+amendment for each new kind that holds values per segment. Berkshire Hathaway
+reports its debt only per segment member.
+
+**Decision.** A segment fact gives a candidate of `TotalDebt`. Every other disclosure concept stays as
+Amendment 1 says.
+
+| Option | Debt of a segment | Per-share values, share counts, and maturities of a segment |
+| ------ | ----------------- | ----------------------------------------------------------- |
+| **A: `TotalDebt` only (chosen)** | A candidate | No candidate |
+| B: every disclosure concept | A candidate | Candidates that count the shares of the whole company |
+| C: no change | No candidate | No candidate |
+
+- The debt of a segment is an amount of that segment, as its cash is. The reason of Amendment 1, that
+  a per-share value divides by the shares of the whole company, does not hold for it.
+- `candidates` gains few rows. At most 12 filers report one of its two elements on an axis of business
+  segments, products, or regions. The count covers the 10-K filings in the Notes files of February and
+  March 2026, read on 2026-12-23.
+
+**Consequence.** The long-term debt that KKR reports per segment as `LongTermDebt` gives no candidate,
+because that element belongs to the maturity ladder.
+
 ## Options Considered
 
 Measured on 2026-11-15 on `2026_10_notes.zip` of the SEC, 978 10-K and 10-Q filings, with the

@@ -466,6 +466,8 @@ sum implements the trait `Summed` (see "Extension Model").
   instant (see "Shares Outstanding" and "Share Counts as Filed").
 - `AverageShares`: `WeightedAverageSharesBasic` and `WeightedAverageSharesDiluted`, the averages
   behind earnings per share (see "Weighted Average Shares").
+- `Debt`: `TotalDebt`, short-term and long-term debt in one figure (see "Total Debt"). The code does not
+  hold it yet.
 - Segments are not a disclosure. A segment value is a standard concept with a member of a segment
   axis, and "Segment Values" says how the tree applies to it.
 
@@ -792,6 +794,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
 | `WeightedAverageSharesBasic`, `WeightedAverageSharesDiluted` | disclosure `AverageShares` |
+| `TotalDebt`, not in the code yet | disclosure `Debt` |
 
 No standard concept holds expenses, gains, or losses. No US GAAP concept holds their totals, no
 rule fills them, and no filer presents them. The cascade holds them in `OperatingExpenses`,
@@ -1318,6 +1321,27 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 - The 5% tolerance rests on US GAAP filings only (ADR 0028). A plug-in maps no ladder alias until
   its design measures its own filings against this tolerance.
 
+### Total Debt
+
+> **Status:** designed, not built. [ADR 0150](../docs/adr/0150-total-debt-as-its-own-concept.md)
+> records why the concept exists.
+
+`TotalDebt` is the short-term and long-term debt of a company in one figure. It is the one concept of
+`DebtConcept`, a disclosure in `elements/disclosure/debt.rs` with the variant `Debt(DebtConcept)`.
+
+| Order | Alias | Scope |
+| ----- | ----- | ----- |
+| 1 | `DebtLongtermAndShorttermCombinedAmount` | None |
+| 2 | `DebtAndCapitalLeaseObligations` | Includes finance leases, the variant of `Scope` that STA-844 adds |
+
+- The rule ID is `us-gaap/alias/total-debt@1`. The concept has no part and no line total.
+- It is an instant in one currency. It implements `Concept` only, because it has no sum, and any
+  period can hold a value. It is not required.
+- A segment value can carry it, unlike every other disclosure concept (see "Concepts a Segment Can
+  Carry").
+- It differs from `LongTermDebtIncludingCurrentMaturities`, which leaves out short-term borrowings.
+- No rule adds `ShortTermDebt` and `LongTermDebt` into it.
+
 ### Shares Outstanding
 
 The disclosure `ShareCount` holds the share counts of a company (see "Share Counts as Filed"). One
@@ -1396,7 +1420,8 @@ A segment value can carry every standard concept of a statement, with the alias 
 consolidated value. It carries no concept of a disclosure. A per-share value counts the shares of
 the whole company, so `EarningsPerShareBasic` with a segment member gives no candidate.
 [ADR 0029, Amendment 1](../docs/adr/0029-segment-values-keep-their-dimensions.md#amendment-1-a-segment-fact-gives-no-candidate-of-a-disclosure-concept)
-records why.
+records why. `TotalDebt` is the one exception (see "Total Debt"). Amendment 4 of the same ADR decides
+it, and the code does not hold it yet.
 
 In the Notes file `2026_10_notes.zip`, 665 of 978 10-K and 10-Q filings report a value on
 `BusinessSegments` (2026-11-15). The concepts that most filings use:
@@ -1451,6 +1476,8 @@ segments. No standard concept holds them, so they stay as-is facts.
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. The line total of "Revenue of Banks, Utilities, and Producers" is the one exception: it
   runs with the parts, on each set of dimensions.
+- **The segment sum**, which is not built, reads segment values and gives a consolidated value (see
+  "Segment Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
 - `FactSet` and the statement output types take only values without dimensions. A segment value
   enters no statement.
@@ -1508,8 +1535,9 @@ unreconciled = consolidated − Σ segment − Σ elimination − Σ corporate
   (the inter-segment revenue of *m*), has no role. "Values With Two Axes" shows it below *m*.
 - A single-segment company gets the same reconciliation with one segment.
 - Axes of kind `Geography` and `Product` get no reconciliation. Their members can overlap, such as
-  `US`, `NonUs`, and `Americas` in one filing, so a sum counts an amount twice. A reader shows their
-  values as reported. "Product Levels" below marks the totals among the product members.
+  `US`, `NonUs`, and `Americas` in one filing, so a sum counts an amount twice. "Segment Sum" adds them
+  only after a test. A reader shows their values as reported.
+  "Product Levels" below marks the totals among the product members.
 - An unreconciled line other than zero gives no finding. The line itself shows the difference.
 - **Silver stores no line of the reconciliation**, as for the other lines. `reconcile` in
   `core/segment.rs` builds the reconciliations of each filing from its candidates. For each candidate, it
@@ -1537,6 +1565,89 @@ of the larger absolute value:
   groups than values with `OperatingSegments`: 1,489 against 1,430.
 - Of 456 cases of one filing, revenue, period, and unit with one segment, 425 (93%) equal the
   consolidated value.
+
+#### Segment Sum
+
+> **Status:** designed, not built.
+> [ADR 0149](../docs/adr/0149-segment-sum-fills-a-missing-value.md) records the options and the
+> measurements.
+
+The segment sum fills a consolidated value that a company reports only per member. For example,
+Berkshire Hathaway files its cash, property, and debt only for `InsuranceAndOther` and
+`RailroadUtilitiesAndEnergy`. The rule adds the two.
+
+**Members.** A member value is a candidate with exactly one pair, on an axis of kind
+`BusinessSegment`, `Geography`, or `Product`. A candidate with a second pair, such as
+`ConsolidationItems` = `OperatingSegments`, is no member value.
+
+**Coverage.** The rule tests one axis of one filing, at one date and in one unit. The members
+that have a candidate of `Assets` there are the **covering members** if all of these hold:
+
+1. There are at least two of them.
+2. None of their `Assets` candidates is blocked or negative.
+3. The filing has a consolidated candidate of `Assets`, and it is not blocked.
+4. Their `Assets` add up exactly to it. No tolerance applies.
+
+A member without `Assets` is ignored. Berkshire also files property for `Railroad` and for
+`UtilitiesAndEnergy`, the two parts of `RailroadUtilitiesAndEnergy`, on the same axis. They report
+no `Assets`, so the sum does not count that property twice.
+
+**Eliminations.** The rule never adds an elimination or a corporate item, for `Assets` or for the
+concept. If the members reach `Assets` only with one, coverage fails.
+
+**Concepts.** The rule fills each concept below `Assets` in the roll-up tree, at any depth, and
+`TotalDebt`. `core` finds the first set from the placements, so a new concept below `Assets`
+joins without a change of the rule. It does not fill `Assets`, `Liabilities`,
+another liability, equity, or a flow.
+
+**The value.** For one concept, the rule gives the sum over the covering members. Two conditions apply:
+
+- Each covering member has a candidate of the concept, and it is not blocked. A member that reports
+  zero counts.
+- The candidates all have the same `Scope`, or none has one.
+
+If one condition fails, the rule gives no value.
+
+**Order.** The rule is the last one in `standardize_series` that gives a value, after
+`derive_from_closed_groups` and before the checks:
+
+- A slot is a concept, a date, and a unit, without dimensions. If the slot has a value from any
+  filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
+- If a conflict blocks the slot, the rule also gives nothing.
+- If several filings give a sum for one slot, the newest in the order of `core/dedup/newest-filing@1`
+  counts.
+- If several axes of that filing give the same sum, the first axis gives the rule ID. Axes sort by
+  their kind, in the order of the table in "Segment Axes", and then by name. If two sums differ, that
+  filing gives no value.
+- The result joins the values that the checks and chronology read. No rule derives another
+  value from it.
+
+**The fact.** It has no dimensions, and these fields:
+
+| Field | Value |
+| ----- | ----- |
+| `rule` | `core/segment-sum/business-segment@1`, `core/segment-sum/geography@1`, or `core/segment-sum/product@1` |
+| `confidence` | `Computed` |
+| `inputs` | The inputs of the member candidates of the concept, sorted by member. The `Assets` of the test are no inputs |
+| `scope` | The scope of the members |
+| `restated` | True if an older filing gives another sum for the slot |
+| `release` | The release of the first member candidate |
+
+**Results.** The values are in millions of USD, from the 10-K filings for 2025:
+
+| Company | Coverage | Result |
+| ------- | -------- | ------ |
+| Berkshire Hathaway | 976,000 + 246,176 = 1,222,176, equal to `Assets` | `CashAndEquivalents` 51,877, `PropertyPlantEquipment` 216,625, `TotalDebt` 129,081 |
+| Berkshire Hathaway, `IntangibleAssets` | The same | No value. Only `InsuranceAndOther` reports them |
+| PACCAR | Holds on `BusinessSegments` | `CashAndEquivalents` 6,307.9. No `Liabilities` from this rule |
+| Ford | Fails: `CompanyExcludingFordCredit` reports no `Assets` | No value. The debt of 21,919 and 141,417 stays per member |
+
+**Known limits.**
+
+- `Assets` proves nothing about debt that sits outside the members. The ADR names this risk.
+- A company that splits its balance sheet on an axis that is no segment axis gets no value, such as
+  Textron on `ConsolidatedEntities`.
+- A member that reports `Assets` only next to a second pair does not count.
 
 #### Product Levels
 
@@ -2102,8 +2213,60 @@ The reason is one line of text. It names what the first condition that holds has
 
 - [ADR 0142](../docs/adr/0142-industry-template-per-filing.md) lists the companies near a limit and
   the industries that no template fits.
-- The SIC code describes the company, not a segment. STA-878 decides which rules and limits apply to
-  a segment member. The rules above run only on the consolidated company.
+- The SIC code describes the company, not a segment. The rules above run only on the consolidated
+  company. "Template of a Segment Member" holds the rules of a member.
+
+#### Template of a Segment Member
+
+> **Status:** designed, not built.
+> [ADR 0142, Amendment 2](../docs/adr/0142-industry-template-per-filing.md#amendment-2-a-segment-member-has-rules-of-its-own-without-the-sic-code)
+> records the options and the measurements.
+
+A segment member can follow another industry than its company. Berkshire Hathaway is an insurer, and
+its member `RailroadUtilitiesAndEnergy` is industrial. So a member has rules of its own.
+
+A member is one pair on an axis of kind `BusinessSegment`, `Geography`, or `Product`. It gets a
+template only if its `Assets` at the balance sheet date of the filing are above zero.
+
+`UsGaap` has five rules for a member. Each `RuleId` is `us-gaap/member-template/<name>@1`:
+
+| Order | Name | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 1 | `classified` | `industrial` | The member reports `AssetsCurrent` |
+| 2 | `deposits` | `bank` | `Deposits` is at least 25% of `Assets` |
+| 3 | `policy-liabilities` | `insurer` | `PolicyLiabilities` is at least 10% of `Assets` |
+| 4 | `real-estate` | `real_estate` | `RealEstate` is at least 40% of `Assets` |
+| 5 | `property` | `industrial` | `PropertyPlantAndEquipmentNet` is at least 40% of `Assets` |
+
+- **No match gives no row.** No rule is a default, and a member never takes the template of its company.
+- **No rule reads the SIC code.** No `TemplateCondition` of a member rule sets `industry`.
+- **Values.** The measures are those of "Measures". `PropertyPlantAndEquipmentNet` is a measure of its
+  one element. Each value has exactly the dimensions of the
+  member, the date and the currency of its `Assets`, and the entity of the filing. "Missing Inputs"
+  holds as for a filing, except its first row and the row on `Assets` with a `Conflict`. A member
+  whose `Assets` have a `Conflict` gets no template.
+- **`classified` flag.** It is true if the member reports `AssetsCurrent` or `LiabilitiesCurrent`.
+- **Reason and inputs.** They follow "Reason and Inputs", for example `PolicyLiabilities 18.5% of
+  Assets` and `PropertyPlantAndEquipmentNet 75.0% of Assets` for the two members of Berkshire
+  Hathaway at 2025-12-31.
+- **Trait.** A plug-in with member rules implements a new trait, so `TemplateRules` does not change:
+
+  ```rust
+  /// The rules that assign an industry template to a segment member.
+  pub trait MemberTemplateRules: TemplateRules {
+      /// The rules in the order in which they run. The first match wins, and no match is no template.
+      fn member_template_rules(&self) -> &[TemplateRule];
+  }
+  ```
+
+  It is a subtrait, because the member rules read `total_assets()` and `classified_concepts()`.
+  `Registry::with_member_template_rules` attaches it, as `with_template_rules` does.
+- `core::template::assign_member_templates(copies, filing, registry) -> Vec<TemplateAssignment>` runs
+  the rules. The vector is sorted by dimensions. The standardize filing step writes one row of
+  `filing_templates` per assignment.
+- **Series step.** It reads only the template of the consolidated company. A segment value gets no
+  check, so the template of a member changes no value of the standardized layer. Gold shows it on
+  the segment.
 
 ### Namespace
 
@@ -2631,6 +2794,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports in place of a total.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
+- `us-gaap/member-template/deposits@1`: a rule that assigns an industry template to a segment member
+  (see "Template of a Segment Member"). No code uses this kind yet.
 - `core/identity/balance-sheet@1`: an accounting identity.
 - `core/roll-up/liabilities@1`: a closed group of the roll-up tree.
 - `core/period/q4-from-fy@1`: a period identity.
@@ -2639,6 +2804,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   gives findings and no value. Its own kind keeps the names of sums apart from other checks.
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
   roles of the segment reconciliation (see "Segment Values").
+- `core/segment-sum/product@1`: the sum of the members of one axis that cover the company, by the kind
+  of the axis (see "Segment Sum"). No code uses this kind yet.
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 
@@ -2671,7 +2838,7 @@ Each element has a tiered resolution chain:
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
 | 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
-| 4 | `Computed` | A sum along the calculation tree of a plug-in, or the line total of a plug-in |
+| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (not built, see "Segment Sum") |
 
 ```
 Element: "Revenue"

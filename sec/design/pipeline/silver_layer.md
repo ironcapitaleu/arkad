@@ -301,7 +301,8 @@ bucket, by their statistics.
 
 > **Status:** decided in [ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md). The
 > standardize filing step writes the row of the consolidated company. It writes no row of a segment
-> member. The series step and gold do not read the dataset yet. STA-876 and STA-877 build the reads.
+> member yet. Amendment 2 of the ADR decides which members get one. The series step and gold do not
+> read the dataset yet. STA-876 and STA-877 build the reads.
 
 One row per filing with an industry template, from the rules of
 [`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#industry-templates). A segment member with a template of
@@ -338,8 +339,10 @@ its own adds one row. The standardize filing step writes the rows next to `candi
   `filing_id`.
 - **One row per filing across sources.** A read runs the steps of [Current Facts](#current-facts), as
   for `candidates`.
-- **Segment members.** This section fixes only the format of their rows. STA-878 decides which
-  members get one.
+- **Segment members.** A member gets a row if one of the member rules of
+  [`xbrl/DESIGN.md`, "Template of a Segment Member"](../../../xbrl/DESIGN.md#template-of-a-segment-member)
+  matches. Its `rule` has the kind `member-template`, for example
+  `us-gaap/member-template/property@1`. A member without a match has no row.
 - **Readers.** The series step takes the template of each period from it. Gold takes the template of
   the latest annual filing that has a row, so a 10-K/A without a balance sheet changes nothing. If no
   annual filing of the company has a row, gold takes the latest quarterly filing that has one.
