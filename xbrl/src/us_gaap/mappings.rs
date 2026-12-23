@@ -1273,6 +1273,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::LoansOriginatedNet.element(),
+        // The second concept names loans only, so it can leave out leases. It is no part: the 2026
+        // calculation tree has no arc between the two.
         &["PaymentsForProceedsFromLoansAndLeases", "PaymentsForProceedsFromLoansReceivable"],
         LOANS_ORIGINATED_NET_RULE,
         false,
