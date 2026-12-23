@@ -1,8 +1,8 @@
 name: Supabase Config
 
 # Compares `supabase/config.toml` and the mail templates with the Supabase project of a GitHub
-# environment. With `apply`, it then pushes them (ADR 0126). A pull request that changes either
-# gets the comparison only, against `development`.
+# environment. With `apply`, it then pushes them (ADR 0126). A pull request that changes the
+# settings, a template, or this file gets the comparison only, against `development`.
 on:
   pull_request:
     paths:
@@ -26,11 +26,12 @@ permissions:
 jobs:
   config:
     name: ${{ inputs.apply && 'Push' || 'Compare' }} Supabase Config
-    # GitHub gives no secret to a pull request from a fork, so the comparison cannot run there. The
-    # job skips it instead of failing.
+    # GitHub gives no Actions secret to a pull request from a fork or from Dependabot, so the
+    # comparison cannot run there. The job skips it instead of failing.
     if: >-
       github.event_name != 'pull_request'
-      || github.event.pull_request.head.repo.full_name == github.repository
+      || (github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment || 'development' }}
     # One push per environment runs at a time, and a newer push cancels a waiting one. Each
