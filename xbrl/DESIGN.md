@@ -2101,7 +2101,7 @@ other share without a new name, so the overlaps count too. The other line is neg
 balance sheet without current subtotals. Rules 1, 6, and 7 of "Layout of a Template" hold for the
 check too. The finding names the parent and each concept that counts in the other line, such as
 `LoansNet`. Its confidence is the weakest of these values. An overlap that leaves the other line positive gives no
-finding. "Lines of Every Template" names one such overlap.
+finding. "Lines of Every Template" names the lines that can overlap.
 
 The target is a median other share of at most 25% for each of the four totals. The bank and the
 insurer meet it. Two cases miss it:
