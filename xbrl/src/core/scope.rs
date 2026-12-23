@@ -36,11 +36,19 @@ pub enum Scope {
     /// A debt value that also holds the finance lease obligations, for example from
     /// `LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities`.
     IncludesFinanceLeases,
+    /// A buyback value that is the cost of the shares the company took into its treasury, not the cash
+    /// it paid, from `TreasuryStockValueAcquiredCostMethod`. It can hold shares withheld for the taxes
+    /// of employees.
+    CostOfTreasuryShares,
 }
 
 impl Scope {
     /// Every scope, in declaration order.
-    const ALL: [Self; 2] = [Self::ExcludesRestrictedCash, Self::IncludesFinanceLeases];
+    const ALL: [Self; 3] = [
+        Self::ExcludesRestrictedCash,
+        Self::IncludesFinanceLeases,
+        Self::CostOfTreasuryShares,
+    ];
 }
 
 impl fmt::Display for Scope {
@@ -48,6 +56,7 @@ impl fmt::Display for Scope {
         match self {
             Self::ExcludesRestrictedCash => write!(f, "ExcludesRestrictedCash"),
             Self::IncludesFinanceLeases => write!(f, "IncludesFinanceLeases"),
+            Self::CostOfTreasuryShares => write!(f, "CostOfTreasuryShares"),
         }
     }
 }
@@ -106,12 +115,24 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_variant_name_for_cost_of_treasury_shares() {
+        let scope = Scope::CostOfTreasuryShares;
+
+        let expected_result = "CostOfTreasuryShares";
+
+        let result = scope.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_parse_each_scope_back_when_the_input_is_its_display_name() {
         let names: Vec<String> = Scope::ALL.iter().map(ToString::to_string).collect();
 
         let expected_result = vec![
             Ok(Scope::ExcludesRestrictedCash),
             Ok(Scope::IncludesFinanceLeases),
+            Ok(Scope::CostOfTreasuryShares),
         ];
 
         let result: Vec<Result<Scope, InvalidValue>> =

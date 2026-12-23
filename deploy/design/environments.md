@@ -369,10 +369,11 @@ column per line of the statement. They follow these rules:
   `NetIncome`, the start of the step to `OperatingCashFlow`, and the balance
   `CashAndRestrictedCash`. The debt maturity ladder is in no view. A concept whose group
   `statement::groups()` does not list, such as `Deposits`, is also in no view.
-- **Cash scope.** `scope` is not part of the key, so a period has one value of `NetChangeInCash`
-  and one of `ExchangeRateEffect`. Each of these two lines shows that value with its scope in the
-  column `<line>_scope`: NULL for the full scope, or `ExcludesRestrictedCash` (`xbrl/DESIGN.md`,
-  "Cash Flow Statement").
+- **Scope.** `scope` is not part of the key, so a period has one value of `NetChangeInCash`, one of
+  `ExchangeRateEffect`, and one of `ShareRepurchases`. Each of these three lines shows that value with
+  its scope in the column `<line>_scope`. NULL is the full scope. The first two can hold
+  `ExcludesRestrictedCash` (`xbrl/DESIGN.md`, "Cash Flow Statement"), and `ShareRepurchases` can hold
+  `CostOfTreasuryShares` ([ADR 0163](../../docs/adr/0163-treasury-cost-as-share-repurchases.md)).
 - **Annual only.** The views hold fiscal years only. A quarterly view needs its own label for a
   fiscal quarter, and a rule for the fourth quarter.
 

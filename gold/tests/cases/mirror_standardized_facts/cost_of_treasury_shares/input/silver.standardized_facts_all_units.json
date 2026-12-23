@@ -1,0 +1,27 @@
+[
+  {
+    "entity_id": "798354",
+    "concept": "ShareRepurchases",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 5601000000,
+    "rule": "us-gaap/narrow-part/share-repurchases@2",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000798354-26-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": "CostOfTreasuryShares",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  }
+]

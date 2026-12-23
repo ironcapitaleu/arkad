@@ -84,9 +84,9 @@ Gold applies three rules when it copies silver into its staging tables.
 
 The current row of a standardized fact:
 
-1. Take the rows with no `scope` or with the scope `IncludesFinanceLeases`, with `period_end` on or
-   after 2014-01-01. A row with dimensions
-   counts only if it is a `Revenue` or `OperatingIncome` value over 4 quarters.
+1. Take the rows with no `scope`, or with the scope `IncludesFinanceLeases` or
+   `CostOfTreasuryShares`, with `period_end` on or after 2014-01-01. A row with dimensions counts
+   only if it is a `Revenue` or `OperatingIncome` value over 4 quarters.
 2. Group the rows by the key: `cik`, `concept`, `period_start`, `period_end`, `unit`, and
    `dimensions`.
 3. In each group, the row with the latest `computed_at` is current. On a tie, the row with the
@@ -286,7 +286,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 | `research_development_share` | `ResearchDevelopment` over `Revenue` |
 | `free_cash_flow` | `OperatingCashFlow` minus `CapitalExpenditures` |
 | `free_cash_flow_margin` | `free_cash_flow` over `Revenue` |
-| `shareholder_returns` | `ShareRepurchases` plus `DividendsPaid`. A missing value counts as 0. `null` if both are missing |
+| `shareholder_returns` | `ShareRepurchases` plus `DividendsPaid`. `ShareRepurchases` can hold the cost of the shares in place of the cash paid ([ADR 0163](../docs/adr/0163-treasury-cost-as-share-repurchases.md)). A missing value counts as 0. `null` if both are missing |
 | `cash_and_investments` | `CashAndEquivalents` plus `ShortTermInvestments`. A missing `ShortTermInvestments` counts as 0. `null` if `CashAndEquivalents` is missing |
 | `revenue_growth` | `Revenue` against the `Revenue` of the period that ends 355 to 375 days earlier, minus 1 |
 
