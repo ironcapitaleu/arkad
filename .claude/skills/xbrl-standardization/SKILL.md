@@ -108,7 +108,8 @@ compute it.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
   `restated`. A value with a scope never replaces a filed total. A line total or a narrow part
-  replaces it only if it is as high or higher (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
+  replaces it only if it is as high or higher. A line total of `Revenue` always replaces it
+  (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
 - When you add a part, decide if it is narrow. If filers also report it next to the total, put it in
   `with_narrow_parts`. If filers use it as the new name of the total, leave it out.
 - `core::cadence_filter::keep_by_cadence` runs after tiers 1 and 2. A concept with the cadence

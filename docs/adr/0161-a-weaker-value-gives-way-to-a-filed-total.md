@@ -34,6 +34,7 @@ ADR, also a part that is not narrow.
 
 1. **A value with a scope never replaces a value without one.** The two do not measure the same thing.
 2. **A line total or a narrow part does not replace a higher filed total.** The absolute values count.
+   A line total of `Revenue` is the exception: the newest filing wins, as before.
 3. **The narrow parts are five elements.** These are
    `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
    `InterestExpenseDebt`. Every other part replaces a total as before.
@@ -68,9 +69,9 @@ newer value is higher and has no scope, so no option keeps the total.
 | Ordinary dividends, lower | 0 | 0 | 1 |
 | `InterestExpenseDebt`, lower | 18 | 1 | 25 |
 | Line total of cash, lower | 2 | 0 | 0 |
-| Line total of `Revenue`, lower | 17 | 3 | 2 |
 | Debt with finance leases, lower or higher | 39 | 1 | 10 |
-| **Sum of the chosen rule** | **112** | **11** | **54** |
+| **Sum of the chosen rule** | **95** | **8** | **52** |
+| Line total of `Revenue`, lower | 17 | 3 | 2 |
 | `FiniteLivedIntangibleAssetsNet`, lower | 7 | 10 | 10 |
 | `InterestExpenseNonoperating` and `InterestExpenseOperating`, lower | 0 | 4 | 44 |
 | The two revenues from contracts, lower | 20 | 27 | 126 |
@@ -82,12 +83,16 @@ newer value is higher and has no scope, so no option keeps the total.
 
 | Option | Clear cases where the total stands and stays | Restatements lost |
 | ------ | -------------------------------------------- | ----------------- |
-| **Narrow parts, line totals, and scopes (chosen)** | 112 | 11 |
+| **Narrow parts, line totals except of `Revenue`, and scopes (chosen)** | 95 | 8 |
+| Narrow parts, every line total, and scopes | 112 | 11 |
 | Every part, line total, and scope | 155 | 60 |
 | The newest filing always | 0 | 0 |
 
-- **The chosen rule** changes 1,202 series of 548 companies. In the clear cases of the sample, it is
-  right in 112 of 123.
+- **The chosen rule** changes 1,089 series of 540 companies by more than 0.5%. In the clear cases of the
+  sample, it is right in 95 of 103.
+- **Every line total**, also of `Revenue`, changes 141 more series of 24 companies. The kept total then
+  stands next to a line total of the next year, so the growth of the revenue compares two kinds. The
+  last annual growth of a company has this problem for 6 companies, against 2 with the newest filing.
 - **Every part, line total, and scope** also drops the restatements of a discontinued
   operation, which companies often file under a new element.
 - **The history of the company** does not separate the cases. For `Cash`, the part equals the total in
@@ -99,34 +104,39 @@ right if it differs by at most 2% from the fourth quarter that a filing gives:
 
 | Year and nine months | Right | Quarters with a filed value |
 | -------------------- | ----- | -- |
-| Of one kind | 1,577 | 1,685 |
-| Of two kinds | 48 | 95 |
-| Of two kinds, with the nine months of the kind of the year | 15 | 20 |
-| Of two kinds, with the year of the kind of the nine months | 46 | 59 |
+| Of one kind | 1,576 | 1,682 |
+| Of two kinds | 48 | 98 |
+| Of two kinds, with the nine months of the kind of the year | 15 | 21 |
+| Of two kinds, with the year of the kind of the nine months | 47 | 61 |
 
 The second and third quarters from year-to-date values, for the same concepts:
 
 | Quarter | Of one kind, right | Of two kinds, right | Of two kinds, without a filed quarter |
 | ------- | ------------------ | ------------------- | ------------------------------------- |
-| Second | 111,405 of 115,512 | 180 of 344 | 117 |
-| Third | 111,650 of 115,649 | 94 of 195 | 95 |
+| Second | 111,391 of 115,496 | 181 of 360 | 117 |
+| Third | 111,641 of 115,650 | 93 of 194 | 95 |
 
 ## Consequences
 
 - Each of the examples of STA-977 that was wrong gets its filed total again. PepsiCo keeps the newer,
   higher value.
-- About 1 in 11 kept totals hides a restatement. The as-is layer still holds both values.
+- About 1 in 13 kept totals hides a restatement. The as-is layer still holds both values.
 - `FiniteLivedIntangibleAssetsNet` still replaces a higher total. In 7 of 17 clear cases, that is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
   `TRANSFORM_VERSION` goes to 22.
-- Of 1,410 fourth quarters with two kinds, 703 get inputs of one kind, and 707 stay empty. Decision
+- Of 1,424 fourth quarters with two kinds, 717 get inputs of one kind, and 707 stay empty. Decision
   7 amends [ADR 0160](0160-fourth-quarter-of-one-basis.md).
-- A quarter with a replaced input is right in 75% to 78% of the cases, against 94% without one. The
-  rule accepts this, because the alternative is no value for 703 quarters. The quarter has the
+- A quarter with a replaced input is right in 62 of 82 cases, against 94% for a
+  quarter whose newest inputs are of one kind. The
+  rule accepts this, because the alternative is no value for 717 quarters. The quarter has the
   confidence `Derived`, and no finding marks it.
-- About 212 second and third quarters lose their value in gold. Half of the measured ones were wrong.
-  A TTM with an empty quarter is `null`.
+- About 212 second and third quarters of the three measured concepts lose their value in gold. Half of
+  the measured ones were wrong. No one measured `InvestmentPurchases`, `InvestmentProceeds`,
+  `DebtIssued`, and `DebtRepaid`, which also have a line total. The count of 1,424 has the same limit.
+- A lower line total of `Revenue` still replaces a filed total. The growth of the revenue still compares
+  two kinds where the newest filing gives them: in 71 of 58,456 pairs of two years, as before.
+- A TTM with an empty quarter is `null`.
 - A new part needs the decision narrow or not.
 
 ## Open Questions

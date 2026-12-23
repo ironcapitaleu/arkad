@@ -1,40 +1,40 @@
 [
   {
     "cik": "0000000001",
-    "concept": "NetIncome",
+    "concept": "Revenue",
     "period_start": "2025-10-01",
     "period_end": "2025-12-31",
     "quarters": 1,
     "unit": "USD",
     "dimensions": [],
-    "value": 28,
+    "value": 42,
     "rule": "core/period/q4-from-fy@2",
     "filing_id": "sec:0000000001-25-000001",
     "computed_at": "2026-12-03T07:00:00Z"
   },
   {
     "cik": "0000000001",
-    "concept": "NetIncome",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-09-30",
     "quarters": 3,
     "unit": "USD",
     "dimensions": [],
-    "value": 82,
-    "rule": "us-gaap/alias/net-income@1",
+    "value": 460,
+    "rule": "us-gaap/alias/revenue@1",
     "filing_id": "sec:0000000001-25-000001",
     "computed_at": "2026-12-03T07:00:00Z"
   },
   {
     "cik": "0000000001",
-    "concept": "NetIncome",
+    "concept": "Revenue",
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
     "unit": "USD",
     "dimensions": [],
-    "value": 60,
-    "rule": "us-gaap/total/net-income@1",
+    "value": 167,
+    "rule": "us-gaap/total/revenue@1",
     "filing_id": "sec:0000000001-25-000001",
     "computed_at": "2026-12-03T07:00:00Z"
   }

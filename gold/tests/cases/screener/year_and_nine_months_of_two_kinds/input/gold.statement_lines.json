@@ -3,32 +3,32 @@
     "cik": "0000000001",
     "block": "quarterly",
     "period_end": "2025-03-31",
-    "concept": "NetIncome",
-    "value": 27,
+    "concept": "Revenue",
+    "value": 150,
     "derived": false
   },
   {
     "cik": "0000000001",
     "block": "quarterly",
     "period_end": "2025-06-30",
-    "concept": "NetIncome",
-    "value": 27,
+    "concept": "Revenue",
+    "value": 150,
     "derived": false
   },
   {
     "cik": "0000000001",
     "block": "quarterly",
     "period_end": "2025-09-30",
-    "concept": "NetIncome",
-    "value": 28,
+    "concept": "Revenue",
+    "value": 160,
     "derived": false
   },
   {
     "cik": "0000000001",
     "block": "quarterly",
     "period_end": "2025-12-31",
-    "concept": "NetIncome",
-    "value": 28,
+    "concept": "Revenue",
+    "value": 42,
     "derived": true
   }
 ]
