@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -55,7 +55,8 @@ WITH RECURSIVE
       ORDER BY filed DESC, accepted DESC, filing_id DESC
     ) = 1
   ),
-  -- The median of the latest totals within 365 days before and after each date.
+  -- The median of the totals of all filings within 365 days before and after each date. A filing in a
+  -- wrong scale can be the latest one for several dates in a row, so the latest totals are not enough.
   medians AS (
     SELECT
       center.cik,
@@ -63,8 +64,9 @@ WITH RECURSIVE
       PERCENTILE_CONT(CAST(nearby.total AS FLOAT64), 0.5)
         OVER (PARTITION BY center.cik, center.period_end) AS median
     FROM latest AS center
-    JOIN latest AS nearby
+    JOIN totals AS nearby
       ON nearby.cik = center.cik
+      AND nearby.total > 0
       AND ABS(DATE_DIFF(nearby.period_end, center.period_end, DAY)) <= 365
     QUALIFY ROW_NUMBER() OVER (PARTITION BY center.cik, center.period_end) = 1
   ),
@@ -126,9 +128,10 @@ WITH RECURSIVE
       PERCENTILE_CONT(CAST(nearby.value AS FLOAT64), 0.5)
         OVER (PARTITION BY center.cik, center.member, center.period_end) AS median
     FROM latest_classes AS center
-    JOIN latest_classes AS nearby
+    JOIN class_facts AS nearby
       ON nearby.cik = center.cik
       AND nearby.member = center.member
+      AND nearby.value > 0
       AND ABS(DATE_DIFF(nearby.period_end, center.period_end, DAY)) <= 365
     QUALIFY ROW_NUMBER() OVER (PARTITION BY center.cik, center.member, center.period_end) = 1
   ),

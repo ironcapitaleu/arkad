@@ -454,13 +454,16 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
 
 1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
    nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
-   runs over the latest filing for each date within 365 days before and after the date, the date
-   itself included. With an even count, the median is the mean of the two middle values. One
-   split of the next step gives a gap of at most 100.5. The check fails in four cases:
+   runs over the values of all filings for the dates within 365 days before and after the date, the
+   date itself included. So a filing in a wrong scale has little weight, even if it is the latest one
+   for several dates in a row
+   ([ADR 0164](../docs/adr/0164-scale-check-over-all-filings.md)). With an even number of values, the
+   median is the mean of the two middle values. One split of the next step gives a gap of at most
+   100.5. The check fails in four cases:
    - Two splits within 365 days multiply to 500 or more. The check drops correct values.
    - Most nearby values are in the wrong scale. The check drops correct values.
-   - No other date lies within 365 days. The check misses a wrong value.
-   - Exactly two dates lie within 365 days, and one is in the wrong scale. The check can drop the
+   - No other value lies within 365 days. The check misses a wrong value.
+   - Exactly two values lie within 365 days, and one is in the wrong scale. The check can drop the
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any

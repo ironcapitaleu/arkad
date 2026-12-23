@@ -1,4 +1,4 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-992.
 -- One row per count of shares outstanding of a company: per CIK and period end.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
@@ -55,7 +55,8 @@ WITH
       ORDER BY filed DESC, accepted DESC, filing_id DESC
     ) = 1
   ),
-  -- The median of the latest totals within 365 days before and after each date.
+  -- The median of the totals of all filings within 365 days before and after each date. A filing in a
+  -- wrong scale can be the latest one for several dates in a row, so the latest totals are not enough.
   medians AS (
     SELECT
       center.cik,
@@ -63,8 +64,9 @@ WITH
       PERCENTILE_CONT(CAST(nearby.total AS FLOAT64), 0.5)
         OVER (PARTITION BY center.cik, center.period_end) AS median
     FROM latest AS center
-    JOIN latest AS nearby
+    JOIN totals AS nearby
       ON nearby.cik = center.cik
+      AND nearby.total > 0
       AND ABS(DATE_DIFF(nearby.period_end, center.period_end, DAY)) <= 365
     QUALIFY ROW_NUMBER() OVER (PARTITION BY center.cik, center.period_end) = 1
   ),
