@@ -192,8 +192,8 @@ WHERE measure IS NOT NULL
   );
 
 -- Each weighted average of the shares of the whole company. The basic earnings per share and the net
--- income come from the same filing, period, and silver unit. If a filing gives one of them in two
--- currencies, the first unit in alphabetical order counts.
+-- income come from the same filing, period, and silver unit. If a filing gives them in two currencies,
+-- the first unit in alphabetical order counts. The two net incomes have one unit.
 CREATE OR REPLACE TEMP TABLE refresh_new_averages AS
 WITH
   company_rows AS (
@@ -221,10 +221,11 @@ WITH
       SELECT *
       FROM company_rows
       WHERE concept != 'WeightedAverageSharesBasic'
-      QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY filing_id, entity_id, period_start, period_end, source, unit_key, concept
-        ORDER BY unit
-      ) = 1
+      QUALIFY unit = MIN(unit) OVER (
+        PARTITION BY
+          filing_id, entity_id, period_start, period_end, source, unit_key,
+          concept = 'EarningsPerShareBasic'
+      )
     )
     GROUP BY filing_id, entity_id, period_start, period_end, source, unit_key
   )

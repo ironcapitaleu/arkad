@@ -132,18 +132,21 @@ names. The decision stays, with this check.
 of the larger value.** The sign does not count. The net income or the net income of the parent is
 enough. If the filings share neither in one currency, the pair stays.
 
-A test ran the new `split_events` on the averages of dev, with the net income from the bulk file:
+A test ran the new `split_events` on the averages of dev, with the net income from the bulk file.
+It took all incomes as one currency, so the numbers can differ after a full run:
 
 - 30 of the 526 splits from averages drop out. 3 more move to a later filing.
 - For 26 of the 30, the company reported a completed acquisition (item 2.01 of Form 8-K) between the
   two filings. BigBear.ai, Spruce Power, and Hagerty are among them.
 - The other 4 are Phoenix Companies, Quantum X Labs, LakeShore Biopharma, and Newpoint Financial.
-  LakeShore is a foreign company and files no Form 8-K.
+  LakeShore is a foreign company and files no Form 8-K. No one has compared LakeShore and Newpoint
+  with an announcement of the company.
 - 3 of the 30 are probably real splits, and gold misses them now: Phoenix Companies, Quantum X Labs,
   and Dolphin Entertainment, which is one of the 26. They changed the net income of the period too.
-- No limit separates all splits from all mergers. Armata corrects its income by 9.9% of the larger
-  value and keeps its split. ShiftPixy corrects it by 11.0%, so its split moves to a later filing.
-  Immune Pharmaceuticals is a merger with a change of 11.5%. 10% is the round number below them.
+- No limit separates all splits from all mergers. The three real splits change the income by 31%
+  (Quantum X Labs), 54% (Dolphin Entertainment), and 75% (Phoenix Companies) of the larger value. The
+  merger of Immune Pharmaceuticals changes it by only 11.5%. Armata (9.9%) keeps its split. ShiftPixy
+  (11.0%) gets its split in a later filing. 10% is a round number below 11.5%.
 
 Rejected: an exact match of the income. It drops the splits of companies with a small correction.
 
