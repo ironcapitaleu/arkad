@@ -1,0 +1,6 @@
+{
+  "description": "The newest year of net income is a line total of 60, and the newest nine months are a filed total of 82. Silver derives the fourth quarter of 28 from a filed year of 110. The TTM keeps the quarter of silver, so it is 110, not 60.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

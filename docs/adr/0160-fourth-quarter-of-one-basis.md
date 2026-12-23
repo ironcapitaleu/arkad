@@ -48,6 +48,18 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
    the year less the nine months. This happens if its members are filed quarters, or if a member that
    counts as zero if absent has a value for the year only. The TTM then follows the year.
 
+## Amendment 1: A Year and Nine Months of One Kind
+
+- **Date:** 2026-12-23
+- **Reason:** a filed total can stay in the series next to a narrow part or a line total of another
+  period ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). Their difference is no
+  quarter.
+- **Decision:** the rule also needs a year and nine months of one kind, as decision 7 of ADR 0161 says.
+  If no filing gives such a pair, it derives no fourth quarter. Gold compares the kinds too, so it does
+  not subtract the two values itself.
+- **Consequence:** decision 5 does not hold for two values of two kinds. The TTM then takes the fourth
+  quarter of silver.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

@@ -5,7 +5,9 @@
 -- quarter they take.
 WITH
   flows AS (
-    SELECT facts.cik, facts.concept, facts.period_start, facts.period_end, facts.quarters, facts.value, facts.rule, facts.computed_at
+    SELECT facts.cik, facts.concept, facts.period_start, facts.period_end, facts.quarters, facts.value, facts.rule, facts.computed_at,
+      -- A narrow part or a line total can be lower than the total that a filing reports.
+      IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule
     FROM `${gold}.mirror_standardized_facts` AS facts
     JOIN `${gold}.companies` AS company
       ON company.cik = facts.cik
@@ -16,7 +18,8 @@ WITH
   ),
   -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
   -- with a period identity or from a closed group of such quarters.
-  -- Silver can take the year as originally filed, so the two can differ.
+  -- Silver can take the year as originally filed, so the two can differ. If only one of the newest two
+  -- values has a weaker rule, their difference is no quarter, and the quarter of silver stays.
   newest_year_differences AS (
     SELECT
       fourth.cik,
@@ -35,6 +38,7 @@ WITH
       AND year.quarters = 4
       AND year.period_start = nine_months.period_start
       AND year.period_end = fourth.period_end
+      AND year.by_weaker_rule = nine_months.by_weaker_rule
     WHERE fourth.quarters = 1
       AND (fourth.rule LIKE 'core/period/%' OR fourth.rule LIKE 'core/roll-up/%')
     QUALIFY ROW_NUMBER() OVER (

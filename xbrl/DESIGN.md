@@ -3424,7 +3424,7 @@ year-to-date only. The result has confidence `Derived`.
 
 - The rule applies only to duration concepts in one currency, with no per-share unit and no dimensions. EPS, share counts,
   and ratios get no Q4 derivation, because they do not add over periods.
-- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with one exception. If
+- Both inputs come from one fiscal year, after `core/dedup/newest-filing@1`, with two exceptions. First, if
   a later 10-K changed the year and the nine months did not change, the rule takes the year as
   originally filed. A later 10-K can restate the year alone, for example for a discontinued
   operation. The newest year less the old nine months is then a quarter of no basis
@@ -3435,6 +3435,8 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
+- Second, a filed total and a narrow part or line total are of two kinds. The rule then replaces one of
+  them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
@@ -3666,9 +3668,9 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - The rule covers only values without dimensions. No measurement shows its effect on segment values.
 - A line total that runs before the alias list is also weaker. No line total does so today.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values on one basis: both filed totals, or both weaker by their rule. If the bases differ, it takes
-  the newest nine months on the basis of the year. If there are none, it takes the newest year on the
-  basis of the nine months. If there is none either, it derives nothing.
+  values of one kind: both filed totals, or both weaker by their rule. If the kinds differ, it takes
+  the newest nine months of the kind of the year. If there are none, it takes the newest year of the
+  kind of the nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
