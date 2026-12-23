@@ -486,7 +486,8 @@ the total of the date. A later filing can restate a total by less than 1%, as Me
 ([ADR 0136](../docs/adr/0136-share-classes-within-1-percent-of-the-total.md)). A blocked class has no value and does not count. A
 negative count stays in, because the company files it. MSA Safety files its treasury stock as a class
 with a negative count in its older filings, and with a positive count since 2017
-([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md), Amendment 1). The scale check of step 1 covers the totals only. A class that a
+([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md), Amendment 1). So the classes
+do not always add up to the total. The scale check of step 1 covers the totals only. A class that a
 filing gives at a wrong scale, such as in thousands, keeps that scale. A member on two axes counts once, with
 the axis that sorts first. The `name` of a class is the label of the latest filing that reports
 the class and labels its member. In that filing, `terseLabel` wins over `label`, and a final
