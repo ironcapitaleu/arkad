@@ -772,7 +772,8 @@ WITH RECURSIVE
   company_events AS (
     SELECT
       *,
-      ARRAY_AGG(STRUCT(filed, split_filed, numerator, denominator)) OVER (PARTITION BY cik) AS others
+      ARRAY_AGG(STRUCT(filed, previous_filed, split_filed, numerator, denominator))
+        OVER (PARTITION BY cik) AS others
     FROM (
       SELECT
         *,
@@ -781,9 +782,9 @@ WITH RECURSIVE
     )
   )
 -- An event belongs to the first filing on the new share basis. A filing without a period from before
--- the split does not show the split itself, so an event can lie on a later filing at first. An event
--- shows the split of an older event again if the older one has the same ratio and lies after the filing
--- that the event compares with. Two splits between the two filings would show the ratio twice over.
+-- the split does not show the split itself, so an event can lie on a later filing at first. Two
+-- events of one ratio show one split if the date of one lies between the two filings that the other one
+-- compares. Two splits between two filings would show the ratio twice over. The earlier date counts.
 SELECT
   cik,
   COALESCE(first_filing.filing_id, filing_id) AS filing_id,
@@ -793,10 +794,13 @@ FROM company_events AS event
 WHERE NOT EXISTS (
   SELECT 1
   FROM UNNEST(event.others) AS other
-  WHERE other.split_filed > event.previous_filed
-    AND (
+  WHERE (
       other.split_filed < event.split_filed
       OR (other.split_filed = event.split_filed AND other.filed < event.filed)
+    )
+    AND (
+      other.split_filed > event.previous_filed
+      OR (event.split_filed > other.previous_filed AND event.split_filed <= other.filed)
     )
     AND ABS(
       (other.numerator * event.denominator) / (other.denominator * event.numerator) - 1

@@ -682,9 +682,9 @@ A recent split can stay on the later filing for some quarters, until a filing re
 Until then, gold adjusts the filings between the two once too often.
 
 **One split that two filings show counts once.** A company shows a split again for each older date that
-it restates. Each split compares two filings. If another split of the same ratio lies after the first
-of the two, and not after the split itself, both are one split. Two splits would show the ratio twice
-over, such as 4 for 1 instead of 2 for 1. Gold keeps the earlier date.
+it restates. Each split compares two filings. Two splits of one ratio are one split if the date of one
+lies between the two filings of the other. Two real splits would show the ratio twice over, such as 4
+for 1 instead of 2 for 1. Gold keeps the earlier date.
 
 [ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md), Amendment 5, holds the numbers.
 

@@ -205,8 +205,8 @@ facts must show it:
 The rule applies to each split, also to one from the totals or the classes. A recent split stays on the
 later filing until a filing repeats the average. For Zillow Group, that was the filing of 2016-11-02.
 
-**If another split of the same ratio lies between the two filings of a split, both are one split.** Two
-splits would show the ratio twice over. This rule has no limit in months. It comes after the limit of
+**If the date of one split lies between the two filings of another split of the same ratio, both are one
+split.** Two splits would show the ratio twice over. The earlier date counts. This rule has no limit in months. It comes after the limit of
 nine months of Amendment 1, item 6, and that limit stays. So
 [STA-907](https://linear.app/state-machine/issue/STA-907), accessed 2026-12-23, is real: gold counted a
 split twice if a company restated two dates nine or more months apart.
@@ -229,8 +229,7 @@ The test of the new `split_events` on the averages of dev:
 | E: merge two splits of one ratio less than nine months apart | Drops a real second split, and misses 5 splits that count twice |
 
 Pairs of splits of one ratio that lie 9 to 12 months apart fall from 65 to 16. No one has checked
-the 16. Some can be real, and others can still be one split, if a filing between them leaves an old
-value as it was.
+the 16. Some can be real, and others can still be one split.
 
 The counts of options B and C come from the bulk file of the SEC, compared with the splits of the test.
 
