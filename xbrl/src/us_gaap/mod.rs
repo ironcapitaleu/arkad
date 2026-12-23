@@ -1565,7 +1565,16 @@ mod tests {
             .flat_map(|aliases| {
                 let parts = aliases.parts.iter().flat_map(|parts| {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
-                    parts.parts.iter().chain(&parts.other_parts).chain(own)
+                    let absent = parts
+                        .parts_only_without
+                        .iter()
+                        .flat_map(|(_, others)| others);
+                    parts
+                        .parts
+                        .iter()
+                        .chain(&parts.other_parts)
+                        .chain(own)
+                        .chain(absent)
                 });
                 let lines = aliases.line_total.iter().flat_map(|total| {
                     let replaced = total
@@ -1688,7 +1697,16 @@ mod tests {
             .flat_map(|aliases| {
                 let parts = aliases.parts.iter().flat_map(|parts| {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
-                    parts.parts.iter().chain(&parts.other_parts).chain(own)
+                    let absent = parts
+                        .parts_only_without
+                        .iter()
+                        .flat_map(|(_, others)| others);
+                    parts
+                        .parts
+                        .iter()
+                        .chain(&parts.other_parts)
+                        .chain(own)
+                        .chain(absent)
                 });
                 let lines = aliases.line_total.iter().flat_map(|total| {
                     let replaced = total

@@ -40,10 +40,12 @@ ways: the date of the payment, the excise tax, and the shares withheld for the t
 3. **The cost counts only if the statement of equity holds it.** The filing must report the same value
    above zero for one member of the axis `EquityComponents` in the same span. A note can hold the cost since
    the start of a program. Southern Copper reports 2.9 billion USD this way.
-4. **The same holds for every other element for repurchased shares.** These are
-   `StockRepurchasedDuringPeriodValue`, `StockRepurchasedAndRetiredDuringPeriodValue`, and the cash paid for
-   other equity, such as preferred stock and warrants. Next to them, the cost can hold only the withheld shares. Viant reports a cost of 3 million USD next to 38 million USD of
-   repurchased shares.
+4. **The cost also counts only if the filing reports no other buyback element in any period.** These are:
+   - `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`. Next to them, the
+     cost can hold only the withheld shares. Viant reports a cost of 3 million USD next to 38 million USD of
+     repurchased shares.
+   - The cash paid for other equity, such as preferred stock and warrants. It says nothing about the cost of
+     common shares. One rule for all elements is simpler, and in the measured filings it removes few values.
 5. **Gold shows a value with this scope as it shows a value with none.** `shareholder_returns` counts it.
 6. **The cost never replaces the cash of an older filing.**
    [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) gives this rule for each value with a scope.
@@ -88,8 +90,8 @@ columns show only how well the cost fits. "Pairs without the cash" counts the va
 In the 10-Qs of August 2026, the condition on the cash removes 691 values of 327 companies. These filings report
 the cash for the year to date, and the cost also for single quarters. A check of only the periods with
 the same end removes 456 of them, because the statement of equity also holds earlier quarters.
-The last condition removes 4 more values. NI Holdings reports 2.3 million USD of cash for six months, and a cost of
-1.4 million for one quarter.
+The last condition removes 4 more values. NI Holdings reports 2.3 million USD of
+`PaymentsForRepurchaseOfOtherEquity` for six months, and a cost of 1.4 million for one quarter.
 
 The gap, for all industries. A name search finds the own elements, so a few hits are no buyback:
 
@@ -119,8 +121,9 @@ The gap, for all industries. A name search finds the own elements, so a few hits
 - Of the 28 gained companies of 2026, 18 have an own buyback element, such as Range Resources, Evercore, and
   APA. The other 10 have no line that the name search finds, such as CNH Industrial.
 - Most companies with an own element and no cost stay empty, such as Progressive.
-- **A few years stay empty.** BlackRock reports 2025 with another element
-  and 2023 and 2024 only with the cost, so it gets no value for the three years.
+- **A few years stay empty.** The 10-K of BlackRock for 2025 reports 2025 with another element, and
+  2023 and 2024 only with the cost. So this 10-K gives no value for the three years. In the same way, WesBanco
+  gets no value for 2023 and 2024, because it paid for preferred stock in 2025.
 - If a newer filing reports the cash of a period whose older value is the cost, the value gets `restated`,
   although the company restated nothing.
 - The cost is one more narrow part. It extends the list of

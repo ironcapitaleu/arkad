@@ -3131,8 +3131,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
       program. `PartAliases::parts_proven_on_axis` names the part and the axis.
     - The filing reports no other buyback element in any period, with any value, zero included. A nil
       value does not count. The elements are the concepts of the cash paid, such as
-      `PaymentsForRepurchaseOfEquity`, `StockRepurchasedDuringPeriodValue`, and
-      `StockRepurchasedAndRetiredDuringPeriodValue`. `PartAliases::parts_only_without` names them. A 10-Q can
+      `PaymentsForRepurchaseOfEquity`, and two concepts of repurchased shares:
+      `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`. `PartAliases::parts_only_without` names them. A 10-Q can
       report the cash only for the year to date, and the cost also for each quarter. Next to repurchased
       shares under another element, the cost can hold only the shares withheld for the taxes of employees.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
