@@ -631,16 +631,23 @@ impl Tree {
 /// `groups` holds the groups of the period, those of every company first. `facts_of` gives the
 /// facts of a concept in one period. The statement counts the first fact of each concept: the
 /// parent, then each member in the order of the table. A member with no value counts as the members
-/// of the group of `groups` that makes it, as in [`Statement::build`].
+/// of the group that makes it, as in [`Statement::build`]. Only a group of the same statement makes
+/// it, so a missing `NetIncome` counts as nothing in the cash flow statement. If a parent has only
+/// breakdowns, the first one counts.
 pub(crate) fn mixed_starts<'a>(
     group: Group,
     groups: &[&Group],
     facts_of: impl Fn(CanonicalElementKind) -> Vec<&'a StandardizedFact>,
 ) -> Option<Vec<CanonicalElementKind>> {
     let value_of = |concept| facts_of(concept).first().copied();
+    let kind = StatementKind::of_group(group.name);
     let tree = Tree {
-        groups: groups.iter().map(|group| **group).collect(),
-        ..Tree::of(StatementKind::of_group(group.name))
+        groups: groups
+            .iter()
+            .map(|group| **group)
+            .filter(|group| StatementKind::of_group(group.name) == kind)
+            .collect(),
+        ..Tree::of(kind)
     };
     let counted = tree.counted(group, &value_of);
     let is_mixed = has_two_starts(&counted)
@@ -771,6 +778,7 @@ mod tests {
     use crate::core::elements::statement::income_statement::IncomeStatementGroup;
     use crate::core::fact::Dimensions;
     use crate::core::period::Duration;
+    use crate::core::template::Template;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, standardized};
 
@@ -1643,6 +1651,42 @@ mod tests {
             "[UnexpectedConcept] Concept 'Revenue' has no line in the cash flow statement";
 
         let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_bank_step_of_the_pretax_income_when_the_pretax_income_has_no_value() {
+        let fact = |concept: IncomeStatementConcept, start| {
+            let duration = Duration::from_dates(start, date(2026, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed");
+            StandardizedFact {
+                concept: concept.element(),
+                ..standardized(Period::Duration(duration), "30")
+            }
+        };
+        let facts = [
+            fact(IncomeStatementConcept::NetIncome, date(2026, 7, 1)),
+            fact(IncomeStatementConcept::NoninterestExpense, date(2026, 6, 1)),
+        ];
+        let groups: Vec<&Group> = Template::Bank.groups().collect();
+        let net_income = groups
+            .iter()
+            .find(|group| group.name == IncomeStatementGroup::NetIncome.name())
+            .expect("Given a bank, the groups should always hold the net income step");
+        let facts_of = |concept| {
+            facts
+                .iter()
+                .filter(|fact| fact.concept == concept)
+                .collect()
+        };
+
+        let expected_result = Some(vec![
+            IncomeStatementConcept::NetIncome.element(),
+            IncomeStatementConcept::NoninterestExpense.element(),
+        ]);
+
+        let result = mixed_starts(**net_income, &groups, facts_of);
 
         assert_eq!(result, expected_result);
     }

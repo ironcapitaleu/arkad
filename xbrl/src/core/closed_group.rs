@@ -380,7 +380,7 @@ mod tests {
     use crate::core::release::{Sha256, TaxonomyRelease};
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
-    use crate::tests::fixtures::sample_template::{QUARTER_END, quarterly_report};
+    use crate::tests::fixtures::sample_template::quarterly_report;
 
     /// The concept, value, confidence, and rule of a derived fact.
     type Summary = (CanonicalElementKind, BigDecimal, Confidence, String);
@@ -1383,41 +1383,6 @@ mod tests {
         let expected_result: Vec<Summary> = Vec::new();
 
         let result = summary(derive_from_closed_groups(&facts, &[], &templates));
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_count_the_bank_step_of_the_pretax_income_when_the_pretax_income_has_no_value() {
-        let facts = series(vec![
-            value(
-                IncomeStatementConcept::NoninterestExpense.element(),
-                since(date(2026, 6, 1)),
-                "50",
-            ),
-            income(IncomeStatementConcept::NetIncome, "30"),
-        ]);
-        let (filings, assignments) = quarterly_report(Template::Bank, false);
-        let templates = PeriodTemplates::new(&filings, &assignments);
-        let groups = templates.groups_at(&facts.facts[0].entity, QUARTER_END);
-        let net_income = groups
-            .iter()
-            .find(|group| group.name.as_str() == "net-income")
-            .expect("Given a bank, the groups should always hold the net income step");
-        let facts_of = |concept| {
-            facts
-                .facts
-                .iter()
-                .filter(|fact| fact.concept == concept)
-                .collect()
-        };
-
-        let expected_result = Some(vec![
-            IncomeStatementConcept::NetIncome.element(),
-            IncomeStatementConcept::NoninterestExpense.element(),
-        ]);
-
-        let result = mixed_starts(**net_income, &groups, facts_of);
 
         assert_eq!(result, expected_result);
     }

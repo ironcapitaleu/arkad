@@ -324,8 +324,10 @@ other = parent − start − Σ(weight × child)
   finding. The members include the start of a step, the members that stand for a start with no
   value, and the children of a transparent parent that join the group
   ([ADR 0025](../docs/adr/0025-exact-start-splits-copies.md)). The groups of the template of the
-  period count too. If a bank reports no `PretaxIncome`, the members of `bank-pretax-income` stand for
-  it, not those of `pretax-income`.
+  period count too, but only those of the same statement. The step of the template wins: if a bank
+  reports no `PretaxIncome`, the members of `bank-pretax-income` stand for it, not those of
+  `pretax-income`. If a parent has only breakdowns, the first one counts, so
+  `bank-investing-cash-flow` never stands for a missing `InvestingCashFlow`.
 - If a member of a closed group has no value and is not zero if absent, the group gets no check.
   If the children of a transparent member count in a closed group, the group becomes open for that
   period and gets an other line. For example, a bank reports no `CurrentAssets` and no

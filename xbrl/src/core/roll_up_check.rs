@@ -2099,4 +2099,23 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    #[test]
+    fn should_not_count_the_pretax_income_in_the_operating_cash_flow_when_the_net_income_has_no_value()
+     {
+        let facts = series(vec![
+            value(
+                IncomeStatementConcept::PretaxIncome.element(),
+                four_months(),
+                "30",
+            ),
+            cash_flow(CashFlowConcept::OperatingCashFlow, "390"),
+        ]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
+
+        assert_eq!(result, expected_result);
+    }
 }
