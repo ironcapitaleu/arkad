@@ -783,8 +783,8 @@ WITH RECURSIVE
   )
 -- An event belongs to the first filing on the new share basis. A filing without a period from before
 -- the split does not show the split itself, so an event can lie on a later filing at first. Two
--- events of one ratio show one split if the date of one lies between the two filings that the other one
--- compares. Two splits between two filings would show the ratio twice over. The earlier date counts.
+-- events of one ratio show one split if the date of one lies after the earlier filing that the other one
+-- compares, and not after the later one. Two splits between two filings would show the ratio twice over. The earlier date counts.
 SELECT
   cik,
   COALESCE(first_filing.filing_id, filing_id) AS filing_id,
