@@ -1,7 +1,8 @@
 //! # Issued Shares
 //!
-//! Provides [`subtract_treasury`], which corrects the share total of a filing whose component of
-//! common stock counts the issued shares.
+//! Provides [`ISSUED_LESS_TREASURY`], the rule that corrects the share total of a filing whose
+//! component of common stock counts the issued shares.
+//! [`add_share_totals`](super::share_total::add_share_totals) applies it.
 //!
 //! Some companies report `CommonStockSharesOutstanding` on the component of common stock in the
 //! statement of equity, but give the number of issued shares there. The shares that the company
