@@ -919,7 +919,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
 - **Line total.** The rule runs only if no alias and no part gives a value in the period and set of
   dimensions. Each line must have a value in the same period, unit, and dimensions. The value is
   the sum of the lines,
-  and `inputs` holds the value key of each line. The line total of `Revenue` has no other
+  and `inputs` holds the value key of each line. The line total of `Revenue` has no blocking
   lines. A conflict on a line blocks the candidate, as a conflict on a part does.
 - `InterestRevenueExpenseNet` is not a line: it also holds the interest outside operations.
 - The line total needs both lines. Commercial filers report `InterestIncomeExpenseNet` outside

@@ -477,7 +477,7 @@ fn add_lines(
     if total
         .blocking_lines
         .iter()
-        .any(|other| (blockers.present)(other))
+        .any(|line| (blockers.present)(line))
     {
         return None;
     }
