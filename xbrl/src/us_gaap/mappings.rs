@@ -1922,7 +1922,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // from the first part. Without it, a filer that reports the income of equity method investments
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
-    // domestic amount includes the income, so the income does not block the domestic part.
+    // domestic amount usually includes the income, so the income does not block the domestic part.
     .with_own_other_parts(&[
         (
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",

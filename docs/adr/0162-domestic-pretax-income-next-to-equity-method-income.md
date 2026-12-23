@@ -37,18 +37,23 @@ The choice binds the stored values of `PretaxIncome` for filers of every industr
 
 ## Options Considered
 
-Measured on 2026-12-23 on the frames of EDGAR for 2023, 2024, and 2025. The sample is each filer and
-year with a domestic amount and equity method income other than zero, but with no alias, no wider part,
-and no foreign amount other than zero. It holds 37 pairs of filer and year. The check compares the domestic amount less
-income tax with net income, once as it is and once with equity method income added.
+Measured on 2026-12-23 on the frames of EDGAR for 2023, 2024, and 2025. A pair is one filer in one
+year with a domestic amount and equity method income other than zero. It has no alias and no foreign
+amount other than zero. The 37 pairs of part 1 have no wider part. The 24 pairs of part 2 have one.
 
-| Result | Pairs |
-| ------ | ----- |
-| Only the domestic amount as it is fits, so it holds the income | 30 |
-| Only the sum with equity method income fits, so it leaves the income out | 0 |
-| Both fit, because the income is small | 5 |
-| Neither fits | 1 |
-| The filer reports no income tax | 1 |
+The check subtracts income tax from the domestic amount, once as it is and once with equity method
+income added. A result fits if it equals `ProfitLoss` or `NetIncomeLoss`. The tolerance is 1% of the
+domestic amount plus 1 USD. If the amount is over 100 million USD, it is 0.2%, but at least 1.01 million USD.
+
+| Result | Part 1 | Part 2 |
+| ------ | ------ | ------ |
+| Only the domestic amount as it is fits, so it holds the income | 30 | 12 |
+| Only the sum with equity method income fits, so it leaves the income out | 0 | 1 |
+| Both fit, because the income is small | 5 | 5 |
+| Neither fits | 1 | 6 |
+| The filer reports no income tax | 1 | 0 |
+
+The options for part 1:
 
 | Option | Values of the 37 pairs | Wrong values shown by the check |
 | ------ | ---------------------- | ------------------------------- |
@@ -58,21 +63,35 @@ income tax with net income, once as it is and once with equity method income add
 - A keeps the value of filers such as Eversource Energy, KB Home, and PulteGroup.
 - B gives up each of these values and prevents no error that the check shows.
 
-The wider part blocks the domestic part because a split by country often leaves equity method income
-out. The fixtures hold 57 periods with a domestic amount, a foreign amount, equity method income, and
-the alias or the wider part. The sum of the split leaves the income out in 34 and holds it in 23.
+The options for part 2:
+
+| Option | Values of the 24 pairs | Right values given up | Wrong or doubtful values stopped |
+| ------ | ---------------------- | --------------------- | -------------------------------- |
+| **C (chosen): the wider part blocks the domestic part** | 0 | 12 to 17 | 7 |
+| D: the domestic part takes the place of a blocked wider part | 24 | 0 | 0 |
+
+- C won because no value is better than a wrong one. The amount of 7 of the 24 pairs is wrong or
+  not explained, such as the one of OUTFRONT Media for 2025. For part 1, that holds for 1 of 37.
+- D gives more values, but nothing in the filing tells the right ones from the wrong ones.
+- A split by country often leaves equity method income out. The fixtures hold 57 periods with a
+  domestic amount, a foreign amount, equity method income, and the alias or the wider part. The sum
+  of the split leaves the income out in 34 and holds it in 23.
 
 ## Consequences
 
 - `PretaxIncome` is too low for a filer that reports only a domestic amount and leaves equity method
   income out of it. The sample holds no such filer.
-- A filing with a blocked wider part gets no value, also if its domestic amount is right.
+- A filing with a blocked wider part gets no value, also if its domestic amount is right, as for
+  Diamond Hill Investment Group.
+- A wider part of zero does not block, so the domestic part then counts.
 - A wider part that a filing reports only on a segment also blocks the domestic part. The filing then
   gets no value.
 
 ## Open Questions
 
-- The one pair where neither fits, Altair International for 2023, is not explained.
+- The pairs where neither fits are not explained: Altair International for 2023 in part 1, and Jazz
+  Pharmaceuticals, Dole, and Dolphin Entertainment in part 2.
+- A fact of the filing that tells the right domestic amounts from the wrong ones reopens part 2.
 - A filer that reports only a domestic amount and leaves the income out reopens part 1.
 
 ## Sources
@@ -81,5 +100,5 @@ the alias or the wider part. The sum of the split leaves the income out in 34 an
   for the five elements of "Context", `IncomeTaxExpenseBenefit`, `ProfitLoss`, and `NetIncomeLoss`
   ([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
   accessed 2026-12-23).
-- The Notes fixtures in `xbrl/src/tests/fixtures/data/notes/` at commit `1e670ee`: the consolidated
+- The Notes fixtures in `xbrl/src/tests/fixtures/data/notes/` at commit `08cfd967`: the consolidated
   values of four quarters in each `num.tsv.gz`.
