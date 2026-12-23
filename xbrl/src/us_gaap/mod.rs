@@ -652,7 +652,7 @@ mod tests {
     use crate::core::alias::resolve_aliases;
     use crate::core::candidate::CandidateValue;
     use crate::core::confidence::Confidence;
-    use crate::core::dedup::more_precise;
+    use crate::core::dedup::{STANDING_LINE_TOTALS, more_precise};
     use crate::core::elements::{
         AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
         DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
@@ -2018,6 +2018,26 @@ mod tests {
                     .filter(|name| !total.lines().contains(name))
                     .map(|name| (total.total_rule(), *name))
             })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_let_every_line_total_before_the_aliases_stand_against_a_filed_total() {
+        let definitions = mappings::LINE_TOTAL_CONCEPTS;
+
+        let expected_result: Vec<&str> = Vec::new();
+
+        let result: Vec<&str> = definitions
+            .iter()
+            .filter(|total| total.order() == LineTotalOrder::BeforeAliases)
+            .filter(|total| {
+                !STANDING_LINE_TOTALS
+                    .iter()
+                    .any(|concept| concept.element() == total.canonical_element())
+            })
+            .map(mappings::LineTotalDefinition::total_rule)
             .collect();
 
         assert_eq!(result, expected_result);

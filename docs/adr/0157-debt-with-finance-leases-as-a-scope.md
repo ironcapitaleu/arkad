@@ -43,7 +43,8 @@ and checks only values of one scope.
 - **Date:** 2026-12-23
 - **Reason:** [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) decides
   which value counts if a newer filing reports only a value with a scope.
-- **Decision:** a value with leases never replaces an older `LongTermDebt`. The alias stays as it is.
+- **Decision:** for a value without dimensions, a value with leases never replaces an older
+  `LongTermDebt`. The alias stays as it is.
 - **Consequence:** the consequence "A newer lease value replaces an older `LongTermDebt`" no longer
   holds. A newer `LongTermDebt` still replaces an older value with leases.
 

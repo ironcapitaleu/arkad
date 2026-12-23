@@ -3729,6 +3729,8 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
   `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
   `InterestExpenseDebt`. `PartAliases::narrow_parts` holds them.
+- The domestic pretax income is no narrow part, although filers also report it next to the total. It
+  counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as
   `InterestExpenseNonoperating` and `RevenueFromContractWithCustomerExcludingAssessedTax`.
 - A line total or a narrow part above the filed total wins, because a total cannot be lower than its

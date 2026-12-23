@@ -1947,6 +1947,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
     // domestic amount usually includes the income, so the income does not block the domestic part.
+    // The domestic part is no narrow part, although filers also report it next to the total. It counts
+    // only if the filing reports no foreign amount, so it is usually the whole. As a narrow part, it
+    // would give no fourth quarter next to nine months of the alias.
     .with_own_other_parts(&[
         (
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",

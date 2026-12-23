@@ -50,8 +50,9 @@ An **other part** is an element that, if the filing reports it, shows that a par
 - **Reason:** [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) decides
   which value counts if a newer filing reports only a part.
 - **Decision:** `InterestExpenseDebt` is a narrow part. The mapping stays as it is.
-- **Consequence:** a newer `InterestExpenseDebt` replaces the total of an older filing only if it is as
-  high as the total or higher.
+- **Consequence:** for a value without dimensions, a newer `InterestExpenseDebt` replaces the total of
+  an older filing only if it is as high as the total or higher. A total of the year and
+  `InterestExpenseDebt` of the nine months give no fourth quarter, so it is not too high.
 
 ## Options Considered
 

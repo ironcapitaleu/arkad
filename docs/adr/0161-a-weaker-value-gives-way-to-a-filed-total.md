@@ -39,7 +39,9 @@ ADR, also a part that is not narrow.
    element can cover another amount.
 3. **The narrow parts are five elements.** These are
    `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
-   `InterestExpenseDebt`. Every other part replaces a total as before.
+   `InterestExpenseDebt`. Every other part replaces a total as before. The domestic pretax income
+   ([ADR 0162](0162-domestic-pretax-income-next-to-equity-method-income.md)) is no narrow part. It
+   counts only if the filing reports no foreign amount, so it is usually the whole.
 4. **The rule ID marks a narrow part, with the kind `narrow-part`.** The stored candidates hold the
    rule ID already, so the schema of `candidates` stays as it is.
 5. **The kept total has `restated` only if a filing before it reports another value.**
@@ -129,7 +131,7 @@ The second and third quarters from year-to-date values, for the same concepts:
 - `FiniteLivedIntangibleAssetsNet` still replaces a higher total. In 7 of 17 clear cases, that is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
-  `TRANSFORM_VERSION` goes to 24.
+  `TRANSFORM_VERSION` goes to 25.
 - Of 1,424 fourth quarters with two kinds, 717 get inputs of one kind, and 707 stay empty. Decision
   7 amends [ADR 0160](0160-fourth-quarter-of-one-basis.md).
 - A quarter with a replaced input is right in 62 of 82 cases, against 94% for a
@@ -137,8 +139,13 @@ The second and third quarters from year-to-date values, for the same concepts:
   rule accepts this, because the alternative is no value for 717 quarters. The quarter has the
   confidence `Derived`, and no finding marks it.
 - About 212 second and third quarters of the three measured concepts lose their value in gold. Half of
-  the measured ones were wrong. No one measured `InvestmentPurchases` and
-  `InvestmentProceeds`, which also have a line total. The count of 1,424 has the same limit.
+  the measured ones were wrong. No one measured `InvestmentPurchases`, `InvestmentProceeds`,
+  and `ProvisionForCreditLosses`, which also have a line total. The count of 1,424 has the same limit.
+- The provision gets no derived quarter from its line total and its filed element, although the two
+  agree in 165 of 177 filings. The rule accepts the empty quarter, because the filed element can cover
+  another amount.
+- A lower domestic pretax income of a newer filing still replaces a filed total. No one measured how
+  often.
 - A lower line total of `Revenue` still replaces a filed total. The growth of the revenue still compares
   two kinds where the newest filing gives them: in 71 of 58,456 pairs of two years, as before.
 - If the newest year and nine months of `Revenue` are of two kinds, the TTM of the screener is `null`.
