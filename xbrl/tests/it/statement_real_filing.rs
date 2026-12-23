@@ -85,6 +85,8 @@ const fn other(group: GroupName) -> Line {
     Line::Other { group }
 }
 
+// The test writes out every line of the balance sheet in one place, so a line that moves fails it.
+#[allow(clippy::too_many_lines)]
 #[test]
 fn should_add_up_the_balance_sheet_of_2026_09_30_for_the_fixture_filing() {
     let facts = standardized_facts();
