@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed candidate units in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and writes one row of `build_runs`.
@@ -119,9 +119,9 @@ IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   );
 END IF;
 
--- Every candidate of a share count, of an average, and of the earnings per share. The rows of the
--- averages and of the earnings per share have no `measure`. One statement reads all of them, because
--- each read of silver bills. A manifest lists a path below the bucket, and `_FILE_NAME` starts with
+-- Every candidate of a share count, of an average, of the earnings per share, and of the net income.
+-- Only the rows of a share count have a `measure`. One statement reads all of them, because each read of
+-- silver bills. A manifest lists a path below the bucket, and `_FILE_NAME` starts with
 -- `gs://<bucket>/`.
 CREATE OR REPLACE TEMP TABLE refresh_share_rows AS
 SELECT
@@ -144,13 +144,18 @@ LEFT JOIN UNNEST(share_concepts) AS share_concept USING (concept)
 WHERE scope IS NULL
   AND (
     share_concept.measure IS NOT NULL
-    OR concept IN ('WeightedAverageSharesBasic', 'EarningsPerShareBasic')
+    OR concept IN (
+      'WeightedAverageSharesBasic',
+      'EarningsPerShareBasic',
+      'NetIncome',
+      'NetIncomeAttributableToParent'
+    )
   );
 
 -- Each share count as filed. A count without dimensions is a count of the whole company. The rule
 -- tells whether the one pair of any other count names a class of stock or a component of equity. A
--- candidate without dimensions of a share-total rule is the count of a component, which has a row of
--- its own, so it stays out.
+-- candidate without dimensions of a share-total rule is the count of a component, or that count less
+-- the treasury shares. The component has a row of its own, so the candidate stays out.
 CREATE OR REPLACE TEMP TABLE refresh_new_counts AS
 SELECT
   filing_id,
@@ -186,9 +191,9 @@ WHERE measure IS NOT NULL
     )
   );
 
--- Each weighted average of the shares of the whole company, with the basic earnings per share of the
--- same filing, period, and silver unit. If a filing gives the earnings in two currencies, the first
--- unit in alphabetical order counts.
+-- Each weighted average of the shares of the whole company. The basic earnings per share and the net
+-- income come from the same filing, period, and silver unit. If a filing gives them in two currencies,
+-- the first unit in alphabetical order counts. The two net incomes have one unit.
 CREATE OR REPLACE TEMP TABLE refresh_new_averages AS
 WITH
   company_rows AS (
@@ -199,13 +204,30 @@ WITH
       AND period_start IS NOT NULL
   ),
   earnings AS (
-    SELECT filing_id, entity_id, period_start, period_end, source, unit_key, value
-    FROM company_rows
-    WHERE concept = 'EarningsPerShareBasic'
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY filing_id, entity_id, period_start, period_end, source, unit_key
-      ORDER BY unit
-    ) = 1
+    SELECT
+      filing_id,
+      entity_id,
+      period_start,
+      period_end,
+      source,
+      unit_key,
+      MAX(IF(concept = 'EarningsPerShareBasic', value, NULL)) AS earnings_per_share,
+      MAX(IF(concept = 'NetIncome', value, NULL)) AS net_income,
+      MAX(IF(concept = 'NetIncomeAttributableToParent', value, NULL)) AS net_income_to_parent,
+      MIN(
+        IF(concept IN ('NetIncome', 'NetIncomeAttributableToParent'), unit, NULL)
+      ) AS net_income_unit
+    FROM (
+      SELECT *
+      FROM company_rows
+      WHERE concept != 'WeightedAverageSharesBasic'
+      QUALIFY unit = MIN(unit) OVER (
+        PARTITION BY
+          filing_id, entity_id, period_start, period_end, source, unit_key,
+          concept = 'EarningsPerShareBasic'
+      )
+    )
+    GROUP BY filing_id, entity_id, period_start, period_end, source, unit_key
   )
 SELECT
   average.filing_id,
@@ -213,11 +235,14 @@ SELECT
   average.period_start,
   average.period_end,
   average.value AS shares,
-  earnings.value AS earnings_per_share,
+  earnings.earnings_per_share,
   average.filed,
   average.accepted,
   average.source,
-  average.unit_key
+  average.unit_key,
+  earnings.net_income,
+  earnings.net_income_to_parent,
+  earnings.net_income_unit
 FROM company_rows AS average
 LEFT JOIN earnings
   ON earnings.filing_id = average.filing_id
@@ -389,11 +414,11 @@ BEGIN
 
     INSERT INTO `${gold}.mirror_average_shares` (
       filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
-      unit_key
+      unit_key, net_income, net_income_to_parent, net_income_unit
     )
     SELECT
       filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
-      unit_key
+      unit_key, net_income, net_income_to_parent, net_income_unit
     FROM refresh_new_averages;
   END IF;
 

@@ -350,8 +350,8 @@ totals.
   and a change to the code of `xbrl` builds no new `gold-export`
   ([ADR 0141, Amendment 1](../../docs/adr/0141-one-image-key-per-crate.md#amendment-1-the-key-leaves-out-dev-dependencies)).
 - **`place`** is `company` for a candidate without dimensions, if its rule is no
-  `core/share-total/` rule. Such a rule gives the count of a component, which has a row of its own, so
-  its candidate enters only `mirror_share_totals`. A candidate with one pair is a
+  `core/share-total/` rule. Such a rule gives the count of a component, or that count less the
+  treasury shares. The component has a row of its own, so the candidate enters only `mirror_share_totals`. A candidate with one pair is a
   `class` if its rule is `core/share-total/class@<version>`, and a `component` if its rule is
   `core/share-total/component@<version>`. Any other candidate stays out.
 - **`value`** is null for a blocked count. A count without a total of its filing and date enters too.
@@ -361,9 +361,12 @@ totals.
 `mirror_average_shares` holds one row per candidate of `WeightedAverageSharesBasic` without
 dimensions and with a period ([ADR 0148](../../docs/adr/0148-weighted-average-shares-show-a-split.md)).
 It has the columns `filing_id`, `cik`, `period_start`, `period_end`, `shares`, `earnings_per_share`,
-`filed`, `accepted`, `source`, and `unit_key`. `earnings_per_share` is the candidate of
-`EarningsPerShareBasic` of the same filing, entity, period, `source`, and `unit_key`. If a filing
-gives it in two currencies, the first unit in alphabetical order counts. Only `split_events` reads the
+`filed`, `accepted`, `source`, `unit_key`, `net_income`, `net_income_to_parent`, and `net_income_unit`. The columns
+`earnings_per_share`, `net_income`, and `net_income_to_parent` are the candidates of
+`EarningsPerShareBasic`, `NetIncome`, and `NetIncomeAttributableToParent` of the same filing, entity,
+period, `source`, and `unit_key`. If a filing gives one of them in two currencies, the first unit in
+alphabetical order counts. `net_income_unit` is the one currency of the two net incomes. If a filing
+gives an income only in another currency, its column is null. Only `split_events` reads the
 table, so no file of gold holds an average.
 
 The three tables take their rows from one read of the same units, so one ledger covers them. A daily run
