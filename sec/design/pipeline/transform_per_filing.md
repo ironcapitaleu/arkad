@@ -364,10 +364,15 @@ pub struct FilingRows {
   ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md)). A
   unit of `transform_version` 15 or later holds these values. A unit of an older version gets them
   from a full replay, which the project lead starts.
+- `StandardizeFiling` gives the `DividendsPaid` and the `IntangibleAssets` of a filing with no total
+  from its lines, and `PaymentsOfOrdinaryDividends` stands for `DividendsPaid`
+  ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 1). A
+  unit of `transform_version` 16 or later holds these values. A unit of an older version gets them
+  from a full replay, which the project lead starts.
 - `StandardizeFiling` gives the lines of the bank on the balance sheet and the cash flow statement,
   such as `LoansNet` and `Deposits`, for every filing that reports them
   ([ADR 0158](../../../docs/adr/0158-template-concepts-in-unlisted-groups.md)). A unit of
-  `transform_version` 16 or later holds these candidates. A unit of an older version gets them from
+  `transform_version` 17 or later holds these candidates. A unit of an older version gets them from
   a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

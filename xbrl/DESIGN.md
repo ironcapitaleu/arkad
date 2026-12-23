@@ -884,13 +884,15 @@ The changes are to comments and to the new lists.
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashAndCashEquivalents` joins the list with the scope `ExcludesRestrictedCash`. `EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations` joins the parts with the same scope, and its other part is `EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations` |
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
-| `CurrentAssets`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `IntangibleAssets`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
+| `CurrentAssets`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
 | `NonCurrentAssets`, `NonCurrentLiabilities` | stays. The comment changes: `core/roll-up/assets@1` and `core/roll-up/liabilities@1` fill most filings, not Tier 4 |
 | `CashAndEquivalents` | `CashAndDueFromBanks` joins the parts, before `Cash`. The line total is `CashAndDueFromBanks` + `InterestBearingDepositsInBanks` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)) |
+| `IntangibleAssets` | The line total is `FiniteLivedIntangibleAssetsNet` + `IndefiniteLivedIntangibleAssetsExcludingGoodwill` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)) |
+| `DividendsPaid` | `PaymentsOfOrdinaryDividends` joins the parts, before `PaymentsOfDividendsCommonStock`. The line total is `PaymentsOfDividendsCommonStock` + `PaymentsOfDividendsPreferredStockAndPreferenceStock` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)) |
 | `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
 | `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
-| `DepreciationAmortization`, `CapitalExpenditures`, `DividendsPaid`, `ShareRepurchases`, `ShareBasedCompensation` | stays |
+| `DepreciationAmortization`, `CapitalExpenditures`, `ShareRepurchases`, `ShareBasedCompensation` | stays |
 | `OtherComprehensiveIncome`, `ComprehensiveIncome` | stays |
 
 The flag `required` marks the 11 roll-ups of the MVP Decision Spike that map to a standard
@@ -3005,12 +3007,17 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     parts. So the filing reports no other part, and the check passes with the wrong value.
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. It runs only if no alias and no part gives a value in the period and set of dimensions.
-  Two standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
-  Producers") and `CashAndEquivalents`.
+  Four standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Producers"), `CashAndEquivalents`, `IntangibleAssets`, and `DividendsPaid`.
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
-    part blocks a part. `Revenue` has no blocking lines. Those of `CashAndEquivalents` are the sibling
-    of the lines in the 2026 calculation tree, with each element below it, and `FederalFundsSold`
-    ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
+    part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
+    ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
+    lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Three totals
+    differ:
+    - `CashAndEquivalents` also has `FederalFundsSold`, and `Revenue` has no blocking lines.
+    - `IntangibleAssets` leaves out `CapitalizedComputerSoftwareNet`, because filers also report it
+      for internal-use software in property, plant, and equipment.
 - `NetIncome` is `ProfitLoss`, the net income with the noncontrolling interest, so it matches the
   `Equity` of `Assets = Liabilities + Equity`. `NetIncomeLoss`, the part of the parent, stands for
   it only if the filing reports no `NetIncomeLossAttributableToNoncontrollingInterest`.
@@ -3295,11 +3302,11 @@ Element: "Total Assets"
   Tier 4  Computed:  AssetsCurrent + AssetsNoncurrent       -> confidence: Computed
 ```
 
-The first tier that resolves wins. The line totals of `Revenue` and `CashAndEquivalents` are the
-exceptions in the code. They read as-is facts, so they run with tiers 1 and 2, after the parts.
-Their `Computed` values win over tier 3 (see "Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs
-more line totals. The one of the provision runs before the alias list (see "Lines of the Bank").
-Every resolved value carries which tier produced it.
+The first tier that resolves wins. The line totals are the exceptions in the code. They read as-is
+facts, so they run with tiers 1 and 2, after the parts. Their `Computed` values win over tier 3 (see
+"Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs more line
+totals. The one of the provision runs before the alias list (see "Lines of the Bank"). Every
+resolved value carries which tier produced it.
 
 The level of a derived or computed fact is the weakest of its own level and the levels of its
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.
