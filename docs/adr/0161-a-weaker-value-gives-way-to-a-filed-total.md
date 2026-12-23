@@ -135,8 +135,8 @@ The second and third quarters from year-to-date values, for the same concepts:
   rule accepts this, because the alternative is no value for 717 quarters. The quarter has the
   confidence `Derived`, and no finding marks it.
 - About 212 second and third quarters of the three measured concepts lose their value in gold. Half of
-  the measured ones were wrong. No one measured `InvestmentPurchases`, `InvestmentProceeds`,
-  `DebtIssued`, and `DebtRepaid`, which also have a line total. The count of 1,424 has the same limit.
+  the measured ones were wrong. No one measured `InvestmentPurchases` and
+  `InvestmentProceeds`, which also have a line total. The count of 1,424 has the same limit.
 - A lower line total of `Revenue` still replaces a filed total. The growth of the revenue still compares
   two kinds where the newest filing gives them: in 71 of 58,456 pairs of two years, as before.
 - If the newest year and nine months of `Revenue` are of two kinds, the TTM of the screener is `null`.

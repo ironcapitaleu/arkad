@@ -969,9 +969,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
   both lines gets their sum as `Revenue`, with no finding.
 - The line total runs with the parts, on each set of dimensions, so a bank segment gets a
   `Computed` value (see "Resolution of a Segment Value").
-- `core/period/q4-from-fy@2` can subtract the nine months, from `RevenuesNetOfInterestExpense` or
-  the line total, from a `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter
-  is right only if the `Revenues` of the year is net revenue.
+- `core/period/q4-from-fy@2` can subtract the nine months of `RevenuesNetOfInterestExpense` from a
+  `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter is right only if the
+  `Revenues` of the year is net revenue. The rule never subtracts a line total from a `Revenues`
+  (see "Weaker Value of a Newer Filing").
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
