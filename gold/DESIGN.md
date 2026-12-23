@@ -613,7 +613,7 @@ the latest earlier filing that has it
    in a wrong scale. If one of the two values is missing, two or more periods of the later filing must
    show the same split ratio. Each of these periods must have the same net income in both filings,
    within the limit of rule 3. Here a missing net income confirms nothing. If the earnings of one
-   period of the filing contradict the ratio, the filing confirms no split of that ratio.
+   period of the filing contradict the ratio or are zero, the filing confirms no split of that ratio.
 3. The net income of the period must be the same in the two filings, because a split changes no amount
    of money. A difference of up to 10% of the larger value counts as the same, so a small correction
    stops no split. The sign does not count. Gold compares the net income, and the net income of the
