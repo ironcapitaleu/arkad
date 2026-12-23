@@ -174,6 +174,13 @@ component, for 5,865 dates.
 - The average shares are part of the test in the last column, so 106 of 106 proves nothing alone. The
   rule does not read the cover page. In 95 of the 103 filings with an average and a cover count, the
   corrected count lies closer to the cover count than the issued count does.
+- In the other 8, the cover count lies closer to the issued count:
+  - Two corrected totals are too low, because the issued count already leaves out the treasury
+    shares: Cheniere at 2014-09-30 by 4.1%, and Hudson Global at 2014-09-30 by 0.4%.
+  - Five fit. Southwestern Energy and Stereotaxis change by 0.02% or less. Norwood issued shares
+    after the balance sheet date, so its cover count lies above both. The cover of the next 10-K of
+    First West Virginia Bancorp and of the 10-Q before the 10-K of Alexion fit the corrected basis.
+  - Art's Way stays open, because its cover count lies between the two.
 - The one date in the first column is US Foods: 224.8M against a plain value of 225M, which is
   rounded.
 - The 10 dates in the last column belong to Logitech, Mohawk, Tyler Technologies, and Artivion. The
@@ -202,8 +209,8 @@ filing of late 2026 for 35 of them on 2026-12-23:
 | Has no value on the component of common stock | 3 |
 | Has no plain value and no issued count, so the component stays: Avient, eHealth, Smith & Wesson | 3 |
 
-The average only has to lie closer. In 10 filings, the subtraction closes half of the gap to the
-average or less. The cover count supports the subtraction in 8 of them, such as Associated Banc-Corp
+With an issued count, the subtraction only has to bring the count closer to the average. In 10 of the
+108 filings with an average, the subtraction closes half of the gap or less. The cover count supports the subtraction in 8 of them, such as Associated Banc-Corp
 and Coherent. In the other 2, it changes the count by 0.02% or less. So a limit of one half would
 make correct totals wrong.
 
@@ -230,7 +237,7 @@ subtraction closes about 0% to 2% of the gap.
 - Gold can drop the corrected 10-K totals of Avient and eHealth, because their 10-Qs keep the issued
   count. Smith & Wesson keeps the issued count for its dates of 2025, because its 10-Q repeats them.
   It retired its treasury shares by 2026, so its issued shares are then its shares outstanding. That
-  10-Q has no plain value and no issued count on a date with treasury shares, so nothing compares.
+  10-Q has no plain value and no issued count on a date with treasury shares, so no date allows a comparison.
 - A company that reports its treasury shares as `CommonStockSharesOutstanding` on the treasury
   component keeps its uncorrected total. The files of 2014 and 2015 hold most of these filings.
 

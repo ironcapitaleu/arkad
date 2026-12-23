@@ -1972,6 +1972,7 @@ treasury shares count, and the first row that applies wins:
 - **Limit of the guard.** The average lags the balance sheet date. If a company bought most of its
   treasury shares in the period of the average, the total can stay at the issued count. If the
   issued count already leaves out a few treasury shares, the average can support a wrong subtraction.
+  The total of Cheniere for 2014-09-30 is 4.1% too low for this reason.
 - **The treasury shares of a date** come from a component of equity, else from the value without
   dimensions. If two components disagree, the value without dimensions counts. A negative count
   loses its sign.

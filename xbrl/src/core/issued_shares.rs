@@ -145,6 +145,9 @@ fn closes_most_of_the_gap(count: &BigDecimal, held: &BigDecimal, reference: &Big
 }
 
 /// Whether `count` lies closer to `reference` after the subtraction of `held` than before.
+///
+/// The average shares cover a whole period, so a correct count can lie far from them. A limit as in
+/// [`closes_most_of_the_gap`] rejects correct subtractions.
 fn fits_better_without(count: &BigDecimal, held: &BigDecimal, reference: &BigDecimal) -> bool {
     (count - held - reference).abs() < (count - reference).abs()
 }
@@ -579,6 +582,23 @@ mod tests {
         ];
 
         let expected_result = vec![row(2023, ISSUED_LESS_TREASURY, 615), row(2025, ALIAS, 593)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_subtract_the_treasury_shares_when_the_count_lies_a_little_closer_to_the_average() {
+        // The values of Associated Banc-Corp: the subtraction closes a third of the gap.
+        let facts = vec![
+            shares(OUTSTANDING, COMMON, 2025, 167),
+            shares(ISSUED, "", 2025, 167),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 15),
+            average(2025, 158),
+        ];
+
+        let expected_result = vec![row(2025, ISSUED_LESS_TREASURY, 152)];
 
         let result = totals(&facts);
 
