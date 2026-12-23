@@ -464,6 +464,8 @@ sum implements the trait `Summed` (see "Extension Model").
 - `DebtMaturities`: the maturity ladder and its total (see "Debt Maturities").
 - `ShareCount`: 17 share counts, such as `SharesOutstanding`, the common shares outstanding at an
   instant (see "Shares Outstanding" and "Share Counts as Filed").
+- `AverageShares`: `WeightedAverageSharesBasic` and `WeightedAverageSharesDiluted`, the averages
+  behind earnings per share (see "Weighted Average Shares").
 - Segments are not a disclosure. A segment value is a standard concept with a member of a segment
   axis, and "Segment Values" says how the tree applies to it.
 
@@ -489,7 +491,7 @@ module and one variant, and its siblings do not change.
 | ------------ | ----------------- |
 | `ErrorKind` | `CanonicalElementKind` |
 | `StateMachine` | `StatementConcept`, `DisclosureConcept` |
-| `State`, `Transition` | `BalanceSheetConcept`, `IncomeStatementConcept`, `CashFlowConcept`, `PerShareConcept`, `DebtMaturityConcept`, `ShareCountConcept` |
+| `State`, `Transition` | `BalanceSheetConcept`, `IncomeStatementConcept`, `CashFlowConcept`, `PerShareConcept`, `DebtMaturityConcept`, `ShareCountConcept`, `AverageSharesConcept` |
 | a leaf error | a concept, such as `Assets` |
 
 `CanonicalElementKind` is the top of the hierarchy. [ADR 0011](../docs/adr/0011-concept-hierarchy.md)
@@ -514,6 +516,7 @@ pub enum DisclosureConcept {
     PerShare(PerShareConcept),
     DebtMaturities(DebtMaturityConcept),
     ShareCount(ShareCountConcept),
+    AverageShares(AverageSharesConcept),
 }
 
 #[non_exhaustive]
@@ -544,6 +547,7 @@ xbrl/src/core/elements/
     per_share.rs                 PerShareConcept
     debt_maturities.rs           DebtMaturityConcept, its roles and cadences
     share_count.rs               ShareCountConcept, its unit and cadences, ShareKind, ShareMeasure
+    average_shares.rs            AverageSharesConcept, its unit and cadences
 xbrl/src/core/statement/
   mod.rs                         FinancialStatement, StatementKind, Statement, StatementLine
   balance_sheet.rs               BalanceSheet view
@@ -787,6 +791,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
+| `WeightedAverageSharesBasic`, `WeightedAverageSharesDiluted` | disclosure `AverageShares` |
 
 No standard concept holds expenses, gains, or losses. No US GAAP concept holds their totals, no
 rule fills them, and no filer presents them. The cascade holds them in `OperatingExpenses`,
@@ -856,7 +861,6 @@ child, with no change to the groups above.
 | Interest income | `InvestmentIncomeInterest` | 1,612 | other non-operating income |
 | Acquisitions | `PaymentsToAcquireBusinessesNetOfCashAcquired` | 1,328 | other investing cash flow |
 | Debt issued and repaid | `ProceedsFromIssuanceOfLongTermDebt`, `RepaymentsOfLongTermDebt` | 898, 1,132 | other financing cash flow |
-| Weighted average shares | `WeightedAverageNumberOfSharesOutstandingBasic` | 5,218 | disclosure `PerShare`, later |
 
 #### Alias Lists After the Tree
 
@@ -1846,6 +1850,29 @@ stock, and it adds nothing.
 The count on the cover page, `dei:EntityCommonStockSharesOutstanding`, is not in the list. It holds
 at a date after the end of the period
 ([ADR 0115](../docs/adr/0115-shares-outstanding-as-a-disclosure-concept.md)).
+
+### Weighted Average Shares
+
+The disclosure `AverageShares` holds the average number of common shares outstanding over a period,
+weighted by time. A company divides its earnings by it to get earnings per share. The diluted average
+also counts securities that can become common shares.
+
+| Standard concept | US GAAP elements, in order |
+| ---------------- | -------------------------- |
+| `WeightedAverageSharesBasic` | `WeightedAverageNumberOfSharesOutstandingBasic`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
+| `WeightedAverageSharesDiluted` | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
+
+- **The second element** is one value for both concepts, as for earnings per share. The 2026 schema
+  does not hold it, but older filings report it.
+- **The unit** is `shares`. A fact in another unit gives no candidate.
+- **A fact with a dimension**, such as an average per class of stock, gives no candidate. It stays in
+  `as_is_facts`. So a company that files the average only per class has no value, and the cadence is
+  `WhenFiled`.
+- **The values do not add over periods.** `core/period/q4-from-fy@1` runs on currency values only,
+  so it derives no fourth quarter.
+
+[ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md) records why silver holds the
+two concepts.
 
 ### Industry Templates
 

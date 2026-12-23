@@ -634,8 +634,8 @@ mod tests {
     use crate::core::confidence::Confidence;
     use crate::core::dedup::more_precise;
     use crate::core::elements::{
-        BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
-        IncomeStatementConcept, PerShareConcept, ShareCountConcept,
+        AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
+        DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
     };
     use crate::core::fact::{AsIsFact, Decimals, TaxonomyVersion};
     use crate::core::finding::Finding;
@@ -1236,6 +1236,14 @@ mod tests {
                 "us-gaap/alias/shares-bought-and-retired@1",
             ),
             (
+                AverageSharesConcept::WeightedAverageSharesBasic.element(),
+                "us-gaap/alias/weighted-average-shares-basic@1",
+            ),
+            (
+                AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+                "us-gaap/alias/weighted-average-shares-diluted@1",
+            ),
+            (
                 DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
                 "us-gaap/alias/long-term-debt-including-current-maturities@1",
             ),
@@ -1340,6 +1348,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out each removed concept, so a wrong name in an alias list fails it.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_find_reference_data_for_every_alias_part_and_line_except_the_removed_ones_when_created()
      {
@@ -1426,6 +1436,10 @@ mod tests {
             concept("us-gaap", "TreasuryStockShares"),
             concept("us-gaap", "UtilityRevenue"),
             concept("us-gaap", "VehicleTollRevenue"),
+            concept(
+                "us-gaap",
+                "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+            ),
         ];
 
         let mut result: Vec<ConceptName> = us_gaap
@@ -3444,6 +3458,41 @@ mod tests {
         let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
 
         let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_average_shares_concepts_in_priority_order_when_created() {
+        let us_gaap = UsGaap::new();
+        let averages = [
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+        ];
+
+        let expected_result = vec![
+            vec![
+                concept("us-gaap", "WeightedAverageNumberOfSharesOutstandingBasic"),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                ),
+            ],
+            vec![
+                concept("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                ),
+            ],
+        ];
+
+        let result: Vec<Vec<ConceptName>> = us_gaap
+            .aliases()
+            .iter()
+            .filter(|aliases| averages.contains(&aliases.element))
+            .map(|aliases| aliases.concepts.clone())
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -5593,6 +5642,41 @@ mod tests {
             (
                 PerShareConcept::EarningsPerShareDiluted.element(),
                 rule("us-gaap/alias/earnings-per-share-diluted@1"),
+                Some(Confidence::Synonym),
+            ),
+        ];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_both_average_share_concepts_when_the_filing_reports_only_one_value_for_both() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let mut average = fact(
+            &filing,
+            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+            "4747000000",
+        );
+        average.unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+        let facts = vec![average];
+
+        let expected_result = vec![
+            (
+                AverageSharesConcept::WeightedAverageSharesBasic.element(),
+                rule("us-gaap/alias/weighted-average-shares-basic@1"),
+                Some(Confidence::Synonym),
+            ),
+            (
+                AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+                rule("us-gaap/alias/weighted-average-shares-diluted@1"),
                 Some(Confidence::Synonym),
             ),
         ];

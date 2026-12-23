@@ -1,0 +1,121 @@
+# ADR 0148: The Weighted Average Shares Show a Split
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The project lead chose the weighted average shares over the other options. The agent of STA-912 decided the details |
+| Ticket | [STA-912](https://linear.app/state-machine/issue/STA-912), accessed 2026-12-23 |
+
+## Context
+
+Gold finds a stock split if two filings give a share count for the same date, and the counts differ
+by a split ratio. [ADR 0145](0145-splits-without-a-filed-total.md) holds the two rules: one for
+totals and one for classes. Its Amendment 1 counts 12 real splits that both rules miss once the sum
+over the classes is gone. "Measurements" names the 12 companies. For these companies, the shares and the earnings per share before the
+split stay unadjusted.
+
+A company divides its earnings by the weighted average shares of the period. After a split, US GAAP
+makes the company restate that number for each past period it shows. So two filings give the average
+of the same past period, and the later value is the earlier one times the split ratio.
+
+## Assumptions
+
+- A company restates the average of a past period by a split ratio only after a split or a stock
+  dividend. If a review finds restatements of another cause within 0.5% of a split ratio, the
+  decision is open again.
+
+## Decision
+
+1. **Silver holds the weighted average shares** as two standard concepts, `WeightedAverageSharesBasic`
+   and `WeightedAverageSharesDiluted`. Only a value without dimensions counts.
+2. **Gold gets a third rule for splits.** It compares the basic average of one period, with the same
+   start and the same end, in two filings.
+3. **Gold uses the basic average only.** The diluted average of a past period can change without a
+   split, because the company counts other securities as shares.
+4. **The third rule adds to the two rules of ADR 0145.** It replaces none of them. One split counts
+   once.
+5. **A value in a wrong scale shows no split**, as for the two other rules.
+
+## Options Considered
+
+| Option | Found | Verdict |
+| ------ | ----- | ------- |
+| Weighted average shares | 12 of the 12 splits | Chosen |
+| One class splits, and each other class stays exactly the same | 65 changes in the class counts. Many are scale errors or blank-check companies | Rejected |
+| The split ratio that the company files | 42% of the splits with a filed total (ADR 0145, Amendment 1) | Rejected |
+| No third rule | 0 of the 12 | Rejected |
+
+## Measurements
+
+**The 12 splits.** For each company, a script compared the basic average of the same period between
+two filings that follow each other, on 2026-12-23. The values come from the JSON API
+`data.sec.gov/api/xbrl/companyconcept`, which gives only facts without dimensions. Each ratio is
+within 0.5%.
+
+| CIK | Company | Ratio | First filing with the ratio |
+| --- | ------- | ----- | --------------------------- |
+| 940942 | Hub Group | 2:1 | 2024-02-27 |
+| 1156375 | CME Group | 5:1 | 2012-08-08 |
+| 1166691 | Comcast | 2:1 | 2017-04-27 |
+| 1419945 | Teekay Tankers | 1:8 | 2020-04-15 |
+| 1499912 | Global Brokerage | 1:10 | 2015-11-06 |
+| 1560385 | Liberty Media | 3:1 | 2014-08-05 |
+| 1570585 | Liberty Global | 2:1 | 2015-02-13 |
+| 1617640 | Zillow Group | 3:1 | 2016-05-04 |
+| 1643953 | Purple Innovation | 1:25 | 2026-08-11 |
+| 1709628 | Cloudastructure | 1:32 | 2026-08-18 |
+| 1801661 | Firy | 1:20 | 2023-08-08 |
+| 1828937 | Finance of America | 1:10 | 2024-08-09 |
+
+- The only other changes of the basic average within 0.5% of a split ratio are later filings of the
+  same splits.
+- Three of the companies also change the scale by 1,000. That is no split ratio, because the largest
+  ratio is 100.
+- The diluted average of Finance of America changes by 3:1 in the filing of 2023-11-09, without a
+  split. This is the reason for item 3 of the decision.
+
+**All companies in one year.** A query compared the basic average of the same period in the Notes
+files of the third quarters of 2023 and 2024, for 4,480 companies, on 2026-12-23. 237 changes are
+within 0.5% of a split ratio. Gold already had 216 of these splits. Of the 21 others:
+
+- 15 are changes that gold has no split for, such as Walmart, 3:1 in 2024. No one has compared each
+  of the other 14 with an announcement of the company.
+- 2, Amphenol and Rigel, are splits that gold gives to a filing about half a year later.
+- 2, Agenus and Lowell Farms, look like values in a wrong scale. This is the reason for item 5.
+- 2 are companies outside gold.
+
+## Consequences
+
+- The two concepts need a new version of the transform and a full replay of silver.
+- The rule sees a split only when a filing shows a period from before the split again, often one
+  quarter or one year later. The two other rules can see it earlier.
+- A company that files the average only per class gets no third rule. No one has measured how many
+  companies that is.
+- In a sample of 97 companies with a split in gold from the third quarter of 2024, 20 show no change
+  of the average. No one has checked the cause. The third rule alone is not enough, so the two other
+  rules stay.
+- Silver holds the diluted average although no rule reads it. To add it later costs another full
+  replay.
+
+## Open Questions
+
+- How many of the new splits of the third rule are real? A review of the splits after the full run
+  of gold answers it.
+
+## Sources
+
+- The restatement after a split: SEC staff, Topic 4.D, which cites ASC 260-10-55-12
+  ([Codification of Staff Accounting Bulletins, Topic 4](https://www.sec.gov/interps/account/sabcodet4.htm),
+  accessed 2026-12-23).
+- The 12 splits: ADR 0145, Amendment 1, gives the count. The list of the companies comes from the
+  review by hand of its 49 lost splits, which STA-912 holds. Their averages: `data.sec.gov/api/xbrl/companyconcept`, with
+  the CIK and the two elements `WeightedAverageNumberOfSharesOutstandingBasic` and
+  `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, read on 2026-12-23.
+- The 4,480 companies: `silver.as_is_facts_all_units` in dev with `source = 'notes'`, the unit keys
+  `2023q3` and `2024q3`, and the same elements without dimensions, compared with `gold.split_events`,
+  on 2026-12-23.
+- The 97 companies: the companies of `gold.split_events` with a split filed in the third quarter of
+  2024 that are also among the 4,480, on 2026-12-23.
+- The 65 changes: `gold.mirror_share_counts` in dev, the places `class` of `SharesOutstanding` in two
+  filings for one date, on 2026-12-23.
+- The 42%: ADR 0145, Amendment 1.

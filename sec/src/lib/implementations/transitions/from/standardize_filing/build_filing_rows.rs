@@ -80,7 +80,7 @@ mod tests {
             .await
             .expect("Given any as-is facts, the standardization should always succeed");
 
-        let expected_result = 109;
+        let expected_result = 117;
 
         let next = BuildFilingRows::try_from(state)
             .expect("Given a computed standardize state, the transition should always succeed");

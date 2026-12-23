@@ -8,8 +8,8 @@
 //! - [`CanonicalElementKind`] holds a [`StatementConcept`] or a [`DisclosureConcept`].
 //! - [`StatementConcept`] holds a [`BalanceSheetConcept`], an [`IncomeStatementConcept`], or a
 //!   [`CashFlowConcept`].
-//! - [`DisclosureConcept`] holds a [`PerShareConcept`], a [`DebtMaturityConcept`], or a
-//!   [`ShareCountConcept`].
+//! - [`DisclosureConcept`] holds a [`PerShareConcept`], a [`DebtMaturityConcept`], a
+//!   [`ShareCountConcept`], or an [`AverageSharesConcept`].
 //!
 //! Each level converts up with `From` and down with `TryFrom`.
 //!
@@ -48,7 +48,8 @@ pub mod roll_up;
 pub mod statement;
 
 pub use disclosure::{
-    DebtMaturityConcept, PerShareConcept, ShareCountConcept, ShareKind, ShareMeasure,
+    AverageSharesConcept, DebtMaturityConcept, PerShareConcept, ShareCountConcept, ShareKind,
+    ShareMeasure,
 };
 pub use roll_up::{Group, GroupKind, GroupName, Placement, Weight};
 pub use statement::{BalanceSheetConcept, CashFlowConcept, IncomeStatementConcept};
@@ -174,6 +175,8 @@ middle_concepts! {
         DebtMaturities(DebtMaturityConcept): Summed + Timed,
         /// A count of shares, such as the shares outstanding.
         ShareCount(ShareCountConcept): Measured + Timed,
+        /// The weighted average shares of earnings per share.
+        AverageShares(AverageSharesConcept): Measured + Timed,
     }
 }
 
@@ -255,7 +258,7 @@ mod tests {
     fn should_match_innermost_when_parsing_the_name_of_every_concept_back() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        // The expected result is INNERMOST itself, the reference path: 77 written-out entries
+        // The expected result is INNERMOST itself, the reference path: 79 written-out entries
         // would repeat the enums.
         let expected_result: Vec<Result<CanonicalElementKind, InvalidValue>> =
             elements.iter().copied().map(Ok).collect();
@@ -269,10 +272,10 @@ mod tests {
     }
 
     #[test]
-    fn should_give_one_distinct_name_per_concept_for_the_77_concepts_in_innermost() {
+    fn should_give_one_distinct_name_per_concept_for_the_79_concepts_in_innermost() {
         let elements: Vec<CanonicalElementKind> = INNERMOST.concat();
 
-        let expected_result = (77, 77);
+        let expected_result = (79, 79);
 
         let result = (
             elements.len(),
