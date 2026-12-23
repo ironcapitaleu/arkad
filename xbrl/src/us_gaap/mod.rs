@@ -4477,7 +4477,27 @@ mod tests {
                     own_other_parts: vec![],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    other_parts: vec![concept("us-gaap", "DepositsForeign")],
+                    other_parts: vec![
+                        concept("us-gaap", "DepositsForeign"),
+                        concept("us-gaap", "InterestBearingDepositLiabilitiesForeign"),
+                        concept("us-gaap", "InterestBearingForeignDepositBrokered"),
+                        concept(
+                            "us-gaap",
+                            "InterestBearingForeignDepositCertificatesOfDeposits",
+                        ),
+                        concept("us-gaap", "InterestBearingForeignDepositChecking"),
+                        concept("us-gaap", "InterestBearingForeignDepositDemand"),
+                        concept("us-gaap", "InterestBearingForeignDepositMoneyMarket"),
+                        concept(
+                            "us-gaap",
+                            "InterestBearingForeignDepositNegotiableOrderOfWithdrawalNOW",
+                        ),
+                        concept("us-gaap", "InterestBearingForeignDepositOtherTimeDeposits"),
+                        concept("us-gaap", "InterestBearingForeignDepositRetail"),
+                        concept("us-gaap", "InterestBearingForeignDepositSavings"),
+                        concept("us-gaap", "InterestBearingForeignDepositTimeDeposits"),
+                        concept("us-gaap", "NoninterestBearingDepositLiabilitiesForeign"),
+                    ],
                 },
             ),
         ];
@@ -7087,6 +7107,21 @@ mod tests {
         let facts = facts_of(&[
             ("DepositsDomestic", "900000000"),
             ("DepositsForeign", "100000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::Deposits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_deposits_when_the_filing_reports_domestic_next_to_a_line_of_foreign_deposits()
+    {
+        let facts = facts_of(&[
+            ("DepositsDomestic", "700000000"),
+            ("InterestBearingDepositLiabilitiesForeign", "80000000"),
         ]);
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();

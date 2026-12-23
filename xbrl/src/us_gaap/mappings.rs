@@ -1822,9 +1822,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         BalanceSheetConcept::Deposits.element(),
         &["DepositsDomestic"],
-        // The deposits in foreign offices are the other child of `Deposits`.
-        &["DepositsForeign"],
         &[],
+        // The deposits in foreign offices are the other child of `Deposits`. Each concept below it
+        // is also a foreign deposit.
+        &["DepositsForeign"],
         DEPOSITS_PART_RULE,
     ),
 ];

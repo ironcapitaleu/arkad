@@ -2190,7 +2190,7 @@ its template.
 | `AvailableForSaleSecurities` | Securities available for sale | `bank-assets` | +1 | balance | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities` |
 | `HeldToMaturitySecurities` | Securities held to maturity | `bank-assets` | +1 | balance | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
 | `LoansNet` | Loans, net of the allowance | `bank-assets` | +1 | balance | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet` |
-| `Deposits` | Deposits | `bank-liabilities` | +1 | balance | `Deposits`. Part: `DepositsDomestic`, other part `DepositsForeign` |
+| `Deposits` | Deposits | `bank-liabilities` | +1 | balance | `Deposits`. Part: `DepositsDomestic`, other part `DepositsForeign` and each concept below it |
 | `LoansOriginatedNet` | Net change in loans | `bank-investing-cash-flow` | −1 | flow | `PaymentsForProceedsFromLoansAndLeases`, `PaymentsForProceedsFromLoansReceivable` |
 | `DepositsChange` | Net change in deposits | `bank-financing-cash-flow` | +1 | flow | `IncreaseDecreaseInDeposits` |
 
@@ -2293,10 +2293,6 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - `Deposits` has no value for a filing that reports no total and splits its deposits into lines, such
   as `DepositsDomestic` next to `DepositsForeign`. The template rule adds these two lines, so the
   filing can still have the template `bank`.
-- `Deposits` is too low for a filing that reports no total and no `DepositsForeign`, but
-  `DepositsDomestic` next to a concept below `DepositsForeign`, such as
-  `InterestBearingDepositLiabilitiesForeign`. Only `DepositsForeign` blocks the part, so `Deposits`
-  holds the domestic deposits alone.
 - `HeldToMaturitySecurities` can hold the amount before the allowance. Its second alias is that amount,
   and it counts if the filing does not report the first. The list does not hold
   `DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss`.
