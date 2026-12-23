@@ -193,6 +193,20 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ("cash_and_restricted_cash", "Cash and Restricted Cash"),
             ("other_comprehensive_income", "Other Comprehensive Income"),
             ("comprehensive_income", "Comprehensive Income"),
+            ("cash_and_due_from_banks", "Cash and Due from Banks"),
+            (
+                "interest_bearing_deposits_in_banks",
+                "Interest-Bearing Deposits in Banks",
+            ),
+            (
+                "available_for_sale_securities",
+                "Securities Available for Sale",
+            ),
+            ("held_to_maturity_securities", "Securities Held to Maturity"),
+            ("loans_net", "Loans, Net of the Allowance"),
+            ("deposits", "Deposits"),
+            ("loans_originated_net", "Net Change in Loans"),
+            ("deposits_change", "Net Change in Deposits"),
         ]
         .iter()
         .map(|(concept, name)| json!({ "concept": concept, "name": name }))

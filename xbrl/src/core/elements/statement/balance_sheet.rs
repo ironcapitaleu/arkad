@@ -73,6 +73,20 @@ innermost_concepts! {
         TreasuryStock => "Treasury Stock",
         /// Accumulated other comprehensive income (loss), net of tax.
         AccumulatedOtherComprehensiveIncome => "Accumulated Other Comprehensive Income",
+        /// Cash on hand and the noninterest-bearing balances of a bank at other banks.
+        CashAndDueFromBanks => "Cash and Due from Banks",
+        /// Interest-bearing deposits of a bank at other banks, including the central bank.
+        InterestBearingDepositsInBanks => "Interest-Bearing Deposits in Banks",
+        /// Debt securities that are available for sale, at fair value.
+        AvailableForSaleSecurities => "Securities Available for Sale",
+        /// Debt securities that are held to maturity, after the allowance for credit losses. If the
+        /// filing does not report that amount without accrued interest, the value is the amount
+        /// before the allowance.
+        HeldToMaturitySecurities => "Securities Held to Maturity",
+        /// Loans and leases of a bank, after the allowance for credit losses.
+        LoansNet => "Loans, Net of the Allowance",
+        /// Deposits of the customers of a bank, a liability.
+        Deposits => "Deposits",
     }
 }
 
@@ -97,6 +111,12 @@ group_names! {
         Equity => "equity",
         /// The group whose parent is [`BalanceSheetConcept::EquityAttributableToParent`].
         EquityAttributableToParent => "equity-attributable-to-parent",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::CashAndEquivalents`].
+        BankCash => "bank-cash",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Assets`].
+        BankAssets => "bank-assets",
+        /// The group of a bank whose parent is [`BalanceSheetConcept::Liabilities`].
+        BankLiabilities => "bank-liabilities",
     }
 }
 
@@ -158,14 +178,24 @@ impl Placed for BalanceSheetConcept {
                 BalanceSheetGroup::EquityAttributableToParent.name(),
                 Weight::Minus,
             ),
+            Self::CashAndDueFromBanks | Self::InterestBearingDepositsInBanks => {
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus)
+            }
+            Self::AvailableForSaleSecurities | Self::HeldToMaturitySecurities | Self::LoansNet => {
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus)
+            }
+            Self::Deposits => {
+                Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus)
+            }
         }
     }
 }
 
-/// The groups whose parent is a balance sheet concept.
+/// The groups of every company whose parent is a balance sheet concept.
 ///
-/// The list follows the order of the first row that names each group in the table of the balance
-/// sheet.
+/// The list holds no group of a bank, so a concept in such a group gets no line, enters no roll-up
+/// check, and derives no value from a group. The list follows the order of the first row that names
+/// each group in the table of the balance sheet.
 pub const GROUPS: &[Group] = &[
     Group {
         name: BalanceSheetGroup::Assets.name(),
@@ -387,6 +417,30 @@ mod tests {
                     Weight::Plus,
                 ),
             ),
+            (
+                BalanceSheetConcept::CashAndDueFromBanks,
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::InterestBearingDepositsInBanks,
+                Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::AvailableForSaleSecurities,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::HeldToMaturitySecurities,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::LoansNet,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::Deposits,
+                Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus),
+            ),
         ];
 
         let result: Vec<(BalanceSheetConcept, Placement)> = concepts
@@ -411,6 +465,9 @@ mod tests {
             "non-current-liabilities",
             "equity",
             "equity-attributable-to-parent",
+            "bank-cash",
+            "bank-assets",
+            "bank-liabilities",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();

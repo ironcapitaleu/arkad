@@ -1413,6 +1413,38 @@ mod tests {
                 IncomeStatementConcept::ComprehensiveIncome.element(),
                 "us-gaap/alias/comprehensive-income@1",
             ),
+            (
+                BalanceSheetConcept::CashAndDueFromBanks.element(),
+                "us-gaap/alias/cash-and-due-from-banks@1",
+            ),
+            (
+                BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+                "us-gaap/alias/interest-bearing-deposits-in-banks@1",
+            ),
+            (
+                BalanceSheetConcept::AvailableForSaleSecurities.element(),
+                "us-gaap/alias/available-for-sale-securities@1",
+            ),
+            (
+                BalanceSheetConcept::HeldToMaturitySecurities.element(),
+                "us-gaap/alias/held-to-maturity-securities@1",
+            ),
+            (
+                BalanceSheetConcept::LoansNet.element(),
+                "us-gaap/alias/loans-net@1",
+            ),
+            (
+                BalanceSheetConcept::Deposits.element(),
+                "us-gaap/alias/deposits@1",
+            ),
+            (
+                CashFlowConcept::LoansOriginatedNet.element(),
+                "us-gaap/alias/loans-originated-net@1",
+            ),
+            (
+                CashFlowConcept::DepositsChange.element(),
+                "us-gaap/alias/deposits-change@1",
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, &str)> = us_gaap
@@ -2020,6 +2052,7 @@ mod tests {
             CashFlowConcept::CashAndRestrictedCash.element(),
             IncomeStatementConcept::OtherComprehensiveIncome.element(),
             IncomeStatementConcept::ComprehensiveIncome.element(),
+            BalanceSheetConcept::Deposits.element(),
         ];
 
         let result: Vec<CanonicalElementKind> = us_gaap
@@ -2712,7 +2745,7 @@ mod tests {
     }
 
     /// The balance sheet concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const BALANCE_SHEET: [CanonicalElementKind; 28] = [
+    const BALANCE_SHEET: [CanonicalElementKind; 34] = [
         BalanceSheetConcept::CurrentAssets.element(),
         BalanceSheetConcept::NonCurrentAssets.element(),
         BalanceSheetConcept::CashAndEquivalents.element(),
@@ -2741,6 +2774,12 @@ mod tests {
         BalanceSheetConcept::RetainedEarnings.element(),
         BalanceSheetConcept::TreasuryStock.element(),
         BalanceSheetConcept::AccumulatedOtherComprehensiveIncome.element(),
+        BalanceSheetConcept::CashAndDueFromBanks.element(),
+        BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+        BalanceSheetConcept::AvailableForSaleSecurities.element(),
+        BalanceSheetConcept::HeldToMaturitySecurities.element(),
+        BalanceSheetConcept::LoansNet.element(),
+        BalanceSheetConcept::Deposits.element(),
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
@@ -2760,7 +2799,7 @@ mod tests {
     ];
 
     /// The cash flow concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const CASH_FLOW: [CanonicalElementKind; 15] = [
+    const CASH_FLOW: [CanonicalElementKind; 17] = [
         CashFlowConcept::DepreciationAmortization.element(),
         CashFlowConcept::CapitalExpenditures.element(),
         CashFlowConcept::Acquisitions.element(),
@@ -2776,6 +2815,8 @@ mod tests {
         CashFlowConcept::NetChangeInCash.element(),
         CashFlowConcept::ExchangeRateEffect.element(),
         CashFlowConcept::CashAndRestrictedCash.element(),
+        CashFlowConcept::LoansOriginatedNet.element(),
+        CashFlowConcept::DepositsChange.element(),
     ];
 
     // The test writes out every cash flow concept with its alias list in one place, so a list that
@@ -2889,6 +2930,19 @@ mod tests {
                     "us-gaap",
                     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
                 )],
+            ),
+            (
+                CashFlowConcept::LoansOriginatedNet.element(),
+                rule("us-gaap/alias/loans-originated-net@1"),
+                vec![
+                    concept("us-gaap", "PaymentsForProceedsFromLoansAndLeases"),
+                    concept("us-gaap", "PaymentsForProceedsFromLoansReceivable"),
+                ],
+            ),
+            (
+                CashFlowConcept::DepositsChange.element(),
+                rule("us-gaap/alias/deposits-change@1"),
+                vec![concept("us-gaap", "IncreaseDecreaseInDeposits")],
             ),
         ];
 
@@ -4311,6 +4365,55 @@ mod tests {
                     "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
                 )],
             ),
+            (
+                BalanceSheetConcept::CashAndDueFromBanks.element(),
+                rule("us-gaap/alias/cash-and-due-from-banks@1"),
+                vec![concept("us-gaap", "CashAndDueFromBanks")],
+            ),
+            (
+                BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+                rule("us-gaap/alias/interest-bearing-deposits-in-banks@1"),
+                vec![concept("us-gaap", "InterestBearingDepositsInBanks")],
+            ),
+            (
+                BalanceSheetConcept::AvailableForSaleSecurities.element(),
+                rule("us-gaap/alias/available-for-sale-securities@1"),
+                vec![
+                    concept(
+                        "us-gaap",
+                        "DebtSecuritiesAvailableForSaleExcludingAccruedInterest",
+                    ),
+                    concept("us-gaap", "AvailableForSaleSecuritiesDebtSecurities"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::HeldToMaturitySecurities.element(),
+                rule("us-gaap/alias/held-to-maturity-securities@1"),
+                vec![
+                    concept(
+                        "us-gaap",
+                        "DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss",
+                    ),
+                    concept("us-gaap", "HeldToMaturitySecurities"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::LoansNet.element(),
+                rule("us-gaap/alias/loans-net@1"),
+                vec![
+                    concept(
+                        "us-gaap",
+                        "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+                    ),
+                    concept("us-gaap", "LoansAndLeasesReceivableNetReportedAmount"),
+                    concept("us-gaap", "NotesReceivableNet"),
+                ],
+            ),
+            (
+                BalanceSheetConcept::Deposits.element(),
+                rule("us-gaap/alias/deposits@1"),
+                vec![concept("us-gaap", "Deposits")],
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, RuleId, Vec<ConceptName>)> = us_gaap
@@ -4510,6 +4613,37 @@ mod tests {
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     other_parts: vec![concept("us-gaap", "TreasuryStockPreferredValue")],
+                },
+            ),
+            (
+                BalanceSheetConcept::Deposits.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/deposits@1"),
+                    parts: vec![concept("us-gaap", "DepositsDomestic")],
+                    own_other_parts: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
+                    other_parts: vec![
+                        concept("us-gaap", "DepositsForeign"),
+                        concept("us-gaap", "InterestBearingDepositLiabilitiesForeign"),
+                        concept("us-gaap", "InterestBearingForeignDepositBrokered"),
+                        concept(
+                            "us-gaap",
+                            "InterestBearingForeignDepositCertificatesOfDeposits",
+                        ),
+                        concept("us-gaap", "InterestBearingForeignDepositChecking"),
+                        concept("us-gaap", "InterestBearingForeignDepositDemand"),
+                        concept("us-gaap", "InterestBearingForeignDepositMoneyMarket"),
+                        concept(
+                            "us-gaap",
+                            "InterestBearingForeignDepositNegotiableOrderOfWithdrawalNOW",
+                        ),
+                        concept("us-gaap", "InterestBearingForeignDepositOtherTimeDeposits"),
+                        concept("us-gaap", "InterestBearingForeignDepositRetail"),
+                        concept("us-gaap", "InterestBearingForeignDepositSavings"),
+                        concept("us-gaap", "InterestBearingForeignDepositTimeDeposits"),
+                        concept("us-gaap", "NoninterestBearingDepositLiabilitiesForeign"),
+                    ],
                 },
             ),
         ];
@@ -7423,6 +7557,106 @@ mod tests {
         )];
 
         let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_loans_net_of_the_allowance_for_the_2025_balance_sheet_of_jpmorgan_chase() {
+        let facts = facts_of(&[(
+            "FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            "1467664000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/loans-net@1"),
+            BigDecimal::from(1_467_664_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::LoansNet.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_total_deposits_for_the_2025_balance_sheet_of_jpmorgan_chase() {
+        let facts = facts_of(&[
+            ("Deposits", "2559320000000"),
+            ("DepositsDomestic", "2036071000000"),
+            ("DepositsForeign", "523249000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/deposits@1"),
+            BigDecimal::from(2_559_320_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::Deposits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_domestic_deposits_when_the_filing_reports_no_foreign_deposits() {
+        let facts = facts_of(&[("DepositsDomestic", "900000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/deposits@1"),
+            BigDecimal::from(900_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::Deposits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_deposits_when_the_filing_reports_domestic_next_to_foreign_deposits() {
+        let facts = facts_of(&[
+            ("DepositsDomestic", "900000000"),
+            ("DepositsForeign", "100000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::Deposits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_deposits_when_the_filing_reports_domestic_next_to_a_line_of_foreign_deposits()
+    {
+        let facts = facts_of(&[
+            ("DepositsDomestic", "700000000"),
+            ("InterestBearingDepositLiabilitiesForeign", "80000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::Deposits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_cash_and_due_from_banks_its_own_value_when_it_is_also_a_line_of_cash_and_equivalents()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "21742000000"),
+            ("InterestBearingDepositsInBanks", "321596000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/cash-and-due-from-banks@1"),
+            BigDecimal::from(21_742_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndDueFromBanks.element());
 
         assert_eq!(result, expected_result);
     }

@@ -211,7 +211,8 @@ of rows:
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. A bank is the one exception: it has no `GrossProfit` and no `OperatingIncome`.
+  the disclosures. A bank is the one exception: it has no `GrossProfit` and no `OperatingIncome`. The
+  build does not apply this rule yet: the file holds each concept with a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 

@@ -273,6 +273,12 @@ A group has one of two kinds:
   statement. The start can belong to another statement: `NetIncome` starts the cash flow step of
   `OperatingCashFlow`.
 
+A placement can name a group that `statement::groups()` does not list, such as `bank-assets`. Its
+concept resolves, but it gets no line, and it enters no other line, no roll-up check, and no roll-up
+derivation. The fourth quarter and the chronology check still apply
+([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)). "Statement Lines of Each
+Template" says which concepts these are.
+
 A concept is a child in at most one group. It can be the parent of more than one group and the
 start of more than one step. For example, `NetIncome` is the result of the step from
 `PretaxIncome`. It is also the parent of its split between the parent and the noncontrolling
@@ -818,6 +824,11 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `NetChangeInCash` | top of the cash flow statement |
 | `ExchangeRateEffect` | child of `net-change-in-cash` |
 | `CashAndRestrictedCash` | top of the cash flow statement |
+| `CashAndDueFromBanks`, `InterestBearingDepositsInBanks` | child of `bank-cash` |
+| `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
+| `Deposits` | child of `bank-liabilities` |
+| `LoansOriginatedNet` | child of `bank-investing-cash-flow` |
+| `DepositsChange` | child of `bank-financing-cash-flow` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
@@ -2090,7 +2101,8 @@ pub struct TemplateCheck {
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
-> "Lines of Every Template". It does not hold the other concepts and groups of this section yet.
+> "Lines of Every Template", and the concepts of the balance sheet and the cash flow statement of the
+> bank. It does not hold the other concepts and groups of this section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2214,6 +2226,9 @@ cash flow total. The remaining filings of each row show no difference.
 
 #### Lines of the Bank
 
+A filing that reports a concept of the balance sheet or the cash flow statement gets its value, whatever
+its template.
+
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `OperatingInterestIncome` | Interest income | `net-interest-income` | +1 | flow | `InterestAndDividendIncomeOperating`, `InterestIncomeOperating` |
@@ -2229,7 +2244,7 @@ cash flow total. The remaining filings of each row show no difference.
 | `AvailableForSaleSecurities` | Securities available for sale | `bank-assets` | +1 | balance | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities` |
 | `HeldToMaturitySecurities` | Securities held to maturity | `bank-assets` | +1 | balance | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
 | `LoansNet` | Loans, net of the allowance | `bank-assets` | +1 | balance | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet` |
-| `Deposits` | Deposits | `bank-liabilities` | +1 | balance | `Deposits`. Part: `DepositsDomestic`, other part `DepositsForeign` |
+| `Deposits` | Deposits | `bank-liabilities` | +1 | balance | `Deposits`. Part: `DepositsDomestic`, other part `DepositsForeign` and each concept below it |
 | `LoansOriginatedNet` | Net change in loans | `bank-investing-cash-flow` | −1 | flow | `PaymentsForProceedsFromLoansAndLeases`, `PaymentsForProceedsFromLoansReceivable` |
 | `DepositsChange` | Net change in deposits | `bank-financing-cash-flow` | +1 | flow | `IncreaseDecreaseInDeposits` |
 
@@ -2329,6 +2344,15 @@ MDB Capital its revenue. The layout rule below leaves the line out.
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding.
+- `Deposits` has no value for a filing that reports no total and splits its deposits into lines, such
+  as `DepositsDomestic` next to `DepositsForeign`. The template rule adds these two lines, so the
+  filing can still have the template `bank`.
+- `HeldToMaturitySecurities` can hold the amount before the allowance. Its second alias is that amount,
+  and it counts if the filing does not report the first. The list does not hold
+  `DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss`.
+- `AvailableForSaleSecurities` has no value for a filing that reports only the element
+  `AvailableForSaleSecurities`, which is deprecated since 2023. That element can also hold equity
+  securities.
 
 #### Lines of the Insurer
 

@@ -23,7 +23,7 @@ pub use balance_sheet::BalanceSheetConcept;
 pub use cash_flow::CashFlowConcept;
 pub use income_statement::IncomeStatementConcept;
 
-/// Returns every group of the roll-up tree.
+/// Returns every group of the roll-up tree of every company.
 ///
 /// The groups of the balance sheet come first, then those of the income statement, then those of
 /// the cash flow statement. Each statement lists its groups in the order of the first row that
@@ -31,7 +31,8 @@ pub use income_statement::IncomeStatementConcept;
 /// groups in this order.
 ///
 /// The list holds a group only if its parent, its start if it is a step, and at least one child
-/// are standard concepts.
+/// are standard concepts. It holds no group of an industry template, such as `bank-assets`. A
+/// concept can name such a group in its placement.
 pub fn groups() -> impl Iterator<Item = &'static Group> {
     balance_sheet::GROUPS
         .iter()
@@ -166,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_a_distinct_name_to_each_of_the_20_group_names() {
+    fn should_give_a_distinct_name_to_each_of_the_25_group_names() {
         let names: Vec<&str> = balance_sheet::BalanceSheetGroup::ALL
             .iter()
             .map(|group| group.as_str())
@@ -182,7 +183,7 @@ mod tests {
             )
             .collect();
 
-        let expected_result = (20, 20);
+        let expected_result = (25, 25);
 
         let result = (names.len(), names.iter().collect::<BTreeSet<_>>().len());
 
