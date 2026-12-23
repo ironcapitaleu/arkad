@@ -340,8 +340,8 @@ fn proven_on_axis(
         return false;
     };
     let is_on_axis = |other: &PeriodKey| {
-        let mut axes = other.dimensions.iter().map(|(name, _)| name);
-        axes.next() == Some(axis) && axes.next().is_none()
+        let mut names = other.dimensions.iter().map(|(name, _)| name);
+        names.next() == Some(axis) && names.next().is_none()
     };
     let values = || {
         periods
