@@ -301,8 +301,8 @@ bucket, by their statistics.
 
 > **Status:** decided in [ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md). The
 > standardize filing step writes the row of the consolidated company. It writes no row of a segment
-> member yet. Amendment 2 of the ADR decides which members get one. The series step and gold do not
-> read the dataset yet. STA-876 and STA-877 build the reads.
+> member yet. Amendment 2 of the ADR decides which members get one. Gold reads the dataset. The
+> series step does not read it yet. STA-876 builds that read.
 
 One row per filing with an industry template, from the rules of
 [`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#industry-templates). A segment member with a template of

@@ -1335,8 +1335,9 @@ The as-is layer keeps every value of the table. A view can show the as-is values
 | 2 | `DebtAndCapitalLeaseObligations` | Includes finance leases, the variant of `Scope` that STA-844 adds |
 
 - The rule ID is `us-gaap/alias/total-debt@1`. The concept has no part and no line total.
-- It is an instant in one currency. It implements `Concept` only, because it has no sum, and any
-  period can hold a value. It is not required.
+- It is an instant in one currency. It is not required, and it has no sum.
+- It implements `Concept` and `Timed`, with the cadence `WhenFiled`. A filer can report it only in the
+  annual report, so the gap check expects no period.
 - A segment value can carry it, unlike every other disclosure concept (see "Concepts a Segment Can
   Carry").
 - It differs from `LongTermDebtIncludingCurrentMaturities`, which leaves out short-term borrowings.
@@ -1585,15 +1586,18 @@ that have a candidate of `Assets` there are the **covering members** if all of t
 
 1. There are at least two of them.
 2. None of their `Assets` candidates is blocked or negative.
-3. The filing has a consolidated candidate of `Assets`, and it is not blocked.
+3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It equals the value that
+   the series holds for the date, so a later restatement of `Assets` ends the coverage.
 4. Their `Assets` add up exactly to it. No tolerance applies.
 
 A member without `Assets` is ignored. Berkshire also files property for `Railroad` and for
 `UtilitiesAndEnergy`, the two parts of `RailroadUtilitiesAndEnergy`, on the same axis. They report
 no `Assets`, so the sum does not count that property twice.
 
-**Eliminations.** The rule never adds an elimination or a corporate item, for `Assets` or for the
-concept. If the members reach `Assets` only with one, coverage fails.
+**Eliminations.** The rule never adds a value with the role `Elimination` or `Corporate` (see
+"Reconciliation"), for `Assets` or for the concept. If the members reach `Assets` only with one, coverage
+fails. A member on the tested axis itself counts, whatever its name, such as `CorporateAndOther` on
+`BusinessSegments`.
 
 **Concepts.** The rule fills each concept below `Assets` in the roll-up tree, at any depth, and
 `TotalDebt`. `core` finds the first set from the placements, so a new concept below `Assets`
@@ -1614,8 +1618,9 @@ If one condition fails, the rule gives no value.
 - A slot is a concept, a date, and a unit, without dimensions. If the slot has a value from any
   filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
 - If a conflict blocks the slot, the rule also gives nothing.
-- If several filings give a sum for one slot, the newest in the order of `core/dedup/newest-filing@1`
-  counts.
+- One filing decides each slot. It is the newest, in the order of `core/dedup/newest-filing@1`, that
+  covers the company and has a candidate of the concept for a covering member, blocked or not. If this
+  filing gives no sum, the slot gets no value. The rule never falls back to an older filing.
 - If several axes of that filing give the same sum, the first axis gives the rule ID. Axes sort by
   their kind, in the order of the table in "Segment Axes", and then by name. If two sums differ, that
   filing gives no value.
@@ -1633,14 +1638,9 @@ If one condition fails, the rule gives no value.
 | `restated` | True if an older filing gives another sum for the slot |
 | `release` | The release of the first member candidate |
 
-**Results.** The values are in millions of USD, from the 10-K filings for 2025:
-
-| Company | Coverage | Result |
-| ------- | -------- | ------ |
-| Berkshire Hathaway | 976,000 + 246,176 = 1,222,176, equal to `Assets` | `CashAndEquivalents` 51,877, `PropertyPlantEquipment` 216,625, `TotalDebt` 129,081 |
-| Berkshire Hathaway, `IntangibleAssets` | The same | No value. Only `InsuranceAndOther` reports them |
-| PACCAR | Holds on `BusinessSegments` | `CashAndEquivalents` 6,307.9. No `Liabilities` from this rule |
-| Ford | Fails: `CompanyExcludingFordCredit` reports no `Assets` | No value. The debt of 21,919 and 141,417 stays per member |
+**Results.** ADR 0149, "Consequences", holds the values for Berkshire Hathaway, and says why Ford gets
+none. PACCAR covers its assets on `BusinessSegments`, so it gets `CashAndEquivalents` of 6,307.9 million
+USD at 2025-12-31. It gets no `Liabilities` from this rule.
 
 **Known limits.**
 
@@ -2236,19 +2236,20 @@ template only if its `Assets` at the balance sheet date of the filing are above 
 | 2 | `deposits` | `bank` | `Deposits` is at least 25% of `Assets` |
 | 3 | `policy-liabilities` | `insurer` | `PolicyLiabilities` is at least 10% of `Assets` |
 | 4 | `real-estate` | `real_estate` | `RealEstate` is at least 40% of `Assets` |
-| 5 | `property` | `industrial` | `PropertyPlantAndEquipmentNet` is at least 40% of `Assets` |
+| 5 | `property` | `industrial` | `Property` is at least 40% of `Assets` |
 
-- **No match gives no row.** No rule is a default, and a member never takes the template of its company.
+- **No match gives no row.** No rule is a default, and a member never takes the template of its
+  company. If the filing has no balance sheet date, no member gets a template.
 - **No rule reads the SIC code.** No `TemplateCondition` of a member rule sets `industry`.
-- **Values.** The measures are those of "Measures". `PropertyPlantAndEquipmentNet` is a measure of its
-  one element. Each value has exactly the dimensions of the
+- **Values.** The measures are those of "Measures". `Property` is a new measure: the property of
+  `RealEstateAndProperty`, with its fallback. Each value has exactly the dimensions of the
   member, the date and the currency of its `Assets`, and the entity of the filing. "Missing Inputs"
   holds as for a filing, except its first row and the row on `Assets` with a `Conflict`. A member
   whose `Assets` have a `Conflict` gets no template.
 - **`classified` flag.** It is true if the member reports `AssetsCurrent` or `LiabilitiesCurrent`.
 - **Reason and inputs.** They follow "Reason and Inputs", for example `PolicyLiabilities 18.5% of
-  Assets` and `PropertyPlantAndEquipmentNet 75.0% of Assets` for the two members of Berkshire
-  Hathaway at 2025-12-31.
+  Assets` and `Property 75.0% of Assets` for the two members of Berkshire Hathaway
+  at 2025-12-31.
 - **Trait.** A plug-in with member rules implements a new trait, so `TemplateRules` does not change:
 
   ```rust
@@ -2987,6 +2988,7 @@ and a length in quarters, as in the value key:
    the alias order, so a restatement under a renamed concept wins.
 4. Tiers 3 and 4 on the values that remain, only on values without dimensions (see "Segment
    Values").
+5. The segment sum, on the segment candidates (see "Segment Sum"). It is not built.
 
 **Conflict.** If a copy disagrees with rank 0, the ranks are two or more facts with one exact
 period.

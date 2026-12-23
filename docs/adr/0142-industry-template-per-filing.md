@@ -128,18 +128,20 @@ October 2026. They hold 1,312 members with positive `Assets` at the period of re
 | `deposits` | 7 | 3 |
 | `policy-liabilities` | 25 | 12 |
 | `real-estate` | 5 | 1 |
-| `property` | 20 | 12 |
-| No rule | 1,238 | 401 |
+| `property` | 22 | 13 |
+| No rule | 1,236 | 400 |
 
 - **Limit of 10%.** Berkshire's `InsuranceAndOther` has policy liabilities of 18.5% of its assets at
-  2025-12-31, and 17.6% at 2026-09-30. The Context figure of 17% leaves out its policyholder funds. The
-  life segment of Brighthouse Financial has 10.4%. The asset manager of Principal has 8.8%, so 10%
+  2025-12-31, and 17.6% at 2026-09-30. The figure of 17% in "Consequences" leaves out its
+  policyholder funds. The life segment of Brighthouse Financial has 10.4%. The asset manager of Principal has 8.8%, so 10%
   keeps it out.
 - **No upper limit.** A member can lend its deposits to another member. The Virgin Islands of First
   BanCorp have deposits of 276% of their assets. For a filing, an upper limit catches an asset
   that is tagged as a deposit. For a member, the whole is its assets, so an asset cannot exceed it.
 - **`property`.** It gives Berkshire's `RailroadUtilitiesAndEnergy` the template `industrial`, with a
-  share of 75.0%. Without it, that member has none.
+  share of 75.0%. Without it, that member has none. If a member has no
+  `PropertyPlantAndEquipmentNet`, the element that includes finance lease assets counts. Chevron
+  reports only that one per region.
 
 | Option | Railroad and energy member | A member that reports only `Assets` |
 | ------ | -------------------------- | ----------------------------------- |
@@ -152,7 +154,7 @@ October 2026. They hold 1,312 members with positive `Assets` at the period of re
   `Assets`.
 - D says nothing that a reader cannot read from the company.
 
-Consequences: 74 of the 1,312 members get a template, and every other segment stays without one.
+Consequences: 76 of the 1,312 members get a template, and every other segment stays without one.
 `property` also matches a segment that tags its real estate as `PropertyPlantAndEquipmentNet`, such
 as the real estate segment of Icahn Enterprises (70.0%). Two segments of Aflac, Japan (1.4%) and the
 United States (0.4%), get none, although they sell insurance. No rule finds a broker-dealer. A
