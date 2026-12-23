@@ -6880,19 +6880,72 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_net_flow_as_debt_change_when_the_filing_also_reports_debt_repaid() {
+    fn should_give_both_debt_change_and_debt_repaid_when_the_filing_reports_a_net_and_a_gross_flow()
+    {
         let facts = facts_of(&[
             ("ProceedsFromRepaymentsOfShortTermDebt", "-200"),
             ("RepaymentsOfLongTermDebt", "500"),
         ]);
 
+        let expected_result = (
+            vec![(
+                rule("us-gaap/alias/debt-change@1"),
+                BigDecimal::from(-200),
+                Confidence::Synonym,
+            )],
+            vec![(
+                rule("us-gaap/total/debt-repaid@1"),
+                BigDecimal::from(500),
+                Confidence::Computed,
+            )],
+        );
+
+        let result = (
+            reported_values(&facts, CashFlowConcept::DebtChange.element()),
+            reported_values(&facts, CashFlowConcept::DebtRepaid.element()),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filed_total_as_investment_proceeds_when_the_filing_also_reports_lines_of_the_sum()
+     {
+        let facts = facts_of(&[
+            (
+                "ProceedsFromSaleMaturityAndCollectionsOfInvestments",
+                "1000",
+            ),
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "700"),
+            ("ProceedsFromSaleAndMaturityOfOtherInvestments", "400"),
+        ]);
+
         let expected_result = vec![(
-            rule("us-gaap/alias/debt-change@1"),
-            BigDecimal::from(-200),
-            Confidence::Synonym,
+            rule("us-gaap/alias/investment-proceeds@1"),
+            BigDecimal::from(1000),
+            Confidence::Exact,
         )];
 
-        let result = reported_values(&facts, CashFlowConcept::DebtChange.element());
+        let result = reported_values(&facts, CashFlowConcept::InvestmentProceeds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_equity_total_as_stock_issued_when_the_filing_also_reports_the_common_stock()
+    {
+        let facts = facts_of(&[
+            ("ProceedsFromIssuanceOfCommonStock", "100"),
+            ("ProceedsFromIssuanceOrSaleOfEquity", "600"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/stock-issued@1"),
+            BigDecimal::from(600),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::StockIssued.element());
 
         assert_eq!(result, expected_result);
     }

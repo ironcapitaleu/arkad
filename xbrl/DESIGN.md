@@ -2170,6 +2170,13 @@ cash flow total. The remaining filings of each row show no difference.
 - **Net and gross debt lines.** `DebtChange` is a net flow, and `DebtIssued` and `DebtRepaid` are gross
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
   cash flow fits better with both. So both count, and no rule drops one.
+- **Parts in an alias list.** The later concepts of `DebtChange` and `StockIssued` are parts of the
+  first. They get `Synonym` also if the filing reports a sibling, such as preferred stock issued. The
+  sibling lands in the other line. If a later filing reports the total, the series changes its scope.
+- **Known limit: the filed total of investments.** `PaymentsToAcquireInvestments` and
+  `ProceedsFromSaleMaturityAndCollectionsOfInvestments` win over the sum. Some lines of the sum, such
+  as the short-term investments, are not below these totals in the calculation tree. If the filing
+  reports the total, they land in the other line.
 - **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
   other line then has the wrong sign. For example, the 10-Q of Disney for June 2025 reports the
   long-term debt repaid of 2,969 million USD and, in a note, the debt repaid of 5,497 million USD.
@@ -2951,12 +2958,13 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   const next to the list. The rule name is the kebab case of the standard concept, at version 1,
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
-  one total across releases. It holds no part of the total. A concept that is wider than its standard
+  one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
+  (see "Lines of Every Template"). A concept that is wider than its standard
   concept joins only if its values name a scope, as the debt with finance leases does. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- A part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
@@ -3030,8 +3038,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
-    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Three totals
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Seven totals
     differ:
+    - The four sums of "Lines of Every Template" have no blocking lines. A line outside the list
+      lands in the other line.
     - `CashAndEquivalents` also has `FederalFundsSold`, and `Revenue` has no blocking lines.
     - `IntangibleAssets` leaves out `CapitalizedComputerSoftwareNet`, because filers also report it
       for internal-use software in property, plant, and equipment.
@@ -3327,8 +3337,9 @@ totals. The one of the provision runs before the alias list (see "Lines of the B
 resolved value carries which tier produced it.
 
 **Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
-`us_gaap::mappings` names each form that differs from the default. Each definition in
-`LINE_TOTAL_CONCEPTS` uses the defaults, and some also name blocking lines.
+`us_gaap::mappings` names each form that differs from the default. The four sums of "Lines of Every
+Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts. The other definitions
+use the defaults, and some also name blocking lines.
 
 | Field | Default | Other form |
 | ----- | ------- | ---------- |

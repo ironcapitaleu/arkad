@@ -40,7 +40,9 @@ maturity of securities. A **conflict** is two copies of one fact that disagree i
 
 The open question asks how often a smaller sum of a newer filing replaces a full one. The agent
 counted the seven cash flow concepts of [STA-951](https://linear.app/state-machine/issue/STA-951)
-(accessed 2026-12-23) on the 105 fixture filings of `xbrl`, without dimensions.
+(accessed 2026-12-23) on the 105 fixture filings of `xbrl`, without dimensions. A temporary test on
+commit `4f5fff9` ran tiers 1 and 2 on each filing and compared the values per company, concept, and
+period. The repository does not hold the test.
 
 - **21 values have the same concept and period in more than one filing. 2 of them differ:**
   `DebtIssued` and `DebtRepaid` of Disney for the nine months to June 2025. In both, the newer

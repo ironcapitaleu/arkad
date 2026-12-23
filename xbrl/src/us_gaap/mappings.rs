@@ -4,9 +4,10 @@
 //! concepts.
 //!
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
-//! one total across releases. It holds no part of the total. A concept that covers another scope than
-//! the total, such as cash without restricted cash or debt with finance leases, names its [`Scope`] in
-//! `with_scopes`.
+//! one total across releases. It holds no part of the total. `DebtChange` and `StockIssued` are the
+//! exceptions: each later concept of their lists is a part, and a sibling of the part lands in the
+//! other line. A concept that covers another scope than the total, such as cash without restricted
+//! cash or debt with finance leases, names its [`Scope`] in `with_scopes`.
 //!
 //! If no concept equals the whole standard concept, the list is empty. Then only the line total
 //! gives a value, as for `DebtIssued`.
@@ -1004,14 +1005,18 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::InvestmentPurchases.element(),
-        // `LINE_TOTAL_CONCEPTS` holds the lines below this total.
+        // `LINE_TOTAL_CONCEPTS` holds the lines that count if the filing does not report this total.
+        // Some of them, such as the short-term investments, are not below it in the calculation
+        // tree. If the filing reports the total, they land in the other line.
         &["PaymentsToAcquireInvestments"],
         INVESTMENT_PURCHASES_RULE,
         false,
     ),
     ConceptDefinition::new(
         CashFlowConcept::InvestmentProceeds.element(),
-        // `LINE_TOTAL_CONCEPTS` holds the lines below this total.
+        // `LINE_TOTAL_CONCEPTS` holds the lines that count if the filing does not report this total.
+        // Some of them, such as the short-term investments, are not below it in the calculation
+        // tree. If the filing reports the total, they land in the other line.
         &["ProceedsFromSaleMaturityAndCollectionsOfInvestments"],
         INVESTMENT_PROCEEDS_RULE,
         false,
