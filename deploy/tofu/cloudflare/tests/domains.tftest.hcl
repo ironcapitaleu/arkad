@@ -1,5 +1,5 @@
-# Checks the records, the custom domain, the redirect rules, the Turnstile widget, and the KV
-# namespace of the feedback reports. The mock provider needs no credentials: run
+# Checks the records, the mail records, the custom domain, the redirect rules, the Turnstile
+# widget, and the KV namespace of the feedback reports. The mock provider needs no credentials: run
 # `tofu init -backend=false` and `tofu test` in `deploy/tofu/cloudflare/`.
 
 mock_provider "cloudflare" {
@@ -18,6 +18,7 @@ variables {
   canonical_domain = "arkadic.com"
   redirect_hosts   = ["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]
   redirect_list_id = "280c268509894003ad758769066eaeb4"
+  mail_dkim_key    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCB"
 }
 
 run "should_point_the_canonical_domain_to_the_pages_target" {
@@ -188,4 +189,75 @@ run "should_name_the_feedback_namespace_after_the_environment" {
     condition     = cloudflare_workers_kv_namespace.feedback_limits.title == "arkadic-frontend-feedback-limits-production"
     error_message = "The feedback namespace must carry the name of the environment."
   }
+}
+
+run "should_publish_the_dkim_key_under_the_mail_domain" {
+  command = plan
+
+  assert {
+    condition = jsonencode([cloudflare_dns_record.mail_dkim.name, cloudflare_dns_record.mail_dkim.content]) == jsonencode([
+      "resend._domainkey.mail.arkadic.com",
+      "\"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCB\"",
+    ])
+    error_message = "The DKIM record must hold `mail_dkim_key` in quotes, under the mail domain."
+  }
+}
+
+run "should_point_each_return_path_to_resend" {
+  command = plan
+
+  assert {
+    condition = jsonencode({ for record in cloudflare_dns_record.mail_return_path : record.name => record.content }) == jsonencode({
+      "rsend.mail.arkadic.com" = "rsend-euw1.forge.rmta.net"
+      "send.mail.arkadic.com"  = "send.forge.rmta.net"
+    })
+    error_message = "Each return path under the mail domain must point to its host of Resend."
+  }
+}
+
+run "should_proxy_no_mail_record" {
+  command = plan
+
+  assert {
+    condition = !anytrue([
+      for record in concat(
+        [cloudflare_dns_record.mail_dkim, cloudflare_dns_record.dmarc],
+        values(cloudflare_dns_record.mail_return_path),
+      ) : record.proxied
+    ])
+    error_message = "A receiving server must read each mail record, so none can be proxied."
+  }
+}
+
+run "should_publish_the_dmarc_policy_on_the_canonical_domain" {
+  command = plan
+
+  assert {
+    condition = jsonencode([cloudflare_dns_record.dmarc.name, cloudflare_dns_record.dmarc.content]) == jsonencode([
+      "_dmarc.arkadic.com",
+      "\"v=DMARC1; p=none;\"",
+    ])
+    error_message = "The DMARC record must cover `canonical_domain`."
+  }
+}
+
+run "should_reject_an_empty_dkim_key" {
+  command = plan
+
+  variables {
+    mail_dkim_key = ""
+  }
+
+  expect_failures = [var.mail_dkim_key]
+}
+
+run "should_reject_a_dkim_key_over_255_characters" {
+  command = plan
+
+  variables {
+    # `p=` and 254 characters: one more than the limit. OpenTofu 1.10 calls no function here.
+    mail_dkim_key = "p=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+
+  expect_failures = [var.mail_dkim_key]
 }

@@ -44,6 +44,7 @@ jobs:
       TF_VAR_canonical_domain: ${{ vars.CANONICAL_DOMAIN }}
       TF_VAR_redirect_hosts: ${{ vars.REDIRECT_HOSTS }}
       TF_VAR_redirect_list_id: ${{ vars.REDIRECT_LIST_ID }}
+      TF_VAR_mail_dkim_key: ${{ vars.MAIL_DKIM_KEY }}
 
     steps:
     - uses: actions/checkout@v7

@@ -17,4 +17,13 @@ locals {
     ssl              = "strict"
     always_use_https = "on"
   }
+
+  # The domain that Resend sends from. A subdomain keeps its mail reputation apart from the apex.
+  mail_domain = "mail.${var.canonical_domain}"
+
+  # The return paths that Resend shows for a domain in its region `eu-west-1`, by label.
+  mail_return_paths = {
+    rsend = "rsend-euw1.forge.rmta.net"
+    send  = "send.forge.rmta.net"
+  }
 }

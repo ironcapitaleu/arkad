@@ -13,10 +13,11 @@ describes the domains.
 | `.terraform.lock.hcl` | The checksums of the provider from the OpenTofu registry |
 | `providers.tf` | The `gcs` backend, under the prefix `cloudflare`, and the `cloudflare` provider |
 | `variables.tf` | The inputs, with their validations |
-| `locals.tf` | The zone of each redirect host, and the settings of every zone |
+| `locals.tf` | The zone of each redirect host, the settings of every zone, and the mail domain with its return paths |
 | `zones.tf` | The zones, read by name, and their settings: SSL `strict`, and HTTPS always on |
 | `pages.tf` | The custom domain of the environment on the Pages project, and its CNAME record |
 | `redirects.tf` | A proxied record for each redirect host, one redirect ruleset per zone, and the item of the Bulk Redirect list that sends `pages_target` to the canonical domain |
+| `mail.tf` | The DKIM record and the return paths with SPF of `mail.<canonical_domain>`, from which Resend sends the mails of Supabase Auth, and the DMARC record of `canonical_domain`, which covers every subdomain |
 | `turnstile.tf` | The Turnstile widget of the contact page and the feedback panel |
 | `feedback.tf` | The KV namespace that counts the feedback reports of each visitor |
 | `outputs.tf` | The URL of the frontend, the site key and the secret of the Turnstile widget, and the ID of the KV namespace |
@@ -38,6 +39,7 @@ account, and both environments share the Pages project
 | `canonical_domain` | `arkadic.dev` | `arkadic.com` | The domain that serves the frontend |
 | `redirect_list_id` | `280c268509894003ad758769066eaeb4` | The same | The Bulk Redirect list `arkad_frontend`, to which each environment adds the item of its `pages_target` |
 | `redirect_hosts` | `["www.arkadic.dev"]` | `["www.arkadic.com", "arkadic.eu", "www.arkadic.eu"]` | The hosts that redirect to `canonical_domain` with a 301, keeping the path and the query string |
+| `mail_dkim_key` | `gh variable get MAIL_DKIM_KEY --env development` | The key of `mail.arkadic.com` in Resend | The content of the DKIM record that Resend shows for `mail.<canonical_domain>`. The key is public |
 
 No variable has a default. An empty string fails the plan with the name of the variable.
 `redirect_hosts` can be `[]`. A host
@@ -76,6 +78,7 @@ GitHub environment:
 | `CANONICAL_DOMAIN` | Variable | `canonical_domain` |
 | `REDIRECT_HOSTS` | Variable | `redirect_hosts`, as a JSON list |
 | `REDIRECT_LIST_ID` | Variable | `redirect_list_id` |
+| `MAIL_DKIM_KEY` | Variable | `mail_dkim_key` |
 
 It also reads `ENVIRONMENT`, `STATE_BUCKET`, `WORKLOAD_IDENTITY_PROVIDER`, and `DEPLOYER_EMAIL`,
 which [`../README.md`](../README.md) sets. Without `CLOUDFLARE_API_TOKEN`, the job stops with a
@@ -98,7 +101,9 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
    tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state
    ```
 
-2. Export the token and the values of "Variables":
+2. If `mail.<canonical_domain>` does not exist in Resend, add it there in the region `eu-west-1`.
+   The content of its DKIM record is `mail_dkim_key`. Then export the token and the values of
+   "Variables":
 
    ```bash
    export CLOUDFLARE_API_TOKEN=<token>
@@ -110,6 +115,10 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
 
    ```bash
    export TF_VAR_canonical_domain=<canonical_domain> TF_VAR_redirect_hosts='<redirect_hosts>' TF_VAR_redirect_list_id=<redirect_list_id>
+   ```
+
+   ```bash
+   export TF_VAR_mail_dkim_key='<mail_dkim_key>'
    ```
 
 3. Before the first apply in development, delete the item `dev.frontend-3l9.pages.dev/` of the
@@ -127,6 +136,9 @@ CD run, and applies by hand a plan that deletes or replaces a resource. Use the 
    ```bash
    tofu apply tfplan
    ```
+
+   After the first apply with the mail records, verify the domain in Resend. Resend sends no mail
+   from it before that.
 
 5. Read the site key of the widget from the summary of the apply job, or with the command below,
    and set it as `VITE_TURNSTILE_SITE_KEY` in the Pages project:
