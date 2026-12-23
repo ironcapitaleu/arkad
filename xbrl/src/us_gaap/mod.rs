@@ -3951,6 +3951,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out every income statement concept with its alias list in one place, so a list
+    // that changes fails it.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_income_statement_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();

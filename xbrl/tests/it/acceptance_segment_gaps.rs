@@ -77,8 +77,19 @@ fn should_give_no_business_segment_value_of_revenue_for_regions_financial_10_k_2
     let accession = "0001281761-22-000016";
 
     let expected_result = (
-        BTreeSet::from(["BusinessSegments".to_string()]),
-        BTreeSet::from(["Goodwill", "IncomeTaxExpense", "NetIncome", "PretaxIncome"]),
+        BTreeSet::from([
+            "BusinessSegments".to_string(),
+            "ProductOrService".to_string(),
+        ]),
+        BTreeSet::from([
+            "Goodwill",
+            "IncomeTaxExpense",
+            "NetIncome",
+            "NoninterestExpense",
+            "NoninterestIncome",
+            "PretaxIncome",
+            "ProvisionForCreditLosses",
+        ]),
     );
 
     let result = segment_axes_and_concepts(accession);

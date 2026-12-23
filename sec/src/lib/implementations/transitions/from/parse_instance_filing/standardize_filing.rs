@@ -110,7 +110,7 @@ mod tests {
         let mut next = StandardizeFiling::try_from(state)
             .expect("Given a computed parse state, the transition should always succeed");
 
-        let expected_result = 129;
+        let expected_result = 135;
 
         next.compute_output_data_async()
             .await
