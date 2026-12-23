@@ -86,6 +86,9 @@ Measured on the filings of the next section. A sum counts only if each line is o
   | MSC Income Fund | 67.6 | 51.6 | The new value. The financing cash flow of 62.6 adds up only with it |
   | Star Mountain Lower Middle-Market Capital | 12.3 | 23.3 | The old value. The new one holds 10.9 of new shares |
 
+  The part stays first. By definition it holds all ordinary dividends, and it is right for two of the
+  three funds. After the replay, gold shows the wrong value for Star Mountain.
+
 - **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
   of 320.4.
 - **Dividend sum against a filed total:** only two filings report both lines and a total, and both
@@ -94,9 +97,9 @@ Measured on the filings of the next section. A sum counts only if each line is o
 - **Dividend sum against the declared dividends:** the check adds `DividendsCommonStockCash` and
   `DividendsPreferredStockCash`, or `DividendsCommonStock` and `DividendsPreferredStock` if a filing
   lacks them. 93 of the 113 new sums have both. 50 agree within 0.5%, 34 more within 10%, and 9
-  differ by more. One of the 9, Associated Banc-Corp, reports the
-  declared dividends as negative numbers. Its payments are positive. Declared and paid dividends differ in
-  timing, so a difference does not prove an error.
+  differ by more. One of the 9, Associated Banc-Corp, reports the declared dividends as negative
+  numbers. Its payments are positive. Declared and paid dividends differ in timing, so a difference
+  does not prove an error.
 - **Intangible sum:** 5 of the 26 wrong sums are too low. None of the 5 filings reports
   `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 20 right sums, 3 that
   are too high, and 2 new ones.
@@ -167,5 +170,7 @@ values of the part are not in the sums, because the deposits block the part.
 - The values of the two companies: the same units, filings `0001628280-26-008131` and
   `0000070858-26-000157`.
 - The dividends of MetLife: the same units, filing `0001099219-26-000013`.
+- The dividends of the three funds: the same units, filings `0001396440-26-000016` (Main Street
+  Capital), `0001535778-26-000026` (MSC Income Fund), and `0001140361-26-012276` (Star Mountain).
 - The count of empty values: STA-844, "Context".
 - `xbrl/src/us_gaap/taxonomy.rs` at `2156181`: the 2026 calculation arcs.
