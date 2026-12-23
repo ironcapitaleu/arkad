@@ -64,7 +64,9 @@ same for its two kinds of intangible assets.
    `IndefiniteLivedIntangibleAssetsExcludingGoodwill`. The blocking line is
    `IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization`,
    which holds the finite-lived line and software. No filing of the measurement reports it.
-   `CapitalizedComputerSoftwareNet` does not block, as in the part rule.
+   `CapitalizedComputerSoftwareNet` does not block, as in the part rule. The blocking line does not
+   block the part `FiniteLivedIntangibleAssetsNet`. A filing with that subtotal and without an
+   indefinite-lived line gets a value that leaves the software out.
 
 Measured on the filings of the next section. A sum counts only if each line is other than zero:
 
@@ -75,8 +77,15 @@ Measured on the filings of the next section. A sum counts only if each line is o
 | Intangible sum | 201 | 26 | 5 | 39 |
 
 - **No filing loses a value.** In 8 filings, `PaymentsOfOrdinaryDividends` replaces the common
-  dividends. The value changes by more than 0.5% in 3 of them: Main Street Capital, MSC Income Fund,
-  and Star Mountain Lower Middle-Market Capital.
+  dividends. The value changes by more than 0.5% in 3 of them, all funds that let shareholders
+  reinvest their dividends in new shares. The new value is right for two and wrong for one:
+
+  | Fund | Old, million USD | New, million USD | Cash paid is |
+  | ---- | ---------------- | ---------------- | ------------ |
+  | Main Street Capital | 378.0 | 339.3 | The new value. The old one less 37.9 of new shares is 340.1 |
+  | MSC Income Fund | 67.6 | 51.6 | The new value. The financing cash flow of 62.6 adds up only with it |
+  | Star Mountain Lower Middle-Market Capital | 12.3 | 23.3 | The old value. The new one holds 10.9 of new shares |
+
 - **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
   of 320.4.
 - **Dividend sum against a filed total:** only two filings report both lines and a total, and both
@@ -85,7 +94,8 @@ Measured on the filings of the next section. A sum counts only if each line is o
 - **Dividend sum against the declared dividends:** the check adds `DividendsCommonStockCash` and
   `DividendsPreferredStockCash`, or `DividendsCommonStock` and `DividendsPreferredStock` if a filing
   lacks them. 93 of the 113 new sums have both. 50 agree within 0.5%, 34 more within 10%, and 9
-  differ by more. One of the 9 differs only in the sign. Declared and paid dividends differ in
+  differ by more. One of the 9, Associated Banc-Corp, reports the
+  declared dividends as negative numbers. Its payments are positive. Declared and paid dividends differ in
   timing, so a difference does not prove an error.
 - **Intangible sum:** 5 of the 26 wrong sums are too low. None of the 5 filings reports
   `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 20 right sums, 3 that
