@@ -3023,9 +3023,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
   one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
-  (see "Lines of Every Template"). A later concept without an arc to the first in the 2026 calculation
-  tree is no part, but it can be narrower, as for `PolicyholderBenefitsAndClaims` (see "Lines of the
-  Insurer"). A concept that is wider than its standard
+  (see "Lines of Every Template"). A later concept that is no part can still be narrower than the
+  first, as for `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider
+  than its standard
   concept joins only if its values name a scope, as the debt with finance leases does. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds

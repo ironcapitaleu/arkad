@@ -9,8 +9,8 @@
 //! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
 //! commercial paper next to other short-term debt.
 //!
-//! A later concept without an arc to the first in the 2026 calculation tree is no part, but it can
-//! be narrower. The comment of its list then says so, as for `PolicyholderBenefitsAndClaims`.
+//! A later concept that is no part can still be narrower than the first. The comment of its list
+//! then says so, as for `PolicyholderBenefitsAndClaims`.
 //!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`.
