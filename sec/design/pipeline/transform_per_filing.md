@@ -389,6 +389,11 @@ pub struct FilingRows {
   ([ADR 0159](../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)). A unit of
   `transform_version` 21 or later holds these candidates. A unit of an older version gets them from
   a full replay, which the project lead starts.
+- `StandardizeFiling` gives the lines of the insurer on the income statement, such as
+  `PremiumsEarned` and `BenefitsLossesAndExpenses`, for every filing that reports them
+  ([ADR 0159](../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)). A unit of
+  `transform_version` 22 or later holds these candidates. A unit of an older version gets them from
+  a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
