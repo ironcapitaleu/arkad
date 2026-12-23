@@ -35,9 +35,10 @@ value in gold.
 1. **The members of an axis cover the company if their `Assets` add up exactly to the filed
    consolidated `Assets`.** All values come from one filing, one date, and one unit. The axis has at
    least two members with `Assets`, and none is negative. A member without `Assets` is no part of
-   the test or of a sum.
-2. **The rule never adds an elimination or a corporate item.** These are the values with a role on
-   `ConsolidationItemsAxis`. A member on the tested axis counts, whatever its name.
+   the test or of a sum. If a later filing restates the consolidated `Assets`, the older filing no
+   longer covers the company.
+2. **The rule never adds an elimination or a corporate item.** These are the values with the role of
+   an elimination or of a corporate item on `ConsolidationItemsAxis`. A member on the tested axis counts, whatever its name.
    If the members need one to reach `Assets`, they do not cover the company, and the rule gives no value.
 3. **Every covering member must report the concept.** If one does not, the rule gives no value.
 4. **The rule fills each standard concept below `Assets` in the roll-up tree, and total debt.** It
@@ -45,9 +46,9 @@ value in gold.
 5. **The rule runs last.** It fills only a value that no filing reports, no conflict blocks, and no
    other rule gives. No other rule derives a value from its result.
 6. **If two axes cover the company and give different values, the rule gives no value.**
-   The newest filing that covers the company and reports the concept for a covering member decides.
-   The rule never falls back to an older filing.
-7. **The rule ID names the kind of the axis**, such as `core/segment-sum/product@1`, because `core`
+7. **The newest filing that reports both the concept and `Assets` per member decides.** If that filing
+   gives no sum, the rule gives no value. It never falls back to an older filing.
+8. **The rule ID names the kind of the axis**, such as `core/segment-sum/product@1`, because `core`
    names no axis.
 
 ## Options Considered
@@ -106,6 +107,8 @@ On all five files, for groups that pass test A:
 - **The other 9 of the 19 elements:** `Liabilities`, `LiabilitiesCurrent`, `AccountsPayableCurrent`,
   `DebtCurrent`, `LongTermDebt`, `LongTermDebtNoncurrent`, `LongTermDebtAndCapitalLeaseObligations`,
   `StockholdersEquity`, and `RetainedEarningsAccumulatedDeficit`.
+- **Parts are left out.** The measurements read only these elements. A concept such as cash or
+  intangible assets can also resolve from a part, and no comparison covers such a value.
 - **Without a measurement:** the roll-up tree has nine concepts below `Assets`. No covering group has a
   value of `ShortTermInvestments` for every member, so no comparison exists. The rule fills it by the
   same reasoning as cash.
@@ -129,7 +132,8 @@ On all five files, for groups that pass test A:
   141,417 million USD for Ford Credit, and 21,919 million USD for the rest of the company. No value
   shows that these two members cover the company. `CompanyExcludingFordCredit` reports no `Assets`. The members
   that do report them add up to 235,791 of 289,160 million USD, and only next to a second axis.
-- In the five files, the rule fills 61 values of 13 filers, before the other rules run. The filers
+- In the five files, the rule fills 61 values of 13 filers. The count tests each filing alone, before the
+  other rules run and without the comparison with a later filing. The filers
   include PACCAR, KKR, NVR, KB Home, and Hertz.
 - A filled value can be wrong if the filer rounds, or if its total has another scope than the values of
   its members. The confidence `Computed` and the rule ID mark each filled value.

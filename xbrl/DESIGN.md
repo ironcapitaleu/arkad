@@ -1586,8 +1586,9 @@ that have a candidate of `Assets` there are the **covering members** if all of t
 
 1. There are at least two of them.
 2. None of their `Assets` candidates is blocked or negative.
-3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It equals the value that
-   the series holds for the date, so a later restatement of `Assets` ends the coverage.
+3. The filing has a consolidated candidate of `Assets`, and it is not blocked. It agrees with the value
+   that the series holds for the date, by the rule of "Agreement of copies" (see "Dedup Rules"). So a
+   later restatement of `Assets` ends the coverage, and another rounding does not.
 4. Their `Assets` add up exactly to it. No tolerance applies.
 
 A member without `Assets` is ignored. Berkshire also files property for `Railroad` and for
@@ -1618,9 +1619,10 @@ If one condition fails, the rule gives no value.
 - A slot is a concept, a date, and a unit, without dimensions. If the slot has a value from any
   filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
 - If a conflict blocks the slot, the rule also gives nothing.
-- One filing decides each slot. It is the newest, in the order of `core/dedup/newest-filing@1`, that
-  covers the company and has a candidate of the concept for a covering member, blocked or not. If this
-  filing gives no sum, the slot gets no value. The rule never falls back to an older filing.
+- One filing decides each slot. It is the newest, in the order of `core/dedup/newest-filing@1`, that has
+  two things: a candidate of the concept for a member, and a candidate of `Assets` for a member. A
+  blocked candidate counts here. If the members of this filing do not cover the company, or if it gives
+  no sum, the slot gets no value. The rule never falls back to an older filing.
 - If several axes of that filing give the same sum, the first axis gives the rule ID. Axes sort by
   their kind, in the order of the table in "Segment Axes", and then by name. If two sums differ, that
   filing gives no value.
@@ -1635,7 +1637,7 @@ If one condition fails, the rule gives no value.
 | `confidence` | `Computed` |
 | `inputs` | The inputs of the member candidates of the concept, sorted by member. The `Assets` of the test are no inputs |
 | `scope` | The scope of the members |
-| `restated` | True if an older filing gives another sum for the slot |
+| `restated` | True if the members of an older filing add up to its own `Assets`, and their sum of the concept disagrees with this one by the rule of "Agreement of copies" |
 | `release` | The release of the first member candidate |
 
 **Results.** ADR 0149, "Consequences", holds the values for Berkshire Hathaway, and says why Ford gets
