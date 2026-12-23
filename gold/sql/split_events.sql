@@ -503,7 +503,8 @@ WITH RECURSIVE
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
-  --    1 for 95 and 1 for 97 are one split.
+  --    1 for 95 and 1 for 97 are one split. Case 3 and the final join repeat this limit, so change
+  --    all three together.
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
@@ -574,7 +575,8 @@ WITH RECURSIVE
   )
 -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
 -- That filing can be the one the event compares with: it restates the average and leaves the total. An
--- average from before that filing shows an earlier split, so the event stays.
+-- average from before that filing shows the same split if it is less than nine months older than the
+-- event, as in `successors`. Otherwise it shows an earlier split, so the event stays.
 SELECT
   event.cik,
   event.filing_id,
@@ -586,7 +588,10 @@ LEFT JOIN average_events AS average
   AND ABS(
     (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
   ) < 0.03
-  AND average.filed >= event.previous_filed
+  AND (
+    average.filed >= event.previous_filed
+    OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
+  )
   AND average.filed < event.filed
 WHERE average.cik IS NULL
 UNION ALL

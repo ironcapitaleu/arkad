@@ -493,9 +493,9 @@ the latest earlier filing that has it
 3. The totals and the classes can show the split already. If they give a split to a filing after the
    earlier filing of the pair, and not after its later filing, the pair shows no split of its own.
    The same is true for a split of the same ratio in the earlier filing itself. Two ratios are the
-   same if they differ by less than 3%, because a company rounds its counts. It is also true if
-   the totals or the classes compare a filing from before the later filing of the pair with one from
-   after it, and show a larger ratio in the same direction. For example, 1 for 50 holds 1 for 10,
+   same if they differ by less than 3%, because a company rounds its counts. The
+   pair also shows no split of its own if the totals or the classes compare a filing from before the
+   later filing of the pair with one from after it, and show a larger ratio in the same direction. For example, 1 for 50 holds 1 for 10,
    and 1 for 5 does not.
 4. One split shows in several filings, because each one restates another period. A pair counts as a
    new split only if its earlier filing is not older than the last filing that got a split from the
@@ -503,12 +503,15 @@ the latest earlier filing that has it
 5. The averages can show a split before the totals or the classes do. The split of the same ratio
    from the totals or the classes then drops out, and the earlier filing keeps the split. That filing
    can be the latest one that the totals compare with: some companies restate the averages in one filing and
-   the past totals in the next one.
+   the past totals in the next one. If the averages show the split before the latest filing that the
+   totals compare with, it is the same split only if the two filing months are less than nine months
+   apart. Otherwise it is an earlier split, and both count.
 
 This rule misses a split if no filing shows a period from before the split again, if a company files
 the average only per class, or if the earnings per share round to zero. If two splits come within
 about a year, gold can give the second one to a later filing, or miss it. It counts two splits of one
-ratio in two neighboring filings once.
+ratio in two neighboring filings once. If two filings in a row show one split with ratios that differ
+by 3% or more, gold counts it twice.
 
 ### `segments`
 

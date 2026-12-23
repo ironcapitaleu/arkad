@@ -53,18 +53,24 @@ wrong scale.
    Four companies have such a total. If two filings in a row show different ratios, both count. This
    is so at 15 companies. Read by hand, 11 of them made two splits, such as Jiuzi Holdings and SU
    Group. TransCode Therapeutics and Stablecoin Development made one, and gold counts it twice. At
-   PURE Bioscience and Bridgeway National, a later filing gives the totals from before the split.
+   PURE Bioscience and Bridgeway National, a later filing gives the totals from before the split, so
+   gold shows a split and its reverse. This is correct for Bridgeway National, whose averages also go
+   back. It is wrong for PURE Bioscience, whose later filing repeats one old total.
 4. **Two ratios that differ by less than 3% are one split.** One company shows 1 for 95 in its totals
    and 1 for 97 in its averages.
 5. **Two splits of one ratio in two neighboring filings count once.** The averages can show a split in
    the latest filing that the totals compare with. Read by hand, this is one split in each of the 10
    companies that show it: the filing restates its averages and leaves the past totals.
+6. **Nine months separate two splits of one ratio.** Three companies, such as Alaska Air Group, restate
+   their past totals two or more filings after their averages. The split counts once if the two filing
+   months are less than nine months apart, by the rule that `split_events` uses for two totals. Two other companies show
+   the same ratio again after 17 and 18 months, and both splits count.
 
 The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
 of gold on 2026-12-23:
 
 - The rule adds 604 splits of 530 companies: 417 reverse splits and 187 forward splits.
-- For 94 of the 604, the totals or the classes show the same split in a later filing. The rule moves
+- For 97 of the 604, the totals or the classes show the same split in a later filing. The rule moves
   these splits to the earlier filing.
 - The earnings contradict 107 other changes that look like new splits. Agenus is one: its
   average changes by 50:1 on paper, while its loss per share grows by a factor of 20. The company
