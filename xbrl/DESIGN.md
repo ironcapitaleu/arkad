@@ -68,6 +68,7 @@ xbrl/
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
       period_identity.rs   <- core/period/q4-from-fy@2
+      period_template.rs   <- PeriodTemplates: the template of each period of an entity
       chronology.rs        <- order over time, gap check
       suspicious_period.rs <- periods that no filer means, and the filing that confirms the value
     us_gaap/
@@ -274,8 +275,9 @@ A group has one of two kinds:
   `OperatingCashFlow`.
 
 A placement can name a group that `statement::groups()` does not list, such as `bank-assets`. Its
-concept resolves, but it gets no line, and it enters no other line, no roll-up check, and no roll-up
-derivation. The fourth quarter and the chronology check still apply
+concept resolves, but it gets no line, and it enters no other line. The group enters the roll-up checks
+and the roll-up derivation only for a period with its template (see "Industry Templates"). The fourth
+quarter and the chronology check still apply for every company
 ([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)). "Statement Lines of Each
 Template" says which concepts these are.
 
@@ -657,7 +659,9 @@ The checks run in the series step, on the values without dimensions after
 
 1. **Closed group.** The members of a closed group must equal the parent. This covers `assets`,
    `liabilities-and-equity`, `liabilities`, `equity`, `gross-profit`, `net-income-attribution`,
-   `comprehensive-income`, and `net-change-in-cash`. A failure is a `RollUpMismatch` finding.
+   `comprehensive-income`, and `net-change-in-cash`. For a period of a bank, it also covers
+   `net-interest-income`, `bank-revenue`, and `bank-pretax-income`. A failure is a `RollUpMismatch`
+   finding. A period without a classified balance sheet gets no check of `assets` and `liabilities`.
 2. **Balance sheet identity.** `Assets` must equal `LiabilitiesAndEquity`. It is the check of
    `core/identity/balance-sheet@1`. A failure is a `RollUpMismatch` finding.
 3. **Negative other.** The other line of `current-assets`, `non-current-assets`,
@@ -669,6 +673,8 @@ The checks run in the series step, on the values without dimensions after
 4. **Cash roll forward.** The opening balance plus `NetChangeInCash` must equal the closing
    balance. A failure is a `RollForwardMismatch` finding
    ([ADR 0052](../docs/adr/0052-change-in-cash-against-two-balances.md)).
+5. **Template check.** The checks of the template of the period, such as `insurer-claims` (see
+   "Industry Templates"). A failure is a `RollUpMismatch` finding.
 
 The tolerance is the one of "5) Validation": ±0.1% of the largest absolute value in the group,
 not of the parent. For the balance sheet identity, the base is the larger of `Assets` and
@@ -734,6 +740,8 @@ be the parent, the start, or a child. A child that is zero if absent counts as k
 - Every member must have the same unit. The confidence is `Derived`, or the weakest confidence of
   an input.
 - Open groups give no derivation. Their other line is unknown.
+- The groups of a period come from its template (see "Industry Templates"). For example, a filing without
+  a classified balance sheet derives no `CurrentAssets` from `NonCurrentAssets`.
 - `gross-profit` never derives its parent. A single-step filer chooses not to present gross
   profit, and its cost of revenue can leave out depreciation. The group can still derive
   `Revenue` or `CostOfRevenue`.
@@ -2091,7 +2099,7 @@ two concepts.
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
 > holds the types, the `TemplateRules` trait, the rules of `UsGaap`, and `assign_template`. The
 > standardize filing step of `sec` calls it and writes the silver dataset `filing_templates`.
-> STA-876 builds the use in the series step.
+> `standardize_series` uses the assignments, but `sec` passes none yet ([STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-23). So no period in silver has a template.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.
@@ -2132,17 +2140,20 @@ pub struct TemplateCheck {
   checks.
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
   concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
-  broker-dealer and real estate. In the code, the three lists of each template are empty. Metrics are
-  part of gold.
+  broker-dealer and real estate. Their three lists are empty. Metrics are part of gold.
 - **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule. A fourth
   list of a template, planned, names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
 - **Groups.** No template removes a group. Whether a balance sheet is classified is a fact of the
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
   `liabilities` give no derivation and no check for its period of report.
-- **Template of a period.** The series step reads the filings with a template whose period of report
+- **Template of a period.** `PeriodTemplates` in `core/period_template.rs` reads the filings with a template whose period of report
   lies within 7 days of the end of the period, as `check_required` does. The newest one,
   in the order of `core/dedup/newest-filing@1`, gives the template and the `classified` flag. A period without such a filing follows "No template".
+- **Use.** `check_required` takes the required concepts of the template of each filing.
+  `derive_from_closed_groups` takes the groups of the template of each period, and `check_roll_ups` takes
+  the groups and the checks. A `TemplateCheck` that fails gives a `RollUpMismatch` finding with the name
+  of the check.
 - **No template.** A filing or a period without a template gets the 11 core required concepts, the groups of
   `statement::groups()`, and no template check.
 
@@ -2151,8 +2162,9 @@ pub struct TemplateCheck {
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
 > "Lines of Every Template", of "Lines of the Bank", and of "Lines of the Insurer", except the
-> liabilities of the insurer. It does not hold the other concepts and the groups of the two templates
-> yet.
+> liabilities of the insurer. It holds the required concepts, the groups, and the checks of both
+> templates, except `insurer-liabilities`, whose concepts are missing. It does not hold the stop rule of
+> "Lines of the Bank" and the negative other check of `assets` and `liabilities` yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2356,7 +2368,7 @@ A bold value is derived. Each derived value equals the amount on the statement o
 the filer tags with its own concept or with a wrong one.
 
 **Rules for the derivation.** The three groups derive as "Derivation From a Closed Group" says, with
-two more rules:
+two more rules. The code holds the first one:
 
 1. The order is `net-interest-income`, `bank-revenue`, `bank-pretax-income`.
 2. A closed group of a template derives nothing if one of its members is also a member of another
@@ -4253,8 +4265,8 @@ never fails. The shape of its finding follows
 [ADR 0050](../docs/adr/0050-missing-required-finding.md).
 
 - **Required concepts** are the concepts with the flag `required` (see "Alias Lists After the
-  Tree"). The caller passes them to `standardize_series`. "Industry Templates" plans the required
-  concepts per template.
+  Tree"), then those of the template of the filing (see "Industry Templates"). The caller passes the
+  first ones and the template assignments to `standardize_series`.
 - **Filings.** The check covers each annual report (`10-K`, `10-KT`, `20-F`, `40-F`) and quarterly
   report (`10-Q`, `10-QT`) that is no amendment and has a period of report.
 - **Filled.** A value without dimensions of the concept fills the period of report if its end lies

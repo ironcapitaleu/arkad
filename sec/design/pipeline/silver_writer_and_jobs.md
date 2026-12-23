@@ -346,18 +346,18 @@ second hash enters the code. The count 64 comes from "Cloud Run Sizing" of the c
 
 ### Per Entity
 
-`xbrl::core::series::standardize_series(candidates, filings, conflicts, required) -> SeriesOutcome`
+`xbrl::core::series::standardize_series(candidates, filings, assignments, conflicts, required) -> SeriesOutcome`
 runs the rules of one entity in this order:
 
 1. `newest_filing(candidates)` gives the `Series`: step 3 of the dedup order.
 2. `derive_q4(&series, candidates)` gives the fourth quarters.
-3. `derive_from_closed_groups(&series, &fourth_quarters)` gives the roll-up values. Steps 2 and 3
+3. `derive_from_closed_groups(&series, &fourth_quarters, &templates)` gives the roll-up values. Steps 2 and 3
    are step 4 of the dedup order.
 4. `added` is the fourth quarters, then the roll-up values.
-5. `check_roll_ups(&series, &added)` gives `RollUpMismatch`, `NegativeOther`, `MixedStarts`,
+5. `check_roll_ups(&series, &added, &templates)` gives `RollUpMismatch`, `NegativeOther`, `MixedStarts`,
    `MixedScopes`, and `RollForwardMismatch` findings.
 6. `check_all_sums(&series, &added)` gives `SumMismatch` findings.
-7. `check_required(&series, &added, candidates, filings, required)` gives `MissingRequired`
+7. `check_required(&series, &added, candidates, filings, required, &templates)` gives `MissingRequired`
    findings. Steps 5, 6, and 7 take the same `added`.
 8. `check_chronology` runs on the series with `added` merged in, with `conflicts` as the findings of
    dedup. It gives `Gap`, `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, then
@@ -368,6 +368,8 @@ runs the rules of one entity in this order:
 
 - `candidates` holds one `candidates` unit per filing, by the current facts rule of the contract.
 - `filings` holds the `filings` rows of the entity, for the forms and the fiscal year end.
+- `assignments` holds the industry templates of the filings, and `templates` is the `PeriodTemplates` of
+  them. The series step passes none yet ([STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-23), so no period has a template.
 - `conflicts` holds the `Conflict` rows of `findings` with `step = filing` for the filings of
   `candidates`. The series step writes them again with `step = series`.
 - `required` holds `UsGaap::required_concepts()`.

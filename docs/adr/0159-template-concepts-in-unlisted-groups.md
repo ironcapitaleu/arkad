@@ -40,6 +40,18 @@ list holds it.
 3. **The rule binds STA-947, STA-948, and STA-950.** STA-876 adds the groups to the lists of the
    templates and moves no concept.
 
+## Amendment 1: The Groups Keep the Enum of Their Statement
+
+Date: 2026-12-23. Decided by the agent of
+[STA-876](https://linear.app/state-machine/issue/STA-876), accessed 2026-12-23. Reason: the open
+question leaves this choice to STA-876.
+
+1. **A template group needs no enum of its own.** Each statement module lists the groups of the bank in
+   `BANK_GROUPS` and those of the insurer in `INSURER_GROUPS`, next to `GROUPS`. `Template::groups` joins
+   them. A rule ID and a finding name every group in the same way, so one enum per statement is enough.
+2. **The roll-up checks and the roll-up derivation read a template group only for a period with that
+   template.** `Statement` still gives a template concept no line.
+
 ## Options Considered
 
 Read on 2026-12-23 in `xbrl/src/core/statement/mod.rs` and `xbrl/src/core/roll_up_check.rs` at

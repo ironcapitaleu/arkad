@@ -79,7 +79,7 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never
    derives `GrossProfit`. The rule repeats until no group gives a value, and the first group in
-   `statement::groups()` order wins
+   `Template::groups()` order wins. The groups of a period come from the template of its filing
 4. Store with `confidence: Derived`, or the weakest level of an input
 
 ## Computation Rules (Tier 4)
