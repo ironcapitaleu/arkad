@@ -3023,12 +3023,14 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
   one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
-  (see "Lines of Every Template") and `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider than its standard
+  (see "Lines of Every Template"). A later concept without an arc to the first in the 2026 calculation
+  tree is no part, but it can be narrower, as for `PolicyholderBenefitsAndClaims` (see "Lines of the
+  Insurer"). A concept that is wider than its standard
   concept joins only if its values name a scope, as the debt with finance leases does. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- Apart from these three exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
