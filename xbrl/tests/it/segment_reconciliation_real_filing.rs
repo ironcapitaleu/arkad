@@ -3,7 +3,7 @@
 //! Builds the segment reconciliation of one real filing, the 10-Q `0001628280-26-068246`, as
 //! [`xbrl::adapter::edgar::notes::parse`] gives it.
 //!
-//! The filer has one reportable segment. Each of the 10 reconciliations is a quarter. It holds a
+//! The filer has one reportable segment. Each of the 12 reconciliations is a quarter. It holds a
 //! reported consolidated value, one reported segment line, and an unreconciled line of zero. The
 //! period of four months that shares the value key of each quarter has another exact start, so it
 //! blocks no candidate.
@@ -57,7 +57,7 @@ fn should_reconcile_the_reportable_segment_to_zero_for_the_quarters_of_the_fixtu
             Some(false),
             vec!["reported segment".to_string(), "unreconciled 0".to_string()]
         );
-        10
+        12
     ];
 
     let result: Vec<(Option<bool>, Vec<String>)> = reconcile(&candidates, &registry)

@@ -34,7 +34,9 @@ ADR, also a part that is not narrow.
 
 1. **A value with a scope never replaces a value without one.** The two do not measure the same thing.
 2. **A line total or a narrow part does not replace a higher filed total.** The absolute values count.
-   A line total of `Revenue` is the exception: the newest filing wins, as before.
+   The line totals of two concepts are exceptions, and the newest filing wins, as before: `Revenue`, and
+   `ProvisionForCreditLosses`. The line total of the provision comes before its alias, because the filed
+   element can cover another amount.
 3. **The narrow parts are five elements.** These are
    `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
    `InterestExpenseDebt`. Every other part replaces a total as before.
@@ -127,7 +129,7 @@ The second and third quarters from year-to-date values, for the same concepts:
 - `FiniteLivedIntangibleAssetsNet` still replaces a higher total. In 7 of 17 clear cases, that is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
-  `TRANSFORM_VERSION` goes to 23.
+  `TRANSFORM_VERSION` goes to 24.
 - Of 1,424 fourth quarters with two kinds, 717 get inputs of one kind, and 707 stay empty. Decision
   7 amends [ADR 0160](0160-fourth-quarter-of-one-basis.md).
 - A quarter with a replaced input is right in 62 of 82 cases, against 94% for a

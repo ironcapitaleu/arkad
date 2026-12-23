@@ -23,6 +23,12 @@ pub const MORE_PRECISE: &str = "core/dedup/more-precise@1";
 /// The ID of the rule that picks one candidate of a standard concept across filings.
 pub const NEWEST_FILING: &str = "core/dedup/newest-filing@1";
 
+/// The concepts whose line total never gives way to a filed total. [`newest_filing`] says why.
+const STANDING_LINE_TOTALS: [IncomeStatementConcept; 2] = [
+    IncomeStatementConcept::Revenue,
+    IncomeStatementConcept::ProvisionForCreditLosses,
+];
+
 /// The as-is facts of one filing after [`more_precise`].
 ///
 /// Only [`more_precise`] builds it, so every conflict holds at least two ranks.
@@ -120,9 +126,12 @@ pub struct Series {
 ///   or higher, it wins, because a total cannot be lower than its part.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
-/// dimensions. It does not cover a line total of `Revenue`: the newest filing then gives the revenue
-/// of two years by one method, so the growth usually compares two values of one
-/// kind.
+/// dimensions. It does not cover the line total of two concepts:
+///
+/// - `Revenue`: the newest filing gives the revenue of two years by one method, so the growth usually
+///   compares two values of one kind.
+/// - `ProvisionForCreditLosses`: its line total comes before its alias, because the filed element can
+///   cover another amount.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -183,11 +192,14 @@ pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
 }
 
 /// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
-/// total of `Revenue` does not give way, but [`has_weaker_rule`] still counts it as another kind.
+/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`has_weaker_rule`] still
+/// counts it as another kind.
 fn is_weaker(candidate: &Candidate) -> bool {
-    let is_revenue_line_total = candidate.concept == IncomeStatementConcept::Revenue.element()
-        && candidate.rule.kind() == RuleId::LINE_TOTAL_KIND;
-    candidate.scope.is_some() || (has_weaker_rule(&candidate.rule) && !is_revenue_line_total)
+    let is_standing_line_total = candidate.rule.kind() == RuleId::LINE_TOTAL_KIND
+        && STANDING_LINE_TOTALS
+            .iter()
+            .any(|concept| candidate.concept == concept.element());
+    candidate.scope.is_some() || (has_weaker_rule(&candidate.rule) && !is_standing_line_total)
 }
 
 /// Returns `true` if `rule` picks a narrow part or adds the lines of a total.
@@ -838,6 +850,28 @@ mod tests {
         let mut candidates = total_and_newer("621000000", "167000000", "us-gaap/total/revenue@1");
         for candidate in &mut candidates {
             candidate.concept = IncomeStatementConcept::Revenue.element();
+        }
+
+        let expected_result = vec![(BigDecimal::from(167_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_value_when_it_is_a_lower_line_total_of_the_provision() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/total/provision-for-credit-losses@1",
+        );
+        for candidate in &mut candidates {
+            candidate.concept = IncomeStatementConcept::ProvisionForCreditLosses.element();
         }
 
         let expected_result = vec![(BigDecimal::from(167_000_000), true)];

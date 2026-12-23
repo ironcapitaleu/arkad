@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 106 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 114 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -87,6 +87,14 @@ Each value is a duration. The cascade ends with comprehensive income.
 | NetIncomeAttributableToNoncontrollingInterest | `net-income-attribution`, +1, zero if absent |
 | OtherComprehensiveIncome | `comprehensive-income`, +1 |
 | ComprehensiveIncome | Top |
+| OperatingInterestIncome | `net-interest-income`, +1 |
+| OperatingInterestExpense | `net-interest-income`, −1 |
+| NetInterestIncome | `bank-revenue`, +1 |
+| NoninterestIncome | `bank-revenue`, +1 |
+| ProvisionForCreditLosses | `bank-pretax-income`, −1 |
+| NoninterestExpense | `bank-pretax-income`, −1 |
+| CompensationExpense | `noninterest-expense`, +1 |
+| OccupancyExpense | `noninterest-expense`, +1 |
 | PremiumsEarned | `insurer-revenue`, +1 |
 | NetInvestmentIncome | `insurer-revenue`, +1 |
 | BenefitsLossesAndExpenses | `insurer-pretax-income`, −1 |
@@ -198,7 +206,8 @@ that names each group in its table
 `investing-cash-flow`, `financing-cash-flow`.
 
 A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
-`bank-liabilities`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
+`bank-liabilities`, `net-interest-income`, `bank-revenue`, `bank-pretax-income`,
+`noninterest-expense`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
 `insurer-pretax-income`, or `benefits-losses-and-expenses`. Such a concept
 resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
 quarter and the chronology check still apply

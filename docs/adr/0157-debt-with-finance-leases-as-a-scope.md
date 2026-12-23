@@ -38,6 +38,15 @@ and checks only values of one scope.
 6. **`DebtInstrumentCarryingAmount` gives no value.** It is wrong more often than right, and no
    blocking element changes that.
 
+## Amendment 1: A Value With a Scope Gives Way to the Total
+
+- **Date:** 2026-12-23
+- **Reason:** [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) decides
+  which value counts if a newer filing reports only a value with a scope.
+- **Decision:** a value with leases never replaces an older `LongTermDebt`. The alias stays as it is.
+- **Consequence:** the consequence "A newer lease value replaces an older `LongTermDebt`" no longer
+  holds. A newer `LongTermDebt` still replaces an older value with leases.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of

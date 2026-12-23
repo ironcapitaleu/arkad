@@ -73,7 +73,8 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
 1. An accounting identity, for example `Assets = Liabilities + Equity`
 2. A period identity, for example `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date.
    It applies only to duration concepts in one currency, with no per-share unit. If a later
-   annual report changed the year and the nine months did not change, it takes the original year
+   annual report changed the year and the nine months did not change, it takes the original year.
+   A filed total and a narrow part or line total never give a quarter together
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never

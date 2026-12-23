@@ -44,6 +44,15 @@ An **other part** is an element that, if the filing reports it, shows that a par
    the company.** This is the check of
    [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md), Amendment 1.
 
+## Amendment 1: A Lower Part Gives Way to the Total
+
+- **Date:** 2026-12-23
+- **Reason:** [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) decides
+  which value counts if a newer filing reports only a part.
+- **Decision:** `InterestExpenseDebt` is a narrow part. The mapping stays as it is.
+- **Consequence:** a newer `InterestExpenseDebt` replaces the total of an older filing only if it is as
+  high as the total or higher.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of

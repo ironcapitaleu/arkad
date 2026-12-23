@@ -394,9 +394,13 @@ pub struct FilingRows {
   ([ADR 0159](../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)). A unit of
   `transform_version` 22 or later holds these candidates. A unit of an older version gets them from
   a full replay, which the project lead starts.
+- `StandardizeFiling` gives the lines of the bank on the income statement, such as `NetInterestIncome`,
+  for every filing that reports them. It also gives `PretaxIncome` from the domestic amount if the
+  filing reports no other pretax amount. A unit of `transform_version` 23 or later holds these
+  candidates. A unit of an older version gets them from a full replay, which the project lead starts.
 - `StandardizeFiling` writes the rule kind `narrow-part` for a narrow part, and the series step reads
   it ([ADR 0161](../../../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). A unit of
-  `transform_version` 23 or later holds this kind. In a unit of an older version, a narrow part has
+  `transform_version` 24 or later holds this kind. In a unit of an older version, a narrow part has
   the kind `part` and replaces a filed total, until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
