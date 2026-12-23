@@ -417,14 +417,15 @@ value with `env()`.
 | `SUPABASE_PROJECT_REF` | Variable | The reference of the project, the output `project_ref` of [`tofu/supabase/`](tofu/supabase/README.md) |
 | `SUPABASE_AUTH_SITE_URL` | Variable | The site URL, such as `https://arkadic.dev`. The mails link to `<site URL>/auth/confirm` |
 | `SUPABASE_AUTH_REDIRECT_URL` | Variable | The allowed redirect URL, such as `https://arkadic.dev/**` |
-| `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true` to send through `SUPABASE_AUTH_EMAIL_SMTP_*`, `false` for the mail server of Supabase |
-| `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server, when SMTP is on |
-| `SUPABASE_AUTH_EMAIL_SMTP_PASS` | Secret | The password of the mail server, when SMTP is on |
+| `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true`, to send through `SUPABASE_AUTH_EMAIL_SMTP_*`. On the Free plan, Supabase rejects the mail templates without a custom SMTP server ([ADR 0127](../docs/adr/0127-supabase-free-plan.md), Amendment 1) |
+| `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server |
+| `SUPABASE_AUTH_EMAIL_SMTP_PASS` | Secret | The password of the mail server |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client of each OAuth app |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The secret of each OAuth app |
 
-- The first five values are required. If one is empty, the job fails and names it, before the
-  CLI runs.
+- The first five values and each `SUPABASE_AUTH_EMAIL_SMTP_*` value are required. If one of the
+  first five is empty, the job fails and names it, before the CLI runs. The job does not check the
+  others.
 - The CLI sends a secret only if its section is on. Google and GitHub are off in `config.toml`, so
   their secrets stay unsent while they are empty.
 - The project reports each secret only as a digest. So the log names a changed secret and never
