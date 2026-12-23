@@ -37,7 +37,8 @@ const NEVER_DERIVED: [CanonicalElementKind; 1] = [IncomeStatementConcept::GrossP
 const ZERO_IN_CHECK_ONLY: [CanonicalElementKind; 1] =
     [CashFlowConcept::ExchangeRateEffect.element()];
 
-/// The concepts whose values carry a scope. A value with no scope covers the full scope.
+/// The members of a closed group whose values carry a scope. A value with no scope covers the full
+/// scope.
 ///
 /// The three cash flow totals carry no scope: each is the total of one activity in either scope.
 /// So a value of another concept counts with either scope.

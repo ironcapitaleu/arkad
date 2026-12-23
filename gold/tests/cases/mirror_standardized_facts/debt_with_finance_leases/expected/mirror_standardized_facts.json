@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000019617",
+    "concept": "LongTermDebtIncludingCurrentMaturities",
+    "period_start": null,
+    "period_end": "2025-12-31",
+    "quarters": 0,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 435206000000,
+    "rule": "core/direct",
+    "restated": false,
+    "filing_id": "sec:0001628280-26-008131",
+    "computed_at": "2026-12-01T10:00:00Z"
+  }
+]
