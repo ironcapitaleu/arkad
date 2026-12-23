@@ -142,6 +142,8 @@ pub struct PartDefinition {
     parts_checked_for_segments: &'static [&'static str],
     /// Each part that counts only with a proof on an axis, with the axis.
     parts_proven_on_axis: &'static [(&'static str, &'static str)],
+    /// Each part that counts only if the filing does not report some concepts, with those concepts.
+    parts_only_without: &'static [(&'static str, &'static [&'static str])],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -169,6 +171,7 @@ impl PartDefinition {
             own_other_parts: &[],
             parts_checked_for_segments: &[],
             parts_proven_on_axis: &[],
+            parts_only_without: &[],
             narrow_parts: &[],
             part_rule,
             scopes: &[],
@@ -244,6 +247,19 @@ impl PartDefinition {
         }
     }
 
+    /// Returns the definition with `parts_only_without`. Each entry names a part and some concepts.
+    /// Such a part counts only if the filing reports none of these concepts in any period.
+    #[must_use]
+    pub const fn with_parts_only_without(
+        self,
+        parts_only_without: &'static [(&'static str, &'static [&'static str])],
+    ) -> Self {
+        Self {
+            parts_only_without,
+            ..self
+        }
+    }
+
     /// Returns the standard concept the parts stand for.
     #[must_use]
     pub const fn canonical_element(&self) -> CanonicalElementKind {
@@ -299,6 +315,13 @@ impl PartDefinition {
     #[must_use]
     pub const fn parts_proven_on_axis(&self) -> &'static [(&'static str, &'static str)] {
         self.parts_proven_on_axis
+    }
+
+    /// Returns each part that counts only if the filing does not report some concepts, with those
+    /// concepts.
+    #[must_use]
+    pub const fn parts_only_without(&self) -> &'static [(&'static str, &'static [&'static str])] {
+        self.parts_only_without
     }
 
     /// Returns the ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -2180,9 +2203,16 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     .with_own_other_parts(&[(
         "TreasuryStockValueAcquiredCostMethod",
         &[
-            "PaymentsForRepurchaseOfCommonStock",
             "StockRepurchasedAndRetiredDuringPeriodValue",
             "StockRepurchasedDuringPeriodValue",
+        ],
+    )])
+    // A filing that reports the cash in one period leaves no cash value open in another one.
+    .with_parts_only_without(&[(
+        "TreasuryStockValueAcquiredCostMethod",
+        &[
+            "PaymentsForRepurchaseOfEquity",
+            "PaymentsForRepurchaseOfCommonStock",
         ],
     )])
     // A note can hold the cost since the start of a program. A line of the statement of equity cannot.

@@ -3129,10 +3129,12 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     - The filing reports the same value for one member of the axis `EquityComponents` in the same span,
       so it is a line of the statement of equity. A note can hold the cost since the start of a
       program. `PartAliases::parts_proven_on_axis` names the part and the axis.
-    - The filing reports no `PaymentsForRepurchaseOfCommonStock`, no
-      `StockRepurchasedDuringPeriodValue`, and no `StockRepurchasedAndRetiredDuringPeriodValue`, except
-      with the value zero. Next to one of them, the cost can hold only the shares withheld for the
-      taxes of employees.
+    - The filing reports no `PaymentsForRepurchaseOfEquity` and no `PaymentsForRepurchaseOfCommonStock`
+      in any period, with any value. A 10-Q can report the cash only for the year to date, and the cost
+      also for each quarter. `PartAliases::parts_only_without` names the part and these concepts.
+    - The filing reports no `StockRepurchasedDuringPeriodValue` and no
+      `StockRepurchasedAndRetiredDuringPeriodValue` in the period, except with the value zero. Next to one
+      of them, the cost can hold only the shares withheld for the taxes of employees.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report

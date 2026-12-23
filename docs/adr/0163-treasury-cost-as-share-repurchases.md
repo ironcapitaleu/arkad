@@ -33,7 +33,8 @@ ways: the date of the payment, the excise tax, and the shares withheld for the t
 
 ## Decision
 
-1. **The cost is the last part of `ShareRepurchases`.** The cash wins if a filing reports it.
+1. **The cost is the last part of `ShareRepurchases`.** It counts only if the filing reports no cash in any
+   period, zero included.
 2. **Its value carries the new scope `CostOfTreasuryShares`.** The rule of the value has the kind
    `narrow-part`, so no quarter is the difference of a cost and a cash value.
 3. **The cost counts only if the statement of equity holds it.** The filing must report the same value
@@ -49,25 +50,41 @@ ways: the date of the payment, the excise tax, and the shares withheld for the t
 
 ## Options Considered
 
-Measured on 2026-12-23 on the 10-Ks of the Notes files of the SEC. A pair is one filing and
-one fiscal year. The left columns compare the cost with the cash if the filing reports both. "Gained"
-counts the pairs with a cost and no cash.
+Measured on 2026-12-23 on the Notes files of the SEC. A pair is one filing and one period: a fiscal year in
+a 10-K, and each period of the filing in a 10-Q. The columns "Pairs with both" to "Off by more than 25%"
+compare the cost with a cash value other than zero of the same period. There the cash wins, so these
+columns show only how well the cost fits. "Pairs without the cash" counts the values that the option adds.
 
 10-Ks of February and March 2026:
 
-| The cost counts if | Pairs with both | Within 1% | Within 5% | Off by more than 25% | Cash is zero | Gained pairs | Gained companies |
-| ------------------ | --------------- | --------- | --------- | -------------------- | ------------ | ------------ | ---------------- |
-| It is above zero | 1,527 | 1,214 | 1,383 | 81 | 20 | 131 | 62 |
-| The statement of equity also holds it | 1,279 | 1,037 | 1,181 | 57 | 17 | 97 | 44 |
-| **No other element holds repurchased shares either (chosen)** | 1,105 | 909 | 1,038 | 28 | 16 | 75 | 34 |
+| The cost counts if | Pairs with both | Within 1% | Within 5% | Off by more than 25% | Pairs without the cash | Their companies |
+| ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
+| It is above zero | 1,527 | 1,215 | 1,383 | 81 | 131 | 62 |
+| The statement of equity also holds it | 1,279 | 1,038 | 1,181 | 57 | 97 | 44 |
+| No other element holds repurchased shares either | 1,105 | 910 | 1,038 | 28 | 75 | 34 |
+| **The filing also has no cash in any period (chosen)** | 1,105 | 910 | 1,038 | 28 | 74 | 33 |
 
 10-Ks of the first quarter of 2015:
 
-| The cost counts if | Pairs with both | Within 1% | Within 5% | Off by more than 25% | Cash is zero | Gained pairs | Gained companies |
-| ------------------ | --------------- | --------- | --------- | -------------------- | ------------ | ------------ | ---------------- |
-| It is above zero | 1,597 | 1,315 | 1,427 | 91 | 25 | 143 | 80 |
-| The statement of equity also holds it | 1,419 | 1,186 | 1,279 | 68 | 24 | 101 | 52 |
-| **No other element holds repurchased shares either (chosen)** | 1,254 | 1,056 | 1,134 | 53 | 24 | 87 | 47 |
+| The cost counts if | Pairs with both | Within 1% | Within 5% | Off by more than 25% | Pairs without the cash | Their companies |
+| ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
+| It is above zero | 1,600 | 1,326 | 1,439 | 81 | 143 | 80 |
+| The statement of equity also holds it | 1,422 | 1,196 | 1,290 | 59 | 101 | 52 |
+| No other element holds repurchased shares either | 1,257 | 1,065 | 1,144 | 46 | 87 | 47 |
+| **The filing also has no cash in any period (chosen)** | 1,257 | 1,065 | 1,144 | 46 | 79 | 42 |
+
+10-Qs of August 2026:
+
+| The cost counts if | Pairs with both | Within 1% | Within 5% | Off by more than 25% | Pairs without the cash | Their companies |
+| ------------------ | --------------- | --------- | --------- | -------------------- | ---------------------- | --------------- |
+| It is above zero | 448 | 336 | 396 | 30 | 965 | 432 |
+| The statement of equity also holds it | 350 | 273 | 315 | 20 | 822 | 375 |
+| No other element holds repurchased shares either | 312 | 241 | 280 | 19 | 765 | 355 |
+| **The filing also has no cash in any period (chosen)** | 312 | 241 | 280 | 19 | 74 | 28 |
+
+In the 10-Qs of August 2026, the last condition removes 691 values of 327 companies. These filings report
+the cash for the year to date, and the cost also for single quarters. A check of only the periods with
+the same end removes 456 of them, because the statement of equity also holds earlier quarters.
 
 The gap, for all industries. A name search finds the own elements, so a few hits are no buyback:
 
@@ -81,7 +98,7 @@ The gap, for all industries. A name search finds the own elements, so a few hits
   change the element in each filing. A list of about 100 companies needs a check each year.
 - **The cost without a scope (rejected).** A reader of silver cannot tell the cost from the cash.
 - **A block if the cost equals the tax payment for withheld shares (rejected).** In 2026 it removes 7 of
-  the 75 gained pairs, all below 11 million USD. It needs a second kind of check.
+  the 74 gained pairs, all below 11 million USD. It needs a second kind of check.
 - **No value if the filing reports any tax payment for withheld shares (rejected).** Fiserv reports one, so
   it stays empty.
 
@@ -90,13 +107,19 @@ The gap, for all industries. A name search finds the own elements, so a few hits
 - Fiserv gets 4,744 million USD for 2023, 5,549 for 2024, and 5,601 for 2025.
 - **The cost can be lower than the cash.** For the first nine months of 2025, the cost of Fiserv is 5,399
   million USD, and its own element has 5,695, which also holds the tax payments.
-- **Some values hold only withheld shares.** Plug Power, Vaxart, and Advance Auto Parts get one. The
-  doc of the scope names this case. Gold does not show the scope.
+- **Some values hold only withheld shares.** Plug Power, Vaxart, and Advance Auto Parts get one. Gold does
+  not show the scope.
 - **Some right values stay out.** The cost of Belden is right, but no member of the statement of equity
   holds it.
-- Of the 34 gained companies of 2026, 22 have an own buyback element, such as Range Resources, Evercore, and
+- Of the 33 gained companies of 2026, 21 have an own buyback element, such as Range Resources, Evercore, and
   APA. The other 12 have no line that the name search finds, such as BlackRock and CNH Industrial.
 - Most companies with an own element and no cost stay empty, such as Progressive.
+- **A few years stay empty.** ATN International reports the cash for one year and only the cost for another.
+- If a newer filing reports the cash of a period whose older value is the cost, the value gets `restated`,
+  although the company restated nothing.
+- The cost is one more narrow part. It extends the list of
+  [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md), Decision 3.
+- The silver view `cash_flow_statements` shows the scope in `share_repurchases_scope`.
 - A stored value changes only after a replay of the filing, which the project lead starts.
 
 ## Open Questions
@@ -107,8 +130,8 @@ The gap, for all industries. A name search finds the own elements, so a few hits
 
 ## Sources
 
-- The Financial Statement and Notes data sets of the SEC for the first quarter of 2015 and for February and
-  March 2026: `sec/notes/` in the raw bucket of `arkad-dev-516509`, read 2026-12-23. The scripts
+- The Financial Statement and Notes data sets of the SEC for the first quarter of 2015 and for February,
+  March, and August 2026: `sec/notes/` in the raw bucket of `arkad-dev-516509`, read 2026-12-23. The scripts
   were not committed.
 - The values of Fiserv: filing `0000798354-26-000009`, and its 10-Qs for the first quarters of 2015, 2019, and
   2026 and the second and third quarters of 2026.
