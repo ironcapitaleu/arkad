@@ -277,8 +277,9 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   `computed_at` and a `run_tasks` equal to the count of its unit keys. If no `series_base` run
   counts, the call returns no unit
   ([ADR 0095](../../../docs/adr/0095-series-run-is-the-units-of-one-computed-at.md)).
-- Each of these calls reads the bytes of up to 32 list files at once. It decodes one list file at a
-  time, in key order, and keeps only the rows it returns.
+- Each of these calls reads the bytes of up to 16 list files at once. It decodes one list file at a
+  time, in key order, and keeps only the rows it returns
+  ([ADR 0147](../../../docs/adr/0147-sixteen-list-files-at-once.md)).
   `current_units_without_inputs(dataset, source)` and `series_units_without_inputs(dataset)` work as
   `current_units` and `series_units`, and empty the `inputs` of each row as they read it. A series
   unit names every part that its task read, so the `inputs` of many series runs take tens of MiB.

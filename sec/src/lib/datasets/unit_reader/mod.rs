@@ -478,10 +478,12 @@ mod tests {
     const BASE: UnitKind = UnitKind::SeriesBase;
     const DELTA: UnitKind = UnitKind::SeriesDelta;
 
-    /// A store whose first read ends after another read, if the caller starts one. `peak` holds the
-    /// highest count of reads at once.
+    /// A store that holds its first read open. If the caller starts another read, the first read
+    /// ends after it. `peak` holds the highest count of reads at once.
     struct OverlappingReads {
         inner: WriteOnceFilesystemRepository,
+        /// Whether each read finds no file.
+        finds_no_file: bool,
         started: AtomicUsize,
         ended: AtomicUsize,
         active: AtomicUsize,
@@ -496,6 +498,7 @@ mod tests {
         const fn new(inner: WriteOnceFilesystemRepository) -> Self {
             Self {
                 inner,
+                finds_no_file: false,
                 started: AtomicUsize::new(0),
                 ended: AtomicUsize::new(0),
                 active: AtomicUsize::new(0),
@@ -523,7 +526,7 @@ mod tests {
             }
             self.ended.fetch_add(1, Ordering::SeqCst);
             self.active.fetch_sub(1, Ordering::SeqCst);
-            blob
+            if self.finds_no_file { Ok(None) } else { blob }
         }
     }
 
@@ -542,15 +545,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_read_32_list_files_at_once_when_the_store_holds_more() {
+    async fn should_read_16_list_files_at_once_when_the_store_holds_more() {
         let (_directory, inner) = store();
-        for task_index in 0..40 {
+        for task_index in 0..20 {
             let unit = notes_unit(&format!("unit-{task_index}"), 1);
             write_units(&inner, task_index, 0, vec![unit], "2026-11-28T12:00:00Z").await;
         }
         let store = OverlappingReads::new(inner);
 
-        let expected_result = 32;
+        let expected_result = 16;
 
         current_units(&store, DATASET, Some(SourceKind::Notes))
             .await
@@ -579,6 +582,30 @@ mod tests {
             .into_values()
             .map(|unit| unit.execution_id)
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_the_error_of_the_first_key_when_its_read_ends_last() {
+        let (_directory, inner) = store();
+        for execution in [1, 2] {
+            let unit = notes_unit("2024q1", execution);
+            write_units(&inner, 0, 0, vec![unit], "2026-11-28T12:00:00Z").await;
+        }
+        let store = OverlappingReads {
+            finds_no_file: true,
+            ..OverlappingReads::new(inner)
+        };
+
+        let expected_result = Some(UnitReadError::MissingManifestFile {
+            path: "unit_manifests/execution=00000000-0000-0000-0000-000000000001/task=0-0.parquet"
+                .to_owned(),
+        });
+
+        let result = current_units(&store, DATASET, Some(SourceKind::Notes))
+            .await
+            .err();
 
         assert_eq!(result, expected_result);
     }
