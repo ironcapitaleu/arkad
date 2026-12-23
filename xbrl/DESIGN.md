@@ -2474,8 +2474,10 @@ The groups of the insurer template. All are open:
   No `Scope` shows it.
 - **Known limit.** `FuturePolicyBenefits` can also hold the unpaid claims. Its part is one line for both,
   and it counts only if the filing reports no unpaid claims apart. If the filing reports them,
-  `FuturePolicyBenefits` gets no value. Amendment 3 of
-  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the count.
+  `FuturePolicyBenefits` gets no value. The rule reads one filing. A later filing that reports only
+  the combined line for an old date gives that line, also if an older filing reports the claims or the
+  benefits alone. Amendment 3 of
+  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the counts.
 - **Known limit.** The two aliases of `PolicyholderDeposits` are separate lines in the calculation tree.
   If a filing reports both, the value leaves out the second. The same holds for
   `PolicyholderWithdrawals`. Amendment 2 of

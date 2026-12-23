@@ -151,9 +151,23 @@ accessed 2026-12-23).
   This amendment extends the reason of Amendment 2 to these two concepts.
 - **Cost.** Both concepts can be too high. The confidence is `Synonym`, and no finding shows the
   difference.
-- **Limit.** The count holds one date and only facts without dimensions. A filer that reports the claims
-  only in its 10-K gets values in the quarters and none at the end of the year. The reasons hold for
-  no other wider concept.
+- **Limit of the count.** The count holds one date and only facts without dimensions. The reasons hold
+  for no other wider concept.
+- **Limit across filings.** The part rule reads one filing, and the newest filing gives the value of a
+  date. If a later filing reports only the combined line for an old date, two errors can occur:
+  - An older filing reports the claims too. `FuturePolicyBenefits` takes the combined line, and
+    `UnpaidClaims` keeps the claims. The two values count the claims twice. 14 filers have such a date.
+  - An older filing reports the benefits alone. The combined line replaces them and sets `restated`.
+    12 filers have such a date.
+- **Count across filings.** The frames for the quarter ends of 2019 to 2025 hold 48 filers of the
+  combined line. On all their dates, 18 have at least one of the two errors
+  ([concept data of Prudential Financial](https://data.sec.gov/api/xbrl/companyconcept/CIK0001137774/us-gaap/LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense.json),
+  accessed 2026-12-23).
+  A fix changes the rule across filings, so [STA-990](https://linear.app/state-machine/issue/STA-990)
+  (accessed 2026-12-23) holds it.
+- **Not a narrow part.** A narrow part gives way only to a higher total
+  ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). The combined line is higher than the
+  benefits, so the mark has no effect.
 
 ## Options Considered
 
