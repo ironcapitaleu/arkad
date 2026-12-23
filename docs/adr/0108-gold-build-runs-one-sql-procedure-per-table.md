@@ -103,6 +103,29 @@ replay it needs 22.54 GB, above its cap of 20 GB, so the daily build fails.
   `${silver}`. A case of `gold/tests/run.py` sets them in `args`.
 - If another step that reads a view passes 5 GB, give it the same two variables.
 
+## Amendment 2: The Decision Stands After December Passes 900 GB
+
+Date: 2026-12-23. Decided by the agent of STA-899.
+
+Reason: the section "Consequences" reopens this decision if the builds of a month pass about 900 GB.
+The builds of December pass this bound before 2026-12-31.
+
+Measured in dev, from the results of the executions of `gold-daily`, read on 2026-12-23:
+
+| Builds of December up to 2026-12-23 | Bytes billed |
+| ----------------------------------- | ------------ |
+| 3 builds in the mode `full`, on 2026-12-05, 2026-12-07, and 2026-12-22 | 257 GB |
+| 2 daily builds after a change of many units, on 2026-12-21 | 91 GB |
+| The 19 other daily builds | 500 GB |
+| All builds | 849 GB |
+
+- With 8 more daily builds, December bills about 1,055 GB.
+- The daily build of 2026-12-23 billed 25.8 GB, with the filed share counts and with changed units.
+  Thirty such builds bill about 774 GB. This is under both bounds.
+
+Decision: the read of silver stays as decided. The builds in the mode `full` and the replays put
+December over the bound, not the daily build. The two bounds stay in force.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
