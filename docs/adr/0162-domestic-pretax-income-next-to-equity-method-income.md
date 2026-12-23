@@ -72,7 +72,9 @@ The options for part 2:
 
 - C won because no value is better than a wrong one. The amount of 7 of the 24 pairs is wrong or
   not explained, such as the one of OUTFRONT Media for 2025. For part 1, that holds for 1 of 37.
-- D gives more values, but nothing in the filing tells the right ones from the wrong ones.
+- D gives more values, but a part rule cannot tell the right ones from the wrong ones. For a value
+  without dimensions, it reads only whether the filing reports another concept. The check above
+  compares amounts, and no part rule has that form.
 - A split by country often leaves equity method income out. The fixtures hold 57 periods with a
   domestic amount, a foreign amount, equity method income, and the alias or the wider part. The sum
   of the split leaves the income out in 34 and holds it in 23.
@@ -83,7 +85,7 @@ The options for part 2:
   income out of it. The sample holds no such filer.
 - A filing with a blocked wider part gets no value, also if its domestic amount is right, as for
   Diamond Hill Investment Group.
-- A wider part of zero does not block, so the domestic part then counts.
+- A wider part of zero does not block. If equity method income blocks it, the domestic part counts.
 - A wider part that a filing reports only on a segment also blocks the domestic part. The filing then
   gets no value.
 
@@ -91,7 +93,8 @@ The options for part 2:
 
 - The pairs where neither fits are not explained: Altair International for 2023 in part 1, and Jazz
   Pharmaceuticals, Dole, and Dolphin Entertainment in part 2.
-- A fact of the filing that tells the right domestic amounts from the wrong ones reopens part 2.
+- A part rule that compares amounts reopens part 2. It can accept the domestic amount if the amount
+  less income tax equals net income, or if it equals the wider part plus equity method income.
 - A filer that reports only a domestic amount and leaves the income out reopens part 1.
 
 ## Sources

@@ -2327,8 +2327,10 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
-filing with the alias or the existing part does not reach it, also if another part blocks the
-existing part. In the sample, 15 filings of all templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
+filing with the alias or the existing part does not reach it, also if
+`IncomeLossFromEquityMethodInvestments` blocks the existing part. An existing part of zero is the
+exception: if it is blocked, the domestic amount counts. In the sample, 15 filings of all templates
+reach it. In the 14 that report tax and net income, the value less tax equals net income.
 Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 `IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone
 ([ADR 0162](../docs/adr/0162-domestic-pretax-income-next-to-equity-method-income.md)).
