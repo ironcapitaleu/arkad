@@ -33,6 +33,28 @@ Facts of the Free plan, read on 2026-12-15:
 2. **A move to a paid plan is a change of `instance_size`.** After the organization upgrades, an
    apply resizes each project in place, as STA-280 sized them.
 
+## Amendment 1: The Free Plan Changes No Mail Template Without a Custom SMTP Server
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The owner, in the chat of [STA-586](https://linear.app/state-machine/issue/STA-586) (accessed 2026-12-23) |
+
+**Reason.** The first push of `supabase/config.toml` to development failed on 2026-12-21 with
+`400 entitlement_required`: "Email template modification is not available for free tier projects
+using the default email provider. Please upgrade your plan or configure a custom SMTP provider." The
+push sends all Auth settings in one request, so Supabase rejected every one of them. With a custom
+SMTP server on, Supabase accepted the same push on 2026-12-23.
+
+**Decision.** Both projects stay on the Free plan, and each project sends its mails through a custom
+SMTP server ([ADR 0155](0155-resend-sends-the-auth-mails.md)).
+
+**Consequences.**
+
+- `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` must be `true` before the first push to a project. Otherwise
+  the push fails and changes no Auth setting.
+- If someone turns SMTP off, the next push fails in the same way.
+
 ## Options Considered
 
 | Option | Cost a month | Paused after a week of low activity | Database storage |
