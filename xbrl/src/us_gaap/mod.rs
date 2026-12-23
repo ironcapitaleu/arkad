@@ -7702,6 +7702,28 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_incurred_claims_when_the_filing_reports_only_the_roll_forward_of_the_liability()
+     {
+        let facts = facts_of(&[(
+            "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+            "53959000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policyholder-benefits-and-claims@1"),
+            BigDecimal::from(53_959_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_benefits_losses_and_expenses_for_the_2025_income_statement_of_progressive() {
         let facts = facts_of(&[("BenefitsLossesAndExpenses", "73448000000")]);
 

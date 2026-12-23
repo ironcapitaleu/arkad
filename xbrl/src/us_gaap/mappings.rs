@@ -1325,6 +1325,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ConceptDefinition::new(
         IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
         // The second concept is the row of the incurred claims in the roll-forward of the liability.
+        // It can leave out other benefits. It names no scope: `xbrl/DESIGN.md`, "Lines of the
+        // Insurer", lists it as a known limit.
         &[
             "PolicyholderBenefitsAndClaimsIncurredNet",
             "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",

@@ -2403,7 +2403,13 @@ The groups of the insurer template. All are open:
   no row and no term for an insurer (rule 7 of "Layout of a Template").
 - **A company of another template can have these values.** An industrial company that reports
   `CostsAndExpenses` gets `BenefitsLossesAndExpenses`, and one that reports `InvestmentIncomeNet` gets
-  `NetInvestmentIncome`. No line shows them ("Layout of a Template").
+  `NetInvestmentIncome`. `Statement` gives them no line
+  ([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)).
+- **Known limit.** `PolicyholderBenefitsAndClaims` can be too low. Its second alias holds only the
+  claims, and it counts if the filing does not report the first.
+- **Known limit.** `NetInvestmentIncome` and `InvestmentIncomeNet` can differ: Progressive reports 3,549
+  and 4,276 million USD for 2025. If a 10-K reports the first and its 10-Qs only the second, the
+  derived fourth quarter mixes the two.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
   future policy benefits with the claims. The negative other check finds them.
 - **Template check.** One check holds for the insurer:

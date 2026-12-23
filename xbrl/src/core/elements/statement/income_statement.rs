@@ -53,7 +53,9 @@ innermost_concepts! {
         NetInvestmentIncome => "Net Investment Income",
         /// All costs of an insurer: benefits, claims, and expenses.
         BenefitsLossesAndExpenses => "Benefits, Losses, and Expenses",
-        /// Benefits and claims that an insurer incurred in the period, after reinsurance.
+        /// Benefits and claims that an insurer incurred in the period, after reinsurance. If the
+        /// filing does not report that line, the value is the incurred claims of the liability
+        /// roll-forward, which can leave out other benefits.
         PolicyholderBenefitsAndClaims => "Benefits and Claims",
         /// Amortization of the deferred costs to acquire insurance policies.
         PolicyAcquisitionCostAmortization => "Amortization of Policy Acquisition Costs",
