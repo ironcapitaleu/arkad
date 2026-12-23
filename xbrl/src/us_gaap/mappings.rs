@@ -4,9 +4,9 @@
 //! concepts.
 //!
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
-//! one total across releases. It holds no wider concept and no part of the total. A concept that
-//! covers a narrower scope of the total, such as cash without restricted cash, names its
-//! [`Scope`] in `with_scopes`.
+//! one total across releases. It holds no part of the total. A concept that covers another scope than
+//! the total, such as cash without restricted cash or debt with finance leases, names its [`Scope`] in
+//! `with_scopes`.
 //!
 //! Each definition names the ID of its alias rule. The rule name is the kebab case of its
 //! standard concept, at version 1, for example `us-gaap/alias/operating-cash-flow@1`.
@@ -39,7 +39,7 @@ pub struct ConceptDefinition {
     alias_rule: &'static str,
     /// Whether a filing without a value of this concept gets a finding.
     required: bool,
-    /// The scope of each XBRL concept that covers less than the standard concept.
+    /// The scope of each XBRL concept that covers less or more than the standard concept.
     scopes: &'static [(&'static str, Scope)],
 }
 
@@ -61,8 +61,8 @@ impl ConceptDefinition {
         }
     }
 
-    /// Returns the definition with the scope of each XBRL concept that covers less than the
-    /// standard concept.
+    /// Returns the definition with the scope of each XBRL concept that covers less or more than
+    /// the standard concept.
     #[must_use]
     pub const fn with_scopes(self, scopes: &'static [(&'static str, Scope)]) -> Self {
         Self { scopes, ..self }
@@ -93,7 +93,7 @@ impl ConceptDefinition {
         self.required
     }
 
-    /// Returns the scope of each XBRL concept that covers less than the standard concept.
+    /// Returns the scope of each XBRL concept that covers less or more than the standard concept.
     #[must_use]
     pub const fn scopes(&self) -> &'static [(&'static str, Scope)] {
         self.scopes
@@ -891,10 +891,18 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
         // The total of the ladder, current maturities included. `BalanceSheetConcept::LongTermDebt`
         // takes `LongTermDebtNoncurrent`, which leaves them out.
-        &["LongTermDebt"],
+        // The wide concept also holds finance leases, so it comes last and names its scope.
+        &[
+            "LongTermDebt",
+            "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+        ],
         LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_RULE,
         false,
-    ),
+    )
+    .with_scopes(&[(
+        "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+        Scope::IncludesFinanceLeases,
+    )]),
     // A bucket lists the concept in fiscal years first and the rolling concept second. At a fiscal
     // year end, the two hold the same amount.
     ConceptDefinition::new(
@@ -1117,6 +1125,9 @@ pub const CASH_AND_RESTRICTED_CASH_PART_RULE: &str = "us-gaap/part/cash-and-rest
 pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-comprehensive-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
+/// The ID of the part rule of [`DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities`].
+pub const LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_PART_RULE: &str =
+    "us-gaap/part/long-term-debt-including-current-maturities@1";
 
 /// Builds the own other parts of a revenue line below `SalesRevenueNet`. The list holds the given
 /// concepts first. Then it holds the siblings that the revenue lines share below
@@ -1725,6 +1736,18 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest"],
         &["ComprehensiveIncomeNetOfTaxAttributableToNoncontrollingInterest"],
         COMPREHENSIVE_INCOME_PART_RULE,
+    ),
+    PartDefinition::new(
+        DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+        // The principal of the debt. `LongTermDebt` is the principal minus the discounts and the
+        // issuance costs, so the principal alone is the whole only if the filing reports neither.
+        // The other children of `LongTermDebt` are the buckets, which add up to the principal.
+        // `UnamortizedDebtIssuanceExpense` lies outside this branch of the tree, but filers also
+        // report the issuance costs of their debt with it.
+        &["DebtInstrumentCarryingAmount"],
+        &["UnamortizedDebtIssuanceExpense"],
+        &["DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet"],
+        LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_PART_RULE,
     ),
 ];
 

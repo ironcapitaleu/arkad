@@ -1,0 +1,62 @@
+[
+  {
+    "entity_id": "19617",
+    "concept": "LongTermDebtIncludingCurrentMaturities",
+    "period_start": null,
+    "period_end": "2025-12-31",
+    "quarters": 0,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 435206,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": "IncludesFinanceLeases",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  },
+  {
+    "entity_id": "19617",
+    "concept": "NetChangeInCash",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 20,
+    "rule": "core/direct",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0000320193-26-000001"
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0000320193-25-000009"
+        }
+      }
+    ],
+    "restated": false,
+    "scope": "ExcludesRestrictedCash",
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  }
+]
