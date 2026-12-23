@@ -16,6 +16,7 @@ use crate::core::elements::{
 use crate::core::filing::Filing;
 use crate::core::period::Period;
 use crate::core::period_identity::derive_q4;
+use crate::core::period_template::PeriodTemplates;
 use crate::core::standardized::StandardizedFact;
 use crate::core::taxonomy::registry::{Plugin, Registry};
 use crate::us_gaap::UsGaap;
@@ -67,7 +68,7 @@ impl ResolvedFilings {
 #[must_use]
 pub fn derived_values(series: &Series) -> Vec<StandardizedFact> {
     let mut added = derive_q4(series, &[]);
-    let derived = derive_from_closed_groups(series, &added);
+    let derived = derive_from_closed_groups(series, &added, &PeriodTemplates::default());
     added.extend(derived);
     added
 }

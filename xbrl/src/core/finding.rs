@@ -275,22 +275,26 @@ pub enum RollUpCheck {
     Group(GroupName),
     /// The balance sheet identity: `Assets` equals `LiabilitiesAndEquity`.
     BalanceSheet,
+    /// The check of an industry template, by the name of its
+    /// [`TemplateCheck`](super::template::TemplateCheck), such as `insurer-claims`.
+    Template(&'static str),
 }
 
 impl RollUpCheck {
     /// Returns the name of the check in findings: the name of the group, such as `liabilities`,
-    /// or `balance-sheet`.
+    /// `balance-sheet`, or the name of the template check.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Group(group) => group.as_str(),
             Self::BalanceSheet => "balance-sheet",
+            Self::Template(name) => name,
         }
     }
 }
 
 impl fmt::Display for RollUpCheck {
-    /// Writes the name of the check, such as `liabilities` or `balance-sheet`.
+    /// Writes the name of the check, such as `liabilities`, `balance-sheet`, or `insurer-claims`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }

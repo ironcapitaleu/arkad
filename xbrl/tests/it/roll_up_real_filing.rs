@@ -34,6 +34,7 @@ use xbrl::core::elements::{
 use xbrl::core::fact::AsIsFact;
 use xbrl::core::finding::Finding;
 use xbrl::core::period_identity::derive_q4;
+use xbrl::core::period_template::PeriodTemplates;
 use xbrl::core::roll_up_check::check_roll_ups;
 use xbrl::core::taxonomy::registry::{Plugin, Registry};
 use xbrl::tests::fixtures::data::instance::parse_instance_fixture;
@@ -53,7 +54,7 @@ fn roll_ups(facts: &[AsIsFact]) -> Vec<Summary> {
     let candidates = resolve_aliases(&more_precise(facts), &registry).candidates;
     let series = newest_filing(&candidates);
     let fourth_quarters = derive_q4(&series, &candidates);
-    derive_from_closed_groups(&series, &fourth_quarters)
+    derive_from_closed_groups(&series, &fourth_quarters, &PeriodTemplates::default())
         .into_iter()
         .map(|fact| {
             (
@@ -136,9 +137,9 @@ fn findings(facts: &[AsIsFact]) -> Vec<Finding> {
 /// roll-up tree on `series`, the series of one filing, and returns the findings.
 fn findings_of(series: &Series) -> Vec<Finding> {
     let mut added = derive_q4(series, &[]);
-    let derived = derive_from_closed_groups(series, &added);
+    let derived = derive_from_closed_groups(series, &added, &PeriodTemplates::default());
     added.extend(derived);
-    check_roll_ups(series, &added)
+    check_roll_ups(series, &added, &PeriodTemplates::default())
 }
 
 /// The kind of a finding, the name of its group, and the end of its period.

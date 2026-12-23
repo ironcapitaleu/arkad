@@ -16,10 +16,14 @@ use super::fact::Dimensions;
 use super::filing::{EntityId, Filing};
 use super::finding::{Finding, MissingReason};
 use super::period::is_near;
+use super::period_template::PeriodTemplates;
 use super::standardized::StandardizedFact;
 
-/// Returns a [`Finding::MissingRequired`] for each concept of `required` that has no value for the
-/// period of report of a filing of `filings`.
+/// Returns a [`Finding::MissingRequired`] for each required concept that has no value for the period
+/// of report of a filing of `filings`.
+///
+/// The required concepts of a filing are those of `required`, then those of its template in
+/// `templates`. A filing without a template has only those of `required`.
 ///
 /// The check reads only values without dimensions. It covers each filing that is an annual or a
 /// quarterly report, is no amendment, and has a period of report. A value of the series or of
@@ -37,7 +41,7 @@ use super::standardized::StandardizedFact;
 /// - Otherwise [`MissingReason::Untagged`] if `candidates` holds no candidate of the filing for the
 ///   concept, for any period.
 ///
-/// The findings follow the order of `filings`, then the order of `required`.
+/// The findings follow the order of `filings`, then the order of the required concepts.
 #[must_use]
 pub fn check_required(
     series: &Series,
@@ -45,6 +49,7 @@ pub fn check_required(
     candidates: &[Candidate],
     filings: &[Filing],
     required: &[CanonicalElementKind],
+    templates: &PeriodTemplates<'_>,
 ) -> Vec<Finding> {
     let mut by_entity: BTreeMap<&EntityId, Vec<&Filing>> = BTreeMap::new();
     for filing in filings {
@@ -56,7 +61,7 @@ pub fn check_required(
             continue;
         };
         let takes_short = takes_short_duration(&by_entity[&filing.entity], period_end);
-        for &concept in required {
+        for &concept in required.iter().chain(templates.required_of(&filing.id)) {
             let slot = Slot {
                 entity: &filing.entity,
                 concept,
@@ -141,9 +146,11 @@ mod tests {
     use crate::core::elements::{BalanceSheetConcept, IncomeStatementConcept};
     use crate::core::filing::FilingId;
     use crate::core::period::{Duration, Period};
+    use crate::core::template::Template;
     use crate::tests::fixtures::sample_fact::{
         apple, candidate, date, filing, in_cloud_segment, source, standardized,
     };
+    use crate::tests::fixtures::sample_template::assignment;
 
     /// Returns the 10-K of Apple for the fiscal year that ends on 2024-09-28.
     fn annual_report() -> Filing {
@@ -188,7 +195,14 @@ mod tests {
             reason: Some(MissingReason::Untagged),
         }];
 
-        let result = check_required(&no_series(), &[], &[], &filings, &required);
+        let result = check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -212,6 +226,7 @@ mod tests {
             &candidates,
             &filings,
             &required,
+            &PeriodTemplates::default(),
         ));
 
         assert_eq!(result, expected_result);
@@ -248,7 +263,14 @@ mod tests {
 
         let expected_result = vec![date(2024, 6, 29)];
 
-        let result = periods(&check_required(&series, &[], &[], &filings, &required));
+        let result = periods(&check_required(
+            &series,
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -269,7 +291,14 @@ mod tests {
 
         let expected_result = vec![date(2022, 12, 31)];
 
-        let result = periods(&check_required(&series, &[], &[], &filings, &required));
+        let result = periods(&check_required(
+            &series,
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -294,6 +323,7 @@ mod tests {
             &candidates,
             &filings,
             &required,
+            &PeriodTemplates::default(),
         ));
 
         assert_eq!(result, expected_result);
@@ -317,7 +347,14 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_required(&no_series(), &added, &[], &filings, &required);
+        let result = check_required(
+            &no_series(),
+            &added,
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -339,7 +376,14 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_required(&series, &[], &[], &filings, &required);
+        let result = check_required(
+            &series,
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -365,6 +409,7 @@ mod tests {
             &candidates,
             &filings,
             &required,
+            &PeriodTemplates::default(),
         ));
 
         assert_eq!(result, expected_result);
@@ -388,6 +433,7 @@ mod tests {
             &[],
             &filings,
             &required,
+            &PeriodTemplates::default(),
         ));
 
         assert_eq!(result, expected_result);
@@ -400,7 +446,14 @@ mod tests {
 
         let expected_result = vec![Some(MissingReason::Untagged)];
 
-        let result = reasons(&check_required(&no_series(), &[], &[], &filings, &required));
+        let result = reasons(&check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -424,6 +477,7 @@ mod tests {
             &candidates,
             &filings,
             &required,
+            &PeriodTemplates::default(),
         ));
 
         assert_eq!(result, expected_result);
@@ -440,7 +494,14 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_required(&no_series(), &[], &[], &filings, &required);
+        let result = check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -452,7 +513,14 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_required(&no_series(), &[], &[], &filings, &required);
+        let result = check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -464,7 +532,74 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_required(&no_series(), &[], &[], &filings, &required);
+        let result = check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &PeriodTemplates::default(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the concept of each finding in `findings`.
+    fn concepts(findings: &[Finding]) -> Vec<&'static str> {
+        findings
+            .iter()
+            .filter_map(|finding| match finding {
+                Finding::MissingRequired { concept, .. } => Some(concept.name()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_report_the_concepts_of_the_template_after_the_others_when_the_filing_is_an_insurer() {
+        let filings = vec![annual_report()];
+        let assignments = [assignment(&filings[0], Template::Insurer, false)];
+        let templates = PeriodTemplates::new(&filings, &assignments);
+        let required = [IncomeStatementConcept::Revenue.element()];
+
+        let expected_result = vec!["Revenue", "PremiumsEarned", "BenefitsLossesAndExpenses"];
+
+        let result = concepts(&check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &templates,
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_the_concepts_of_the_template_only_for_the_filing_that_has_it() {
+        let filings = vec![annual_report(), filing("10-Q", date(2024, 12, 28), "0928")];
+        let assignments = [assignment(&filings[1], Template::Bank, false)];
+        let templates = PeriodTemplates::new(&filings, &assignments);
+        let required = [IncomeStatementConcept::Revenue.element()];
+
+        let expected_result = vec![
+            "Revenue",
+            "Revenue",
+            "NetInterestIncome",
+            "NoninterestIncome",
+            "NoninterestExpense",
+            "Deposits",
+        ];
+
+        let result = concepts(&check_required(
+            &no_series(),
+            &[],
+            &[],
+            &filings,
+            &required,
+            &templates,
+        ));
 
         assert_eq!(result, expected_result);
     }

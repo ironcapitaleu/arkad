@@ -24,6 +24,7 @@ fn missing_required(accession: &str) -> Vec<(&'static str, Option<MissingReason>
     standardize_series(
         &resolved.candidates,
         &resolved.filings,
+        &[],
         Vec::new(),
         &required,
     )

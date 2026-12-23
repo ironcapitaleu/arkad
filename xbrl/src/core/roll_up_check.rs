@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::{BigDecimal, Signed};
+use bigdecimal::{BigDecimal, Signed, Zero};
 use jiff::civil::Date;
 
 use super::check_tolerance::{exceeds_tolerance, weakest};
@@ -16,15 +16,18 @@ use super::elements::statement::groups;
 use super::elements::statement::income_statement::IncomeStatementGroup;
 use super::elements::{
     BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, Group, GroupName, StatementConcept,
+    Weight,
 };
 use super::fact::Dimensions;
 use super::filing::EntityId;
 use super::finding::{Finding, RollForward, RollUpCheck};
 use super::period::Period;
+use super::period_template::PeriodTemplates;
 use super::scope::Scope;
 use super::standardized::StandardizedFact;
 use super::statement::{Line, Statement, StatementKind, mixed_starts};
 use super::taxonomy::reference::PeriodType;
+use super::template::{Relation, TemplateCheck};
 use super::unit::Unit;
 
 /// The groups whose other line must not fall below zero.
@@ -50,7 +53,7 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 /// `series.facts`. The checks read only values without dimensions. They run on each period and
 /// unit, in this order:
 ///
-/// 1. Each closed group, in the order of [`groups`]: the start and the weighted children must
+/// 1. Each closed group, in the order of [`Template::groups`](super::template::Template::groups): the start and the weighted children must
 ///    equal the parent. A failure is a [`Finding::RollUpMismatch`].
 /// 2. The balance sheet identity: `Assets` must equal `LiabilitiesAndEquity`. A failure is a
 ///    [`Finding::RollUpMismatch`].
@@ -59,6 +62,13 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 ///    [`Finding::NegativeOther`]. The other line is the one of [`Statement`].
 /// 4. The cash roll forward: the opening balance plus `NetChangeInCash` must equal the closing
 ///    balance. A failure is a [`Finding::RollForwardMismatch`].
+/// 5. Each [`TemplateCheck`] of the template of the period, such as `insurer-claims`. A failure is
+///    a [`Finding::RollUpMismatch`]. The check does not run for a period if a concept has no value
+///    or two values, if dedup blocks one, or if the values have different exact starts.
+///
+/// `templates` gives the groups and the template checks of each period. A period of a bank also gets
+/// the groups of a bank, such as `bank-pretax-income`. A period whose filing has no classified
+/// balance sheet gets no `assets` and no `liabilities`.
 ///
 /// A check passes within ±0.1% of the largest absolute value of its values, not of the parent. In
 /// a step, the parent can be near zero while its members are large.
@@ -90,24 +100,28 @@ const TOLERANCE_BASIS_POINTS: u32 = 10;
 /// Neither finding stops the cash roll forward of the slot. It reads only the change and the
 /// balances of the scope of the change.
 #[must_use]
-pub fn check_roll_ups(series: &Series, added: &[StandardizedFact]) -> Vec<Finding> {
+pub fn check_roll_ups(
+    series: &Series,
+    added: &[StandardizedFact],
+    templates: &PeriodTemplates<'_>,
+) -> Vec<Finding> {
     let balances = Balances::all(series, added);
     let mut findings = Vec::new();
     for slot in Slot::all(series, added) {
-        findings.extend(groups().filter_map(|group| slot.check_starts(*group)));
-        findings.extend(
-            groups()
-                .filter(|group| group.closed)
-                .filter_map(|group| slot.check_scopes(*group)),
-        );
-        findings.extend(
-            groups()
-                .filter(|group| group.closed)
-                .filter_map(|group| slot.check_closed_group(*group)),
-        );
+        let groups = templates.groups_at(&slot.entity, slot.period.end());
+        let closed = || groups.iter().filter(|group| group.closed);
+        findings.extend(groups.iter().filter_map(|group| slot.check_starts(**group)));
+        findings.extend(closed().filter_map(|group| slot.check_scopes(**group)));
+        findings.extend(closed().filter_map(|group| slot.check_closed_group(**group)));
         findings.extend(slot.check_balance_sheet());
         findings.extend(slot.check_negative_others());
         findings.extend(slot.check_cash_roll_forward(&balances));
+        findings.extend(
+            templates
+                .checks_at(&slot.entity, slot.period.end())
+                .iter()
+                .filter_map(|check| slot.check_template(check)),
+        );
     }
     findings
 }
@@ -339,6 +353,31 @@ impl<'a> Slot<'a> {
             .then(|| self.mismatch(RollUpCheck::BalanceSheet, &facts))
     }
 
+    /// Runs the check `check` of an industry template, and returns a [`Finding::RollUpMismatch`] if
+    /// it fails. The check does not run if a concept has no value or two values, if dedup blocks
+    /// one, or if the values cover different periods.
+    fn check_template(&self, check: &TemplateCheck) -> Option<Finding> {
+        let whole = (check.whole(), Weight::Minus);
+        let mut excess = BigDecimal::zero();
+        let mut facts: Vec<&StandardizedFact> = Vec::new();
+        for (concept, sign) in check.terms().iter().copied().chain([whole]) {
+            let [fact] = self.values.get(&concept)?.as_slice() else {
+                return None;
+            };
+            if self.blocked.contains(&concept) || facts.iter().any(|of| of.period != fact.period) {
+                return None;
+            }
+            excess += signed(sign, &fact.value);
+            facts.push(fact);
+        }
+        let can_fail = match check.relation() {
+            Relation::Equal => true,
+            Relation::AtMost => excess.is_positive(),
+        };
+        (can_fail && exceeds_tolerance(&excess, &facts, TOLERANCE_BASIS_POINTS))
+            .then(|| self.mismatch(RollUpCheck::Template(check.name()), &facts))
+    }
+
     /// Checks the other line of each group of [`NEGATIVE_OTHER_GROUPS`], and returns a
     /// [`Finding::NegativeOther`] for each other line below zero.
     fn check_negative_others(&self) -> Vec<Finding> {
@@ -483,7 +522,9 @@ mod tests {
     use crate::core::period::Duration;
     use crate::core::rule::RuleId;
     use crate::core::scope::Scope;
-    use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
+    use crate::core::template::Template;
+    use crate::tests::fixtures::sample_fact::{date, filing, in_cloud_segment, standardized};
+    use crate::tests::fixtures::sample_template::{QUARTER_END, assignment};
 
     /// Returns the entity of [`standardized`].
     fn entity() -> EntityId {
@@ -626,7 +667,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -646,7 +687,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -657,7 +698,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -675,7 +716,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[derived]);
+        let result = check_roll_ups(&facts, &[derived], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -705,7 +746,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[derived]);
+        let result = check_roll_ups(&facts, &[derived], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -736,7 +777,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[noncontrolling]);
+        let result = check_roll_ups(&facts, &[noncontrolling], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -747,7 +788,7 @@ mod tests {
 
         let expected_result = vec![mixed_operating_cash_flow()];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -789,7 +830,7 @@ mod tests {
             ),
         ];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -844,7 +885,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -862,7 +903,7 @@ mod tests {
 
         let expected_result = vec!["MixedScopes", "RollForwardMismatch"];
 
-        let result: Vec<&str> = check_roll_ups(&facts, &[])
+        let result: Vec<&str> = check_roll_ups(&facts, &[], &PeriodTemplates::default())
             .iter()
             .map(|finding| match finding {
                 Finding::MixedScopes { .. } => "MixedScopes",
@@ -906,7 +947,7 @@ mod tests {
 
         let expected_result = vec!["MixedStarts"];
 
-        let result: Vec<&str> = check_roll_ups(&facts, &[])
+        let result: Vec<&str> = check_roll_ups(&facts, &[], &PeriodTemplates::default())
             .iter()
             .map(|finding| match finding {
                 Finding::MixedStarts { .. } => "MixedStarts",
@@ -961,7 +1002,7 @@ mod tests {
             reason: CashFlowGroup::NetChangeInCash.name(),
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1005,7 +1046,7 @@ mod tests {
             reason: CashFlowGroup::NetChangeInCash.name(),
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1049,7 +1090,7 @@ mod tests {
             },
         ];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1101,7 +1142,7 @@ mod tests {
             },
         ];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1145,7 +1186,7 @@ mod tests {
             confidence: Confidence::Exact,
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1165,7 +1206,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1187,7 +1228,7 @@ mod tests {
             Confidence::Derived,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1213,7 +1254,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1227,7 +1268,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1250,7 +1291,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1269,7 +1310,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1293,7 +1334,7 @@ mod tests {
             confidence: Confidence::Exact,
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1325,7 +1366,7 @@ mod tests {
             confidence: Confidence::Exact,
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1336,7 +1377,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1375,7 +1416,7 @@ mod tests {
             confidence: Confidence::Exact,
         }];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1389,7 +1430,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1449,7 +1490,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1465,7 +1506,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1487,7 +1528,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1516,7 +1557,7 @@ mod tests {
             roll_forward_mismatch(since(date(2026, 9, 16)), cash, Confidence::Exact),
         ];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1543,7 +1584,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1556,7 +1597,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1569,7 +1610,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1582,7 +1623,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1600,7 +1641,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1612,7 +1653,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1624,7 +1665,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1636,7 +1677,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1654,7 +1695,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1668,7 +1709,7 @@ mod tests {
 
         let expected_result: Vec<Finding> = Vec::new();
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1697,7 +1738,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1729,7 +1770,7 @@ mod tests {
             Confidence::Exact,
         )];
 
-        let result = check_roll_ups(&facts, &[]);
+        let result = check_roll_ups(&facts, &[], &PeriodTemplates::default());
 
         assert_eq!(result, expected_result);
     }
@@ -1750,7 +1791,155 @@ mod tests {
             Confidence::Derived,
         )];
 
-        let result = check_roll_ups(&facts, &[derived]);
+        let result = check_roll_ups(&facts, &[derived], &PeriodTemplates::default());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the check and the concepts of each [`Finding::RollUpMismatch`] on `facts`, if the
+    /// 10-Q for 2026-09-30 has `template` and an unclassified balance sheet.
+    fn mismatches(template: Template, facts: &Series) -> Vec<(&'static str, Vec<&'static str>)> {
+        let filings = [filing("10-Q", QUARTER_END, "1231")];
+        let assignments = [assignment(&filings[0], template, false)];
+        let templates = PeriodTemplates::new(&filings, &assignments);
+        check_roll_ups(facts, &[], &templates)
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::RollUpMismatch {
+                    reason, concepts, ..
+                } => Some((
+                    reason.as_str(),
+                    concepts
+                        .into_iter()
+                        .map(CanonicalElementKind::name)
+                        .collect(),
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn income(concept: IncomeStatementConcept, amount: &str) -> StandardizedFact {
+        value(concept.element(), quarter(), amount)
+    }
+
+    /// Returns the income statement of `JPMorgan Chase` for 2025 in million USD, with `pretax_income`.
+    fn jpmorgan_chase(pretax_income: &str) -> Series {
+        series(vec![
+            income(IncomeStatementConcept::Revenue, "182447"),
+            income(IncomeStatementConcept::NetInterestIncome, "95443"),
+            income(IncomeStatementConcept::NoninterestIncome, "87004"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "14212"),
+            income(IncomeStatementConcept::NoninterestExpense, "95640"),
+            income(IncomeStatementConcept::PretaxIncome, pretax_income),
+        ])
+    }
+
+    #[test]
+    fn should_report_nothing_when_the_pretax_identity_of_a_bank_holds() {
+        let facts = jpmorgan_chase("72595");
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(Template::Bank, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_the_bank_pretax_income_when_the_pretax_identity_of_a_bank_fails() {
+        let facts = jpmorgan_chase("70000");
+
+        let expected_result = vec![(
+            "bank-pretax-income",
+            vec![
+                "PretaxIncome",
+                "Revenue",
+                "ProvisionForCreditLosses",
+                "NoninterestExpense",
+            ],
+        )];
+
+        let result = mismatches(Template::Bank, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_nothing_when_the_pretax_identity_of_a_bank_fails_for_another_template() {
+        let facts = jpmorgan_chase("70000");
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(Template::Industrial, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_check_the_assets_group_when_the_balance_sheet_is_not_classified() {
+        let facts = assets("30000");
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(Template::Industrial, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the claims `claims` and the total costs 73,448 of an insurer.
+    fn claims_and_costs(claims: StandardizedFact) -> Series {
+        series(vec![
+            claims,
+            income(IncomeStatementConcept::BenefitsLossesAndExpenses, "73448"),
+        ])
+    }
+
+    #[test]
+    fn should_report_nothing_when_the_claims_of_an_insurer_are_below_its_total_costs() {
+        let claims = income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "53959",
+        );
+        let facts = claims_and_costs(claims);
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(Template::Insurer, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_the_insurer_claims_when_the_claims_exceed_the_total_costs() {
+        let claims = income(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims,
+            "80000",
+        );
+        let facts = claims_and_costs(claims);
+
+        let expected_result = vec![(
+            "insurer-claims",
+            vec!["PolicyholderBenefitsAndClaims", "BenefitsLossesAndExpenses"],
+        )];
+
+        let result = mismatches(Template::Insurer, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_check_the_insurer_claims_when_the_claims_have_another_exact_start() {
+        let claims = value(
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+            four_months(),
+            "80000",
+        );
+        let facts = claims_and_costs(claims);
+
+        let expected_result = Vec::new();
+
+        let result = mismatches(Template::Insurer, &facts);
 
         assert_eq!(result, expected_result);
     }

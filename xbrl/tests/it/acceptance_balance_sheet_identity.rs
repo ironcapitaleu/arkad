@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use xbrl::core::finding::{Finding, RollUpCheck};
+use xbrl::core::period_template::PeriodTemplates;
 use xbrl::core::roll_up_check::check_roll_ups;
 use xbrl::tests::fixtures::data::GZIP_EXTENSION;
 use xbrl::tests::fixtures::data::manifest::manifest;
@@ -30,7 +31,7 @@ const NOTES_PREFIX: &str = "notes/";
 fn balance_sheet_mismatches(accession: &str) -> Vec<(String, Date)> {
     let series = resolve_fixture_filings(&[accession]).series();
     let added = derived_values(&series);
-    check_roll_ups(&series, &added)
+    check_roll_ups(&series, &added, &PeriodTemplates::default())
         .into_iter()
         .filter_map(|finding| match finding {
             Finding::RollUpMismatch {

@@ -100,6 +100,7 @@ fn standardize_entities(
                     let mut outcome = standardize_series(
                         &inputs.candidates,
                         &inputs.filings,
+                        &[],
                         Vec::new(),
                         required,
                     );
