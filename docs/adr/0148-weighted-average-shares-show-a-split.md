@@ -61,10 +61,14 @@ wrong scale.
 5. **Two splits of one ratio in two neighboring filings count once.** The averages can show a split in
    the latest filing that the totals compare with. Read by hand, this is one split in each of the 10
    companies that show it: the filing restates its averages and leaves the past totals.
-6. **Nine months separate two splits of one ratio.** Three companies, such as Alaska Air Group, restate
-   their past totals two or more filings after their averages. The split counts once if the two filing
-   months are less than nine months apart, by the rule that `split_events` uses for two totals. Two other companies show
-   the same ratio again after 17 and 18 months, and both splits count.
+6. **An average less than nine months before a total of the same ratio shows the same split.** This is
+   the limit that `split_events` uses for two totals. Three companies, such as Alaska Air Group,
+   restate their past totals two or more filings after their averages. Two other companies show the
+   ratio again after 17 and 18 months, and both splits count. No company lies between 8 and 16 months.
+   No limit applies if the total comes first, or between two averages. Up to a distance of 18 months,
+   the test found three such splits that count twice: at NeoMedia Technologies, CorMedix, and Northern
+   Minerals & Exploration. Each comes from an amendment, which the file of the test does not mark.
+   Gold drops amendments, so these three do not occur in gold.
 
 The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
 of gold on 2026-12-23:
