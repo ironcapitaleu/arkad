@@ -44,6 +44,38 @@ broker-dealer and real estate.
 4. **A step of a template from `Revenue` to `PretaxIncome` replaces gross profit and operating income
    in the layout.** The groups of these subtotals still check and derive.
 
+## Amendment 1: Parts in Two Alias Lists
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-951 |
+
+The later concepts of `DebtChange` and `StockIssued` are parts of the first concept. **They stay in the
+alias list and do not use the part rule.** That rule gives no value if the filing reports a sibling of
+the part.
+
+The agent of [STA-951](https://linear.app/state-machine/issue/STA-951) (accessed 2026-12-23) ran both
+options on the 105 fixture filings of `xbrl`, without dimensions. A temporary test on commit
+`a41ae5a` listed the values. The repository does not hold the test.
+
+| Concept | Values from a part | Values that the part rule loses |
+| ------- | ------------------ | ------------------------------- |
+| `DebtChange` | 101 in 39 filings | 13 in 6 filings |
+| `StockIssued` | 59 in 23 filings | 1 in 1 filing |
+
+- **`DebtChange`.** The part rule loses correct lines. 7 of the 13 values are of Apple. A note
+  splits its commercial paper by maturity, with two siblings in the tree. The commercial paper of the
+  statement is the whole net flow.
+- **`StockIssued`.** The one loss is Dow for 2011: common stock of 236 million USD next to treasury
+  stock sold of 98 million USD. With the part rule, both amounts land in the other line. With the alias
+  list, only the 98 million USD do. Decision 1 measures the other share, so the smaller one wins.
+- **Cost.** The value can leave out a sibling, and no finding shows it.
+- **Limit.** The fixture filings are mostly of large companies. If a larger sample shows many
+  filings with a sibling of `ProceedsFromIssuanceOfCommonStock`, decide `StockIssued` again.
+
+The part rule stays the default for every other concept, such as `ShareRepurchases`.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

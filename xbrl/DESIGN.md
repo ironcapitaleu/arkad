@@ -2171,8 +2171,11 @@ cash flow total. The remaining filings of each row show no difference.
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
   cash flow fits better with both. So both count, and no rule drops one.
 - **Parts in an alias list.** The later concepts of `DebtChange` and `StockIssued` are parts of the
-  first. They get `Synonym` also if the filing reports a sibling, such as preferred stock issued. The
-  sibling lands in the other line. If a later filing reports the total, the series changes its scope.
+  first. They get `Synonym` also if the filing reports a sibling, such as preferred stock issued. A
+  sibling that no other concept maps lands in the other line. If a later filing reports the total, the
+  new values cover more than the old ones, and no `Scope` shows it. Amendment 1 of ADR 0151 says why
+  the two concepts do not use the part rule
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md)).
 - **Known limit: the filed total of investments.** `PaymentsToAcquireInvestments` and
   `ProceedsFromSaleMaturityAndCollectionsOfInvestments` win over the sum. Some lines of the sum, such
   as the short-term investments, are not below these totals in the calculation tree. If the filing
