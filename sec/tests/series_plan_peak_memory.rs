@@ -10,9 +10,9 @@
 //!   unit. It holds the bytes of up to 16 list files, and decodes one list file at a time.
 //!
 //! So the peak of the step grows with the count of entities and with the bytes of at most 16 list
-//! files, not with the count of units, and the two peaks stay within 50%. A step that kept a set of entities
-//! per unit, or the `inputs` of every unit, has a peak at least three times as high on the second
-//! store.
+//! files, not with the count of units, and the two peaks stay within 50%. A step that kept a set of
+//! entities per unit, or the `inputs` of every unit, has a peak more than twice as high on the
+//! second store.
 //!
 //! A global allocator applies to a whole test binary, so this file holds one test.
 //!
