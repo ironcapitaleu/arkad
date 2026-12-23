@@ -32,12 +32,31 @@ innermost_concepts! {
         /// Capital expenditures: the payments for every productive asset, intangible assets and
         /// software included (`PaymentsToAcquireProductiveAssets`).
         CapitalExpenditures => "Capital Expenditures",
+        /// Acquisitions: the payments for businesses, less the cash of the acquired businesses
+        /// (`PaymentsToAcquireBusinessesNetOfCashAcquired`).
+        Acquisitions => "Acquisitions",
+        /// Investment purchases: the payments for securities and other investments
+        /// (`PaymentsToAcquireInvestments`).
+        InvestmentPurchases => "Investment Purchases",
+        /// Investment proceeds: the receipts from the sale, the maturity, and the collection of
+        /// investments (`ProceedsFromSaleMaturityAndCollectionsOfInvestments`).
+        InvestmentProceeds => "Investment Proceeds",
         /// Dividends paid: every dividend payment, including to preferred stockholders and to
         /// the noncontrolling interest, and capital distributions (`PaymentsOfDividends`).
         DividendsPaid => "Dividends Paid",
         /// Share repurchases: the payments for the repurchase of every class of equity
         /// (`PaymentsForRepurchaseOfEquity`).
         ShareRepurchases => "Share Repurchases",
+        /// Debt issued: the receipts from new debt, before repayments.
+        DebtIssued => "Debt Issued",
+        /// Debt repaid: the payments of debt principal.
+        DebtRepaid => "Debt Repaid",
+        /// Debt change: the receipts from debt less its repayments, for the debt that a filing
+        /// reports as one net flow (`ProceedsFromRepaymentsOfDebt`).
+        DebtChange => "Debt Change",
+        /// Stock issued: the receipts from the sale of equity
+        /// (`ProceedsFromIssuanceOrSaleOfEquity`).
+        StockIssued => "Stock Issued",
         /// Cash, cash equivalents, and restricted cash at the end of the period, including the
         /// cash of disposal groups and discontinued operations: the balance that the statement
         /// reconciles. A period before ASU 2016-18 has no value.
@@ -93,10 +112,13 @@ impl Placed for CashFlowConcept {
             Self::DepreciationAmortization | Self::ShareBasedCompensation => {
                 Placement::child(CashFlowGroup::OperatingCashFlow.name(), Weight::Plus)
             }
-            Self::CapitalExpenditures => {
+            Self::CapitalExpenditures | Self::Acquisitions | Self::InvestmentPurchases => {
                 Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Minus)
             }
-            Self::DividendsPaid | Self::ShareRepurchases => {
+            Self::InvestmentProceeds => {
+                Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Plus)
+            }
+            Self::DividendsPaid | Self::ShareRepurchases | Self::DebtRepaid => {
                 Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus)
             }
             Self::LoansOriginatedNet => {
@@ -104,6 +126,9 @@ impl Placed for CashFlowConcept {
             }
             Self::DepositsChange => {
                 Placement::child(CashFlowGroup::BankFinancingCashFlow.name(), Weight::Plus)
+            }
+            Self::DebtIssued | Self::DebtChange | Self::StockIssued => {
+                Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Plus)
             }
         }
     }
@@ -198,12 +223,40 @@ mod tests {
                 Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Minus),
             ),
             (
+                CashFlowConcept::Acquisitions,
+                Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Minus),
+            ),
+            (
+                CashFlowConcept::InvestmentPurchases,
+                Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Minus),
+            ),
+            (
+                CashFlowConcept::InvestmentProceeds,
+                Placement::child(CashFlowGroup::InvestingCashFlow.name(), Weight::Plus),
+            ),
+            (
                 CashFlowConcept::DividendsPaid,
                 Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus),
             ),
             (
                 CashFlowConcept::ShareRepurchases,
                 Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus),
+            ),
+            (
+                CashFlowConcept::DebtIssued,
+                Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Plus),
+            ),
+            (
+                CashFlowConcept::DebtRepaid,
+                Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Minus),
+            ),
+            (
+                CashFlowConcept::DebtChange,
+                Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Plus),
+            ),
+            (
+                CashFlowConcept::StockIssued,
+                Placement::child(CashFlowGroup::FinancingCashFlow.name(), Weight::Plus),
             ),
             (CashFlowConcept::CashAndRestrictedCash, Placement::Top),
             (
@@ -243,8 +296,15 @@ mod tests {
                 PeriodType::Duration,
             ),
             (CashFlowConcept::CapitalExpenditures, PeriodType::Duration),
+            (CashFlowConcept::Acquisitions, PeriodType::Duration),
+            (CashFlowConcept::InvestmentPurchases, PeriodType::Duration),
+            (CashFlowConcept::InvestmentProceeds, PeriodType::Duration),
             (CashFlowConcept::DividendsPaid, PeriodType::Duration),
             (CashFlowConcept::ShareRepurchases, PeriodType::Duration),
+            (CashFlowConcept::DebtIssued, PeriodType::Duration),
+            (CashFlowConcept::DebtRepaid, PeriodType::Duration),
+            (CashFlowConcept::DebtChange, PeriodType::Duration),
+            (CashFlowConcept::StockIssued, PeriodType::Duration),
             (CashFlowConcept::CashAndRestrictedCash, PeriodType::Instant),
             (CashFlowConcept::LoansOriginatedNet, PeriodType::Duration),
             (CashFlowConcept::DepositsChange, PeriodType::Duration),

@@ -26,7 +26,8 @@ pub struct ConceptAliases {
     pub element: CanonicalElementKind,
     /// The ID of the alias rule, for example `us-gaap/alias/revenue@1`.
     pub rule: RuleId,
-    /// The taxonomy concepts in priority order.
+    /// The taxonomy concepts in priority order. Empty if no concept equals the whole standard
+    /// concept. Then only the parts and the line total give a value.
     pub concepts: Vec<ConceptName>,
     /// The parts that stand for the whole standard concept when no concept of the list resolves.
     pub parts: Option<PartAliases>,

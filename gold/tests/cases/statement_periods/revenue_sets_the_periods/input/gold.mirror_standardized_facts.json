@@ -31,7 +31,7 @@
     "quarters": 1,
     "unit": "USD",
     "value": 800000,
-    "rule": "core/period/q4-from-fy@1",
+    "rule": "core/period/q4-from-fy@2",
     "filing_id": "sec:0001000002-25-000001",
     "computed_at": "2026-12-03T07:00:00Z"
   },
