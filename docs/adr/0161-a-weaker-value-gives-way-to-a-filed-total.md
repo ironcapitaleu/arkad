@@ -19,7 +19,9 @@ the full replay in `development`, 714 annual values of 352 companies had lost a 
 way, and 253 of them differed by more than 10%. The cash of Citizens Financial at the end of 2018
 fell from 4,074 to 1,229 million USD.
 
-A **weaker value** is a value with a scope, a line total, or a part.
+A **narrow part** is an element that filers also report next to the total. A **weaker value** is a
+value with a scope, a line total, or a narrow part. Every other value is a **filed total** in this
+ADR, also a part that is not narrow.
 
 ## Assumptions
 
@@ -32,52 +34,70 @@ A **weaker value** is a value with a scope, a line total, or a part.
 
 1. **A value with a scope never replaces a value without one.** The two do not measure the same thing.
 2. **A line total or a narrow part does not replace a higher filed total.** The absolute values count.
-3. **A narrow part is an element that filers also report next to the total.** These are
+3. **The narrow parts are five elements.** These are
    `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`, and
    `InterestExpenseDebt`. Every other part replaces a total as before.
 4. **The rule ID marks a narrow part, with the kind `narrow-part`.** The stored candidates hold the
    rule ID already, so the schema of `candidates` stays as it is.
 5. **The kept total has `restated` only if a filing before it reports another value.**
+6. **The rule covers only values without dimensions.** No one measured segment values.
+7. **The derived fourth quarter needs a year and nine months on one basis:** both filed totals, or both
+   weaker by their rule. If the bases differ, the rule takes the newest nine months on the basis of
+   the year, then the newest year on the basis of the nine months. Otherwise it derives nothing.
 
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,
 dividends, intangible assets, interest expense, long-term debt, and revenue. In 5,739 series without
-dimensions, a weaker value replaced a filed total that differs by more than 0.5%.
+dimensions, a part, a line total, or a value with a scope replaced a value that differs by more than
+0.5%.
 
 A random sample of the as-is files gave the older filing of 762 of them. The sample compares the part
 that the older filing reported with the part of the newer one. If the part did not change, the total
 stands. If the part equaled the total before and then changed, the company restated.
 
-| Newer value, lower than the total | Total stands | Restated | Unclear |
-| --------------------------------- | ------------ | -------- | ------- |
-| `Cash` | 31 | 6 | 13 |
-| Common dividends | 6 | 0 | 3 |
-| `InterestExpenseDebt` | 15 | 1 | 25 |
-| Debt with finance leases | 17 | 0 | 3 |
-| Line total of `Revenue` | 17 | 3 | 2 |
-| `FiniteLivedIntangibleAssetsNet` | 7 | 10 | 10 |
-| `InterestExpenseNonoperating` | 0 | 4 | 42 |
-| The two revenues from contracts | 20 | 27 | 127 |
-| `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` | 16 | 8 | 4 |
+| Newer value | Total stands | Restated | Unclear |
+| ----------- | ------------ | -------- | ------- |
+| `Cash`, lower | 30 | 6 | 13 |
+| Common dividends, lower | 6 | 0 | 3 |
+| Ordinary dividends, lower | 0 | 0 | 1 |
+| `InterestExpenseDebt`, lower | 18 | 1 | 25 |
+| Line total of cash, lower | 2 | 0 | 0 |
+| Line total of `Revenue`, lower | 17 | 3 | 2 |
+| Debt with finance leases, lower or higher | 39 | 1 | 10 |
+| **Sum of the chosen rule** | **112** | **11** | **54** |
+| `FiniteLivedIntangibleAssetsNet`, lower | 7 | 10 | 10 |
+| `InterestExpenseNonoperating` and `InterestExpenseOperating`, lower | 0 | 4 | 44 |
+| The two revenues from contracts, lower | 20 | 27 | 126 |
+| `SalesRevenueGoodsNet` and `SalesRevenueServicesNet`, lower | 16 | 8 | 4 |
+| `OilAndGasRevenue`, lower | 0 | 0 | 1 |
+| **Sum of every part, line total, and scope** | **155** | **60** | **239** |
 
-"Unclear" means that the older filing did not report the part, or that both changed.
+"Lower" compares the absolute values. "Unclear" means that the older filing did not report the part, or that both changed.
 
 | Option | Clear cases where the total stands and stays | Restatements lost |
 | ------ | -------------------------------------------- | ----------------- |
 | **Narrow parts, line totals, and scopes (chosen)** | 112 | 11 |
-| Every weaker value | 153 | 60 |
+| Every part, line total, and scope | 155 | 60 |
 | The newest filing always | 0 | 0 |
-
-The chosen row also counts the 22 cases in which the debt with finance leases is higher.
 
 - **The chosen rule** changes 1,202 series of 548 companies. In the clear cases of the sample, it is
   right in 112 of 123.
-- **Every weaker value** also drops the restatements of a discontinued operation, which companies
+- **Every part, line total, and scope** also drops the restatements of a discontinued operation, which companies
   often file under a new element.
 - **The history of the company** does not separate the cases. For `Cash`, the part equals the total in
-  another period for all 6 restatements, but also for 13 of the 31 cases in which the total stands.
+  another period for all 6 restatements, but also for 13 of the cases in which the total stands.
 - **A narrow part in the revenue lines** is left out. Their share of restatements is one third.
+
+The derived fourth quarter, for the interest expense, the dividends, and the revenue. A quarter is
+right if it differs by at most 2% from the fourth quarter that a filing gives:
+
+| Year and nine months | Right | Of |
+| -------------------- | ----- | -- |
+| On one basis | 1,577 | 1,685 |
+| On two bases | 48 | 95 |
+| On two bases, with the nine months on the basis of the year | 15 | 20 |
+| On two bases, with the year on the basis of the nine months | 46 | 59 |
 
 ## Consequences
 
@@ -88,6 +108,8 @@ The chosen row also counts the 22 cases in which the debt with finance leases is
   wrong.
 - The stored candidates need a full replay, because the kind `narrow-part` is new.
   `TRANSFORM_VERSION` goes to 22.
+- Of 1,410 fourth quarters with two bases, 703 get inputs on one basis, and 707 stay empty. Decision
+  7 adds this condition to the rule of [ADR 0160](0160-fourth-quarter-of-one-basis.md).
 - A new part needs the decision narrow or not.
 
 ## Open Questions

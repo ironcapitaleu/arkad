@@ -118,7 +118,8 @@ pub struct Series {
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
 ///
-/// The filings after the total then set no `restated`, because the company did not restate the total.
+/// The filings after the total then set no `restated`. The exception covers only values without
+/// dimensions.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -151,8 +152,10 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
         blocked: Vec::new(),
     };
     for (key, mut group) in series {
-        group.sort_by(|left, right| filing_order(&left.source, &right.source));
-        drop_weaker_newer(&mut group);
+        if key.dimensions.is_empty() {
+            group.sort_by(|left, right| filing_order(&left.source, &right.source));
+            drop_weaker_newer(&mut group);
+        }
         match standardize(&group) {
             Some(fact) => result.facts.push(fact),
             None => result.blocked.push(key),
@@ -178,8 +181,12 @@ pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
 
 /// Returns `true` if `candidate` can be less than the total, or covers another scope.
 fn is_weaker(candidate: &Candidate) -> bool {
-    candidate.scope.is_some()
-        || [RuleId::NARROW_PART_KIND, RuleId::LINE_TOTAL_KIND].contains(&candidate.rule.kind())
+    candidate.scope.is_some() || has_weaker_rule(&candidate.rule)
+}
+
+/// Returns `true` if `rule` picks a narrow part or adds the lines of a total.
+pub(super) fn has_weaker_rule(rule: &RuleId) -> bool {
+    [RuleId::NARROW_PART_KIND, RuleId::LINE_TOTAL_KIND].contains(&rule.kind())
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
@@ -304,6 +311,7 @@ mod tests {
 
     use super::*;
     use crate::core::confidence::Confidence;
+    use crate::core::fact::Dimensions;
     use crate::core::period::{Duration, Period};
     use crate::core::scope::Scope;
     use crate::tests::fixtures::sample_fact::{candidate, date, fact, source};
@@ -684,15 +692,6 @@ mod tests {
         vec![newer, total]
     }
 
-    /// Returns the value and the `restated` mark of each fact.
-    fn values_of(candidates: &[Candidate]) -> Vec<(BigDecimal, bool)> {
-        newest_filing(candidates)
-            .facts
-            .into_iter()
-            .map(|fact| (fact.value, fact.restated))
-            .collect()
-    }
-
     /// The cash of Citizens Financial at the end of 2018.
     #[test]
     fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_line_total() {
@@ -700,7 +699,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(4_074_000_000_i64), false)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -716,7 +719,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(621_000_000), false)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -731,7 +738,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(-621_000_000), false)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -747,7 +758,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(15_066_000_000_i64), true)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -759,7 +774,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(167_000_000), true)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -772,7 +791,30 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(2_700_000), false)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_line_total_when_the_value_has_dimensions() {
+        let mut candidates = total_and_newer("100000000", "80000000", "us-gaap/total/revenue@1");
+        for candidate in &mut candidates {
+            candidate.dimensions = Dimensions::new([("StatementGeographicalAxis", "Europe")])
+                .expect("Given one hardcoded axis and member, the creation should always succeed");
+        }
+
+        let expected_result = vec![(BigDecimal::from(80_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -784,7 +826,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(1_229_000_000), true)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -799,7 +845,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(4_074_000_000_i64), true)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -815,7 +865,11 @@ mod tests {
 
         let expected_result: Vec<(BigDecimal, bool)> = Vec::new();
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -831,7 +885,11 @@ mod tests {
 
         let expected_result = vec![(BigDecimal::from(167_000_000), false)];
 
-        let result = values_of(&candidates);
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

@@ -3015,7 +3015,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
@@ -3556,7 +3557,8 @@ and a length in quarters, as in the value key:
 2. Tiers 1 and 2 on each filing: at most one candidate per standard concept, set of dimensions,
    and filing.
 3. `core/dedup/newest-filing@1` across filings, on the standard concept. A newer filing wins over
-   the alias order, so a restatement under a renamed concept wins.
+   the alias order, so a restatement under a renamed concept wins. "Weaker Value of a Newer Filing"
+   gives the exception.
 4. Tiers 3 and 4 on the values that remain, only on values without dimensions (see "Segment
    Values").
 5. The segment sum, on the segment candidates (see "Segment Sum"). It is not built.
@@ -3641,8 +3643,8 @@ restatement, it sets `restated`, and chronology reports it.
 
 ### Weaker Value of a Newer Filing
 
-A newer filing can leave out a total and report only a part of it. Such a value is no restatement.
-So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
+A newer filing can leave out a total and report only a part of it. Such a value is usually no
+restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
 
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
@@ -3661,7 +3663,12 @@ So `core/dedup/newest-filing@1` compares a weaker value with the newest filed to
   filing give 15,066.
 - The kept total has `restated` only if a filing before it reports another value.
 - If the newest candidate is blocked, the series has no value, also for a narrow part.
-- `core/period/q4-from-fy@2` reads the reports of a period with the same rule.
+- The rule covers only values without dimensions. No measurement shows its effect on segment values.
+- A line total that runs before the alias list is also weaker. No line total does so today.
+- `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
+  values on one basis: both filed totals, or both weaker by their rule. If the bases differ, it takes
+  the newest nine months on the basis of the year. If there are none, it takes the newest year on the
+  basis of the nine months. If there is none either, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
