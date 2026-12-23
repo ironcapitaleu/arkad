@@ -362,7 +362,8 @@ mod tests {
         let input = fixture_parsed_filing().await;
 
         // Revenue on 4 segment and product members, and net income, income tax, net income of
-        // the parent, and depreciation on the reportable segment, for each of 2 periods.
+        // the parent, depreciation, and compensation expense on the reportable segment, for each
+        // of 2 periods.
         let expected_result = 18;
 
         let result = output_of(input)

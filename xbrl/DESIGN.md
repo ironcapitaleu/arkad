@@ -863,7 +863,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `TreasuryStock` | `TreasuryStockValue` | `TreasuryStockCommonValue` (1,056), other part `TreasuryStockPreferredValue` | 854 |
 | `AccumulatedOtherComprehensiveIncome` | `AccumulatedOtherComprehensiveIncomeLossNetOfTax` | | 3,821 |
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
-| `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other part `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` | 4,561 |
+| `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
 | `NetIncomeAttributableToParent` | `NetIncomeLoss` | | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
@@ -2324,12 +2324,11 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
-filing with the alias or the existing part does not reach it. In the sample, 15 filings of all
+filing with the alias or the existing part does not reach it, also if another part blocks the
+existing part. In the sample, 15 filings of all
 templates reach it. In the 14 that report tax and net income, the value less tax equals net income.
 Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
-`IncomeLossFromEquityMethodInvestments` blocks only the existing part, because the domestic amount
-already holds that income. For example, the domestic and the foreign amount of AMD for 2025 add up to
-its pretax income with the income of equity method investments.
+`IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -2356,6 +2355,9 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - `HeldToMaturitySecurities` can hold the amount before the allowance. Its second alias is that amount,
   and it counts if the filing does not report the first. The list does not hold
   `DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss`.
+- `PretaxIncome` from the domestic amount is too low for a filer that leaves the income of equity
+  method investments out of its split by country, as Air Products does. It reports the alias, so its
+  own value is right.
 - `AvailableForSaleSecurities` has no value for a filing that reports only the element
   `AvailableForSaleSecurities`, which is deprecated since 2023. That element can also hold equity
   securities.
@@ -3021,7 +3023,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+  `InterestExpense` in the list of `OperatingInterestExpense` is the exception. It can hold interest
+  outside operations, and it names no scope (see "Lines of the Bank").
+- Apart from `DebtChange` and `StockIssued`, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
@@ -3088,15 +3092,16 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-  Eight standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
-  Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, and the four sums of
-  "Lines of Every Template".
+  Nine standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
+  (see "Lines of the Bank"), and the four sums of "Lines of Every Template".
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
-    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Seven totals
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Eight totals
     differ:
+    - `ProvisionForCreditLosses` has no blocking lines, because it is the difference of two subtotals.
     - The four sums of "Lines of Every Template" have no blocking lines. A line outside the list
       lands in the other line.
     - `CashAndEquivalents` also has `FederalFundsSold`, and `Revenue` has no blocking lines.
@@ -3388,15 +3393,16 @@ Element: "Total Assets"
 ```
 
 The first tier that resolves wins. The line totals are the exceptions in the code. They read as-is
-facts, so they run with tiers 1 and 2, after the parts. Their `Computed` values win over tier 3 (see
-"Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs more line
-totals. The one of the provision runs before the alias list (see "Lines of the Bank"). Every
+facts, so they run with tiers 1 and 2, after the parts. The one of the provision runs before the alias
+list (see "Lines of the Bank"). Their `Computed` values win over tier 3 (see "Revenue of Banks,
+Utilities, and Producers"). Every
 resolved value carries which tier produced it.
 
 **Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
 `us_gaap::mappings` names each form that differs from the default. The four sums of "Lines of Every
-Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts. The other definitions
-use the defaults, and some also name blocking lines.
+Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts.
+`ProvisionForCreditLosses` subtracts a line and uses `BeforeAliases`. The other definitions use the
+defaults, and some also name blocking lines.
 
 | Field | Default | Other form |
 | ----- | ------- | ---------- |

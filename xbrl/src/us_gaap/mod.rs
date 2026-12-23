@@ -1669,6 +1669,10 @@ mod tests {
             concept("us-gaap", "ShortTermBorrowings"),
             concept("us-gaap", "InterestExpenseNonoperating"),
             concept("us-gaap", "InterestExpenseOperating"),
+            concept(
+                "us-gaap",
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            ),
         ];
 
         let result: Vec<ConceptName> = us_gaap
@@ -4298,10 +4302,16 @@ mod tests {
                                 "us-gaap",
                                 "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
                             ),
-                            vec![concept(
-                                "us-gaap",
-                                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
-                            )],
+                            vec![
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                                ),
+                            ],
                         ),
                     ],
                     other_part_totals: vec![],
@@ -7974,6 +7984,52 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_equity_method_income_blocks_the_wider_part_next_to_the_domestic_part()
+     {
+        let facts = facts_of(&[
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+                "500",
+            ),
+            ("IncomeLossFromEquityMethodInvestments", "20"),
+            (
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+                "500",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::PretaxIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    // The own other parts count without the tree, so a new release can add a concept that the list
+    // lacks.
+    #[test]
+    fn should_block_the_wider_part_of_pretax_income_by_each_concept_below_equity_method_income() {
+        let us_gaap = UsGaap::new();
+        let equity_method_income = concept("us-gaap", "IncomeLossFromEquityMethodInvestments");
+        let own_other_parts: Vec<ConceptName> = us_gaap
+            .aliases()
+            .iter()
+            .filter(|aliases| aliases.element == IncomeStatementConcept::PretaxIncome.element())
+            .filter_map(|aliases| aliases.parts.as_ref())
+            .flat_map(|parts| parts.own_other_parts[0].1.clone())
+            .collect();
+
+        let expected_result: Vec<ConceptName> = Vec::new();
+
+        let result: Vec<ConceptName> = below(&equity_method_income, us_gaap.calculation_tree())
+            .into_iter()
+            .filter(|child| !own_other_parts.contains(child))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

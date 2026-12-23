@@ -9,6 +9,9 @@
 //! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
 //! commercial paper next to other short-term debt.
 //!
+//! `InterestExpense` in the list of `OperatingInterestExpense` is another exception. It can also hold
+//! interest outside operations.
+//!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
 //! with finance leases, names its [`Scope`] in `with_scopes`.
 //!
@@ -1851,8 +1854,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
     // below it, although some filers report this income after income tax. Such a filer gets no value
     // from the first part. Without it, a filer that reports the income of equity method investments
-    // before income tax gets a value that leaves it out. The domestic part holds that income
-    // already, so only the foreign part blocks it.
+    // before income tax gets a value that leaves it out. The first part also blocks the domestic
+    // part. The two are often the same amount, so the domestic part would give the value that the
+    // income of equity method investments blocks.
     .with_own_other_parts(&[
         (
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -1861,7 +1865,13 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
                 "IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
             ],
         ),
-        ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic", &["IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign"]),
+        (
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+            &[
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+                "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            ],
+        ),
     ]),
     // The total of continuing operations is the part of each cash flow total. The flow of
     // discontinued operations is its other part. Neither carries a scope. A filer can report the
