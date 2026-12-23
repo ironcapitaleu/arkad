@@ -1382,16 +1382,24 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         BalanceSheetConcept::CashAndEquivalents.element(),
         &["CashAndDueFromBanks", "Cash"],
-        // The cash equivalents and the deposits in banks are siblings of `CashAndDueFromBanks`.
-        &["InterestBearingDepositsInBanks"],
+        // The cash equivalents and the deposits in banks are siblings of `CashAndDueFromBanks`. The
+        // calculation tree has no arc from cash to `FederalFundsSold`, but many banks hold it in
+        // their cash as a line next to `CashAndDueFromBanks`.
+        &["InterestBearingDepositsInBanks", "FederalFundsSold"],
         &["CashEquivalentsAtCarryingValue"],
         CASH_AND_EQUIVALENTS_PART_RULE,
     )
     // `Cash` sits below `CashAndDueFromBanks`, next to `DueFromBanks`. The two must not block the
-    // part above them. The calculation tree has no arc from cash to `FederalFundsSold`, but many
-    // banks hold it in their cash as a line next to `CashAndDueFromBanks`.
+    // part above them. A bank that reports one of the two wider totals holds more cash than
+    // `CashAndDueFromBanks`, often under an element of its own.
     .with_own_other_parts(&[
-        ("CashAndDueFromBanks", &["FederalFundsSold"]),
+        (
+            "CashAndDueFromBanks",
+            &[
+                "CashCashEquivalentsAndFederalFundsSold",
+                "CashCashEquivalentsAndShortTermInvestments",
+            ],
+        ),
         ("Cash", &["CashAndDueFromBanks", "DueFromBanks"]),
     ]),
     PartDefinition::new(

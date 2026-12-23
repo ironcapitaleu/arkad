@@ -1378,7 +1378,10 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                let lines = aliases
+                    .line_total
+                    .iter()
+                    .flat_map(|total| total.lines.iter().chain(&total.other_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| {
@@ -1492,7 +1495,10 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                let lines = aliases
+                    .line_total
+                    .iter()
+                    .flat_map(|total| total.lines.iter().chain(&total.other_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| us_gaap.element(concept).is_none())
@@ -4007,7 +4013,10 @@ mod tests {
                     own_other_parts: vec![
                         (
                             concept("us-gaap", "CashAndDueFromBanks"),
-                            vec![concept("us-gaap", "FederalFundsSold")],
+                            vec![
+                                concept("us-gaap", "CashCashEquivalentsAndFederalFundsSold"),
+                                concept("us-gaap", "CashCashEquivalentsAndShortTermInvestments"),
+                            ],
                         ),
                         (
                             concept("us-gaap", "Cash"),
@@ -4021,6 +4030,7 @@ mod tests {
                     parts_checked_for_segments: vec![],
                     other_parts: vec![
                         concept("us-gaap", "InterestBearingDepositsInBanks"),
+                        concept("us-gaap", "FederalFundsSold"),
                         concept("us-gaap", "CashEquivalentsAtCarryingValue"),
                         concept("us-gaap", "AssetBackedSecuritiesAtCarryingValue"),
                         concept("us-gaap", "CertificatesOfDepositAtCarryingValue"),
@@ -6405,6 +6415,64 @@ mod tests {
             BigDecimal::from(231_845_000_000_i64),
             Confidence::Computed,
         )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_a_bank_reports_cash_and_deposits_in_banks_next_to_a_cash_equivalent()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("InterestBearingDepositsInBanks", "400000000"),
+            ("MoneyMarketFundsAtCarryingValue", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_cash_with_short_term_investments()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("CashCashEquivalentsAndShortTermInvestments", "400000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_cash_with_federal_funds_sold()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("CashCashEquivalentsAndFederalFundsSold", "400000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_next_to_federal_funds_sold()
+    {
+        let facts = facts_of(&[("Cash", "60000000"), ("FederalFundsSold", "7000000")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
 

@@ -18,8 +18,8 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
 
 ## Assumptions
 
-- A filer that reports `FederalFundsSold` next to its cash counts them as cash. The table below holds
-  30 filings where this is false.
+- A filer that reports `FederalFundsSold` next to its cash counts them as cash. The tables below
+  hold 7 sums where this is false.
 - A filer reports a third line with a US GAAP element. No rule sees a line under an element of the
   filer.
 
@@ -30,8 +30,13 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
    block.
 2. **`CashAndEquivalents`** is `CashAndDueFromBanks` plus `InterestBearingDepositsInBanks`. The other
    lines are `CashEquivalentsAtCarryingValue` with each element below it, and `FederalFundsSold`.
-   `CashAndDueFromBanks` alone is a part, with the same other lines and the deposits.
-3. **`Revenue` keeps its line total without other lines.**
+3. **`CashAndDueFromBanks` alone is a part.** The deposits, the other lines of the sum, and two wider
+   totals block it: `CashCashEquivalentsAndFederalFundsSold` and
+   `CashCashEquivalentsAndShortTermInvestments`. A bank that reports a wider total holds more cash,
+   often under an element of its own.
+4. **`FederalFundsSold` also blocks the part `Cash`.** It stops 1 of 404 values, and that value is
+   too low.
+5. **`Revenue` keeps its line total without other lines.** The measurement covers cash only.
 
 ## Options Considered
 
@@ -41,18 +46,22 @@ the filed total. "New" is a value where the filing reports no total.
 
 | Option | Right | Wrong | New, banks and insurers | New, others |
 | ------ | ----- | ----- | ----------------------- | ----------- |
-| **Cash sum, with `FederalFundsSold` as an other line (chosen)** | 97 | 6 | 62 | 0 |
-| Cash sum, cash equivalents only | 102 | 13 | 124 | 11 |
+| **Cash sum, with `FederalFundsSold` as an other line (chosen)** | 95 | 6 | 88 | 0 |
+| Cash sum, cash equivalents only | 95 | 13 | 118 | 11 |
 
-`FederalFundsSold` is not below cash in the 2026 calculation tree, so a second check decides it. Of
-the new cash values, each with the cash of the statement of cash flows in the same filing gives:
+`FederalFundsSold` is not below cash in the 2026 calculation tree, so a second check decides it. This
+table compares each new value with the cash in the statement of cash flows of the same filing. The
+values of the part are not in the sums, because the deposits block the part.
 
-| Other lines | Equal | Different |
-| ----------- | ----- | --------- |
-| **With `FederalFundsSold` (chosen)** | 40 | 22 |
-| Cash equivalents only | 70 | 65 |
+| Value | Other lines or other parts | Equal | Different |
+| ----- | -------------------------- | ----- | --------- |
+| **Sum** | **With `FederalFundsSold` (chosen)** | 59 | 29 |
+| Sum | Cash equivalents only | 66 | 63 |
+| **Part `CashAndDueFromBanks`** | **With `FederalFundsSold` and the wider totals (chosen)** | 13 | 3 |
+| Part `CashAndDueFromBanks` | With `FederalFundsSold` | 14 | 8 |
+| Part `CashAndDueFromBanks` | Cash equivalents only | 17 | 17 |
 
-- `FederalFundsSold` stops 43 sums that differ and 30 that agree. A total that is too low is worse
+- `FederalFundsSold` stops 34 sums that differ and 7 that agree. A total that is too low is worse
   than no value, so it blocks.
 - A tree rule that adds every child of a total (Tier 4) would need a value for each child. A bank
   reports no `CashEquivalentsAtCarryingValue`, so that rule gives no value here.
@@ -65,9 +74,11 @@ the new cash values, each with the cash of the statement of cash flows in the sa
   Street and Northern Trust, leave interest-bearing deposits out of the cash of their statement of
   cash flows. The balance sheet line then follows the US GAAP tree, and the cash flow line follows
   the filer.
-- `CashAndDueFromBanks` alone is a weak part: it meets a filed total in 2 of 15 filings. Of its 20 new
-  values, 14 agree with the cash of the statement of cash flows. Some banks report their deposits
-  under an element of their own, which no rule sees.
+- **`CashAndDueFromBanks` alone is a weak part.** Next to a filed total, it misses in 10 of 11
+  values, because the total holds more cash. The project lead asked for the part, and 13 of its 16
+  new values agree with the statement of cash flows. The other 3 can be far too low: Cathay General
+  Bancorp shows 146 million USD in place of 1,424. It reports its deposits under an element of its
+  own, which no rule sees.
 - The part rule changes, so its ID is `us-gaap/part/cash-and-equivalents@2`.
 - A bank before 2018 gets a balance for the check of the change in cash
   ([ADR 0052](0052-change-in-cash-against-two-balances.md), Amendment 1).

@@ -2992,9 +2992,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   Two standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers") and `CashAndEquivalents`.
   - An other line stops the line total, because the sum is then not the whole. It blocks as an other
-    part blocks a part. `LINE_TOTAL_CONCEPTS` names the other lines of each total. They are the
-    siblings of the lines in the 2026 calculation tree, and for `CashAndEquivalents` also
-    `FederalFundsSold` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
+    part blocks a part. `Revenue` has no other lines. Those of `CashAndEquivalents` are the sibling
+    of the lines in the 2026 calculation tree, with each element below it, and `FederalFundsSold`
+    ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
 - `NetIncome` is `ProfitLoss`, the net income with the noncontrolling interest, so it matches the
   `Equity` of `Assets = Liabilities + Equity`. `NetIncomeLoss`, the part of the parent, stands for
   it only if the filing reports no `NetIncomeLossAttributableToNoncontrollingInterest`.
@@ -3279,9 +3279,9 @@ Element: "Total Assets"
   Tier 4  Computed:  AssetsCurrent + AssetsNoncurrent       -> confidence: Computed
 ```
 
-The first tier that resolves wins. The line total of `Revenue` is the one exception in the code. It
-reads as-is facts, so it runs with tiers 1 and 2, after the parts. Its `Computed` value wins over
-tier 3 (see "Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs
+The first tier that resolves wins. The line totals of `Revenue` and `CashAndEquivalents` are the
+exceptions in the code. They read as-is facts, so they run with tiers 1 and 2, after the parts.
+Their `Computed` values win over tier 3 (see "Revenue of Banks, Utilities, and Producers"). "Statement Lines of Each Template" designs
 more line totals. The one of the provision runs before the alias list (see "Lines of the Bank").
 Every resolved value carries which tier produced it.
 
