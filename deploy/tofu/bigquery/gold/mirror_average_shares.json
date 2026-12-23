@@ -68,13 +68,13 @@
       "name": "net_income",
       "type": "BIGNUMERIC",
       "mode": "NULLABLE",
-      "description": "The net income of the same filing and period with the part of the noncontrolling interest, null if the filing gives none in the currency of `net_income_unit` or the transform blocked it"
+      "description": "The net income of the same filing and period with the part of the noncontrolling interest. Null if the transform blocked it, or if the filing gives none in the currency of `net_income_unit`"
     },
     {
       "name": "net_income_to_parent",
       "type": "BIGNUMERIC",
       "mode": "NULLABLE",
-      "description": "The net income of the same filing and period without the part of the noncontrolling interest, null if the filing gives none in the currency of `net_income_unit` or the transform blocked it"
+      "description": "The net income of the same filing and period without the part of the noncontrolling interest. Null if the transform blocked it, or if the filing gives none in the currency of `net_income_unit`"
     },
     {
       "name": "net_income_unit",
