@@ -87,6 +87,18 @@ innermost_concepts! {
         LoansNet => "Loans, Net of the Allowance",
         /// Deposits of the customers of a bank, a liability.
         Deposits => "Deposits",
+        /// Total investments of an insurer, including the short-term investments.
+        Investments => "Total Investments",
+        /// Premiums that policyholders owe to an insurer. If the filing does not report that line,
+        /// the value can also hold other receivables.
+        PremiumsReceivable => "Premiums Receivable",
+        /// Amounts that reinsurers owe to an insurer. If the filing reports no total, the value
+        /// leaves out the prepaid reinsurance premiums.
+        ReinsuranceRecoverables => "Reinsurance Recoverables",
+        /// Costs to acquire insurance policies that the insurer has not yet expensed.
+        DeferredPolicyAcquisitionCosts => "Deferred Policy Acquisition Costs",
+        /// Assets that an insurer holds in separate accounts for its policyholders.
+        SeparateAccountAssets => "Separate Account Assets",
     }
 }
 
@@ -117,6 +129,8 @@ group_names! {
         BankAssets => "bank-assets",
         /// The group of a bank whose parent is [`BalanceSheetConcept::Liabilities`].
         BankLiabilities => "bank-liabilities",
+        /// The group of an insurer whose parent is [`BalanceSheetConcept::Assets`].
+        InsurerAssets => "insurer-assets",
     }
 }
 
@@ -187,15 +201,22 @@ impl Placed for BalanceSheetConcept {
             Self::Deposits => {
                 Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus)
             }
+            Self::Investments
+            | Self::PremiumsReceivable
+            | Self::ReinsuranceRecoverables
+            | Self::DeferredPolicyAcquisitionCosts
+            | Self::SeparateAccountAssets => {
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus)
+            }
         }
     }
 }
 
 /// The groups of every company whose parent is a balance sheet concept.
 ///
-/// The list holds no group of a bank, so a concept in such a group gets no line, enters no roll-up
-/// check, and derives no value from a group. The list follows the order of the first row that names
-/// each group in the table of the balance sheet.
+/// The list holds no group of a bank or an insurer, so a concept in such a group gets no line, enters
+/// no roll-up check, and derives no value from a group. The list follows the order of the first row
+/// that names each group in the table of the balance sheet.
 pub const GROUPS: &[Group] = &[
     Group {
         name: BalanceSheetGroup::Assets.name(),
@@ -441,6 +462,26 @@ mod tests {
                 BalanceSheetConcept::Deposits,
                 Placement::child(BalanceSheetGroup::BankLiabilities.name(), Weight::Plus),
             ),
+            (
+                BalanceSheetConcept::Investments,
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::PremiumsReceivable,
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::ReinsuranceRecoverables,
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::DeferredPolicyAcquisitionCosts,
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::SeparateAccountAssets,
+                Placement::child(BalanceSheetGroup::InsurerAssets.name(), Weight::Plus),
+            ),
         ];
 
         let result: Vec<(BalanceSheetConcept, Placement)> = concepts
@@ -468,6 +509,7 @@ mod tests {
             "bank-cash",
             "bank-assets",
             "bank-liabilities",
+            "insurer-assets",
         ];
 
         let result: Vec<&str> = groups.iter().map(|group| group.as_str()).collect();

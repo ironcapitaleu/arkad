@@ -401,6 +401,11 @@ pub struct FilingRows {
   for every filing that reports them. It also gives `PretaxIncome` from the domestic amount if the
   filing reports no other pretax amount. A unit of `transform_version` 23 or later holds these
   candidates. A unit of an older version gets them from a full replay, which the project lead starts.
+- `StandardizeFiling` gives the asset and cash flow lines of the insurer, such as `Investments` and
+  `PolicyholderDeposits`, for every filing that reports them
+  ([ADR 0159](../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)). A unit of
+  `transform_version` 25 or later holds these candidates. A unit of an older version gets them from
+  a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

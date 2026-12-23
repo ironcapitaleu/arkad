@@ -4,19 +4,22 @@
 //! concepts.
 //!
 //! An alias list holds only concepts that equal the whole standard concept, such as the names of
-//! one total across releases. It holds no part of the total. `DebtChange` and `StockIssued` are the
-//! exceptions: each later concept of their lists is a part, and a sibling that no other concept maps
-//! lands in the other line. The part rule would drop the filed part next to a sibling, such as the
-//! commercial paper next to other short-term debt.
+//! one total across releases. It holds no part of the total. `DebtChange`, `StockIssued`, and
+//! `ReinsuranceRecoverables` are the exceptions: each later concept of their lists is a part, and a
+//! sibling that no other concept maps lands in the other line. The part rule would drop the filed
+//! part next to a sibling, such as the commercial paper next to other short-term debt.
 //!
 //! `InterestExpense` in the list of `OperatingInterestExpense` is another exception. It can also hold
-//! interest outside operations.
+//! interest outside operations, and it names no scope.
 //!
 //! A later concept that is no part can still be narrower than the first. The comment of its list
 //! then says so, as for `PolicyholderBenefitsAndClaims`.
 //!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
-//! with finance leases, names its [`Scope`] in `with_scopes`.
+//! with finance leases, names its [`Scope`] in `with_scopes`. `HeldToMaturitySecurities`
+//! and `PremiumsReceivable` are the exceptions: the second concept of each list is wider, and it
+//! names no scope. The second concepts of `PolicyholderDeposits` and `PolicyholderWithdrawals` are
+//! separate lines.
 //!
 //! If no concept equals the whole standard concept, the list is empty. Then only the line total
 //! gives a value, as for `DebtIssued`.
@@ -592,6 +595,21 @@ pub const POLICY_ACQUISITION_COST_AMORTIZATION_RULE: &str =
 /// The ID of the alias rule of [`IncomeStatementConcept::InterestCreditedToPolicyholders`].
 pub const INTEREST_CREDITED_TO_POLICYHOLDERS_RULE: &str =
     "us-gaap/alias/interest-credited-to-policyholders@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::Investments`].
+pub const INVESTMENTS_RULE: &str = "us-gaap/alias/investments@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::PremiumsReceivable`].
+pub const PREMIUMS_RECEIVABLE_RULE: &str = "us-gaap/alias/premiums-receivable@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::ReinsuranceRecoverables`].
+pub const REINSURANCE_RECOVERABLES_RULE: &str = "us-gaap/alias/reinsurance-recoverables@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::DeferredPolicyAcquisitionCosts`].
+pub const DEFERRED_POLICY_ACQUISITION_COSTS_RULE: &str =
+    "us-gaap/alias/deferred-policy-acquisition-costs@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::SeparateAccountAssets`].
+pub const SEPARATE_ACCOUNT_ASSETS_RULE: &str = "us-gaap/alias/separate-account-assets@1";
+/// The ID of the alias rule of [`CashFlowConcept::PolicyholderDeposits`].
+pub const POLICYHOLDER_DEPOSITS_RULE: &str = "us-gaap/alias/policyholder-deposits@1";
+/// The ID of the alias rule of [`CashFlowConcept::PolicyholderWithdrawals`].
+pub const POLICYHOLDER_WITHDRAWALS_RULE: &str = "us-gaap/alias/policyholder-withdrawals@1";
 
 /// The definitions whose concept a company need not report.
 pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
@@ -1422,6 +1440,54 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
         &["InterestCreditedToPolicyholdersAccountBalances"],
         INTEREST_CREDITED_TO_POLICYHOLDERS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::Investments.element(),
+        &["Investments"],
+        INVESTMENTS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::PremiumsReceivable.element(),
+        // The second concept is wider: it also holds other receivables. It names no scope.
+        &["PremiumsReceivableAtCarryingValue", "PremiumsAndOtherReceivablesNet"],
+        PREMIUMS_RECEIVABLE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::ReinsuranceRecoverables.element(),
+        // The second concept is a part of the first, next to `PrepaidReinsurancePremiums`. The part
+        // rule would drop it for most filers, because they report the prepaid premiums too.
+        &["ReinsuranceRecoverables", "ReinsuranceRecoverablesOnPaidAndUnpaidLosses"],
+        REINSURANCE_RECOVERABLES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::DeferredPolicyAcquisitionCosts.element(),
+        &["DeferredPolicyAcquisitionCosts"],
+        DEFERRED_POLICY_ACQUISITION_COSTS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::SeparateAccountAssets.element(),
+        &["SeparateAccountAssets"],
+        SEPARATE_ACCOUNT_ASSETS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::PolicyholderDeposits.element(),
+        // The second concept is a separate line in the calculation tree. If a filing reports both,
+        // the value leaves out the second.
+        &["AdditionsToContractHoldersFunds", "ProceedsFromAnnuitiesAndInvestmentCertificates"],
+        POLICYHOLDER_DEPOSITS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::PolicyholderWithdrawals.element(),
+        // The second concept is a separate line, as for `PolicyholderDeposits`.
+        &["WithdrawalFromContractHoldersFunds", "RepaymentsOfAnnuitiesAndInvestmentCertificates"],
+        POLICYHOLDER_WITHDRAWALS_RULE,
         false,
     ),
 ];
