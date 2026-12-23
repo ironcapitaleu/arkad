@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 94 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 100 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -38,6 +38,7 @@ Each value is an instant.
 | PropertyPlantEquipment | `non-current-assets`, +1 |
 | Goodwill | `non-current-assets`, +1 |
 | IntangibleAssets | `non-current-assets`, +1 |
+| OperatingLeaseAssets | `non-current-assets`, +1 |
 | LiabilitiesAndEquity | Top |
 | Liabilities | `liabilities-and-equity`, +1 |
 | TemporaryEquity | `liabilities-and-equity`, +1, zero if absent |
@@ -46,7 +47,12 @@ Each value is an instant.
 | NonCurrentLiabilities | `liabilities`, +1 |
 | AccountsPayable | `current-liabilities`, +1 |
 | ShortTermDebt | `current-liabilities`, +1 |
+| AccruedLiabilities | `current-liabilities`, +1 |
+| DeferredRevenue | `current-liabilities`, +1 |
+| OperatingLeaseLiabilitiesCurrent | `current-liabilities`, +1 |
 | LongTermDebt | `non-current-liabilities`, +1 |
+| OperatingLeaseLiabilitiesNonCurrent | `non-current-liabilities`, +1 |
+| DeferredTaxLiabilities | `non-current-liabilities`, +1 |
 | EquityAttributableToParent | `equity`, +1 |
 | NoncontrollingInterest | `equity`, +1, zero if absent |
 | AdditionalPaidInCapital | `equity-attributable-to-parent`, +1 |
