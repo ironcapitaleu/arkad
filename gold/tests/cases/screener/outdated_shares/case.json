@@ -1,0 +1,6 @@
+{
+  "description": "The latest quarter of each company ends on 2025-06-30. Company 1: the latest count is 100 days older, so it counts. Company 2: it is 101 days older, so the screener has no count and no share change. Company 3: the latest count is newer than the quarter.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

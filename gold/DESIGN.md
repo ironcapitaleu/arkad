@@ -159,7 +159,7 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
 | `net_debt` | `long_term_debt` minus `cash_and_investments` |
 | `equity` | `Equity` at the latest quarter end |
-| `shares_outstanding` | The latest value of `shares_outstanding` in the company file |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md), Amendment 1) |
 | `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
 
 The screener holds fundamentals only. Silver has no prices, so the file has no market value and no
@@ -316,8 +316,7 @@ a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
 The values come from `mirror_share_totals`: the total of shares outstanding that silver gives for
 each filing and date, a candidate of `SharesOutstanding` without dimensions
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1). Its `rule` says
-how silver got it: the value without dimensions, the sum over the classes of stock, or an equity
-component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
+how silver got it: the value without dimensions, or the count on an equity component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
 file. It counts once, with the total of the instance unit. A blocked total has no value and does
 not count, and the Notes total of the same filing does not fill in for it. The latest filing for a date has the latest filing date, then the latest
 acceptance time, then the largest filing ID.
@@ -343,7 +342,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
      correct value.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
-   version, and the same members in `input_members`, so a sum over other classes shows no split.
+   version, and the same members in `input_members`, so the totals of two components show no split.
    Divide the later value by the earlier value. The ratio is a split if it lies within 0.5% of `n`,
    `1/n`, `3/2`, or `2/3`. Here `n` is a whole number from 2 to 100. The split takes the nearest of
    these values, so a ratio of 19.99 gives 20. If two filings have no such pair of totals, their
@@ -358,8 +357,7 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
-   the dates before and after it is an incomplete total, such as a sum that misses a class of
-   stock. It does not count. At the first and the last date, the check compares with the one
+   the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
 
 Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
@@ -423,13 +421,12 @@ authorized shares as they are.
 - A member that a filing gives as a class and as a component has two entries, one per place.
 - A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
-  A total of the rule `core/share-total/class-sum` or `core/share-total/common-stock` stays out,
-  because its inputs are entries of their own. Silver gives the entries for the inputs of
-  `common-stock` with STA-896. A unit written before STA-896 gets them from the full replay.
+  A total of the rule `core/share-total/common-stock` stays out, because its component is an entry
+  of its own.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
-- `shares` keeps its rules and its shape. After silver gives no class sum, `shares` holds only the
-  dates with a filed total. The screener then shows no count for a company without one.
+- `shares` holds only the dates with a filed total. The screener shows no count for a company without
+  a recent one ("`screener.json`").
 - Shares bought back often have several periods with one last day, such as a quarter and a year. Each
   period keeps its own value.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries

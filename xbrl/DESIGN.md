@@ -1869,41 +1869,29 @@ pub struct ComponentMember {
 
 ### Share Total
 
-A filing can report the shares outstanding only per class of stock, or only on an equity
-component. `core::share_total::add_share_totals` runs after `resolve_aliases` and gives one
-candidate of `SharesOutstanding` without dimensions per entity and date that has none
+A filing can give no count without dimensions, but give one on the equity component of common stock.
+`core::share_total::add_share_totals` runs after `resolve_aliases` and gives one candidate of
+`SharesOutstanding` without dimensions per entity and date that has none
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md)):
 
 1. The value without dimensions from the alias list wins, even if the alias rule blocks it. The
    rule adds nothing.
-2. Else the facts on an axis of kind `ClassOfStock` give their sum, with the rule
-   `core/share-total/class-sum@2`, confidence `Computed`, and the key of each summed class in `inputs`. A
-   conflict on a class blocks the sum, even if every class has a conflict. An extension class drops out if a
-   standard class has the same class letter and the same value, as Alphabet reports `CapitalClassC`
-   next to `CommonClassC`. The family of each member tells an extension from a standard class
-   ([ADR 0129](../docs/adr/0129-member-family-next-to-each-dimension.md)).
-3. Else the equity component of the first `ComponentRole` gives its value, with the rule
+2. Else the equity component of the first `ComponentRole` gives its value, with the rule
    `core/share-total/common-stock@1` and confidence `Synonym`. A conflict on that component
    blocks the total, and the next role does not fill in.
 
-Each entity and date also gets one candidate of `SharesOutstanding` per class of stock, whichever
-rule gives the total (ADR 0128, Amendment 2). The candidate has the one dimension of the class, its
-value, the rule `core/share-total/class@1`, confidence `Synonym`, and its key in `inputs`. A copied
-extension class drops out as in step 2. The ranks of a class with a conflict count too: an
-extension class drops out if one of its ranks has the letter and the value of a rank of a standard
-class. A conflict on a class blocks only the candidate of that class.
+No rule adds the classes of stock. So a filing that counts its shares only per class has no total
+([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
 
 A fact counts if its plug-in lists its concept for the shares outstanding, its unit is `shares`, and
-it has exactly one pair, on a share-class axis of that plug-in. The rule names no axis, and it reads
-a member name only for the class letter. Except for a copied extension class, each member of
-`ClassOfStock` counts as a class, also preferred or treasury stock
-([ADR 0143](../docs/adr/0143-share-counts-as-filed.md)).
+it has exactly one pair, a component with a role of that plug-in. The rule names no axis and no
+member.
 
 ### Share Counts as Filed
 
 > **Status:** decided in [ADR 0143](../docs/adr/0143-share-counts-as-filed.md) and
 > [ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md). The code holds the 17
-> concepts. `SharesOutstanding` has the rules of "Share Total" until STA-896 removes the class sum.
+> concepts and the rules.
 
 Silver gives each share count of the 17 elements below as a candidate, with its class as filed. The
 disclosure `ShareCount` holds one standard concept per element. Other share elements, such as
@@ -1945,9 +1933,10 @@ and `SharesBoughtAndRetired`, are flows. The other 14 are balances: each holds a
 filed, such as three months, nine months, or a year. `core/period/q4-from-fy@1` runs on currency
 values only, so it derives no fourth quarter of a flow.
 
-**No `Gap` findings.** `ShareCountConcept` implements `Timed`. `SharesOutstanding` has the cadence
-`EveryPeriod`. The 16 other concepts have the cadence `WhenFiled`: `keep_by_cadence` keeps each
-candidate, and `check_chronology` expects no period. The checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
+**No `Gap` findings.** `ShareCountConcept` implements `Timed`. Each concept has the cadence
+`WhenFiled`: `keep_by_cadence` keeps each candidate, and `check_chronology` expects no period. A
+filing that counts its shares only per class has no `SharesOutstanding` for the whole company.
+The checks for overlaps, restatements, and suspicious periods still run. A quarter without a buyback is
 no gap.
 
 **Places.** A fact gives a candidate if its unit is `shares` and if it has one of these shapes:
@@ -1960,13 +1949,11 @@ no gap.
 
 A fact with another axis, or with two or more pairs, gives no candidate. It stays in `as_is_facts`.
 A conflict blocks only the candidate of its own concept, period, and pair. The two place rules run
-in `core::share_place::add_share_places`, for the 16 other concepts. `SharesOutstanding` gets them
-with STA-896.
+in `core::share_place::add_share_places`.
 
-**The total.** After STA-896, the rule `core/share-total/class-sum` and the rule for copied
-extension classes are gone. So a filing that counts its shares only per class has no total. The rule
-`core/share-total/common-stock@1` stays: it takes the count that the filing gives for all common
-stock, and it adds nothing.
+**The total.** `SharesOutstanding` is the only concept with a rule for a total from a component
+(see "Share Total"). A filing with a count on the component of common stock then has two candidates
+with this value: the total, and the component as filed.
 
 The count on the cover page, `dei:EntityCommonStockSharesOutstanding`, is not in the list. It holds
 at a date after the end of the period

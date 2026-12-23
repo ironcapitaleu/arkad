@@ -325,34 +325,25 @@ pub struct FilingRows {
   ([ADR 0043](../../../docs/adr/0043-standardize-filing-once-per-source.md)). An instance unit and
   a Notes unit of one filing each write their own `candidates` rows. "Current Facts" of the
   contract picks one unit per filing at read time.
-- `StandardizeFiling` adds one candidate of `SharesOutstanding` per date for a filing that reports
-  the shares only per class of stock or on an equity component, after the alias rule
-  ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its `rule` tells a
-  class sum from a common-stock component. A unit of `transform_version` 6 or later holds the
-  total with the rule `core/share-total/class-sum`, which counts a class that a filing reports
-  twice only once ([ADR 0129](../../../docs/adr/0129-member-family-next-to-each-dimension.md)). A unit of an older
-  version gets it from a full replay with `ARKAD_UNITS=all`. The history needs this replay. The
-  project lead decides when it runs ("Replays" of the job design).
-- `StandardizeFiling` also adds one candidate of `SharesOutstanding` per class of stock and date,
-  with the one dimension of the class and the rule `core/share-total/class`, whichever rule gives
-  the total ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md),
-  Amendment 2). A unit of `transform_version` 8 or later holds them. A unit of an older version
-  gets them from a full replay with `ARKAD_UNITS=all`, which the project lead starts.
-- Except for a copied extension class, each member of the class-of-stock axis counts as a class,
-  also preferred or treasury stock
-  ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). The rules are
-  `core/share-total/class-sum@2` and `core/share-total/class@1`. A unit of `transform_version` 9
-  leaves some members out of the classes and of the total. A full replay corrects it. The project
-  lead starts it: `transform-notes` for the Notes files, and `transform-daily` with
-  `ARKAD_UNITS=all` for the filing days.
+- `StandardizeFiling` adds one candidate of `SharesOutstanding` without dimensions per date for a
+  filing that gives no count without dimensions, but gives one on the equity component of common
+  stock. It runs after the alias rule
+  ([ADR 0128](../../../docs/adr/0128-share-total-as-a-standardized-fact.md)). Its rule is
+  `core/share-total/common-stock`. No rule adds the classes of stock, so a filing that counts its
+  shares only per class has no total
+  ([ADR 0143](../../../docs/adr/0143-share-counts-as-filed.md)). A unit of `transform_version` 6
+  to 12 holds the sum over the classes. A full replay corrects it: `transform-notes` for the Notes
+  files, and `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead decides
+  when it runs ("Replays" of the job design).
 - `StandardizeFiling` gives one candidate per filed share count, also for preferred,
   redeemable, and treasury shares and for buyback counts
   ([ADR 0144](../../../docs/adr/0144-one-concept-per-filed-share-count.md)). They are rows of
   `candidates` with no new column. `concept` gives the kind and the measure, and `dimensions` holds
   the class or the component as filed. A balance has `quarters` 0 and no `period_start`. A flow has
   both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements. A unit of
-  `transform_version` 11 or later holds them. A unit of an older version gets them from the full
-  replay of STA-896, which the project lead starts.
+  `transform_version` 13 or later holds all of them. A unit of version 11 or 12 holds the classes of
+  `SharesOutstanding` with an older rule and no component of it. A full replay corrects each older
+  unit, and the project lead starts it.
 - `StandardizeFiling` gives one candidate per period for the basic and one for the diluted weighted
   average shares, from the values without dimensions. One filed value for both gives two candidates
   ([ADR 0148](../../../docs/adr/0148-weighted-average-shares-show-a-split.md)). A unit of

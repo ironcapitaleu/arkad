@@ -130,7 +130,7 @@ other count is an instant. The kind is none if the filed element does not name t
 
 | Concept | Kind | Measure | Cadence |
 | --- | --- | --- | --- |
-| SharesOutstanding | common | outstanding | EveryPeriod |
+| SharesOutstanding | common | outstanding | WhenFiled |
 | CommonSharesIssued | common | issued | WhenFiled |
 | CommonSharesAuthorized | common | authorized | WhenFiled |
 | PreferredSharesOutstanding | preferred | outstanding | WhenFiled |
