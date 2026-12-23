@@ -159,7 +159,7 @@ A company without quarters still has an entry. Its TTM and balance columns are `
 | `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
 | `net_debt` | `long_term_debt` minus `cash_and_investments` |
 | `equity` | `Equity` at the latest quarter end |
-| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md), Amendment 1) |
 | `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
 
 The screener holds fundamentals only. Silver has no prices, so the file has no market value and no
@@ -426,7 +426,7 @@ authorized shares as they are.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
 - `shares` holds only the dates with a filed total. The screener shows no count for a company without
-  one.
+  a recent one ("`screener.json`").
 - Shares bought back often have several periods with one last day, such as a quarter and a year. Each
   period keeps its own value.
 - Two entries can count the same share, such as a class and a component. A reader that adds entries

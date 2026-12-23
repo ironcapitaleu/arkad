@@ -133,3 +133,28 @@ Which places count, for the 87 fixtures with shares bought back:
   shares close the gap between the class sum and the cover page.
 - `src/lib/company/parseCompanyFile.ts` of `ironcapitaleu/frontend` on `dev`, read on 2026-12-22:
   `shares_outstanding` takes numbers only.
+
+## Amendment 1: The Screener Uses a Count of at Most 100 Days Before the Latest Quarter
+
+Date: 2026-12-23. Decided by: the agent of [STA-896](https://linear.app/state-machine/issue/STA-896),
+accessed 2026-12-23. Reason: a company that now counts its shares only per class keeps its last total
+in `gold.shares`, so the screener showed a total of any age.
+
+1. **The screener holds the latest total only if its date is at most 100 days before the latest quarter
+   end.** An older total stays out, and so does its change over a year. A company without a quarter
+   keeps its latest total.
+2. **The limit is about one quarter.** In dev on 2026-12-23, 11,842 companies had a total and a
+   quarter. For 511 of them the total was more than 100 days older than the quarter, and for 210 of
+   the 511 more than a year. For another 316 it was 8 to 100 days older. A limit of 7 days drops
+   these 316 too.
+3. **`SharesOutstanding` has the cadence `WhenFiled` too.** A filing that counts its shares only per
+   class has no total, so a missing total is no gap. The cost: silver reports no gap in the totals of
+   a company that files them.
+
+Consequences:
+
+- A company that changes to counts per class keeps its last total for one more quarter.
+- A company with a total only in its 10-K shows a count after its 10-K and after the next 10-Q, and
+  no count for the rest of the year.
+
+Source: `gold.shares` and `gold.screener` in dev, on 2026-12-23.
