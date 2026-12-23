@@ -88,6 +88,7 @@ Measured on the filings of the next section. A sum counts only if each line is o
 
   The part stays first. By definition it holds all ordinary dividends, and it is right for two of the
   three funds. After the replay, gold shows the wrong value for Star Mountain.
+  A new value of this part can also hold reinvested dividends. No rule sees that.
 
 - **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
   of 320.4.
