@@ -13,8 +13,9 @@
 //! then says so, as for `PolicyholderBenefitsAndClaims`.
 //!
 //! A concept that covers another scope than the total, such as cash without restricted cash or debt
-//! with finance leases, names its [`Scope`] in `with_scopes`. `PremiumsReceivable` is the exception:
-//! its second concept also holds other receivables, and it names no scope.
+//! with finance leases, names its [`Scope`] in `with_scopes`. `HeldToMaturitySecurities`
+//! and `PremiumsReceivable` are the exceptions: the second concept of each list is wider, and it
+//! names no scope.
 //!
 //! If no concept equals the whole standard concept, the list is empty. Then only the line total
 //! gives a value, as for `DebtIssued`.
@@ -1400,12 +1401,15 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::PolicyholderDeposits.element(),
+        // The second concept is a separate line in the calculation tree. If a filing reports both,
+        // the value leaves out the second.
         &["AdditionsToContractHoldersFunds", "ProceedsFromAnnuitiesAndInvestmentCertificates"],
         POLICYHOLDER_DEPOSITS_RULE,
         false,
     ),
     ConceptDefinition::new(
         CashFlowConcept::PolicyholderWithdrawals.element(),
+        // The second concept is a separate line, as for `PolicyholderDeposits`.
         &["WithdrawalFromContractHoldersFunds", "RepaymentsOfAnnuitiesAndInvestmentCertificates"],
         POLICYHOLDER_WITHDRAWALS_RULE,
         false,

@@ -85,15 +85,16 @@ options on the 105 fixture filings of `xbrl`, without dimensions. A temporary te
 **A later concept uses the part rule.** It uses an alias list with a part only if a count shows that the
 part rule loses correct values, as for `DebtChange`.
 
-## Amendment 2: Two Alias Lists of the Insurer
+## Amendment 2: Four Alias Lists of the Insurer
 
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-23 |
 | Decided by | The agent of STA-948. The project lead fixed the alias lists on 2026-12-23 |
 
-**The lists of `ReinsuranceRecoverables` and `PremiumsReceivable` stay alias lists.** The second concept
-of the first list is a part, and the second concept of the other list is wider than the first.
+**The lists of `ReinsuranceRecoverables`, `PremiumsReceivable`, `PolicyholderDeposits`, and
+`PolicyholderWithdrawals` stay alias lists.** In the first list, the second name is a part. In
+`PremiumsReceivable`, it is wider than the first. In the two cash flow lists, it is a separate line.
 
 The agent of [STA-948](https://linear.app/state-machine/issue/STA-948) (accessed 2026-12-23) counted
 the filers of each concept at the end of 2024. The source is the frames API of the SEC, frame
@@ -106,13 +107,21 @@ accessed 2026-12-23).
 | `ReinsuranceRecoverables`, then `ReinsuranceRecoverablesOnPaidAndUnpaidLosses` | 70 | 28 |
 | `PremiumsReceivableAtCarryingValue`, then `PremiumsAndOtherReceivablesNet` | 69 | 25 |
 
-- **`ReinsuranceRecoverables`.** 22 of the 28 filers also report the sibling
-  `PrepaidReinsurancePremiums`. The part rule would give them no value. 14 filers report the total and
-  the part, and the two are equal for 7. So a part can be the whole line of a filer.
-- **`PremiumsReceivable`.** Without the second name, the 25 filers get no value.
-- **Cost.** The first concept can be too low and the second too high. No finding shows it, and no
-  `Scope` names it.
-- **Limit.** The count holds one date. It does not say how many of the values cover the whole line.
+- **`ReinsuranceRecoverables`.** The calculation tree makes the total the sum of the part and
+  `PrepaidReinsurancePremiums`. 14 filers report the total and the part, and for none of them is the
+  total that sum. For 7 of the 14, the total equals the part, and all 7 also report prepaid premiums
+  above zero. So the total of these filers leaves out the prepaid premiums, and the part is the correct
+  value. 22 of the 28 filers with only the part also report the prepaid premiums. The part rule would
+  drop their values, which is the case that Amendment 1 allows.
+- **`PremiumsReceivable`.** Without the second name, the 25 filers get no value. The name gets no
+  `Scope`, because gold drops each scope that it does not list, so a new scope would hide the value.
+  This reason holds for no other wider concept: the project lead fixed this list.
+- **`PolicyholderDeposits` and `PolicyholderWithdrawals`.** For the year 2024 (frame `CY2024`), 17 and
+  18 filers report only the second name, and 2 and 1 filers report both. In one filer the two amounts
+  are equal, so a sum would count them twice. In the other, the value leaves out 796 million USD.
+- **Cost.** `ReinsuranceRecoverables` and the two cash flow concepts can be too low, and
+  `PremiumsReceivable` can be too high. No finding shows it.
+- **Limit.** The count holds one date. It does not say which of the 28 filers have a larger total.
 
 ## Options Considered
 
