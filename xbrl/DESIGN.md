@@ -432,8 +432,15 @@ tree is `NetChangeInCash`.
 | `DepreciationAmortization` | `operating-cash-flow` | step | `OperatingCashFlow` | `NetIncome` | +1 | no |
 | `ShareBasedCompensation` | `operating-cash-flow` | step | `OperatingCashFlow` | `NetIncome` | +1 | no |
 | `CapitalExpenditures` | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`Acquisitions`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`InvestmentPurchases`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | −1 | no |
+| **`InvestmentProceeds`** | `investing-cash-flow` | breakdown | `InvestingCashFlow` | | +1 | no |
 | `DividendsPaid` | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
 | `ShareRepurchases` | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
+| **`DebtIssued`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
+| **`DebtRepaid`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | −1 | no |
+| **`DebtChange`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
+| **`StockIssued`** | `financing-cash-flow` | breakdown | `FinancingCashFlow` | | +1 | no |
 
 - `operating-cash-flow` is a step from `NetIncome`, because the indirect method starts from net
   income. Its other line holds the other adjustments and the changes in working capital. A filer
@@ -781,8 +788,15 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `EarningsPerShareDiluted` | disclosure `PerShare` |
 | `DepreciationAmortization` | item of `operating-cash-flow` |
 | `CapitalExpenditures` | child of `investing-cash-flow` |
+| `Acquisitions` | child of `investing-cash-flow` |
+| `InvestmentPurchases` | child of `investing-cash-flow` |
+| `InvestmentProceeds` | child of `investing-cash-flow` |
 | `DividendsPaid` | child of `financing-cash-flow` |
 | `ShareRepurchases` | child of `financing-cash-flow` |
+| `DebtIssued` | child of `financing-cash-flow` |
+| `DebtRepaid` | child of `financing-cash-flow` |
+| `DebtChange` | child of `financing-cash-flow` |
+| `StockIssued` | child of `financing-cash-flow` |
 | `ShareBasedCompensation` | item of `operating-cash-flow` |
 | `OperatingExpenses` | item of `operating-income` |
 | `PretaxIncome` | top of the income statement |
@@ -1057,6 +1071,8 @@ filing reports its cash flow lines only for this period:
 | Capital expenditures | 151 | `PaymentsToAcquireProductiveAssets`, weight −1 |
 | Other investing cash flow | 13 | other line: proceeds from the sale of equipment |
 | Investing cash flow | −138 | |
+| Stock issued | 1 | `ProceedsFromIssuanceOfCommonStock` |
+| Other financing cash flow | −115 | other line |
 | Financing cash flow | −114 | |
 | Exchange rate effect | −1 | |
 | Net change in cash | 137 | 390 − 138 − 114 − 1. The closed group holds |
@@ -2055,8 +2071,9 @@ pub struct TemplateCheck {
 ### Statement Lines of Each Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code does not hold the concepts
-> and groups of this section yet.
+> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the seven cash
+> flow concepts of "Lines of Every Template". It does not hold the other concepts and groups of this
+> section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2154,7 +2171,10 @@ cash flow total. The remaining filings of each row show no difference.
   flows. 3 filings report a net line and a gross line below it in the tree. In all 3, the total of the
   cash flow fits better with both. So both count, and no rule drops one.
 - **Known limit: an amount counts twice.** This happens where the upper line alone is better. The
-  other line then has the wrong sign.
+  other line then has the wrong sign. For example, the 10-Q of Disney for June 2025 reports the
+  long-term debt repaid of 2,969 million USD and, in a note, the debt repaid of 5,497 million USD.
+  `DebtRepaid` is 8,466 million USD. The 10-Q of the next year reports only the first line, so
+  `DebtRepaid` of the same period becomes 2,969 million USD.
 - **Known limit: fourth quarter.** `core/period/q4-from-fy@1` subtracts nine months from the year. If
   the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
@@ -3003,8 +3023,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-  Four standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
-  Producers"), `CashAndEquivalents`, `IntangibleAssets`, and `DividendsPaid`.
+  Eight standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, and the four sums of
+  "Lines of Every Template".
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the

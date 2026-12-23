@@ -8,6 +8,9 @@
 //! the total, such as cash without restricted cash or debt with finance leases, names its [`Scope`] in
 //! `with_scopes`.
 //!
+//! If no concept equals the whole standard concept, the list is empty. Then only the line total
+//! gives a value, as for `DebtIssued`.
+//!
 //! Each definition names the ID of its alias rule. The rule name is the kebab case of its
 //! standard concept, at version 1, for example `us-gaap/alias/operating-cash-flow@1`.
 //!
@@ -486,10 +489,24 @@ pub const DEBT_DUE_AFTER_YEAR_FIVE_RULE: &str = "us-gaap/alias/debt-due-after-ye
 pub const DEPRECIATION_AMORTIZATION_RULE: &str = "us-gaap/alias/depreciation-amortization@1";
 /// The ID of the alias rule of [`CashFlowConcept::CapitalExpenditures`].
 pub const CAPITAL_EXPENDITURES_RULE: &str = "us-gaap/alias/capital-expenditures@1";
+/// The ID of the alias rule of [`CashFlowConcept::Acquisitions`].
+pub const ACQUISITIONS_RULE: &str = "us-gaap/alias/acquisitions@1";
+/// The ID of the alias rule of [`CashFlowConcept::InvestmentPurchases`].
+pub const INVESTMENT_PURCHASES_RULE: &str = "us-gaap/alias/investment-purchases@1";
+/// The ID of the alias rule of [`CashFlowConcept::InvestmentProceeds`].
+pub const INVESTMENT_PROCEEDS_RULE: &str = "us-gaap/alias/investment-proceeds@1";
 /// The ID of the alias rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_RULE: &str = "us-gaap/alias/dividends-paid@1";
 /// The ID of the alias rule of [`CashFlowConcept::ShareRepurchases`].
 pub const SHARE_REPURCHASES_RULE: &str = "us-gaap/alias/share-repurchases@1";
+/// The ID of the alias rule of [`CashFlowConcept::DebtIssued`].
+pub const DEBT_ISSUED_RULE: &str = "us-gaap/alias/debt-issued@1";
+/// The ID of the alias rule of [`CashFlowConcept::DebtRepaid`].
+pub const DEBT_REPAID_RULE: &str = "us-gaap/alias/debt-repaid@1";
+/// The ID of the alias rule of [`CashFlowConcept::DebtChange`].
+pub const DEBT_CHANGE_RULE: &str = "us-gaap/alias/debt-change@1";
+/// The ID of the alias rule of [`CashFlowConcept::StockIssued`].
+pub const STOCK_ISSUED_RULE: &str = "us-gaap/alias/stock-issued@1";
 /// The ID of the alias rule of [`CashFlowConcept::ShareBasedCompensation`].
 pub const SHARE_BASED_COMPENSATION_RULE: &str = "us-gaap/alias/share-based-compensation@1";
 /// The ID of the alias rule of [`CashFlowConcept::NetChangeInCash`].
@@ -980,6 +997,26 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        CashFlowConcept::Acquisitions.element(),
+        &["PaymentsToAcquireBusinessesNetOfCashAcquired"],
+        ACQUISITIONS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::InvestmentPurchases.element(),
+        // `LINE_TOTAL_CONCEPTS` holds the lines below this total.
+        &["PaymentsToAcquireInvestments"],
+        INVESTMENT_PURCHASES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::InvestmentProceeds.element(),
+        // `LINE_TOTAL_CONCEPTS` holds the lines below this total.
+        &["ProceedsFromSaleMaturityAndCollectionsOfInvestments"],
+        INVESTMENT_PROCEEDS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
         // `PaymentsOfOrdinaryDividends` and `PaymentsOfDividendsCommonStock` are parts.
         // `PART_CONCEPTS` holds them.
@@ -992,6 +1029,37 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         // `PaymentsForRepurchaseOfCommonStock` is a part. `PART_CONCEPTS` holds it.
         &["PaymentsForRepurchaseOfEquity"],
         SHARE_REPURCHASES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::DebtIssued.element(),
+        // No concept equals the whole, so the list is empty. `LINE_TOTAL_CONCEPTS` holds the lines.
+        &[],
+        DEBT_ISSUED_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::DebtRepaid.element(),
+        // No concept equals the whole, so the list is empty. `LINE_TOTAL_CONCEPTS` holds the lines.
+        &[],
+        DEBT_REPAID_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::DebtChange.element(),
+        // The net flows. `DebtIssued` and `DebtRepaid` hold the gross flows.
+        &[
+            "ProceedsFromRepaymentsOfDebt",
+            "ProceedsFromRepaymentsOfShortTermDebt",
+            "ProceedsFromRepaymentsOfCommercialPaper",
+        ],
+        DEBT_CHANGE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        CashFlowConcept::StockIssued.element(),
+        &["ProceedsFromIssuanceOrSaleOfEquity", "ProceedsFromIssuanceOfCommonStock"],
+        STOCK_ISSUED_RULE,
         false,
     ),
     ConceptDefinition::new(
@@ -1903,6 +1971,14 @@ pub const CASH_AND_EQUIVALENTS_TOTAL_RULE: &str = "us-gaap/total/cash-and-equiva
 pub const INTANGIBLE_ASSETS_TOTAL_RULE: &str = "us-gaap/total/intangible-assets@1";
 /// The ID of the line total rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_TOTAL_RULE: &str = "us-gaap/total/dividends-paid@1";
+/// The ID of the line total rule of [`CashFlowConcept::InvestmentPurchases`].
+pub const INVESTMENT_PURCHASES_TOTAL_RULE: &str = "us-gaap/total/investment-purchases@1";
+/// The ID of the line total rule of [`CashFlowConcept::InvestmentProceeds`].
+pub const INVESTMENT_PROCEEDS_TOTAL_RULE: &str = "us-gaap/total/investment-proceeds@1";
+/// The ID of the line total rule of [`CashFlowConcept::DebtIssued`].
+pub const DEBT_ISSUED_TOTAL_RULE: &str = "us-gaap/total/debt-issued@1";
+/// The ID of the line total rule of [`CashFlowConcept::DebtRepaid`].
+pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
@@ -1959,4 +2035,83 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         ],
         &[],
     ),
+    // Filers split each of the next four flows over several concepts, and no filer reports all of
+    // them. Some lines hold others in the calculation tree, such as `RepaymentsOfLongTermDebt`. The
+    // sum still fits the filings better than the upper line alone, except for the replaced parts.
+    // Source: `xbrl/DESIGN.md`, "Lines of Every Template".
+    LineTotalDefinition::new(
+        CashFlowConcept::InvestmentPurchases.element(),
+        &[
+            "PaymentsToAcquireAvailableForSaleSecuritiesDebt",
+            "PaymentsToAcquireHeldToMaturitySecurities",
+            "PaymentsToAcquireMarketableSecurities",
+            "PaymentsToAcquireShortTermInvestments",
+            "PaymentsToAcquireEquitySecuritiesFvNi",
+            "PaymentsToAcquireOtherInvestments",
+            "PaymentsToAcquireMortgageNotesReceivable",
+            "PaymentsToAcquireEquityMethodInvestments",
+        ],
+        INVESTMENT_PURCHASES_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::AtLeastOne),
+    LineTotalDefinition::new(
+        CashFlowConcept::InvestmentProceeds.element(),
+        &[
+            "ProceedsFromSaleOfAvailableForSaleSecuritiesDebt",
+            "ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities",
+            "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities",
+            "ProceedsFromMaturitiesPrepaymentsAndCallsOfHeldToMaturitySecurities",
+            "ProceedsFromSaleAndMaturityOfMarketableSecurities",
+            "ProceedsFromSaleMaturityAndCollectionOfShorttermInvestments",
+            "ProceedsFromSaleOfEquitySecuritiesFvNi",
+            "ProceedsFromSaleAndCollectionOfMortgageNotesReceivable",
+            "ProceedsFromSaleAndMaturityOfOtherInvestments",
+        ],
+        INVESTMENT_PROCEEDS_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::AtLeastOne)
+    .with_replaced_parts(&[(
+        "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities",
+        &[
+            "ProceedsFromSaleOfAvailableForSaleSecuritiesDebt",
+            "ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities",
+        ],
+    )]),
+    LineTotalDefinition::new(
+        CashFlowConcept::DebtIssued.element(),
+        &[
+            "ProceedsFromIssuanceOfDebt",
+            "ProceedsFromIssuanceOfLongTermDebt",
+            "ProceedsFromLinesOfCredit",
+            "ProceedsFromLongTermLinesOfCredit",
+            "ProceedsFromIssuanceOfUnsecuredDebt",
+            "ProceedsFromIssuanceOfSecuredDebt",
+            "ProceedsFromIssuanceOfSeniorLongTermDebt",
+            "ProceedsFromIssuanceOfSubordinatedLongTermDebt",
+            "ProceedsFromNotesPayable",
+            "ProceedsFromFederalHomeLoanBankBorrowings",
+            "ProceedsFromShortTermDebt",
+        ],
+        DEBT_ISSUED_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::AtLeastOne),
+    LineTotalDefinition::new(
+        CashFlowConcept::DebtRepaid.element(),
+        &[
+            "RepaymentsOfDebt",
+            "RepaymentsOfLongTermDebt",
+            "RepaymentsOfLinesOfCredit",
+            "RepaymentsOfLongTermLinesOfCredit",
+            "RepaymentsOfUnsecuredDebt",
+            "RepaymentsOfSecuredDebt",
+            "RepaymentsOfSeniorDebt",
+            "RepaymentsOfConvertibleDebt",
+            "RepaymentsOfSubordinatedDebt",
+            "RepaymentsOfNotesPayable",
+            "RepaymentsOfFederalHomeLoanBankBorrowings",
+            "RepaymentsOfShortTermDebt",
+        ],
+        DEBT_REPAID_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::AtLeastOne),
 ];

@@ -308,6 +308,9 @@ fn expected_cash_flow_of_the_quarter_to_2026_09_30() -> Vec<(Line, Option<BigDec
             standard(CashFlowConcept::CapitalExpenditures),
             Some(millions(151)),
         ),
+        (standard(CashFlowConcept::Acquisitions), None),
+        (standard(CashFlowConcept::InvestmentPurchases), None),
+        (standard(CashFlowConcept::InvestmentProceeds), None),
         (
             other(CashFlowGroup::InvestingCashFlow.name()),
             Some(millions(13)),
@@ -318,9 +321,13 @@ fn expected_cash_flow_of_the_quarter_to_2026_09_30() -> Vec<(Line, Option<BigDec
         ),
         (standard(CashFlowConcept::DividendsPaid), None),
         (standard(CashFlowConcept::ShareRepurchases), None),
+        (standard(CashFlowConcept::DebtIssued), None),
+        (standard(CashFlowConcept::DebtRepaid), None),
+        (standard(CashFlowConcept::DebtChange), None),
+        (standard(CashFlowConcept::StockIssued), Some(millions(1))),
         (
             other(CashFlowGroup::FinancingCashFlow.name()),
-            Some(millions(-114)),
+            Some(millions(-115)),
         ),
         (
             standard(CashFlowConcept::ExchangeRateEffect),

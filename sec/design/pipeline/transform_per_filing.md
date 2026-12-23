@@ -374,6 +374,11 @@ pub struct FilingRows {
   ([ADR 0157](../../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)). A unit of
   `transform_version` 17 or later holds these values. A unit of an older version gets them from a
   full replay, which the project lead starts.
+- `StandardizeFiling` gives candidates of seven cash flow lines of every company, such as
+  `Acquisitions` and `DebtRepaid`
+  ([ADR 0151](../../../docs/adr/0151-statement-lines-per-template.md)). A unit of
+  `transform_version` 18 or later holds them. A unit of an older version gets them from a full
+  replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
