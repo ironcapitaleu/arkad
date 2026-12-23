@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 108 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 114 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -95,6 +95,12 @@ Each value is a duration. The cascade ends with comprehensive income.
 | NoninterestExpense | `bank-pretax-income`, −1 |
 | CompensationExpense | `noninterest-expense`, +1 |
 | OccupancyExpense | `noninterest-expense`, +1 |
+| PremiumsEarned | `insurer-revenue`, +1 |
+| NetInvestmentIncome | `insurer-revenue`, +1 |
+| BenefitsLossesAndExpenses | `insurer-pretax-income`, −1 |
+| PolicyholderBenefitsAndClaims | `benefits-losses-and-expenses`, +1 |
+| PolicyAcquisitionCostAmortization | `benefits-losses-and-expenses`, +1 |
+| InterestCreditedToPolicyholders | `benefits-losses-and-expenses`, +1 |
 
 Note: `Revenue` is narrower than element E80 of Chapter 4. It holds the revenue line the filer
 reports. It leaves out the revenues from "other activities" of E84, such as interest income.
@@ -201,7 +207,8 @@ that names each group in its table
 
 A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
 `bank-liabilities`, `net-interest-income`, `bank-revenue`, `bank-pretax-income`,
-`noninterest-expense`, `bank-investing-cash-flow`, or `bank-financing-cash-flow`. Such a concept
+`noninterest-expense`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
+`insurer-pretax-income`, or `benefits-losses-and-expenses`. Such a concept
 resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
 quarter and the chronology check still apply
 ([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).

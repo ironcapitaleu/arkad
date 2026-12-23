@@ -121,6 +121,11 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
         (BalanceSheetConcept::NonCurrentLiabilities.element(), 2),
         (BalanceSheetConcept::RetainedEarnings.element(), 2),
         (IncomeStatementConcept::OperatingIncome.element(), 4),
+        // The filing reports `CostsAndExpenses`, the second alias.
+        (
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+            4,
+        ),
         (IncomeStatementConcept::InterestExpense.element(), 2),
         (PerShareConcept::EarningsPerShareBasic.element(), 4),
         (PerShareConcept::EarningsPerShareDiluted.element(), 4),
@@ -495,6 +500,10 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
             rule("us-gaap/alias/operating-income@1"),
         ),
         (
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+            rule("us-gaap/alias/benefits-losses-and-expenses@1"),
+        ),
+        (
             IncomeStatementConcept::InterestExpense.element(),
             rule("us-gaap/part/interest-expense@2"),
         ),
@@ -701,6 +710,14 @@ fn expected_short_keys() -> Vec<ShortKey> {
         ),
         june(IncomeStatementConcept::CompensationExpense.element(), 2025),
         june(IncomeStatementConcept::CompensationExpense.element(), 2026),
+        june(
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+            2025,
+        ),
+        june(
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+            2026,
+        ),
         june(CashFlowConcept::DepreciationAmortization.element(), 2025),
         june(CashFlowConcept::DepreciationAmortization.element(), 2026),
         june(PerShareConcept::EarningsPerShareBasic.element(), 2025),

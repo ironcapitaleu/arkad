@@ -1477,6 +1477,30 @@ mod tests {
                 IncomeStatementConcept::OccupancyExpense.element(),
                 "us-gaap/alias/occupancy-expense@1",
             ),
+            (
+                IncomeStatementConcept::PremiumsEarned.element(),
+                "us-gaap/alias/premiums-earned@1",
+            ),
+            (
+                IncomeStatementConcept::NetInvestmentIncome.element(),
+                "us-gaap/alias/net-investment-income@1",
+            ),
+            (
+                IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+                "us-gaap/alias/benefits-losses-and-expenses@1",
+            ),
+            (
+                IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+                "us-gaap/alias/policyholder-benefits-and-claims@1",
+            ),
+            (
+                IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+                "us-gaap/alias/policy-acquisition-cost-amortization@1",
+            ),
+            (
+                IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
+                "us-gaap/alias/interest-credited-to-policyholders@1",
+            ),
         ];
 
         let result: Vec<(CanonicalElementKind, &str)> = us_gaap
@@ -2819,7 +2843,7 @@ mod tests {
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const INCOME_STATEMENT: [CanonicalElementKind; 20] = [
+    const INCOME_STATEMENT: [CanonicalElementKind; 26] = [
         IncomeStatementConcept::CostOfRevenue.element(),
         IncomeStatementConcept::GrossProfit.element(),
         IncomeStatementConcept::SellingGeneralAdmin.element(),
@@ -2840,6 +2864,12 @@ mod tests {
         IncomeStatementConcept::NoninterestExpense.element(),
         IncomeStatementConcept::CompensationExpense.element(),
         IncomeStatementConcept::OccupancyExpense.element(),
+        IncomeStatementConcept::PremiumsEarned.element(),
+        IncomeStatementConcept::NetInvestmentIncome.element(),
+        IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+        IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
     ];
 
     /// The cash flow concepts of [`mappings::OPTIONAL_CONCEPTS`].
@@ -4080,6 +4110,54 @@ mod tests {
                 IncomeStatementConcept::OccupancyExpense.element(),
                 rule("us-gaap/alias/occupancy-expense@1"),
                 vec![concept("us-gaap", "OccupancyNet")],
+            ),
+            (
+                IncomeStatementConcept::PremiumsEarned.element(),
+                rule("us-gaap/alias/premiums-earned@1"),
+                vec![concept("us-gaap", "PremiumsEarnedNet")],
+            ),
+            (
+                IncomeStatementConcept::NetInvestmentIncome.element(),
+                rule("us-gaap/alias/net-investment-income@1"),
+                vec![
+                    concept("us-gaap", "NetInvestmentIncome"),
+                    concept("us-gaap", "InvestmentIncomeNet"),
+                ],
+            ),
+            (
+                IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+                rule("us-gaap/alias/benefits-losses-and-expenses@1"),
+                vec![
+                    concept("us-gaap", "BenefitsLossesAndExpenses"),
+                    concept("us-gaap", "CostsAndExpenses"),
+                ],
+            ),
+            (
+                IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+                rule("us-gaap/alias/policyholder-benefits-and-claims@1"),
+                vec![
+                    concept("us-gaap", "PolicyholderBenefitsAndClaimsIncurredNet"),
+                    concept(
+                        "us-gaap",
+                        "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+                    ),
+                ],
+            ),
+            (
+                IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+                rule("us-gaap/alias/policy-acquisition-cost-amortization@1"),
+                vec![concept(
+                    "us-gaap",
+                    "DeferredPolicyAcquisitionCostAmortizationExpense",
+                )],
+            ),
+            (
+                IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
+                rule("us-gaap/alias/interest-credited-to-policyholders@1"),
+                vec![concept(
+                    "us-gaap",
+                    "InterestCreditedToPolicyholdersAccountBalances",
+                )],
             ),
         ];
 
@@ -7680,6 +7758,121 @@ mod tests {
         )];
 
         let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_premiums_earned_for_the_2025_income_statement_of_progressive() {
+        let facts = facts_of(&[("PremiumsEarnedNet", "81661000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/premiums-earned@1"),
+            BigDecimal::from(81_661_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::PremiumsEarned.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_net_investment_income_for_the_2025_income_statement_of_progressive() {
+        let facts = facts_of(&[
+            ("NetInvestmentIncome", "3549000000"),
+            ("InvestmentIncomeNet", "4276000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/net-investment-income@1"),
+            BigDecimal::from(3_549_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::NetInvestmentIncome.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_benefits_and_claims_for_the_2025_income_statement_of_progressive() {
+        let facts = facts_of(&[
+            ("PolicyholderBenefitsAndClaimsIncurredNet", "53959000000"),
+            (
+                "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+                "53959000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policyholder-benefits-and-claims@1"),
+            BigDecimal::from(53_959_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_incurred_claims_when_the_filing_reports_only_the_roll_forward_of_the_liability()
+     {
+        let facts = facts_of(&[(
+            "LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+            "53959000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policyholder-benefits-and-claims@1"),
+            BigDecimal::from(53_959_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_benefits_losses_and_expenses_for_the_2025_income_statement_of_progressive() {
+        let facts = facts_of(&[("BenefitsLossesAndExpenses", "73448000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/benefits-losses-and-expenses@1"),
+            BigDecimal::from(73_448_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_benefits_losses_and_expenses_when_the_filing_reports_only_operating_expenses()
+    {
+        let facts = facts_of(&[("OperatingExpenses", "900000000")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        );
 
         assert_eq!(result, expected_result);
     }

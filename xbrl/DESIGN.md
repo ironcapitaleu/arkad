@@ -833,6 +833,9 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `NetInterestIncome`, `NoninterestIncome` | child of `bank-revenue` |
 | `ProvisionForCreditLosses`, `NoninterestExpense` | child of `bank-pretax-income` |
 | `CompensationExpense`, `OccupancyExpense` | child of `noninterest-expense` |
+| `PremiumsEarned`, `NetInvestmentIncome` | child of `insurer-revenue` |
+| `BenefitsLossesAndExpenses` | item of `insurer-pretax-income` |
+| `PolicyholderBenefitsAndClaims`, `PolicyAcquisitionCostAmortization`, `InterestCreditedToPolicyholders` | child of `benefits-losses-and-expenses` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
@@ -2105,8 +2108,8 @@ pub struct TemplateCheck {
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
-> "Lines of Every Template" and of "Lines of the Bank". It does not hold the concepts of the insurer
-> and the groups of the two templates yet.
+> "Lines of Every Template", of "Lines of the Bank", and of the income statement of the insurer. It does
+> not hold the other concepts and the groups of the two templates yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2405,6 +2408,15 @@ The groups of the insurer template. All are open:
   out the claims.
 - **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` is
   no row and no term for an insurer (rule 7 of "Layout of a Template").
+- **A company of another template can have these values.** An industrial company that reports
+  `CostsAndExpenses` gets `BenefitsLossesAndExpenses`, and one that reports `InvestmentIncomeNet` gets
+  `NetInvestmentIncome`. `Statement` gives them no line
+  ([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)).
+- **Known limit.** `PolicyholderBenefitsAndClaims` can be too low. Its second alias holds only the
+  claims, and it counts if the filing does not report the first.
+- **Known limit.** `NetInvestmentIncome` and `InvestmentIncomeNet` can differ: Progressive reports 3,549
+  and 4,276 million USD for 2025. If a 10-K reports the first and its 10-Qs only the second, the
+  derived fourth quarter mixes the two.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
   future policy benefits with the claims. The negative other check finds them.
 - **Template check.** One check holds for the insurer:
@@ -3018,7 +3030,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
   one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
-  (see "Lines of Every Template"). A concept that is wider than its standard
+  (see "Lines of Every Template"). A later concept that is no part can still be narrower than the
+  first, as for `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider
+  than its standard
   concept joins only if its values name a scope, as the debt with finance leases does. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
