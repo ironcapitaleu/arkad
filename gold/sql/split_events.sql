@@ -451,7 +451,9 @@ WITH RECURSIVE
         average.period_start,
         average.period_end,
         CAST(average.shares AS FLOAT64) AS shares,
-        CAST(average.earnings_per_share AS FLOAT64) AS earnings
+        CAST(average.earnings_per_share AS FLOAT64) AS earnings,
+        average.net_income,
+        average.net_income_to_parent
       FROM `${gold}.mirror_average_shares` AS average
       WHERE NOT EXISTS (
         SELECT 1
@@ -489,7 +491,14 @@ WITH RECURSIVE
         period_end,
         LAG(filed) OVER by_filing AS previous_filed,
         shares / LAG(shares) OVER by_filing AS ratio,
-        SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio
+        SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio,
+        ABS(ABS(net_income) - ABS(LAG(net_income) OVER by_filing))
+          <= 0.1 * GREATEST(ABS(net_income), ABS(LAG(net_income) OVER by_filing)) AS is_same_income,
+        ABS(ABS(net_income_to_parent) - ABS(LAG(net_income_to_parent) OVER by_filing))
+          <= 0.1 * GREATEST(
+            ABS(net_income_to_parent),
+            ABS(LAG(net_income_to_parent) OVER by_filing)
+          ) AS is_same_income_to_parent
       FROM averages
       WINDOW by_filing AS (
         PARTITION BY cik, period_start, period_end
@@ -500,8 +509,11 @@ WITH RECURSIVE
   -- The pairs that show a split of their own, numbered per company in the order of filing. The
   -- earnings per share confirm a split: they change by the inverse of its ratio, within half of the
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
-  -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out. A pair shows
-  -- no split of its own in three cases:
+  -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out. A split changes
+  -- no amount of money, so the net income of the period must be the same, within 10% for a correction.
+  -- Its sign does not count either. After a merger, a filing can show the past of the other company,
+  -- with another income. One of the two incomes is enough. If the filings share no income, the pair stays. A pair shows no split of its own
+  -- in three cases:
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
@@ -559,6 +571,12 @@ WITH RECURSIVE
       )
     WHERE pair.split IS NOT NULL
       AND ABS(SAFE.LN(ABS(pair.earnings_ratio)) + LN(pair.ratio)) < ABS(LN(pair.ratio)) / 2
+      AND COALESCE(
+        pair.is_same_income OR pair.is_same_income_to_parent,
+        pair.is_same_income,
+        pair.is_same_income_to_parent,
+        TRUE
+      )
       AND event.cik IS NULL
   ),
   -- For each such pair, the first later pair whose first filing is not older than the filing that

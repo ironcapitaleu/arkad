@@ -63,6 +63,18 @@
       "type": "STRING",
       "mode": "NULLABLE",
       "description": "The key of the silver unit that holds the average"
+    },
+    {
+      "name": "net_income",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The net income of the same filing and period with the part of the noncontrolling interest, null if the filing gives none or the transform blocked it"
+    },
+    {
+      "name": "net_income_to_parent",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The net income of the same filing and period without the part of the noncontrolling interest, null if the filing gives none or the transform blocked it"
     }
   ]
 }

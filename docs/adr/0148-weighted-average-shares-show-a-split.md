@@ -117,6 +117,37 @@ million shares, so it is probably no split.
 
 Source: `gold.mirror_average_shares` and `gold.split_events` in dev, on 2026-12-23.
 
+## Amendment 3: The Net Income Must Stay the Same
+
+Date: 2026-12-23. Decided by: the agent of [STA-979](https://linear.app/state-machine/issue/STA-979),
+accessed 2026-12-23. Reason: after a merger, the averages and the earnings per share of a past period
+can change like in a split.
+
+After a merger, a filing can show the past of the other company. BigBear.ai shows 11,662,811 shares
+for a quarter of 2021 in one filing and 105,000,000 in the next one. That is 9:1, and the earnings per
+share confirm it. But the loss belongs to another company.
+
+**A pair shows a split only if the net income of the period is the same in both filings, within 10%.**
+The sign does not count. The net income or the net income of the parent is enough. If the filings
+share neither, the pair stays.
+
+A test ran the new `split_events` on the averages of dev, with the net income from the bulk file:
+
+- 30 of the 526 splits from averages drop out. 3 more move to a later filing.
+- For 26 of the 30, the company reported a completed acquisition (item 2.01 of Form 8-K) between the
+  two filings. BigBear.ai, Spruce Power, and Hagerty are among them.
+- About 3 of the 30 are probably real splits: Phoenix Companies, Dolphin Entertainment, and
+  Quantum X Labs. They changed the net income of the period too. Gold misses them now.
+- The limit of 10% lies in a gap. INVO Fertility corrects its income by 7.3% and Armata by 9.9%,
+  and both keep their split. The smallest change of a merger is 15%, at AgileThought.
+
+Rejected: an exact match of the income. It drops the splits of companies with a small correction.
+
+Sources: `gold.mirror_average_shares` and `gold.split_events` in dev, on 2026-12-23, the file
+`companyfacts.zip` of the SEC, and its submissions API
+([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
+accessed 2026-12-23).
+
 ## Options Considered
 
 | Option | Found | Verdict |
