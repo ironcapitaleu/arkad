@@ -1,4 +1,4 @@
-# ADR 0158: A Line Total Never Hides a Filed Value or a Conflict
+# ADR 0158: Zero, Missing, and Conflicting Lines in the Forms of a Line Total
 
 | Field | Value |
 | ----- | ----- |

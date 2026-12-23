@@ -2814,6 +2814,28 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_candidate_when_the_lines_cover_different_periods_and_the_line_total_needs_one()
+     {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[
+            ("RepaymentsOfSecuredDebt", "300000000"),
+            ("RepaymentsOfNotesPayable", "20000000"),
+        ]);
+        facts[1].context.period = Period::Duration(
+            Duration::from_dates(date(2023, 9, 30), date(2024, 9, 28))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_a_blocked_candidate_when_an_upper_line_has_a_conflict() {
         let plugin = line_total_plugin(repayments_total());
         let registry = registry_of(&plugin);
