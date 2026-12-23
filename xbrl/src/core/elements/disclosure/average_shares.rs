@@ -8,8 +8,9 @@ use crate::core::elements::{Cadence, Measured, Timed};
 innermost_concepts! {
     /// The average number of common shares outstanding over a period, weighted by time.
     ///
-    /// Earnings per share divide by it. It adds to no line of a statement and does not add over
-    /// periods. Each value is in `shares`.
+    /// A company divides its earnings by it to get earnings per share. The diluted average also
+    /// counts securities that can become common shares. It adds to no line of a statement and does
+    /// not add over periods. Each value is in `shares`.
     pub enum AverageSharesConcept in Disclosure(DisclosureConcept::AverageShares) {
         /// The weighted average shares of basic earnings per share.
         WeightedAverageSharesBasic => "Weighted Average Shares (Basic)",
@@ -61,12 +62,13 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_cadence_when_filed_for_weighted_average_shares_diluted() {
-        let element = AverageSharesConcept::WeightedAverageSharesDiluted.element();
+    fn should_give_the_cadence_when_filed_for_both_averages() {
+        let basic = AverageSharesConcept::WeightedAverageSharesBasic.element();
+        let diluted = AverageSharesConcept::WeightedAverageSharesDiluted.element();
 
-        let expected_result = Cadence::WhenFiled;
+        let expected_result = (Cadence::WhenFiled, Cadence::WhenFiled);
 
-        let result = element.cadence();
+        let result = (basic.cadence(), diluted.cadence());
 
         assert_eq!(result, expected_result);
     }

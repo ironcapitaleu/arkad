@@ -78,7 +78,8 @@ within 0.5%.
 files of the third quarters of 2023 and 2024, for 4,480 companies, on 2026-12-23. 237 changes are
 within 0.5% of a split ratio. Gold already had 216 of these splits. Of the 21 others:
 
-- 15 are changes that gold has no split for, such as Walmart, 3:1 in 2024.
+- 15 are changes that gold has no split for, such as Walmart, 3:1 in 2024. No one has compared each
+  of the other 14 with an announcement of the company.
 - 2, Amphenol and Rigel, are splits that gold gives to a filing about half a year later.
 - 2, Agenus and Lowell Farms, look like values in a wrong scale. This is the reason for item 5.
 - 2 are companies outside gold.
@@ -95,3 +96,25 @@ within 0.5% of a split ratio. Gold already had 216 of these splits. Of the 21 ot
   rules stay.
 - Silver holds the diluted average although no rule reads it. To add it later costs another full
   replay.
+
+## Open Questions
+
+- How many of the new splits of the third rule are real? A review of the splits after the full run
+  of gold answers it.
+
+## Sources
+
+- The restatement after a split: SEC staff, Topic 4.D, which cites ASC 260-10-55-12
+  ([Codification of Staff Accounting Bulletins, Topic 4](https://www.sec.gov/interps/account/sabcodet4.htm),
+  accessed 2026-12-23).
+- The 12 splits: ADR 0145, Amendment 1. Their averages: `data.sec.gov/api/xbrl/companyconcept`, with
+  the CIK and the two elements `WeightedAverageNumberOfSharesOutstandingBasic` and
+  `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, read on 2026-12-23.
+- The 4,480 companies: `silver.as_is_facts_all_units` in dev with `source = 'notes'`, the unit keys
+  `2023q3` and `2024q3`, and the same elements without dimensions, compared with `gold.split_events`,
+  on 2026-12-23.
+- The 97 companies: the companies of `gold.split_events` with a split filed in the third quarter of
+  2024 that are also among the 4,480, on 2026-12-23.
+- The 65 changes: `gold.mirror_share_counts` in dev, the places `class` of `SharesOutstanding` in two
+  filings for one date, on 2026-12-23.
+- The 42%: ADR 0145, Amendment 1.

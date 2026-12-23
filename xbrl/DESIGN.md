@@ -464,8 +464,8 @@ sum implements the trait `Summed` (see "Extension Model").
 - `DebtMaturities`: the maturity ladder and its total (see "Debt Maturities").
 - `ShareCount`: 17 share counts, such as `SharesOutstanding`, the common shares outstanding at an
   instant (see "Shares Outstanding" and "Share Counts as Filed").
-- `AverageShares`: `WeightedAverageSharesBasic` and `WeightedAverageSharesDiluted`, the shares that
-  earnings per share divide by (see "Weighted Average Shares").
+- `AverageShares`: `WeightedAverageSharesBasic` and `WeightedAverageSharesDiluted`, the averages
+  behind earnings per share (see "Weighted Average Shares").
 - Segments are not a disclosure. A segment value is a standard concept with a member of a segment
   axis, and "Segment Values" says how the tree applies to it.
 
@@ -861,7 +861,6 @@ child, with no change to the groups above.
 | Interest income | `InvestmentIncomeInterest` | 1,612 | other non-operating income |
 | Acquisitions | `PaymentsToAcquireBusinessesNetOfCashAcquired` | 1,328 | other investing cash flow |
 | Debt issued and repaid | `ProceedsFromIssuanceOfLongTermDebt`, `RepaymentsOfLongTermDebt` | 898, 1,132 | other financing cash flow |
-| Weighted average shares | `WeightedAverageNumberOfSharesOutstandingBasic` | 5,218 | disclosure `AverageShares` |
 
 #### Alias Lists After the Tree
 
@@ -1855,7 +1854,8 @@ at a date after the end of the period
 ### Weighted Average Shares
 
 The disclosure `AverageShares` holds the average number of common shares outstanding over a period,
-weighted by time. Earnings per share divide by it.
+weighted by time. A company divides its earnings by it to get earnings per share. The diluted average
+also counts securities that can become common shares.
 
 | Standard concept | US GAAP elements, in order |
 | ---------------- | -------------------------- |

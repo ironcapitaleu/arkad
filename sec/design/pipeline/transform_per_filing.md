@@ -353,6 +353,11 @@ pub struct FilingRows {
   both. `xbrl/DESIGN.md`, "Share Counts as Filed", lists the concepts and the elements. A unit of
   `transform_version` 11 or later holds them. A unit of an older version gets them from the full
   replay of STA-896, which the project lead starts.
+- `StandardizeFiling` gives one candidate per filed weighted average of shares without dimensions,
+  basic and diluted
+  ([ADR 0148](../../../docs/adr/0148-weighted-average-shares-show-a-split.md)). A unit of
+  `transform_version` 12 or later holds them. A unit of an older version gets them from a full
+  replay, which the project lead starts.
 - `StandardizeFiling` assigns the industry template of the consolidated company from the facts after
   the dedup ([ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md)). A filing without
   `Assets` near its period of report gets no template. An IFRS filing gets no template either.

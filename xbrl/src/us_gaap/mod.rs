@@ -3463,6 +3463,41 @@ mod tests {
     }
 
     #[test]
+    fn should_return_average_shares_concepts_in_priority_order_when_created() {
+        let us_gaap = UsGaap::new();
+        let averages = [
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+        ];
+
+        let expected_result = vec![
+            vec![
+                concept("us-gaap", "WeightedAverageNumberOfSharesOutstandingBasic"),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                ),
+            ],
+            vec![
+                concept("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                ),
+            ],
+        ];
+
+        let result: Vec<Vec<ConceptName>> = us_gaap
+            .aliases()
+            .iter()
+            .filter(|aliases| averages.contains(&aliases.element))
+            .map(|aliases| aliases.concepts.clone())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_income_statement_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
 
