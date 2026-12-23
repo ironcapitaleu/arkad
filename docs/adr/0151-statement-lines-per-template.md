@@ -80,7 +80,7 @@ options on the 105 fixture filings of `xbrl`, without dimensions. A temporary te
 - **Cost.** The value can leave out a sibling, and no finding shows it.
 - **Limit.** The 105 filings are of 33 companies. If more than 5% of the filings of a larger sample
   that report `ProceedsFromIssuanceOfCommonStock` without the total also report a sibling, decide
-  `StockIssued` again.
+  `StockIssued` again. The fixture filings give 1 of 23, or 4%.
 
 **A later concept uses the part rule.** It uses an alias list with a part only if a count shows that the
 part rule loses correct values, as for `DebtChange`.
