@@ -91,6 +91,31 @@ Source: the file `companyfacts.zip` of the SEC
 ([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
 accessed 2026-12-23), and `gold.split_events` and `gold.mirror_filings` in dev, on 2026-12-23.
 
+## Amendment 2: The Shortest Period Decides Between Two Ratios
+
+Date: 2026-12-23. Decided by: the agent of [STA-979](https://linear.app/state-machine/issue/STA-979),
+accessed 2026-12-23. Reason: two periods of one filing can show different ratios, and gold had no
+order between them. So the ratio of a split changed from one build to the next.
+
+**The period with the latest earlier filing counts, then the shortest one, then the latest one.**
+Fewer changes of the share count fall into a short period, so its average is more exact. The length
+counts in quarters.
+
+On 2026-12-23, 7 filings in dev showed two ratios. Gold takes the split of 3 of them from an average:
+
+| CIK | Filed | Quarter | Longer period |
+| --- | ----- | ------- | ------------- |
+| 1208261 | 2013-11-19 | 1:30 | 1:15 |
+| 1585608 | 2025-11-14 | 1:25 | 1:31 |
+| 1817004 | 2025-08-14 | 50:1 | 54:1 |
+
+Rejected: the change that is closest to its split ratio counts. It gives 1:15 for CIK 1208261. The
+loss per share of the longer period grows by 30 there, which supports 1:30. No one has compared the
+three splits with an announcement of the company. The average of CIK 1817004 grows by about 100
+million shares, so it is probably no split.
+
+Source: `gold.mirror_average_shares` and `gold.split_events` in dev, on 2026-12-23.
+
 ## Options Considered
 
 | Option | Found | Verdict |

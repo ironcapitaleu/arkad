@@ -510,8 +510,10 @@ WITH RECURSIVE
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
-  -- If two periods of one filing show different ratios, the shortest period comes first, then the latest
-  -- one. Fewer changes of the share count fall into a short period, so its average is more exact.
+  -- If two periods of one filing show different ratios, the one with the latest earlier filing comes
+  -- first, then the shortest one, then the latest one. Fewer changes of the share count fall into a
+  -- short period, so its average is more exact. The length counts in quarters, so a leap day or a 53rd
+  -- week makes no difference.
   average_splits AS (
     SELECT
       pair.cik,
@@ -527,8 +529,9 @@ WITH RECURSIVE
           pair.previous_filed DESC,
           pair.accepted,
           pair.filing_id,
-          DATE_DIFF(pair.period_end, pair.period_start, DAY),
-          pair.period_end DESC
+          ROUND(DATE_DIFF(pair.period_end, pair.period_start, DAY) / 91),
+          pair.period_end DESC,
+          pair.period_start DESC
       ) AS position
     FROM average_pairs AS pair
     LEFT JOIN counted_events AS event

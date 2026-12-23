@@ -94,5 +94,101 @@
     "accepted": null,
     "source": "instance",
     "unit_key": "2025-11-14"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000001",
+    "cik": "0000000003",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "shares": 2500,
+    "earnings_per_share": -1.0,
+    "filed": "2025-03-03",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2025-03-03"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000001",
+    "cik": "0000000003",
+    "period_start": "2023-01-01",
+    "period_end": "2023-12-31",
+    "shares": 3100,
+    "earnings_per_share": -1.0,
+    "filed": "2025-03-03",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2025-03-03"
+  },
+  {
+    "filing_id": "sec:0000000003-26-000002",
+    "cik": "0000000003",
+    "period_start": "2024-01-01",
+    "period_end": "2024-12-31",
+    "shares": 100,
+    "earnings_per_share": -25.0,
+    "filed": "2026-03-02",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2026-03-02"
+  },
+  {
+    "filing_id": "sec:0000000003-26-000002",
+    "cik": "0000000003",
+    "period_start": "2023-01-01",
+    "period_end": "2023-12-31",
+    "shares": 100,
+    "earnings_per_share": -31.0,
+    "filed": "2026-03-02",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2026-03-02"
+  },
+  {
+    "filing_id": "sec:0000000004-24-000001",
+    "cik": "0000000004",
+    "period_start": "2024-01-01",
+    "period_end": "2024-03-31",
+    "shares": 3100,
+    "earnings_per_share": -1.0,
+    "filed": "2024-05-10",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2024-05-10"
+  },
+  {
+    "filing_id": "sec:0000000004-24-000002",
+    "cik": "0000000004",
+    "period_start": "2024-01-01",
+    "period_end": "2024-09-30",
+    "shares": 2500,
+    "earnings_per_share": -1.0,
+    "filed": "2024-11-13",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2024-11-13"
+  },
+  {
+    "filing_id": "sec:0000000004-25-000003",
+    "cik": "0000000004",
+    "period_start": "2024-01-01",
+    "period_end": "2024-03-31",
+    "shares": 100,
+    "earnings_per_share": -31.0,
+    "filed": "2025-03-03",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2025-03-03"
+  },
+  {
+    "filing_id": "sec:0000000004-25-000003",
+    "cik": "0000000004",
+    "period_start": "2024-01-01",
+    "period_end": "2024-09-30",
+    "shares": 100,
+    "earnings_per_share": -25.0,
+    "filed": "2025-03-03",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2025-03-03"
   }
 ]
