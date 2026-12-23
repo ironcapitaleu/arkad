@@ -644,7 +644,7 @@ The checks run in the series step, on the values without dimensions after
    zero. Each child of these groups is a part of the parent with the same sign. A negative other
    line means that two children overlap, or that an alias list holds a wider concept. A failure is a
    `NegativeOther` finding. Other lines of steps and of equity can be negative, so they get no
-   check.
+   check. Planned: `assets` and `liabilities` join (see "Statement Lines of Each Template").
 4. **Cash roll forward.** The opening balance plus `NetChangeInCash` must equal the closing
    balance. A failure is a `RollForwardMismatch` finding
    ([ADR 0052](../docs/adr/0052-change-in-cash-against-two-balances.md)).
@@ -1917,9 +1917,9 @@ pub struct TemplateCheck {
   concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
   broker-dealer and real estate. In the code, the three lists of each template are empty. Metrics are
   part of gold.
-- **Concepts without a row.** A fourth list of a template, planned, names the children of
-  `statement::groups()` that are no row and no term of an other line in its layout. Only the insurer
-  has one: `ShortTermInvestments`. The concept still resolves, and its group still checks and derives.
+- **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule. A fourth
+  list of a template, planned, names each further concept that is no row and no term of an other
+  line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
 - **Groups.** No template removes a group. Whether a balance sheet is classified is a fact of the
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
   `liabilities` give no derivation and no check for its period of report.
@@ -1942,7 +1942,8 @@ decreases the other share of a template.
 The table gives the median other share of the 10-Ks of fiscal year 2025, with the lines of
 "Placement of the Concepts" and with the lines of this section. The base of `Assets` and
 `Liabilities` is the total. The base of a cash flow total is the sum of the absolute values of its
-lines and its other line.
+lines and its other line. Both shares of a cash flow total use the lines after the change as the
+base.
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
@@ -1963,7 +1964,9 @@ other share without a new name, so the overlaps count too. The other line is neg
 
 `assets` and `liabilities` join the groups of the negative other check, for every template (see
 "Checks the Tree Gives"). The check reads the one other line of each parent. So it also covers a
-balance sheet without current subtotals. An overlap that leaves the other line positive gives no
+balance sheet without current subtotals. Rules 1, 6, and 7 of "Layout of a Template" hold for the
+check too. The finding names the parent and each concept that counts in the other line, such as
+`LoansNet`. Its confidence is the weakest of these values. An overlap that leaves the other line positive gives no
 finding. For example, a company can hold its current lease liability in `AccruedLiabilitiesCurrent`
 and report `OperatingLeaseLiabilityCurrent` in a note.
 
