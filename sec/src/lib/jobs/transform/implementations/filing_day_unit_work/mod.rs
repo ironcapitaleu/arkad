@@ -3,8 +3,9 @@
 //! Provides [`FilingDayUnitWork`], the [`UnitWork`] of a transform task whose unit is one filed
 //! date.
 //!
-//! The work first reads the latest SIC of each company from the Notes filings of the dataset store.
-//! Then it reads the stored documents of the day twice. The first pass learns the inputs of the
+//! The work first reads the list files of the dataset store once, for its own units and the Notes
+//! units. Then it reads the latest SIC of each company from the Notes filings.
+//! Next, it reads the stored documents of the day twice. The first pass learns the inputs of the
 //! unit, because rule 1 of a write needs them before the writer starts. If the day skips by rule 2,
 //! the work parses nothing. Otherwise the second pass runs the threads of the day and writes the
 //! six units of the key, and then the list file of the task.
@@ -27,8 +28,8 @@ use storage::{ListRepository, ReadRepository, WriteRepository};
 
 use crate::datasets::implementations::{UnitInput, UnitKind};
 use crate::datasets::{
-    SourceKind, TaskAttempt, TaskLocation, TransformUnitStart, TransformUnitWriter, UnitSpec,
-    write_task_manifest,
+    ArrowRow, FilingRow, SourceKind, TaskAttempt, TaskLocation, TransformUnitStart,
+    TransformUnitWriter, UnitManifestRow, UnitSpec, read_unit_snapshot, write_task_manifest,
 };
 use crate::jobs::transform::{
     FilingDayStores, PlannedUnit, RejectionHook, UnitOutcome, UnitWork, read_filing_day_inputs,
@@ -95,17 +96,23 @@ where
     ///   reach the writer.
     /// - [`FilingDayUnitError::UnexpectedInputChange`] if the second read finds other inputs than
     ///   the first. A later run writes the day again.
-    /// - [`FilingDayUnitError::FailedUnitWrite`] if the writer does not start or finish the units,
-    ///   or does not write the list file. The finish fails if too many filings are rejected.
+    /// - [`FilingDayUnitError::FailedUnitWrite`] if the work does not read the list files, does not
+    ///   finish the units, or does not write its list file. The finish fails if too many filings are
+    ///   rejected.
     async fn write_unit(&self, unit: &PlannedUnit) -> Result<UnitOutcome, FilingDayUnitError> {
         let date: Date = unit.unit_key.parse().map_err(|error: jiff::Error| {
             FilingDayUnitError::InvalidUnitKey {
                 reason: error.to_string(),
             }
         })?;
+        let snapshot = read_unit_snapshot(self.datasets, |row| {
+            is_unit_of_day(row, &unit.unit_key) || is_notes_unit_of_filings(row)
+        })
+        .await
+        .map_err(|error| FilingDayUnitError::FailedUnitWrite(error.into()))?;
         // Both passes take the same value, so a Notes unit that a run writes between them changes
         // no input.
-        let notes_industries = read_notes_industries(self.datasets, date)
+        let notes_industries = read_notes_industries(self.datasets, &snapshot, date)
             .await
             .map(Arc::new)
             .map_err(FilingDayUnitError::FailedIndustryRead)?;
@@ -125,10 +132,7 @@ where
             attempt: self.attempt,
             ingestion_mode: self.ingestion_mode,
         };
-        let mut writer = match TransformUnitWriter::start(self.datasets, spec)
-            .await
-            .map_err(FilingDayUnitError::FailedUnitWrite)?
-        {
+        let mut writer = match TransformUnitWriter::start_from(self.datasets, spec, &snapshot) {
             TransformUnitStart::Skipped => return Ok(UnitOutcome::Skipped),
             TransformUnitStart::Write(writer) => writer,
         };
@@ -159,6 +163,18 @@ where
             .map_err(FilingDayUnitError::FailedUnitWrite)?;
         Ok(outcome)
     }
+}
+
+/// Returns whether the row is a unit of the day `unit_key` in one of the six datasets.
+fn is_unit_of_day(row: &UnitManifestRow, unit_key: &str) -> bool {
+    row.source == Some(SourceKind::Instance)
+        && row.unit_kind == UnitKind::FilingDay
+        && row.unit_key == unit_key
+}
+
+/// Returns whether the row is a Notes unit of `filings`, which gives the SIC of a company.
+fn is_notes_unit_of_filings(row: &UnitManifestRow) -> bool {
+    row.source == Some(SourceKind::Notes) && row.dataset == FilingRow::DATASET
 }
 
 /// Returns the unit input of a raw document: its key and SHA-256. An [`InputDocument`] names no
@@ -218,14 +234,14 @@ mod tests {
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
-    use crate::datasets::UnitWriteError;
     use crate::datasets::{
-        ArrowRow, AsIsFactRow, FilingRow, RowFilter, SicSource, current_units, read_rows,
+        AsIsFactRow, RowFilter, SicSource, UnitReadError, UnitWriteError, current_units, read_rows,
     };
     use crate::implementations::filing_machine::RejectedFiling;
     use crate::jobs::transform::FilingDayPipelineError;
     use crate::shared::filing_day_reader::FilingDayReaderError;
     use crate::shared::filing_documents_ref::instance_key;
+    use crate::tests::fixtures::sample_counting_store::CountingStore;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_filing_day::{
         DAY, DayStores, SUBMISSIONS, day_stores, filing, store_day,
@@ -298,6 +314,66 @@ mod tests {
             workers: WORKERS,
             on_rejected: RejectionHook(&ignore_rejected),
         }
+    }
+
+    #[tokio::test]
+    async fn should_read_the_list_files_once_when_the_work_writes_the_units() {
+        let roots = roots().await;
+        write_notes_filings(
+            &roots.datasets,
+            "2026q3",
+            Some(FETCHED_AT),
+            &[EARLIER_FILING],
+        )
+        .await;
+        let store = CountingStore::new(roots.datasets.clone());
+        let work = FilingDayUnitWork {
+            stores: day_stores(roots.raw.path()),
+            datasets: &store,
+            context: us_gaap_context(),
+            ingestion_mode: IngestionMode::Incremental,
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 0,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
+        };
+
+        // One listing, and one read of the one list file.
+        let expected_result = (1, 1);
+
+        work.write_unit(&unit(&DAY.to_string()))
+            .await
+            .expect("Given a stored day, the write should always succeed");
+        let result = store.counts();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_unit_write_when_a_list_file_is_not_valid() {
+        let roots = roots().await;
+        let key = DocumentKey::new("unit_manifests/execution=e/task=0-0.parquet")
+            .expect("Given a hardcoded valid relative path, the key should always build");
+        roots
+            .datasets
+            .persist(Blob::new(key, "not a list file"))
+            .await
+            .expect("Given an empty store, the write should always succeed");
+
+        let expected_result = true;
+
+        // Leaves out the reason of the decoder, which can change with its version.
+        let result = matches!(
+            work(&roots).write_unit(&unit(&DAY.to_string())).await,
+            Err(FilingDayUnitError::FailedUnitWrite(
+                UnitWriteError::FailedCurrentUnitRead(UnitReadError::FailedManifestDecoding { .. })
+            ))
+        );
+
+        assert_eq!(result, expected_result);
     }
 
     /// An instance store that serves the instances under `first` for the first `first_reads`

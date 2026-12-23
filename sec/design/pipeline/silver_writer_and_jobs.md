@@ -220,6 +220,7 @@ rules of the contract in this form:
    ([ADR 0055](../../../docs/adr/0055-byte-form-of-input-digest.md)).
 2. **Skip.** It reads the current unit of the key through the silver reader. If that unit has the
    same `input_digest` and `transform_version`, it writes nothing and reports the unit as skipped.
+   The writers of one task take their current units from one read of the list files.
 3. **Parts.** It writes each part to
    `<dataset>/source=<source>/unit_key=<key>/<digest16>-v<version>/<execution_id>-<attempt>/part-<n>.parquet`
    through `WriteRepository::persist`. The series datasets leave out `source=`. Each part:
@@ -246,8 +247,9 @@ in its one list file, at its end. So the units of one task appear together, or n
 The writer never holds a whole unit. It flushes a part when the rows of the part reach about 256
 MB of input text, and drops them. For each digest group, it keeps only the 32-byte hash.
 
-In the code, `UnitWriter::start` runs rules 1 and 2, `UnitWriter::push_groups` takes the rows of
-whole digest groups, and `UnitWriter::finish` writes the last part and computes `content_digest`.
+In the code, `UnitWriter::start` and `UnitWriter::start_from` run rules 1 and 2. `start` reads the
+list files, and `start_from` takes a snapshot. `UnitWriter::push_groups` takes the rows of whole
+digest groups, and `UnitWriter::finish` writes the last part and computes `content_digest`.
 The size of the rows is the length of their `ByteForm`, so a part flushes at 256,000,000 bytes of
 that form, after a call and so on a group boundary. `write_task_manifest` runs rule 4 for the units
 of one task.
@@ -269,6 +271,9 @@ fails the unit if too many filings are rejected. The caller gives the `source_ro
 One reader serves every Rust caller. It reads `unit_manifests` and never lists a dataset folder.
 
 - `current_units(dataset, source)` takes, per unit key, the unit with the latest `written_at`.
+- `read_unit_snapshot(keep)` takes the current units of every dataset and source whose rows `keep`
+  accepts, from one read of the list files. `UnitWriter::start_from` takes the current unit of its
+  key from the snapshot. So the writers of one task share one read.
 - `current_units_as_of(dataset, source, t)` takes the units with `written_at` at or before `t`.
 - `series_units(dataset)` takes the newest `series_base` of a run that counts, and every
   `series_delta` of a run that counts after it, as "Series Deltas" of the contract says. It groups
@@ -782,7 +787,8 @@ writes the list file of the task. The one input of each unit is the Notes file, 
 SHA-256, requested URL, and time of storage.
 
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
-daily index. `read_notes_industries` reads the latest SIC of each company from the current Notes
+daily index. One `read_unit_snapshot` gives the current units of the day and the Notes units of
+`filings`. `read_notes_industries` reads the latest SIC of each company from the current Notes
 units of `filings`, for the filings without a SIC in a `submissions` file
 ([ADR 0146](../../../docs/adr/0146-sic-of-a-new-filing-from-its-notes-filings.md)). Then the work
 reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)), and both reads
