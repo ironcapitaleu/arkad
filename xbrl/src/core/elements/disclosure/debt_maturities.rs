@@ -10,7 +10,8 @@ innermost_concepts! {
     ///
     /// Each value is an instant. A bucket holds the principal that falls due in its span, counted
     /// from the fiscal year end. The total holds the carrying amount, current maturities included.
-    /// Neither holds finance leases.
+    /// A bucket holds no finance leases. The total holds them only if its value carries the scope
+    /// [`Scope::IncludesFinanceLeases`](crate::core::scope::Scope::IncludesFinanceLeases).
     pub enum DebtMaturityConcept in Disclosure(DisclosureConcept::DebtMaturities) {
         /// Long-term debt with its current maturities: the total of the ladder.
         LongTermDebtIncludingCurrentMaturities => "Long-Term Debt Including Current Maturities",

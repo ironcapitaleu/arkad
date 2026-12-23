@@ -50,9 +50,9 @@ February and March 2026: 4,964 filings, 458 of them of banks and insurers.
 | No mapping | 0 | 0 | JPMorgan Chase has no long-term debt |
 
 - Of the 120 new balances, 96 also report `FinanceLeaseLiability`. For these, the median share of
-  leases is 1.1%, and 10 are above 10%. In 5 filings, such as Graybar Electric, the whole value is
-  finance leases. The share of the other 24 is unknown.
-- 7 of the 10 banks and insurers report the liability. Their share is 0.04% to 1.2%.
+  leases is 1.1%, and 10 are above 10%. In 5 of them, such as the one of Graybar
+  Electric, the whole value is finance leases. The share of the other 24 is unknown.
+- 7 of the 10 new balances of banks and insurers report the liability. Their share is 0.04% to 1.2%.
 
 The principal as a part, against a filed `LongTermDebt` in one filing. A value is right if it differs
 by at most 0.5%. Measured on the Notes files of February to October 2026. In each row, a discount or
@@ -81,7 +81,7 @@ an issuance cost also blocks the part:
   happens for 28 of 7,866 balances. In 15 of them the value differs, and it carries `restated`
   although the company restated nothing. For Phreesia, 2.7 becomes 100.1 million USD. A newer
   `LongTermDebt` that replaces an older lease value also carries `restated` if the two differ.
-- At least 5 companies that are not banks get a value that holds only leases. Gold does not show the
+- At least 5 new balances, none of a bank, hold only leases. Gold does not show the
   scope, so a reader of gold cannot tell.
 - Silver runs again after the merge.
 
