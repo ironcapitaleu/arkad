@@ -104,7 +104,7 @@ WITH
       )[OFFSET(0)] AS latest,
       ARRAY_AGG(
         IF(
-          EXISTS (SELECT 1 FROM UNNEST(classes) AS class WHERE class.value >= 0),
+          EXISTS (SELECT 1 FROM UNNEST(classes) AS class WHERE class.value IS NOT NULL),
           STRUCT(total, classes, filed),
           NULL
         )
@@ -125,8 +125,7 @@ WITH
       CAST(first_factors.factor AS FLOAT64) AS split_factor,
       -- The classes count only if the total of their filing, after splits, is within 1% of the
       -- total of the date. A later filing can restate a total by a small amount. A blocked class has
-      -- no value and drops out. A negative count drops out too: it is a deduction, such as treasury
-      -- stock, and no class of stock. `share_counts` keeps it as filed.
+      -- no value and drops out.
       IF(
         ABS(
           dates.latest_with_classes.total * class_factors.factor
@@ -135,7 +134,7 @@ WITH
         ARRAY(
           SELECT AS STRUCT class.axis, class.member, class.value * class_factors.factor AS shares
           FROM UNNEST(dates.latest_with_classes.classes) AS class
-          WHERE class.value >= 0
+          WHERE class.value IS NOT NULL
         ),
         []
       ) AS classes

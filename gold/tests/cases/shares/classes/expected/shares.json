@@ -97,14 +97,14 @@
     "split_factor": 1,
     "classes": [
       {
-        "member": "CommonClassA",
-        "name": "Common Class A",
-        "shares": 500000000
+        "member": "CommonStock",
+        "name": "Common Stock",
+        "shares": 520000000
       },
       {
-        "member": "CommonClassB",
-        "name": "Common Class B",
-        "shares": 0
+        "member": "TreasuryStock",
+        "name": "Treasury Stock",
+        "shares": -20000000
       }
     ]
   }

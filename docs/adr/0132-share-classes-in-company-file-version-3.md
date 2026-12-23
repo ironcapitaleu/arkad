@@ -40,6 +40,26 @@ In this ADR, an **optional key** is a key that the schema lists but does not req
 4. **This decision covers `shares.classes` only.** A later change to a schema still raises the
    version, unless an ADR says otherwise for that change.
 
+## Amendment 1: A Class Can Have a Negative Count
+
+Date: 2026-12-23. Decided by: the agent of [STA-896](https://linear.app/state-machine/issue/STA-896),
+accessed 2026-12-23. Reason: the export of a full gold build in dev failed, because the schema
+allowed no class count below 0.
+
+MSA Safety (CIK 0000066570) files its treasury stock as a class with a count of -24,633,081 at
+2014-12-31. Its common stock of 62,081,391 less that count is its total of 37,448,310. It was the only
+one of 15,314 files that failed the schema.
+
+1. **The schema sets no lower limit for a class count.** The total still has the limit 0.
+2. **The company file keeps its `schema_version`.** The frontend parser takes any finite number
+   for a class count (`readShareClasses`, at frontend `dev` on 2026-12-23), so no reader fails.
+
+| Option | Why |
+| ------ | --- |
+| **No lower limit (chosen)** | Follows [ADR 0143](0143-share-counts-as-filed.md), Decision 1: no rule drops a class because of its value |
+| Gold drops a negative count | Breaks ADR 0143. The rest of the classes shows 62,081,391 shares next to a total of 37,448,310 |
+| A new `schema_version` | Needs a frontend that reads both versions first, for a value that each reader already takes |
+
 ## Options Considered
 
 Measured on 2026-12-20, on arkad commit `d349234` and frontend commit `98c4463`.
