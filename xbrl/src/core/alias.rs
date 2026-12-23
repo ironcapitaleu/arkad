@@ -76,12 +76,13 @@ pub struct FilingCandidates {
 /// Without a consolidated value, such a part gives no segment value. The check reads the facts of
 /// this filing only.
 ///
-/// If no concept of the list and no part resolves, the line total rule runs on
-/// [`ConceptAliases::line_total`]. A line total with [`LineTotalOrder::BeforeAliases`] runs before the
-/// list. If it gives no candidate, the list and the parts run. The sum adds [`LineTotal::lines`] and
-/// subtracts [`LineTotal::subtracted_lines`], in one period, unit, and set of dimensions.
-/// [`LineTotal::needed_lines`] says which lines must have a value there. If the filing reports the
-/// upper line of an entry of [`LineTotal::replaced_parts`], the sum leaves out the parts of the entry.
+/// The line total rule runs on [`ConceptAliases::line_total`]. With [`LineTotalOrder::AfterParts`],
+/// it runs if no concept of the list and no part resolves. With [`LineTotalOrder::BeforeAliases`], it
+/// runs first, and the list and the parts run if it gives no candidate. The sum adds
+/// [`LineTotal::lines`] and subtracts [`LineTotal::subtracted_lines`], in one period, unit, and set of
+/// dimensions. [`LineTotal::needed_lines`] says which lines must have a value there. If the filing
+/// reports the upper line of an entry of [`LineTotal::replaced_parts`] with a value other than zero or
+/// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
 ///
 /// The candidate holds the sum, with the rule of the line total and confidence
@@ -186,6 +187,17 @@ impl<'a> Reported<'a> {
             Self::Conflict(ranks) => ranks[0],
         }
     }
+
+    /// Returns the numeric value, or `None` for a conflict.
+    const fn value(self) -> Option<&'a BigDecimal> {
+        match self {
+            Self::Single(AsIsFact {
+                value: FactValue::Numeric(value),
+                ..
+            }) => Some(value),
+            _ => None,
+        }
+    }
 }
 
 /// The fields of a value key that a candidate shares with its as-is facts, without the concept.
@@ -270,14 +282,10 @@ fn reported_periods<'p>(
     let mut reported: ReportedPeriods<'p> = BTreeMap::new();
     for (period, concepts) in periods {
         for (concept, fact) in concepts {
-            let value = match fact {
-                Reported::Single(fact) => match &fact.value {
-                    FactValue::Numeric(value) => Some(value),
-                    _ => None,
-                },
-                Reported::Conflict(_) => None,
-            };
-            reported.entry(*concept).or_default().push((period, value));
+            reported
+                .entry(*concept)
+                .or_default()
+                .push((period, fact.value()));
         }
     }
     reported
@@ -510,7 +518,7 @@ fn add_lines(
     let replaced: BTreeSet<&ConceptName> = total
         .replaced_parts
         .iter()
-        .filter(|(upper, _)| filed(upper).is_some())
+        .filter(|(upper, _)| filed(upper).is_some_and(|line| is_present(line.value())))
         .flat_map(|(_, parts)| parts)
         .collect();
     let filed_of = |lines: &[ConceptName]| -> Option<Vec<Reported<'_>>> {
@@ -2618,7 +2626,7 @@ mod tests {
     }
 
     #[test]
-    fn should_leave_out_the_replaced_part_when_the_upper_line_is_zero() {
+    fn should_add_the_part_when_the_upper_line_is_zero() {
         let plugin = line_total_plugin(repayments_total());
         let registry = registry_of(&plugin);
         let facts = filed(&[
@@ -2630,7 +2638,7 @@ mod tests {
 
         let expected_result = vec![(
             rule_of("us-gaap/total/operating-expenses@1"),
-            computed(20_000_000),
+            computed(320_000_000),
         )];
 
         let result = rules_and_values(&resolve_aliases(&copies, &registry));
@@ -2794,6 +2802,50 @@ mod tests {
                 "InterestIncomeExpenseAfterProvisionForLoanLoss",
                 "81231000000",
             ),
+        ]);
+        facts.push(conflicting_copy(&facts[1]));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![CandidateValue::Blocked];
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_blocked_candidate_when_an_upper_line_has_a_conflict() {
+        let plugin = line_total_plugin(repayments_total());
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[
+            ("RepaymentsOfDebt", "700000000"),
+            ("RepaymentsOfSecuredDebt", "300000000"),
+        ]);
+        facts.push(conflicting_copy(&facts[0]));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![CandidateValue::Blocked];
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_blocked_candidate_when_a_line_has_a_conflict_before_the_aliases_and_the_filing_reports_the_alias()
+     {
+        let plugin = line_total_plugin(LineTotal {
+            order: LineTotalOrder::BeforeAliases,
+            ..provision_total()
+        });
+        let registry = registry_of(&plugin);
+        let mut facts = filed(&[
+            ("InterestIncomeExpenseNet", "95443000000"),
+            (
+                "InterestIncomeExpenseAfterProvisionForLoanLoss",
+                "81231000000",
+            ),
+            ("OperatingExpenses", "90000000000"),
         ]);
         facts.push(conflicting_copy(&facts[1]));
         let copies = more_precise(&facts);

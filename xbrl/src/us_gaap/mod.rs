@@ -1387,9 +1387,14 @@ mod tests {
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
                 let lines = aliases.line_total.iter().flat_map(|total| {
+                    let replaced = total
+                        .replaced_parts
+                        .iter()
+                        .flat_map(|(upper, parts)| std::iter::once(upper).chain(parts));
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
@@ -1505,9 +1510,14 @@ mod tests {
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
                 let lines = aliases.line_total.iter().flat_map(|total| {
+                    let replaced = total
+                        .replaced_parts
+                        .iter()
+                        .flat_map(|(upper, parts)| std::iter::once(upper).chain(parts));
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
@@ -1848,6 +1858,27 @@ mod tests {
     }
 
     #[test]
+    fn should_name_only_lines_of_the_sum_as_upper_lines_and_replaced_parts_for_every_line_total() {
+        let definitions = mappings::LINE_TOTAL_CONCEPTS;
+
+        let expected_result: Vec<(&str, &str)> = Vec::new();
+
+        let result: Vec<(&str, &str)> = definitions
+            .iter()
+            .flat_map(|total| {
+                total
+                    .replaced_parts()
+                    .iter()
+                    .flat_map(|(upper, parts)| std::iter::once(upper).chain(*parts))
+                    .filter(|name| !total.lines().contains(name))
+                    .map(|name| (total.total_rule(), *name))
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_each_form_for_a_line_total_definition_with_every_form() {
         let definition = mappings::LineTotalDefinition::new(
             CashFlowConcept::DividendsPaid.element(),
@@ -1863,6 +1894,7 @@ mod tests {
             "PaymentsOfOrdinaryDividends",
             &["PaymentsOfDividendsCommonStock"],
         )])
+        .with_blocking_lines(&["PaymentsOfCapitalDistribution"], &[])
         .with_order(LineTotalOrder::BeforeAliases);
 
         let expected_result = LineTotal {
@@ -1878,7 +1910,7 @@ mod tests {
                 concept("us-gaap", "PaymentsOfOrdinaryDividends"),
                 vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
             )],
-            blocking_lines: vec![],
+            blocking_lines: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
             order: LineTotalOrder::BeforeAliases,
         };
 

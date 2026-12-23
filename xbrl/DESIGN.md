@@ -3295,16 +3295,20 @@ more line totals. Every resolved value carries which tier produced it.
 | ----- | ------- | ---------- |
 | `subtracted_lines` | None | The sum subtracts these lines, so each has the weight -1 |
 | `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one |
-| `replaced_parts` | None | If the filing reports an upper line, the sum leaves out its parts |
+| `replaced_parts` | None | If the filing reports an upper line, which is a line that already holds its parts, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
-- The forms work together. A blocking line stops a line total in every form.
+- A blocking line stops a line total in every form.
+- `replaced_parts` needs `AtLeastOne`. With `Each`, the upper line must have a value, so a filing that
+  reports only the parts gets no value.
 - A subtracted line alone gives no value, also with `AtLeastOne`.
-- An upper line with the value zero replaces its parts too. A replaced part needs no value, and its
-  conflict does not block the sum.
+- An upper line of zero does not replace its parts. The conflict of a replaced part does not block the
+  sum, but the conflict of an upper line does.
+- If two lines of the sum have different start dates, there is no value, also with `AtLeastOne`.
 - If a line total with `BeforeAliases` gives no value, the alias list and the parts run. A conflict on
   one of its lines blocks the candidate, as a conflict on the winning alias does.
+- [ADR 0158](../docs/adr/0158-forms-of-a-line-total.md) gives the reasons.
 
 The level of a derived or computed fact is the weakest of its own level and the levels of its
 inputs. `Confidence` orders from `Exact` to `Computed`, so this is the maximum.

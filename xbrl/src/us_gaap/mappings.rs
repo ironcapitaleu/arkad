@@ -1789,7 +1789,8 @@ impl LineTotalDefinition {
     }
 
     /// Returns the definition with the replaced parts. Each entry names an upper line and its parts.
-    /// If a filing reports the upper line, the sum leaves out the parts.
+    /// If a filing reports the upper line with a value other than zero, the sum leaves out the parts.
+    /// The form needs [`NeededLines::AtLeastOne`], so that the parts count without the upper line.
     #[must_use]
     pub const fn with_replaced_parts(
         self,

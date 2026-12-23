@@ -113,8 +113,10 @@ pub struct LineTotal {
     pub subtracted_lines: Vec<ConceptName>,
     /// The lines that must have a value.
     pub needed_lines: NeededLines,
-    /// The replaced parts. Each entry names an upper line and its parts. If a filing reports the
-    /// upper line, zero included, the sum leaves out the parts.
+    /// The replaced parts. Each entry names an upper line and its parts. An upper line is a line
+    /// whose value already holds its parts. If a filing reports the upper line with a value other
+    /// than zero, the sum leaves out the parts. With [`NeededLines::Each`], the upper line must have a
+    /// value, so its parts count only next to an upper line of zero.
     pub replaced_parts: Vec<(ConceptName, Vec<ConceptName>)>,
     /// The blocking lines of the standard concept. If a filing reports one of them in the period, the
     /// sum does not stand for the whole.
