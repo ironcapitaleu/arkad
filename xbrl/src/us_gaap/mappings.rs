@@ -20,8 +20,8 @@
 //! crate checks over all years of a company, and [`OPTIONAL_CONCEPTS`] holds the others.
 
 use crate::core::elements::{
-    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
-    IncomeStatementConcept, PerShareConcept, ShareCountConcept,
+    AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
+    DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use crate::core::scope::Scope;
 
@@ -460,6 +460,12 @@ pub const SHARES_BOUGHT_INTO_TREASURY_RULE: &str = "us-gaap/alias/shares-bought-
 pub const SHARES_BOUGHT_BACK_RULE: &str = "us-gaap/alias/shares-bought-back@1";
 /// The ID of the alias rule of [`ShareCountConcept::SharesBoughtAndRetired`].
 pub const SHARES_BOUGHT_AND_RETIRED_RULE: &str = "us-gaap/alias/shares-bought-and-retired@1";
+/// The ID of the alias rule of [`AverageSharesConcept::WeightedAverageSharesBasic`].
+pub const WEIGHTED_AVERAGE_SHARES_BASIC_RULE: &str =
+    "us-gaap/alias/weighted-average-shares-basic@1";
+/// The ID of the alias rule of [`AverageSharesConcept::WeightedAverageSharesDiluted`].
+pub const WEIGHTED_AVERAGE_SHARES_DILUTED_RULE: &str =
+    "us-gaap/alias/weighted-average-shares-diluted@1";
 /// The ID of the alias rule of [`DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities`].
 pub const LONG_TERM_DEBT_INCLUDING_CURRENT_MATURITIES_RULE: &str =
     "us-gaap/alias/long-term-debt-including-current-maturities@1";
@@ -856,6 +862,26 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         ShareCountConcept::SharesBoughtAndRetired.element(),
         &["StockRepurchasedAndRetiredDuringPeriodShares"],
         SHARES_BOUGHT_AND_RETIRED_RULE,
+        false,
+    ),
+    // `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` is one value for both, as for
+    // earnings per share.
+    ConceptDefinition::new(
+        AverageSharesConcept::WeightedAverageSharesBasic.element(),
+        &[
+            "WeightedAverageNumberOfSharesOutstandingBasic",
+            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+        ],
+        WEIGHTED_AVERAGE_SHARES_BASIC_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+        &[
+            "WeightedAverageNumberOfDilutedSharesOutstanding",
+            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+        ],
+        WEIGHTED_AVERAGE_SHARES_DILUTED_RULE,
         false,
     ),
     // Debt maturities. The ladder of `LongTermDebtAndCapitalLeaseObligations` holds finance

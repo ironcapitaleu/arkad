@@ -147,6 +147,14 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ("shares_bought_back", "Shares Bought Back"),
             ("shares_bought_and_retired", "Shares Bought and Retired"),
             (
+                "weighted_average_shares_basic",
+                "Weighted Average Shares (Basic)",
+            ),
+            (
+                "weighted_average_shares_diluted",
+                "Weighted Average Shares (Diluted)",
+            ),
+            (
                 "long_term_debt_including_current_maturities",
                 "Long-Term Debt Including Current Maturities",
             ),

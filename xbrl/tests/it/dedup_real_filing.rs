@@ -34,8 +34,8 @@ use xbrl::core::candidate::CandidateValue;
 use xbrl::core::confidence::Confidence;
 use xbrl::core::dedup::{Series, more_precise, newest_filing};
 use xbrl::core::elements::{
-    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
-    IncomeStatementConcept, PerShareConcept, ShareCountConcept,
+    AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
+    DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
 use xbrl::core::finding::Finding;
@@ -152,6 +152,14 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
         (ShareCountConcept::SharesOutstanding.element(), 2),
         (ShareCountConcept::CommonSharesIssued.element(), 2),
         (ShareCountConcept::CommonSharesAuthorized.element(), 1),
+        (
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            4,
+        ),
+        (
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+            4,
+        ),
     ])
 }
 
@@ -385,7 +393,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 }
 
 #[test]
-fn should_give_93_standardized_facts_in_36_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
+fn should_give_101_standardized_facts_in_38_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
     let facts = parse_notes_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -396,8 +404,8 @@ fn should_give_93_standardized_facts_in_36_concepts_when_the_dedup_rules_run_on_
 }
 
 #[test]
-fn should_give_93_standardized_facts_in_36_concepts_when_the_dedup_rules_run_on_the_instance_facts()
-{
+fn should_give_101_standardized_facts_in_38_concepts_when_the_dedup_rules_run_on_the_instance_facts()
+ {
     let facts = parse_instance_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -561,6 +569,14 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
             ShareCountConcept::CommonSharesAuthorized.element(),
             rule("us-gaap/alias/common-shares-authorized@1"),
         ),
+        (
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            rule("us-gaap/alias/weighted-average-shares-basic@1"),
+        ),
+        (
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+            rule("us-gaap/alias/weighted-average-shares-diluted@1"),
+        ),
     ]);
 
     let result: BTreeSet<(CanonicalElementKind, RuleId)> =
@@ -620,7 +636,7 @@ const fn june(concept: CanonicalElementKind, year: i16) -> ShortKey {
     (concept, Some(date(year, 6, 1)), date(year, 6, 30), 0)
 }
 
-/// The series keys of the 18 short durations of the fixture filing: June 2025 and June 2026 for 9
+/// The series keys of the 22 short durations of the fixture filing: June 2025 and June 2026 for 11
 /// standard concepts. Each holds its exact start.
 fn expected_short_keys() -> Vec<ShortKey> {
     vec![
@@ -648,11 +664,27 @@ fn expected_short_keys() -> Vec<ShortKey> {
         june(PerShareConcept::EarningsPerShareBasic.element(), 2026),
         june(PerShareConcept::EarningsPerShareDiluted.element(), 2025),
         june(PerShareConcept::EarningsPerShareDiluted.element(), 2026),
+        june(
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            2025,
+        ),
+        june(
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+            2026,
+        ),
+        june(
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+            2025,
+        ),
+        june(
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+            2026,
+        ),
     ]
 }
 
 #[test]
-fn should_key_each_of_the_18_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_notes_facts()
+fn should_key_each_of_the_22_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_notes_facts()
  {
     let facts = parse_notes_fixture().facts;
 
@@ -664,7 +696,7 @@ fn should_key_each_of_the_18_june_values_on_its_exact_start_when_the_dedup_rules
 }
 
 #[test]
-fn should_key_each_of_the_18_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_key_each_of_the_22_june_values_on_its_exact_start_when_the_dedup_rules_run_on_the_instance_facts()
  {
     let facts = parse_instance_fixture().facts;
 
