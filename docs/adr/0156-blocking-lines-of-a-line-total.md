@@ -41,6 +41,47 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
    too low.
 5. **`Revenue` keeps its line total without blocking lines.** The measurement covers cash only.
 
+## Amendment 1: Dividends and Intangible Assets
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The project lead chose the lines in [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23. The agent of STA-844 chose the blocking lines |
+
+MetLife reports the dividends of common and of preferred stock and no total. JPMorgan Chase does the
+same for its two kinds of intangible assets.
+
+1. **`DividendsPaid`** is `PaymentsOfDividendsCommonStock` plus
+   `PaymentsOfDividendsPreferredStockAndPreferenceStock`. The blocking lines are
+   `PaymentsOfDividendsMinorityInterest`, `PaymentsOfCapitalDistribution`, and
+   `PaymentsOfOrdinaryDividends`, which holds both lines.
+2. **`PaymentsOfOrdinaryDividends` is a part of `DividendsPaid`.** Only
+   `PaymentsOfCapitalDistribution` blocks it.
+3. **`IntangibleAssets`** is `FiniteLivedIntangibleAssetsNet` plus
+   `IndefiniteLivedIntangibleAssetsExcludingGoodwill`, with no blocking line. The sibling
+   `CapitalizedComputerSoftwareNet` does not block, as in the part rule.
+
+Measured on the filings of the next section:
+
+| Rule | Right | Wrong | New, banks and insurers | New, others |
+| ---- | ----- | ----- | ----------------------- | ----------- |
+| `PaymentsOfOrdinaryDividends` | 3 | 1 | 14 | 65 |
+| Dividend sum | 0 | 2 | 59 | 67 |
+| Intangible sum | 209 | 27 | 7 | 44 |
+
+- **The dividend sum has almost no check.** Only two filings report both lines and a total, and both
+  differ. The total of Community Bancorp equals its common dividends alone. The total of Cottonwood
+  Communities is 21.6 million USD, and its lines add up to 25.1. The rule rests on the definitions of
+  the elements.
+- **27 of 236 intangible sums differ from the filed total.** The sum is not always the wrong one. The
+  lines of PepsiCo add up to 15,066 million USD, and its filed total is 500. A filed total wins over
+  the sum, so none of the 27 sums reaches gold. A filer with no total can have a wrong line too.
+
+The part rule changes, so its ID is `us-gaap/part/dividends-paid@2`.
+
+For fiscal year 2025, Bank of America gets dividends of 9,563 million USD, MetLife gets 1,703, and
+JPMorgan Chase gets intangible assets of 2,600.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of
