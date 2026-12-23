@@ -1690,4 +1690,37 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
+
+    #[test]
+    fn should_count_only_the_first_breakdown_when_a_parent_with_two_breakdowns_has_no_value() {
+        let fact = |concept: CashFlowConcept, start| {
+            let duration = Duration::from_dates(start, date(2026, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed");
+            StandardizedFact {
+                concept: concept.element(),
+                ..standardized(Period::Duration(duration), "30")
+            }
+        };
+        let facts = [
+            fact(CashFlowConcept::OperatingCashFlow, date(2026, 7, 1)),
+            fact(CashFlowConcept::LoansOriginatedNet, date(2026, 6, 1)),
+        ];
+        let groups: Vec<&Group> = Template::Bank.groups().collect();
+        let net_change = groups
+            .iter()
+            .find(|group| group.name == CashFlowGroup::NetChangeInCash.name())
+            .expect("Given a bank, the groups should always hold the net change in cash");
+        let facts_of = |concept| {
+            facts
+                .iter()
+                .filter(|fact| fact.concept == concept)
+                .collect()
+        };
+
+        let expected_result = None;
+
+        let result = mixed_starts(**net_change, &groups, facts_of);
+
+        assert_eq!(result, expected_result);
+    }
 }
