@@ -2098,8 +2098,8 @@ decreases the other share of a template.
 
 The table gives the median other share of the 10-Ks of fiscal year 2025, first without the lines of
 this section and then with them. The base of `Assets` and `Liabilities` is the total. The base of a
-cash flow total is the sum of the absolute values of its lines and its other line. Both shares of a
-cash flow total use the lines of this section as the base.
+cash flow total is the sum of the absolute values of its lines and its other line. For both shares
+of a cash flow total, this base includes the lines of this section.
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- |
