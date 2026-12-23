@@ -371,6 +371,21 @@ values of the same fiscal year.
 - **Example:** the fourth quarter of a fiscal year, as the fiscal year minus its first nine months.
 - **Related:** Standardized Fact, Trailing Twelve Months.
 
+### Net Revenue of a Bank
+
+Net interest income plus noninterest income, before the provision for credit losses.
+
+- **Example:** JPMorgan Chase had 182,447 million USD in 2025.
+- **Not to confuse with:** gross revenue, which does not subtract the interest expense of the bank.
+- **Related:** Industry Template.
+
+### Statement Layout
+
+The lines that a statement shows for an industry template, in their order.
+
+- **Example:** the income statement of a bank starts with interest income and shows no gross profit.
+- **Related:** Industry Template, Standard Concept.
+
 ### Trailing Twelve Months
 
 The latest four quarters of a company, as one period. A flow over the trailing twelve months is the
