@@ -5,7 +5,7 @@
     "period_end": "2025-03-31",
     "concept": "NetIncome",
     "value": 27,
-    "derived": true
+    "derived": false
   },
   {
     "cik": "0000000001",
@@ -13,7 +13,7 @@
     "period_end": "2025-06-30",
     "concept": "NetIncome",
     "value": 27,
-    "derived": true
+    "derived": false
   },
   {
     "cik": "0000000001",
@@ -21,7 +21,7 @@
     "period_end": "2025-09-30",
     "concept": "NetIncome",
     "value": 28,
-    "derived": true
+    "derived": false
   },
   {
     "cik": "0000000001",
@@ -29,6 +29,6 @@
     "period_end": "2025-12-31",
     "concept": "NetIncome",
     "value": 28,
-    "derived": true
+    "derived": false
   }
 ]

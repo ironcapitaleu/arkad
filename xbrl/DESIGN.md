@@ -3342,7 +3342,7 @@ year-to-date only. The result has confidence `Derived`.
   a later 10-K changed the year and the nine months did not change, the rule takes the year as
   originally filed. A later 10-K can restate the year alone, for example for a discontinued
   operation. The newest year less the old nine months is then a quarter of no basis
-  ([ADR 0157](../docs/adr/0157-fourth-quarter-of-one-basis.md)).
+  ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)).
 - The original year is the newest value from a filing that reports no later year. So a
   10-K/A corrects the original year. The nine months changed if their newest value disagrees with
   the newest value known at the filing of the original year.

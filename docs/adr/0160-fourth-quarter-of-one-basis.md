@@ -1,4 +1,4 @@
-# ADR 0157: The Fourth Quarter Comes From a Year and Nine Months of One Basis
+# ADR 0160: The Fourth Quarter Comes From a Year and Nine Months of One Basis
 
 | Field | Value |
 | ----- | ----- |
@@ -44,8 +44,9 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
    fourth quarter can then mix two bases, as in version 1.
 5. **The TTM of the screener takes the newest year less the newest nine months for a derived fourth
    quarter.** This holds for a rule `core/period/` and for a rule `core/roll-up/`. So the values stay
-   as they are with version 1. One exception: if a roll-up adds up filed fourth quarters, and these
-   do not add up to the year, the TTM now follows the year.
+   as they are with version 1. One exception: a roll-up can give a fourth quarter that is not
+   the year less the nine months. This happens if its members are filed quarters, or if a member that
+   counts as zero if absent has a value for the year only. The TTM then follows the year.
 
 ## Options Considered
 

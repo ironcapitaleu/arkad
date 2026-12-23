@@ -141,7 +141,7 @@ and the last of the four quarter ends lie less than 260 or more than 290 days ap
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes the newest year less the newest nine months,
 not the value of the quarterly block. Silver can derive that quarter from the year as originally
 filed. The sum would then keep the old basis, and the growth would compare two bases
-([ADR 0157](../docs/adr/0157-fourth-quarter-of-one-basis.md)). A gross profit that gold derives
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). A gross profit that gold derives
 follows the revenue and the cost.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
