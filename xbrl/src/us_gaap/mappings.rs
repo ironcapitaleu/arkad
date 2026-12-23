@@ -368,6 +368,8 @@ pub const PROPERTY_PLANT_EQUIPMENT_RULE: &str = "us-gaap/alias/property-plant-eq
 pub const GOODWILL_RULE: &str = "us-gaap/alias/goodwill@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::IntangibleAssets`].
 pub const INTANGIBLE_ASSETS_RULE: &str = "us-gaap/alias/intangible-assets@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseAssets`].
+pub const OPERATING_LEASE_ASSETS_RULE: &str = "us-gaap/alias/operating-lease-assets@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::LiabilitiesAndEquity`].
 pub const LIABILITIES_AND_EQUITY_RULE: &str = "us-gaap/alias/liabilities-and-equity@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::TemporaryEquity`].
@@ -380,8 +382,20 @@ pub const NON_CURRENT_LIABILITIES_RULE: &str = "us-gaap/alias/non-current-liabil
 pub const ACCOUNTS_PAYABLE_RULE: &str = "us-gaap/alias/accounts-payable@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::ShortTermDebt`].
 pub const SHORT_TERM_DEBT_RULE: &str = "us-gaap/alias/short-term-debt@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::AccruedLiabilities`].
+pub const ACCRUED_LIABILITIES_RULE: &str = "us-gaap/alias/accrued-liabilities@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::DeferredRevenue`].
+pub const DEFERRED_REVENUE_RULE: &str = "us-gaap/alias/deferred-revenue@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent`].
+pub const OPERATING_LEASE_LIABILITIES_CURRENT_RULE: &str =
+    "us-gaap/alias/operating-lease-liabilities-current@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::LongTermDebt`].
 pub const LONG_TERM_DEBT_RULE: &str = "us-gaap/alias/long-term-debt@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent`].
+pub const OPERATING_LEASE_LIABILITIES_NON_CURRENT_RULE: &str =
+    "us-gaap/alias/operating-lease-liabilities-non-current@1";
+/// The ID of the alias rule of [`BalanceSheetConcept::DeferredTaxLiabilities`].
+pub const DEFERRED_TAX_LIABILITIES_RULE: &str = "us-gaap/alias/deferred-tax-liabilities@1";
 /// The ID of the alias rule of [`BalanceSheetConcept::EquityAttributableToParent`].
 pub const EQUITY_ATTRIBUTABLE_TO_PARENT_RULE: &str =
     "us-gaap/alias/equity-attributable-to-parent@1";
@@ -573,6 +587,12 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseAssets.element(),
+        &["OperatingLeaseRightOfUseAsset"],
+        OPERATING_LEASE_ASSETS_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         BalanceSheetConcept::LiabilitiesAndEquity.element(),
         &["LiabilitiesAndStockholdersEquity"],
         LIABILITIES_AND_EQUITY_RULE,
@@ -618,6 +638,26 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        BalanceSheetConcept::AccruedLiabilities.element(),
+        // `AccountsPayableAndAccruedLiabilitiesCurrent` is not in the list. It is wider than the
+        // standard concept: it also holds accounts payable.
+        &["AccruedLiabilitiesCurrent"],
+        ACCRUED_LIABILITIES_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::DeferredRevenue.element(),
+        &["ContractWithCustomerLiabilityCurrent"],
+        DEFERRED_REVENUE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+        &["OperatingLeaseLiabilityCurrent"],
+        OPERATING_LEASE_LIABILITIES_CURRENT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         BalanceSheetConcept::LongTermDebt.element(),
         // The parent is `NonCurrentLiabilities`, so the list holds the noncurrent part only.
         // Two concepts are not in the list, because they are wider than the standard concept.
@@ -626,6 +666,18 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         // line gets no value.
         &["LongTermDebtNoncurrent"],
         LONG_TERM_DEBT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+        &["OperatingLeaseLiabilityNoncurrent"],
+        OPERATING_LEASE_LIABILITIES_NON_CURRENT_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        BalanceSheetConcept::DeferredTaxLiabilities.element(),
+        &["DeferredIncomeTaxLiabilitiesNet"],
+        DEFERRED_TAX_LIABILITIES_RULE,
         false,
     ),
     ConceptDefinition::new(

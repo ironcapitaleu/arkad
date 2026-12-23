@@ -29,6 +29,8 @@ innermost_concepts! {
         Goodwill => "Goodwill",
         /// Intangible assets (net, excluding goodwill).
         IntangibleAssets => "Intangible Assets",
+        /// Right-of-use assets of operating leases.
+        OperatingLeaseAssets => "Operating Lease Assets",
         /// Total liabilities, temporary equity, and equity.
         LiabilitiesAndEquity => "Liabilities and Equity",
         /// Total liabilities.
@@ -47,8 +49,18 @@ innermost_concepts! {
         /// Short-term borrowings and current maturities of long-term debt, including current
         /// finance lease obligations.
         ShortTermDebt => "Short-Term Debt",
+        /// Accrued liabilities (current).
+        AccruedLiabilities => "Accrued Liabilities",
+        /// Deferred revenue from contracts with customers (current).
+        DeferredRevenue => "Deferred Revenue",
+        /// Operating lease liabilities (current).
+        OperatingLeaseLiabilitiesCurrent => "Operating Lease Liabilities (Current)",
         /// Long-term debt.
         LongTermDebt => "Long-Term Debt",
+        /// Operating lease liabilities (non-current).
+        OperatingLeaseLiabilitiesNonCurrent => "Operating Lease Liabilities (Non-Current)",
+        /// Deferred tax liabilities, net of deferred tax assets.
+        DeferredTaxLiabilities => "Deferred Tax Liabilities",
         /// Stockholders' equity attributable to the parent.
         EquityAttributableToParent => "Equity Attributable to Parent",
         /// Equity of the noncontrolling interest.
@@ -101,7 +113,10 @@ impl Placed for BalanceSheetConcept {
             | Self::Inventory => {
                 Placement::child(BalanceSheetGroup::CurrentAssets.name(), Weight::Plus)
             }
-            Self::PropertyPlantEquipment | Self::Goodwill | Self::IntangibleAssets => {
+            Self::PropertyPlantEquipment
+            | Self::Goodwill
+            | Self::IntangibleAssets
+            | Self::OperatingLeaseAssets => {
                 Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus)
             }
             Self::Liabilities | Self::Equity => {
@@ -114,10 +129,16 @@ impl Placed for BalanceSheetConcept {
             Self::CurrentLiabilities | Self::NonCurrentLiabilities => {
                 Placement::child(BalanceSheetGroup::Liabilities.name(), Weight::Plus)
             }
-            Self::AccountsPayable | Self::ShortTermDebt => {
+            Self::AccountsPayable
+            | Self::ShortTermDebt
+            | Self::AccruedLiabilities
+            | Self::DeferredRevenue
+            | Self::OperatingLeaseLiabilitiesCurrent => {
                 Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus)
             }
-            Self::LongTermDebt => Placement::child(
+            Self::LongTermDebt
+            | Self::OperatingLeaseLiabilitiesNonCurrent
+            | Self::DeferredTaxLiabilities => Placement::child(
                 BalanceSheetGroup::NonCurrentLiabilities.name(),
                 Weight::Plus,
             ),
@@ -261,6 +282,10 @@ mod tests {
                 BalanceSheetConcept::IntangibleAssets,
                 Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus),
             ),
+            (
+                BalanceSheetConcept::OperatingLeaseAssets,
+                Placement::child(BalanceSheetGroup::NonCurrentAssets.name(), Weight::Plus),
+            ),
             (BalanceSheetConcept::LiabilitiesAndEquity, Placement::Top),
             (
                 BalanceSheetConcept::Liabilities,
@@ -294,7 +319,33 @@ mod tests {
                 Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
             ),
             (
+                BalanceSheetConcept::AccruedLiabilities,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::DeferredRevenue,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent,
+                Placement::child(BalanceSheetGroup::CurrentLiabilities.name(), Weight::Plus),
+            ),
+            (
                 BalanceSheetConcept::LongTermDebt,
+                Placement::child(
+                    BalanceSheetGroup::NonCurrentLiabilities.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent,
+                Placement::child(
+                    BalanceSheetGroup::NonCurrentLiabilities.name(),
+                    Weight::Plus,
+                ),
+            ),
+            (
+                BalanceSheetConcept::DeferredTaxLiabilities,
                 Placement::child(
                     BalanceSheetGroup::NonCurrentLiabilities.name(),
                     Weight::Plus,

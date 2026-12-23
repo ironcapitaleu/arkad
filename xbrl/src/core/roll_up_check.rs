@@ -1296,6 +1296,38 @@ mod tests {
     }
 
     #[test]
+    fn should_report_a_negative_other_when_accrued_liabilities_also_hold_the_current_lease_liability()
+     {
+        // Accounts payable and accrued liabilities make up the whole parent, so the lease liability
+        // of the note counts twice.
+        let facts = series(vec![
+            balance_sheet(BalanceSheetConcept::CurrentLiabilities, "1000"),
+            balance_sheet(BalanceSheetConcept::AccountsPayable, "600"),
+            balance_sheet(BalanceSheetConcept::AccruedLiabilities, "400"),
+            balance_sheet(BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent, "50"),
+        ]);
+
+        let expected_result = vec![Finding::NegativeOther {
+            entity: entity(),
+            period: instant(),
+            unit: unit(),
+            dimensions: Dimensions::default(),
+            concepts: vec![
+                BalanceSheetConcept::CurrentLiabilities.element(),
+                BalanceSheetConcept::AccountsPayable.element(),
+                BalanceSheetConcept::AccruedLiabilities.element(),
+                BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+            ],
+            reason: BalanceSheetGroup::CurrentLiabilities.name(),
+            confidence: Confidence::Exact,
+        }];
+
+        let result = check_roll_ups(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_report_no_negative_other_when_the_values_carry_a_business_segment() {
         let facts = series(in_cloud_segment(current_assets("401.5").facts));
 

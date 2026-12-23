@@ -143,6 +143,17 @@ fn expected_standardized_counts() -> BTreeMap<CanonicalElementKind, usize> {
             2,
         ),
         (BalanceSheetConcept::ShortTermDebt.element(), 2),
+        (BalanceSheetConcept::OperatingLeaseAssets.element(), 2),
+        (BalanceSheetConcept::AccruedLiabilities.element(), 2),
+        (
+            BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+            2,
+        ),
+        (
+            BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+            2,
+        ),
+        (BalanceSheetConcept::DeferredTaxLiabilities.element(), 2),
         (BalanceSheetConcept::EquityAttributableToParent.element(), 3),
         (BalanceSheetConcept::AdditionalPaidInCapital.element(), 2),
         (
@@ -393,7 +404,7 @@ fn should_give_the_3_month_revenue_candidate_of_the_reportable_segment_when_tier
 }
 
 #[test]
-fn should_give_101_standardized_facts_in_38_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
+fn should_give_111_standardized_facts_in_43_concepts_when_the_dedup_rules_run_on_the_notes_facts() {
     let facts = parse_notes_fixture().facts;
 
     let expected_result = expected_standardized_counts();
@@ -404,7 +415,7 @@ fn should_give_101_standardized_facts_in_38_concepts_when_the_dedup_rules_run_on
 }
 
 #[test]
-fn should_give_101_standardized_facts_in_38_concepts_when_the_dedup_rules_run_on_the_instance_facts()
+fn should_give_111_standardized_facts_in_43_concepts_when_the_dedup_rules_run_on_the_instance_facts()
  {
     let facts = parse_instance_fixture().facts;
 
@@ -540,6 +551,26 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         (
             BalanceSheetConcept::ShortTermDebt.element(),
             rule("us-gaap/part/short-term-debt@1"),
+        ),
+        (
+            BalanceSheetConcept::OperatingLeaseAssets.element(),
+            rule("us-gaap/alias/operating-lease-assets@1"),
+        ),
+        (
+            BalanceSheetConcept::AccruedLiabilities.element(),
+            rule("us-gaap/alias/accrued-liabilities@1"),
+        ),
+        (
+            BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+            rule("us-gaap/alias/operating-lease-liabilities-current@1"),
+        ),
+        (
+            BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+            rule("us-gaap/alias/operating-lease-liabilities-non-current@1"),
+        ),
+        (
+            BalanceSheetConcept::DeferredTaxLiabilities.element(),
+            rule("us-gaap/alias/deferred-tax-liabilities@1"),
         ),
         (
             BalanceSheetConcept::EquityAttributableToParent.element(),

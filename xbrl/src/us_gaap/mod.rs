@@ -1110,6 +1110,10 @@ mod tests {
                 "us-gaap/alias/intangible-assets@1",
             ),
             (
+                BalanceSheetConcept::OperatingLeaseAssets.element(),
+                "us-gaap/alias/operating-lease-assets@1",
+            ),
+            (
                 BalanceSheetConcept::LiabilitiesAndEquity.element(),
                 "us-gaap/alias/liabilities-and-equity@1",
             ),
@@ -1134,8 +1138,28 @@ mod tests {
                 "us-gaap/alias/short-term-debt@1",
             ),
             (
+                BalanceSheetConcept::AccruedLiabilities.element(),
+                "us-gaap/alias/accrued-liabilities@1",
+            ),
+            (
+                BalanceSheetConcept::DeferredRevenue.element(),
+                "us-gaap/alias/deferred-revenue@1",
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+                "us-gaap/alias/operating-lease-liabilities-current@1",
+            ),
+            (
                 BalanceSheetConcept::LongTermDebt.element(),
                 "us-gaap/alias/long-term-debt@1",
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+                "us-gaap/alias/operating-lease-liabilities-non-current@1",
+            ),
+            (
+                BalanceSheetConcept::DeferredTaxLiabilities.element(),
+                "us-gaap/alias/deferred-tax-liabilities@1",
             ),
             (
                 BalanceSheetConcept::EquityAttributableToParent.element(),
@@ -2537,7 +2561,7 @@ mod tests {
     }
 
     /// The balance sheet concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const BALANCE_SHEET: [CanonicalElementKind; 22] = [
+    const BALANCE_SHEET: [CanonicalElementKind; 28] = [
         BalanceSheetConcept::CurrentAssets.element(),
         BalanceSheetConcept::NonCurrentAssets.element(),
         BalanceSheetConcept::CashAndEquivalents.element(),
@@ -2547,13 +2571,19 @@ mod tests {
         BalanceSheetConcept::PropertyPlantEquipment.element(),
         BalanceSheetConcept::Goodwill.element(),
         BalanceSheetConcept::IntangibleAssets.element(),
+        BalanceSheetConcept::OperatingLeaseAssets.element(),
         BalanceSheetConcept::LiabilitiesAndEquity.element(),
         BalanceSheetConcept::TemporaryEquity.element(),
         BalanceSheetConcept::CurrentLiabilities.element(),
         BalanceSheetConcept::NonCurrentLiabilities.element(),
         BalanceSheetConcept::AccountsPayable.element(),
         BalanceSheetConcept::ShortTermDebt.element(),
+        BalanceSheetConcept::AccruedLiabilities.element(),
+        BalanceSheetConcept::DeferredRevenue.element(),
+        BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
         BalanceSheetConcept::LongTermDebt.element(),
+        BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+        BalanceSheetConcept::DeferredTaxLiabilities.element(),
         BalanceSheetConcept::EquityAttributableToParent.element(),
         BalanceSheetConcept::NoncontrollingInterest.element(),
         BalanceSheetConcept::AdditionalPaidInCapital.element(),
@@ -3906,6 +3936,11 @@ mod tests {
                 vec![concept("us-gaap", "IntangibleAssetsNetExcludingGoodwill")],
             ),
             (
+                BalanceSheetConcept::OperatingLeaseAssets.element(),
+                rule("us-gaap/alias/operating-lease-assets@1"),
+                vec![concept("us-gaap", "OperatingLeaseRightOfUseAsset")],
+            ),
+            (
                 BalanceSheetConcept::LiabilitiesAndEquity.element(),
                 rule("us-gaap/alias/liabilities-and-equity@1"),
                 vec![concept("us-gaap", "LiabilitiesAndStockholdersEquity")],
@@ -3939,9 +3974,34 @@ mod tests {
                 vec![concept("us-gaap", "DebtCurrent")],
             ),
             (
+                BalanceSheetConcept::AccruedLiabilities.element(),
+                rule("us-gaap/alias/accrued-liabilities@1"),
+                vec![concept("us-gaap", "AccruedLiabilitiesCurrent")],
+            ),
+            (
+                BalanceSheetConcept::DeferredRevenue.element(),
+                rule("us-gaap/alias/deferred-revenue@1"),
+                vec![concept("us-gaap", "ContractWithCustomerLiabilityCurrent")],
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+                rule("us-gaap/alias/operating-lease-liabilities-current@1"),
+                vec![concept("us-gaap", "OperatingLeaseLiabilityCurrent")],
+            ),
+            (
                 BalanceSheetConcept::LongTermDebt.element(),
                 rule("us-gaap/alias/long-term-debt@1"),
                 vec![concept("us-gaap", "LongTermDebtNoncurrent")],
+            ),
+            (
+                BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+                rule("us-gaap/alias/operating-lease-liabilities-non-current@1"),
+                vec![concept("us-gaap", "OperatingLeaseLiabilityNoncurrent")],
+            ),
+            (
+                BalanceSheetConcept::DeferredTaxLiabilities.element(),
+                rule("us-gaap/alias/deferred-tax-liabilities@1"),
+                vec![concept("us-gaap", "DeferredIncomeTaxLiabilitiesNet")],
             ),
             (
                 BalanceSheetConcept::EquityAttributableToParent.element(),
@@ -4200,6 +4260,132 @@ mod tests {
         let expected_result = vec![(
             IncomeStatementConcept::Revenue.element(),
             rule("us-gaap/alias/revenue@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_operating_lease_assets_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(&filing, "OperatingLeaseRightOfUseAsset", "120000000")];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::OperatingLeaseAssets.element(),
+            rule("us-gaap/alias/operating-lease-assets@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_accrued_liabilities_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(&filing, "AccruedLiabilitiesCurrent", "120000000")];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::AccruedLiabilities.element(),
+            rule("us-gaap/alias/accrued-liabilities@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_deferred_revenue_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(
+            &filing,
+            "ContractWithCustomerLiabilityCurrent",
+            "120000000",
+        )];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::DeferredRevenue.element(),
+            rule("us-gaap/alias/deferred-revenue@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_operating_lease_liabilities_current_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(&filing, "OperatingLeaseLiabilityCurrent", "120000000")];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent.element(),
+            rule("us-gaap/alias/operating-lease-liabilities-current@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_operating_lease_liabilities_non_current_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(
+            &filing,
+            "OperatingLeaseLiabilityNoncurrent",
+            "120000000",
+        )];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent.element(),
+            rule("us-gaap/alias/operating-lease-liabilities-non-current@1"),
+            Some(Confidence::Exact),
+        )];
+
+        let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_deferred_tax_liabilities_when_the_filing_reports_its_alias() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let facts = vec![fact(
+            &filing,
+            "DeferredIncomeTaxLiabilitiesNet",
+            "120000000",
+        )];
+
+        let expected_result = vec![(
+            BalanceSheetConcept::DeferredTaxLiabilities.element(),
+            rule("us-gaap/alias/deferred-tax-liabilities@1"),
             Some(Confidence::Exact),
         )];
 

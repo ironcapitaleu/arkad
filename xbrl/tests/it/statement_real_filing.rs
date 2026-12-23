@@ -118,8 +118,12 @@ fn should_add_up_the_balance_sheet_of_2026_09_30_for_the_fixture_filing() {
         (standard(BalanceSheetConcept::Goodwill), Some(millions(602))),
         (standard(BalanceSheetConcept::IntangibleAssets), None),
         (
+            standard(BalanceSheetConcept::OperatingLeaseAssets),
+            Some(millions(1_822)),
+        ),
+        (
             other(BalanceSheetGroup::Assets.name()),
-            Some(millions(4_768)),
+            Some(millions(2_946)),
         ),
         (
             standard(BalanceSheetConcept::LiabilitiesAndEquity),
@@ -138,8 +142,17 @@ fn should_add_up_the_balance_sheet_of_2026_09_30_for_the_fixture_filing() {
             Some(millions(45)),
         ),
         (
+            standard(BalanceSheetConcept::AccruedLiabilities),
+            Some(millions(414)),
+        ),
+        (standard(BalanceSheetConcept::DeferredRevenue), None),
+        (
+            standard(BalanceSheetConcept::OperatingLeaseLiabilitiesCurrent),
+            Some(millions(162)),
+        ),
+        (
             other(BalanceSheetGroup::CurrentLiabilities.name()),
-            Some(millions(881)),
+            Some(millions(305)),
         ),
         (
             standard(BalanceSheetConcept::NonCurrentLiabilities),
@@ -147,8 +160,16 @@ fn should_add_up_the_balance_sheet_of_2026_09_30_for_the_fixture_filing() {
         ),
         (standard(BalanceSheetConcept::LongTermDebt), None),
         (
+            standard(BalanceSheetConcept::OperatingLeaseLiabilitiesNonCurrent),
+            Some(millions(1_679)),
+        ),
+        (
+            standard(BalanceSheetConcept::DeferredTaxLiabilities),
+            Some(millions(209)),
+        ),
+        (
             other(BalanceSheetGroup::NonCurrentLiabilities.name()),
-            Some(millions(6_332)),
+            Some(millions(4_444)),
         ),
         (standard(BalanceSheetConcept::TemporaryEquity), None),
         (standard(BalanceSheetConcept::Equity), Some(millions(-252))),

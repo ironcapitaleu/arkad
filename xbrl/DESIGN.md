@@ -341,6 +341,7 @@ Instant values. Two top lines, `Assets` and `LiabilitiesAndEquity`, and the iden
 | `PropertyPlantEquipment` | `non-current-assets` | `NonCurrentAssets` | +1 | no | |
 | `Goodwill` | `non-current-assets` | `NonCurrentAssets` | +1 | no | |
 | `IntangibleAssets` | `non-current-assets` | `NonCurrentAssets` | +1 | no | |
+| **`OperatingLeaseAssets`** | `non-current-assets` | `NonCurrentAssets` | +1 | no | |
 | **`LiabilitiesAndEquity`** | top | | | | |
 | `Liabilities` | `liabilities-and-equity` | `LiabilitiesAndEquity` | +1 | yes | no |
 | **`TemporaryEquity`** | `liabilities-and-equity` | `LiabilitiesAndEquity` | +1 | yes | yes |
@@ -349,7 +350,12 @@ Instant values. Two top lines, `Assets` and `LiabilitiesAndEquity`, and the iden
 | `NonCurrentLiabilities` | `liabilities` | `Liabilities` | +1 | yes | no |
 | **`AccountsPayable`** | `current-liabilities` | `CurrentLiabilities` | +1 | no | |
 | **`ShortTermDebt`** | `current-liabilities` | `CurrentLiabilities` | +1 | no | |
+| **`AccruedLiabilities`** | `current-liabilities` | `CurrentLiabilities` | +1 | no | |
+| **`DeferredRevenue`** | `current-liabilities` | `CurrentLiabilities` | +1 | no | |
+| **`OperatingLeaseLiabilitiesCurrent`** | `current-liabilities` | `CurrentLiabilities` | +1 | no | |
 | `LongTermDebt` | `non-current-liabilities` | `NonCurrentLiabilities` | +1 | no | |
+| **`OperatingLeaseLiabilitiesNonCurrent`** | `non-current-liabilities` | `NonCurrentLiabilities` | +1 | no | |
+| **`DeferredTaxLiabilities`** | `non-current-liabilities` | `NonCurrentLiabilities` | +1 | no | |
 | **`EquityAttributableToParent`** | `equity` | `Equity` | +1 | yes | no |
 | **`NoncontrollingInterest`** | `equity` | `Equity` | +1 | yes | yes |
 | **`AdditionalPaidInCapital`** | `equity-attributable-to-parent` | `EquityAttributableToParent` | +1 | no | |
@@ -767,9 +773,15 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `PropertyPlantEquipment` | child of `non-current-assets` |
 | `Goodwill` | child of `non-current-assets` |
 | `IntangibleAssets` | child of `non-current-assets` |
+| `OperatingLeaseAssets` | child of `non-current-assets` |
 | `CurrentLiabilities` | child of `liabilities` |
 | `NonCurrentLiabilities` | child of `liabilities` |
+| `AccruedLiabilities` | child of `current-liabilities` |
+| `DeferredRevenue` | child of `current-liabilities` |
+| `OperatingLeaseLiabilitiesCurrent` | child of `current-liabilities` |
 | `LongTermDebt` | child of `non-current-liabilities` |
+| `OperatingLeaseLiabilitiesNonCurrent` | child of `non-current-liabilities` |
+| `DeferredTaxLiabilities` | child of `non-current-liabilities` |
 | `RetainedEarnings` | child of `equity-attributable-to-parent` |
 | `CostOfRevenue` | item of `gross-profit` |
 | `GrossProfit` | top of the income statement |
@@ -1023,14 +1035,20 @@ Balance sheet on 2026-09-30:
 | Other current assets | 1,458 | other line: receivables of 1,262 and prepaid expenses of 196 |
 | Non-current assets | 5,370 | `core/roll-up/assets@1` |
 | Goodwill | 602 | `Goodwill` |
-| Other non-current assets | 4,768 | other line |
+| Operating lease assets | 1,822 | `OperatingLeaseRightOfUseAsset` |
+| Other non-current assets | 2,946 | other line |
 | Liabilities and equity | 7,216 | `LiabilitiesAndStockholdersEquity` |
 | Liabilities | 7,468 | `core/roll-up/liabilities-and-equity@1`. The filing reports no total |
 | Current liabilities | 1,136 | `LiabilitiesCurrent` |
 | Accounts payable | 210 | `AccountsPayableCurrent` |
 | Short-term debt | 45 | `LongTermDebtAndCapitalLeaseObligationsCurrent`, part rule |
-| Other current liabilities | 881 | other line: accrued and employee liabilities, and current operating leases |
+| Accrued liabilities | 414 | `AccruedLiabilitiesCurrent` |
+| Operating lease liabilities (current) | 162 | `OperatingLeaseLiabilityCurrent` |
+| Other current liabilities | 305 | other line: employee liabilities |
 | Non-current liabilities | 6,332 | `LiabilitiesNoncurrent` |
+| Operating lease liabilities (non-current) | 1,679 | `OperatingLeaseLiabilityNoncurrent` |
+| Deferred tax liabilities | 209 | `DeferredIncomeTaxLiabilitiesNet` |
+| Other non-current liabilities | 4,444 | other line: mostly long-term debt with finance leases |
 | Equity | −252 | `StockholdersEquity`, part rule |
 | Equity attributable to parent | −252 | `StockholdersEquity` |
 | Retained earnings | −280 | `RetainedEarningsAccumulatedDeficit` |
@@ -2045,8 +2063,9 @@ pub struct TemplateCheck {
 ### Statement Lines of Each Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code does not hold the concepts
-> and groups of this section yet.
+> [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the six balance sheet
+> concepts of "Lines of Every Template". It does not hold the other concepts and groups of this
+> section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2110,6 +2129,15 @@ These concepts join the groups of `statement::groups()`, so every company gets t
 | `DebtRepaid` | `financing-cash-flow` | −1 | flow | sum of filed lines |
 | `DebtChange` | `financing-cash-flow` | +1 | flow | `ProceedsFromRepaymentsOfDebt`, `ProceedsFromRepaymentsOfShortTermDebt`, `ProceedsFromRepaymentsOfCommercialPaper` |
 | `StockIssued` | `financing-cash-flow` | +1 | flow | `ProceedsFromIssuanceOrSaleOfEquity`, `ProceedsFromIssuanceOfCommonStock` |
+
+The six balance sheet concepts are in the code. Each resolves through its alias rule, such as
+`us-gaap/alias/accrued-liabilities@1`. The seven cash flow concepts are not in the code yet.
+
+**Known limit: accrued liabilities can hold another line.** Some filers include the current lease
+liability or the deferred revenue in `AccruedLiabilitiesCurrent` and also report it in a note. Then
+`current-liabilities` counts the amount twice. If the other line falls below zero, the check reports
+a `NegativeOther` finding. In 4 of the 105 fixture filings the check reports it: Emerson 2025, Amazon
+2025, and Procter & Gamble 2025 and 2026.
 
 **Sum of filed lines.** Filers split a cash flow such as debt repaid over several concepts, and no
 filer reports all of them. So this line total adds the lines that the filing reports, and it needs at least
