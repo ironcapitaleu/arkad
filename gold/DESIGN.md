@@ -137,6 +137,11 @@ The trailing twelve months (TTM) are the latest four quarters of a company. A TT
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
+If the four quarters end at a fiscal year end, and the annual block has a value of the line there,
+that value replaces the sum. A later filing can restate the year and not its quarters, so the sum
+can have an older basis than the year
+([ADR 0157](../docs/adr/0157-fourth-quarter-of-one-basis.md)).
+
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
 | Column | Value |

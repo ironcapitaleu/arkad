@@ -1,0 +1,6 @@
+{
+  "description": "Both TTM values end at a fiscal year end. The value of the year counts instead of the sum of its quarters, as for a year that a later filing restates without its quarters. GrossProfit has no annual line, so its sum counts.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

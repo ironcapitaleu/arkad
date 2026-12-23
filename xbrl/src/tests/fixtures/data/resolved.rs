@@ -59,11 +59,14 @@ impl ResolvedFilings {
     }
 }
 
-/// Runs `core/period/q4-from-fy@1` and the derivation from a closed group on `series`, and returns
+/// Runs `core/period/q4-from-fy@2` and the derivation from a closed group on `series`, and returns
 /// the derived fourth quarters, then the derived values of the closed groups.
+///
+/// `series` is the series of one filing. One filing restates nothing, so the period identity gets
+/// no candidates.
 #[must_use]
 pub fn derived_values(series: &Series) -> Vec<StandardizedFact> {
-    let mut added = derive_q4(series);
+    let mut added = derive_q4(series, &[]);
     let derived = derive_from_closed_groups(series, &added);
     added.extend(derived);
     added

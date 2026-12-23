@@ -148,7 +148,7 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
 }
 
 /// Returns the fact of the newest candidate, or `None` if that candidate is blocked.
-fn standardize(group: &[&Candidate]) -> Option<StandardizedFact> {
+pub(super) fn standardize(group: &[&Candidate]) -> Option<StandardizedFact> {
     let newest = group
         .iter()
         .copied()
@@ -185,7 +185,8 @@ fn standardize(group: &[&Candidate]) -> Option<StandardizedFact> {
     })
 }
 
-fn filing_order(left: &FilingSource, right: &FilingSource) -> Ordering {
+/// Returns the order of two filings in `core/dedup/newest-filing@1`: the newest filing is the greatest.
+pub(super) fn filing_order(left: &FilingSource, right: &FilingSource) -> Ordering {
     left.filed
         .cmp(&right.filed)
         .then_with(|| left.accepted.cmp(&right.accepted))
@@ -228,7 +229,9 @@ fn facts_agree(first: &AsIsFact, copy: &AsIsFact) -> bool {
     }
 }
 
-fn numbers_agree(
+/// Returns `true` if the two values are equal after rounding both to the precision of the less
+/// precise one, or if they are equal and one has no `decimals`.
+pub(super) fn numbers_agree(
     left: &BigDecimal,
     left_decimals: Option<Decimals>,
     right: &BigDecimal,

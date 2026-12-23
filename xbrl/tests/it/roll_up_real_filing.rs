@@ -44,14 +44,15 @@ use xbrl::us_gaap::UsGaap;
 /// The concept, the period, the value, and the rule of a derived fact.
 type Summary = (CanonicalElementKind, String, BigDecimal, String);
 
-/// Runs the dedup rules, tiers 1 and 2 with [`UsGaap`], `core/period/q4-from-fy@1`, and the
+/// Runs the dedup rules, tiers 1 and 2 with [`UsGaap`], `core/period/q4-from-fy@2`, and the
 /// derivation from a closed group on `facts`, and returns the derived facts of the last step.
 fn roll_ups(facts: &[AsIsFact]) -> Vec<Summary> {
     let plugin = UsGaap::new();
     let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)])
         .expect("Given one plug-in with distinct families, the creation should always succeed");
-    let series = newest_filing(&resolve_aliases(&more_precise(facts), &registry).candidates);
-    let fourth_quarters = derive_q4(&series);
+    let candidates = resolve_aliases(&more_precise(facts), &registry).candidates;
+    let series = newest_filing(&candidates);
+    let fourth_quarters = derive_q4(&series, &candidates);
     derive_from_closed_groups(&series, &fourth_quarters)
         .into_iter()
         .map(|fact| {
@@ -131,10 +132,10 @@ fn findings(facts: &[AsIsFact]) -> Vec<Finding> {
     findings_of(&series_of(facts))
 }
 
-/// Runs `core/period/q4-from-fy@1`, the derivation from a closed group, and the checks of the
-/// roll-up tree on `series`, and returns the findings.
+/// Runs `core/period/q4-from-fy@2`, the derivation from a closed group, and the checks of the
+/// roll-up tree on `series`, the series of one filing, and returns the findings.
 fn findings_of(series: &Series) -> Vec<Finding> {
-    let mut added = derive_q4(series);
+    let mut added = derive_q4(series, &[]);
     let derived = derive_from_closed_groups(series, &added);
     added.extend(derived);
     check_roll_ups(series, &added)

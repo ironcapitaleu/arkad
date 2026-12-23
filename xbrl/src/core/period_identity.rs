@@ -1,6 +1,6 @@
 //! # Period Identity
 //!
-//! Provides [`derive_q4`], the period identity `core/period/q4-from-fy@1`: the fourth quarter is the
+//! Provides [`derive_q4`], the period identity `core/period/q4-from-fy@2`: the fourth quarter is the
 //! fiscal year less the first nine months.
 
 use std::collections::BTreeSet;
@@ -8,15 +8,15 @@ use std::str::FromStr;
 
 use jiff::civil::Date;
 
-use super::candidate::SeriesKey;
+use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
-use super::dedup::Series;
+use super::dedup::{Series, filing_order, numbers_agree, standardize};
 use super::period::{Duration, Period};
 use super::rule::RuleId;
 use super::standardized::StandardizedFact;
 
 /// The ID of the rule that derives the fourth quarter from the fiscal year.
-pub const Q4_FROM_FY: &str = "core/period/q4-from-fy@1";
+pub const Q4_FROM_FY: &str = "core/period/q4-from-fy@2";
 
 /// The length of a fiscal year, in quarters.
 const YEAR_LENGTH: u16 = 4;
@@ -31,7 +31,7 @@ const QUARTER_LENGTH: u16 = 1;
 /// spans 363 or 370 days, and a calendar year 364 or 365.
 const SHORT_YEAR_DAYS: i64 = 357;
 
-/// Applies `core/period/q4-from-fy@1` to the series of one entity after
+/// Applies `core/period/q4-from-fy@2` to the series of one entity after
 /// `core/dedup/newest-filing@1`, and returns the derived facts.
 ///
 /// For each fiscal year value, the rule looks for the nine-month value of the same concept and
@@ -40,6 +40,12 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// several nine-month values fit, the rule takes the latest end. The two periods must have the same
 /// exact start. The fourth quarter is the year less the nine months. It runs
 /// from the day after the nine-month end to the year end.
+///
+/// `candidates` holds the candidates that `series` comes from. A later annual report can restate the
+/// year and leave the nine months as they are, for example for a discontinued operation. The newest
+/// two values then have different bases. So if the year changed after its first filing and the nine
+/// months did not, the rule takes the year as first filed. In every other case it takes the newest
+/// year. The four quarters can then differ in total from the restated year.
 ///
 /// The rule reads only fiscal year values without dimensions, in one currency, such as `USD`.
 /// Per-share values, share counts, and ratios do not add over periods. The rule derives nothing for a fourth quarter that the
@@ -50,12 +56,13 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// period are such years.
 ///
 /// The confidence is [`Confidence::Derived`], or the weaker confidence of an input. The fact has
-/// `restated` if an input has it. It carries the release of the fiscal year value and the scope of
-/// the inputs. If the two inputs differ in scope, the rule derives nothing, because the difference
-/// of two scopes is a value of neither. No finding reports such a quarter, and the gap check does
-/// not see it, because the fiscal year value fills its end.
+/// `restated` if an input has it. A year as first filed has no `restated`. The fact carries the
+/// release of the fiscal year value that the rule took, and the scope of the inputs. If the two
+/// inputs differ in scope, the rule derives nothing, because the difference of two scopes is a
+/// value of neither. No finding reports such a quarter, and the gap check does not see it, because
+/// the fiscal year value fills its end.
 #[must_use]
-pub fn derive_q4(series: &Series) -> Vec<StandardizedFact> {
+pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedFact> {
     let known: BTreeSet<SeriesKey> = series
         .facts
         .iter()
@@ -82,10 +89,81 @@ pub fn derive_q4(series: &Series) -> Vec<StandardizedFact> {
                 .iter()
                 .filter_map(|nine_months| fourth_quarter(year, nine_months))
                 .max_by_key(|(quarter, _)| quarter.start())
-                .filter(|(_, nine_months)| nine_months.scope == year.scope)
-                .map(|(quarter, nine_months)| subtract(year, nine_months, quarter))
+                .and_then(|(quarter, nine_months)| {
+                    let first_filed = first_filed_year(year, nine_months, candidates);
+                    let year = first_filed.as_ref().unwrap_or(year);
+                    (nine_months.scope == year.scope).then(|| subtract(year, nine_months, quarter))
+                })
         })
         .collect()
+}
+
+/// Returns the year as first filed if only the year changed after that filing, or `None` if the
+/// newest `year` has the basis of `nine_months`.
+///
+/// The nine months changed if their newest value disagrees with the newest value known at the first
+/// filing of the year. If no filing reported them by then, their first value counts. A year whose
+/// first value has another scope than `nine_months` gives `None`.
+fn first_filed_year(
+    year: &StandardizedFact,
+    nine_months: &StandardizedFact,
+    candidates: &[Candidate],
+) -> Option<StandardizedFact> {
+    if !year.restated {
+        return None;
+    }
+    let years = reports_of(year, candidates);
+    let first_year = years.first()?;
+    if agree(first_year, years.last()?) {
+        return None;
+    }
+    let nine_month_reports = reports_of(nine_months, candidates);
+    let known = nine_month_reports
+        .iter()
+        .rfind(|report| filing_order(&report.source, &first_year.source).is_le())
+        .or_else(|| nine_month_reports.first())?;
+    if !agree(known, nine_month_reports.last()?) {
+        return None;
+    }
+    standardize(&[first_year]).filter(|first_year| first_year.scope == nine_months.scope)
+}
+
+/// Returns the candidates that report a value for the series and the exact period of `fact`, from
+/// the oldest filing to the newest.
+fn reports_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&'a Candidate> {
+    let mut reports: Vec<&Candidate> = candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.concept == fact.concept
+                && candidate.period == fact.period
+                && candidate.entity == fact.entity
+                && candidate.unit == fact.unit
+                && candidate.dimensions == fact.dimensions
+                && matches!(candidate.value, CandidateValue::Reported { .. })
+        })
+        .collect();
+    reports.sort_by(|left, right| filing_order(&left.source, &right.source));
+    reports
+}
+
+/// Returns `true` if both candidates report a value and the values agree, as
+/// `core/dedup/newest-filing@1` compares them.
+fn agree(left: &Candidate, right: &Candidate) -> bool {
+    match (&left.value, &right.value) {
+        (
+            CandidateValue::Reported {
+                value: left_value,
+                decimals: left_decimals,
+                ..
+            },
+            CandidateValue::Reported {
+                value: right_value,
+                decimals: right_decimals,
+                ..
+            },
+        ) => numbers_agree(left_value, *left_decimals, right_value, *right_decimals),
+        _ => false,
+    }
 }
 
 /// Returns `true` if `year` spans under 357 days.
@@ -163,11 +241,15 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::dedup::newest_filing;
     use crate::core::elements::{IncomeStatementConcept, ShareCountConcept};
-    use crate::core::fact::Dimensions;
+    use crate::core::fact::{Dimensions, FilingSource};
+    use crate::core::filing::FilingId;
     use crate::core::scope::Scope;
     use crate::core::unit::Unit;
-    use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
+    use crate::tests::fixtures::sample_fact::{
+        candidate, date, in_cloud_segment, source, standardized,
+    };
 
     fn span(start: Date, end: Date) -> Period {
         Period::Duration(
@@ -220,10 +302,10 @@ mod tests {
             fourth_quarter(),
             BigDecimal::from(94_930_000_000_i64),
             Confidence::Derived,
-            "core/period/q4-from-fy@1".to_string(),
+            "core/period/q4-from-fy@2".to_string(),
         )];
 
-        let result = summary(derive_q4(&facts));
+        let result = summary(derive_q4(&facts, &[]));
 
         assert_eq!(result, expected_result);
     }
@@ -237,7 +319,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -251,7 +333,7 @@ mod tests {
 
         let expected_result = vec![BigDecimal::from(89_498_000_000_i64)];
 
-        let result: Vec<BigDecimal> = derive_q4(&facts)
+        let result: Vec<BigDecimal> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.value)
             .collect();
@@ -268,7 +350,7 @@ mod tests {
 
         let expected_result = vec![BigDecimal::from(100_000_000_i64)];
 
-        let result: Vec<BigDecimal> = derive_q4(&facts)
+        let result: Vec<BigDecimal> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.value)
             .collect();
@@ -285,7 +367,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -300,7 +382,7 @@ mod tests {
 
         let expected_result = vec![vec![year_key, nine_months_key]];
 
-        let result: Vec<_> = derive_q4(&facts)
+        let result: Vec<_> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.inputs)
             .collect();
@@ -321,7 +403,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -340,7 +422,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -354,7 +436,7 @@ mod tests {
 
         let expected_result = vec![true];
 
-        let result: Vec<bool> = derive_q4(&facts)
+        let result: Vec<bool> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.restated)
             .collect();
@@ -372,7 +454,7 @@ mod tests {
 
         let expected_result = vec![Some(Scope::ExcludesRestrictedCash)];
 
-        let result: Vec<Option<Scope>> = derive_q4(&facts)
+        let result: Vec<Option<Scope>> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.scope)
             .collect();
@@ -389,7 +471,7 @@ mod tests {
 
         let expected_result: Vec<Option<Scope>> = Vec::new();
 
-        let result: Vec<Option<Scope>> = derive_q4(&facts)
+        let result: Vec<Option<Scope>> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.scope)
             .collect();
@@ -406,7 +488,7 @@ mod tests {
 
         let expected_result: Vec<Option<Scope>> = Vec::new();
 
-        let result: Vec<Option<Scope>> = derive_q4(&facts)
+        let result: Vec<Option<Scope>> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.scope)
             .collect();
@@ -423,7 +505,7 @@ mod tests {
 
         let expected_result = vec![Confidence::Computed];
 
-        let result: Vec<Confidence> = derive_q4(&facts)
+        let result: Vec<Confidence> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.confidence)
             .collect();
@@ -441,7 +523,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -459,7 +541,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -473,7 +555,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -492,7 +574,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -508,7 +590,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -525,7 +607,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -539,7 +621,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -557,7 +639,7 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -572,7 +654,7 @@ mod tests {
 
         let expected_result = vec![BigDecimal::from(94_930_000_000_i64)];
 
-        let result: Vec<BigDecimal> = derive_q4(&facts)
+        let result: Vec<BigDecimal> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.value)
             .collect();
@@ -588,7 +670,7 @@ mod tests {
 
         let expected_result = vec![true];
 
-        let result: Vec<bool> = derive_q4(&facts)
+        let result: Vec<bool> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.restated)
             .collect();
@@ -607,7 +689,7 @@ mod tests {
 
         let expected_result = vec![Confidence::Computed];
 
-        let result: Vec<Confidence> = derive_q4(&facts)
+        let result: Vec<Confidence> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.confidence)
             .collect();
@@ -624,7 +706,7 @@ mod tests {
 
         let expected_result = vec![BigDecimal::from(94_930_000_000_i64)];
 
-        let result: Vec<BigDecimal> = derive_q4(&facts)
+        let result: Vec<BigDecimal> = derive_q4(&facts, &[])
             .into_iter()
             .map(|fact| fact.value)
             .collect();
@@ -641,7 +723,194 @@ mod tests {
 
         let expected_result: Vec<StandardizedFact> = Vec::new();
 
-        let result = derive_q4(&facts);
+        let result = derive_q4(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the candidate of the year of Dollar Tree to 2023-01-28 from `filing`.
+    fn dollar_tree_year(filing: &FilingSource, value: &str) -> Candidate {
+        Candidate {
+            period: span(date(2022, 1, 30), date(2023, 1, 28)),
+            ..candidate(filing, value)
+        }
+    }
+
+    /// Returns the candidate of the nine months of Dollar Tree to 2022-10-29 from `filing`.
+    fn dollar_tree_nine_months(filing: &FilingSource, value: &str) -> Candidate {
+        Candidate {
+            period: span(date(2022, 1, 30), date(2022, 10, 29)),
+            ..candidate(filing, value)
+        }
+    }
+
+    /// Returns the 10-Q of Dollar Tree for the third quarter of fiscal year 2022.
+    fn first_quarterly_report() -> FilingSource {
+        source("0000935703-22-000073", date(2022, 11, 22))
+    }
+
+    /// Returns the 10-K of Dollar Tree for fiscal year 2022.
+    fn first_annual_report() -> FilingSource {
+        source("0000935703-23-000016", date(2023, 3, 10))
+    }
+
+    /// Returns the 10-Q of Dollar Tree for the third quarter of fiscal year 2023.
+    fn later_quarterly_report() -> FilingSource {
+        source("0000935703-23-000063", date(2023, 11, 29))
+    }
+
+    /// Returns the 10-K of Dollar Tree for fiscal year 2024.
+    fn later_annual_report() -> FilingSource {
+        source("0000935703-25-000015", date(2025, 3, 26))
+    }
+
+    /// Returns the candidates of Dollar Tree as filed. The 10-K of 2025 restates the year to
+    /// 15,411.5M, and no filing restates the nine months.
+    fn dollar_tree_as_filed() -> Vec<Candidate> {
+        vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "20611000000"),
+            dollar_tree_year(&first_annual_report(), "28331700000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
+            dollar_tree_year(&later_annual_report(), "15411500000"),
+        ]
+    }
+
+    /// Returns the values that [`derive_q4`] gives for the newest filings of `candidates`.
+    fn fourth_quarter_values(candidates: &[Candidate]) -> Vec<BigDecimal> {
+        derive_q4(&newest_filing(candidates), candidates)
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect()
+    }
+
+    #[test]
+    fn should_take_the_year_as_first_filed_when_only_the_year_changed() {
+        let candidates = dollar_tree_as_filed();
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_values_when_only_the_nine_months_changed() {
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "20611000000"),
+            dollar_tree_year(&first_annual_report(), "28331700000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "20000000000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(8_331_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_values_when_the_year_and_the_nine_months_changed() {
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "20611000000"),
+            dollar_tree_year(&first_annual_report(), "28331700000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "11000000000"),
+            dollar_tree_year(&later_annual_report(), "15411500000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(4_411_500_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_values_when_no_value_changed() {
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "20611000000"),
+            dollar_tree_year(&first_annual_report(), "28331700000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
+            dollar_tree_year(&later_annual_report(), "28331700000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_year_as_first_filed_when_the_nine_months_changed_only_before_that_filing() {
+        let mut candidates = dollar_tree_as_filed();
+        candidates.push(dollar_tree_nine_months(
+            &source("0000935703-22-000050", date(2022, 11, 1)),
+            "19000000000",
+        ));
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_year_as_first_filed_when_the_nine_months_were_filed_only_after_it() {
+        let candidates = vec![
+            dollar_tree_year(&first_annual_report(), "28331700000"),
+            dollar_tree_nine_months(&later_quarterly_report(), "20611000000"),
+            dollar_tree_year(&later_annual_report(), "15411500000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_year_when_the_first_filed_year_has_another_scope() {
+        let mut candidates = dollar_tree_as_filed();
+        candidates[1].scope = Some(Scope::ExcludesRestrictedCash);
+
+        let expected_result = vec![BigDecimal::from(-5_199_500_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_first_filing_of_the_year_in_the_inputs_when_only_the_year_changed() {
+        let candidates = dollar_tree_as_filed();
+
+        let expected_result = vec![
+            first_annual_report().filing,
+            later_quarterly_report().filing,
+        ];
+
+        let result: Vec<FilingId> = derive_q4(&newest_filing(&candidates), &candidates)
+            .into_iter()
+            .flat_map(|fact| fact.inputs)
+            .map(|input| input.filing)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_mark_the_fourth_quarter_restated_when_it_takes_the_year_as_first_filed() {
+        let candidates = dollar_tree_as_filed();
+
+        let expected_result = vec![false];
+
+        let result: Vec<bool> = derive_q4(&newest_filing(&candidates), &candidates)
+            .into_iter()
+            .map(|fact| fact.restated)
+            .collect();
 
         assert_eq!(result, expected_result);
     }

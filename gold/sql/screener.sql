@@ -1,7 +1,8 @@
 -- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
--- the latest four quarters of the quarterly block.
+-- the latest four quarters of the quarterly block. If they end at a fiscal year end, the value of the
+-- year counts, because a later filing can restate the year and not its quarters.
 WITH
   quarter_lines AS (
     SELECT
@@ -26,6 +27,23 @@ WITH
       AND line.period_end = period.period_end
     WHERE period.block = 'quarterly'
     GROUP BY period.cik, period.period_end
+  ),
+  -- The values of each fiscal year.
+  year_lines AS (
+    SELECT
+      cik,
+      period_end,
+      MAX(IF(concept = 'Revenue', value, NULL)) AS year_revenue,
+      MAX(IF(concept = 'GrossProfit', value, NULL)) AS year_gross_profit,
+      MAX(IF(concept = 'OperatingIncome', value, NULL)) AS year_operating_income,
+      MAX(IF(concept = 'PretaxIncome', value, NULL)) AS year_pretax_income,
+      MAX(IF(concept = 'NetIncome', value, NULL)) AS year_net_income,
+      MAX(IF(concept = 'ResearchDevelopment', value, NULL)) AS year_research_development,
+      MAX(IF(concept = 'OperatingCashFlow', value, NULL)) AS year_operating_cash_flow,
+      MAX(IF(concept = 'CapitalExpenditures', value, NULL)) AS year_capital_expenditures
+    FROM `${gold}.statement_lines`
+    WHERE block = 'annual'
+    GROUP BY cik, period_end
   ),
   -- The sums over each quarter and the three quarters before it, with the counts that tell
   -- whether all four values exist.
@@ -55,7 +73,7 @@ WITH
     WINDOW four_quarters AS (PARTITION BY cik ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND CURRENT ROW)
   ),
   -- A TTM value needs four quarters whose first and last ends lie 260 to 290 days apart, and a
-  -- value in each of them.
+  -- value in each of them. The value of the fiscal year then replaces the sum, if the year has one.
   quarter_ttm AS (
     SELECT
       cik,
@@ -65,17 +83,18 @@ WITH
       short_term_investments,
       long_term_debt,
       equity,
-      IF(four_quarters AND revenue_count = 4, revenue_sum, NULL) AS revenue,
-      IF(four_quarters AND gross_profit_count = 4, gross_profit_sum, NULL) AS gross_profit,
-      IF(four_quarters AND operating_income_count = 4, operating_income_sum, NULL) AS operating_income,
-      IF(four_quarters AND pretax_income_count = 4, pretax_income_sum, NULL) AS pretax_income,
-      IF(four_quarters AND net_income_count = 4, net_income_sum, NULL) AS net_income,
-      IF(four_quarters AND research_development_count = 4, research_development_sum, NULL) AS research_development,
-      IF(four_quarters AND operating_cash_flow_count = 4, operating_cash_flow_sum, NULL) AS operating_cash_flow,
-      IF(four_quarters AND capital_expenditures_count = 4, capital_expenditures_sum, NULL) AS capital_expenditures
+      IF(four_quarters AND revenue_count = 4, COALESCE(year_revenue, revenue_sum), NULL) AS revenue,
+      IF(four_quarters AND gross_profit_count = 4, COALESCE(year_gross_profit, gross_profit_sum), NULL) AS gross_profit,
+      IF(four_quarters AND operating_income_count = 4, COALESCE(year_operating_income, operating_income_sum), NULL) AS operating_income,
+      IF(four_quarters AND pretax_income_count = 4, COALESCE(year_pretax_income, pretax_income_sum), NULL) AS pretax_income,
+      IF(four_quarters AND net_income_count = 4, COALESCE(year_net_income, net_income_sum), NULL) AS net_income,
+      IF(four_quarters AND research_development_count = 4, COALESCE(year_research_development, research_development_sum), NULL) AS research_development,
+      IF(four_quarters AND operating_cash_flow_count = 4, COALESCE(year_operating_cash_flow, operating_cash_flow_sum), NULL) AS operating_cash_flow,
+      IF(four_quarters AND capital_expenditures_count = 4, COALESCE(year_capital_expenditures, capital_expenditures_sum), NULL) AS capital_expenditures
     FROM (
       SELECT *, quarter_count = 4 AND span_days BETWEEN 260 AND 290 AS four_quarters
       FROM quarter_windows
+      LEFT JOIN year_lines USING (cik, period_end)
     )
   ),
   latest_quarter AS (
