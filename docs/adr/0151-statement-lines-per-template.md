@@ -160,11 +160,14 @@ accessed 2026-12-23).
   - An older filing reports the benefits alone. The combined line replaces them and sets `restated`.
     12 filers have such a date.
 - **Count across filings.** The frames for the quarter ends of 2019 to 2025 hold 48 filers of the
-  combined line. On all their dates, 18 have at least one of the two errors
-  ([concept data of Prudential Financial](https://data.sec.gov/api/xbrl/companyconcept/CIK0001137774/us-gaap/LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense.json),
+  combined line. The concept data of each filer gives all its dates, and 18 filers have at least one of
+  the two errors, for example ([Prudential Financial](https://data.sec.gov/api/xbrl/companyconcept/CIK0001137774/us-gaap/LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense.json),
   accessed 2026-12-23).
-  A fix changes the rule across filings, so [STA-990](https://linear.app/state-machine/issue/STA-990)
-  (accessed 2026-12-23) holds it.
+- **Fix.** A fix changes the rule across filings, so
+  [STA-990](https://linear.app/state-machine/issue/STA-990) (accessed 2026-12-23) holds it. The error
+  needs the candidates of both filings, and an older filing gets them only from a full replay. If the
+  replay runs after the fix, it writes the correct values. If it runs before, the 18 filers get the
+  errors until the series are written again. The project lead decides when the replay runs.
 - **Not a narrow part.** A narrow part gives way only to a higher total
   ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). The combined line is higher than the
   benefits, so the mark has no effect.
