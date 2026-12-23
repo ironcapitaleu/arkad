@@ -190,10 +190,6 @@ Gold never replaces a missing template with `industrial`. If an annual filing ha
 template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
 10-K, although its 10-Q of 2026-11-06 has `industrial`.
 
-> **Status:** silver holds the templates of a filing only after it transforms the filing with
-> `transform_version` 11 or later. Until the full silver replay, a company whose annual filings lack
-> them takes the template of a 10-Q, or has none.
-
 ### `financials`
 
 `financials` has two blocks with the same fields: `annual` and `quarterly`.

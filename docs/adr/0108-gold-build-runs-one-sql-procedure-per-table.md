@@ -103,14 +103,16 @@ replay it needs 22.54 GB, above its cap of 20 GB, so the daily build fails.
   `${silver}`. A case of `gold/tests/run.py` sets them in `args`.
 - If another step that reads a view passes 5 GB, give it the same two variables.
 
-## Amendment 2: The Decision Stands After December Passes 900 GB
+## Amendment 2: The Decision Stands After December Passes Both Bounds
 
 Date: 2026-12-23. Decided by the agent of STA-899.
 
 Reason: the section "Consequences" reopens this decision if a daily build bills more than about 30 GB,
-or if the builds of a month pass about 900 GB. December 2026 passes both bounds.
+or if the builds of a month pass about 900 GB. Three daily builds of December 2026 passed
+the first bound. The builds of December will pass the second bound before 2026-12-31.
 
-Measured in dev, from the results of the executions of `gold-daily`, read on 2026-12-23:
+Measured in dev, from the results of the executions of `gold-daily`, read on 2026-12-23. The counts of
+changed units come from `gold.build_runs`.
 
 | Builds of December up to 2026-12-23 | Bytes billed |
 | ----------------------------------- | ------------ |
@@ -126,14 +128,17 @@ The 4 failed builds report no bytes, so the table leaves them out. The real tota
   step billed 5.9 GB on 2026-12-23. On 2026-12-21, `refresh_mirror` also read 80 and 118 changed
   units, for about 14 GB each time.
 - **The monthly bound.** With 8 more daily builds of 25.8 GB, the good builds of December bill about
-  1,055 GB. The 600 GB of other work up to 2026-12-04 come on top. December then passes the free tier
-  by at least 555 GB, which costs about US$4.40.
+  1,055 GB. Other work used 600 GB up to 2026-12-04. Together, they pass the free tier by at least
+  555 GB, which costs about US$4.40.
 - **A usual month.** The daily build of 2026-12-23 billed 25.8 GB, with the filed share counts and with
   24 changed units. Thirty such builds bill about 774 GB. This is under both bounds. It rests on one
   build.
 
 Decision: the read of silver stays as decided. The builds in the mode `full` and the replays put
 December over the bounds, not the usual daily build. The two bounds stay in force.
+
+Consequences: after each full replay of silver, a person starts a run in the mode `full`. Such a run
+billed 44.8 GB on 2026-12-22. A month with several replays can pass 900 GB again.
 
 ## Options Considered
 
