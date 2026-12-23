@@ -2724,6 +2724,8 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out the parts of each cash flow concept, so it passes 100 lines.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_parts_of_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
@@ -2754,19 +2756,24 @@ mod tests {
             (
                 CashFlowConcept::DividendsPaid.element(),
                 PartAliases {
-                    rule: rule("us-gaap/part/dividends-paid@1"),
-                    parts: vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
-                    own_other_parts: vec![],
+                    rule: rule("us-gaap/part/dividends-paid@2"),
+                    parts: vec![
+                        concept("us-gaap", "PaymentsOfOrdinaryDividends"),
+                        concept("us-gaap", "PaymentsOfDividendsCommonStock"),
+                    ],
+                    own_other_parts: vec![(
+                        concept("us-gaap", "PaymentsOfDividendsCommonStock"),
+                        vec![
+                            concept("us-gaap", "PaymentsOfDividendsMinorityInterest"),
+                            concept(
+                                "us-gaap",
+                                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                            ),
+                        ],
+                    )],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    other_parts: vec![
-                        concept("us-gaap", "PaymentsOfCapitalDistribution"),
-                        concept("us-gaap", "PaymentsOfDividendsMinorityInterest"),
-                        concept(
-                            "us-gaap",
-                            "PaymentsOfDividendsPreferredStockAndPreferenceStock",
-                        ),
-                    ],
+                    other_parts: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
                 },
             ),
             (
@@ -6355,6 +6362,88 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_ordinary_dividends_when_the_filing_also_reports_the_dividends_below_them() {
+        let facts = facts_of(&[
+            ("PaymentsOfOrdinaryDividends", "9563000000"),
+            ("PaymentsOfDividendsCommonStock", "8200000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "1363000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/dividends-paid@2"),
+            BigDecimal::from(9_563_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_dividends_paid_when_the_filing_reports_ordinary_dividends_next_to_a_capital_distribution()
+     {
+        let facts = facts_of(&[
+            ("PaymentsOfOrdinaryDividends", "900000000"),
+            ("PaymentsOfDividendsCommonStock", "800000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "100000000",
+            ),
+            ("PaymentsOfCapitalDistribution", "50000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_common_and_preferred_dividends_when_the_filing_reports_no_total() {
+        let facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/dividends-paid@1"),
+            BigDecimal::from(1_703_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_dividends_paid_when_the_filing_also_reports_dividends_to_the_minority_interest()
+     {
+        let facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+            ("PaymentsOfDividendsMinorityInterest", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_cash_and_due_from_banks_when_the_filing_also_reports_the_two_lines_below_it() {
         let facts = facts_of(&[
             ("CashAndDueFromBanks", "120000000"),
@@ -6510,6 +6599,137 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_dividends_paid_when_the_filing_reports_the_two_dividend_lines_next_to_a_capital_distribution()
+     {
+        let facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+            ("PaymentsOfCapitalDistribution", "50000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_dividends_when_the_filing_reports_ordinary_dividends_only_for_a_subsidiary()
+     {
+        let mut facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+            ("PaymentsOfOrdinaryDividends", "900000000"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("LegalEntity", "Subsidiary")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/total/dividends-paid@1"),
+            BigDecimal::from(1_703_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_common_dividends_when_the_filing_reports_ordinary_dividends_only_for_a_subsidiary()
+     {
+        let mut facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1166000000"),
+            ("PaymentsOfOrdinaryDividends", "1134000000"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("LegalEntity", "Subsidiary")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/part/dividends-paid@2"),
+            BigDecimal::from(1_166_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_intangible_assets_when_the_filing_reports_the_subtotal_with_software() {
+        let facts = facts_of(&[
+            ("FiniteLivedIntangibleAssetsNet", "1300000000"),
+            (
+                "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+                "500000000",
+            ),
+            (
+                "IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization",
+                "2000000000",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_intangible_assets_when_the_filing_also_reports_capitalized_software()
+    {
+        let facts = facts_of(&[
+            ("FiniteLivedIntangibleAssetsNet", "1300000000"),
+            (
+                "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+                "500000000",
+            ),
+            ("CapitalizedComputerSoftwareNet", "200000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/intangible-assets@1"),
+            BigDecimal::from(1_800_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_finite_and_indefinite_lived_intangible_assets_when_the_filing_reports_no_total()
+     {
+        let facts = facts_of(&[
+            ("FiniteLivedIntangibleAssetsNet", "1300000000"),
+            (
+                "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+                "500000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/intangible-assets@1"),
+            BigDecimal::from(1_800_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
 
         assert_eq!(result, expected_result);
     }
