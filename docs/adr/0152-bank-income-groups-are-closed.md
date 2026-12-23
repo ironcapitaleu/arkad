@@ -52,7 +52,7 @@ The choice binds the `xbrl` crate, silver, and the bank metrics of gold.
 4. **A filed `Revenue` stays, even if `bank-revenue` fails.** A finding names the failure.
 5. **The concept `NetInterestIncome` holds what each company files.** For a company without the bank
    template, no group reads it, and gold does not publish it
-   ([ADR 0153](0153-gold-publishes-the-lines-of-a-template.md)). The same holds for
+   ([ADR 0154](0154-gold-publishes-the-lines-of-a-template.md)). The same holds for
    operating interest expense and for the total expenses of an insurer.
 6. **The insurer template has no closed group.** Its totals leave out lines that filers show apart.
 

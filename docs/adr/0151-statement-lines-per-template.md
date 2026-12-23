@@ -89,7 +89,7 @@ How a cash flow line with several elements gets its value:
 - The liabilities of industrial companies miss the target at 32%. Real estate misses it for three
   totals.
 - The company page of a bank shows no operating income.
-- [ADR 0153](0153-gold-publishes-the-lines-of-a-template.md) says how gold publishes the lines.
+- [ADR 0154](0154-gold-publishes-the-lines-of-a-template.md) says how gold publishes the lines.
 
 ## Open Questions
 

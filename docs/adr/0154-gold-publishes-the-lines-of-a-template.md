@@ -1,4 +1,4 @@
-# ADR 0153: Gold Publishes the Lines and the Layout of Each Template
+# ADR 0154: Gold Publishes the Lines and the Layout of Each Template
 
 | Field | Value |
 | ----- | ----- |

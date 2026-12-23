@@ -2191,7 +2191,7 @@ The members in million USD, for the 10-K of 2025:
 #### Layout of a Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md). The code does not hold the
+> [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The code does not hold the
 > join yet.
 
 The layout of a statement comes from the groups of its template. Five rules join the groups of
@@ -2263,7 +2263,7 @@ A company with no template, and a template without lines of its own, has the lay
 **Lines of another template.** Every filing resolves every concept, so silver holds
 `NetInterestIncome` for a commercial company too. There, it is interest outside operations. Gold
 publishes a concept of a template only for a company of that template
-([ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md)).
+([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)).
 
 The counts of this section come from the Notes data sets of February, March, and June 2026. The
 industrial and real estate counts come from February 2026 only. They read the consolidated values of

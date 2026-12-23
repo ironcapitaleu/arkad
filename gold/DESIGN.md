@@ -169,7 +169,7 @@ ratio that needs a price, such as the price-to-earnings ratio.
 
 ## Statement Layouts
 
-> **Status:** decided in [ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md). The build
+> **Status:** decided in [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The build
 > does not write the file yet.
 
 `layouts.json` holds the lines of the three statements for each industry template, in their order. A
@@ -329,7 +329,7 @@ company with another template has `null`. "Every company" includes a company wit
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
   version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
   place of the rule above that the line keeps its value. The elements mean something else there
-  ([ADR 0153](../docs/adr/0153-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
+  ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
