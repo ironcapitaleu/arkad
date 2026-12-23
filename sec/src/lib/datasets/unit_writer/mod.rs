@@ -6,10 +6,10 @@
 //! The writer follows rules 1 to 3 of a write. [`UnitWriter::start`] and
 //! [`UnitWriter::start_from`] compute the `input_digest` (rule 1), and skip the unit if the current
 //! unit of its key has the same digest and `transform_version` (rule 2). `start` reads the list
-//! files, and `start_from` takes a [`UnitSnapshot`]. [`UnitWriter::push_groups`] collects the rows of whole digest
-//! groups and writes a part through [`write_part()`] when the rows reach [`PART_FLUSH_BYTES`]
-//! (rule 3). [`UnitWriter::finish`] writes the last part and computes the `content_digest`. Its
-//! [`WrittenUnit`] stays invisible until
+//! files, and `start_from` takes a [`UnitSnapshot`]. [`UnitWriter::push_groups`] collects the rows
+//! of whole digest groups and writes a part through [`write_part()`] when the rows reach
+//! [`PART_FLUSH_BYTES`] (rule 3). [`UnitWriter::finish`] writes the last part and computes the
+//! `content_digest`. Its [`WrittenUnit`] stays invisible until
 //! [`write_task_manifest()`](crate::datasets::write_task_manifest()) writes the list file of the
 //! task (rule 4).
 //!
