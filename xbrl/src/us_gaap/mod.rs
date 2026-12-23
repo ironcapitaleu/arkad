@@ -5048,7 +5048,10 @@ mod tests {
                     )],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
-                    parts_checked_for_segments: vec![],
+                    parts_checked_for_segments: vec![concept(
+                        "us-gaap",
+                        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                    )],
                     narrow_parts: vec![],
                     other_parts: vec![concept(
                         "us-gaap",
@@ -8172,6 +8175,53 @@ mod tests {
             ),
             ("LiabilityForClaimsAndClaimsAdjustmentExpense", "300000000"),
         ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/future-policy-benefits@1"),
+            BigDecimal::from(600_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_future_policy_benefits_when_only_a_segment_reports_the_unpaid_claims() {
+        let mut facts = facts_of(&[
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            ("LiabilityForClaimsAndClaimsAdjustmentExpense", "300000000"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::FuturePolicyBenefits.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_future_policy_benefits_when_the_combined_line_is_more_than_the_benefits()
+     {
+        let mut facts = facts_of(&[
+            ("LiabilityForFuturePolicyBenefits", "600000000"),
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "900000000",
+            ),
+            (
+                "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+                "800000000",
+            ),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Life")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
 
         let expected_result = vec![(
             rule("us-gaap/alias/future-policy-benefits@1"),

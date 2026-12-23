@@ -143,11 +143,17 @@ accessed 2026-12-23).
   value. 15 filers report both, and the two are equal for 9.
 - **`FuturePolicyBenefits`.** 12 filers report one line for the future policy benefits and the unpaid
   claims, and no line for the benefits alone. 6 of the 12 also report the unpaid claims, so the
-  combined line would count the claims twice. They get no value. The other 6 get the combined line.
+  combined line would count the claims twice. They get no value. The other 6 get the combined line,
+  unless they report the claims with a member.
+- **No subtraction.** The combined line less the claims is no option. In the calculation tree, the line
+  also holds guaranteed interest contracts and reinsurance payables, so the rest can be too high.
 - **No `Scope`.** Gold drops each scope that it does not list, so a new scope would hide these values.
+  This amendment extends the reason of Amendment 2 to these two concepts.
 - **Cost.** Both concepts can be too high. The confidence is `Synonym`, and no finding shows the
   difference.
-- **Limit.** These reasons hold for no other wider concept.
+- **Limit.** The count holds one date and only facts without dimensions. A filer that reports the claims
+  only in its 10-K gets values in the quarters and none at the end of the year. The reasons hold for
+  no other wider concept.
 
 ## Options Considered
 

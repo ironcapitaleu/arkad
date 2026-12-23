@@ -1529,8 +1529,10 @@ segments. No standard concept holds them, so they stay as-is facts.
   the facts of one filing only. The checked parts of `Revenue` are the five parts below
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
-  `InterestExpenseDebt`. The rules are `us-gaap/part/revenue@2` and
-  `us-gaap/narrow-part/interest-expense@2`. So the
+  `InterestExpenseDebt`, and the checked part of `FuturePolicyBenefits` is
+  `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`. The rules are
+  `us-gaap/part/revenue@2`, `us-gaap/narrow-part/interest-expense@2`, and
+  `us-gaap/part/future-policy-benefits@1`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -3096,9 +3098,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider than its
   standard concept joins only if its values name a scope, as the debt with finance leases does. The
   second concepts of `HeldToMaturitySecurities`, `PremiumsReceivable`, and `PolicyholderFunds` are
-  the exceptions. Without a scope, such a concept gives the standard concept a different meaning per filer, and the
-  `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also holds receivables
-  that are not from customers, so it is not an alias of `AccountsReceivable`. `InterestExpense` in the
+  the exceptions. Without a scope, such a concept gives the standard concept a different meaning per
+  filer, and the `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also
+  holds receivables that are not from customers, so it is not an alias of `AccountsReceivable`. `InterestExpense` in the
   list of `OperatingInterestExpense` is an exception too. It can hold interest outside operations, and
   it names no scope (see "Lines of the Bank"). The second concepts of `PolicyholderDeposits` and
   `PolicyholderWithdrawals` are separate lines.
@@ -3168,9 +3170,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     exception for `PretaxIncome`. Some filers report it after income tax, and then the part gives
     no value. Without it, a filer that reports this income before income tax gets a pretax value
     that leaves the income out.
-  - A wider concept gets no such rule, except for the part of `FuturePolicyBenefits` (see "Lines of the
-    Insurer"). A filer picks a wider concept because its line mixes the
-    parts. So the filing reports no other part, and the check passes with the wrong value.
+  - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
+    parts. So the filing reports no other part, and the check passes with the wrong value. The part
+    of `FuturePolicyBenefits` is the exception, because some filers report the claims next to it
+    (see "Lines of the Insurer").
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.

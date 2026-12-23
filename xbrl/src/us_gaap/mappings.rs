@@ -1746,6 +1746,9 @@ macro_rules! with_bank_interest_lines {
 /// first blocks the second, and the foreign amount also blocks the second, although the tree holds
 /// no split by country. If two parts of one list are siblings, each is an
 /// other part of the other.
+///
+/// The part of `FuturePolicyBenefits` is wider than its standard concept. It is one line for the
+/// benefits and the unpaid claims, and the claims block it.
 pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         IncomeStatementConcept::Revenue.element(),
@@ -2262,14 +2265,18 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     ),
     PartDefinition::new(
         BalanceSheetConcept::FuturePolicyBenefits.element(),
-        // One line for the future policy benefits and the unpaid claims. It is wider than the
-        // standard concept. If the filing also reports the claims, `UnpaidClaims` holds them, so
-        // the line would count them twice.
+        // One line for the future policy benefits and the unpaid claims, so it is wider than the
+        // standard concept. If the filing also reports the claims, with or without a member, the
+        // line would count them twice.
         &["LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense"],
         &["LiabilityForClaimsAndClaimsAdjustmentExpense"],
         &[],
         FUTURE_POLICY_BENEFITS_PART_RULE,
-    ),
+    )
+    // A segment can report the line while the company reports the narrower benefits.
+    .with_parts_checked_for_segments(&[
+        "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
+    ]),
 ];
 
 /// The lines that a filing reports in place of the total of a standard concept.
