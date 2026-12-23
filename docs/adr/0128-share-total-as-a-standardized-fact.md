@@ -130,7 +130,7 @@ there. The 10-K `0000798354-26-000009` of Fiserv gives 784M on the component for
 issued shares, and 250M treasury shares. So 534M shares are outstanding. Its cover page gives 534.8M
 for 2026-02-13.
 
-Union Pacific gives a plain total for the balance sheet date, and issued shares on the component for
+Union Pacific gives a plain value for the balance sheet date, and issued shares on the component for
 each date. The component then gives the total of the earlier dates. Gold shows 1,113M shares for
 2023-12-31. About 610M were outstanding.
 
@@ -169,17 +169,19 @@ component, for 5,865 dates.
 | Dates with a corrected total | 288 | 341 |
 | Dates without a total now | 123 | 98 |
 | Filings whose corrected count lies closer to the average shares of the same date | 161 of 172 | 106 of 106 |
-| Dates closer to a plain total of another filing | 202 of 203 | 4 of 14 |
+| Dates closer to a plain value of another filing | 202 of 203 | 4 of 14 |
 
-- The average shares are part of the test in the last column, so 106 of 106 proves nothing alone.
-- The one date in the first column is US Foods: 224.8M against a plain total of 225M, which is
+- The average shares are part of the test in the last column, so 106 of 106 proves nothing alone. The
+  rule does not read the cover page. In 95 of the 103 filings with an average and a cover count, the
+  corrected count lies closer to the cover count than the issued count does.
+- The one date in the first column is US Foods: 224.8M against a plain value of 225M, which is
   rounded.
 - The 10 dates in the last column belong to Logitech, Mohawk, Tyler Technologies, and Artivion. The
-  plain total of their other filing equals the issued count, so the company tags it wrongly there
+  plain value of their other filing equals the issued count, so the company tags it wrongly there
   too. Decision 5 keeps that value.
 - In 11 filings of the first column, such as Newmont and Pacira, the corrected count does not lie
   closer to the average. The average covers the whole period, so it can differ from the count at its
-  end. The corrected count lies closer to the plain total of the same filing.
+  end. The corrected count lies closer to the plain value of the same filing.
 - In 8 filings, the average shares contradict the issued count, and the total stays. Consolidated
   Edison and Texas Capital are right to stay: the first counts its shares outstanding, and the second
   gives its treasury shares in dollars. Ingersoll-Rand bought nearly all its treasury shares in the
@@ -200,9 +202,14 @@ filing of late 2026 for 35 of them on 2026-12-23:
 | Has no value on the component of common stock | 3 |
 | Has no plain value and no issued count, so the component stays: Avient, eHealth, Smith & Wesson | 3 |
 
+The average only has to lie closer. In 10 filings, the subtraction closes half of the gap to the
+average or less. The cover count supports the subtraction in 8 of them, such as Associated Banc-Corp
+and Coherent. In the other 2, it changes the count by 0.02% or less. So a limit of one half would
+make correct totals wrong.
+
 With a plain value, the subtraction must close more than half of the gap. In 27 filings, the gap is
 below 0.5% of the plain value, and in 24 of them the subtraction closes at least 90% of it. So a
-minimum gap would leave correct cases out. The half excludes Roper, Pennant, and Q2, where the
+minimum gap would leave correct cases out. The limit of one half excludes Roper, Pennant, and Q2, where the
 subtraction closes about 0% to 2% of the gap.
 
 ### Options Considered
@@ -222,7 +229,8 @@ subtraction closes about 0% to 2% of the gap.
   between two totals. The average shares can still show it.
 - Gold can drop the corrected 10-K totals of Avient and eHealth, because their 10-Qs keep the issued
   count. Smith & Wesson keeps the issued count for its dates of 2025, because its 10-Q repeats them.
-  Its dates of 2026 give the shares outstanding.
+  It retired its treasury shares by 2026, so its issued shares are then its shares outstanding. That
+  10-Q has no plain value and no issued count on a date with treasury shares, so nothing compares.
 - A company that reports its treasury shares as `CommonStockSharesOutstanding` on the treasury
   component keeps its uncorrected total. The files of 2014 and 2015 hold most of these filings.
 

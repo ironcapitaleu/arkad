@@ -138,7 +138,8 @@ fn counts_issued_shares(
 /// Whether the subtraction of `held` closes more than half of the gap between `count` and
 /// `reference`.
 ///
-/// A small gap can come from rounding, so a count that lies only a little closer proves nothing.
+/// If the subtraction closes only a small part of the gap, the gap has another cause, such as
+/// rounding.
 fn closes_most_of_the_gap(count: &BigDecimal, held: &BigDecimal, reference: &BigDecimal) -> bool {
     (count - held - reference).abs() * BigDecimal::from(2) < (count - reference).abs()
 }
@@ -567,6 +568,24 @@ mod tests {
     }
 
     #[test]
+    fn should_subtract_the_treasury_shares_when_the_subtraction_closes_most_of_the_gap() {
+        // The subtraction closes 7M of the gap of 10M.
+        let facts = vec![
+            shares(OUTSTANDING, "", 2025, 593),
+            shares(OUTSTANDING, COMMON, 2025, 603),
+            shares(TREASURY, TREASURY_COMPONENT, 2025, 7),
+            shares(OUTSTANDING, COMMON, 2023, 620),
+            shares(TREASURY, TREASURY_COMPONENT, 2023, 5),
+        ];
+
+        let expected_result = vec![row(2023, ISSUED_LESS_TREASURY, 615), row(2025, ALIAS, 593)];
+
+        let result = totals(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_compare_with_the_latest_average_when_the_filing_reports_two_years() {
         let mut facts = fiserv();
         facts.push(average(2010, 784));
@@ -592,7 +611,7 @@ mod tests {
 
     #[test]
     fn should_subtract_the_treasury_shares_when_a_plain_value_of_another_date_shows_the_basis() {
-        // The values of Union Pacific: a plain total for the balance sheet date only.
+        // The values of Union Pacific: a plain value for the balance sheet date only.
         let facts = vec![
             shares(OUTSTANDING, "", 2025, 593),
             shares(OUTSTANDING, COMMON, 2025, 1113),
