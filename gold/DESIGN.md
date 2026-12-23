@@ -397,11 +397,6 @@ value. The key is optional in the schema
 ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). Gold writes the key
 in each file. The section holds two lists, and both can be empty.
 
-> **Status:** `mirror_share_counts` holds only the units that changed since the table was added. Until
-> the full silver replay and the next run in the mode `full`, `counts` misses values for most
-> companies, and `splits` can miss a split that only the classes show. Until then, an empty list does
-> not say that the company files no counts or had no split.
-
 **`counts`** has one entry per concept, place, and member, sorted by concept, then by place (`company`,
 `class`, `component`), then by member. The arrays of an entry run by
 the last day of the period, then by the first day:

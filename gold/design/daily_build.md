@@ -133,7 +133,7 @@ in the order of the run, with `step`, `job_id`, and `bytes_billed`. `bytes_bille
 `totalBytesBilled` of the job statistics, and 0 for the load job of step 1.
 `deploy/tofu/tests/gold_daily.tftest.hcl` checks the order of the steps, the stop on a failed job,
 the mode, and each `maximum_bytes_billed`.
-"Cost" checks each `maximum_bytes_billed` against the estimate of its step.
+"Cost" checks each `maximum_bytes_billed` against the measured bytes of its step.
 
 After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
 `gold-daily` to the job as the container environment variable `GOLD_BUILD_ID`, an override of this
@@ -149,7 +149,7 @@ is one file `deploy/tofu/bigquery/gold/<table>.json`. Each file is a JSON object
 object has `name`, `type`, `mode`, and `description`.
 
 No step creates or replaces a table at run time. The procedures write rows with DML only. No table
-has a partition, because the largest table holds about 15 million rows.
+has a partition, because the largest table holds about 17 million rows.
 
 `cik` is the CIK with ten digits as `STRING`, such as `0000320193`. Every gold table names the
 company `cik`, the staging tables too. The SQL of a staging table renames the silver column
@@ -389,8 +389,9 @@ candidate units of `silver.unit_manifests` with the snapshot:
 In the mode `full`, `refresh_mirror` empties `mirror_share_totals`, `mirror_share_counts`, and the ledger, and every current
 candidate unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
 with the argument `full: true` of `gold-daily`. A run with an empty ledger puts every candidate
-unit in the insert set: about 0.7 GB of files on 2026-12-16, under the guard of 2 GB, so the mode
-`daily` can build it.
+unit in the insert set. This read passes the cap of the mode `daily`, as "Cost" says, so it needs
+the mode `full`. The guard does not stop it, because the guard counts the bytes of the files, not the
+bytes billed.
 
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
@@ -447,11 +448,6 @@ only `${gold}` and `${silver}`, not the bucket, so the filter drops the bucket f
 
 One `SET` statement fills all variables of the script, because each statement bills at least 10 MB
 for each table it reads.
-
-The sizes of the candidate units, from `silver.unit_manifests` on 2026-12-16: 35 filing days of 0.02
-GB in all, at most 2 MB each, and 80 Notes units of 0.66 GB in all, at most 12 MB each. A read
-bills at least 10 MB per table, so the read of a filing day bills 10 MB, and the read of a Notes
-unit about 12 MB.
 
 A filter on `STRUCT(source, unit_key)` skips no folder: on 2026-12-04, such a read of all current
 units of `as_is_facts` billed 136 GB. A filter outside a silver view also scans the whole view. So
@@ -721,8 +717,8 @@ The sizes of the gold tables in development, from `gold.__TABLES__` on 2026-12-2
 | Each other table | Less than 420,000 | Less than 0.04 GB |
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
-each step in the mode `daily`, from the workflow result of the run `a500129f` on 2026-12-23. On that
-day silver held changed units. Each value is rounded.
+each step in the mode `daily`, from the workflow result of the run `a500129f` on 2026-12-23. That run
+inserted 24 units and deleted 23, as `build_runs` says. Each value is rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
@@ -757,16 +753,13 @@ every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 
 full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
 The run of 2026-12-23 billed 25.8 GB. So 30 daily runs bill about 774 GB, 70% of the free tier of
-1,100 GB. The other work in development uses about 400 GB of each month. A month then passes the
-free tier by about 75 GB, which costs about US$0.60.
+1,100 GB. That leaves about 326 GB of each month for the other work in development. Each 100 GB above
+the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB.
 
-December passes the bound of 900 GB, and Amendment 2 of ADR 0108 keeps the decision. The runs of
-`gold-daily` up to 2026-12-23 billed 849 GB. Three runs in the mode `full` are 257 GB of it. With a
-daily run each day to 2026-12-31, the runs of December bill about 1,055 GB. On 2026-12-04, other work
-in development used about 600 GB of December. December then reaches at least 1,655 GB, about 555 GB
-over the free tier. That costs about US$4.40, plus the cost of each other query after 2026-12-04.
+Runs in the mode `full` and replays of silver can put a month over a bound. Amendment 2 of ADR 0108
+gives the numbers of December 2026 and says why the decision stands.
 
 The staging and output tables take 6.8 GB of the 10 GiB of free storage.
 
@@ -790,8 +783,6 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Cost of a changed unit.** No measured daily run had a changed candidate unit. The bytes of
-  `refresh_mirror` on such a day are an estimate.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.
 - **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
