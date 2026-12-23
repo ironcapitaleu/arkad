@@ -520,10 +520,10 @@ WITH RECURSIVE
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
   -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out.
   -- A split changes no amount of money, so the net income of the period must be the same. A correction
-  -- of up to 10% of the larger value is allowed. Its sign does not count either. After a merger, a filing can
-  -- show the past of the other company, with another income. One of the two incomes is enough. If the
-  -- filings share no income in one currency, the pair stays. A pair shows no split of its own in three
-  -- cases:
+  -- of up to 10% of the larger value is allowed. The sign of the income does not count either. After a
+  -- merger, a filing can show the past of the other company, with another income. One of the two
+  -- incomes is enough. If the filings share no income in one currency, the pair stays. A pair shows no
+  -- split of its own in three cases:
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:

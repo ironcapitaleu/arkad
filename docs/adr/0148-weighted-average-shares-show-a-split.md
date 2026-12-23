@@ -143,7 +143,7 @@ It took all incomes as one currency, so the numbers can differ after a full run:
   with an announcement of the company.
 - 3 of the 30 are probably real splits, and gold misses them now: Phoenix Companies, Quantum X Labs,
   and Dolphin Entertainment, which is one of the 26. They changed the net income of the period too.
-- No limit separates all splits from all mergers. The three real splits change the income by 31%
+- No limit separates all splits from all mergers. The three probable splits change the income by 31%
   (Quantum X Labs), 54% (Dolphin Entertainment), and 75% (Phoenix Companies) of the larger value. The
   merger of Immune Pharmaceuticals changes it by only 11.5%. Armata (9.9%) keeps its split. ShiftPixy
   (11.0%) gets its split in a later filing. 10% is a round number below 11.5%.
