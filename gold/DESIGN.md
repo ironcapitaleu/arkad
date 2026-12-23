@@ -433,7 +433,7 @@ a `shares_outstanding` of 5,000,000, with a `split_factor` of 0.1.
 The values come from `mirror_share_totals`: the total of shares outstanding that silver gives for
 each filing and date, a candidate of `SharesOutstanding` without dimensions
 ([ADR 0128](../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment 1). Its `rule` says
-how silver got it: the value without dimensions, or the count on an equity component (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
+how silver got it: the value without dimensions, the count on an equity component, or that count less the treasury shares (`xbrl/DESIGN.md`, "Share Total"). A total of a filing can sit in an instance unit and in a Notes
 file. It counts once, with the total of the instance unit. A blocked total has no value and does
 not count, and the Notes total of the same filing does not fill in for it. The latest filing for a date has the latest filing date, then the latest
 acceptance time, then the largest filing ID.
@@ -543,8 +543,8 @@ authorized shares as they are.
 - A member that a filing gives as a class and as a component has two entries, one per place.
 - A value of 0 and a negative value stay in, because the company files them.
 - An entry of the place `company` holds counts that the filing gives without a class or component.
-  A total of the rule `core/share-total/common-stock` stays out, because its component is an entry
-  of its own.
+  A total of a rule `core/share-total/` stays out, because its component is an entry of its own.
+  That entry holds the count as filed, also if the component counts the issued shares.
 - A blocked count has no value and stays out. A date without a filed total has its classes and no
   entry of the place `company`.
 - `shares` holds only the dates with a filed total. The screener shows no count for a company without

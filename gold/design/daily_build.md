@@ -350,8 +350,8 @@ totals.
   and a change to the code of `xbrl` builds no new `gold-export`
   ([ADR 0141, Amendment 1](../../docs/adr/0141-one-image-key-per-crate.md#amendment-1-the-key-leaves-out-dev-dependencies)).
 - **`place`** is `company` for a candidate without dimensions, if its rule is no
-  `core/share-total/` rule. Such a rule gives the count of a component, which has a row of its own, so
-  its candidate enters only `mirror_share_totals`. A candidate with one pair is a
+  `core/share-total/` rule. Such a rule gives the count of a component, or that count less the
+  treasury shares. The component has a row of its own, so the candidate enters only `mirror_share_totals`. A candidate with one pair is a
   `class` if its rule is `core/share-total/class@<version>`, and a `component` if its rule is
   `core/share-total/component@<version>`. Any other candidate stays out.
 - **`value`** is null for a blocked count. A count without a total of its filing and date enters too.
