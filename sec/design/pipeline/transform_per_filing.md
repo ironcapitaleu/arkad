@@ -419,6 +419,12 @@ pub struct FilingRows {
   ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md)). A unit of
   `transform_version` 28 or later holds these values. A unit of an older version gets them from a
   full replay, which the project lead starts.
+- `StandardizeFiling` writes the scope `IncludesUnpaidClaims` for the combined line of the future policy
+  benefits and the unpaid claims, and the series step reads it
+  ([ADR 0151](../../../docs/adr/0151-statement-lines-per-template.md), Amendment 4). A unit of
+  `transform_version` 29 or later holds this scope. In a unit of version 27 or 28, the line has no
+  scope. Such a line replaces the benefits of an older filing and wins over a newer combined line with
+  the scope. The claims do not remove it. A full replay writes the unit again with the scope.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

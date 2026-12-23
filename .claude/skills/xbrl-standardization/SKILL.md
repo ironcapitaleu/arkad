@@ -110,7 +110,8 @@ compute it.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
   `restated`. A value with a scope never replaces a filed total. A line total or a narrow part
   replaces it only if it is as high or higher. A line total of `Revenue` or
-  `ProvisionForCreditLosses` always replaces it (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
+  `ProvisionForCreditLosses` always replaces it. A value with the scope `IncludesUnpaidClaims` gives no
+  fact if `UnpaidClaims` has a value other than zero at the same date (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
 - When you add a part, decide if it is narrow. If filers also report it next to the total, put it in
   `with_narrow_parts`. If filers use it as the new name of the total, leave it out.
   If a measurement shows that the part alone is usually the whole, leave it out too, as for the

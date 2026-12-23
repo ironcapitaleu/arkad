@@ -40,14 +40,18 @@ pub enum Scope {
     /// it paid, from `TreasuryStockValueAcquiredCostMethod`. It can hold shares withheld for the taxes
     /// of employees.
     CostOfTreasuryShares,
+    /// A value of the future policy benefits that also holds the unpaid claims, from
+    /// `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`.
+    IncludesUnpaidClaims,
 }
 
 impl Scope {
     /// Every scope, in declaration order.
-    const ALL: [Self; 3] = [
+    const ALL: [Self; 4] = [
         Self::ExcludesRestrictedCash,
         Self::IncludesFinanceLeases,
         Self::CostOfTreasuryShares,
+        Self::IncludesUnpaidClaims,
     ];
 }
 
@@ -57,6 +61,7 @@ impl fmt::Display for Scope {
             Self::ExcludesRestrictedCash => write!(f, "ExcludesRestrictedCash"),
             Self::IncludesFinanceLeases => write!(f, "IncludesFinanceLeases"),
             Self::CostOfTreasuryShares => write!(f, "CostOfTreasuryShares"),
+            Self::IncludesUnpaidClaims => write!(f, "IncludesUnpaidClaims"),
         }
     }
 }
@@ -126,6 +131,17 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_variant_name_for_includes_unpaid_claims() {
+        let scope = Scope::IncludesUnpaidClaims;
+
+        let expected_result = "IncludesUnpaidClaims";
+
+        let result = scope.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_parse_each_scope_back_when_the_input_is_its_display_name() {
         let names: Vec<String> = Scope::ALL.iter().map(ToString::to_string).collect();
 
@@ -133,6 +149,7 @@ mod tests {
             Ok(Scope::ExcludesRestrictedCash),
             Ok(Scope::IncludesFinanceLeases),
             Ok(Scope::CostOfTreasuryShares),
+            Ok(Scope::IncludesUnpaidClaims),
         ];
 
         let result: Vec<Result<Scope, InvalidValue>> =

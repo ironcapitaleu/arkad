@@ -158,12 +158,16 @@ impl<'a> Balances<'a> {
 }
 
 /// Returns the balance concept that the cash roll forward reads for a change with `scope`. No
-/// change in cash carries [`Scope::IncludesFinanceLeases`] or [`Scope::CostOfTreasuryShares`].
+/// change in cash carries [`Scope::IncludesFinanceLeases`], [`Scope::CostOfTreasuryShares`], or
+/// [`Scope::IncludesUnpaidClaims`].
 const fn cash_balance(scope: Option<Scope>) -> CanonicalElementKind {
     match scope {
-        None | Some(Scope::IncludesFinanceLeases | Scope::CostOfTreasuryShares) => {
-            CashFlowConcept::CashAndRestrictedCash.element()
-        }
+        None
+        | Some(
+            Scope::IncludesFinanceLeases
+            | Scope::CostOfTreasuryShares
+            | Scope::IncludesUnpaidClaims,
+        ) => CashFlowConcept::CashAndRestrictedCash.element(),
         Some(Scope::ExcludesRestrictedCash) => BalanceSheetConcept::CashAndEquivalents.element(),
     }
 }

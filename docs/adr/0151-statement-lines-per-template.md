@@ -173,6 +173,64 @@ accessed 2026-12-23).
   ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). The combined line is higher than the
   benefits, so the mark has no effect.
 
+## Amendment 4: The Combined Line of the Insurer Gets a Scope
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of [STA-990](https://linear.app/state-machine/issue/STA-990) (accessed 2026-12-23) |
+
+**The combined line of the future policy benefits and the unpaid claims has the scope
+`IncludesUnpaidClaims`, and it gives way to a better value of any filing.** This replaces two points of
+Amendment 3 for this line: "No `Scope`" and "Limit across filings".
+
+1. **The benefits alone win.** A value with a scope never replaces a filed total
+   ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)), so the line needs no new rule for this.
+2. **The claims remove the line.** If `UnpaidClaims` has a value other than zero at the same date, from an
+   older or a newer filing, `FuturePolicyBenefits` gets no value. The part rule is stricter inside one filing:
+   claims with a member or with a conflict also block the line.
+3. **Gold keeps the value.** Gold accepts the scope `IncludesUnpaidClaims`, so no value leaves the
+   products because of its scope. Gold has no column for the scope, so a reader of gold cannot tell
+   that the value also holds the claims.
+
+The effect, from the concept data of the 48 filers of Amendment 3. The count holds 1,735 dates with a
+value of `FuturePolicyBenefits`, and only facts without dimensions:
+
+| Case at one date | Dates | Filers |
+| ---------------- | ----- | ------ |
+| The newest filing gives the combined line | 764 | |
+| The benefits alone replace the line, with another value | 16 | 7 |
+| The benefits alone replace the line, with the same value | 9 | 5 |
+| The claims remove the line | 74 | 16 |
+
+- 22 filers have at least one of the last three cases. Amendment 3 counts 18 filers with an error. No one
+  compared the two counts filer by filer.
+- In 41 of the 74 dates, only a filing after the combined line reports the claims.
+- Example: at the end of 2021, Prudential Financial keeps 287.6 billion USD of benefits. The combined line
+  of the 10-K for 2023 is 324.9.
+
+Options:
+
+| Option | Benefits alone win | No double count | Second replay |
+| ------ | ------------------ | --------------- | ------------- |
+| **A (chosen): scope** | Yes, by the rule of ADR 0161 | With one new check | No, if it merges before the replay |
+| B: new rule kind | With a new comparison | With one new check | No, if it merges before the replay |
+| C: the series step reads the concept name in `inputs` | With a new comparison | With one new check | No |
+| D: keep the line, and remove the claims | No | Yes | No |
+
+- A also tells a reader of silver that the value is wider. B hides this in the rule. C puts a name of one
+  taxonomy into `core`.
+- D loses the claims, which filers report as an exact line.
+
+Consequences:
+
+- 74 dates get no value, although a filing reports one line. A sum of two lines that overlap is worse.
+- If a removed date lies between two dates with a value, the check over time can report a `Gap`.
+- In 8 of the 74 dates, the claims are higher than the combined line. The part rule has the same limit.
+- If an older filing gives the line and a newer one the benefits alone, the newer value still sets
+  `restated`. 34 dates of 7 filers have this case, and no restatement caused it.
+- The stored candidates need a full replay, because the scope is new. `TRANSFORM_VERSION` goes to 29.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
