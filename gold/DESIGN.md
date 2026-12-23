@@ -494,14 +494,14 @@ the latest earlier filing that has it
    earlier filing of the pair, and not after its later filing, the pair shows no split of its own.
    The same is true for a split of the same ratio in the earlier filing itself. It is also true if
    the totals or the classes compare a filing from before the later filing of the pair with one from
-   after it, and show another ratio. That ratio, such as 1 for 50, holds the split of the pair, such
-   as 1 for 10.
+   after it, and show another ratio that holds the split of the pair. For example, 1 for 50 holds
+   1 for 10, and 1 for 5 does not.
 4. One split shows in several filings, because each one restates another period. A pair counts as a
    new split only if its earlier filing is not older than the last filing that got a split from the
    averages.
 5. The averages can show a split before the totals or the classes do. The split of the same ratio
    from the totals or the classes then drops out, and the earlier filing keeps the split. That filing
-   can be the one that the totals compare with: some companies restate the averages in one filing and
+   can be the latest one that the totals compare with: some companies restate the averages in one filing and
    the past totals in the next one.
 
 This rule misses a split if no filing shows a period from before the split again, if a company files

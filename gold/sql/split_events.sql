@@ -367,7 +367,8 @@ WITH RECURSIVE
         AND pair.step = shown.step + 1
     )
   ),
-  -- `previous_filed` is the date of the earliest filing that a date compares the filing with.
+  -- `previous_filed` is the date of the earliest filing that a date compares the filing with, and
+  -- `last_previous_filed` the date of the latest one.
   candidates AS (
     SELECT
       filings.cik,
@@ -376,7 +377,8 @@ WITH RECURSIVE
       filings.accepted,
       split.numerator,
       split.denominator,
-      MIN(previous.filed) AS previous_filed
+      MIN(previous.filed) AS previous_filed,
+      MAX(previous.filed) AS last_previous_filed
     FROM shown, UNNEST(shown.splits) AS split
     JOIN filings
       ON filings.cik = shown.cik
@@ -397,6 +399,7 @@ WITH RECURSIVE
       filing_id,
       filed,
       previous_filed,
+      last_previous_filed,
       numerator,
       denominator,
       ROW_NUMBER() OVER (
@@ -502,7 +505,10 @@ WITH RECURSIVE
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   -- 3. A counted event of another ratio compares a filing from before the pair shows its split with
-  --    one from after it. Its ratio holds the split of the pair already.
+  --    one from after it, and its ratio holds the split of the pair already. On a log scale it is
+  --    more than 0.9 of the ratio of the pair, in the same direction. Below 1, the two ratios are
+  --    one split that rounds in two ways, such as 1 for 95 and 1 for 97. The dates must differ:
+  --    two filings in a row that show different ratios show two splits.
   average_splits AS (
     SELECT
       pair.cik,
@@ -532,6 +538,10 @@ WITH RECURSIVE
             event.numerator != pair.split.numerator
             OR event.denominator != pair.split.denominator
           )
+          AND SAFE_DIVIDE(
+            LN(event.numerator / event.denominator),
+            LN(pair.split.numerator / pair.split.denominator)
+          ) > 0.9
         )
       )
     WHERE pair.split IS NOT NULL
@@ -564,7 +574,8 @@ WITH RECURSIVE
     JOIN average_splits USING (cik, position)
   )
 -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
--- That filing can be the one the event compares with: it restates the average and leaves the total.
+-- That filing can be the latest one the event compares with: it restates the average and leaves the
+-- total. If the event also compares with a later filing, it is a second split.
 SELECT
   event.cik,
   event.filing_id,
@@ -575,7 +586,10 @@ LEFT JOIN average_events AS average
   ON average.cik = event.cik
   AND average.numerator = event.numerator
   AND average.denominator = event.denominator
-  AND average.filed >= event.previous_filed
+  AND (
+    average.filed > event.previous_filed
+    OR average.filed = event.last_previous_filed
+  )
   AND average.filed < event.filed
 WHERE average.cik IS NULL
 UNION ALL

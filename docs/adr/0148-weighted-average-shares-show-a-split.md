@@ -49,10 +49,14 @@ wrong scale.
    first. So one split counts once, also when each later filing restates another period.
 3. **A total of another ratio wins if it encloses the split of an average.** The totals can show 1 for
    50 over two splits, and an average the first of the two, 1 for 10. The total holds both, so the
-   average does not count.
+   average does not count. A total holds the split if its ratio is more than 0.9 of the ratio of the
+   average on a log scale. This includes one split that rounds in two ways: one company shows 1 for
+   95 in its totals and 1 for 97 in its averages. Five companies have such a total. If two filings in
+   a row show different ratios, both count. Read by hand, most of them are two splits, such as those
+   of Jiuzi Holdings and SU Group.
 4. **Two splits of one ratio in two neighboring filings count once.** The averages can show a split in
-   the filing that the totals compare with. In 10 of 11 such companies it is one split: the filing
-   restates its averages and leaves the past totals. Viking Global Technologies made two.
+   the latest filing that the totals compare with. Read by hand, this is one split in each of the 10
+   companies that show it: the filing restates its averages and leaves the past totals.
 
 The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
 of gold on 2026-12-23:
@@ -60,7 +64,7 @@ of gold on 2026-12-23:
 - The rule adds 603 splits of 529 companies: 416 reverse splits and 187 forward splits.
 - For 93 of the 603, the totals or the classes show the same split in a later filing. The rule moves
   these splits to the earlier filing.
-- The earnings contradict 106 other changes that look like new splits. Agenus is one: its
+- The earnings contradict 107 other changes that look like new splits. Agenus is one: its
   average changes by 50:1 on paper, while its loss per share grows by a factor of 20. The company
   made a reverse split of 1:20, and its older values are in thousands.
 - The scale check of the two other rules does not stop such a value. It drops only a value 500 times
