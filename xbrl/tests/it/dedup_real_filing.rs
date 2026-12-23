@@ -483,7 +483,7 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         ),
         (
             IncomeStatementConcept::InterestExpense.element(),
-            rule("us-gaap/part/interest-expense@1"),
+            rule("us-gaap/part/interest-expense@2"),
         ),
         (
             PerShareConcept::EarningsPerShareBasic.element(),

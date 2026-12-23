@@ -356,6 +356,10 @@ pub struct FilingRows {
   ([`silver_layer.md`](silver_layer.md#filing_templates)). A unit key of `transform_version` 11 can
   lack its unit of `filing_templates`, and a unit key of an older version has none. A full replay
   writes the missing unit. The project lead starts the replay.
+- `StandardizeFiling` gives `InterestExpense` from `InterestExpenseOperating` or `InterestExpenseDebt`
+  ([ADR 0153](../../../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). A unit of
+  `transform_version` 14 or later holds these values. A unit of an older version gets them from a
+  full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

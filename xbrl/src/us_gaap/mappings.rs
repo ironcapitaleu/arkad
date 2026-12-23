@@ -699,7 +699,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         IncomeStatementConcept::InterestExpense.element(),
-        // `InterestExpenseNonoperating` is a part. `PART_CONCEPTS` holds it.
+        // `PART_CONCEPTS` holds the parts.
         &["InterestExpense"],
         INTEREST_EXPENSE_RULE,
         false,
@@ -1089,7 +1089,7 @@ pub const SELLING_GENERAL_ADMIN_PART_RULE: &str = "us-gaap/part/selling-general-
 /// The ID of the part rule of [`IncomeStatementConcept::ResearchDevelopment`].
 pub const RESEARCH_DEVELOPMENT_PART_RULE: &str = "us-gaap/part/research-development@1";
 /// The ID of the part rule of [`IncomeStatementConcept::InterestExpense`].
-pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@1";
+pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
 /// The ID of the part rule of [`IncomeStatementConcept::PretaxIncome`].
 pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@1";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
@@ -1210,6 +1210,32 @@ const GOODS_AND_SERVICES_REVENUE_SIBLINGS: &[&str] = revenue_line_siblings![
     "OilAndGasRevenue",
     "UtilityRevenue"
 ];
+
+/// Builds the own other parts of a part of `InterestExpense` that is not the interest of a bank. The
+/// list holds the given concepts first. Then it holds the bank lines below
+/// `InterestExpenseOperating`, with each concept below `InterestExpenseDeposits`.
+macro_rules! with_bank_interest_lines {
+    [$($own:literal),*] => {
+        &[
+            $($own,)*
+            "InterestExpenseBeneficialInterestsIssuedByConsolidatedVariableInterestEntities",
+            "InterestExpenseTradingLiabilities",
+            "InterestExpenseTrustPreferredSecurities",
+            "InterestExpenseDeposits",
+            "InterestExpenseDemandDepositAccounts",
+            "InterestExpenseDomesticDeposits",
+            "InterestExpenseForeignDeposits",
+            "InterestExpenseMoneyMarketDeposits",
+            "InterestExpenseNOWAccountsMoneyMarketAccountsAndSavingsDeposits",
+            "InterestExpenseNegotiableOrderOfWithdrawalNOWDeposits",
+            "InterestExpenseOtherDomesticDeposits",
+            "InterestExpenseSavingsDeposits",
+            "InterestExpenseTimeDeposits",
+            "InterestExpenseTimeDeposits100000OrMore",
+            "InterestExpenseTimeDepositsLessThan100000",
+        ]
+    };
+}
 
 /// The parts of the standard concepts. Each element has an alias list in [`REQUIRED_CONCEPTS`] or
 /// [`OPTIONAL_CONCEPTS`].
@@ -1458,25 +1484,46 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     ),
     PartDefinition::new(
         IncomeStatementConcept::InterestExpense.element(),
-        &["InterestExpenseNonoperating"],
-        // The 2026 calculation tree has no arc from `InterestExpense` to these. Its label,
-        // "Interest Expense, Operating and Nonoperating", names the two parts. A commercial filer
-        // reports its interest expense as `InterestExpenseNonoperating`. A bank reports
-        // `InterestExpenseOperating`, or the concepts below it, and it gets a value only from
-        // `InterestExpense`. The bank lines below `InterestExpenseOperating` count.
-        // `InterestExpenseDeposits` counts with each concept below it.
-        // `InterestExpenseBorrowings` does not count. Commercial filers report its children, the
-        // interest on long-term debt and on short-term borrowings, in the debt note as parts of
-        // `InterestExpenseNonoperating`.
         &[
+            "InterestExpenseNonoperating",
             "InterestExpenseOperating",
-            "InterestExpenseBeneficialInterestsIssuedByConsolidatedVariableInterestEntities",
-            "InterestExpenseTradingLiabilities",
-            "InterestExpenseTrustPreferredSecurities",
+            "InterestExpenseDebt",
         ],
-        &["InterestExpenseDeposits"],
+        // The 2026 calculation tree has no arc from `InterestExpense` to these. Its label,
+        // "Interest Expense, Operating and Nonoperating", names the first two parts. A commercial
+        // filer reports its interest expense as `InterestExpenseNonoperating`, and a bank reports
+        // it as `InterestExpenseOperating`. `InterestExpenseDebt` sits below
+        // `InterestExpenseNonoperating`. It blocks neither of the two, because filers report it in
+        // the debt note as a detail of them.
+        &["InterestExpenseNonoperating", "InterestExpenseOperating"],
+        &[],
         INTEREST_EXPENSE_PART_RULE,
-    ),
+    )
+    // The bank lines sit below `InterestExpenseOperating`, so they must not block it.
+    // `InterestExpenseBorrowings` does not count. Commercial filers report its children, the
+    // interest on long-term debt and on short-term borrowings, in the debt note as parts of
+    // `InterestExpenseNonoperating`.
+    // The first two own other parts of `InterestExpenseDebt` are its siblings. The next one is the
+    // total that holds it. The last four lie outside this branch of the tree, but filers report them
+    // next to `InterestExpenseDebt` as further interest. Left out:
+    // `FinanceLeaseInterestExpense`, because filers disclose it in the lease note.
+    .with_own_other_parts(&[
+        ("InterestExpenseNonoperating", with_bank_interest_lines![]),
+        (
+            "InterestExpenseDebt",
+            with_bank_interest_lines![
+                "DebtRelatedCommitmentFeesAndDebtIssuanceCosts",
+                "InterestExpenseCustomerDeposits",
+                "InterestAndDebtExpense",
+                "InterestExpenseCapitalSecurities",
+                "InterestExpenseJuniorSubordinatedDebentures",
+                "InterestExpenseOther",
+                "InterestExpenseSubordinatedNotesAndDebentures"
+            ],
+        ),
+    ])
+    // A segment can report the interest on its debt only, while the company reports a wider total.
+    .with_parts_checked_for_segments(&["InterestExpenseDebt"]),
     PartDefinition::new(
         IncomeStatementConcept::PretaxIncome.element(),
         &[
