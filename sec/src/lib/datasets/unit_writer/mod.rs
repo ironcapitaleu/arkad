@@ -80,7 +80,8 @@ impl UnitSpec {
     }
 }
 
-/// The result of [`UnitWriter::start`]: a skip by rule 2, or a writer of the unit.
+/// The result of [`UnitWriter::start`] and [`UnitWriter::start_from`]: a skip by rule 2, or a
+/// writer of the unit.
 #[derive(Debug)]
 pub enum UnitStart<'s, R, S> {
     /// The current unit of the key has the same `input_digest` and `transform_version`.

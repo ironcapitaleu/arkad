@@ -40,7 +40,8 @@ use self::constants::{REJECTED_FILINGS_FLOOR, REJECTED_FILINGS_MAX_PERCENT};
 
 pub mod constants;
 
-/// The result of [`TransformUnitWriter::start`]: a skip by rule 2, or a writer of the units.
+/// The result of [`TransformUnitWriter::start`] and [`TransformUnitWriter::start_from`]: a skip by
+/// rule 2, or a writer of the units.
 #[derive(Debug)]
 pub enum TransformUnitStart<'s, S> {
     /// The current unit of the key in each of the six datasets has the same `input_digest` and
