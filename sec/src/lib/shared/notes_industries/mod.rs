@@ -10,14 +10,14 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use storage::implementations::repository::filesystem::{DocumentKey, InputDocument, KeyPrefix};
+use storage::ReadRepository;
+use storage::implementations::repository::filesystem::{DocumentKey, InputDocument};
 use storage::implementations::repository::write_once::Blob;
-use storage::{ListRepository, ReadRepository};
 use xbrl::core::filing::FilingId;
 
 use crate::datasets::current_facts::UnitPreference;
 use crate::datasets::{
-    ArrowRow, FilingRow, RowFilter, SourceKind, UnitManifestRow, UnitReadError, current_units,
+    ArrowRow, FilingRow, RowFilter, SourceKind, UnitManifestRow, UnitReadError, UnitSnapshot,
     read_rows,
 };
 use crate::shared::cik::Cik;
@@ -48,30 +48,31 @@ impl FromIterator<(Cik, StoredIndustry)> for NotesIndustries {
 /// the filing, the unit of the quarterly Notes file wins.
 type Place = (Date, Option<Timestamp>, FilingId, Reverse<UnitPreference>);
 
-/// Reads the current Notes units of `filings`, and returns the latest SIC of each company among
-/// the filings with a filed date on or before `date`.
+/// Reads the rows of the Notes units of `filings` in the snapshot, and returns the latest SIC of
+/// each company among the filings with a filed date on or before `date`. The snapshot must keep each
+/// of these units.
 ///
 /// A filing without a SIC does not count, so an earlier filing of the company gives the SIC. A
 /// filing whose unit names no fetch time of its Notes file does not count either.
 ///
 /// # Errors
 ///
-/// Returns the [`UnitReadError`] of the first list file or part that the function cannot read.
+/// Returns the [`UnitReadError`] of the first part that the function cannot read.
 pub async fn read_notes_industries<W>(
     datasets: &W,
+    snapshot: &UnitSnapshot,
     date: Date,
 ) -> Result<NotesIndustries, UnitReadError>
 where
-    W: ReadRepository<Key = DocumentKey, Record = Blob>
-        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
+    W: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
     let mut latest: BTreeMap<Cik, (Place, StoredIndustry)> = BTreeMap::new();
-    let units = current_units(datasets, FilingRow::DATASET, Some(SourceKind::Notes)).await?;
-    for unit in units.into_values() {
+    let units = snapshot.units(FilingRow::DATASET, Some(SourceKind::Notes));
+    for unit in units.into_iter().flat_map(BTreeMap::values) {
         let preference = Reverse(UnitPreference::of(SourceKind::Notes, &unit.unit_key));
-        let rows: Vec<FilingRow> = read_rows(datasets, &unit, &RowFilter::All).await?;
+        let rows: Vec<FilingRow> = read_rows(datasets, unit, &RowFilter::All).await?;
         for row in rows.into_iter().filter(|row| row.filing.filed <= date) {
-            let Some((cik, industry)) = company_industry(&unit, &row) else {
+            let Some((cik, industry)) = company_industry(unit, &row) else {
                 continue;
             };
             let filing = row.filing;
@@ -117,6 +118,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::datasets::read_unit_snapshot;
     use crate::tests::fixtures::sample_notes_filings::{
         FETCHED_AT, SampleNotesFiling, notes_industry, write_notes_filings,
     };
@@ -148,6 +150,12 @@ mod tests {
         Cik::new(MAYS).expect("Given a hardcoded valid CIK, parsing should always succeed")
     }
 
+    async fn snapshot(store: &WriteOnceFilesystemRepository) -> UnitSnapshot {
+        read_unit_snapshot(store, |_| true)
+            .await
+            .expect("Given a store with valid list files, the read should always succeed")
+    }
+
     /// Writes the units to a new store, and returns the industries up to [`DAY`].
     async fn read(units: &[(&str, &[SampleNotesFiling])]) -> NotesIndustries {
         let directory = TempDir::new()
@@ -156,7 +164,7 @@ mod tests {
         for (unit_key, filings) in units {
             write_notes_filings(&store, unit_key, Some(FETCHED_AT), filings).await;
         }
-        read_notes_industries(&store, DAY)
+        read_notes_industries(&store, &snapshot(&store).await, DAY)
             .await
             .expect("Given a store with valid units, the read should always succeed")
     }
@@ -248,7 +256,7 @@ mod tests {
 
         let expected_result = Ok(NotesIndustries::default());
 
-        let result = read_notes_industries(&store, DAY).await;
+        let result = read_notes_industries(&store, &snapshot(&store).await, DAY).await;
 
         assert_eq!(result, expected_result);
     }

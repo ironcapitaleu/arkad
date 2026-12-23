@@ -22,8 +22,8 @@ use storage::{ListRepository, ReadRepository, WriteRepository};
 use crate::datasets::implementations::UnitKind;
 use crate::datasets::series_plan::SeriesMode;
 use crate::datasets::{
-    ArrowRow, PartOrder, TaskAttempt, TaskLocation, UnitSpec, UnitStart, UnitWriteError,
-    UnitWriter, WrittenUnit, write_task_manifest,
+    ArrowRow, PartOrder, TaskAttempt, TaskLocation, UnitSnapshot, UnitSpec, UnitStart,
+    UnitWriteError, UnitWriter, WrittenUnit, read_unit_snapshot, write_task_manifest,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedSeriesUnitWrite;
@@ -111,12 +111,13 @@ where
     /// the written unit or `None` if an earlier attempt wrote the unit.
     async fn write_unit<R>(
         &self,
+        snapshot: &UnitSnapshot,
         groups: Vec<Vec<R>>,
     ) -> Result<(u64, Option<WrittenUnit>), UnitWriteError>
     where
         R: ArrowRow + PartOrder + DigestRow,
     {
-        match UnitWriter::<R, D>::start(&self.context.data, self.spec()).await? {
+        match UnitWriter::<R, D>::start_from(&self.context.data, self.spec(), snapshot) {
             UnitStart::Skipped(current) => Ok((current.row_count, None)),
             UnitStart::Write(mut writer) => {
                 for group in groups.into_iter().filter(|group| !group.is_empty()) {
@@ -128,15 +129,24 @@ where
         }
     }
 
-    /// Writes both units and the list file of the task, and returns the row counts of the units
+    /// Reads the current units of the key once, writes both units and the list file of the task, and
+    /// returns the row counts of the units
     /// and the count of skipped units.
     async fn write_units(&self) -> Result<(u64, u64, usize), UnitWriteError> {
         let entities = &self.input.entities;
+        let spec = self.spec();
+        let snapshot = read_unit_snapshot(&self.context.data, |row| spec.has_key_of(row)).await?;
         let (fact_rows, facts) = self
-            .write_unit(entities.iter().map(|rows| rows.facts.clone()).collect())
+            .write_unit(
+                &snapshot,
+                entities.iter().map(|rows| rows.facts.clone()).collect(),
+            )
             .await?;
         let (finding_rows, findings) = self
-            .write_unit(entities.iter().map(|rows| rows.findings.clone()).collect())
+            .write_unit(
+                &snapshot,
+                entities.iter().map(|rows| rows.findings.clone()).collect(),
+            )
             .await?;
         let skipped = usize::from(facts.is_none()) + usize::from(findings.is_none());
         let location = TaskLocation {
@@ -305,6 +315,7 @@ mod tests {
     use crate::shared::plan_id::PlanId;
     use crate::shared::series_rows::EntityRows;
     use crate::shared::series_task::SeriesTask;
+    use crate::tests::fixtures::sample_counting_store::CountingStore;
 
     const COMPUTED_AT: &str = "2026-11-29T11:02:08.713Z";
 
@@ -373,12 +384,12 @@ mod tests {
         state_in(SeriesMode::Base, store, entities, attempt)
     }
 
-    fn state_in(
+    fn state_in<D>(
         mode: SeriesMode,
-        store: WriteOnceFilesystemRepository,
+        store: D,
         entities: Vec<EntityRows>,
         attempt: u32,
-    ) -> WriteSeriesUnit<WriteOnceFilesystemRepository> {
+    ) -> WriteSeriesUnit<D> {
         let context = SeriesTaskContext {
             data: store,
             run: sample_run_columns(),
@@ -511,6 +522,25 @@ mod tests {
             .into_parts()
             .1
             .map(|output| (output.fact_rows, output.finding_rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_list_files_once_when_the_task_writes_both_units() {
+        let (_directory, store) = store();
+        let mut first = state(store.clone(), Vec::new(), 0);
+        written(&mut first).await;
+        let second = state_in(SeriesMode::Base, CountingStore::new(store), Vec::new(), 1);
+
+        // One listing, and one read of the one list file.
+        let expected_result = (1, 1);
+
+        second
+            .write_units()
+            .await
+            .expect("Given a writable store, the write should always succeed");
+        let result = second.context.data.counts();
 
         assert_eq!(result, expected_result);
     }

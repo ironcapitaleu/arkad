@@ -269,6 +269,9 @@ fails the unit if too many filings are rejected. The caller gives the `source_ro
 One reader serves every Rust caller. It reads `unit_manifests` and never lists a dataset folder.
 
 - `current_units(dataset, source)` takes, per unit key, the unit with the latest `written_at`.
+- `read_unit_snapshot(keep)` takes the current units of every dataset and source whose rows `keep`
+  accepts, from one read of the list files. `UnitWriter::start_from` takes the current unit of its
+  key from the snapshot. So the writers of a transform task or a series task share one read.
 - `current_units_as_of(dataset, source, t)` takes the units with `written_at` at or before `t`.
 - `series_units(dataset)` takes the newest `series_base` of a run that counts, and every
   `series_delta` of a run that counts after it, as "Series Deltas" of the contract says. It groups
@@ -782,7 +785,8 @@ writes the list file of the task. The one input of each unit is the Notes file, 
 SHA-256, requested URL, and time of storage.
 
 `FilingDayUnitWork` is the `UnitWork` of a filing day unit. It parses the unit key as the day of a
-daily index. `read_notes_industries` reads the latest SIC of each company from the current Notes
+daily index. One `read_unit_snapshot` gives the current units of the day and the Notes units of
+`filings`. `read_notes_industries` reads the latest SIC of each company from the current Notes
 units of `filings`, for the filings without a SIC in a `submissions` file
 ([ADR 0146](../../../docs/adr/0146-sic-of-a-new-filing-from-its-notes-filings.md)). Then the work
 reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)), and both reads

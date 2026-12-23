@@ -31,8 +31,8 @@ use crate::datasets::implementations::{
     DroppedRows, NotesSplit, TableRows, UnitFile, UnitInput, UnitKind,
 };
 use crate::datasets::{
-    ArrowRow, PartLocation, PartOrder, SourceKind, TaskAttempt, UnitManifestRow, UnitWriteError,
-    current_units, write_part,
+    ArrowRow, PartLocation, PartOrder, SourceKind, TaskAttempt, UnitManifestRow, UnitSnapshot,
+    UnitWriteError, current_units, write_part,
 };
 use crate::shared::row_digest::{
     ByteForm, DigestRow, DuplicateDigestGroup, GroupHash, content_digest,
@@ -66,6 +66,17 @@ pub struct UnitSpec {
     pub attempt: TaskAttempt,
     /// The ingestion mode of the job.
     pub ingestion_mode: IngestionMode,
+}
+
+impl UnitSpec {
+    /// Returns whether `row` has the source, the unit kind, and the unit key of this unit, in any
+    /// dataset.
+    #[must_use]
+    pub fn has_key_of(&self, row: &UnitManifestRow) -> bool {
+        row.source == self.source
+            && row.unit_kind == self.unit_kind
+            && row.unit_key == self.unit_key
+    }
 }
 
 /// The result of [`UnitWriter::start`]: a skip by rule 2, or a writer of the unit.
@@ -131,16 +142,46 @@ where
         store: &'s S,
         spec: UnitSpec,
     ) -> Result<UnitStart<'s, R, S>, UnitWriteError> {
-        let digest = input_digest(&spec.inputs);
         let current = current_units(store, R::DATASET, spec.source)
             .await?
             .remove(&(spec.unit_kind, spec.unit_key.clone()));
+        Ok(Self::start_after(store, spec, current))
+    }
+
+    /// Applies rules 1 and 2 of a write, as [`Self::start`] does, with the current unit of the key
+    /// that the snapshot holds. It reads nothing from the store.
+    ///
+    /// A task that writes several datasets reads one snapshot for all of them. The snapshot must
+    /// keep the unit of the key in this dataset.
+    ///
+    /// # Returns
+    ///
+    /// The [`UnitStart`] of [`Self::start`].
+    #[must_use]
+    pub fn start_from(
+        store: &'s S,
+        spec: UnitSpec,
+        snapshot: &UnitSnapshot,
+    ) -> UnitStart<'s, R, S> {
+        let current = snapshot
+            .unit(R::DATASET, spec.source, spec.unit_kind, &spec.unit_key)
+            .cloned();
+        Self::start_after(store, spec, current)
+    }
+
+    /// Starts the writer, or skips the unit if `current` has its digest and version.
+    fn start_after(
+        store: &'s S,
+        spec: UnitSpec,
+        current: Option<UnitManifestRow>,
+    ) -> UnitStart<'s, R, S> {
+        let digest = input_digest(&spec.inputs);
         let (current_written_at, current_split) = match current {
             Some(current)
                 if current.input_digest == digest
                     && current.transform_version == spec.transform_version =>
             {
-                return Ok(UnitStart::Skipped(current));
+                return UnitStart::Skipped(current);
             }
             Some(current) => (Some(current.written_at), current.split),
             None => (None, None),
@@ -153,7 +194,7 @@ where
             execution_id: spec.execution_id,
             attempt: spec.attempt,
         };
-        Ok(UnitStart::Write(Self {
+        UnitStart::Write(Self {
             store,
             spec,
             location,
@@ -165,7 +206,7 @@ where
             files: Vec::new(),
             groups: Vec::new(),
             group_ids: BTreeSet::new(),
-        }))
+        })
     }
 
     /// Adds the rows of whole digest groups, and writes a part when the rows reach

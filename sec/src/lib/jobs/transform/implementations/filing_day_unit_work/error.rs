@@ -52,7 +52,7 @@ pub enum FilingDayUnitError {
         key: String,
     },
 
-    /// The writer does not start, finish, or record the units.
+    /// The work does not read the list files, or the writer does not finish or record the units.
     ///
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]

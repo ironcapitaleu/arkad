@@ -28,7 +28,7 @@
 //! - [`taxonomy_elements_writer`]: [`write_release_units()`], which writes the
 //!   `taxonomy_elements` unit and the `segment_axes` unit of one release, and their rows.
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
-//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`],
+//! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`read_unit_snapshot()`], [`series_units()`],
 //!   their forms with no `inputs`, [`read_rows()`] with its [`RowFilter`], and [`read_entities()`].
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
@@ -84,9 +84,9 @@ pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWriter};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
-    CurrentUnits, RowFilter, current_units, current_units_as_of, current_units_without_inputs,
-    read_entities, read_files, read_files_with_inputs, read_rows, series_units,
-    series_units_without_inputs,
+    CurrentUnits, RowFilter, UnitSnapshot, current_units, current_units_as_of,
+    current_units_without_inputs, read_entities, read_files, read_files_with_inputs, read_rows,
+    read_unit_snapshot, series_units, series_units_without_inputs,
 };
 pub use unit_write_error::UnitWriteError;
 pub use unit_writer::{UnitSpec, UnitStart, UnitWriter, WrittenUnit, input_digest};

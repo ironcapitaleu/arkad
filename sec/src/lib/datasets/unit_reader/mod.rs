@@ -5,7 +5,8 @@
 //! [`series_units()`], the units of a series dataset, [`read_rows()`] and [`read_files()`], the
 //! rows of one unit, and [`read_entities()`], the entities of the rows of one unit.
 //! [`current_units_without_inputs()`] and [`series_units_without_inputs()`] read the units with no
-//! `inputs`, for a caller that does not read them.
+//! `inputs`, for a caller that does not read them. [`read_unit_snapshot()`] reads the current units
+//! of several datasets at once.
 //!
 //! The reader finds units through the `unit_manifests` list files only. It never lists a folder of
 //! a dataset, because a listing also finds the parts of replaced units and of failed attempts.
@@ -17,6 +18,7 @@
 //! - [`row_filter`]: The [`RowFilter`] of [`read_rows()`].
 //! - [`row_reader`]: [`read_rows()`], [`read_files()`], and [`read_files_with_inputs()`], the rows
 //!   of one unit.
+//! - [`unit_snapshot`]: The [`UnitSnapshot`] of [`read_unit_snapshot()`].
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -39,11 +41,13 @@ pub mod entity_reader;
 pub(crate) mod fixtures;
 pub mod row_filter;
 pub mod row_reader;
+pub mod unit_snapshot;
 
 use constants::LIST_FILES_IN_FLIGHT;
 pub use entity_reader::read_entities;
 pub use row_filter::RowFilter;
 pub use row_reader::{read_files, read_files_with_inputs, read_rows};
+pub use unit_snapshot::{UnitSnapshot, read_unit_snapshot};
 
 /// The current units of one dataset and source, by unit kind and `unit_key`.
 pub type CurrentUnits = BTreeMap<(UnitKind, String), UnitManifestRow>;

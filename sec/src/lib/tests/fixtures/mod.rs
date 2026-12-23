@@ -12,6 +12,8 @@
 //! - [`sample_response`]: Fake inner and SEC responses.
 //! - [`sample_server`]: Local TCP servers that stop sending, close the connection, or send a gzip
 //!   body.
+//! - `sample_counting_store` (unit tests only): A dataset store that counts the reads of the list
+//!   files.
 //! - `sample_filing_context` (unit tests only): A filing context on the registry of the `xbrl`
 //!   fixture filing.
 //! - `sample_filing_day` (unit tests only): One stored day in filesystem raw stores, and
@@ -51,6 +53,10 @@ pub mod sample_filing_day;
 // Only unit tests of the filing day read Notes units of `filings`.
 #[cfg(test)]
 pub mod sample_notes_filings;
+
+// Only unit tests of the writers of a task count the reads of the list files.
+#[cfg(test)]
+pub mod sample_counting_store;
 
 pub mod sample_sec_state;
 pub mod sample_sec_super_state;

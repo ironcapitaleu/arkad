@@ -29,7 +29,8 @@ use storage::{ListRepository, ReadRepository, WriteRepository};
 use crate::datasets::implementations::{DroppedRows, NotesSplit, TableRows};
 use crate::datasets::{
     ArrowRow, AsIsFactRow, CandidateRow, FilingRow, FilingTemplateRow, FindingRow, MemberLabelRow,
-    PartOrder, TaskAttempt, UnitSpec, UnitStart, UnitWriteError, UnitWriter, WrittenUnit,
+    PartOrder, TaskAttempt, UnitSnapshot, UnitSpec, UnitStart, UnitWriteError, UnitWriter,
+    WrittenUnit, read_unit_snapshot,
 };
 use crate::shared::filing_rows::FilingRows;
 use crate::shared::row_digest::DigestRow;
@@ -86,8 +87,26 @@ where
         + ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
+    /// Reads the current units of the key of `spec` once for the six datasets, and starts the writer
+    /// from them, as [`Self::start_from`] does.
+    ///
+    /// # Returns
+    ///
+    /// The [`TransformUnitStart`] of [`Self::start_from`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnitWriteError::FailedCurrentUnitRead`] if the writer cannot read the list files.
+    pub async fn start(
+        store: &'s S,
+        spec: UnitSpec,
+    ) -> Result<TransformUnitStart<'s, S>, UnitWriteError> {
+        let snapshot = read_unit_snapshot(store, |row| spec.has_key_of(row)).await?;
+        Ok(Self::start_from(store, spec, &snapshot))
+    }
+
     /// Applies rules 1 and 2 of a write to the unit of `spec` in each of the six datasets, through
-    /// [`UnitWriter::start`].
+    /// [`UnitWriter::start_from`]. The snapshot must keep the units of the key in the six datasets.
     ///
     /// If `spec` has the split [`NotesSplit::Stream`], and the current unit of the key in a dataset
     /// that does not skip has the split [`NotesSplit::Buckets`], the writer starts with the split
@@ -97,22 +116,20 @@ where
     ///
     /// [`TransformUnitStart::Skipped`] if every dataset skips the unit. Otherwise
     /// [`TransformUnitStart::Write`] with a writer of the units that do not skip.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`UnitWriteError::FailedCurrentUnitRead`] if a writer cannot read the list files.
-    pub async fn start(
+    #[must_use]
+    pub fn start_from(
         store: &'s S,
         spec: UnitSpec,
-    ) -> Result<TransformUnitStart<'s, S>, UnitWriteError> {
+        snapshot: &UnitSnapshot,
+    ) -> TransformUnitStart<'s, S> {
         let (split, attempt) = (spec.split, spec.attempt);
         let mut writer = Self {
-            as_is_facts: writer(store, spec.clone()).await?,
-            filings: writer(store, spec.clone()).await?,
-            candidates: writer(store, spec.clone()).await?,
-            findings: writer(store, spec.clone()).await?,
-            member_labels: writer(store, spec.clone()).await?,
-            filing_templates: writer(store, spec).await?,
+            as_is_facts: writer(store, spec.clone(), snapshot),
+            filings: writer(store, spec.clone(), snapshot),
+            candidates: writer(store, spec.clone(), snapshot),
+            findings: writer(store, spec.clone(), snapshot),
+            member_labels: writer(store, spec.clone(), snapshot),
+            filing_templates: writer(store, spec, snapshot),
             split,
             attempt,
             as_is_facts_dropped: BTreeMap::new(),
@@ -127,12 +144,12 @@ where
             && writer.member_labels.is_none()
             && writer.filing_templates.is_none();
         if skipped {
-            return Ok(TransformUnitStart::Skipped);
+            return TransformUnitStart::Skipped;
         }
         if split == Some(NotesSplit::Stream) && writer.has_current_bucket_split() {
             writer.restart_with_buckets();
         }
-        Ok(TransformUnitStart::Write(Box::new(writer)))
+        TransformUnitStart::Write(Box::new(writer))
     }
 
     /// Returns the split of the units: [`NotesSplit::Buckets`] after
@@ -310,20 +327,21 @@ const fn has_too_many_rejected(rejected: u64, selected: u64) -> bool {
 
 /// Starts the writer of the unit of `spec` in the dataset of `R`, or returns `None` if the dataset
 /// skips the unit.
-async fn writer<R, S>(
-    store: &S,
+fn writer<'s, R, S>(
+    store: &'s S,
     spec: UnitSpec,
-) -> Result<Option<UnitWriter<'_, R, S>>, UnitWriteError>
+    snapshot: &UnitSnapshot,
+) -> Option<UnitWriter<'s, R, S>>
 where
     R: ArrowRow + PartOrder + DigestRow,
     S: WriteRepository<Record = Blob>
         + ReadRepository<Key = DocumentKey, Record = Blob>
         + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
 {
-    Ok(match UnitWriter::start(store, spec).await? {
+    match UnitWriter::start_from(store, spec, snapshot) {
         UnitStart::Skipped(_) => None,
         UnitStart::Write(writer) => Some(writer),
-    })
+    }
 }
 
 /// Pushes the rows of one digest group to the writer, if the dataset has one.

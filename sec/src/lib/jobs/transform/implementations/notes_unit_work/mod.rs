@@ -181,6 +181,7 @@ mod tests {
     use crate::datasets::{ArrowRow, AsIsFactRow, current_units};
     use crate::implementations::filing_machine::RejectedFiling;
     use crate::shared::notes_archive::NotesArchiveError;
+    use crate::tests::fixtures::sample_counting_store::CountingStore;
     use crate::tests::fixtures::sample_filing_context::us_gaap_context;
     use crate::tests::fixtures::sample_notes_archive::{
         NUM_HEADER, NotesZipBuilder, fixture_filing_members, sample_tsv,
@@ -296,6 +297,39 @@ mod tests {
         let expected_result = Ok(UnitOutcome::Skipped);
 
         let result = work(&stores).write_unit(&unit).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_list_files_once_when_the_work_writes_the_units() {
+        let (stores, _) = stores().await;
+        work(&stores)
+            .write_unit(&unit("2025q3"))
+            .await
+            .expect("Given a stored Notes file, the write should always succeed");
+        let store = CountingStore::new(stores.datasets.clone());
+        let second_work = NotesUnitWork {
+            raw_store: &stores.raw_store,
+            datasets: &store,
+            context: us_gaap_context(),
+            task_index: 0,
+            attempt: TaskAttempt {
+                number: 1,
+                is_bucket_split: false,
+            },
+            workers: WORKERS,
+            on_rejected: RejectionHook(&ignore_rejected),
+        };
+
+        // One listing, and one read of the one list file.
+        let expected_result = (1, 1);
+
+        second_work
+            .write_unit(&unit("2025q3"))
+            .await
+            .expect("Given a stored Notes file, the second run should always succeed");
+        let result = store.counts();
 
         assert_eq!(result, expected_result);
     }
