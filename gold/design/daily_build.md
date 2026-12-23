@@ -614,11 +614,14 @@ The script picks its source by the branch that Pages builds, from `CF_PAGES_BRAN
 
 | Branch | Source | On a failed download or check |
 | ------ | ------ | ----------------------------- |
-| `dev` | The bucket of development | The build fails, and Pages keeps the last good deployment |
+| `main` and `dev` | The bucket of development | The build fails, and Pages keeps the last good deployment |
 | A preview branch | The bucket of development | The script copies the fixtures of the frontend |
-| `main` | The fixtures, until production has a release | The build fails |
 
-The bucket names are not secret, so they are constants of the script. A push to the frontend also
+`main` reads the bucket of development until production has a release
+([ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md), Amendment 2). The daily
+run starts no build of `main`, so the data of `main` has the date of the last build of `main`.
+
+The bucket name is not secret, so it is a constant of the script. A push to the frontend also
 builds with the current release, so the data and the code deploy on their own schedules.
 
 ## Tickers

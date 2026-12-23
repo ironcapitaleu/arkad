@@ -116,6 +116,50 @@ Why E and F lose to A:
 - [ADR 0107](0107-shared-pages-project-with-a-domain-per-environment.md): the Pages project
   outside OpenTofu.
 
+## Amendment 2: `main` Reads the Bucket of Development
+
+Date: 2026-12-22. Decided by: the agent of
+[STA-918](https://linear.app/state-machine/issue/STA-918), accessed 2026-12-22. The project lead
+asked in the chat to "sort out main data", and the agent chose the option. Reason: production has no gold build, and the
+fixtures hold six companies without the filed share counts. So `arkadic.com` cannot show what
+`arkadic.dev` shows.
+
+1. **A build of `main` reads the latest release in the bucket of development.** This replaces the
+   last sentence of decision 4 and the last bullet of the section "Consequences". A failed download
+   or check fails the build, and Pages keeps the last good deployment.
+2. **The rule holds until production has a release.** Then `main` reads the bucket of production.
+
+| Option | Companies on `arkadic.com` | Cost |
+| ------ | -------------------------- | ---- |
+| **The bucket of development (chosen)** | 15,311 | One archive of 76 MB for each build of `main` |
+| New fixtures | Six | A new copy of the files after each change of the format |
+| A gold build in production first | Every filer in the silver of production | The pipeline of production, which does not exist |
+
+The first row is the release `2026-12-22-49fb6936-3fd7-41d8-b323-4ac5838e0059` of development, read
+on 2026-12-22. The `Content-Length` of a `HEAD` request for its archive is 75,586,727 bytes. Its
+folder `companies/` holds 15,311 files.
+
+Consequences:
+
+- The data of `main` has the date of its last build. The daily run calls only the hook of `dev`.
+- A wrong value in the gold files of development reaches `arkadic.com` with the next build of `main`.
+- `main` depends on the bucket of development. If the bucket fails, no build of `main` succeeds. This
+  also blocks an urgent fix that has nothing to do with the data.
+- A new schema version reaches `main` at its next build. If the frontend on `main` does not read the
+  version, the build fails. So `main` must read the old and the new version before gold writes the
+  new one, as [ADR 0122](0122-company-file-version-3-with-products-and-parts.md) decides for
+  version 3.
+- The gold files cover every filer in silver
+  ([ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md)). If production writes its first
+  release before its backfill is complete, the switch of decision 2 removes companies from
+  `arkadic.com`.
+
+Open questions. The first one narrows the question on a hook of `main` in the section "Open
+Questions":
+
+- Whether the daily run also calls a hook of `main`. A person must create that hook.
+- Whether the switch to the bucket of production waits until it covers the same companies.
+
 ## Options Considered
 
 Compared on 2026-12-04, against the Pages project as the Cloudflare API showed it.
