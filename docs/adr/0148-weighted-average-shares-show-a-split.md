@@ -36,6 +36,38 @@ of the same past period, and the later value is the earlier one times the split 
    once.
 5. **A value in a wrong scale shows no split**, as for the two other rules.
 
+## Amendment 1: The Earnings per Share Confirm the Split
+
+Date: 2026-12-23. Decided by: the agent of [STA-912](https://linear.app/state-machine/issue/STA-912),
+accessed 2026-12-23. Reason: a test of the rule on every company shows which check stops a value in a
+wrong scale.
+
+1. **The basic earnings per share must confirm the ratio.** This says how item 5 of the decision
+   works. After a split, the earnings per share of the same period change by the inverse of the ratio.
+   A pair without two earnings values other than zero shows no split.
+2. **A pair counts only if its two filings enclose no counted split.** The totals and the classes come
+   first. So one split counts once, also when each later filing restates another period.
+
+The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
+of gold on 2026-12-23:
+
+- The rule adds 614 splits of 539 companies: 427 reverse splits and 187 forward splits.
+- For 95 of the 614, gold gives a split of the same ratio to a filing up to 15 months later. The rule
+  moves these splits to the earlier filing.
+- The earnings contradict 107 other changes that look like new splits. Agenus is one: its
+  average changes by 50:1 on paper, while its loss per share grows by a factor of 20. The company
+  made a reverse split of 1:20, and its older values are in thousands.
+- The scale check of the two other rules does not stop such a value. It drops only a value 500 times
+  above or below the median.
+- Berkshire Hathaway shows no split.
+
+Rejected: a pair without earnings counts too. It finds more splits, but nothing then separates a
+split from a wrong scale, and one false split changes every older value of the company.
+
+Source: the file `companyfacts.zip` of the SEC
+([EDGAR Application Programming Interfaces](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
+accessed 2026-12-23), and `gold.split_events` in dev, on 2026-12-23.
+
 ## Options Considered
 
 | Option | Found | Verdict |

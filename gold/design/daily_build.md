@@ -24,7 +24,7 @@ Four ADRs hold the decisions behind this design:
   that gold reads. Its name starts with `mirror_`.
 - **Candidate unit**: a unit of the dataset `candidates`.
 - **Ledger**: the table `gold.built_units`. It lists each candidate unit whose rows
-  `mirror_share_totals` and `mirror_share_counts` hold.
+  `mirror_share_totals`, `mirror_share_counts`, and `mirror_average_shares` hold.
 - **Output table**: a table that holds values of the files. The SQL of one output table reads only
   tables of `gold`.
 - **Release**: one archive of all gold files of one build, with a manifest.
@@ -45,7 +45,7 @@ flowchart TD
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: silver.unit_manifests, silver.standardized_facts_all_units,<br/>silver.findings_all_units_of_series<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
-        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, built_units, build_lock, build_runs"]
+        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs"]
         rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> mft["Step 7<br/>build_mirror_filing_templates<br/>in: silver.unit_manifests, silver.filing_templates_all_units<br/>out: mirror_filing_templates"]
@@ -54,7 +54,7 @@ flowchart TD
         comp --> fil["Step 10<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
         fil --> sp["Step 11<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
         sp --> sl["Step 12<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
-        sl --> se["Step 13<br/>build_split_events<br/>in: mirror_share_totals, mirror_share_counts, mirror_filings<br/>out: split_events"]
+        sl --> se["Step 13<br/>build_split_events<br/>in: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filings<br/>out: split_events"]
         se --> sh["Step 14<br/>build_shares<br/>in: mirror_share_totals, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 15<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 16<br/>build_metrics<br/>in: statement_lines, statement_periods, companies<br/>out: metrics"]
@@ -95,7 +95,7 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, `silver.findings_all_units_of_series` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
@@ -104,7 +104,7 @@ is a UUID, so neither can hold a quote.
 | 10 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
 | 11 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
 | 12 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
-| 13 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_filings` | `split_events` | 5 GB |
+| 13 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filings` | `split_events` | 5 GB |
 | 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 5 GB |
@@ -163,11 +163,12 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 | `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
 | `mirror_share_totals` | `refresh_mirror.sql` | One total of shares outstanding per filing and date, of the candidate units in the ledger | `cik` |
 | `mirror_share_counts` | `refresh_mirror.sql` | One share count per silver unit, filing, concept, place, member, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each count twice | `concept`, `cik` |
+| `mirror_average_shares` | `refresh_mirror.sql` | One basic weighted average of the shares per silver unit, filing, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each period twice | `cik` |
 | `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the current units of `member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, and `mirror_share_counts` | `cik` |
 | `mirror_segment_axes` | `mirror_segment_axes.sql` | One row per segment axis and one row per member with a role, of the view `silver.segment_axes` | None |
 | `mirror_filing_templates` | `mirror_filing_templates.sql` | One industry template per filing, and one per segment member of a filing with a template of its own, of the current units of `filing_templates` | `cik` |
 | `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
-| `built_units` | `refresh_mirror.sql` | One row per candidate unit whose rows `mirror_share_totals` and `mirror_share_counts` hold | None |
+| `built_units` | `refresh_mirror.sql` | One row per candidate unit whose rows `mirror_share_totals`, `mirror_share_counts`, and `mirror_average_shares` hold | None |
 | `build_lock` | `refresh_mirror.sql` | One lock row, or more after first builds that overlap | None |
 | `build_runs` | `refresh_mirror.sql` | One row per run of `gold-daily` | None |
 
@@ -314,7 +315,8 @@ Members" says for `mirror_member_labels`. Then no company has a template.
 
 A daily read of the full view `candidates` costs more than the read of the units that changed.
 `refresh_mirror` reads only the candidate units that changed since the last run. The ledger
-`built_units` holds the units that `mirror_share_totals` and `mirror_share_counts` hold.
+`built_units` holds the units that `mirror_share_totals`, `mirror_share_counts`, and
+`mirror_average_shares` hold.
 
 `mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
 `input_members`, `filed`, `accepted`, `source`, `unit_key`, and `classes`. A candidate of silver enters the
@@ -353,7 +355,15 @@ totals.
 - **`period_start`** is null for a balance. It is also null for the few flows whose start the source
   does not give.
 
-Both tables take their rows from one read of the same units, so one ledger covers both. A daily run
+`mirror_average_shares` holds one row per candidate of `WeightedAverageSharesBasic` without
+dimensions and with a period ([ADR 0148](../../docs/adr/0148-weighted-average-shares-show-a-split.md)).
+It has the columns `filing_id`, `cik`, `period_start`, `period_end`, `shares`, `earnings_per_share`,
+`filed`, `accepted`, `source`, and `unit_key`. `earnings_per_share` is the candidate of
+`EarningsPerShareBasic` of the same filing, entity, period, `source`, and `unit_key`. If a filing
+gives it in two currencies, the first unit in alphabetical order counts. Only `split_events` reads the
+table, so no file of gold holds an average.
+
+The three tables take their rows from one read of the same units, so one ledger covers them. A daily run
 fills them only for the units that changed. A run in the mode `full` fills them for every unit.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
@@ -371,17 +381,17 @@ candidate units of `silver.unit_manifests` with the snapshot:
    of a unit list their bytes in `unit_manifests`. A person starts the mode `full` for a larger
    read.
 4. **Read.** Read the rows of the insert set into a temporary table, before the transaction.
-5. **Delete.** In the transaction, delete the rows of `mirror_share_totals` and of
-   `mirror_share_counts` whose `source` and `unit_key` belong to the delete set or the insert set. A
+5. **Delete.** In the transaction, delete the rows of `mirror_share_totals`,
+   `mirror_share_counts`, and `mirror_average_shares` whose `source` and `unit_key` belong to the delete set or the insert set. A
    replaced unit keeps its `unit_key`, so its old version is in the delete set and its new version is
    in the insert set. Each `DELETE` bills the size of its whole table, as "Cost" says. If both sets
    are empty, the mode `daily` skips the `DELETE` statements and the `INSERT` statements of step 6.
-6. **Insert.** Insert the rows of the temporary table into both tables.
+6. **Insert.** Insert the rows of the temporary table into the three tables.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
    `build_id`.
 8. **Run.** Insert the row of `build_runs`.
 
-In the mode `full`, `refresh_mirror` empties `mirror_share_totals`, `mirror_share_counts`, and the ledger, and every current
+In the mode `full`, `refresh_mirror` empties `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, and the ledger, and every current
 candidate unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
 with the argument `full: true` of `gold-daily`. A run with an empty ledger puts every candidate
 unit in the insert set. This read passes the cap of the mode `daily`, as "Cost" says, so it needs
@@ -414,7 +424,7 @@ transaction started, because a transaction reads the tables as they were when it
 covers a run that commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
-2026-12-04). A failed transaction leaves both tables of shares, the ledger, and `build_runs` as the
+2026-12-04). A failed transaction leaves the three tables of shares, the ledger, and `build_runs` as the
 last good run wrote them. No test covers the lock. A case needs a pause between the read and the
 transaction, and a test with two overlapping runs needs the procedure in development.
 

@@ -1,0 +1,6 @@
+{
+  "description": "The earnings per share must confirm the ratio of the averages. Company 1: a reverse split of 1 for 20 at a loss, and both earnings are rounded. Company 2: the average changes from thousands to units at a reverse split, so it shows 50 for 1 while the loss per share grows by 20. Company 3: the later filing has no earnings. Company 4: the earlier earnings are zero. Company 5: the earnings do not change. Company 6: the later filing gives the loss without its sign.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

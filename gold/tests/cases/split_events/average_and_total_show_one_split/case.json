@@ -1,0 +1,6 @@
+{
+  "description": "One split counts once when the totals and the averages both show it. Company 1: the totals show it in an earlier filing than the averages. Company 2: the averages show it first, so the event moves to that filing. Company 3: the same filing shows it in both. Company 4: the filing that shows the split in its totals still gives the old average, and the next one restates it.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

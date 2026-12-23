@@ -1,0 +1,98 @@
+[
+  {
+    "filing_id": "sec:0000000001-19-000001",
+    "cik": "0000000001",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": 2.0,
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01"
+  },
+  {
+    "filing_id": "sec:0000000001-20-000003",
+    "cik": "0000000001",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 200,
+    "earnings_per_share": 1.0,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000002-19-000001",
+    "cik": "0000000002",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": 2.0,
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01"
+  },
+  {
+    "filing_id": "sec:0000000002-20-000002",
+    "cik": "0000000002",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 200,
+    "earnings_per_share": 1.0,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000003-20-000001",
+    "cik": "0000000003",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": 2.0,
+    "filed": "2020-02-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-02-01"
+  },
+  {
+    "filing_id": "sec:0000000003-20-000002",
+    "cik": "0000000003",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 200,
+    "earnings_per_share": 1.0,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000002",
+    "cik": "0000000004",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": 2.0,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01"
+  },
+  {
+    "filing_id": "sec:0000000004-20-000003",
+    "cik": "0000000004",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 200,
+    "earnings_per_share": 1.0,
+    "filed": "2020-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-08-01"
+  }
+]

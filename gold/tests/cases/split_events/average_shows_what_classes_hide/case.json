@@ -1,0 +1,6 @@
+{
+  "description": "Each company splits 2 for 1, and its classes do not show it. Company 1: class B does not change. Company 2: the later filing has a new class. Company 3: class B is small and its rounded count grows by 2.5. Company 4: the later filing counts no class. Company 5: shares move from class B to class A at the split. The average of the same quarter shows each split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}
