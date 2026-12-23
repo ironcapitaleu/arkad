@@ -25,7 +25,8 @@ pub const NEWEST_FILING: &str = "core/dedup/newest-filing@1";
 
 /// The concepts whose line total never gives way to a filed total. [`newest_filing`] says why.
 ///
-/// It holds each concept whose line total comes before its alias list.
+/// It must hold each concept whose line total comes before its alias list. `Revenue` is here for
+/// another reason.
 pub(crate) const STANDING_LINE_TOTALS: [IncomeStatementConcept; 2] = [
     IncomeStatementConcept::Revenue,
     IncomeStatementConcept::ProvisionForCreditLosses,

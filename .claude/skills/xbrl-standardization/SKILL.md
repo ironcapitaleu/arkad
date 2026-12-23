@@ -113,6 +113,8 @@ compute it.
   `ProvisionForCreditLosses` always replaces it (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
 - When you add a part, decide if it is narrow. If filers also report it next to the total, put it in
   `with_narrow_parts`. If filers use it as the new name of the total, leave it out.
+  If a measurement shows that the part alone is usually the whole, leave it out too, as for the
+  domestic pretax income.
 - `core::cadence_filter::keep_by_cadence` runs after tiers 1 and 2. A concept with the cadence
   `FiscalYearEnd`, such as a debt maturity bucket, keeps a candidate only at the period of report
   of a filing with the fiscal period `FY`. It keeps each candidate of the other cadences.

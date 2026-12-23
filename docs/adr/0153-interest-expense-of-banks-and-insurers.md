@@ -52,7 +52,8 @@ An **other part** is an element that, if the filing reports it, shows that a par
 - **Decision:** `InterestExpenseDebt` is a narrow part. The mapping stays as it is.
 - **Consequence:** for a value without dimensions, a newer `InterestExpenseDebt` replaces the total of
   an older filing only if it is as high as the total or higher. A total of the year and
-  `InterestExpenseDebt` of the nine months give no fourth quarter, so it is not too high.
+  `InterestExpenseDebt` of the nine months give no fourth quarter together. So the consequence "the
+  fourth quarter is too high" no longer holds.
 
 ## Options Considered
 
