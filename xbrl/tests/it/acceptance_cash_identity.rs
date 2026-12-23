@@ -24,6 +24,7 @@ use pretty_assertions::assert_eq;
 use xbrl::core::elements::GroupName;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
 use xbrl::core::finding::{Finding, RollForward, RollUpCheck};
+use xbrl::core::period_template::PeriodTemplates;
 use xbrl::core::roll_up_check::check_roll_ups;
 use xbrl::tests::fixtures::data::resolved::{derived_values, resolve_fixture_filings};
 use xbrl::tests::fixtures::sample_fact::date;
@@ -53,7 +54,7 @@ fn should_fail_the_cash_identity_of_2024_and_2025_for_unitedhealth_10_k_2025_fy(
         (Some(date(2025, 1, 1)), date(2025, 12, 31)),
     ];
 
-    let result = cash_mismatches(check_roll_ups(&series, &added));
+    let result = cash_mismatches(check_roll_ups(&series, &added, &PeriodTemplates::default()));
 
     assert_eq!(result, expected_result);
 }
@@ -65,7 +66,7 @@ fn should_fail_no_cash_identity_for_apple_10_k_2025_fy() {
 
     let expected_result: Vec<(Option<Date>, Date)> = Vec::new();
 
-    let result = cash_mismatches(check_roll_ups(&series, &added));
+    let result = cash_mismatches(check_roll_ups(&series, &added, &PeriodTemplates::default()));
 
     assert_eq!(result, expected_result);
 }
@@ -95,7 +96,8 @@ fn should_fail_the_cash_roll_forward_of_2012_and_2013_for_ameren_10_k_2013_fy() 
         (Some(date(2013, 1, 1)), date(2013, 12, 31)),
     ];
 
-    let result = roll_forward_mismatches(check_roll_ups(&series, &added));
+    let result =
+        roll_forward_mismatches(check_roll_ups(&series, &added, &PeriodTemplates::default()));
 
     assert_eq!(result, expected_result);
 }

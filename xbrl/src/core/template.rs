@@ -14,9 +14,9 @@ use jiff::civil::Date;
 
 use super::concept::ConceptName;
 use super::dedup::Copies;
-use super::elements::CanonicalElementKind;
 use super::elements::roll_up::{Group, Weight};
 use super::elements::statement;
+use super::elements::{BalanceSheetConcept, CanonicalElementKind, IncomeStatementConcept};
 use super::fact::{AsIsFact, Dimensions, FactKey, FactValue};
 use super::filing::{EntityId, Filing, FilingId, IndustryCode};
 use super::period::{Period, is_near};
@@ -32,6 +32,31 @@ const NO_RULE_MATCHED: &str = "No rule matched";
 
 /// The factor between a share and its percentage.
 const PERCENT: u16 = 100;
+
+/// The concepts that a bank must fill, next to those of every filing.
+const BANK_REQUIRED: &[CanonicalElementKind] = &[
+    IncomeStatementConcept::NetInterestIncome.element(),
+    IncomeStatementConcept::NoninterestIncome.element(),
+    IncomeStatementConcept::NoninterestExpense.element(),
+    BalanceSheetConcept::Deposits.element(),
+];
+
+/// The concepts that an insurer must fill, next to those of every filing.
+const INSURER_REQUIRED: &[CanonicalElementKind] = &[
+    IncomeStatementConcept::PremiumsEarned.element(),
+    IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+];
+
+/// The checks of an insurer: its claims are at most its total costs.
+const INSURER_CHECKS: &[TemplateCheck] = &[TemplateCheck::new(
+    "insurer-claims",
+    &[(
+        IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        Weight::Plus,
+    )],
+    Relation::AtMost,
+    IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+)];
 
 named_variants! {
     /// The industry whose statement layout a filing follows.
@@ -58,23 +83,40 @@ named_variants! {
 
 impl Template {
     /// Returns the concepts that a filing of the template must fill, next to the required concepts
-    /// of every filing. No template has one.
+    /// of every filing. Only a bank and an insurer have some.
     #[must_use]
     pub const fn required_concepts(self) -> &'static [CanonicalElementKind] {
-        &[]
+        match self {
+            Self::Bank => BANK_REQUIRED,
+            Self::Insurer => INSURER_REQUIRED,
+            Self::Industrial | Self::BrokerDealer | Self::RealEstate => &[],
+        }
     }
 
-    /// Returns the roll-up groups of the template: those of [`statement::groups`], then its own. No
-    /// template has a group of its own.
+    /// Returns the roll-up groups of the template: those of [`statement::groups`], then its own.
+    /// Only a bank and an insurer have groups of their own.
     pub fn groups(self) -> impl Iterator<Item = &'static Group> {
-        statement::groups()
+        statement::groups().chain(self.own_groups())
     }
 
-    /// Returns the checks between standard concepts that hold only for the template. No template has
-    /// one.
+    /// Returns the roll-up groups that only the template has.
+    pub(super) fn own_groups(self) -> impl Iterator<Item = &'static Group> {
+        let bank = (self == Self::Bank).then(statement::bank_groups);
+        let insurer = (self == Self::Insurer).then(statement::insurer_groups);
+        bank.into_iter()
+            .flatten()
+            .chain(insurer.into_iter().flatten())
+    }
+
+    /// Returns the checks between standard concepts that hold only for the template. Only an
+    /// insurer has one. The identities of a bank are closed groups, so their checks come from
+    /// [`Template::groups`].
     #[must_use]
     pub const fn checks(self) -> &'static [TemplateCheck] {
-        &[]
+        match self {
+            Self::Insurer => INSURER_CHECKS,
+            Self::Industrial | Self::Bank | Self::BrokerDealer | Self::RealEstate => &[],
+        }
     }
 }
 
@@ -104,7 +146,7 @@ impl TemplateCheck {
         }
     }
 
-    /// Returns the name of the check in kebab case, for example `bank-pretax-income`.
+    /// Returns the name of the check in kebab case, for example `insurer-claims`.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         self.name
@@ -475,7 +517,6 @@ mod tests {
     use super::*;
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
-    use crate::core::elements::BalanceSheetConcept;
     use crate::core::period::Duration;
     use crate::core::taxonomy::Taxonomy;
     use crate::tests::fixtures::sample_fact::{date, filing};
@@ -1076,6 +1117,97 @@ mod tests {
         let expected_result = None;
 
         let result = assign_template(&copies, &report, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the name of each group of `groups` that not every company has, and whether it is
+    /// closed.
+    fn own_groups(groups: impl Iterator<Item = &'static Group>) -> Vec<(&'static str, bool)> {
+        groups
+            .skip(statement::groups().count())
+            .map(|group| (group.name.as_str(), group.closed))
+            .collect()
+    }
+
+    #[test]
+    fn should_add_three_closed_and_six_open_groups_for_the_bank() {
+        let template = Template::Bank;
+
+        let expected_result = vec![
+            ("bank-cash", false),
+            ("bank-assets", false),
+            ("bank-liabilities", false),
+            ("net-interest-income", true),
+            ("bank-revenue", true),
+            ("bank-pretax-income", true),
+            ("noninterest-expense", false),
+            ("bank-investing-cash-flow", false),
+            ("bank-financing-cash-flow", false),
+        ];
+
+        let result = own_groups(template.groups());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_only_open_groups_for_the_insurer() {
+        let template = Template::Insurer;
+
+        let expected_result = vec![
+            ("insurer-assets", false),
+            ("insurer-liabilities", false),
+            ("insurer-revenue", false),
+            ("insurer-pretax-income", false),
+            ("benefits-losses-and-expenses", false),
+            ("insurer-financing-cash-flow", false),
+        ];
+
+        let result = own_groups(template.groups());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_no_group_no_required_concept_and_no_check_for_the_other_templates() {
+        let templates = [
+            Template::Industrial,
+            Template::BrokerDealer,
+            Template::RealEstate,
+        ];
+
+        let expected_result = [(0, 0, 0), (0, 0, 0), (0, 0, 0)];
+
+        let result = templates.map(|template| {
+            (
+                own_groups(template.groups()).len(),
+                template.required_concepts().len(),
+                template.checks().len(),
+            )
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_required_concepts_for_the_bank_and_the_insurer() {
+        let templates = [Template::Bank, Template::Insurer];
+
+        let expected_result = [
+            vec![
+                IncomeStatementConcept::NetInterestIncome.element(),
+                IncomeStatementConcept::NoninterestIncome.element(),
+                IncomeStatementConcept::NoninterestExpense.element(),
+                BalanceSheetConcept::Deposits.element(),
+            ],
+            vec![
+                IncomeStatementConcept::PremiumsEarned.element(),
+                IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+            ],
+        ];
+
+        let result = templates.map(|template| template.required_concepts().to_vec());
 
         assert_eq!(result, expected_result);
     }

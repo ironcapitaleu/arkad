@@ -222,6 +222,7 @@ A placement can name a group that the list does not hold: `bank-cash`, `bank-ass
 `noninterest-expense`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
 `insurer-pretax-income`, `benefits-losses-and-expenses`, `insurer-assets`,
 `insurer-liabilities`, or `insurer-financing-cash-flow`. Such a concept
-resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
-quarter and the chronology check still apply
+resolves, but it gets no line. `Template::groups()` lists the group for its template, so the roll-up
+checks and the roll-up derivation read it only for a period with that template. The fourth
+quarter and the chronology check still apply for every company
 ([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).

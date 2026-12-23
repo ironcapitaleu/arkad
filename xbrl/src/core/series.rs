@@ -17,10 +17,12 @@ use super::elements::CanonicalElementKind;
 use super::filing::Filing;
 use super::finding::Finding;
 use super::period_identity::derive_q4;
+use super::period_template::PeriodTemplates;
 use super::required_check::check_required;
 use super::roll_up_check::check_roll_ups;
 use super::standardized::StandardizedFact;
 use super::sum_check::check_all_sums;
+use super::template::TemplateAssignment;
 
 /// The standardized facts and the findings of one entity after [`standardize_series`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +52,9 @@ pub struct SeriesOutcome {
 ///    `conflicts` as the findings of dedup.
 ///
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
-/// the entity, for the forms and the fiscal year end. `conflicts` holds the
+/// the entity, for the forms and the fiscal year end. `assignments` holds the industry templates of
+/// `filings`. Steps 3, 5, and 7 read them as [`PeriodTemplates`]. If it is empty, no period has a
+/// template. `conflicts` holds the
 /// [`Finding::Conflict`] findings of the filings of `candidates`. `required` holds the required
 /// standard concepts of the plug-in, such as [`UsGaap::required_concepts`].
 ///
@@ -59,17 +63,19 @@ pub struct SeriesOutcome {
 pub fn standardize_series(
     candidates: &[Candidate],
     filings: &[Filing],
+    assignments: &[TemplateAssignment],
     conflicts: Vec<Finding>,
     required: &[CanonicalElementKind],
 ) -> SeriesOutcome {
+    let templates = PeriodTemplates::new(filings, assignments);
     let series = newest_filing(candidates);
     let mut added = derive_q4(&series, candidates);
-    let roll_ups = derive_from_closed_groups(&series, &added);
+    let roll_ups = derive_from_closed_groups(&series, &added, &templates);
     added.extend(roll_ups);
-    let mut findings = check_roll_ups(&series, &added);
+    let mut findings = check_roll_ups(&series, &added, &templates);
     findings.extend(check_all_sums(&series, &added));
     findings.extend(check_required(
-        &series, &added, candidates, filings, required,
+        &series, &added, candidates, filings, required, &templates,
     ));
     let chronology = check_chronology(merged(series, added), candidates, filings, conflicts);
     findings.extend(chronology.findings);
@@ -105,7 +111,9 @@ mod tests {
     use crate::core::period::{Duration, Period};
     use crate::core::rule::RuleId;
     use crate::core::segment::ReconciliationLine;
+    use crate::core::template::Template;
     use crate::tests::fixtures::sample_fact::{candidate, date, filing, source};
+    use crate::tests::fixtures::sample_template::assignment;
 
     /// The concept, the period, and the rule of a standardized fact.
     type Summary = (CanonicalElementKind, String, String);
@@ -311,7 +319,13 @@ mod tests {
             ),
         ];
 
-        let result = derived_summaries(&standardize_series(&candidates, &filings, conflicts, &[]));
+        let result = derived_summaries(&standardize_series(
+            &candidates,
+            &filings,
+            &[],
+            conflicts,
+            &[],
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -330,7 +344,8 @@ mod tests {
 
         let expected_result = vec!["RollUpMismatch", "SumMismatch"];
 
-        let result = kinds(&standardize_series(&candidates, &filings, conflicts, &[]).findings);
+        let result =
+            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -358,7 +373,7 @@ mod tests {
 
         let expected_result: Vec<String> = Vec::new();
 
-        let result: Vec<String> = standardize_series(&candidates, &filings, conflicts, &[])
+        let result: Vec<String> = standardize_series(&candidates, &filings, &[], conflicts, &[])
             .series
             .facts
             .iter()
@@ -383,7 +398,8 @@ mod tests {
 
         let expected_result = vec!["Restatement", "Conflict"];
 
-        let result = kinds(&standardize_series(&candidates, &filings, conflicts, &[]).findings);
+        let result =
+            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -397,12 +413,13 @@ mod tests {
 
         let expected_result = vec![segment.dimensions];
 
-        let result: Vec<Dimensions> = standardize_series(&candidates, &filings, conflicts, &[])
-            .series
-            .facts
-            .into_iter()
-            .map(|fact| fact.dimensions)
-            .collect();
+        let result: Vec<Dimensions> =
+            standardize_series(&candidates, &filings, &[], conflicts, &[])
+                .series
+                .facts
+                .into_iter()
+                .map(|fact| fact.dimensions)
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -432,7 +449,13 @@ mod tests {
             ),
         ];
 
-        let result = derived_summaries(&standardize_series(&candidates, &filings, conflicts, &[]));
+        let result = derived_summaries(&standardize_series(
+            &candidates,
+            &filings,
+            &[],
+            conflicts,
+            &[],
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -459,7 +482,8 @@ mod tests {
 
         let expected_result = vec!["RollUpMismatch"];
 
-        let result = kinds(&standardize_series(&candidates, &filings, conflicts, &[]).findings);
+        let result =
+            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -474,7 +498,7 @@ mod tests {
         let expected_result = vec!["MissingRequired", "Conflict"];
 
         let result =
-            kinds(&standardize_series(&candidates, &filings, conflicts, &required).findings);
+            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &required).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -491,9 +515,42 @@ mod tests {
 
         let expected_result = vec![blocked.series_key()];
 
-        let result = standardize_series(&candidates, &filings, conflicts, &[])
+        let result = standardize_series(&candidates, &filings, &[], conflicts, &[])
             .series
             .blocked;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_use_the_template_in_the_derivation_the_check_and_the_required_concepts_when_it_is_assigned()
+     {
+        let income = |concept: IncomeStatementConcept, amount| {
+            value(&annual_report(), concept.element(), fiscal_year(), amount)
+        };
+        let candidates = vec![
+            income(IncomeStatementConcept::NetInterestIncome, "60"),
+            income(IncomeStatementConcept::NoninterestIncome, "40"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "10"),
+            income(IncomeStatementConcept::NoninterestExpense, "50"),
+            income(IncomeStatementConcept::PretaxIncome, "30"),
+        ];
+        let filings = vec![filing("10-K", date(2024, 9, 28), "0928")];
+        let assignments = vec![assignment(&filings[0], Template::Bank, false)];
+
+        let expected_result = (
+            vec!["core/roll-up/bank-revenue@1".to_owned()],
+            vec!["RollUpMismatch", "MissingRequired"],
+        );
+
+        let outcome = standardize_series(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let result = (
+            derived_summaries(&outcome)
+                .into_iter()
+                .map(|(_, _, rule)| rule)
+                .collect::<Vec<_>>(),
+            kinds(&outcome.findings),
+        );
 
         assert_eq!(result, expected_result);
     }

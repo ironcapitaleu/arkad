@@ -150,8 +150,7 @@ impl Placed for CashFlowConcept {
 
 /// The groups of every company whose parent is a cash flow concept.
 ///
-/// The list holds no group of a bank or an insurer, so a concept in such a group gets no line, enters
-/// no roll-up check, and derives no value from a group. The list follows the order of the first row
+/// The list holds no group of a bank or an insurer. [`BANK_GROUPS`] and [`INSURER_GROUPS`] hold them. The list follows the order of the first row
 /// that names each group in the table of the cash flow statement.
 ///
 /// `operating-cash-flow` starts from `NetIncome` of the income statement, because the indirect
@@ -184,6 +183,30 @@ pub const GROUPS: &[Group] = &[
         closed: false,
     },
 ];
+
+/// The groups of a bank whose parent is a cash flow concept.
+pub const BANK_GROUPS: &[Group] = &[
+    Group {
+        name: CashFlowGroup::BankInvestingCashFlow.name(),
+        parent: CashFlowConcept::InvestingCashFlow.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+    Group {
+        name: CashFlowGroup::BankFinancingCashFlow.name(),
+        parent: CashFlowConcept::FinancingCashFlow.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+];
+
+/// The groups of an insurer whose parent is a cash flow concept.
+pub const INSURER_GROUPS: &[Group] = &[Group {
+    name: CashFlowGroup::InsurerFinancingCashFlow.name(),
+    parent: CashFlowConcept::FinancingCashFlow.element(),
+    kind: GroupKind::Breakdown,
+    closed: false,
+}];
 
 #[cfg(test)]
 mod tests {

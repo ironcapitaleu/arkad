@@ -19,10 +19,12 @@ use super::elements::{
 };
 use super::fact::Dimensions;
 use super::filing::EntityId;
+use super::period_template::PeriodTemplates;
 use super::rule::RuleId;
 use super::scope::Scope;
 use super::standardized::StandardizedFact;
 use super::statement::mixed_starts;
+use super::template::Template;
 
 /// The concepts that no group derives.
 ///
@@ -59,6 +61,10 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// with zero, except `ExchangeRateEffect`. Open groups derive nothing, and `gross-profit` never
 /// derives `GrossProfit`.
 ///
+/// `templates` gives the groups of each period. A period of a bank also gets the closed groups of a
+/// bank, such as `bank-revenue`. A period whose filing has no classified balance sheet skips the
+/// groups `assets` and `liabilities`.
+///
 /// The rule reads only values without dimensions. The identities of the tree do not hold for the
 /// value of one segment.
 ///
@@ -74,7 +80,7 @@ const SCOPED: [CanonicalElementKind; 2] = [
 ///
 /// The rule repeats until no group gives a new value, so a derived value can feed another group. In
 /// each pass, it visits the closed groups in the order of
-/// [`groups`]. The first group that gives a value wins.
+/// [`Template::groups`]. The first group that gives a value wins.
 ///
 /// The fact takes the period, the unit, and the release of its first known member. The confidence
 /// is [`Confidence::Derived`], or the weakest confidence of an input. The fact has `restated` if an
@@ -84,19 +90,30 @@ const SCOPED: [CanonicalElementKind; 2] = [
 pub fn derive_from_closed_groups(
     series: &Series,
     fourth_quarters: &[StandardizedFact],
+    templates: &PeriodTemplates<'_>,
 ) -> Vec<StandardizedFact> {
     let closed: Vec<(&Group, Vec<Member>)> = groups()
+        .chain(Template::ALL.into_iter().flat_map(Template::own_groups))
         .filter(|group| group.closed)
         .map(|group| (group, members(*group)))
         .collect();
     let mut known = KnownValues::of(series, fourth_quarters);
+    // A derived value enters the slot of its inputs, so no pass adds a slot.
+    let slots: Vec<(Slot, Vec<&Group>)> = known
+        .slots()
+        .into_iter()
+        .map(|slot| {
+            let groups = templates.groups_at(&slot.entity, slot.period_end);
+            (slot, groups)
+        })
+        .collect();
     let mut derived = Vec::new();
     loop {
         let before = derived.len();
         for (group, members) in &closed {
-            for slot in known.slots() {
-                if let Some(fact) = known.derive(group, members, &slot) {
-                    known.insert(slot, fact.clone());
+            for (slot, groups) in slots.iter().filter(|(_, groups)| groups.contains(group)) {
+                if let Some(fact) = known.derive(group, members, slot, groups) {
+                    known.insert(slot.clone(), fact.clone());
                     derived.push(fact);
                 }
             }
@@ -282,8 +299,14 @@ impl KnownValues {
     }
 
     /// Returns the value that `group` with `members` gives for its one unknown member in `slot`,
-    /// or `None` if the group gives no value.
-    fn derive(&self, group: &Group, members: &[Member], slot: &Slot) -> Option<StandardizedFact> {
+    /// or `None` if the group gives no value. `groups` holds the groups of the period.
+    fn derive(
+        &self,
+        group: &Group,
+        members: &[Member],
+        slot: &Slot,
+        groups: &[&Group],
+    ) -> Option<StandardizedFact> {
         let values = self.values.get(slot)?;
         let value_of = |concept| match values.get(&concept).map(Vec::as_slice) {
             Some([fact]) => Some(fact),
@@ -294,7 +317,9 @@ impl KnownValues {
                 .get(&concept)
                 .map_or_else(Vec::new, |facts| facts.iter().collect())
         };
-        if mixed_starts(*group, facts_of).is_some() || mixed_scopes(*group, value_of).is_some() {
+        if mixed_starts(*group, groups, facts_of).is_some()
+            || mixed_scopes(*group, value_of).is_some()
+        {
             return None;
         }
         let blocked = self.blocked.get(slot);
@@ -355,6 +380,7 @@ mod tests {
     use crate::core::release::{Sha256, TaxonomyRelease};
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
+    use crate::tests::fixtures::sample_template::quarterly_report;
 
     /// The concept, value, confidence, and rule of a derived fact.
     type Summary = (CanonicalElementKind, BigDecimal, Confidence, String);
@@ -438,7 +464,11 @@ mod tests {
             "core/roll-up/liabilities-and-equity@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -453,7 +483,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -481,7 +515,11 @@ mod tests {
             ),
         ];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -506,7 +544,11 @@ mod tests {
             ),
         ];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -527,7 +569,11 @@ mod tests {
             "core/roll-up/liabilities-and-equity@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -546,7 +592,11 @@ mod tests {
             "core/roll-up/net-income-attribution@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -573,7 +623,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -609,7 +663,11 @@ mod tests {
             "core/roll-up/net-change-in-cash@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -658,7 +716,7 @@ mod tests {
         )];
 
         let result: Vec<(CanonicalElementKind, Option<Scope>)> =
-            derive_from_closed_groups(&facts, &[])
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
                 .into_iter()
                 .map(|fact| (fact.concept, fact.scope))
                 .collect();
@@ -683,7 +741,7 @@ mod tests {
         )];
 
         let result: Vec<(CanonicalElementKind, Option<Scope>)> =
-            derive_from_closed_groups(&facts, &[])
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
                 .into_iter()
                 .map(|fact| (fact.concept, fact.scope))
                 .collect();
@@ -720,7 +778,7 @@ mod tests {
         let expected_result = vec![(CashFlowConcept::FinancingCashFlow.element(), None)];
 
         let result: Vec<(CanonicalElementKind, Option<Scope>)> =
-            derive_from_closed_groups(&facts, &[])
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
                 .into_iter()
                 .map(|fact| (fact.concept, fact.scope))
                 .collect();
@@ -752,7 +810,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -787,7 +849,11 @@ mod tests {
             "core/roll-up/net-income-attribution@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -820,7 +886,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -870,7 +940,11 @@ mod tests {
             "core/roll-up/net-income-attribution@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -888,7 +962,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -910,7 +988,11 @@ mod tests {
             "core/roll-up/gross-profit@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -936,7 +1018,11 @@ mod tests {
             "core/roll-up/gross-profit@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -952,7 +1038,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -970,7 +1060,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -988,7 +1082,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1005,7 +1103,7 @@ mod tests {
 
         let expected_result = vec![true];
 
-        let result: Vec<bool> = derive_from_closed_groups(&facts, &[])
+        let result: Vec<bool> = derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
             .into_iter()
             .map(|fact| fact.restated)
             .collect();
@@ -1030,10 +1128,11 @@ mod tests {
             equity.inputs[0].clone(),
         ]];
 
-        let result: Vec<Vec<FactKey>> = derive_from_closed_groups(&facts, &[])
-            .into_iter()
-            .map(|fact| fact.inputs)
-            .collect();
+        let result: Vec<Vec<FactKey>> =
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
+                .into_iter()
+                .map(|fact| fact.inputs)
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1052,10 +1151,11 @@ mod tests {
 
         let expected_result = vec![liabilities_and_equity.release];
 
-        let result: Vec<TaxonomyRelease> = derive_from_closed_groups(&facts, &[])
-            .into_iter()
-            .map(|fact| fact.release)
-            .collect();
+        let result: Vec<TaxonomyRelease> =
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
+                .into_iter()
+                .map(|fact| fact.release)
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1077,7 +1177,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1092,7 +1196,11 @@ mod tests {
 
         let expected_result: Vec<Summary> = Vec::new();
 
-        let result = summary(derive_from_closed_groups(&facts, &[]));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
 
         assert_eq!(result, expected_result);
     }
@@ -1109,10 +1217,11 @@ mod tests {
 
         let expected_result = vec![Confidence::Computed];
 
-        let result: Vec<Confidence> = derive_from_closed_groups(&facts, &[])
-            .into_iter()
-            .map(|fact| fact.confidence)
-            .collect();
+        let result: Vec<Confidence> =
+            derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
+                .into_iter()
+                .map(|fact| fact.confidence)
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1132,7 +1241,148 @@ mod tests {
             "core/roll-up/net-income-attribution@1",
         )];
 
-        let result = summary(derive_from_closed_groups(&facts, &fourth_quarters));
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &fourth_quarters,
+            &PeriodTemplates::default(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn income(concept: IncomeStatementConcept, amount: &str) -> StandardizedFact {
+        value(concept.element(), quarter(), amount)
+    }
+
+    /// Returns the income statement of Banner for 2025 in thousand USD, which tags neither its
+    /// revenue nor its noninterest income.
+    fn banner() -> Series {
+        series(vec![
+            income(IncomeStatementConcept::NetInterestIncome, "587919"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "13045"),
+            income(IncomeStatementConcept::NoninterestExpense, "408774"),
+            income(IncomeStatementConcept::PretaxIncome, "238914"),
+        ])
+    }
+
+    #[test]
+    fn should_derive_the_revenue_and_then_the_noninterest_income_when_the_filing_is_a_bank() {
+        let facts = banner();
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![
+            derived(
+                IncomeStatementConcept::Revenue.element(),
+                660_733,
+                "core/roll-up/bank-pretax-income@1",
+            ),
+            derived(
+                IncomeStatementConcept::NoninterestIncome.element(),
+                72_814,
+                "core/roll-up/bank-revenue@1",
+            ),
+        ];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_line_of_a_bank_when_the_filing_has_another_template() {
+        let facts = banner();
+        let (filings, assignments) = quarterly_report(Template::Industrial, true);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_line_of_a_bank_when_the_filing_has_no_template() {
+        let facts = banner();
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a balance sheet with the noncurrent subtotals and without the current ones.
+    fn only_non_current_subtotals() -> Series {
+        series(vec![
+            balance_sheet(BalanceSheetConcept::Assets, "100"),
+            balance_sheet(BalanceSheetConcept::NonCurrentAssets, "60"),
+            balance_sheet(BalanceSheetConcept::Liabilities, "50"),
+            balance_sheet(BalanceSheetConcept::NonCurrentLiabilities, "20"),
+        ])
+    }
+
+    #[test]
+    fn should_derive_no_current_subtotal_when_the_balance_sheet_is_not_classified() {
+        let facts = only_non_current_subtotals();
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_both_current_subtotals_when_the_balance_sheet_is_classified() {
+        let facts = only_non_current_subtotals();
+        let (filings, assignments) = quarterly_report(Template::Industrial, true);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![
+            derived(
+                BalanceSheetConcept::CurrentAssets.element(),
+                40,
+                "core/roll-up/assets@1",
+            ),
+            derived(
+                BalanceSheetConcept::CurrentLiabilities.element(),
+                30,
+                "core/roll-up/liabilities@1",
+            ),
+        ];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_revenue_of_a_bank_when_the_lines_of_the_revenue_have_two_exact_starts() {
+        let facts = series(vec![
+            value(
+                IncomeStatementConcept::NetInterestIncome.element(),
+                since(date(2026, 6, 1)),
+                "60",
+            ),
+            income(IncomeStatementConcept::NoninterestIncome, "40"),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "10"),
+            income(IncomeStatementConcept::NoninterestExpense, "50"),
+            income(IncomeStatementConcept::PretaxIncome, "30"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
 
         assert_eq!(result, expected_result);
     }

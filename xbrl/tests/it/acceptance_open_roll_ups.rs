@@ -24,6 +24,7 @@ use xbrl::core::closed_group::derive_from_closed_groups;
 use xbrl::core::confidence::Confidence;
 use xbrl::core::elements::BalanceSheetConcept;
 use xbrl::core::period_identity::derive_q4;
+use xbrl::core::period_template::PeriodTemplates;
 use xbrl::tests::fixtures::data::resolved::{
     SPIKE_ROLL_UPS, derived_values, fiscal_year_value, resolve_fixture_filings,
 };
@@ -102,7 +103,7 @@ fn should_derive_liabilities_and_equity_from_its_closed_group_for_general_mills_
     ));
 
     let result = fiscal_year_value(
-        &derive_from_closed_groups(&series, &fourth_quarters),
+        &derive_from_closed_groups(&series, &fourth_quarters, &PeriodTemplates::default()),
         BalanceSheetConcept::LiabilitiesAndEquity.element(),
         date(2013, 5, 26),
     )

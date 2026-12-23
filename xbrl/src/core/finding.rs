@@ -146,9 +146,9 @@ pub enum Finding {
         /// The newest other filing that reports the same value for a plausible period, or `None`.
         confirmed_by: Option<FilingId>,
     },
-    /// The members of a closed group of the roll-up tree do not sum to the parent, or `Assets`
-    /// differs from `LiabilitiesAndEquity`. The difference exceeds 0.1% of the largest absolute
-    /// value of the check.
+    /// The members of a closed group of the roll-up tree do not sum to the parent, `Assets` differs
+    /// from `LiabilitiesAndEquity`, or a check of an industry template fails. The difference exceeds
+    /// 0.1% of the largest absolute value of the check.
     RollUpMismatch {
         /// The entity the values are about.
         entity: EntityId,
@@ -161,7 +161,7 @@ pub enum Finding {
         dimensions: Dimensions,
         /// The concepts with a value: the parent, then the start of a step, then the children in
         /// the order of their enum. For the balance sheet identity, `Assets`, then
-        /// `LiabilitiesAndEquity`.
+        /// `LiabilitiesAndEquity`. For a template check, the terms, then the whole.
         concepts: Vec<CanonicalElementKind>,
         /// The check that failed.
         reason: RollUpCheck,
@@ -267,7 +267,7 @@ pub enum Finding {
     },
 }
 
-/// The check of the roll-up tree that a [`Finding::RollUpMismatch`] fails.
+/// The check that a [`Finding::RollUpMismatch`] fails.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RollUpCheck {
@@ -275,22 +275,26 @@ pub enum RollUpCheck {
     Group(GroupName),
     /// The balance sheet identity: `Assets` equals `LiabilitiesAndEquity`.
     BalanceSheet,
+    /// The check of an industry template, by the name of its
+    /// [`TemplateCheck`](super::template::TemplateCheck), such as `insurer-claims`.
+    Template(&'static str),
 }
 
 impl RollUpCheck {
     /// Returns the name of the check in findings: the name of the group, such as `liabilities`,
-    /// or `balance-sheet`.
+    /// `balance-sheet`, or the name of the template check.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Group(group) => group.as_str(),
             Self::BalanceSheet => "balance-sheet",
+            Self::Template(name) => name,
         }
     }
 }
 
 impl fmt::Display for RollUpCheck {
-    /// Writes the name of the check, such as `liabilities` or `balance-sheet`.
+    /// Writes the name of the check, such as `liabilities`, `balance-sheet`, or `insurer-claims`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }

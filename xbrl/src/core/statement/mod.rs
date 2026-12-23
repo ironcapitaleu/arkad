@@ -444,7 +444,7 @@ pub enum InvalidStatementFacts {
 struct Tree {
     kind: StatementKind,
     placements: Vec<(CanonicalElementKind, Placement)>,
-    groups: &'static [Group],
+    groups: Vec<Group>,
 }
 
 impl Tree {
@@ -475,7 +475,7 @@ impl Tree {
         Self {
             kind,
             placements,
-            groups,
+            groups: groups.to_vec(),
         }
     }
 
@@ -561,10 +561,11 @@ impl Tree {
     }
 
     /// Returns the group that makes `parent` when it has no value: its step, or else its first
-    /// group.
+    /// group. The last step wins, because the groups of a template follow those of every company.
     fn source_of(&self, parent: CanonicalElementKind) -> Option<Group> {
         self.groups_of(parent)
-            .find(|group| matches!(group.kind, GroupKind::Step { .. }))
+            .filter(|group| matches!(group.kind, GroupKind::Step { .. }))
+            .last()
             .or_else(|| self.groups_of(parent).next())
     }
 
@@ -627,15 +628,28 @@ impl Tree {
 /// facts have different exact starts, or if a counted concept has two values with different exact
 /// starts. Returns `None` otherwise.
 ///
-/// `facts_of` gives the facts of a concept in one period. The statement counts the first fact of
-/// each concept: the parent, then each member in the order of the table. A member with no value
-/// counts as the members of the group that makes it, as in [`Statement::build`].
+/// `groups` holds the groups of the period, those of every company first. `facts_of` gives the
+/// facts of a concept in one period. The statement counts the first fact of each concept: the
+/// parent, then each member in the order of the table. A member with no value counts as the members
+/// of the group that makes it, as in [`Statement::build`]. Only a group of the same statement makes
+/// it, so a missing `NetIncome` counts as nothing in the cash flow statement. If a parent has only
+/// breakdowns, the first one counts.
 pub(crate) fn mixed_starts<'a>(
     group: Group,
+    groups: &[&Group],
     facts_of: impl Fn(CanonicalElementKind) -> Vec<&'a StandardizedFact>,
 ) -> Option<Vec<CanonicalElementKind>> {
     let value_of = |concept| facts_of(concept).first().copied();
-    let counted = Tree::of(StatementKind::of_group(group.name)).counted(group, &value_of);
+    let kind = StatementKind::of_group(group.name);
+    let tree = Tree {
+        groups: groups
+            .iter()
+            .map(|group| **group)
+            .filter(|group| StatementKind::of_group(group.name) == kind)
+            .collect(),
+        ..Tree::of(kind)
+    };
+    let counted = tree.counted(group, &value_of);
     let is_mixed = has_two_starts(&counted)
         || counted
             .iter()
@@ -764,6 +778,7 @@ mod tests {
     use crate::core::elements::statement::income_statement::IncomeStatementGroup;
     use crate::core::fact::Dimensions;
     use crate::core::period::Duration;
+    use crate::core::template::Template;
     use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, standardized};
 
@@ -1636,6 +1651,59 @@ mod tests {
             "[UnexpectedConcept] Concept 'Revenue' has no line in the cash flow statement";
 
         let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_bank_step_of_the_pretax_income_when_the_pretax_income_has_no_value() {
+        let facts = [
+            three_months(IncomeStatementConcept::NetIncome, "30"),
+            four_months(IncomeStatementConcept::NoninterestExpense, "30"),
+        ];
+        let groups: Vec<&Group> = Template::Bank.groups().collect();
+        let net_income = groups
+            .iter()
+            .find(|group| group.name == IncomeStatementGroup::NetIncome.name())
+            .expect("Given a bank, the groups should always hold the net income step");
+        let facts_of = |concept| {
+            facts
+                .iter()
+                .filter(|fact| fact.concept == concept)
+                .collect()
+        };
+
+        let expected_result = Some(vec![
+            IncomeStatementConcept::NetIncome.element(),
+            IncomeStatementConcept::NoninterestExpense.element(),
+        ]);
+
+        let result = mixed_starts(**net_income, &groups, facts_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_only_the_first_breakdown_when_a_parent_with_two_breakdowns_has_no_value() {
+        let facts = [
+            three_months(CashFlowConcept::OperatingCashFlow, "30"),
+            four_months(CashFlowConcept::LoansOriginatedNet, "30"),
+        ];
+        let groups: Vec<&Group> = Template::Bank.groups().collect();
+        let net_change = groups
+            .iter()
+            .find(|group| group.name == CashFlowGroup::NetChangeInCash.name())
+            .expect("Given a bank, the groups should always hold the net change in cash");
+        let facts_of = |concept| {
+            facts
+                .iter()
+                .filter(|fact| fact.concept == concept)
+                .collect()
+        };
+
+        let expected_result = None;
+
+        let result = mixed_starts(**net_change, &groups, facts_of);
 
         assert_eq!(result, expected_result);
     }

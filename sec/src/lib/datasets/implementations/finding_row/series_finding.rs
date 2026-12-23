@@ -36,7 +36,8 @@ impl FindingRow {
     ///   known reason, such as `FiscalYearChange`. `concepts` is empty and the row has no filing.
     /// - `RollUpMismatch`, `NegativeOther`, `MixedStarts`, and `MixedScopes`: `concepts` holds the
     ///   concepts of the finding in their order, and `periods` the period of the finding.
-    ///   `reason` holds the name of the group, or `balance-sheet` for the balance sheet identity.
+    ///   `reason` holds the name of the group, `balance-sheet` for the balance sheet identity, or
+    ///   the name of a template check, such as `insurer-claims`.
     ///   A `MixedStarts` period has no `period_start`, because its slot has two starts.
     /// - `RollForwardMismatch`: as above, with the period of the change and the name of the roll
     ///   forward, such as `cash`.

@@ -192,8 +192,7 @@ impl Placed for IncomeStatementConcept {
 
 /// The groups of every company whose parent is an income statement concept.
 ///
-/// The list holds no group of a bank or an insurer, so a concept in such a group gets no line, enters
-/// no roll-up check, and derives no value from a group. The list follows the order of the first row
+/// The list holds no group of a bank or an insurer. [`BANK_GROUPS`] and [`INSURER_GROUPS`] hold them. The list follows the order of the first row
 /// that names each group in the table of the income statement.
 pub const GROUPS: &[Group] = &[
     Group {
@@ -247,6 +246,63 @@ pub const GROUPS: &[Group] = &[
             start: IncomeStatementConcept::NetIncome.element(),
         },
         closed: true,
+    },
+];
+
+/// The groups of a bank whose parent is an income statement concept.
+///
+/// The first three groups are closed. The derivation visits them in this order. If two groups
+/// can give the same line, the first one wins.
+pub const BANK_GROUPS: &[Group] = &[
+    Group {
+        name: IncomeStatementGroup::NetInterestIncome.name(),
+        parent: IncomeStatementConcept::NetInterestIncome.element(),
+        kind: GroupKind::Breakdown,
+        closed: true,
+    },
+    Group {
+        name: IncomeStatementGroup::BankRevenue.name(),
+        parent: IncomeStatementConcept::Revenue.element(),
+        kind: GroupKind::Breakdown,
+        closed: true,
+    },
+    Group {
+        name: IncomeStatementGroup::BankPretaxIncome.name(),
+        parent: IncomeStatementConcept::PretaxIncome.element(),
+        kind: GroupKind::Step {
+            start: IncomeStatementConcept::Revenue.element(),
+        },
+        closed: true,
+    },
+    Group {
+        name: IncomeStatementGroup::NoninterestExpense.name(),
+        parent: IncomeStatementConcept::NoninterestExpense.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+];
+
+/// The groups of an insurer whose parent is an income statement concept.
+pub const INSURER_GROUPS: &[Group] = &[
+    Group {
+        name: IncomeStatementGroup::InsurerRevenue.name(),
+        parent: IncomeStatementConcept::Revenue.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
+    },
+    Group {
+        name: IncomeStatementGroup::InsurerPretaxIncome.name(),
+        parent: IncomeStatementConcept::PretaxIncome.element(),
+        kind: GroupKind::Step {
+            start: IncomeStatementConcept::Revenue.element(),
+        },
+        closed: false,
+    },
+    Group {
+        name: IncomeStatementGroup::BenefitsLossesAndExpenses.name(),
+        parent: IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+        kind: GroupKind::Breakdown,
+        closed: false,
     },
 ];
 
