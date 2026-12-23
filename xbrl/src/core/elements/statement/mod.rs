@@ -215,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_a_distinct_name_to_each_of_the_34_group_names() {
+    fn should_give_a_distinct_name_to_each_of_the_35_group_names() {
         let names: Vec<&str> = balance_sheet::BalanceSheetGroup::ALL
             .iter()
             .map(|group| group.as_str())
@@ -231,7 +231,7 @@ mod tests {
             )
             .collect();
 
-        let expected_result = (34, 34);
+        let expected_result = (35, 35);
 
         let result = (names.len(), names.iter().collect::<BTreeSet<_>>().len());
 

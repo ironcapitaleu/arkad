@@ -125,6 +125,54 @@ accessed 2026-12-23).
   `PremiumsReceivable` can be too high. No finding shows it.
 - **Limit.** The count holds one date. It does not say which of the 28 filers have a larger total.
 
+## Amendment 3: Two Wider Names of the Insurer
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-986. The project lead fixed both lists on 2026-12-23 |
+
+**`PolicyholderFunds` keeps a wider second name in its alias list, and `FuturePolicyBenefits` keeps a
+wider name as its part.** The agent of [STA-986](https://linear.app/state-machine/issue/STA-986)
+(accessed 2026-12-23) counted the filers in the frame `CY2024Q4I` of the SEC, for example
+([PolicyholderFunds](https://data.sec.gov/api/xbrl/frames/us-gaap/PolicyholderFunds/USD/CY2024Q4I.json),
+accessed 2026-12-23).
+
+- **`PolicyholderFunds`.** The first name is `PolicyholderContractDeposits`, and 25 filers report it.
+  21 filers report only the second name, the element `PolicyholderFunds`. Without it, they get no
+  value. 15 filers report both, and the two are equal for 9.
+- **`FuturePolicyBenefits`.** 12 filers report one line for the future policy benefits and the unpaid
+  claims, and no line for the benefits alone. 6 of the 12 also report the unpaid claims, so the
+  combined line would count the claims twice. They get no value. The other 6 get the combined line,
+  unless they report the claims with a member.
+- **No subtraction.** The combined line less the claims is no option. In the calculation tree, the line
+  also holds guaranteed interest contracts and reinsurance payables, so the rest can be too high.
+- **No `Scope`.** Gold drops each scope that it does not list, so a new scope would hide these values.
+  This amendment extends the reason of Amendment 2 to these two concepts.
+- **Cost.** Both concepts can be too high. The confidence is `Synonym`, and no finding shows the
+  difference.
+- **Limit of the count.** The count holds one date and only facts without dimensions. The reasons hold
+  for no other wider concept.
+- **Limit across filings.** The part rule reads one filing, and the newest filing gives the value of a
+  date. If a later filing reports only the combined line for an old date, two errors can occur:
+  - An older filing reports the claims too. `FuturePolicyBenefits` takes the combined line, and
+    `UnpaidClaims` keeps the claims. The two values count the claims twice. 14 filers have such a date.
+  - An older filing reports the benefits alone. The combined line replaces them and sets `restated`.
+    12 filers have such a date.
+- **Count across filings.** The frames for the quarter ends of 2019 to 2025 hold 48 filers of the
+  combined line. The concept data of each filer gives all its dates, and 18 filers have at least one of
+  the two errors, for example ([Prudential Financial](https://data.sec.gov/api/xbrl/companyconcept/CIK0001137774/us-gaap/LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense.json),
+  accessed 2026-12-23).
+- **Fix.** A fix changes the rule across filings, so
+  [STA-990](https://linear.app/state-machine/issue/STA-990) (accessed 2026-12-23) holds it. The error
+  needs the candidates of both filings. New filings have them, and an older filing gets them only from
+  a full replay. If the replay runs after the fix, it writes the correct values. If it runs before, the
+  18 filers get the errors until the series are written again. If the fix adds a rule kind, that needs
+  a second full replay. The project lead decides when the replay runs.
+- **Not a narrow part.** A narrow part gives way only to a higher total
+  ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). The combined line is higher than the
+  benefits, so the mark has no effect.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

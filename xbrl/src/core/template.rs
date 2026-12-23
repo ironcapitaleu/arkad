@@ -1157,6 +1157,7 @@ mod tests {
 
         let expected_result = vec![
             ("insurer-assets", false),
+            ("insurer-liabilities", false),
             ("insurer-revenue", false),
             ("insurer-pretax-income", false),
             ("benefits-losses-and-expenses", false),

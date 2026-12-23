@@ -117,7 +117,8 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
     let reported = reported_periods(&periods);
     let mut candidates = Vec::new();
     let mut taken = BTreeSet::new();
-    let mut consolidated: BTreeMap<(CanonicalElementKind, &PeriodKey), BigDecimal> =
+    // Keyed by element first, so a lookup reads only the values of one standard concept.
+    let mut consolidated: BTreeMap<CanonicalElementKind, BTreeMap<&PeriodKey, BigDecimal>> =
         BTreeMap::new();
     for plugin in plugins(copies, registry) {
         for aliases in plugin.aliases() {
@@ -132,12 +133,12 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                 let outside = OutsideParts {
                     reported: &reported,
                     period,
-                    consolidated: consolidated
-                        .iter()
-                        .find(|((element, key), _)| {
-                            *element == aliases.element && key.has_span_of(period)
-                        })
-                        .map(|(_, value)| value),
+                    consolidated: consolidated.get(&aliases.element).and_then(|values| {
+                        values
+                            .iter()
+                            .find(|(key, _)| key.has_span_of(period))
+                            .map(|(_, value)| value)
+                    }),
                 };
                 let blockers = PartBlockers {
                     present: &|other| {
@@ -155,7 +156,10 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                     if let (true, CandidateValue::Reported { value, .. }) =
                         (period.dimensions.is_empty(), &candidate.value)
                     {
-                        consolidated.insert((aliases.element, period), value.abs());
+                        consolidated
+                            .entry(aliases.element)
+                            .or_default()
+                            .insert(period, value.abs());
                     }
                     candidates.push(candidate);
                 }
