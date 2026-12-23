@@ -2998,7 +2998,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
-    lines in the 2026 calculation tree, with two exceptions:
+    lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. There are two
+    exceptions:
     - `CashAndEquivalents` also has `FederalFundsSold`, and `DividendsPaid` also has
       `PaymentsOfOrdinaryDividends`, which holds both lines.
     - `Revenue` and `IntangibleAssets` have no blocking lines. Filers also report the sibling

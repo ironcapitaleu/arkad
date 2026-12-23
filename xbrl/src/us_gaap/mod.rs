@@ -2725,8 +2725,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[test]
+    // The test writes out the parts of each cash flow concept, so it passes 100 lines.
     #[allow(clippy::too_many_lines)]
+    #[test]
     fn should_return_parts_of_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
 
@@ -6602,6 +6603,69 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_dividends_paid_when_the_filing_reports_the_two_dividend_lines_next_to_a_capital_distribution()
+     {
+        let facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+            ("PaymentsOfCapitalDistribution", "50000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_dividends_paid_when_the_filing_reports_ordinary_dividends_only_with_a_member()
+    {
+        let mut facts = facts_of(&[
+            ("PaymentsOfDividendsCommonStock", "1509000000"),
+            (
+                "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+                "194000000",
+            ),
+            ("PaymentsOfOrdinaryDividends", "1703000000"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("LegalEntity", "ParentCompany")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DividendsPaid.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_intangible_assets_when_the_filing_also_reports_capitalized_software()
+    {
+        let facts = facts_of(&[
+            ("FiniteLivedIntangibleAssetsNet", "1300000000"),
+            (
+                "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+                "1300000000",
+            ),
+            ("CapitalizedComputerSoftwareNet", "200000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/intangible-assets@1"),
+            BigDecimal::from(2_600_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::IntangibleAssets.element());
 
         assert_eq!(result, expected_result);
     }

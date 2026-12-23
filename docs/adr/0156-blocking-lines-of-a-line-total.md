@@ -69,13 +69,21 @@ Measured on the filings of the next section:
 | Dividend sum | 0 | 2 | 59 | 67 |
 | Intangible sum | 209 | 27 | 7 | 44 |
 
-- **The dividend sum has almost no check.** Only two filings report both lines and a total, and both
+- **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
+  of 320.4.
+- **Dividend sum against a filed total:** only two filings report both lines and a total, and both
   differ. The total of Community Bancorp equals its common dividends alone. The total of Cottonwood
-  Communities is 21.6 million USD, and its lines add up to 25.1. The rule rests on the definitions of
-  the elements.
-- **27 of 236 intangible sums differ from the filed total.** The sum is not always the wrong one. The
-  lines of PepsiCo add up to 15,066 million USD, and its filed total is 500. A filed total wins over
-  the sum, so none of the 27 sums reaches gold. A filer with no total can have a wrong line too.
+  Communities is 21.6 million USD, and its lines add up to 25.1.
+- **Dividend sum against the declared dividends**, `DividendsCommonStockCash` and
+  `DividendsPreferredStockCash` or their siblings: 93 of the 126 new sums have both. 50 differ by at
+  most 0.5%, 33 by at most 10%, and 10 by more. Declared and paid dividends differ in timing, so a
+  difference does not prove an error. This check supports the rule.
+- **Intangible sum:** 6 of the 27 wrong sums are too low. None of the 6 filings reports
+  `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 22 right sums, 3 that
+  are too high, and 4 new ones, so it does not block.
+- **A wrong intangible sum does not always come from the lines.** The lines of PepsiCo add up to
+  15,066 million USD, and its filed total is 500. A filed total wins over the sum, so none of the 27
+  sums reaches gold.
 
 The part rule changes, so its ID is `us-gaap/part/dividends-paid@2`.
 
@@ -139,5 +147,6 @@ values of the part are not in the sums, because the deposits block the part.
   `filing_templates` of the same units. The script was not committed.
 - The values of the two companies: the same units, filings `0001628280-26-008131` and
   `0000070858-26-000157`.
+- The dividends of MetLife: the same units, filing `0001099219-26-000013`.
 - The count of empty values: STA-844, "Context".
 - `xbrl/src/us_gaap/taxonomy.rs` at `2156181`: the 2026 calculation arcs.
