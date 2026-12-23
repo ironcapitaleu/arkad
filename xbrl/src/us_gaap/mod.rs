@@ -506,7 +506,7 @@ fn concept_aliases(
             .map(|name| concept(US_GAAP_FAMILY, name))
             .collect(),
         parts: part_definition.map(|parts| part_aliases(parts, tree)),
-        line_total: line_total_definition.map(line_total),
+        line_total: line_total_definition.map(|total| line_total(total, tree)),
         scopes: definition
             .scopes()
             .iter()
@@ -522,29 +522,17 @@ fn concept_aliases(
 
 /// Returns the parts of one definition of [`mappings::PART_CONCEPTS`].
 ///
-/// The other parts hold each concept of `other_parts` in table order. Then each root of
-/// `other_part_trees` follows, with the concepts below it in `tree` in name order. Each concept
-/// appears once. The own other parts of each part count alone, without the concepts below them.
+/// The own other parts of each part count alone, without the concepts below them.
 fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -> PartAliases {
-    let concepts = |names: &[&str]| -> Vec<ConceptName> {
-        names
-            .iter()
-            .map(|name| concept(US_GAAP_FAMILY, name))
-            .collect()
-    };
-    let mut other_parts = concepts(definition.other_parts());
-    for root in concepts(definition.other_part_trees()) {
-        let below = below(&root, tree);
-        other_parts.push(root);
-        other_parts.extend(below);
-    }
-    let mut seen = BTreeSet::new();
-    other_parts.retain(|concept| seen.insert(concept.clone()));
     PartAliases {
         rule: RuleId::from_str(definition.part_rule())
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         parts: concepts(definition.parts()),
-        other_parts,
+        other_parts: concepts_and_trees(
+            definition.other_parts(),
+            definition.other_part_trees(),
+            tree,
+        ),
         own_other_parts: definition
             .own_other_parts()
             .iter()
@@ -556,16 +544,39 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
 }
 
 /// Returns the line total of one definition of [`mappings::LINE_TOTAL_CONCEPTS`].
-fn line_total(definition: &mappings::LineTotalDefinition) -> LineTotal {
+fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree) -> LineTotal {
     LineTotal {
         rule: RuleId::from_str(definition.total_rule())
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
-        lines: definition
-            .lines()
-            .iter()
-            .map(|name| concept(US_GAAP_FAMILY, name))
-            .collect(),
+        lines: concepts(definition.lines()),
+        blocking_lines: concepts_and_trees(
+            definition.blocking_lines(),
+            definition.blocking_line_trees(),
+            tree,
+        ),
     }
+}
+
+/// Returns the US GAAP concept of each of `names`.
+fn concepts(names: &[&str]) -> Vec<ConceptName> {
+    names
+        .iter()
+        .map(|name| concept(US_GAAP_FAMILY, name))
+        .collect()
+}
+
+/// Returns each concept of `names` in table order. Then each of `roots` follows, with the concepts
+/// below it in `tree` in name order. Each concept appears once.
+fn concepts_and_trees(names: &[&str], roots: &[&str], tree: &CalculationTree) -> Vec<ConceptName> {
+    let mut found = concepts(names);
+    for root in concepts(roots) {
+        let below = below(&root, tree);
+        found.push(root);
+        found.extend(below);
+    }
+    let mut seen = BTreeSet::new();
+    found.retain(|concept| seen.insert(concept.clone()));
+    found
 }
 
 /// Returns each concept below `root` in `tree`, in every role, in name order.
@@ -1367,7 +1378,10 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                let lines = aliases
+                    .line_total
+                    .iter()
+                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| {
@@ -1481,7 +1495,10 @@ mod tests {
                     let own = parts.own_other_parts.iter().flat_map(|(_, others)| others);
                     parts.parts.iter().chain(&parts.other_parts).chain(own)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| &total.lines);
+                let lines = aliases
+                    .line_total
+                    .iter()
+                    .flat_map(|total| total.lines.iter().chain(&total.blocking_lines));
                 aliases.concepts.iter().chain(parts).chain(lines)
             })
             .filter(|concept| us_gaap.element(concept).is_none())
@@ -1503,6 +1520,7 @@ mod tests {
             concept("us-gaap", "UtilityRevenue"),
             concept("us-gaap", "ElectricUtilityRevenue"),
             concept("us-gaap", "OilAndGasRevenue"),
+            concept("us-gaap", "CashAndDueFromBanks"),
             concept(
                 "us-gaap",
                 "TemporaryEquityCarryingAmountAttributableToParent",
@@ -1776,6 +1794,7 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
+                blocking_lines: vec![],
             },
         )];
 
@@ -1802,9 +1821,10 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
+            blocking_lines: vec![],
         };
 
-        let result = line_total(&definition);
+        let result = line_total(&definition, &CalculationTree::default());
 
         assert_eq!(result, expected_result);
     }
@@ -2354,6 +2374,7 @@ mod tests {
                     concept("us-gaap", "InterestIncomeExpenseNet"),
                     concept("us-gaap", "NoninterestIncome"),
                 ],
+                blocking_lines: vec![],
             }),
             scopes: Vec::new(),
         });
@@ -2377,6 +2398,7 @@ mod tests {
                 concept("us-gaap", "InterestIncomeExpenseNet"),
                 concept("us-gaap", "NoninterestIncome"),
             ],
+            blocking_lines: vec![],
         });
 
         let result = us_gaap
@@ -3983,14 +4005,32 @@ mod tests {
             (
                 BalanceSheetConcept::CashAndEquivalents.element(),
                 PartAliases {
-                    rule: rule("us-gaap/part/cash-and-equivalents@1"),
-                    parts: vec![concept("us-gaap", "Cash")],
-                    own_other_parts: vec![],
+                    rule: rule("us-gaap/part/cash-and-equivalents@2"),
+                    parts: vec![
+                        concept("us-gaap", "CashAndDueFromBanks"),
+                        concept("us-gaap", "Cash"),
+                    ],
+                    own_other_parts: vec![
+                        (
+                            concept("us-gaap", "CashAndDueFromBanks"),
+                            vec![
+                                concept("us-gaap", "CashCashEquivalentsAndFederalFundsSold"),
+                                concept("us-gaap", "CashCashEquivalentsAndShortTermInvestments"),
+                            ],
+                        ),
+                        (
+                            concept("us-gaap", "Cash"),
+                            vec![
+                                concept("us-gaap", "CashAndDueFromBanks"),
+                                concept("us-gaap", "DueFromBanks"),
+                            ],
+                        ),
+                    ],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
                     other_parts: vec![
-                        concept("us-gaap", "DueFromBanks"),
                         concept("us-gaap", "InterestBearingDepositsInBanks"),
+                        concept("us-gaap", "FederalFundsSold"),
                         concept("us-gaap", "CashEquivalentsAtCarryingValue"),
                         concept("us-gaap", "AssetBackedSecuritiesAtCarryingValue"),
                         concept("us-gaap", "CertificatesOfDepositAtCarryingValue"),
@@ -6310,6 +6350,196 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, IncomeStatementConcept::InterestExpense.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_cash_and_due_from_banks_when_the_filing_also_reports_the_two_lines_below_it() {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("Cash", "20000000"),
+            ("DueFromBanks", "100000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/cash-and-equivalents@2"),
+            BigDecimal::from(120_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_a_cash_equivalent()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("MoneyMarketFundsAtCarryingValue", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_federal_funds_sold()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("FederalFundsSold", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_cash_and_deposits_in_banks_when_a_bank_reports_no_total() {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "28595000000"),
+            ("InterestBearingDepositsInBanks", "203250000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/cash-and-equivalents@1"),
+            BigDecimal::from(231_845_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_cash_and_deposits_in_banks_when_a_bank_reports_a_wider_total() {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "28595000000"),
+            ("InterestBearingDepositsInBanks", "203250000000"),
+            ("CashCashEquivalentsAndFederalFundsSold", "240000000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/cash-and-equivalents@1"),
+            BigDecimal::from(231_845_000_000_i64),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_a_bank_reports_cash_and_deposits_in_banks_next_to_a_cash_equivalent()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("InterestBearingDepositsInBanks", "400000000"),
+            ("MoneyMarketFundsAtCarryingValue", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_cash_with_short_term_investments()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("CashCashEquivalentsAndShortTermInvestments", "400000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_and_due_from_banks_next_to_cash_with_federal_funds_sold()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("CashCashEquivalentsAndFederalFundsSold", "400000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_the_filing_reports_cash_next_to_federal_funds_sold()
+    {
+        let facts = facts_of(&[("Cash", "60000000"), ("FederalFundsSold", "7000000")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_and_equivalents_when_a_bank_reports_cash_and_deposits_in_banks_next_to_federal_funds_sold()
+     {
+        let facts = facts_of(&[
+            ("CashAndDueFromBanks", "120000000"),
+            ("InterestBearingDepositsInBanks", "400000000"),
+            ("FederalFundsSold", "30000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, BalanceSheetConcept::CashAndEquivalents.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_each_concept_below_the_blocking_line_trees_for_a_line_total_definition() {
+        let definition = mappings::LineTotalDefinition::new(
+            CashFlowConcept::DividendsPaid.element(),
+            &["PaymentsOfDividendsCommonStock"],
+            "us-gaap/total/dividends-paid@1",
+        )
+        .with_blocking_lines(&["PaymentsOfCapitalDistribution"], &["CashAndDueFromBanks"]);
+        let tree = UsGaap::new().calculation_tree().clone();
+
+        let expected_result = LineTotal {
+            rule: rule("us-gaap/total/dividends-paid@1"),
+            lines: vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
+            blocking_lines: vec![
+                concept("us-gaap", "PaymentsOfCapitalDistribution"),
+                concept("us-gaap", "CashAndDueFromBanks"),
+                concept("us-gaap", "Cash"),
+                concept("us-gaap", "CashFDICInsuredAmount"),
+                concept("us-gaap", "CashHeldInForeignCurrency"),
+                concept("us-gaap", "CashNotHeldInForeignCurrency"),
+                concept("us-gaap", "CashUninsuredAmount"),
+                concept("us-gaap", "DueFromBanks"),
+            ],
+        };
+
+        let result = line_total(&definition, &tree);
 
         assert_eq!(result, expected_result);
     }

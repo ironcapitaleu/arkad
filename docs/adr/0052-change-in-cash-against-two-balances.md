@@ -53,6 +53,22 @@ change. The **closing balance** is the balance at the end of the change.
 6. **A missing input gives no check and no finding.** The check skips a period if the change, the
    opening balance, or the closing balance has no value, or if dedup blocks one of them.
 
+## Amendment 1: The Balance of a Bank Before 2018
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
+
+`CashAndEquivalents` of a bank now has a value: `CashAndDueFromBanks` plus
+`InterestBearingDepositsInBanks` ([ADR 0156](0156-blocking-lines-of-a-line-total.md)). That reopens
+decision 1 for banks.
+
+Decision 1 stays. A bank before 2018 gets the check. If the bank reconciles `CashAndDueFromBanks`
+alone, as JPMorgan Chase did from 2011 to 2013, the finding is false. The check cannot skip such a
+bank, because the change in cash does not name the balance it reconciles. The finding changes no
+value.
+
 ## Options Considered
 
 Measured on 2026-11-27 on `main` at `072e327` with a local script. The script read the Notes rows

@@ -1,0 +1,102 @@
+# ADR 0156: A Blocking Line Stops a Line Total
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The project lead chose the lines in the ticket. The agent of STA-844 chose the blocking lines |
+| Ticket | [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
+
+## Context
+
+Many filers report the lines of a total and no total. Bank of America reports
+`CashAndDueFromBanks` and `InterestBearingDepositsInBanks`. So gold had no `CashAndEquivalents` for
+504 of 940 banks and 53 of 217 insurers on 2026-12-23.
+
+A **line total** adds such lines. [ADR 0056](0056-revenue-of-banks-utilities-and-producers.md) added
+the first one, for `Revenue`. It has no check for a third line. A **blocking line** is an element that
+belongs to the total but is not in the sum. If a filing reports one, the sum is too low.
+
+## Assumptions
+
+- A filer that reports `FederalFundsSold` next to its cash counts them as cash. The tables below
+  hold 7 sums and 3 values of the part where this is false.
+- A filer reports a third line with a US GAAP element. No rule sees a line under an element of the
+  filer.
+
+## Decision
+
+1. **A line total can name blocking lines. If the filing reports one of them in the period, the total
+   gets no value.** A blocking line blocks as an other part blocks a part, so a value of zero does not
+   block.
+2. **`CashAndEquivalents`** is `CashAndDueFromBanks` plus `InterestBearingDepositsInBanks`. The
+   blocking lines are `CashEquivalentsAtCarryingValue` with each element below it, and `FederalFundsSold`.
+3. **`CashAndDueFromBanks` alone is a part.** The deposits, the blocking lines of the sum, and two wider
+   totals block it: `CashCashEquivalentsAndFederalFundsSold` and
+   `CashCashEquivalentsAndShortTermInvestments`. A bank that reports a wider total holds more cash,
+   often under an element of its own. The wider totals do not block the sum. There,
+   `CashCashEquivalentsAndFederalFundsSold` would stop 22 values that agree with the statement of
+   cash flows and 7 that differ. `CashCashEquivalentsAndShortTermInvestments` would stop one of
+   each.
+4. **`FederalFundsSold` also blocks the part `Cash`.** It stops 1 of 404 values, and that value is
+   too low.
+5. **`Revenue` keeps its line total without blocking lines.** The measurement covers cash only.
+
+## Options Considered
+
+Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of
+February and March 2026: 4,964 filings, 458 of them of banks and insurers. "Right" is within 0.5% of
+the filed total. "New" is a value where the filing reports no total.
+
+| Option | Right | Wrong | New, banks and insurers | New, others |
+| ------ | ----- | ----- | ----------------------- | ----------- |
+| **Cash sum, with `FederalFundsSold` as a blocking line (chosen)** | 95 | 6 | 88 | 0 |
+| Cash sum, cash equivalents only | 95 | 13 | 118 | 11 |
+
+`FederalFundsSold` is not below cash in the 2026 calculation tree, so a second check decides it. This
+table compares each new value with the cash in the statement of cash flows of the same filing. The
+values of the part are not in the sums, because the deposits block the part.
+
+| Value | Blocking lines or other parts | Equal | Different |
+| ----- | -------------------------- | ----- | --------- |
+| **Sum** | **With `FederalFundsSold` (chosen)** | 59 | 29 |
+| Sum | Cash equivalents only | 66 | 63 |
+| **Part `CashAndDueFromBanks`** | **With `FederalFundsSold` and the wider totals (chosen)** | 13 | 3 |
+| Part `CashAndDueFromBanks` | With `FederalFundsSold` | 14 | 8 |
+| Part `CashAndDueFromBanks` | Cash equivalents only | 17 | 17 |
+
+- `FederalFundsSold` stops 34 sums that differ and 7 that agree. A total that is too low is worse
+  than no value, so it blocks.
+- A tree rule that adds every child of a total (Tier 4) would need a value for each child. A bank
+  reports no `CashEquivalentsAtCarryingValue`, so that rule gives no value here.
+
+## Consequences
+
+- For fiscal year 2025, Bank of America gets cash of 231,845 million USD, and JPMorgan Chase gets
+  343,338.
+- **`CashAndEquivalents` can be larger than `CashAndRestrictedCash`.** Some banks, such as State
+  Street and Northern Trust, leave interest-bearing deposits out of the cash of their statement of
+  cash flows. The balance sheet line then follows the US GAAP tree, and the cash flow line follows
+  the filer.
+- **`CashAndDueFromBanks` alone is a weak part.** Next to a filed total, it misses in 10 of 11
+  values, because the total holds more cash. The project lead asked for the part, and 13 of its 16
+  new values agree with the statement of cash flows. The other 3 can be far too low: Cathay General
+  Bancorp shows 146 million USD in place of 1,424. It reports its deposits under an element of its
+  own, which no rule sees.
+- The part rule changes, so its ID is `us-gaap/part/cash-and-equivalents@2`.
+- A bank before 2018 gets a balance for the check of the change in cash
+  ([ADR 0052](0052-change-in-cash-against-two-balances.md), Amendment 1).
+
+## Open Questions
+
+- A check of `CashAndEquivalents` against `CashAndRestrictedCash` would find the sums that are too
+  low or too high. No rule compares the two.
+
+## Sources
+
+- The facts of the tables: `as_is_facts` of `source=notes`, unit keys `2026_02` and `2026_03`,
+  transform version 11, in the silver bucket of `arkad-dev-516509`. The template of each filing:
+  `filing_templates` of the same units. The script was not committed.
+- The values of the two companies: the same units, filings `0001628280-26-008131` and
+  `0000070858-26-000157`.
+- The count of empty values: STA-844, "Context".
+- `xbrl/src/us_gaap/taxonomy.rs` at `2156181`: the 2026 calculation arcs.

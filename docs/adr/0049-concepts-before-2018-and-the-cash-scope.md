@@ -326,6 +326,21 @@ value.
 - `xbrl/src/tests/fixtures/data/notes/<accession>/num.tsv.gz` at `d323ded`: the values without
   dimensions and without a co-registrant of the fixture 10-Ks, read on 2026-11-29.
 
+## Amendment 5: The Cash of Banks
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The project lead chose the two elements in [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23 |
+
+Decision 8 gives the balance sheet line `CashAndEquivalents` of a bank no value. A reader of the
+balance sheet then sees no cash.
+
+`CashAndDueFromBanks` is a part of `CashAndEquivalents`, and the sum of `CashAndDueFromBanks` and
+`InterestBearingDepositsInBanks` is its line total
+([ADR 0156](0156-blocking-lines-of-a-line-total.md)). `DueFromBanks` still gets no mapping. The other
+decisions stay.
+
 ## Options Considered
 
 Measured on 2026-11-27 on `main` at `e398432`. The fixture rows come from

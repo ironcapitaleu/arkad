@@ -360,6 +360,10 @@ pub struct FilingRows {
   ([ADR 0153](../../../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). A unit of
   `transform_version` 14 or later holds these values. A unit of an older version gets them from a
   full replay, which the project lead starts.
+- `StandardizeFiling` gives the `CashAndEquivalents` of a bank with no total from its lines
+  ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md)). A
+  unit of `transform_version` 15 or later holds these values. A unit of an older version gets them
+  from a full replay, which the project lead starts.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

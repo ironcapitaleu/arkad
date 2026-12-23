@@ -45,8 +45,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). Each
-     line needs a value in the same period, unit, and dimensions. The sum gets `Computed`, and it
-     runs with tiers 1 and 2, so it also runs on a segment and wins over Tier 3
+     line needs a value in the same period, unit, and dimensions. A blocking line of the total stops the
+     sum. The sum gets `Computed`, and it runs with tiers 1 and 2, so it also runs on a segment and wins over Tier 3
 3. If no alias resolves, apply an identity the core knows: an accounting identity or a period identity,
    such as Q4 = FY − 9-month year to date (Tier 3: Derived)
 4. If still unresolved, sum the children of the concept along the calculation tree of a plug-in.

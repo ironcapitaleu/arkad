@@ -459,7 +459,7 @@ fn should_resolve_seven_concepts_by_their_part_rules_when_the_dedup_rules_run_on
         ),
         (
             BalanceSheetConcept::CashAndEquivalents.element(),
-            rule("us-gaap/part/cash-and-equivalents@1"),
+            rule("us-gaap/part/cash-and-equivalents@2"),
         ),
         (
             BalanceSheetConcept::Goodwill.element(),
