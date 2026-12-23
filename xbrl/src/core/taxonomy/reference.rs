@@ -102,13 +102,16 @@ impl PartAliases {
 ///
 /// The sum of the lines stands for the standard concept, for example `InterestIncomeExpenseNet`
 /// plus `NoninterestIncome` for the net revenue of a bank. Each line must have a value in the same
-/// period, unit, and dimensions.
+/// period, unit, and dimensions. If the filing reports an other line, the sum is not the whole.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct LineTotal {
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
     pub rule: RuleId,
     /// The lines that add up to the standard concept.
     pub lines: Vec<ConceptName>,
+    /// The other lines of the standard concept. If a filing reports one of them in the period, the
+    /// sum does not stand for the whole.
+    pub other_lines: Vec<ConceptName>,
 }
 
 /// One arc of a calculation linkbase: within one role, the parent sums its children, each times its

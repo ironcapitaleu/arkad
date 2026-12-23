@@ -1071,7 +1071,7 @@ pub const EQUITY_PART_RULE: &str = "us-gaap/part/equity@1";
 /// The ID of the part rule of [`BalanceSheetConcept::TemporaryEquity`].
 pub const TEMPORARY_EQUITY_PART_RULE: &str = "us-gaap/part/temporary-equity@1";
 /// The ID of the part rule of [`BalanceSheetConcept::CashAndEquivalents`].
-pub const CASH_AND_EQUIVALENTS_PART_RULE: &str = "us-gaap/part/cash-and-equivalents@1";
+pub const CASH_AND_EQUIVALENTS_PART_RULE: &str = "us-gaap/part/cash-and-equivalents@2";
 /// The ID of the part rule of [`BalanceSheetConcept::ShortTermInvestments`].
 pub const SHORT_TERM_INVESTMENTS_PART_RULE: &str = "us-gaap/part/short-term-investments@1";
 /// The ID of the part rule of [`BalanceSheetConcept::IntangibleAssets`].
@@ -1381,13 +1381,19 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     ),
     PartDefinition::new(
         BalanceSheetConcept::CashAndEquivalents.element(),
-        &["Cash"],
-        // `Cash` sits below `CashAndDueFromBanks`, next to `DueFromBanks`. The cash equivalents
-        // and the deposits in banks sit one level up.
-        &["DueFromBanks", "InterestBearingDepositsInBanks"],
+        &["CashAndDueFromBanks", "Cash"],
+        // The cash equivalents and the deposits in banks are siblings of `CashAndDueFromBanks`.
+        &["InterestBearingDepositsInBanks"],
         &["CashEquivalentsAtCarryingValue"],
         CASH_AND_EQUIVALENTS_PART_RULE,
-    ),
+    )
+    // `Cash` sits below `CashAndDueFromBanks`, next to `DueFromBanks`. The two must not block the
+    // part above them. The calculation tree has no arc from cash to `FederalFundsSold`, but many
+    // banks hold it in their cash as a line next to `CashAndDueFromBanks`.
+    .with_own_other_parts(&[
+        ("CashAndDueFromBanks", &["FederalFundsSold"]),
+        ("Cash", &["CashAndDueFromBanks", "DueFromBanks"]),
+    ]),
     PartDefinition::new(
         BalanceSheetConcept::ShortTermInvestments.element(),
         &["MarketableSecuritiesCurrent"],
@@ -1710,13 +1716,18 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
 /// The lines that a filing reports in place of the total of a standard concept.
 ///
 /// The sum of the lines stands for the whole only if no concept of the alias list and no part
-/// resolves. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
+/// resolves, and only if the filing reports none of the other lines in the period.
+/// [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LineTotalDefinition {
     /// The standard concept the lines add up to.
     canonical_element: CanonicalElementKind,
     /// The US GAAP local names of the lines.
     lines: &'static [&'static str],
+    /// The other lines that count alone, without the concepts below them.
+    other_lines: &'static [&'static str],
+    /// The other lines that also count with each concept below them in the 2026 calculation tree.
+    other_line_trees: &'static [&'static str],
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
     total_rule: &'static str,
 }
@@ -1732,7 +1743,25 @@ impl LineTotalDefinition {
         Self {
             canonical_element,
             lines,
+            other_lines: &[],
+            other_line_trees: &[],
             total_rule,
+        }
+    }
+
+    /// Returns the definition with the other lines of the total. If a filing reports one of them,
+    /// the sum of the lines is not the whole. `other_lines` count alone, and `other_line_trees`
+    /// count with each concept below them in the 2026 calculation tree.
+    #[must_use]
+    pub const fn with_other_lines(
+        self,
+        other_lines: &'static [&'static str],
+        other_line_trees: &'static [&'static str],
+    ) -> Self {
+        Self {
+            other_lines,
+            other_line_trees,
+            ..self
         }
     }
 
@@ -1748,6 +1777,19 @@ impl LineTotalDefinition {
         self.lines
     }
 
+    /// Returns the other lines that count alone, without the concepts below them.
+    #[must_use]
+    pub const fn other_lines(&self) -> &'static [&'static str] {
+        self.other_lines
+    }
+
+    /// Returns the other lines that also count with each concept below them in the 2026
+    /// calculation tree.
+    #[must_use]
+    pub const fn other_line_trees(&self) -> &'static [&'static str] {
+        self.other_line_trees
+    }
+
     /// Returns the ID of the line total rule, for example `us-gaap/total/revenue@1`.
     #[must_use]
     pub const fn total_rule(&self) -> &'static str {
@@ -1757,15 +1799,27 @@ impl LineTotalDefinition {
 
 /// The ID of the line total rule of [`IncomeStatementConcept::Revenue`].
 pub const REVENUE_TOTAL_RULE: &str = "us-gaap/total/revenue@1";
+/// The ID of the line total rule of [`BalanceSheetConcept::CashAndEquivalents`].
+pub const CASH_AND_EQUIVALENTS_TOTAL_RULE: &str = "us-gaap/total/cash-and-equivalents@1";
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
-pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[LineTotalDefinition::new(
-    IncomeStatementConcept::Revenue.element(),
-    // The net revenue of a bank with no total: net interest income plus noninterest income,
-    // before the provision for credit losses. `InterestRevenueExpenseNet` is not a line, because
-    // it also holds the interest outside operations. Source: `xbrl/DESIGN.md`, "Revenue of Banks,
-    // Utilities, and Producers".
-    &["InterestIncomeExpenseNet", "NoninterestIncome"],
-    REVENUE_TOTAL_RULE,
-)];
+pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
+    LineTotalDefinition::new(
+        IncomeStatementConcept::Revenue.element(),
+        // The net revenue of a bank with no total: net interest income plus noninterest income,
+        // before the provision for credit losses. `InterestRevenueExpenseNet` is not a line, because
+        // it also holds the interest outside operations. Source: `xbrl/DESIGN.md`, "Revenue of Banks,
+        // Utilities, and Producers".
+        &["InterestIncomeExpenseNet", "NoninterestIncome"],
+        REVENUE_TOTAL_RULE,
+    ),
+    // The other lines are the remaining child of `CashAndCashEquivalentsAtCarryingValue`, and
+    // `FederalFundsSold`, as in the part rule.
+    LineTotalDefinition::new(
+        BalanceSheetConcept::CashAndEquivalents.element(),
+        &["CashAndDueFromBanks", "InterestBearingDepositsInBanks"],
+        CASH_AND_EQUIVALENTS_TOTAL_RULE,
+    )
+    .with_other_lines(&["FederalFundsSold"], &["CashEquivalentsAtCarryingValue"]),
+];

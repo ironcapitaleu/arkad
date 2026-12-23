@@ -692,9 +692,11 @@ So the check of that group is skipped for that period.
   must share one unit. A balance can come from any filing of the entity.
 - The cash roll forward gets no check and reports nothing if the change, the opening balance, or
   the closing balance has no value, or if dedup blocks one of them.
-- Cash of discontinued operations before 2018 and bank cash before 2018 have no balance concept.
-  A filer with discontinued operations can get a false `RollForwardMismatch`, and a bank gets no
-  check.
+- Cash of discontinued operations before 2018 has no balance concept, so a filer with discontinued
+  operations can get a false `RollForwardMismatch`.
+- A bank before 2018 can reconcile `CashAndDueFromBanks` alone. Its `CashAndEquivalents` also holds
+  the deposits in banks, so it can get a false `RollForwardMismatch` too
+  ([ADR 0052](../docs/adr/0052-change-in-cash-against-two-balances.md), Amendment 1).
 
 #### Derivation From a Closed Group
 
@@ -872,8 +874,9 @@ The changes are to comments and to the new lists.
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashAndCashEquivalents` joins the list with the scope `ExcludesRestrictedCash`. `EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations` joins the parts with the same scope, and its other part is `EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations` |
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
-| `CurrentAssets`, `CashAndEquivalents`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `IntangibleAssets`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
+| `CurrentAssets`, `ShortTermInvestments`, `AccountsReceivable`, `Inventory`, `PropertyPlantEquipment`, `Goodwill`, `IntangibleAssets`, `CurrentLiabilities`, `LongTermDebt`, `RetainedEarnings` | stays |
 | `NonCurrentAssets`, `NonCurrentLiabilities` | stays. The comment changes: `core/roll-up/assets@1` and `core/roll-up/liabilities@1` fill most filings, not Tier 4 |
+| `CashAndEquivalents` | `CashAndDueFromBanks` joins the parts, before `Cash`. The line total is `CashAndDueFromBanks` + `InterestBearingDepositsInBanks` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)) |
 | `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
 | `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
@@ -891,10 +894,10 @@ returns the set, and the completeness check of "5) Validation" reads it
 `REQUIRED_CONCEPTS` and `OPTIONAL_CONCEPTS`: the parse of the `sec` crate reads
 `REQUIRED_CONCEPTS`.
 
-`CashAndDueFromBanks` and `DueFromBanks` are no alias of `CashAndEquivalents`. A bank reports `InterestBearingDepositsInBanks`
-next to `CashAndDueFromBanks`, so neither is the whole of `CashAndEquivalents`. They are lines of the
-bank template (see "Lines of the Bank"). The concepts of
-filings before 2018 and the cash of banks follow [ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md).
+`DueFromBanks` is no alias and no part of `CashAndEquivalents`, because it is a part of
+`CashAndDueFromBanks`. `CashAndDueFromBanks` and `InterestBearingDepositsInBanks` are also lines of
+the bank template (see "Lines of the Bank"). The concepts of filings before 2018 follow
+[ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md).
 
 #### Revenue of Banks, Utilities, and Producers
 
@@ -916,8 +919,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
 - **Line total.** The rule runs only if no alias and no part gives a value in the period and set of
   dimensions. Each line must have a value in the same period, unit, and dimensions. The value is
   the sum of the lines,
-  and `inputs` holds the value key of each line. A conflict on a line blocks the candidate, as a
-  conflict on a part does.
+  and `inputs` holds the value key of each line. The line total of `Revenue` has no other
+  lines. A conflict on a line blocks the candidate, as a conflict on a part does.
 - `InterestRevenueExpenseNet` is not a line: it also holds the interest outside operations.
 - The line total needs both lines. Commercial filers report `InterestIncomeExpenseNet` outside
   revenue. In the fixtures, only banks report `NoninterestIncome`. A non-bank filer that reports
@@ -1473,8 +1476,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   dimensions: `core/roll-up/<group>@1`, `core/identity/balance-sheet@1`, `core/period/q4-from-fy@1`,
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
-  finding. The line total of "Revenue of Banks, Utilities, and Producers" is the one exception: it
-  runs with the parts, on each set of dimensions.
+  finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
 - **The segment sum**, which is not built, reads segment values and gives a consolidated value (see
   "Segment Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
@@ -2200,8 +2202,10 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports no `CashAndEquivalents`, its two children take its place under
-  `Assets`, because a parent without a value is transparent.
+- **Bank cash.** If a bank reports both children and no other line of its cash, their sum is
+  `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)). If
+  `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
+  without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
   rule `us-gaap/template/deposits@1` tests it before it assigns the template.
 
@@ -2985,7 +2989,12 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     parts. So the filing reports no other part, and the check passes with the wrong value.
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. It runs only if no alias and no part gives a value in the period and set of dimensions.
-  `Revenue` of a bank is the one line total (see "Revenue of Banks, Utilities, and Producers").
+  Two standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Producers") and `CashAndEquivalents`.
+  - An other line stops the line total, because the sum is then not the whole. It blocks as an other
+    part blocks a part. `LINE_TOTAL_CONCEPTS` names the other lines of each total. They are the
+    siblings of the lines in the 2026 calculation tree, and for `CashAndEquivalents` also
+    `FederalFundsSold` ([ADR 0156](../docs/adr/0156-other-lines-of-a-line-total.md)).
 - `NetIncome` is `ProfitLoss`, the net income with the noncontrolling interest, so it matches the
   `Equity` of `Assets = Liabilities + Equity`. `NetIncomeLoss`, the part of the parent, stands for
   it only if the filing reports no `NetIncomeLossAttributableToNoncontrollingInterest`.
@@ -3459,8 +3468,9 @@ Rules the code fixes where the table above leaves a choice:
   dimension. For a segment value, "Resolution of a Segment Value" gives the rule. A value of zero
   does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
-  same period, unit, and set of dimensions. The candidate holds the sum of the lines, with
-  `Computed`. A conflict on a line blocks it.
+  same period, unit, and set of dimensions. If the filing reports a line of `other_lines`, there is
+  no candidate. Otherwise the candidate holds the sum of the lines, with `Computed`. A conflict on a
+  line blocks it.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
   part, or no scope. A candidate of the line total carries no scope. A definition of `us_gaap::mappings` names its scopes with `with_scopes`. Step 3
   copies the scope to the value.

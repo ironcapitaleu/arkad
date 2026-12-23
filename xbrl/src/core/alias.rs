@@ -76,7 +76,8 @@ pub struct FilingCandidates {
 ///
 /// If no concept of the list and no part resolves, the line total rule runs on
 /// [`ConceptAliases::line_total`]. Each line must have a value in the period, unit, and set of
-/// dimensions. The candidate holds the sum of the lines, with the rule of the line total and
+/// dimensions. A line of [`LineTotal::other_lines`](super::taxonomy::reference::LineTotal::other_lines)
+/// blocks the sum in the way that an other part blocks a part. The candidate holds the sum of the lines, with the rule of the line total and
 /// confidence [`Confidence::Computed`], and `inputs` holds the value key of each line. A conflict on
 /// a line gives a blocked candidate. The line total runs on segment facts, as the part rule does.
 ///
@@ -378,7 +379,7 @@ const MATERIAL_SHARE_PERCENT: u32 = 1;
 /// 0.5% of a revenue of 100 million.
 const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
 
-/// The checks of the part rule on the concepts of the periods that fall within one period.
+/// The checks of the part rule and the line total rule on the concepts of the periods that fall within one period.
 struct PartBlockers<'a> {
     /// Accepts a concept with a value other than zero, or with a conflict.
     present: &'a dyn Fn(&ConceptName) -> bool,
@@ -437,7 +438,7 @@ fn pick(
                 .map(|(_, reported)| (Confidence::Synonym, reported, &parts.rule))
         })
     else {
-        return add_lines(plugin, aliases, concepts, resolves);
+        return add_lines(plugin, aliases, concepts, resolves, blockers);
     };
     let fact = reported.first();
     let (value, inputs) = match reported {
@@ -459,7 +460,8 @@ fn pick(
 }
 
 /// Adds the lines of [`ConceptAliases::line_total`] in one period and set of dimensions. Gives no
-/// candidate if a line has no value there, or if two lines cover different periods.
+/// candidate if a line has no value there, if two lines cover different periods, or if an other line
+/// blocks the sum.
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
 /// `decimals` of the lines. A conflict on a line blocks the candidate, and `inputs` then names each
@@ -469,8 +471,16 @@ fn add_lines(
     aliases: &ConceptAliases,
     concepts: &BTreeMap<&ConceptName, Reported<'_>>,
     resolves: &dyn Fn(&ConceptName) -> bool,
+    blockers: &PartBlockers<'_>,
 ) -> Option<Candidate> {
     let total = aliases.line_total.as_ref()?;
+    if total
+        .other_lines
+        .iter()
+        .any(|other| (blockers.present)(other))
+    {
+        return None;
+    }
     let lines = total
         .lines
         .iter()
@@ -892,6 +902,20 @@ mod tests {
     /// Returns [`bank_revenue_plugin`] with `other_parts` as the other parts of the contract revenue
     /// part.
     fn bank_revenue_plugin_with_other_parts(other_parts: Vec<ConceptName>) -> FakeTaxonomy {
+        bank_revenue_plugin_with_others(other_parts, vec![])
+    }
+
+    /// Returns [`bank_revenue_plugin`] with `other_lines` as the other lines of the line total.
+    fn bank_revenue_plugin_with_other_lines(other_lines: Vec<ConceptName>) -> FakeTaxonomy {
+        bank_revenue_plugin_with_others(vec![], other_lines)
+    }
+
+    /// Returns [`bank_revenue_plugin`] with `other_parts` as the other parts of the contract revenue
+    /// part, and `other_lines` as the other lines of the line total.
+    fn bank_revenue_plugin_with_others(
+        other_parts: Vec<ConceptName>,
+        other_lines: Vec<ConceptName>,
+    ) -> FakeTaxonomy {
         let revenue = ConceptAliases {
             element: IncomeStatementConcept::Revenue.element(),
             rule: rule_of("us-gaap/alias/revenue@1"),
@@ -913,6 +937,7 @@ mod tests {
                     concept_of("us-gaap", "InterestIncomeExpenseNet"),
                     concept_of("us-gaap", "NoninterestIncome"),
                 ],
+                other_lines,
             }),
             scopes: Vec::new(),
         };
@@ -2235,6 +2260,46 @@ mod tests {
         let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
 
         let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_the_filing_reports_an_other_line_next_to_each_line() {
+        let plugin = bank_revenue_plugin_with_other_lines(vec![concept_of("us-gaap", "FeeIncome")]);
+        let registry = Registry::new(vec![&plugin]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let mut facts = bank_lines(&filing);
+        facts.push(fact(&filing, "FeeIncome", "40000000"));
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<CandidateValue> = Vec::new();
+
+        let result = values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_total_when_the_other_line_is_zero() {
+        let plugin = bank_revenue_plugin_with_other_lines(vec![concept_of("us-gaap", "FeeIncome")]);
+        let registry = Registry::new(vec![&plugin]).expect(
+            "Given one plug-in with one family, the registry creation should always succeed",
+        );
+        let filing = source("0000320193-24-000123", date(2024, 11, 1));
+        let mut facts = bank_lines(&filing);
+        facts.push(fact(&filing, "FeeIncome", "0"));
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![CandidateValue::Reported {
+            value: BigDecimal::from(5_281_000_000_i64),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Computed,
+        }];
+
+        let result = values(&resolve_aliases(&copies, &registry));
 
         assert_eq!(result, expected_result);
     }
