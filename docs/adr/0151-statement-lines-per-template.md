@@ -85,6 +85,35 @@ options on the 105 fixture filings of `xbrl`, without dimensions. A temporary te
 **A later concept uses the part rule.** It uses an alias list with a part only if a count shows that the
 part rule loses correct values, as for `DebtChange`.
 
+## Amendment 2: Two Alias Lists of the Insurer
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The agent of STA-948. The project lead fixed the alias lists on 2026-12-23 |
+
+**The lists of `ReinsuranceRecoverables` and `PremiumsReceivable` stay alias lists.** The second concept
+of the first list is a part, and the second concept of the other list is wider than the first.
+
+The agent of [STA-948](https://linear.app/state-machine/issue/STA-948) (accessed 2026-12-23) counted
+the filers of each concept at the end of 2024. The source is the frames API of the SEC, frame
+`CY2024Q4I`, for example
+([ReinsuranceRecoverables](https://data.sec.gov/api/xbrl/frames/us-gaap/ReinsuranceRecoverables/USD/CY2024Q4I.json),
+accessed 2026-12-23).
+
+| Concept | Filers with the first name | Filers with only the second name |
+| ------- | -------------------------- | -------------------------------- |
+| `ReinsuranceRecoverables`, then `ReinsuranceRecoverablesOnPaidAndUnpaidLosses` | 70 | 28 |
+| `PremiumsReceivableAtCarryingValue`, then `PremiumsAndOtherReceivablesNet` | 69 | 25 |
+
+- **`ReinsuranceRecoverables`.** 22 of the 28 filers also report the sibling
+  `PrepaidReinsurancePremiums`. The part rule would give them no value. 14 filers report the total and
+  the part, and the two are equal for 7. So a part can be the whole line of a filer.
+- **`PremiumsReceivable`.** Without the second name, the 25 filers get no value.
+- **Cost.** The first concept can be too low and the second too high. No finding shows it, and no
+  `Scope` names it.
+- **Limit.** The count holds one date. It does not say how many of the values cover the whole line.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

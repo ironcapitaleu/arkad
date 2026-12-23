@@ -222,6 +222,16 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
                 "interest_credited_to_policyholders",
                 "Interest Credited to Policyholders",
             ),
+            ("investments", "Total Investments"),
+            ("premiums_receivable", "Premiums Receivable"),
+            ("reinsurance_recoverables", "Reinsurance Recoverables"),
+            (
+                "deferred_policy_acquisition_costs",
+                "Deferred Policy Acquisition Costs",
+            ),
+            ("separate_account_assets", "Separate Account Assets"),
+            ("policyholder_deposits", "Policyholder Deposits"),
+            ("policyholder_withdrawals", "Policyholder Withdrawals"),
         ]
         .iter()
         .map(|(concept, name)| json!({ "concept": concept, "name": name }))

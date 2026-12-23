@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 106 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 113 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -65,6 +65,11 @@ Each value is an instant.
 | HeldToMaturitySecurities | `bank-assets`, +1 |
 | LoansNet | `bank-assets`, +1 |
 | Deposits | `bank-liabilities`, +1 |
+| Investments | `insurer-assets`, +1 |
+| PremiumsReceivable | `insurer-assets`, +1 |
+| ReinsuranceRecoverables | `insurer-assets`, +1 |
+| DeferredPolicyAcquisitionCosts | `insurer-assets`, +1 |
+| SeparateAccountAssets | `insurer-assets`, +1 |
 
 ## Income Statement (`IncomeStatementConcept`)
 
@@ -124,6 +129,8 @@ Each value is a duration, except the values of `CashAndRestrictedCash`, which ar
 | CashAndRestrictedCash | Top |
 | LoansOriginatedNet | `bank-investing-cash-flow`, −1 |
 | DepositsChange | `bank-financing-cash-flow`, +1 |
+| PolicyholderDeposits | `insurer-financing-cash-flow`, +1 |
+| PolicyholderWithdrawals | `insurer-financing-cash-flow`, −1 |
 
 ## Per Share (`PerShareConcept`)
 
@@ -199,7 +206,8 @@ that names each group in its table
 
 A placement can name a group that the list does not hold: `bank-cash`, `bank-assets`,
 `bank-liabilities`, `bank-investing-cash-flow`, `bank-financing-cash-flow`, `insurer-revenue`,
-`insurer-pretax-income`, or `benefits-losses-and-expenses`. Such a concept
+`insurer-pretax-income`, `benefits-losses-and-expenses`, `insurer-assets`, or
+`insurer-financing-cash-flow`. Such a concept
 resolves, but it gets no line, no roll-up check, and no value from a roll-up group. The fourth
 quarter and the chronology check still apply
 ([ADR 0159](../../../../docs/adr/0159-template-concepts-in-unlisted-groups.md)).

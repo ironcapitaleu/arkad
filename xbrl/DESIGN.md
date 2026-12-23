@@ -832,6 +832,8 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `PremiumsEarned`, `NetInvestmentIncome` | child of `insurer-revenue` |
 | `BenefitsLossesAndExpenses` | item of `insurer-pretax-income` |
 | `PolicyholderBenefitsAndClaims`, `PolicyAcquisitionCostAmortization`, `InterestCreditedToPolicyholders` | child of `benefits-losses-and-expenses` |
+| `Investments`, `PremiumsReceivable`, `ReinsuranceRecoverables`, `DeferredPolicyAcquisitionCosts`, `SeparateAccountAssets` | child of `insurer-assets` |
+| `PolicyholderDeposits`, `PolicyholderWithdrawals` | child of `insurer-financing-cash-flow` |
 | `LongTermDebtIncludingCurrentMaturities` | disclosure `DebtMaturities`, total |
 | `DebtDueInYearOne` to `DebtDueInYearFive`, `DebtDueAfterYearFive` | disclosure `DebtMaturities`, parts |
 | `SharesOutstanding` and the 16 other counts of "Share Counts as Filed" | disclosure `ShareCount` |
@@ -2105,7 +2107,7 @@ pub struct TemplateCheck {
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
 > "Lines of Every Template", the concepts of the balance sheet and the cash flow statement of the
-> bank, and the concepts of the income statement of the insurer. It does not hold the other concepts
+> bank, and the concepts of the insurer except its liabilities. It does not hold the other concepts
 > and groups of this section yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
@@ -2410,6 +2412,11 @@ The groups of the insurer template. All are open:
 - **Known limit.** `NetInvestmentIncome` and `InvestmentIncomeNet` can differ: Progressive reports 3,549
   and 4,276 million USD for 2025. If a 10-K reports the first and its 10-Qs only the second, the
   derived fourth quarter mixes the two.
+- **Known limit.** `ReinsuranceRecoverables` leaves out the prepaid reinsurance premiums if the filing
+  reports no total. They land in the other line. Amendment 2 of
+  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) says why this part is an alias.
+- **Known limit.** `PremiumsReceivable` can also hold other receivables. Its second alias is wider, and
+  it counts if the filing does not report the first. No `Scope` shows it.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
   future policy benefits with the claims. The negative other check finds them.
 - **Template check.** One check holds for the insurer:
@@ -3023,14 +3030,14 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   for example `us-gaap/alias/operating-cash-flow@1`.
 - An alias list holds only concepts that equal the whole standard concept, such as the names of
   one total across releases. It holds no part of the total, except for `DebtChange` and `StockIssued`
-  (see "Lines of Every Template"). A later concept that is no part can still be narrower than the
+  (see "Lines of Every Template") and `ReinsuranceRecoverables` (see "Lines of the Insurer"). A later concept that is no part can still be narrower than the
   first, as for `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider
-  than its standard
-  concept joins only if its values name a scope, as the debt with finance leases does. Without a
+  than its standard concept joins only if its values name a scope, as the debt with finance leases
+  does. The second concept of `PremiumsReceivable` is the exception. Without a
   scope, such a concept gives the standard concept a different meaning per filer, and the `Synonym`
   confidence does not show it. For example, `ReceivablesNetCurrent` also holds
   receivables that are not from customers, so it is not an alias of `AccountsReceivable`.
-- Apart from these two exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
+- Apart from these three exceptions, a part stands for the whole only through the part rule, `us-gaap/part/<standard concept>@<version>`.
   `PART_CONCEPTS` in `mappings.rs` names the parts of a standard concept and its other parts. The
   other parts are the concepts that sum to the total with the part: the siblings of the part, and
   the siblings of each concept between the part and the total, in the 2026 calculation tree.
