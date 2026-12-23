@@ -63,20 +63,20 @@ wrong scale.
    companies that show it: the filing restates its averages and leaves the past totals.
 6. **An average less than nine months before a total of the same ratio shows the same split.** This is
    the limit that `split_events` uses for two totals. Three companies, such as Alaska Air Group,
-   restate their past totals two or more filings after their averages. Two other companies show the
-   ratio again after 17 and 18 months, and both splits count. No company lies between 8 and 16 months.
-   No limit applies if the total comes first, or between two averages. Up to a distance of 18 months,
-   the test found three such splits that count twice: at NeoMedia Technologies, CorMedix, and Northern
-   Minerals & Exploration. Each comes from an amendment, which the file of the test does not mark.
-   Gold drops amendments, so these three do not occur in gold.
+   restate their past totals two or more filings after their averages. MARA Holdings shows the ratio
+   again after 18 months, and both splits count. No company lies between 8 and 17 months. No limit
+   applies if the total comes first, or between two averages. Up to a distance of 18 months, the test
+   found no split that counts twice in these two orders.
 
 The test used the averages and the basic earnings per share of 13,987 companies, and the 3,982 splits
 of gold on 2026-12-23:
 
-- The rule adds 604 splits of 530 companies: 417 reverse splits and 187 forward splits.
-- For 97 of the 604, the totals or the classes show the same split in a later filing. The rule moves
+- The rule adds 578 splits of 510 companies: 396 reverse splits and 182 forward splits.
+- The test drops amendments, as gold does. `gold.mirror_filings` names them, because the bulk file
+  gives some of them the form of the original filing.
+- For 93 of the 578, the totals or the classes show the same split in a later filing. The rule moves
   these splits to the earlier filing.
-- The earnings contradict 107 other changes that look like new splits. Agenus is one: its
+- The earnings contradict 100 other changes that look like new splits. Agenus is one: its
   average changes by 50:1 on paper, while its loss per share grows by a factor of 20. The company
   made a reverse split of 1:20, and its older values are in thousands.
 - The scale check of the two other rules does not stop such a value. It drops only a value 500 times

@@ -502,16 +502,16 @@ the latest earlier filing that has it
    averages.
 5. The averages can show a split before the totals or the classes do. The split of the same ratio
    from the totals or the classes then drops out, and the earlier filing keeps the split. That filing
-   can be the latest one that the totals compare with: some companies restate the averages in one filing and
-   the past totals in the next one. The averages can also show the split before the latest filing
+   can be the latest one that the totals compare with. Some companies restate the averages in one
+   filing and the past totals in the next one. The averages can also show the split before the latest filing
    that the totals compare with. If the filing months of the two events are less than nine months
    apart, it is the same split. Otherwise it is an earlier split, and both count.
 
 This rule misses a split if no filing shows a period from before the split again, if a company files
 the average only per class, or if the earnings per share round to zero. If two splits come within
 about a year, gold can give the second one to a later filing, or miss it. It counts two splits of one
-ratio in two neighboring filings once. If the averages show one split, and the totals or the classes
-show another one of the same ratio less than nine months later, gold counts one. If two
+ratio in two neighboring filings once. The averages can show one split, and the totals or the
+classes another one of the same ratio. If less than nine months lie between them, gold counts one. If two
 filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
 
 ### `segments`
