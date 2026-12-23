@@ -298,5 +298,35 @@
     "net_income": -75,
     "net_income_to_parent": -75,
     "net_income_unit": "USD"
+  },
+  {
+    "filing_id": "sec:0000000011-19-000001",
+    "cik": "0000000011",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 2000,
+    "earnings_per_share": -0.05,
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01",
+    "net_income": -100,
+    "net_income_to_parent": null,
+    "net_income_unit": "USD"
+  },
+  {
+    "filing_id": "sec:0000000011-20-000002",
+    "cik": "0000000011",
+    "period_start": "2019-01-01",
+    "period_end": "2019-03-31",
+    "shares": 100,
+    "earnings_per_share": -1.11,
+    "filed": "2020-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2020-05-01",
+    "net_income": -111,
+    "net_income_to_parent": null,
+    "net_income_unit": "USD"
   }
 ]

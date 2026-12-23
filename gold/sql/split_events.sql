@@ -519,8 +519,8 @@ WITH RECURSIVE
   -- earnings per share confirm a split: they change by the inverse of its ratio, within half of the
   -- change on a log scale, because a company rounds them. A value in a wrong scale fails this. The
   -- sign does not count. SAFE.LN gives null for earnings of zero, so the pair drops out.
-  -- A split changes no amount of money, so the net income of the period must be the same, within 10%
-  -- of the larger value for a correction. Its sign does not count either. After a merger, a filing can
+  -- A split changes no amount of money, so the net income of the period must be the same. A correction
+  -- of up to 10% of the larger value is allowed. Its sign does not count either. After a merger, a filing can
   -- show the past of the other company, with another income. One of the two incomes is enough. If the
   -- filings share no income in one currency, the pair stays. A pair shows no split of its own in three
   -- cases:

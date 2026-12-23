@@ -365,7 +365,7 @@ It has the columns `filing_id`, `cik`, `period_start`, `period_end`, `shares`, `
 `earnings_per_share`, `net_income`, and `net_income_to_parent` are the candidates of
 `EarningsPerShareBasic`, `NetIncome`, and `NetIncomeAttributableToParent` of the same filing, entity,
 period, `source`, and `unit_key`. If a filing gives one of them in two currencies, the first unit in
-alphabetical order counts. `net_income_unit` is the currency of the two net incomes. Only `split_events` reads the
+alphabetical order counts. `net_income_unit` is the one currency of the two net incomes. Only `split_events` reads the
 table, so no file of gold holds an average.
 
 The three tables take their rows from one read of the same units, so one ledger covers them. A daily run
