@@ -10,7 +10,9 @@ use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
-use super::dedup::{Series, filing_order, numbers_agree, standardize};
+use super::dedup::{
+    Series, drop_weaker_newer, filing_order, has_weaker_rule, numbers_agree, standardize,
+};
 use super::fact::FilingSource;
 use super::period::{Duration, Period};
 use super::rule::RuleId;
@@ -52,6 +54,11 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// If no filing reports the year without a later year, the rule takes the newest year. It also does
 /// so if the original year has another scope than the nine months, or if no filing reported the nine
 /// months by then. The fourth quarter can then mix two bases.
+///
+/// The two inputs must also be of one kind: both filed totals, or both a narrow part or a line total
+/// (see [`newest_filing`](super::dedup::newest_filing)). If the kinds differ, the rule takes the
+/// newest nine months of the kind of the year. If no filing reports them, it takes the newest year of
+/// the kind of the nine months. Without such a year, it derives nothing.
 ///
 /// The rule reads only fiscal year values without dimensions, in one currency, such as `USD`.
 /// Per-share values, share counts, and ratios do not add over periods. The rule derives nothing for a fourth quarter that the
@@ -98,7 +105,9 @@ pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedF
                 .and_then(|(quarter, nine_months)| {
                     let original = original_year(year, nine_months, candidates);
                     let year = original.as_ref().unwrap_or(year);
-                    (nine_months.scope == year.scope).then(|| subtract(year, nine_months, quarter))
+                    let (year, nine_months) = of_one_kind(year, nine_months, candidates)?;
+                    (nine_months.scope == year.scope)
+                        .then(|| subtract(&year, &nine_months, quarter))
                 })
         })
         .collect()
@@ -121,14 +130,14 @@ fn original_year(
     if !year.restated {
         return None;
     }
-    let years = reports_of(year, candidates);
+    let years = standing_reports_of(year, candidates);
     let original = years
         .iter()
         .rfind(|report| !reports_later_year(&report.source, year, candidates))?;
     if agree(original, years.last()?) {
         return None;
     }
-    let nine_month_reports = reports_of(nine_months, candidates);
+    let nine_month_reports = standing_reports_of(nine_months, candidates);
     let known = nine_month_reports
         .iter()
         .rfind(|report| filing_order(&report.source, &original.source).is_le())?;
@@ -136,6 +145,31 @@ fn original_year(
         return None;
     }
     standardize(&[original]).filter(|original| original.scope == nine_months.scope)
+}
+
+/// Returns the year and the nine months of one kind, or `None` if no filing gives such a pair.
+///
+/// The kind says if a value is a filed total, or a narrow part or line total. If the two differ, the
+/// newest nine months of the kind of `year` replace `nine_months`. If there are none, the newest
+/// year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
+/// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
+fn of_one_kind(
+    year: &StandardizedFact,
+    nine_months: &StandardizedFact,
+    candidates: &[Candidate],
+) -> Option<(StandardizedFact, StandardizedFact)> {
+    let of_kind = |fact: &StandardizedFact, other: &StandardizedFact| {
+        let is_weaker = has_weaker_rule(&other.rule);
+        if has_weaker_rule(&fact.rule) == is_weaker {
+            return Some(fact.clone());
+        }
+        let mut reports = candidates_of(fact, candidates);
+        reports.retain(|report| has_weaker_rule(&report.rule) == is_weaker);
+        standardize(&reports)
+    };
+    of_kind(nine_months, year)
+        .map(|nine_months| (year.clone(), nine_months))
+        .or_else(|| of_kind(year, nine_months).map(|year| (year, nine_months.clone())))
 }
 
 /// Returns `true` if the filing `source` reports a year of the concept of `year` that ends later.
@@ -154,9 +188,22 @@ fn reports_later_year(
 }
 
 /// Returns the candidates that report a value for the series and the exact period of `fact`, from
+/// the oldest filing to the newest. The list leaves out the newer candidates that give way to a filed
+/// total, as in `core/dedup/newest-filing@1`.
+fn standing_reports_of<'a>(
+    fact: &StandardizedFact,
+    candidates: &'a [Candidate],
+) -> Vec<&'a Candidate> {
+    let mut reports = candidates_of(fact, candidates);
+    drop_weaker_newer(&mut reports);
+    reports.retain(|report| is_reported(report));
+    reports
+}
+
+/// Returns the candidates of the series and the exact period of `fact`, blocked ones included, from
 /// the oldest filing to the newest.
-fn reports_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&'a Candidate> {
-    let mut reports: Vec<&Candidate> = candidates
+fn candidates_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&'a Candidate> {
+    let mut found: Vec<&Candidate> = candidates
         .iter()
         .filter(|candidate| {
             candidate.concept == fact.concept
@@ -164,11 +211,14 @@ fn reports_of<'a>(fact: &StandardizedFact, candidates: &'a [Candidate]) -> Vec<&
                 && candidate.entity == fact.entity
                 && candidate.unit == fact.unit
                 && candidate.dimensions == fact.dimensions
-                && matches!(candidate.value, CandidateValue::Reported { .. })
         })
         .collect();
-    reports.sort_by(|left, right| filing_order(&left.source, &right.source));
-    reports
+    found.sort_by(|left, right| filing_order(&left.source, &right.source));
+    found
+}
+
+const fn is_reported(candidate: &Candidate) -> bool {
+    matches!(candidate.value, CandidateValue::Reported { .. })
 }
 
 /// Returns `true` if both candidates report a value and the values agree, as
@@ -854,6 +904,180 @@ mod tests {
         ];
 
         let expected_result = vec![BigDecimal::from(4_411_500_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns `candidate` with the rule of a narrow part.
+    fn as_narrow_part(candidate: Candidate) -> Candidate {
+        Candidate {
+            rule: RuleId::from_str("us-gaap/narrow-part/revenue@1").expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            ),
+            ..candidate
+        }
+    }
+
+    #[test]
+    fn should_take_the_original_year_when_a_newer_narrow_part_of_the_nine_months_gives_way() {
+        let last_quarterly_report = source("0000935703-25-000090", date(2025, 12, 3));
+        let mut candidates = dollar_tree_as_filed();
+        candidates.push(as_narrow_part(dollar_tree_nine_months(
+            &last_quarterly_report,
+            "11000000000",
+        )));
+
+        let expected_result = vec![BigDecimal::from(7_720_700_000_i64)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_nine_months_of_the_kind_of_the_year_when_the_year_is_a_narrow_part() {
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            as_narrow_part(dollar_tree_year(&first_annual_report(), "167000000")),
+            as_narrow_part(dollar_tree_nine_months(
+                &later_quarterly_report(),
+                "125000000",
+            )),
+        ];
+
+        let expected_result = vec![BigDecimal::from(42_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_year_of_the_kind_of_the_nine_months_when_they_are_only_a_narrow_part() {
+        let candidates = vec![
+            as_narrow_part(dollar_tree_nine_months(
+                &first_quarterly_report(),
+                "125000000",
+            )),
+            dollar_tree_year(&first_annual_report(), "621000000"),
+            as_narrow_part(dollar_tree_year(&later_annual_report(), "167000000")),
+        ];
+
+        let expected_result = vec![BigDecimal::from(42_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_original_year_when_a_blocked_year_precedes_a_narrow_part() {
+        let earlier_quarterly_report = source("0000935703-22-000070", date(2022, 11, 21));
+        let blocked_year = Candidate {
+            value: CandidateValue::Blocked,
+            ..dollar_tree_year(&later_quarterly_report(), "0")
+        };
+        let candidates = vec![
+            as_narrow_part(dollar_tree_nine_months(
+                &earlier_quarterly_report,
+                "125000000",
+            )),
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            dollar_tree_year(&first_annual_report(), "621000000"),
+            blocked_year,
+            as_narrow_part(dollar_tree_year(&later_annual_report(), "167000000")),
+            dollar_tree_next_year(&later_annual_report(), "700000000"),
+        ];
+
+        let expected_result = vec![BigDecimal::from(161_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_only_the_year_is_a_line_total_of_revenue() {
+        let line_total_year = Candidate {
+            rule: RuleId::from_str("us-gaap/total/revenue@1").expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            ),
+            ..dollar_tree_year(&first_annual_report(), "167000000")
+        };
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            line_total_year,
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_a_conflict_blocks_the_newest_nine_months_of_the_kind_of_the_year()
+    {
+        let earliest_quarterly_report = source("0000935703-22-000068", date(2022, 11, 18));
+        let earlier_quarterly_report = source("0000935703-22-000070", date(2022, 11, 21));
+        let blocked_nine_months = Candidate {
+            value: CandidateValue::Blocked,
+            ..as_narrow_part(dollar_tree_nine_months(&earlier_quarterly_report, "0"))
+        };
+        let candidates = vec![
+            as_narrow_part(dollar_tree_nine_months(
+                &earliest_quarterly_report,
+                "125000000",
+            )),
+            blocked_nine_months,
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            as_narrow_part(dollar_tree_year(&first_annual_report(), "167000000")),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_the_quarter_as_restated_when_the_replacing_nine_months_changed() {
+        let earlier_quarterly_report = source("0000935703-22-000070", date(2022, 11, 21));
+        let candidates = vec![
+            as_narrow_part(dollar_tree_nine_months(
+                &earlier_quarterly_report,
+                "120000000",
+            )),
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            as_narrow_part(dollar_tree_year(&first_annual_report(), "167000000")),
+            as_narrow_part(dollar_tree_nine_months(
+                &later_quarterly_report(),
+                "125000000",
+            )),
+        ];
+
+        let expected_result = vec![true];
+
+        let result: Vec<bool> = derive_q4(&newest_filing(&candidates), &candidates)
+            .into_iter()
+            .map(|fact| fact.restated)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_no_filing_gives_the_year_and_the_nine_months_of_one_kind() {
+        let candidates = vec![
+            dollar_tree_nine_months(&first_quarterly_report(), "460000000"),
+            as_narrow_part(dollar_tree_year(&first_annual_report(), "167000000")),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
 
         let result = fourth_quarter_values(&candidates);
 

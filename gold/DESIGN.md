@@ -141,7 +141,9 @@ and the last of the four quarter ends lie less than 260 or more than 290 days ap
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes the newest year less the newest nine months,
 not the value of the quarterly block. Silver can derive that quarter from the year as originally
 filed. The sum would then keep the old basis, and the growth would compare two bases
-([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). A gross profit that gold derives
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If only one of the newest two values
+has a rule of the kind `narrow-part` or `total`, the TTM is `null`, because its quarters can be of two
+kinds. The TTM does not compare the kinds of the other quarters. A gross profit that gold derives
 follows the revenue and the cost.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
@@ -377,7 +379,10 @@ quarter of silver:
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
 2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
    period end of the company.
-3. The quarter is the first value minus the second. If several pairs exist, the shortest first
+3. Skip the pair if only one of the two values has a rule of the kind `narrow-part` or `total`. The
+   difference of a filed total and a part is no quarter
+   ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)).
+4. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out

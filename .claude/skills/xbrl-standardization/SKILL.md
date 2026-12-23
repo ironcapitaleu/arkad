@@ -73,7 +73,8 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
 1. An accounting identity, for example `Assets = Liabilities + Equity`
 2. A period identity, for example `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date.
    It applies only to duration concepts in one currency, with no per-share unit. If a later
-   annual report changed the year and the nine months did not change, it takes the original year
+   annual report changed the year and the nine months did not change, it takes the original year.
+   A filed total and a narrow part or line total never give a quarter together
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never
@@ -107,7 +108,13 @@ compute it.
   has no value for that period.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
-  `restated`.
+  `restated`. A value with a scope never replaces a filed total. A line total or a narrow part
+  replaces it only if it is as high or higher. A line total of `Revenue` or
+  `ProvisionForCreditLosses` always replaces it (`xbrl/DESIGN.md`, "Weaker Value of a Newer Filing").
+- When you add a part, decide if it is narrow. If filers also report it next to the total, put it in
+  `with_narrow_parts`. If filers use it as the new name of the total, leave it out.
+  If a measurement shows that the part alone is usually the whole, leave it out too, as for the
+  domestic pretax income.
 - `core::cadence_filter::keep_by_cadence` runs after tiers 1 and 2. A concept with the cadence
   `FiscalYearEnd`, such as a debt maturity bucket, keeps a candidate only at the period of report
   of a filing with the fiscal period `FY`. It keeps each candidate of the other cadences.

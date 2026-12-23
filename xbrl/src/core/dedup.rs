@@ -11,8 +11,10 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
+use super::elements::IncomeStatementConcept;
 use super::fact::{AsIsFact, Decimals, FactValue, FilingSource};
 use super::period::{Duration, Period};
+use super::rule::RuleId;
 use super::standardized::StandardizedFact;
 
 /// The ID of the rule that picks one copy of a value key in one filing.
@@ -20,6 +22,15 @@ pub const MORE_PRECISE: &str = "core/dedup/more-precise@1";
 
 /// The ID of the rule that picks one candidate of a standard concept across filings.
 pub const NEWEST_FILING: &str = "core/dedup/newest-filing@1";
+
+/// The concepts whose line total never gives way to a filed total. [`newest_filing`] says why.
+///
+/// It must hold each concept whose line total comes before its alias list. `Revenue` is here for
+/// another reason.
+pub(crate) const STANDING_LINE_TOTALS: [IncomeStatementConcept; 2] = [
+    IncomeStatementConcept::Revenue,
+    IncomeStatementConcept::ProvisionForCreditLosses,
+];
 
 /// The as-is facts of one filing after [`more_precise`].
 ///
@@ -107,6 +118,23 @@ pub struct Series {
 /// [`Series::blocked`]. The rule does not fall back to an older filing, because the newer filing
 /// can hold the restatement. A fact has `restated` if an older filing reports a value that
 /// disagrees with it.
+///
+/// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
+/// weaker if it has a [`Scope`](super::scope::Scope), or if the kind of its rule is
+/// [`RuleId::NARROW_PART_KIND`] or [`RuleId::LINE_TOTAL_KIND`]. If the newest candidate is weaker,
+/// the rule compares it with the newest candidate that is not:
+///
+/// - A value with a scope gives way to a value without one.
+/// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
+///   or higher, it wins, because a total cannot be lower than its part.
+///
+/// The filings after the total then set no `restated`. The exception covers only values without
+/// dimensions. It does not cover the line total of two concepts:
+///
+/// - `Revenue`: the newest filing gives the revenue of two years by one method, so the growth usually
+///   compares two values of one kind.
+/// - `ProvisionForCreditLosses`: its line total comes before its alias, because the filed element can
+///   cover another amount.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -138,13 +166,62 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
         facts: Vec::new(),
         blocked: Vec::new(),
     };
-    for (key, group) in series {
+    for (key, mut group) in series {
+        if key.dimensions.is_empty() {
+            group.sort_by(|left, right| filing_order(&left.source, &right.source));
+            drop_weaker_newer(&mut group);
+        }
         match standardize(&group) {
             Some(fact) => result.facts.push(fact),
             None => result.blocked.push(key),
         }
     }
     result
+}
+
+/// Drops the candidates that are newer than the filed total, if the newest one is weaker and gives
+/// way to it, as [`newest_filing`] defines it. `group` holds one series, from the oldest filing to
+/// the newest.
+pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
+    let Some(newest) = group.last().filter(|newest| is_weaker(newest)) else {
+        return;
+    };
+    let Some(position) = group.iter().rposition(|candidate| !is_weaker(candidate)) else {
+        return;
+    };
+    if gives_way(newest, group[position]) {
+        group.truncate(position + 1);
+    }
+}
+
+/// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
+/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`has_weaker_rule`] still
+/// counts it as another kind.
+fn is_weaker(candidate: &Candidate) -> bool {
+    let is_standing_line_total = candidate.rule.kind() == RuleId::LINE_TOTAL_KIND
+        && STANDING_LINE_TOTALS
+            .iter()
+            .any(|concept| candidate.concept == concept.element());
+    candidate.scope.is_some() || (has_weaker_rule(&candidate.rule) && !is_standing_line_total)
+}
+
+/// Returns `true` if `rule` picks a narrow part or adds the lines of a total.
+///
+/// `gold/sql/statement_lines.sql` and `gold/sql/screener.sql` compare the same two kinds. If you add a
+/// kind here, add it there too.
+pub(super) fn has_weaker_rule(rule: &RuleId) -> bool {
+    [RuleId::NARROW_PART_KIND, RuleId::LINE_TOTAL_KIND].contains(&rule.kind())
+}
+
+/// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
+/// never gives way, and nothing gives way to one.
+fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
+    match (&weaker.value, &total.value) {
+        (CandidateValue::Reported { value, .. }, CandidateValue::Reported { value: total, .. }) => {
+            weaker.scope.is_some() || value.abs() < total.abs()
+        }
+        _ => false,
+    }
 }
 
 /// Returns the fact of the newest candidate, or `None` if that candidate is blocked.
@@ -252,11 +329,16 @@ pub(super) fn numbers_agree(
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
     use crate::core::confidence::Confidence;
+    use crate::core::elements::BalanceSheetConcept;
+    use crate::core::fact::Dimensions;
     use crate::core::period::{Duration, Period};
+    use crate::core::scope::Scope;
     use crate::tests::fixtures::sample_fact::{candidate, date, fact, source};
 
     fn moment(year: i16, month: i8, day: i8, hour: i8) -> Timestamp {
@@ -620,6 +702,265 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| fact.restated)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a filed total of cash of 2018 and a value of `rule` that the filing of 2019 reports.
+    fn total_and_newer(total: &str, newer: &str, rule: &str) -> Vec<Candidate> {
+        let total = candidate(&source("0000759944-19-000001", date(2019, 2, 21)), total);
+        let mut newer = candidate(&source("0000759944-20-000001", date(2020, 2, 24)), newer);
+        newer.rule = RuleId::from_str(rule).expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+        let mut candidates = vec![newer, total];
+        for candidate in &mut candidates {
+            candidate.concept = BalanceSheetConcept::CashAndEquivalents.element();
+        }
+        candidates
+    }
+
+    /// The cash of Citizens Financial at the end of 2018.
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_line_total() {
+        let candidates = total_and_newer("4074000000", "1229000000", "us-gaap/total/cash@1");
+
+        let expected_result = vec![(BigDecimal::from(4_074_000_000_i64), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The interest expense of HP Inc. in fiscal year 2014.
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_narrow_part() {
+        let candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/narrow-part/interest-expense@2",
+        );
+
+        let expected_result = vec![(BigDecimal::from(621_000_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_narrow_part_has_the_opposite_sign() {
+        let candidates = total_and_newer(
+            "-621000000",
+            "167000000",
+            "us-gaap/narrow-part/interest-expense@2",
+        );
+
+        let expected_result = vec![(BigDecimal::from(-621_000_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The intangible assets of `PepsiCo` at the end of 2025.
+    #[test]
+    fn should_take_the_newer_line_total_when_it_is_higher_than_the_filed_total() {
+        let candidates = total_and_newer(
+            "500000000",
+            "15066000000",
+            "us-gaap/total/intangible-assets@1",
+        );
+
+        let expected_result = vec![(BigDecimal::from(15_066_000_000_i64), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_value_when_it_is_a_lower_part_that_is_not_narrow() {
+        let candidates =
+            total_and_newer("621000000", "167000000", "us-gaap/part/interest-expense@2");
+
+        let expected_result = vec![(BigDecimal::from(167_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_higher_value_with_a_scope() {
+        let mut candidates =
+            total_and_newer("2700000", "100100000", "us-gaap/alias/long-term-debt@1");
+        candidates[0].scope = Some(Scope::IncludesFinanceLeases);
+
+        let expected_result = vec![(BigDecimal::from(2_700_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_line_total_when_the_value_has_dimensions() {
+        let mut candidates = total_and_newer("100000000", "80000000", "us-gaap/total/cash@1");
+        for candidate in &mut candidates {
+            candidate.dimensions = Dimensions::new([("StatementGeographicalAxis", "Europe")])
+                .expect("Given one hardcoded axis and member, the creation should always succeed");
+        }
+
+        let expected_result = vec![(BigDecimal::from(80_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_value_when_it_is_a_lower_line_total_of_revenue() {
+        let mut candidates = total_and_newer("621000000", "167000000", "us-gaap/total/revenue@1");
+        for candidate in &mut candidates {
+            candidate.concept = IncomeStatementConcept::Revenue.element();
+        }
+
+        let expected_result = vec![(BigDecimal::from(167_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_value_when_it_is_a_lower_line_total_of_the_provision() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/total/provision-for-credit-losses@1",
+        );
+        for candidate in &mut candidates {
+            candidate.concept = IncomeStatementConcept::ProvisionForCreditLosses.element();
+        }
+
+        let expected_result = vec![(BigDecimal::from(167_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newest_value_when_every_filing_gives_a_weaker_value() {
+        let mut candidates = total_and_newer("4074000000", "1229000000", "us-gaap/total/cash@1");
+        candidates[1].rule = candidates[0].rule.clone();
+
+        let expected_result = vec![(BigDecimal::from(1_229_000_000), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_mark_the_kept_total_restated_when_an_older_filing_reports_another_total() {
+        let mut candidates = total_and_newer("4074000000", "1229000000", "us-gaap/total/cash@1");
+        candidates.push(Candidate {
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+            ..candidate(
+                &source("0000759944-18-000001", date(2018, 11, 5)),
+                "3900000000",
+            )
+        });
+
+        let expected_result = vec![(BigDecimal::from(4_074_000_000_i64), true)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_fact_when_the_newest_candidate_is_a_blocked_narrow_part() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/narrow-part/interest-expense@2",
+        );
+        candidates[0].value = CandidateValue::Blocked;
+
+        let expected_result: Vec<(BigDecimal, bool)> = Vec::new();
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_narrow_part_when_the_older_total_is_blocked() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/narrow-part/interest-expense@2",
+        );
+        candidates[1].value = CandidateValue::Blocked;
+
+        let expected_result = vec![(BigDecimal::from(167_000_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
             .collect();
 
         assert_eq!(result, expected_result);

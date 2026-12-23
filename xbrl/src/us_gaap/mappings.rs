@@ -140,6 +140,8 @@ pub struct PartDefinition {
     own_other_parts: &'static [(&'static str, &'static [&'static str])],
     /// The parts that give a segment value only if the filing shows that the part is the whole.
     parts_checked_for_segments: &'static [&'static str],
+    /// The parts that do not replace a higher filed total of an older filing.
+    narrow_parts: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
     part_rule: &'static str,
     /// The scope of each part that covers less or more than the standard concept.
@@ -164,6 +166,7 @@ impl PartDefinition {
             other_part_totals: &[],
             own_other_parts: &[],
             parts_checked_for_segments: &[],
+            narrow_parts: &[],
             part_rule,
             scopes: &[],
         }
@@ -213,6 +216,17 @@ impl PartDefinition {
         }
     }
 
+    /// Returns the definition with `narrow_parts`, the parts that do not replace a higher filed
+    /// total of an older filing. [`newest_filing`](crate::core::dedup::newest_filing) gives the
+    /// rule.
+    #[must_use]
+    pub const fn with_narrow_parts(self, narrow_parts: &'static [&'static str]) -> Self {
+        Self {
+            narrow_parts,
+            ..self
+        }
+    }
+
     /// Returns the standard concept the parts stand for.
     #[must_use]
     pub const fn canonical_element(&self) -> CanonicalElementKind {
@@ -256,6 +270,12 @@ impl PartDefinition {
     #[must_use]
     pub const fn parts_checked_for_segments(&self) -> &'static [&'static str] {
         self.parts_checked_for_segments
+    }
+
+    /// Returns the parts that do not replace a higher filed total of an older filing.
+    #[must_use]
+    pub const fn narrow_parts(&self) -> &'static [&'static str] {
+        self.narrow_parts
     }
 
     /// Returns the ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -1879,7 +1899,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             ],
         ),
         ("Cash", &["CashAndDueFromBanks", "DueFromBanks"]),
-    ]),
+    ])
+    .with_narrow_parts(&["CashAndDueFromBanks", "Cash"]),
     PartDefinition::new(
         BalanceSheetConcept::ShortTermInvestments.element(),
         &["MarketableSecuritiesCurrent"],
@@ -2015,7 +2036,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         ),
     ])
     // A segment can report the interest on its debt only, while the company reports a wider total.
-    .with_parts_checked_for_segments(&["InterestExpenseDebt"]),
+    .with_parts_checked_for_segments(&["InterestExpenseDebt"])
+    // The first two parts are no narrow parts. Filers use them as the new name of
+    // `InterestExpense`, so a lower value of a newer filing is a restatement.
+    .with_narrow_parts(&["InterestExpenseDebt"]),
     PartDefinition::new(
         IncomeStatementConcept::PretaxIncome.element(),
         &[
@@ -2033,6 +2057,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
     // domestic amount usually includes the income, so the income does not block the domestic part.
+    // The domestic part is no narrow part, although filers also report it next to the total. It counts
+    // only if the filing reports no foreign amount, so it is usually the whole. As a narrow part, it
+    // would give no fourth quarter next to nine months of the alias.
     .with_own_other_parts(&[
         (
             "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
@@ -2147,7 +2174,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "PaymentsOfDividendsMinorityInterest",
             "PaymentsOfDividendsPreferredStockAndPreferenceStock",
         ],
-    )]),
+    )])
+    .with_narrow_parts(&["PaymentsOfOrdinaryDividends", "PaymentsOfDividendsCommonStock"]),
     PartDefinition::new(
         CashFlowConcept::ShareRepurchases.element(),
         &["PaymentsForRepurchaseOfCommonStock"],

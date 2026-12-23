@@ -461,7 +461,7 @@ fn pick_filed(
             } else {
                 Confidence::Synonym
             };
-            (confidence, reported, &aliases.rule)
+            (confidence, reported, aliases.rule.clone())
         })
         .or_else(|| {
             let parts = aliases.parts.as_ref()?;
@@ -471,7 +471,7 @@ fn pick_filed(
                 .filter(|part| resolves(part))
                 .filter_map(|part| Some((part, *concepts.get(part)?)))
                 .find(|(part, _)| !blockers.block(part, parts))
-                .map(|(_, reported)| (Confidence::Synonym, reported, &parts.rule))
+                .map(|(part, reported)| (Confidence::Synonym, reported, parts.rule_of(part)))
         })?;
     let fact = reported.first();
     let (value, inputs) = match reported {
@@ -489,7 +489,7 @@ fn pick_filed(
         Reported::Conflict(ranks) => (CandidateValue::Blocked, keys_of(ranks)),
     };
     let scope = aliases.scope_of(&fact.concept);
-    candidate(plugin, aliases, fact, value, rule, inputs, scope)
+    candidate(plugin, aliases, fact, value, &rule, inputs, scope)
 }
 
 /// Adds and subtracts the lines of `total` in one period and set of dimensions. Gives no candidate if
@@ -774,6 +774,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
                 other_parts: vec![concept_of("us-gaap", "MinorityInterest")],
             }),
             line_total: None,
@@ -817,6 +818,7 @@ mod tests {
                     "NetCashProvidedByUsedInDiscontinuedOperations",
                 )],
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
             }),
             line_total: None,
             scopes: Vec::new(),
@@ -855,6 +857,7 @@ mod tests {
                 )],
                 other_part_totals: vec![concept_of("us-gaap", "OtherSalesRevenueNet")],
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
                 other_parts: vec![],
             }),
             line_total: None,
@@ -888,6 +891,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
                 other_parts: parts,
             }),
             line_total: None,
@@ -933,6 +937,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: Vec::new(),
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
             }),
             line_total: None,
             scopes: vec![
@@ -988,6 +993,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                narrow_parts: vec![],
             }),
             line_total: Some(LineTotal {
                 rule: rule_of("us-gaap/total/revenue@1"),
@@ -1121,6 +1127,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![goods],
+                narrow_parts: vec![],
             }),
             line_total: None,
             scopes: Vec::new(),

@@ -47,6 +47,32 @@ impl RuleId {
     /// The number of parts of the path: owner, kind, and name.
     pub const PATH_PARTS: usize = 3;
 
+    /// The kind of a rule that picks a narrow part, as in
+    /// `us-gaap/narrow-part/interest-expense@2`.
+    pub const NARROW_PART_KIND: &'static str = "narrow-part";
+
+    /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
+    pub const LINE_TOTAL_KIND: &'static str = "total";
+
+    /// Returns the kind of the rule, for example `alias` for `us-gaap/alias/revenue@1`.
+    #[must_use]
+    pub fn kind(&self) -> &str {
+        self.text
+            .split(Self::PATH_SEPARATOR)
+            .nth(1)
+            .unwrap_or_default()
+    }
+
+    /// Returns the rule of the same owner, name, and version with another kind.
+    pub(crate) fn with_kind(&self, kind: &'static str) -> Self {
+        let mut parts: Vec<&str> = self.text.split(Self::PATH_SEPARATOR).collect();
+        parts[1] = kind;
+        Self {
+            text: parts.join("/"),
+            version: self.version,
+        }
+    }
+
     /// Returns the version of the rule.
     #[must_use]
     pub const fn version(&self) -> u32 {
@@ -124,6 +150,32 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_rule_id() {
         implements_auto_traits::<RuleId>();
+    }
+
+    #[test]
+    fn should_return_the_kind_for_an_alias_rule() {
+        let rule = RuleId::from_str("us-gaap/alias/revenue@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = "alias";
+
+        let result = rule.kind();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_only_the_kind_when_a_rule_gets_another_kind() {
+        let rule = RuleId::from_str("us-gaap/part/interest-expense@2").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = RuleId::from_str("us-gaap/narrow-part/interest-expense@2");
+
+        let result = Ok(rule.with_kind(RuleId::NARROW_PART_KIND));
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
