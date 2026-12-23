@@ -972,7 +972,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
-        // `PaymentsOfDividendsCommonStock` is a part. `PART_CONCEPTS` holds it.
+        // `PaymentsOfOrdinaryDividends` and `PaymentsOfDividendsCommonStock` are parts.
+        // `PART_CONCEPTS` holds them.
         &["PaymentsOfDividends"],
         DIVIDENDS_PAID_RULE,
         false,
@@ -1097,7 +1098,7 @@ pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation
 /// The ID of the part rule of [`CashFlowConcept::CapitalExpenditures`].
 pub const CAPITAL_EXPENDITURES_PART_RULE: &str = "us-gaap/part/capital-expenditures@1";
 /// The ID of the part rule of [`CashFlowConcept::DividendsPaid`].
-pub const DIVIDENDS_PAID_PART_RULE: &str = "us-gaap/part/dividends-paid@1";
+pub const DIVIDENDS_PAID_PART_RULE: &str = "us-gaap/part/dividends-paid@2";
 /// The ID of the part rule of [`CashFlowConcept::ShareRepurchases`].
 pub const SHARE_REPURCHASES_PART_RULE: &str = "us-gaap/part/share-repurchases@1";
 /// The ID of the part rule of [`CashFlowConcept::NetChangeInCash`].
@@ -1632,18 +1633,24 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     ),
     PartDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
-        &["PaymentsOfDividendsCommonStock"],
-        // `PaymentsOfDividendsCommonStock` sits below `PaymentsOfOrdinaryDividends`, next to the
-        // dividends of preferred stock and of the noncontrolling interest. The capital
-        // distributions sit one level up.
+        &["PaymentsOfOrdinaryDividends", "PaymentsOfDividendsCommonStock"],
+        // The capital distributions are the sibling of `PaymentsOfOrdinaryDividends`. That part
+        // holds `PaymentsOfDividendsCommonStock`, but it does not block it. If the filing reports
+        // it for the whole company, it wins as the first part. Filers also report it with a member,
+        // for the dividends of one subsidiary, and those say nothing about the whole company.
+        &["PaymentsOfCapitalDistribution"],
+        &[],
+        DIVIDENDS_PAID_PART_RULE,
+    )
+    // The dividends of preferred stock and of the noncontrolling interest also sit below
+    // `PaymentsOfOrdinaryDividends`, so they must not block it.
+    .with_own_other_parts(&[(
+        "PaymentsOfDividendsCommonStock",
         &[
-            "PaymentsOfCapitalDistribution",
             "PaymentsOfDividendsMinorityInterest",
             "PaymentsOfDividendsPreferredStockAndPreferenceStock",
         ],
-        &[],
-        DIVIDENDS_PAID_PART_RULE,
-    ),
+    )]),
     PartDefinition::new(
         CashFlowConcept::ShareRepurchases.element(),
         &["PaymentsForRepurchaseOfCommonStock"],
@@ -1809,6 +1816,10 @@ impl LineTotalDefinition {
 pub const REVENUE_TOTAL_RULE: &str = "us-gaap/total/revenue@1";
 /// The ID of the line total rule of [`BalanceSheetConcept::CashAndEquivalents`].
 pub const CASH_AND_EQUIVALENTS_TOTAL_RULE: &str = "us-gaap/total/cash-and-equivalents@1";
+/// The ID of the line total rule of [`BalanceSheetConcept::IntangibleAssets`].
+pub const INTANGIBLE_ASSETS_TOTAL_RULE: &str = "us-gaap/total/intangible-assets@1";
+/// The ID of the line total rule of [`CashFlowConcept::DividendsPaid`].
+pub const DIVIDENDS_PAID_TOTAL_RULE: &str = "us-gaap/total/dividends-paid@1";
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
@@ -1831,4 +1842,38 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         CASH_AND_EQUIVALENTS_TOTAL_RULE,
     )
     .with_blocking_lines(&["FederalFundsSold"], &["CashEquivalentsAtCarryingValue"]),
+    // The blocking line holds the finite-lived line and the software to sell, so the sum is too low
+    // next to it. `CapitalizedComputerSoftwareNet` alone is no blocking line, for the reason that the
+    // part rule gives.
+    LineTotalDefinition::new(
+        BalanceSheetConcept::IntangibleAssets.element(),
+        &[
+            "FiniteLivedIntangibleAssetsNet",
+            "IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+        ],
+        INTANGIBLE_ASSETS_TOTAL_RULE,
+    )
+    .with_blocking_lines(
+        &[
+            "IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization",
+        ],
+        &[],
+    ),
+    // `PaymentsOfOrdinaryDividends` holds both lines. It is no blocking line, for the reason that the
+    // part rule gives.
+    LineTotalDefinition::new(
+        CashFlowConcept::DividendsPaid.element(),
+        &[
+            "PaymentsOfDividendsCommonStock",
+            "PaymentsOfDividendsPreferredStockAndPreferenceStock",
+        ],
+        DIVIDENDS_PAID_TOTAL_RULE,
+    )
+    .with_blocking_lines(
+        &[
+            "PaymentsOfCapitalDistribution",
+            "PaymentsOfDividendsMinorityInterest",
+        ],
+        &[],
+    ),
 ];

@@ -41,6 +41,78 @@ belongs to the total but is not in the sum. If a filing reports one, the sum is 
    too low.
 5. **`Revenue` keeps its line total without blocking lines.** The measurement covers cash only.
 
+## Amendment 1: Dividends and Intangible Assets
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-23 |
+| Decided by | The project lead chose the lines in [STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2026-12-23. The agent of STA-844 chose the blocking lines |
+
+MetLife reports the dividends of common and of preferred stock and no total. JPMorgan Chase does the
+same for its two kinds of intangible assets.
+
+1. **`DividendsPaid`** is `PaymentsOfDividendsCommonStock` plus
+   `PaymentsOfDividendsPreferredStockAndPreferenceStock`. The blocking lines are
+   `PaymentsOfDividendsMinorityInterest` and `PaymentsOfCapitalDistribution`.
+2. **`PaymentsOfOrdinaryDividends` is the first part of `DividendsPaid`.** Only
+   `PaymentsOfCapitalDistribution` blocks it.
+3. **`PaymentsOfOrdinaryDividends` blocks neither the common dividends nor the sum**, although it
+   holds both lines. Consolidated Edison, RLI, Radian, Corebridge, Community Financial System, and
+   First Bancorp report it only for a subsidiary or for the parent. A block would remove their
+   common dividends, such as 1,166 million USD of Consolidated Edison.
+4. **`IntangibleAssets`** is `FiniteLivedIntangibleAssetsNet` plus
+   `IndefiniteLivedIntangibleAssetsExcludingGoodwill`. The blocking line is
+   `IntangibleAssetFiniteLivedAndCapitalizedCostSoftwareToBeSoldLeasedOrMarketedAfterAccumulatedAmortization`,
+   which holds the finite-lived line and software. No filing of the measurement reports it.
+   `CapitalizedComputerSoftwareNet` does not block, as in the part rule. The blocking line does not
+   block the part `FiniteLivedIntangibleAssetsNet`. A filing with that subtotal and without an
+   indefinite-lived line gets a value that leaves the software out.
+
+Measured on the filings of the next section. A sum counts only if each line is other than zero:
+
+| Rule | Right | Wrong | New, banks and insurers | New, others |
+| ---- | ----- | ----- | ----------------------- | ----------- |
+| `PaymentsOfOrdinaryDividends` | 3 | 1 | 14 | 57 |
+| Dividend sum | 0 | 2 | 58 | 55 |
+| Intangible sum | 201 | 26 | 5 | 39 |
+
+- **No filing loses a value.** In 8 filings, `PaymentsOfOrdinaryDividends` replaces the common
+  dividends. The value changes by more than 0.5% in 3 of them, all funds that let shareholders
+  reinvest their dividends in new shares. The new value is right for two and wrong for one:
+
+  | Fund | Old, million USD | New, million USD | Cash paid is |
+  | ---- | ---------------- | ---------------- | ------------ |
+  | Main Street Capital | 378.0 | 339.3 | The new value. The old one less 37.9 of new shares is 340.1 |
+  | MSC Income Fund | 67.6 | 51.6 | The new value. The financing cash flow of 62.6 adds up only with it |
+  | Star Mountain Lower Middle-Market Capital | 12.3 | 23.3 | The old value. The new one holds 10.9 of new shares |
+
+  The part stays first. By definition it holds all ordinary dividends, and it is right for two of the
+  three funds. After the replay, gold shows the wrong value for Star Mountain.
+  A new value of this part can also hold reinvested dividends. No rule sees that.
+
+- **`PaymentsOfOrdinaryDividends`:** the wrong value is Noble, 317.6 million USD against a filed total
+  of 320.4.
+- **Dividend sum against a filed total:** only two filings report both lines and a total, and both
+  differ. The total of Community Bancorp equals its common dividends alone. The total of Cottonwood
+  Communities is 21.6 million USD, and its lines add up to 25.1.
+- **Dividend sum against the declared dividends:** the check adds `DividendsCommonStockCash` and
+  `DividendsPreferredStockCash`, or `DividendsCommonStock` and `DividendsPreferredStock` if a filing
+  lacks them. 93 of the 113 new sums have both. 50 agree within 0.5%, 34 more within 10%, and 9
+  differ by more. One of the 9, Associated Banc-Corp, reports the declared dividends as negative
+  numbers. Its payments are positive. Declared and paid dividends differ in timing, so a difference
+  does not prove an error.
+- **Intangible sum:** 5 of the 26 wrong sums are too low. None of the 5 filings reports
+  `CapitalizedComputerSoftwareNet`. As a blocking line, that element would stop 20 right sums, 3 that
+  are too high, and 2 new ones.
+- **A wrong intangible sum does not always come from the lines.** The lines of PepsiCo add up to
+  15,066 million USD, and its filed total is 500. A filed total wins over the sum, so none of the 26
+  sums reaches gold.
+
+The part rule changes, so its ID is `us-gaap/part/dividends-paid@2`.
+
+For fiscal year 2025, Bank of America gets dividends of 9,563 million USD, MetLife gets 1,703, and
+JPMorgan Chase gets intangible assets of 2,600.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of
@@ -98,5 +170,8 @@ values of the part are not in the sums, because the deposits block the part.
   `filing_templates` of the same units. The script was not committed.
 - The values of the two companies: the same units, filings `0001628280-26-008131` and
   `0000070858-26-000157`.
+- The dividends of MetLife: the same units, filing `0001099219-26-000013`.
+- The dividends of the three funds: the same units, filings `0001396440-26-000016` (Main Street
+  Capital), `0001535778-26-000026` (MSC Income Fund), and `0001140361-26-012276` (Star Mountain).
 - The count of empty values: STA-844, "Context".
 - `xbrl/src/us_gaap/taxonomy.rs` at `2156181`: the 2026 calculation arcs.
