@@ -38,6 +38,35 @@ Terms:
 3. **The lease starts at the clock read.** The 20 minutes of the margin cover the reads of the
    step, which the platform stops after the timeout of a plan step, 10 minutes.
 
+## Amendment 1: One Read Serves the Check and the Unit Keys
+
+Date: 2026-12-24. Decided by: the agent that wrote the change.
+
+### Reason
+
+After `acquire`, the step read the `unit_manifests` list files 4 times: twice for the check, and
+twice for the units that decide the unit keys. The time of the step grows with the count of list
+files.
+
+Measured on 2026-12-24 in `arkad-dev-516509`: the step took 177 s with 2,520 list files. Its limit
+is 600 s. The time is the run time of the execution of `series-plan` in `daily-run`, from 07:14:34
+to 07:17:31 UTC. The count is that of the objects below `unit_manifests/`. The last deploy before
+the run was commit `c879874`. Its code reads each file 12 times, 8 of them before `acquire`. Commit
+`67361af` merged after the run and added 2 reads before `acquire`.
+
+### Decision
+
+4. **After `acquire`, one read of the list files gives the counted series units and the units that
+   decide the unit keys.** The read is under the lease, so no other series run writes these units
+   then. Decisions 1 to 3 stand.
+
+### Consequences
+
+- The step reads the list files twice per plan: once before `acquire` and once after.
+- The last bullet of "Consequences" below changes in one point: the step reads the units that decide
+  the unit keys in the read of the check, not after it. The read stays under the lease.
+- The time of the step still grows with the count of list files.
+
 ## Options Considered
 
 Values of the planned job settings on 2026-11-29: a series task has a timeout of 30 minutes and 16

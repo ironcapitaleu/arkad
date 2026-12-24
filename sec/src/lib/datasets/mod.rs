@@ -29,8 +29,8 @@
 //!   `taxonomy_elements` unit and the `segment_axes` unit of one release, and their rows.
 //! - [`unit_write_error`]: The [`UnitWriteError`] of the writers of a unit and of a list file.
 //! - [`unit_reader`]: [`current_units()`], [`current_units_as_of()`], [`series_units()`],
-//!   their forms with no `inputs`, [`read_rows()`] with its [`RowFilter`], [`read_entities()`], and
-//!   [`read_unit_snapshot()`] with its [`UnitSnapshot`].
+//!   [`read_rows()`] with its [`RowFilter`], [`read_entities()`], [`read_unit_snapshot()`] with its
+//!   [`UnitSnapshot`], and [`read_plan_units()`] with its [`PlanUnits`].
 //! - [`unit_read_error`]: The [`UnitReadError`] of the reads.
 //! - [`schema_text`](mod@schema_text): The text form of a schema.
 //! - [`series_compare`]: [`compare_series()`], the rows that a series run writes for one entity.
@@ -87,9 +87,9 @@ pub use traits::{ArrowRow, PartOrder, SeriesChange, SeriesRow};
 pub use transform_unit_writer::{SourceRows, TransformUnitStart, TransformUnitWriter};
 pub use unit_read_error::UnitReadError;
 pub use unit_reader::{
-    CurrentUnits, RowFilter, UnitSnapshot, current_units, current_units_as_of,
-    current_units_without_inputs, read_entities, read_files, read_files_with_inputs, read_rows,
-    read_unit_snapshot, series_units, series_units_without_inputs,
+    CurrentUnits, PlanUnits, RowFilter, UnitSnapshot, current_units, current_units_as_of,
+    read_entities, read_files, read_files_with_inputs, read_plan_units, read_rows,
+    read_unit_snapshot, series_units,
 };
 pub use unit_write_error::UnitWriteError;
 pub use unit_writer::{UnitSpec, UnitStart, UnitWriter, WrittenUnit, input_digest};
