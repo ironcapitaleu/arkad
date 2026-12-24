@@ -66,7 +66,6 @@ Date: 2026-12-24. Decided by the agent of
    it.** Next to the three groups of the bank, only `gross-profit` shares one.
 2. **A failed core group, such as `gross-profit`, stops no group.** It says nothing about the lines of a
    bank.
-
 3. **The groups of the template run before the core groups in each pass.** `gross-profit` can
    otherwise derive a value before `bank-revenue` has the members that show its failure.
 
