@@ -73,9 +73,9 @@ Consequences:
 
 - A bank with a gross profit and a failed `bank-revenue` gets no derived `CostOfRevenue`.
 - If a bank has both lines of `bank-revenue` but no `Revenue`, `bank-revenue` gives it before
-  `gross-profit` can.
+  `gross-profit` can, unless `net-interest-income` fails and stops it.
 - If neither `bank-revenue` nor `bank-pretax-income` can give `Revenue`, `gross-profit` still can.
-  The bank groups then derive from that value, and no check can fail.
+  If each of the two groups lacks another member, no check can fail.
 - The order of [ADR 0013](0013-order-of-the-groups.md) holds for the core groups.
 
 ## Options Considered
