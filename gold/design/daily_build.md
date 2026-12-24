@@ -709,7 +709,7 @@ The files cover every company with a 10-K or 10-Q in silver, as
 - On 2026-12-04, silver in development holds 15,298 such companies. Their first filing is from
   2009-04-15.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
-  files and the two list files.
+  files, the two list files, and `layouts.json`.
 
 ## Cost
 
