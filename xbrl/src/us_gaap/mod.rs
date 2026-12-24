@@ -7834,8 +7834,7 @@ mod tests {
     }
 
     #[test]
-    fn should_add_the_intangible_assets_and_the_software_to_the_capital_expenditures_for_snowflake_2024()
-     {
+    fn should_add_the_software_and_leave_out_the_intangible_assets_for_snowflake_2024() {
         let facts = facts_of(&[
             ("PaymentsToAcquirePropertyPlantAndEquipment", "35086000"),
             ("PaymentsToAcquireIntangibleAssets", "28744000"),
@@ -7844,7 +7843,7 @@ mod tests {
 
         let expected_result = vec![(
             rule("us-gaap/total/capital-expenditures@1"),
-            BigDecimal::from(97_963_000),
+            BigDecimal::from(69_219_000),
             Confidence::Computed,
         )];
 
@@ -7860,17 +7859,16 @@ mod tests {
         // Another test covers `PaymentsForSoftware`, because it replaces two of these lines.
         let facts = facts_of(&[
             ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
-            ("PaymentsToAcquireIntangibleAssets", "2"),
+            ("PaymentsToAcquireEquipmentOnLease", "2"),
             ("PaymentsToDevelopSoftware", "4"),
             ("PaymentsToAcquireSoftware", "8"),
-            ("PaymentsToAcquireEquipmentOnLease", "16"),
-            ("PaymentsToAcquireMineralRights", "32"),
-            ("PaymentsToAcquireOtherProductiveAssets", "64"),
+            ("PaymentsToAcquireMineralRights", "16"),
+            ("PaymentsToAcquireOtherProductiveAssets", "32"),
         ]);
 
         let expected_result = vec![(
             rule("us-gaap/total/capital-expenditures@1"),
-            BigDecimal::from(127),
+            BigDecimal::from(63),
             Confidence::Computed,
         )];
 
@@ -7880,11 +7878,10 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_segment_capital_expenditures_when_only_the_company_reports_intangible_assets()
-     {
+    fn should_give_the_segment_capital_expenditures_when_only_the_company_reports_software() {
         let mut facts = facts_of(&[
             ("PaymentsToAcquirePropertyPlantAndEquipment", "100"),
-            ("PaymentsToAcquireIntangibleAssets", "5"),
+            ("PaymentsToDevelopSoftware", "5"),
             ("PaymentsToAcquirePropertyPlantAndEquipment", "60"),
         ]);
         facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
@@ -7914,6 +7911,25 @@ mod tests {
         let expected_result = vec![(
             rule("us-gaap/total/capital-expenditures@1"),
             BigDecimal::from(3),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Synopsys reports the purchase of a business as intangible assets.
+    #[test]
+    fn should_leave_out_the_intangible_assets_from_the_capital_expenditures_for_synopsys_2025() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "169454000"),
+            ("PaymentsToAcquireIntangibleAssets", "16681257000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(169_454_000),
             Confidence::Computed,
         )];
 
@@ -7963,10 +7979,7 @@ mod tests {
 
     #[test]
     fn should_give_no_capital_expenditures_when_the_filing_reports_no_property_and_equipment() {
-        let facts = facts_of(&[
-            ("PaymentsToAcquireIntangibleAssets", "2"),
-            ("PaymentsToDevelopSoftware", "4"),
-        ]);
+        let facts = facts_of(&[("PaymentsToDevelopSoftware", "4")]);
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
@@ -7990,10 +8003,10 @@ mod tests {
     }
 
     #[test]
-    fn should_derive_the_fourth_quarter_when_only_the_year_reports_intangible_assets() {
+    fn should_derive_the_fourth_quarter_when_only_the_year_reports_software() {
         let year = facts_of(&[
             ("PaymentsToAcquirePropertyPlantAndEquipment", "100"),
-            ("PaymentsToAcquireIntangibleAssets", "5"),
+            ("PaymentsToDevelopSoftware", "5"),
         ]);
         let nine_months = facts_of(&[("PaymentsToAcquirePropertyPlantAndEquipment", "70")]);
         let mut facts = over(date(2023, 1, 1), date(2023, 12, 31), year);

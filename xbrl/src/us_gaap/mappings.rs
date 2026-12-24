@@ -2586,13 +2586,13 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     ),
     // Property and equipment is the needed line. Without it, the filing often reports the capital
     // expenditures with a concept outside the list, and the other lines alone are too low.
-    // `PaymentForAcquisitionCryptoAsset` is a child of the total in the calculation tree. It is no
-    // line and no blocking line, because filers buy crypto assets as an investment.
+    // `PaymentsToAcquireIntangibleAssets` and `PaymentForAcquisitionCryptoAsset` are children of the
+    // total in the calculation tree. They are no lines and no blocking lines. Filers buy crypto assets as
+    // an investment, and they report licenses, crypto assets, and whole businesses as intangible assets.
     LineTotalDefinition::new(
         CashFlowConcept::CapitalExpenditures.element(),
         &[
             "PaymentsToAcquirePropertyPlantAndEquipment",
-            "PaymentsToAcquireIntangibleAssets",
             "PaymentsForSoftware",
             "PaymentsToDevelopSoftware",
             "PaymentsToAcquireSoftware",

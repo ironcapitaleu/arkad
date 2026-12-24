@@ -2305,18 +2305,22 @@ not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the fi
 ([ADR 0166](../docs/adr/0166-sum-of-the-capital-expenditure-lines.md)):
 
 - **The needed line** is `PaymentsToAcquirePropertyPlantAndEquipment`. Without it, there is no value.
-- **The other lines** are `PaymentsToAcquireIntangibleAssets`, `PaymentsForSoftware`,
+- **The other lines** are `PaymentsForSoftware`,
   `PaymentsToDevelopSoftware`, `PaymentsToAcquireSoftware`, `PaymentsToAcquireEquipmentOnLease`,
   `PaymentsToAcquireMineralRights`, and `PaymentsToAcquireOtherProductiveAssets`.
 - **Replaced parts.** `PaymentsForSoftware` holds the software that the company develops and the
   software that it buys. If it has a value other than zero, the sum leaves out these two lines.
 - **Blocking line.** `PaymentsForDelayedTaxExemptExchange` stops the sum.
-- **Crypto assets.** The sum leaves out `PaymentForAcquisitionCryptoAsset`, although the calculation
-  tree puts it below the total. The amount lands in the other line.
+- **Intangible assets and crypto assets.** The sum leaves out `PaymentsToAcquireIntangibleAssets` and
+  `PaymentForAcquisitionCryptoAsset`, although the calculation tree puts them below the total. They do
+  not block the sum. The amounts land in the other line.
+- **Known limit: a filed total can hold intangible assets.** So the values of two companies can differ in
+  what they cover.
 - **One line alone** also gets this rule and `Computed`. So the year and the nine months are of one
   kind, even if only the year reports a second line. The fourth quarter then gets a value.
 - **Known limit: fourth quarter.** If only the year reports a second line, the fourth quarter holds that
-  line for the whole year, so it is too high. The sum of the four quarters equals the year.
+  line for the whole year. It is too high if the filer paid a part of it in an earlier quarter. The sum of
+  the four quarters equals the year.
 - **Known limit: a line in a note.** If a filer reports a line only in a note, and property and
   equipment already holds the amount, the sum counts it twice.
 - **Known limit: segments.** The sum runs on each segment. A segment that reports only property and
