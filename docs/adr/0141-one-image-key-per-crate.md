@@ -93,15 +93,23 @@ The rule of Amendment 1 stays. Its consequence for `xbrl` does not hold, and nei
 
 Date: 2026-12-24. Decided by: the agent of
 [STA-325](https://linear.app/state-machine/issue/STA-325), accessed 2026-12-24. Reason: `api` gets an
-image of its own, and it is the first binary outside `sec` and `gold`.
+image, the first one outside `sec` and `gold`.
 
 1. **The call selects `-p sec -p gold -p api` for any set of binaries.** A feature that `api` turns
    on in a shared library also reaches the binaries of `sec` and `gold`. On 2026-12-24, 14 of their
    256 runtime libraries gain a feature, and none loses one (`cargo tree -e normal` for the musl
    target, with and without `-p api`).
-2. **A new image needs four edits:** its stage in the `Dockerfile`, its binary in the default of
-   `BINARIES`, its name in `cd.yaml`, and its key in `deploy/tofu/variables.tf`. Without the key,
-   the images build, and the deploy fails. A new package also needs its `-p` flag.
+   [ADR 0096](0096-database-backends-in-storage-behind-a-feature.md), Amendment 1, records the
+   effect of the feature `postgres`.
+2. **A new image needs five edits:** its stage in the `Dockerfile`, its binary in the default of
+   `BINARIES`, its name in `cd.yaml`, its key in `deploy/tofu/variables.tf`, and the same key in the
+   map `images` of each file in `deploy/tofu/tests/`. Without the key in `variables.tf`, the images
+   build, and the deploy fails. A new package also needs its `-p` flag.
+3. **A change to the code of `xbrl` builds all 6 images of CD,** because `api` depends on `xbrl`.
+   The 336 s of Amendment 2 and of "Consequences" cover 5 binaries. With `api` and
+   `taxonomy_elements`, the 7 binaries took 383 s on the runner of Container CI on 2026-12-24
+   ([run 51628192389](https://github.com/ironcapitaleu/arkad/actions/runs/51628192389), accessed
+   2026-12-24). That runner is not the machine of the 336 s.
 
 The item on a new image in "Consequences" does not hold.
 
