@@ -401,7 +401,8 @@ WITH RECURSIVE
   -- A ratio can hold a split of the earlier filing. Example: the earlier filing shows 1 for 5, but not
   -- for all dates. So this filing shows 1 for 20 and 1 for 100, and 1 for 100 holds the 1 for 5. Such a
   -- ratio does not count. If a company files twice on one day, `previous_filed` is also the date of
-  -- the filing itself, so `older` must be another filing. The window reads `candidates` once, and a self-join computes it again.
+  -- the filing itself, so `older` must be another filing. The window reads `candidates` once, and a
+  -- self-join computes it again.
   single_splits AS (
     SELECT * EXCEPT (company_ratios)
     FROM (
