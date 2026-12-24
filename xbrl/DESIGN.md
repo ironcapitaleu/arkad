@@ -1694,7 +1694,7 @@ fails. A member on the tested axis itself counts, whatever its name, such as `Co
 
 **Concepts.** The rule fills each concept below `Assets` in the roll-up tree, at any depth, and
 `TotalDebt`. `core` finds the first set from the placements, so a new concept below `Assets`
-joins without a change of the rule. The set holds only the groups of every company. A concept of a
+joins without a change of the rule. The set holds only concepts in the groups of every company. A concept of a
 template group, such as `LoansNet` in `bank-assets`, gets no sum. The rule does not fill `Assets`, `Liabilities`,
 another liability, equity, or a flow.
 

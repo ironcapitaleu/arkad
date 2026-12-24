@@ -844,8 +844,11 @@ mod tests {
 
     #[test]
     fn should_give_no_value_when_the_assets_of_a_member_are_blocked() {
+        let other = &[("ProductOrService", "Other")];
+        let mut blocked = value(&annual_report(), ASSETS, other, "1000000000");
+        blocked.value = CandidateValue::Blocked;
         let mut candidates = berkshire();
-        candidates[2].value = CandidateValue::Blocked;
+        candidates.extend([blocked, value(&annual_report(), CASH, other, "1000000000")]);
 
         let expected_result: Vec<Summary> = Vec::new();
 
