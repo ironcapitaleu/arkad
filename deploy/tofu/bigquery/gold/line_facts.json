@@ -35,6 +35,12 @@
       "description": "The rule of the standardized fact that the filed fact belongs to"
     },
     {
+      "name": "year_to_date_difference",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if gold takes the quarter from two year-to-date values, the later less the earlier"
+    },
+    {
       "name": "sign",
       "type": "INTEGER",
       "mode": "NULLABLE",

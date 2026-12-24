@@ -199,7 +199,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
-| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | None |
+| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | None |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -226,7 +226,8 @@ reader can add the facts up and check the value. The path of a fact has three st
 2. `statement_lines.sources` holds the standardized facts behind the line. A filed value and a fourth
    quarter of silver have one. A quarter from two year-to-date values has two, and the earlier one has the
    sign -1.
-3. `line_facts` joins each input with its amount in `mirror_filed_amounts`.
+3. `line_facts` joins each input with its amount in `mirror_filed_amounts`. `year_to_date_difference` is true
+   for a quarter from two year-to-date values.
 
 A fact that counts has no `reason`, and its `sign` is the product of three signs:
 

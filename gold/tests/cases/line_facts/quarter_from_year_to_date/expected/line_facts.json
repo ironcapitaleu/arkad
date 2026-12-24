@@ -11,7 +11,8 @@
     "value": 440000000,
     "fact_period_start": "2026-02-01",
     "fact_period_end": "2026-10-31",
-    "filing_id": "sec:0001640147-26-000030"
+    "filing_id": "sec:0001640147-26-000030",
+    "year_to_date_difference": true
   },
   {
     "cik": "0001640147",
@@ -25,6 +26,7 @@
     "value": 303000000,
     "fact_period_start": "2026-02-01",
     "fact_period_end": "2026-07-31",
-    "filing_id": "sec:0001640147-26-000020"
+    "filing_id": "sec:0001640147-26-000020",
+    "year_to_date_difference": true
   }
 ]

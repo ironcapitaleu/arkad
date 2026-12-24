@@ -48,6 +48,7 @@ WITH
       companies.currency,
       line.value AS line_value,
       source.rule,
+      ARRAY_LENGTH(line.sources) = 2 AS year_to_date_difference,
       source.sign
         * IF(
           input.quarters = 3 AND EXISTS (SELECT 1 FROM UNNEST(source.inputs) AS other WHERE other.quarters = 4),
@@ -96,6 +97,7 @@ WITH
     SELECT
       cik, block, period_end, concept, currency, filing_id, fact_period_end, quarters, period_sign,
       ANY_VALUE(rule) AS rule,
+      ANY_VALUE(year_to_date_difference) AS year_to_date_difference,
       ARRAY_AGG(element) AS elements
     FROM counted
     GROUP BY cik, block, period_end, concept, currency, filing_id, fact_period_end, quarters, period_sign
@@ -108,6 +110,7 @@ WITH
       period.period_end,
       period.concept,
       period.rule,
+      period.year_to_date_difference,
       period.period_sign AS sign,
       CASE
         WHEN amounts.value = 0 THEN 'zero'
@@ -141,11 +144,11 @@ WITH
     WHERE amounts.element NOT IN UNNEST(period.elements)
   )
 SELECT
-  cik, block, period_end, concept, rule, sign, CAST(NULL AS STRING) AS reason, element, value,
-  fact_period_start, fact_period_end, filing_id
+  cik, block, period_end, concept, rule, year_to_date_difference, sign, CAST(NULL AS STRING) AS reason,
+  element, value, fact_period_start, fact_period_end, filing_id
 FROM counted
 UNION ALL
 SELECT
-  cik, block, period_end, concept, rule, sign, reason, element, value, fact_period_start,
-  fact_period_end, filing_id
+  cik, block, period_end, concept, rule, year_to_date_difference, sign, reason, element, value,
+  fact_period_start, fact_period_end, filing_id
 FROM left_out
