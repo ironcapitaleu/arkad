@@ -79,8 +79,8 @@ Petroleum had no TTM net income.
   column to do so. 840 of them are zero, from year-to-date values that do not grow. 26 are negative, which
   is the subject of STA-952.
 - One line of one existing column changes: `OperatingExpenses` of FaZe Holdings at 2022-06-30, from
-  13,064,000 to 136,250 USD. Gold now subtracts two year-to-date values, and the first one is from the
-  shell company before the merger.
+  13,064,000 to 136,250 USD. Gold now subtracts two year-to-date values, and both are from the
+  filings of the shell company before the merger.
 - Four added quarters of two companies have no line, because their net income there is not in the
   currency of the company.
 - A wrong `NetIncome` period end can hide a real one within 75 days. This leaves out 83 quarters.
