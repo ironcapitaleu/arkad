@@ -208,26 +208,26 @@ WITH
       segments.cik,
       segments.axis,
       segments.fiscal_year_end,
-      company_revenue.value AS company_revenue,
+      revenue_lines.value AS company_revenue,
       SUM(segments.revenue) AS total_revenue,
       CASE
-        WHEN LOGICAL_AND(MOD(segments.revenue, 1000000) = 0) AND MOD(company_revenue.value, 1000000) = 0 THEN 1000000
-        WHEN LOGICAL_AND(MOD(segments.revenue, 1000) = 0) AND MOD(company_revenue.value, 1000) = 0 THEN 1000
+        WHEN LOGICAL_AND(MOD(segments.revenue, 1000000) = 0) AND MOD(revenue_lines.value, 1000000) = 0 THEN 1000000
+        WHEN LOGICAL_AND(MOD(segments.revenue, 1000) = 0) AND MOD(revenue_lines.value, 1000) = 0 THEN 1000
         ELSE 1
       END AS tolerance,
       ARRAY_AGG(STRUCT(segments.member, segments.revenue) ORDER BY segments.revenue DESC, segments.member) AS entries
     FROM segments
-    JOIN `${gold}.statement_lines` AS company_revenue
-      ON company_revenue.cik = segments.cik
-      AND company_revenue.block = 'annual'
-      AND company_revenue.concept = 'Revenue'
-      AND company_revenue.period_end = segments.fiscal_year_end
+    JOIN `${gold}.statement_lines` AS revenue_lines
+      ON revenue_lines.cik = segments.cik
+      AND revenue_lines.block = 'annual'
+      AND revenue_lines.concept = 'Revenue'
+      AND revenue_lines.period_end = segments.fiscal_year_end
     WHERE segments.parent_key = ''
       AND segments.revenue > 0
-      AND company_revenue.value > 0
-    GROUP BY segments.cik, segments.axis, segments.fiscal_year_end, company_revenue.value
+      AND revenue_lines.value > 0
+    GROUP BY segments.cik, segments.axis, segments.fiscal_year_end, revenue_lines.value
     HAVING COUNT(*) BETWEEN 2 AND 12
-      AND SUM(segments.revenue) > 1.01 * company_revenue.value
+      AND SUM(segments.revenue) > 1.01 * revenue_lines.value
   ),
   -- Each entry of such a year with its position by revenue, the largest first.
   overlap_entries AS (
