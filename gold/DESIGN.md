@@ -251,13 +251,20 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
-  - `NetIncome` values add period ends by the same rules after the latest `Revenue` period end of
-    the company in the block. They do so if the company has no `Revenue` there, or if its latest
-    `NetIncome` period end lies more than 400 days after its latest `Revenue` period end: five
-    quarters or two years. A bank, a fund, or a company without sales reports net income but no
-    revenue, and some companies stop tagging revenue. Their periods then hold their net income,
-    cash, debt, and equity. Their revenue, margins, and revenue growth stay `null` in a period
-    without `Revenue`.
+  - `NetIncome` values add period ends by the same rules in two places:
+    - **In a gap**: between two `Revenue` period ends of the company in the block. The end must lie at
+      least 75 days from the nearest `Revenue` period end on both sides. If two such ends lie less than
+      75 days apart, neither counts
+      ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)).
+    - **After the latest `Revenue` period end**, in two cases. The company has no `Revenue` in the
+      block, or its latest `NetIncome` period end lies more than 400 days after its latest `Revenue`
+      period end. A distance of more than 400 days means five quarters or two
+      years.
+
+    A bank, a fund, or a company without sales reports net income but no revenue. Some companies stop
+    tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their
+    net income, cash, debt, and equity. Their revenue, margins, and revenue growth stay `null` in a
+    period without `Revenue`.
 - **`lines`**: one array per standard concept, keyed by its name, such as `Revenue`.
   [`xbrl/DESIGN.md`, "Standard Concept Set"](../xbrl/DESIGN.md#standard-concept-set) lists the
   standard concepts and the statement of each. A line holds the current standardized facts of the

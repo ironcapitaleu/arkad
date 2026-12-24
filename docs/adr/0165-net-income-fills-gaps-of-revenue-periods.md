@@ -1,0 +1,127 @@
+# ADR 0165: Net Income Fills the Gaps Between Revenue Periods
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-24 |
+| Decided by | The agent of STA-998 |
+| Ticket | [STA-998](https://linear.app/state-machine/issue/STA-998), accessed 2026-12-24 |
+
+## Context
+
+`statement_periods` holds the period ends of a company: the columns of its statements. The `Revenue`
+values set them. `NetIncome` added a period end only after the latest `Revenue` period end. So a period
+with a net income and no revenue, between two periods with revenue, had no column.
+
+A **gap** is such a place between two `Revenue` period ends of one company and one block. The gold build
+of 2026-12-24 lost 65 quarter columns of 17 companies, because
+[ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) leaves some fourth quarters without a
+revenue. 64 of them lie in a gap. Older gaps hid 7,670 more quarter columns.
+
+`NetIncome` can also have a wrong period end, such as 2020-12-30 next to 2020-12-31. Such an end must not
+become a column.
+
+## Assumptions
+
+- The shortest quarter spans 12 weeks, 84 days. If a company reports shorter quarters, the rule hides
+  them in a gap.
+- `NetIncome` exists for almost every period. A period without `Revenue` and without `NetIncome` gets no
+  column.
+
+## Decision
+
+1. **A `NetIncome` period end in a gap is a period end of the block.** This holds for quarters and for
+   years.
+2. **It must lie at least 75 days from the nearest `Revenue` period end on both sides.**
+3. **If two such ends lie less than 75 days apart, neither counts.** The query does not decide
+   which one is right.
+4. **The rule after the latest `Revenue` period end stays**, with its limit of 400 days.
+
+## Options Considered
+
+Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for
+quarters:
+
+| Option | Quarters added | Companies |
+| ------ | -------------- | --------- |
+| **A (chosen)** | 7,734 | 1,532 |
+| B: every end in a gap | 8,267 | 1,707 |
+| C: A without decision 3 | 7,817 | 1,534 |
+| D: every `NetIncome` period end | 60,185 | 5,868 |
+
+- **The limit of 75 days** separates two groups. The ends of option B lie 1 to 62 days from the nearest
+  `Revenue` period end (450 ends), or 80 days and more (7,817 ends). No end lies between 63 and 79 days.
+- **Option C** adds pairs such as 2021-12-30 and 2021-12-31, or a calendar quarter next to a fiscal
+  quarter that ends one month later.
+- **Option D** also adds 42,819 quarters before the first revenue of a company, and it ends the wait for
+  a late `Revenue` of the newest quarter.
+
+For years, option A adds 742 columns of 360 companies.
+
+### Effect on the Segments
+
+`segments.sql` takes its fiscal years from the annual period ends. The part of the query that picks the
+values ran on DuckDB with the old and the new period ends. The labels and the templates stayed out,
+so the effect on the columns `name`, `name_source`, and `template` of existing rows is not measured.
+
+| Rows gained | Rows lost | Rows with another `member`, `parent_member`, or value |
+| ----------- | --------- | ----------------------------------------------------- |
+| 148, of 37 companies | 0 | 0 |
+
+### Effect on the Screener
+
+The old and the new `statement_periods.sql` ran on DuckDB on the same values, followed by
+`statement_lines.sql` and `screener.sql`. The old file gave all 375,178 period ends of the release of
+build `61d78260-1957-489c-9d75-18238935ef92`.
+
+| Column | Values gained | Lost | Changed |
+| ------ | ------------- | ---- | ------- |
+| `net_income_ttm` | 531 | 0 | 0 |
+| `free_cash_flow_ttm` | 112 | 0 | 0 |
+| `revenue_ttm` | 103 | 0 | 0 |
+| `net_margin_ttm` | 79 | 0 | 0 |
+| `revenue_growth_ttm` | 73 | 0 | 0 |
+| `operating_margin_ttm` | 70 | 0 | 0 |
+| `gross_margin_ttm` | 44 | 0 | 0 |
+| `pretax_margin_ttm` | 37 | 0 | 0 |
+| `research_development_share_ttm` | 26 | 0 | 0 |
+| `free_cash_flow_margin_ttm` | 16 | 0 | 0 |
+
+No other column of the screener changes.
+
+A TTM value needs four quarters in a row. A missing column broke the row, so companies such as Marathon
+Petroleum had no TTM net income.
+
+## Consequences
+
+- No period end is lost. 64 of the 65 columns of the ticket are back. The other one is the quarter of
+  On Deck Capital that ends on 2019-12-31. It lies after the latest `Revenue` period end and within the
+  limit of 400 days, so decision 4 leaves it out.
+- 926 of the added periods also get a `Revenue`: gold derives it from year-to-date values, and needs the
+  column to do so. 840 of them are zero, from year-to-date values that do not grow.
+- 26 of them are negative, all of them quarters. Each one gives a margin with a negative divisor. 4 of
+  the 103 gained `revenue_ttm` values contain such a quarter, and one of the four is negative itself.
+  So the company with the CIK 0001691906 gets margins with a negative TTM revenue.
+  STA-952 is the ticket for negative quarters.
+- One line of one existing column changes: `OperatingExpenses` of FaZe Holdings at 2022-06-30, from
+  13,064,000 to 136,250 USD. Gold now subtracts two year-to-date values, and both are from the
+  filings of the shell company before the merger.
+- Four added quarters of two companies have no line, because their net income there is not in the
+  currency of the company.
+- A wrong `NetIncome` period end can hide a real one within 75 days. This leaves out 83
+  period ends, the wrong ones included.
+
+## Open Questions
+
+- Do the quarters before the first `Revenue` of a company belong on its page? No ticket asks for it.
+
+## Sources
+
+- The silver values of the replay `base-2026-12-24T003538.132Z` in dev, read on 2026-12-24. No one
+  committed the scripts.
+- The gold release of build `61d78260-1957-489c-9d75-18238935ef92`, read on 2026-12-24: the 375,178 period
+  ends.
+- The gold releases of the builds `cfec6a72-fabb-47f6-bb13-7a584cd4bb3f` (2026-12-23) and
+  `fae0a591-f0b3-4d85-8fa7-b4df648f5a07` (2026-12-24), read on 2026-12-24: the comparison that gives the
+  65 lost columns.
+- The filings of FaZe Holdings behind the line of 2022-06-30: `0001213900-22-027224` and
+  `0001213900-22-047561`.

@@ -1,0 +1,16 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "metric": "net_margin",
+    "value": 0.3
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "metric": "net_margin",
+    "value": 0.2
+  }
+]
