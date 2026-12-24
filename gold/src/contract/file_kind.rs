@@ -1,6 +1,6 @@
 //! # File Kind
 //!
-//! Provides the [`FileKind`] that names one of the three kinds of file.
+//! Provides the [`FileKind`] that names one of the four kinds of file.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -13,6 +13,8 @@ pub enum FileKind {
     Screener,
     /// The file of one company at `companies/<cik>.json`.
     Company,
+    /// The statement rows of each industry template at `layouts.json`.
+    Layouts,
 }
 
 impl FileKind {
@@ -23,6 +25,7 @@ impl FileKind {
             "companies" => Some(Self::Companies),
             "screener" => Some(Self::Screener),
             "company" => Some(Self::Company),
+            "layouts" => Some(Self::Layouts),
             _ => None,
         }
     }
@@ -34,6 +37,7 @@ impl FileKind {
             Self::Companies => "companies",
             Self::Screener => "screener",
             Self::Company => "company",
+            Self::Layouts => "layouts",
         }
     }
 }

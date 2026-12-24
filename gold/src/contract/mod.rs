@@ -35,19 +35,23 @@ pub const SCREENER_SCHEMA: &str = include_str!("../../contract/screener.schema.j
 /// The JSON Schema of a company file.
 pub const COMPANY_SCHEMA: &str = include_str!("../../contract/company.schema.json");
 
+/// The JSON Schema of the statement layouts.
+pub const LAYOUTS_SCHEMA: &str = include_str!("../../contract/layouts.schema.json");
+
 /// The number of characters of a schema error that a [`CheckFailure`] keeps. The text of a
 /// schema error holds the failing value, which can be a whole table.
 pub const MAX_SCHEMA_ERROR_CHARACTERS: usize = 500;
 
 /// Checks the body of a file against the contract of its kind.
 ///
-/// Creating a [`Contract`] compiles the three schemas once. The schemas check each `format`, so
+/// Creating a [`Contract`] compiles the four schemas once. The schemas check each `format`, so
 /// a date such as `2026-02-30` fails.
 #[derive(Debug)]
 pub struct Contract {
     companies: Validator,
     screener: Validator,
     company: Validator,
+    layouts: Validator,
 }
 
 impl Contract {
@@ -63,6 +67,7 @@ impl Contract {
             companies: validator(COMPANIES_SCHEMA),
             screener: validator(SCREENER_SCHEMA),
             company: validator(COMPANY_SCHEMA),
+            layouts: validator(LAYOUTS_SCHEMA),
         }
     }
 
@@ -78,6 +83,7 @@ impl Contract {
             FileKind::Companies => &self.companies,
             FileKind::Screener => &self.screener,
             FileKind::Company => &self.company,
+            FileKind::Layouts => &self.layouts,
         };
         validator.validate(body).map_err(|error| {
             let reason = format!("At '{}': {error}", error.instance_path());
@@ -165,6 +171,26 @@ mod tests {
 
         let result = contract
             .check(FileKind::Companies, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_an_other_row_has_no_terms() {
+        let contract = Contract::new();
+        let row = json!({"kind": "other", "concept": "Revenue", "label": "Other revenue", "depth": 1, "weight": 1});
+        let layout = json!({"income_statement": [row], "balance_sheet": [row], "cash_flow": [row]});
+        let body = json!({"schema_version": 1, "layouts": {
+            "industrial": layout, "bank": layout, "insurer": layout,
+            "broker_dealer": layout, "real_estate": layout
+        }});
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Layouts, &body)
             .err()
             .map(|failure| failure.check);
 

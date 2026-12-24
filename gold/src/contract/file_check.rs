@@ -10,7 +10,7 @@ use std::fmt::{self, Display, Formatter};
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FileCheck {
-    /// The kind of the row is `companies`, `screener`, or `company`.
+    /// The kind of the row is `companies`, `screener`, `company`, or `layouts`.
     Kind,
     /// The path fits the kind and the CIK of the row, such as `companies/<cik>.json`.
     Path,
