@@ -357,10 +357,10 @@ mod tests {
             .collect()
     }
 
-    /// Writes the terms of the last other line of `parent`: `*` marks a start, and brackets hold
+    /// Writes the terms of the other line of `parent`: `*` marks a start, and brackets hold
     /// the children.
     fn terms_of(rows: &[LayoutRow], parent: CanonicalElementKind) -> String {
-        let terms = rows.iter().rev().find_map(|row| match row.line() {
+        let terms = rows.iter().find_map(|row| match row.line() {
             LayoutLine::Other { parent: of, terms } if *of == parent => Some(terms),
             _ => None,
         });
@@ -749,7 +749,22 @@ Cash and Restricted Cash
     }
 
     #[test]
-    fn should_not_span_revenue_for_every_step_of_a_template() {
+    fn should_leave_out_an_item_of_a_step_when_the_layout_hides_its_concept() {
+        let mut builder = Builder::new(StatementKind::IncomeStatement, Template::Industrial);
+        let hidden = IncomeStatementConcept::InterestExpense.element();
+        let parent = IncomeStatementConcept::PretaxIncome.element();
+        builder.left_out.push(hidden);
+
+        let expected_result = "*Operating Income";
+
+        builder.step(parent, 0);
+        let result = terms_of(&builder.rows, parent);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_never_span_revenue_for_a_step_of_a_template() {
         let tree = Tree::of(StatementKind::IncomeStatement);
         let revenue = IncomeStatementConcept::Revenue.element();
         let steps = Template::ALL
