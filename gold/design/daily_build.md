@@ -852,8 +852,9 @@ If its input tables grow by about 48%, step 12 passes its cap, and the run fails
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The candidate units
 alone billed 29.70 GB on 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. The as-is units
 add 48.6 GB, the bytes that BigQuery named on 2026-12-24. A full silver replay
-changes every unit, so the guard stops the next run in the mode `daily`. If only the candidate units
-change, the guard can let the run pass, and the read then passes the cap of 20 GB of step 4. After a full
+changes every unit, so the guard stops the next run in the mode `daily`. If every
+candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
+cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
 The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB, and
