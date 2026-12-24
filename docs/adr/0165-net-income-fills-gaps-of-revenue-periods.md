@@ -63,8 +63,8 @@ For years, option A adds 742 columns of 360 companies.
 values ran on DuckDB with the old and the new period ends. The labels and the templates stayed out,
 so the effect on the columns `name`, `name_source`, and `template` of existing rows is not measured.
 
-| Rows gained | Rows lost | Rows with another member or value |
-| ----------- | --------- | --------------------------------- |
+| Rows gained | Rows lost | Rows with another `member`, `parent_member`, or value |
+| ----------- | --------- | ----------------------------------------------------- |
 | 148, of 37 companies | 0 | 0 |
 
 ### Effect on the Screener
