@@ -47,6 +47,10 @@ const INSURER_REQUIRED: &[CanonicalElementKind] = &[
     IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
 ];
 
+/// The concepts that an insurer shows on no row, because `Investments` holds them.
+const INSURER_WITHOUT_ROW: &[CanonicalElementKind] =
+    &[BalanceSheetConcept::ShortTermInvestments.element()];
+
 /// The checks of an insurer: its claims are at most its total costs.
 const INSURER_CHECKS: &[TemplateCheck] = &[TemplateCheck::new(
     "insurer-claims",
@@ -106,6 +110,18 @@ impl Template {
         bank.into_iter()
             .flatten()
             .chain(insurer.into_iter().flatten())
+    }
+
+    /// Returns the concepts that the layout of the template leaves out by name.
+    ///
+    /// Such a concept is no row and no term of an other line, but it still resolves. Only an
+    /// insurer has one. The subtotals that a step of the template replaces are not in the list.
+    #[must_use]
+    pub const fn concepts_without_row(self) -> &'static [CanonicalElementKind] {
+        match self {
+            Self::Insurer => INSURER_WITHOUT_ROW,
+            Self::Industrial | Self::Bank | Self::BrokerDealer | Self::RealEstate => &[],
+        }
     }
 
     /// Returns the checks between standard concepts that hold only for the template. Only an
@@ -526,6 +542,30 @@ mod tests {
     };
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+
+    #[test]
+    fn should_leave_only_the_short_term_investments_of_an_insurer_without_a_row_for_every_template()
+    {
+        let templates = Template::ALL;
+
+        let expected_result = vec![(
+            Template::Insurer,
+            BalanceSheetConcept::ShortTermInvestments.element(),
+        )];
+
+        let result: Vec<_> = templates
+            .iter()
+            .flat_map(|template| {
+                template
+                    .concepts_without_row()
+                    .iter()
+                    .map(|concept| (*template, *concept))
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     const fn should_implement_auto_traits_for_template() {
         implements_auto_traits::<Template>();
