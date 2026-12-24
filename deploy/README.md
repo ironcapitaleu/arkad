@@ -426,12 +426,15 @@ value with `env()`.
 
 - The first five values, each `SUPABASE_AUTH_EMAIL_SMTP_*` value, and both switches
   `SUPABASE_AUTH_EXTERNAL_*_ENABLED` are required. If a provider is on, its client ID and its secret
-  are required too. If one of these is empty, the job fails and names it, before the CLI runs. It
-  does not check the host, the login, and the sender of the mail server.
+  are required too. If one of these is empty, the job fails and names it, before the CLI runs. The
+  exceptions are `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_PASS`, `_ADMIN_EMAIL`, and
+  `_SENDER_NAME`: the job does not check them.
 - The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
   stay empty.
-- The project reports each secret only as a digest. So the log names a changed secret and never
-  shows its value.
+- The project reports each secret only as a digest, and no log shows its value. The comparison
+  lists each secret as "not compared", so it does not show a changed one. The push compares the
+  digests. It sends a secret only if the digest differs, and its log then lists the name with
+  `[secret]`.
 
 To set a value, run this command on a machine with a `gh` login as an admin of the repository. Use
 `gh secret set` for a secret:
@@ -447,12 +450,21 @@ provider, with the callback URL `https://<project_ref>.supabase.co/auth/v1/callb
 
 | App of `development` | Where a person changes it |
 | -------------------- | ------------------------- |
-| GitHub, `Arkadic (dev)` | [OAuth apps of the account](https://github.com/settings/developers) (accessed 2026-12-24) that registered the app |
+| GitHub, `Arkadic (dev)` | [OAuth apps](https://github.com/settings/developers) (accessed 2026-12-24) of the account `ElecDashi`, which registered the app |
 | Google, `Arkadic (dev)` | [Clients of the project `arkad-dev-516509`](https://console.cloud.google.com/auth/clients?project=arkad-dev-516509) (accessed 2026-12-24) |
 
-To replace a client secret, create a second secret in the app and set the GitHub secret. Then run
-`cd.yaml` by hand on `main`, and test the sign-in. Delete the old secret last, so the sign-in works
-at each step.
+To replace a client secret:
+
+1. Create a second secret in the app, and set the GitHub secret of the environment.
+2. Run `cd.yaml` by hand on `main`. The step "Push" lists `auth.external.<provider>.secret [secret]`
+   if it sends the new value.
+3. Take the old secret out of use, and test the sign-in at once. A sign-in before this step does not
+   test the new secret, because the provider accepts both.
+   - **Google:** disable the old secret. If the sign-in fails, enable it again
+     ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
+   - **GitHub:** delete the old secret. If the sign-in fails, the GitHub secret holds a wrong value.
+     Create another secret in the app, and repeat steps 1 and 2.
+4. At Google, delete the disabled secret after the sign-in works.
 
 ### The Comparison on a Pull Request
 

@@ -131,7 +131,11 @@ jobs:
         # A provider that is on needs its client ID and its secret, or no one can sign in with it.
         for provider in GOOGLE GITHUB; do
           enabled="SUPABASE_AUTH_EXTERNAL_${provider}_ENABLED"
-          [ "${!enabled}" = true ] || continue
+          case "${!enabled}" in
+            true) ;;
+            false | "") continue ;;
+            *) echo "::error::${enabled} must be 'true' or 'false', got '${!enabled}'"; missing=1; continue ;;
+          esac
           for name in "SUPABASE_AUTH_EXTERNAL_${provider}_CLIENT_ID" "SUPABASE_AUTH_EXTERNAL_${provider}_SECRET"; do
             if [ -z "${!name}" ]; then
               echo "::error::${enabled} is true, but the GitHub environment '${ENVIRONMENT_NAME}' has no value for ${name}"
@@ -146,8 +150,8 @@ jobs:
       with:
         version: 3.2.0
 
-    # Read-only: prints each setting that differs. The project reports a secret only as a digest,
-    # so the log names a changed secret and never shows its value.
+    # Read-only: prints each setting that differs. It compares no secret, and lists each one as "not
+    # compared". The step "Push" compares the digest of each secret, and names a changed one.
     - name: Compare
       run: supabase config diff --remote "${SUPABASE_PROJECT_REF}"
 
