@@ -1,0 +1,6 @@
+{
+  "description": "The trailing values of the fourth quarter are 60, 24, and 36, and its values are 100, 40, and 60. The TTM sums the trailing values, so the revenue is 360.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

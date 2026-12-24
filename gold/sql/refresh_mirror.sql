@@ -353,7 +353,7 @@ BEGIN
   END IF;
 
   -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. A
-  -- `DELETE` bills the size of the whole table, so a run without a changed unit skips it.
+  -- `DELETE` can bill the size of the whole table, so a run without a changed unit skips it.
   IF run_mode = 'full' OR changed_units > 0 THEN
     DELETE FROM `${gold}.mirror_share_totals` AS fact
     WHERE run_mode = 'full'

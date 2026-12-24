@@ -5,7 +5,8 @@
     "period_end": "2024-03-31",
     "concept": "Revenue",
     "value": 20,
-    "derived": false
+    "derived": false,
+    "trailing_value": 20
   },
   {
     "cik": "0000000001",
@@ -13,7 +14,8 @@
     "period_end": "2024-04-08",
     "concept": "Revenue",
     "value": 10,
-    "derived": false
+    "derived": false,
+    "trailing_value": 10
   },
   {
     "cik": "0000000001",
@@ -21,7 +23,8 @@
     "period_end": "2024-08-15",
     "concept": "Revenue",
     "value": 10,
-    "derived": false
+    "derived": false,
+    "trailing_value": 10
   },
   {
     "cik": "0000000001",
@@ -29,7 +32,8 @@
     "period_end": "2024-12-31",
     "concept": "Revenue",
     "value": 30,
-    "derived": false
+    "derived": false,
+    "trailing_value": 30
   },
   {
     "cik": "0000000001",
@@ -37,7 +41,8 @@
     "period_end": "2025-01-08",
     "concept": "Revenue",
     "value": 10,
-    "derived": false
+    "derived": false,
+    "trailing_value": 10
   },
   {
     "cik": "0000000001",
@@ -45,7 +50,8 @@
     "period_end": "2025-04-05",
     "concept": "Revenue",
     "value": 20,
-    "derived": false
+    "derived": false,
+    "trailing_value": 20
   },
   {
     "cik": "0000000001",
@@ -53,7 +59,8 @@
     "period_end": "2025-07-04",
     "concept": "Revenue",
     "value": 20,
-    "derived": false
+    "derived": false,
+    "trailing_value": 20
   },
   {
     "cik": "0000000001",
@@ -61,7 +68,8 @@
     "period_end": "2025-10-02",
     "concept": "Revenue",
     "value": 20,
-    "derived": false
+    "derived": false,
+    "trailing_value": 20
   },
   {
     "cik": "0000000001",
@@ -69,6 +77,7 @@
     "period_end": "2025-12-31",
     "concept": "Revenue",
     "value": 20,
-    "derived": false
+    "derived": false,
+    "trailing_value": 20
   }
 ]

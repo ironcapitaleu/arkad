@@ -1,0 +1,6 @@
+{
+  "description": "Silver derives the fourth quarter of GrossProfit itself, and the value equals the revenue less the cost. A later filing sets the gross profit of the year to 198. The trailing value is 198 less 180, so 18, not the 36 of the trailing revenue less the trailing cost.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -19,7 +19,7 @@ use uuid::Uuid;
 use xbrl::core::filing::EntityId;
 
 use super::entity_reader::{ENTITY_ID, ENTITY_SCHEME};
-use crate::datasets::implementations::{UnitFile, UnitKind};
+use crate::datasets::implementations::{UnitFile, UnitInput, UnitKind};
 use crate::datasets::{
     ArrowRow, ArrowRowError, PartLocation, PartOrder, SourceKind, TaskAttempt, TaskLocation,
     UnitManifestRow, WrittenUnit, write_part, write_task_manifest,
@@ -65,6 +65,20 @@ pub fn notes_unit(unit_key: &str, execution: u128) -> UnitManifestRow {
         ingestion_mode: IngestionMode::Backfill,
         // The list file of the task sets the time of the write.
         written_at: Timestamp::UNIX_EPOCH,
+    }
+}
+
+/// Returns `unit` with one input, a part of another dataset.
+pub fn with_one_input(unit: UnitManifestRow) -> UnitManifestRow {
+    let key = "candidates/source=notes/unit_key=2024q1/part-0.parquet";
+    UnitManifestRow {
+        inputs: vec![UnitInput {
+            key: key.to_owned(),
+            sha256: Sha256Digest::of(key),
+            requested_url: None,
+            produced_at: None,
+        }],
+        ..unit
     }
 }
 

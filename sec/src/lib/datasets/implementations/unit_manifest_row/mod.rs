@@ -100,6 +100,12 @@ impl UnitKind {
         }
     }
 
+    /// Returns whether a task of a series run writes units of this kind.
+    #[must_use]
+    pub const fn is_series(self) -> bool {
+        matches!(self, Self::SeriesBase | Self::SeriesDelta)
+    }
+
     /// Returns the kind whose text is `text`, or `None` if no kind has it.
     #[must_use]
     pub fn from_name(text: &str) -> Option<Self> {
