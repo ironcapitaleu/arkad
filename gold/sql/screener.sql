@@ -1,124 +1,30 @@
--- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies, gold.mirror_standardized_facts. Tickets: STA-711, STA-877.
+-- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877, STA-999.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
--- the latest four quarters of the quarterly block. `gold/DESIGN.md` says which value of a fourth
--- quarter they take.
+-- the latest four quarters of the quarterly block. They sum the `trailing_value` of each line, which
+-- `statement_lines.sql` computes. For a balance, it is the value of the line.
 WITH
-  flows AS (
-    SELECT facts.cik, facts.concept, facts.period_start, facts.period_end, facts.quarters, facts.value, facts.rule, facts.computed_at,
-      -- A narrow part or a line total can be lower than the total that a filing reports.
-      IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule
-    FROM `${gold}.mirror_standardized_facts` AS facts
-    JOIN `${gold}.companies` AS company
-      ON company.cik = facts.cik
-      AND company.currency = facts.unit
-    WHERE ARRAY_LENGTH(facts.dimensions) = 0
-      AND facts.quarters IN (1, 3, 4)
-      AND facts.value IS NOT NULL
-  ),
-  -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
-  -- with a period identity or from a closed group of such quarters.
-  -- Silver can take the year as originally filed, so the two can differ. If only one of the newest two
-  -- values has a weaker rule, they are of two kinds. The difference is then NULL, so the quarter and
-  -- the TTM have no value.
-  newest_year_differences AS (
-    SELECT
-      fourth.cik,
-      fourth.period_end,
-      fourth.concept,
-      IF(
-        year.by_weaker_rule = nine_months.by_weaker_rule,
-        year.value - nine_months.value - fourth.value,
-        NULL
-      ) AS difference
-    FROM flows AS fourth
-    JOIN flows AS nine_months
-      ON nine_months.cik = fourth.cik
-      AND nine_months.concept = fourth.concept
-      AND nine_months.quarters = 3
-      AND nine_months.period_end = DATE_SUB(fourth.period_start, INTERVAL 1 DAY)
-    JOIN flows AS year
-      ON year.cik = fourth.cik
-      AND year.concept = fourth.concept
-      AND year.quarters = 4
-      AND year.period_start = nine_months.period_start
-      AND year.period_end = fourth.period_end
-    WHERE fourth.quarters = 1
-      AND (fourth.rule LIKE 'core/period/%' OR fourth.rule LIKE 'core/roll-up/%')
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY fourth.cik, fourth.period_end, fourth.concept
-      ORDER BY fourth.computed_at DESC, fourth.period_start DESC, year.period_start DESC
-    ) = 1
-  ),
-  -- Gold derives a gross profit from the revenue and the cost of the quarter, so it takes the
-  -- differences of both.
-  gross_profit_differences AS (
-    SELECT
-      gross.cik,
-      gross.period_end,
-      'GrossProfit' AS concept,
-      IF(revenue_difference.cik IS NULL, 0, revenue_difference.difference)
-        - IF(cost_difference.cik IS NULL, 0, cost_difference.difference) AS difference
-    FROM `${gold}.statement_lines` AS gross
-    JOIN `${gold}.statement_lines` AS revenue
-      ON revenue.cik = gross.cik
-      AND revenue.block = gross.block
-      AND revenue.period_end = gross.period_end
-      AND revenue.concept = 'Revenue'
-    JOIN `${gold}.statement_lines` AS cost
-      ON cost.cik = gross.cik
-      AND cost.block = gross.block
-      AND cost.period_end = gross.period_end
-      AND cost.concept = 'CostOfRevenue'
-    LEFT JOIN newest_year_differences AS revenue_difference
-      ON revenue_difference.cik = gross.cik
-      AND revenue_difference.period_end = gross.period_end
-      AND revenue_difference.concept = 'Revenue'
-    LEFT JOIN newest_year_differences AS cost_difference
-      ON cost_difference.cik = gross.cik
-      AND cost_difference.period_end = gross.period_end
-      AND cost_difference.concept = 'CostOfRevenue'
-    LEFT JOIN newest_year_differences AS own_difference
-      ON own_difference.cik = gross.cik
-      AND own_difference.period_end = gross.period_end
-      AND own_difference.concept = 'GrossProfit'
-    WHERE gross.block = 'quarterly'
-      AND gross.concept = 'GrossProfit'
-      AND gross.derived
-      AND gross.value = revenue.value - cost.value
-      AND own_difference.cik IS NULL
-  ),
-  differences AS (
-    SELECT cik, period_end, concept, difference FROM newest_year_differences
-    UNION ALL
-    SELECT cik, period_end, concept, difference FROM gross_profit_differences
-  ),
-  -- A line without a row in `differences` keeps its value. A NULL difference makes the line NULL.
   quarter_lines AS (
     SELECT
       period.cik,
       period.period_end,
-      MAX(IF(line.concept = 'Revenue', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS revenue,
-      MAX(IF(line.concept = 'GrossProfit', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS gross_profit,
-      MAX(IF(line.concept = 'OperatingIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS operating_income,
-      MAX(IF(line.concept = 'PretaxIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS pretax_income,
-      MAX(IF(line.concept = 'NetIncome', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS net_income,
-      MAX(IF(line.concept = 'ResearchDevelopment', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS research_development,
-      MAX(IF(line.concept = 'OperatingCashFlow', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS operating_cash_flow,
-      MAX(IF(line.concept = 'CapitalExpenditures', line.value + IF(differences.cik IS NULL, 0, differences.difference), NULL)) AS capital_expenditures,
-      MAX(IF(line.concept = 'CashAndEquivalents', line.value, NULL)) AS cash_and_equivalents,
-      MAX(IF(line.concept = 'ShortTermInvestments', line.value, NULL)) AS short_term_investments,
-      MAX(IF(line.concept = 'LongTermDebt', line.value, NULL)) AS long_term_debt,
-      MAX(IF(line.concept = 'Equity', line.value, NULL)) AS equity
+      MAX(IF(line.concept = 'Revenue', line.trailing_value, NULL)) AS revenue,
+      MAX(IF(line.concept = 'GrossProfit', line.trailing_value, NULL)) AS gross_profit,
+      MAX(IF(line.concept = 'OperatingIncome', line.trailing_value, NULL)) AS operating_income,
+      MAX(IF(line.concept = 'PretaxIncome', line.trailing_value, NULL)) AS pretax_income,
+      MAX(IF(line.concept = 'NetIncome', line.trailing_value, NULL)) AS net_income,
+      MAX(IF(line.concept = 'ResearchDevelopment', line.trailing_value, NULL)) AS research_development,
+      MAX(IF(line.concept = 'OperatingCashFlow', line.trailing_value, NULL)) AS operating_cash_flow,
+      MAX(IF(line.concept = 'CapitalExpenditures', line.trailing_value, NULL)) AS capital_expenditures,
+      MAX(IF(line.concept = 'CashAndEquivalents', line.trailing_value, NULL)) AS cash_and_equivalents,
+      MAX(IF(line.concept = 'ShortTermInvestments', line.trailing_value, NULL)) AS short_term_investments,
+      MAX(IF(line.concept = 'LongTermDebt', line.trailing_value, NULL)) AS long_term_debt,
+      MAX(IF(line.concept = 'Equity', line.trailing_value, NULL)) AS equity
     FROM `${gold}.statement_periods` AS period
     LEFT JOIN `${gold}.statement_lines` AS line
       ON line.cik = period.cik
       AND line.block = period.block
       AND line.period_end = period.period_end
-    LEFT JOIN differences
-      ON differences.cik = line.cik
-      AND differences.period_end = line.period_end
-      AND differences.concept = line.concept
     WHERE period.block = 'quarterly'
     GROUP BY period.cik, period.period_end
   ),

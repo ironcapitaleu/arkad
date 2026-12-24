@@ -51,6 +51,12 @@
       "type": "DATE",
       "mode": "NULLABLE",
       "description": "The filing date of the value"
+    },
+    {
+      "name": "trailing_value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "What a flow of the quarter adds to a sum of four quarters. For a fourth quarter that silver derived, the newest year less the newest nine months. NULL if those two are of two kinds, and NULL in the block `annual`. A balance or a per-share value keeps its value and does not add over quarters"
     }
   ]
 }

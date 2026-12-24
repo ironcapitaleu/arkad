@@ -7,7 +7,8 @@
     "value": 10000000,
     "derived": false,
     "filing_id": "sec:0000000001-23-000001",
-    "filed": "2023-05-10"
+    "filed": "2023-05-10",
+    "trailing_value": 10000000
   },
   {
     "cik": "0000000001",
@@ -17,6 +18,7 @@
     "value": 100000000,
     "derived": false,
     "filing_id": "sec:0000000001-23-000001",
-    "filed": "2023-05-10"
+    "filed": "2023-05-10",
+    "trailing_value": 100000000
   }
 ]

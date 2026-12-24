@@ -138,13 +138,14 @@ The trailing twelve months (TTM) are the latest four quarters of a company. A TT
 of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
-For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes the newest year less the newest nine months,
-not the value of the quarterly block. Silver can derive that quarter from the year as originally
-filed. The sum would then keep the old basis, and the growth would compare two bases
+For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
+the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
+that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If only one of the newest two values
 has a rule of the kind `narrow-part` or `total`, the TTM is `null`, because its quarters can be of two
 kinds. The TTM does not compare the kinds of the other quarters. A gross profit that gold derives
-follows the revenue and the cost.
+follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
