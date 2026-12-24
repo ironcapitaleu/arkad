@@ -832,13 +832,14 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    than 1.01 times the `Revenue` of the company, the year loses each entry that one of these rules finds
    ([ADR 0170](../docs/adr/0170-leave-out-a-segment-that-contains-others.md)):
    - **Totals.** An entry that equals one smaller entry, or the sum of several, is a total, such as
-     `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is also
-     a total, if two or more others add up to that revenue within 5 %. A total goes only if the entries
-     exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. A total
-     and the smaller totals after it must also add up to half of the excess that the larger totals leave. If
-     that excess is 1 % of the revenue or less, the total goes only if the excess is
-     more than the rounding unit and the entries without any total equal the revenue. Of two entries with the same revenue, the one without an operating income goes. If they differ by the
-     rounding unit, the larger one goes.
+     `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is
+     also a total, if two or more others add up to that revenue within 5 %. A total goes only if the
+     entries exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. A
+     total and the smaller totals after it must also add up to half of the excess that the larger totals
+     leave. If that excess is 1 % of the revenue or less, the total goes only if the excess is more than
+     the rounding unit and the entries without any total equal the revenue. Of two entries with the same
+     revenue, the one without an operating income goes. If they differ by the rounding unit, the larger
+     one goes.
    - **Nested entries.** If a year loses no total, some inner entries can sit inside one outer entry.
      Without the inner entries, the rest adds up to the revenue. They make up 90 % or more of the outer
      entry, and no other entry is as large as they are. If several sets of inner entries match, the one with
