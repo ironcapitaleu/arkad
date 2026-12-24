@@ -89,6 +89,22 @@ The rule of Amendment 1 stays. Its consequence for `xbrl` does not hold, and nei
 "Consequences". A change to the code of `xbrl` builds the 4 `sec` images and `gold-export`, in about
 336 s. The 4 `sec` images alone take 281 s.
 
+## Amendment 3: The Shared Call Compiles `api`
+
+Date: 2026-12-24. Decided by: the agent of
+[STA-325](https://linear.app/state-machine/issue/STA-325), accessed 2026-12-24. Reason: `api` gets an
+image of its own, and it is the first binary outside `sec` and `gold`.
+
+1. **The call selects `-p sec -p gold -p api` for any set of binaries.** A feature that `api` turns
+   on in a shared library also reaches the binaries of `sec` and `gold`. On 2026-12-24, 14 of their
+   256 runtime libraries gain a feature, and none loses one (`cargo tree -e normal` for the musl
+   target, with and without `-p api`).
+2. **A new image needs four edits:** its stage in the `Dockerfile`, its binary in the default of
+   `BINARIES`, its name in `cd.yaml`, and its key in `deploy/tofu/variables.tf`. Without the key,
+   the images build, and the deploy fails. A new package also needs its `-p` flag.
+
+The item on a new image in "Consequences" does not hold.
+
 ## Options Considered
 
 Counted on 2026-12-21 over the last 60 merges to `main`, up to `5ce211d`, by the key of each
