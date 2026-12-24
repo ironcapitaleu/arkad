@@ -1,0 +1,72 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "us-gaap/alias/capital-expenditures@1",
+    "sign": 1,
+    "reason": null,
+    "element": "PaymentsToAcquireProductiveAssets",
+    "value": 900,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010"
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "us-gaap/alias/capital-expenditures@1",
+    "sign": 1,
+    "reason": "part_of_counted_fact",
+    "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "value": 700,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010"
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "OperatingCashFlow",
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "sign": 1,
+    "reason": null,
+    "element": "NetCashProvidedByUsedInOperatingActivities",
+    "value": 500,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010"
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "OperatingCashFlow",
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "sign": 1,
+    "reason": "covers_other_flows",
+    "element": "NetCashProvidedByUsedInDiscontinuedOperations",
+    "value": 20,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010"
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "OperatingCashFlow",
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "sign": 1,
+    "reason": "part_of_counted_fact",
+    "element": "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+    "value": 15,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010"
+  }
+]

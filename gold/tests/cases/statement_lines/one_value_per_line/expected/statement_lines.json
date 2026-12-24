@@ -8,7 +8,8 @@
     "derived": false,
     "filing_id": "sec:0000320193-23-000006",
     "filed": "2023-02-03",
-    "trailing_value": 28000000000
+    "trailing_value": 28000000000,
+    "sources": []
   },
   {
     "cik": "0000320193",
@@ -19,6 +20,7 @@
     "derived": false,
     "filing_id": "sec:0000320193-23-000006",
     "filed": "2023-02-03",
-    "trailing_value": 117154000000
+    "trailing_value": 117154000000,
+    "sources": []
   }
 ]

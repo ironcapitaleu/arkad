@@ -1,0 +1,6 @@
+{
+  "description": "The filing reports the total of the capital expenditures and of the operating cash flow. Each total counts, and its parts do not count a second time. The cash flow of the discontinued operations also covers other flows.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -207,6 +207,49 @@ again. The bound of 30 GB for a daily build stays.
 Consequences: such a month leaves about 143 GB of the free tier for other work. A second run in the mode
 `full`, on top of these 30 builds, leaves about 33 GB.
 
+## Amendment 5: The Bounds Are 36 GB per Daily Build and the Free Tier per Month
+
+Date: 2026-12-24. Decided by the agent of STA-1015
+([STA-1015](https://linear.app/state-machine/issue/STA-1015), accessed 2026-12-24).
+
+### Reason
+
+The table `line_facts` names the filed facts behind the cash flow values. The project owner calls this
+origin "absolutely critical". It adds about 4.1 GB to a daily build: 2.1 GB for the inputs in
+`build_mirror_standardized_facts`, 1.9 GB for `build_line_facts`, and 0.1 GB for `build_statement_lines`.
+A daily build then bills about 33.3 GB, above the bound of 30 GB.
+
+### Decision
+
+1. **The two bounds are 36 GB for a daily build and the free tier of 1,100 GB for a month.** They replace the
+   30 GB and the 900 GB, also in Amendment 4.
+2. **`inputs` and `sources` hold a value only for the concepts that `line_facts` shows.** The read of silver
+   costs the same for one concept as for all, because BigQuery bills whole columns.
+3. **The caps stay as they are.**
+
+### Consequences
+
+- Thirty daily builds bill about 1,000 GB. A month with one run in the mode `full` bills about 1,080 GB, so
+  about 20 GB stay for other work. Each 100 GB above the free tier costs about US$0.80.
+- A further line in `line_facts` adds little to the bill, because the build already reads the columns.
+- The numbers are estimates. The first daily builds after the merge give the measured ones.
+
+### Options Considered
+
+| Option | Bytes of a daily build | Why |
+| ------ | ---------------------- | --- |
+| **The inputs in the daily read (chosen)** | About 33.3 GB | Each value keeps its origin after every build |
+| The origin only in the mode `full` | About 29.2 GB | A value of a new filing has no origin until a person starts such a run |
+| Silver writes a short table of the two concepts | Not measured | It needs a new silver dataset and a second full replay |
+
+### Sources
+
+- The 2.1 GB: BigQuery refused both versions of `mirror_standardized_facts.sql` under a low cap on
+  2026-12-24 and named the bytes. The difference is 2.07 GB.
+- The 1.9 GB: the size of the columns of `statement_lines` that the step reads, about 1.1 GB, and of
+  `mirror_filed_amounts`, about 0.8 GB (ADR 0167).
+- The quote of the project owner: the chat of 2026-12-24.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

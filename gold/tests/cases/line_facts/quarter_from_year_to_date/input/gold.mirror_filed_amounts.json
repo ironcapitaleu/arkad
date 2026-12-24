@@ -1,0 +1,28 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000030",
+    "cik": "0001640147",
+    "element": "NetCashProvidedByUsedInOperatingActivities",
+    "period_start": "2026-02-01",
+    "period_end": "2026-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 440000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000020",
+    "cik": "0001640147",
+    "element": "NetCashProvidedByUsedInOperatingActivities",
+    "period_start": "2026-02-01",
+    "period_end": "2026-07-31",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 303000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

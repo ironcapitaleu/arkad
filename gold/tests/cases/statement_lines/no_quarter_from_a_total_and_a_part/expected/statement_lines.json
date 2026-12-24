@@ -8,6 +8,7 @@
     "derived": true,
     "filing_id": "sec:0000000001-14-000004",
     "filed": "2015-02-20",
-    "trailing_value": 125
+    "trailing_value": 125,
+    "sources": []
   }
 ]

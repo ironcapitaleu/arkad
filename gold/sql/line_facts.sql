@@ -1,0 +1,151 @@
+-- Table: line_facts. Inputs: gold.statement_lines, gold.mirror_filed_amounts. Tickets: STA-1015.
+-- One row per filed fact behind a value of the operating cash flow or of the capital expenditures: per
+-- CIK, block, period end, concept, and fact. A fact counts, or the value leaves it out for a `reason`.
+-- `gold/design/daily_build.md`, "Facts of a Line", gives the rules.
+WITH
+  -- One copy of each filed amount. A filing in an instance unit and in a Notes unit has it twice, and the
+  -- instance wins.
+  amounts AS (
+    SELECT cik, filing_id, element, period_start, period_end, quarters, unit, value, copy_rank
+    FROM `${gold}.mirror_filed_amounts`
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, filing_id, element, period_end, quarters, unit, copy_rank
+      ORDER BY source, unit_key DESC
+    ) = 1
+  ),
+  -- The elements that a value can leave out.
+  left_out_elements AS (
+    SELECT 'OperatingCashFlow' AS concept, element
+    FROM UNNEST([
+      'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations',
+      'NetCashProvidedByUsedInDiscontinuedOperations',
+      'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'
+    ]) AS element
+    UNION ALL
+    SELECT 'CapitalExpenditures' AS concept, element
+    FROM UNNEST([
+      'PaymentForAcquisitionCryptoAsset',
+      'PaymentsForDelayedTaxExemptExchange',
+      'PaymentsForSoftware',
+      'PaymentsToAcquireEquipmentOnLease',
+      'PaymentsToAcquireIntangibleAssets',
+      'PaymentsToAcquireMineralRights',
+      'PaymentsToAcquireOtherProductiveAssets',
+      'PaymentsToAcquirePropertyPlantAndEquipment',
+      'PaymentsToAcquireSoftware',
+      'PaymentsToDevelopSoftware'
+    ]) AS element
+  ),
+  -- Each input with its sign. A quarter that gold derives subtracts the inputs of its second source. A
+  -- fourth quarter that silver derives lists the inputs of the year, then of the nine months. The rule of
+  -- the cash roll-up subtracts each flow from the change in cash.
+  inputs AS (
+    SELECT
+      line.cik,
+      line.block,
+      line.period_end,
+      line.concept,
+      companies.currency,
+      line.value AS line_value,
+      source.rule,
+      source.sign
+        * IF(
+          input.quarters = 3 AND EXISTS (SELECT 1 FROM UNNEST(source.inputs) AS other WHERE other.quarters = 4),
+          -1,
+          1
+        ) AS period_sign,
+      IF(
+        source.rule LIKE 'core/roll-up/%' AND input.element NOT LIKE 'Cash%PeriodIncreaseDecrease%',
+        -1,
+        1
+      ) AS element_sign,
+      input.filing_id,
+      input.element,
+      input.period_end AS fact_period_end,
+      input.quarters,
+      input.copy_rank
+    FROM `${gold}.statement_lines` AS line
+    JOIN `${gold}.companies` AS companies ON companies.cik = line.cik
+    CROSS JOIN UNNEST(line.sources) AS source
+    CROSS JOIN UNNEST(source.inputs) AS input
+  ),
+  counted AS (
+    -- Each filed fact that counts. If a fact has no amount, or the facts of a value do not add up to it,
+    -- the value gets no row, so a row never claims a wrong origin.
+    SELECT
+      inputs.*,
+      inputs.period_sign * inputs.element_sign AS sign,
+      amounts.period_start AS fact_period_start,
+      amounts.value
+    FROM inputs
+    LEFT JOIN amounts
+      ON amounts.cik = inputs.cik
+      AND amounts.filing_id = inputs.filing_id
+      AND amounts.element = inputs.element
+      AND amounts.period_end = inputs.fact_period_end
+      AND amounts.quarters = inputs.quarters
+      AND amounts.copy_rank = inputs.copy_rank
+      AND amounts.unit = inputs.currency
+    QUALIFY
+      COUNTIF(amounts.value IS NULL) OVER line = 0
+      AND SUM(inputs.period_sign * inputs.element_sign * amounts.value) OVER line = inputs.line_value
+    WINDOW line AS (PARTITION BY inputs.cik, inputs.block, inputs.period_end, inputs.concept)
+  ),
+  -- The filed periods behind a value, with the elements that count in each.
+  counted_periods AS (
+    SELECT
+      cik, block, period_end, concept, currency, filing_id, fact_period_end, quarters, period_sign,
+      ANY_VALUE(rule) AS rule,
+      ARRAY_AGG(element) AS elements
+    FROM counted
+    GROUP BY cik, block, period_end, concept, currency, filing_id, fact_period_end, quarters, period_sign
+  ),
+  left_out AS (
+    -- The other facts of the same filing and period. `sign` is the sign that the fact would have.
+    SELECT
+      period.cik,
+      period.block,
+      period.period_end,
+      period.concept,
+      period.rule,
+      period.period_sign AS sign,
+      CASE
+        WHEN amounts.value = 0 THEN 'zero'
+        WHEN amounts.element = 'NetCashProvidedByUsedInDiscontinuedOperations' THEN 'covers_other_flows'
+        WHEN EXISTS (
+          SELECT 1
+          FROM UNNEST(period.elements) AS element
+          WHERE element IN ('NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquireProductiveAssets')
+        ) THEN 'part_of_counted_fact'
+        WHEN amounts.element IN ('PaymentForAcquisitionCryptoAsset', 'PaymentsToAcquireIntangibleAssets')
+          THEN 'not_capital_expenditure'
+        WHEN period.concept = 'CapitalExpenditures' THEN 'part_of_counted_fact'
+        ELSE 'part_of_operating_cash_flow'
+      END AS reason,
+      amounts.element,
+      amounts.value,
+      amounts.period_start AS fact_period_start,
+      amounts.period_end AS fact_period_end,
+      amounts.filing_id
+    FROM counted_periods AS period
+    JOIN amounts
+      ON amounts.cik = period.cik
+      AND amounts.filing_id = period.filing_id
+      AND amounts.period_end = period.fact_period_end
+      AND amounts.quarters = period.quarters
+      AND amounts.unit = period.currency
+      AND amounts.copy_rank = 0
+    JOIN left_out_elements
+      ON left_out_elements.concept = period.concept
+      AND left_out_elements.element = amounts.element
+    WHERE amounts.element NOT IN UNNEST(period.elements)
+  )
+SELECT
+  cik, block, period_end, concept, rule, sign, CAST(NULL AS STRING) AS reason, element, value,
+  fact_period_start, fact_period_end, filing_id
+FROM counted
+UNION ALL
+SELECT
+  cik, block, period_end, concept, rule, sign, reason, element, value, fact_period_start,
+  fact_period_end, filing_id
+FROM left_out

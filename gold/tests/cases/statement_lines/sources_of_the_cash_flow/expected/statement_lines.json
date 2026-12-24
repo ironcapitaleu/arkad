@@ -1,0 +1,67 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-04-30",
+    "concept": "OperatingCashFlow",
+    "value": 230,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000015",
+    "filed": "2026-05-29",
+    "trailing_value": 230,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/operating-cash-flow@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000015",
+            "element": "NetCashProvidedByUsedInOperatingActivities",
+            "period_end": "2026-04-30",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-07-31",
+    "concept": "OperatingCashFlow",
+    "value": 73,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000020",
+    "filed": "2026-08-28",
+    "trailing_value": 73,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/operating-cash-flow@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "NetCashProvidedByUsedInOperatingActivities",
+            "period_end": "2026-07-31",
+            "quarters": 2,
+            "copy_rank": 0
+          }
+        ]
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/operating-cash-flow@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000015",
+            "element": "NetCashProvidedByUsedInOperatingActivities",
+            "period_end": "2026-04-30",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ]
+      }
+    ]
+  }
+]

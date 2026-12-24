@@ -1,8 +1,10 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
 -- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
 -- same file defines it. A balance and a per-share value keep their value. This query computes it for the screener, because it already reads each fact.
+-- `sources` names the standardized facts behind a value of the operating cash flow or of the capital
+-- expenditures: one fact, or the two year-to-date facts of a derived quarter. `line_facts` reads it.
 WITH
   currencies AS (
     -- The unit of the Revenue value with the latest period end. If two units share that end, the
@@ -27,6 +29,8 @@ WITH
         facts.computed_at,
         facts.filing_id,
         filings.filed,
+        facts.rule,
+        facts.inputs,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- A narrow part or a line total can be lower than the total that a filing reports.
@@ -57,7 +61,8 @@ WITH
       facts.value,
       facts.by_period_rule AS derived,
       facts.filing_id,
-      facts.filed
+      facts.filed,
+      IF(ARRAY_LENGTH(facts.inputs) = 0, [], [STRUCT(1 AS sign, facts.rule, facts.inputs)]) AS sources
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -80,7 +85,8 @@ WITH
     WHERE block = 'quarterly'
   ),
   cumulative AS (
-    SELECT cik, concept, period_start, period_end, quarters, value, by_weaker_rule, filing_id, filed
+    SELECT
+      cik, concept, period_start, period_end, quarters, value, by_weaker_rule, filing_id, filed, rule, inputs
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -98,7 +104,12 @@ WITH
       later.value - earlier.value AS value,
       TRUE AS derived,
       later.filing_id,
-      later.filed
+      later.filed,
+      IF(
+        ARRAY_LENGTH(later.inputs) = 0,
+        [],
+        [STRUCT(1 AS sign, later.rule, later.inputs), STRUCT(-1 AS sign, earlier.rule, earlier.inputs)]
+      ) AS sources
     FROM quarter_ends
     JOIN cumulative AS later
       ON later.cik = quarter_ends.cik
@@ -188,6 +199,7 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
+      revenue.sources,
       revenue.trailing_value - cost.trailing_value AS trailing_value
     FROM reported_lines AS revenue
     JOIN reported_lines AS cost
@@ -230,6 +242,7 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
+      gross.sources,
       gross.trailing_value - income.trailing_value AS trailing_value
     FROM with_gross_profit AS gross
     JOIN with_gross_profit AS income
@@ -255,8 +268,8 @@ WITH
     ]) AS source
     WHERE gross.concept = 'GrossProfit' AND reported.cik IS NULL
   )
-SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value
+SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, sources
 FROM with_gross_profit
 UNION ALL
-SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value
+SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, sources
 FROM operating_expenses

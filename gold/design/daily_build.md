@@ -63,7 +63,8 @@ flowchart TD
         met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
-        sc --> files["Step 20<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
+        sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
+        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -113,7 +114,8 @@ is a UUID, so neither can hold a quote.
 | 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
-| 20 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
+| 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 5 GB |
+| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -189,7 +191,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
-| `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value` | `financials.*.lines`, `financials.*.derived` |
+| `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value`, `sources` | `financials.*.lines`, `financials.*.derived` |
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
 | `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
@@ -197,6 +199,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
+| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | None |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -212,6 +215,43 @@ holds it because that step already reads each fact
 split filed after the value. A row of `metrics` sets exactly one of `value` and `amount`. An amount
 metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share lines from
 `per_share_lines`, not from `statement_lines`.
+
+### Facts of a Line
+
+`line_facts` names the filed facts behind each value of `OperatingCashFlow` and `CapitalExpenditures`. A
+reader can add the facts up and check the value. The path of a fact has three steps:
+
+1. `mirror_standardized_facts.inputs` holds the inputs that silver names for the fact. Every other concept
+   has an empty list.
+2. `statement_lines.sources` holds the standardized facts behind the line. A filed value and a fourth
+   quarter of silver have one. A quarter from two year-to-date values has two, and the earlier one has the
+   sign -1.
+3. `line_facts` joins each input with its amount in `mirror_filed_amounts`.
+
+A fact that counts has no `reason`, and its `sign` is the product of three signs:
+
+| Sign | -1 if |
+| ---- | ----- |
+| Of the source | The source is the earlier year-to-date value |
+| Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
+| Of the element | The rule is a roll-up, and the element is not the change in cash. The operating cash flow is the change in cash less the other flows |
+
+The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
+the value gets no row. So the table never names a wrong origin.
+
+A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
+says why it does not count:
+
+| `reason` | Meaning |
+| -------- | ------- |
+| `zero` | The amount is zero, so it does not change the value |
+| `part_of_counted_fact` | A fact that counts already holds the amount |
+| `not_capital_expenditure` | A purchase of intangible or crypto assets is no capital expenditure |
+| `part_of_operating_cash_flow` | The fact covers only a part of the operating cash flow |
+| `covers_other_flows` | The fact also covers investing and financing cash flows |
+
+The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
+A value that is null has no row, so the table does not say why a value is missing.
 
 ## Staging
 
@@ -445,8 +485,8 @@ the filed total of the capital expenditures. Some children do not count, such as
 `PaymentsToAcquireIntangibleAssets`. The test `gold/tests/it/filed_amount_list.rs` compares the list with the
 crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
 
-A `copy_rank` above 0 is another copy of the fact in the same filing. No output table reads
-`mirror_filed_amounts`, so a new version of an as-is unit does not change `as_of`.
+A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
+`mirror_filed_amounts`. No file shows its rows, so a new version of an as-is unit does not change `as_of`.
 
 ### The Lock and the Ledger Check
 
@@ -781,7 +821,7 @@ rounded.
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | | None |
-| 2. `build_mirror_standardized_facts` | 7.04 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 2. `build_mirror_standardized_facts` | 7.04 GB | The four columns of `inputs` that `line_facts` needs add about 2.1 GB, the difference that BigQuery named on 2026-12-24. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.52 GB | | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.43 GB | The step billed less than the 1.71 GB of the three tables that its `DELETE` statements read. The cause is unknown. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares`. A run without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
 | 5. `build_mirror_member_labels` | 3.43 GB | | 20 GB |
@@ -799,7 +839,8 @@ rounded.
 | 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
 | 18. `build_segments` | 2.34 GB | | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
-| 20. `build_files` | 1.87 GB | | 5 GB |
+| 20. `build_line_facts` | About 1.9 GB | An estimate from the sizes of its input columns | 5 GB |
+| 21. `build_files` | 1.87 GB | | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, 1.64 GB.
@@ -812,23 +853,24 @@ changes every unit, so the guard stops the next run in the mode `daily`. If only
 change, the guard can let the run pass, and the read then passes the cap of 20 GB of step 4. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The steps of the table add up to 28.4 GB, and `mirror_filed_amounts` adds an estimate of 0.8 GB. So 30
-daily runs bill about 876 GB, 80% of the free tier of 1,100 GB. That leaves about 224 GB of each month for the other work in development. Each 100 GB above
+The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB, and
+`mirror_filed_amounts` adds an estimate of 0.8 GB. So a daily run bills about 33.3 GB, and 30 daily runs
+bill about 1,000 GB, 91% of the free tier of 1,100 GB. That leaves about 100 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 30 GB, or a month more than about 900 GB. Both numbers are under these
+daily build bills more than about 36 GB, or a month more than the free tier. Both numbers are under these
 bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 957 GB. Amendment 4 of ADR 0108
-allows it. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+A month with 29 daily runs and one run in the mode `full` bills about 1,080 GB. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
 10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
 `mirror_filed_amounts` adds an estimate of 0.8 GB, from about 4.5 million rows of about 170 bytes. The
 `DELETE` of step 4 can bill that size on a day with a changed as-is unit. The read of the 45,226 facts of
-one filing day adds about 0.01 GB. So a daily build bills about 29.2 GB
-([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)).
+one filing day adds about 0.01 GB
+([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
+from about 1.5 million rows.
 
 ## Access
 

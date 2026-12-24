@@ -1,0 +1,48 @@
+[
+  {
+    "cik": "0001640147",
+    "concept": "OperatingCashFlow",
+    "period_start": "2026-02-01",
+    "period_end": "2026-04-30",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 230,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000015",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000015",
+        "element": "NetCashProvidedByUsedInOperatingActivities",
+        "period_end": "2026-04-30",
+        "quarters": 1,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "OperatingCashFlow",
+    "period_start": "2026-02-01",
+    "period_end": "2026-07-31",
+    "quarters": 2,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 303,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000020",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000020",
+        "element": "NetCashProvidedByUsedInOperatingActivities",
+        "period_end": "2026-07-31",
+        "quarters": 2,
+        "copy_rank": 0
+      }
+    ]
+  }
+]

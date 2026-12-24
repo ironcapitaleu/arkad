@@ -1,4 +1,4 @@
--- Table: mirror_standardized_facts. Inputs: silver.standardized_facts_all_units, silver.findings_all_units_of_series. Tickets: STA-713, STA-824.
+-- Table: mirror_standardized_facts. Inputs: silver.standardized_facts_all_units, silver.findings_all_units_of_series. Tickets: STA-713, STA-824, STA-1015.
 -- One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with
 -- dimensions enters only as a one-year `Revenue` or `OperatingIncome`.
 -- The rule of the current row is in `gold/DESIGN.md`, "Current Rows". A fact with the key and the
@@ -41,7 +41,8 @@ SELECT
   rule,
   restated,
   filing_id,
-  computed_at
+  computed_at,
+  inputs
 FROM (
   SELECT
     LPAD(entity_id, 10, '0') AS cik,
@@ -56,6 +57,22 @@ FROM (
     restated,
     inputs[SAFE_OFFSET(0)].item.filing_id AS filing_id,
     computed_at,
+    -- The filed facts behind the value, in the order of silver. `line_facts` reads them. Every other
+    -- concept has an empty list.
+    IF(
+      concept IN ('OperatingCashFlow', 'CapitalExpenditures'),
+      ARRAY(
+        SELECT AS STRUCT
+          input.item.filing_id,
+          input.item.concept_name AS element,
+          input.item.period_end,
+          input.item.quarters,
+          input.item.copy_rank
+        FROM UNNEST(inputs) AS input WITH OFFSET AS position
+        ORDER BY position
+      ),
+      []
+    ) AS inputs,
     change
   FROM `${silver}.standardized_facts_all_units`
   WHERE unit_key IN UNNEST(current_unit_keys)
