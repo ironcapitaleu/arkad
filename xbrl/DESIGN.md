@@ -756,10 +756,12 @@ be the parent, the start, or a child. A child that is zero if absent counts as k
 - `net-change-in-cash` derives and checks only values of one scope. A derived value takes the scope
   of the members that carry one. If `NetChangeInCash` and `ExchangeRateEffect` differ in scope, the
   group derives nothing (see "Checks the Tree Gives").
-- In each pass, the rule visits the groups in the order in which they first appear in the tables
-  of "Roll-Up Tree". The first group that gives a value wins. The rule still checks every other
+- In each pass, the rule visits the closed groups of the template first. Then it visits the other
+  groups in the order in which they first appear in the tables of "Roll-Up Tree". The first group that gives a value wins. The rule still checks every other
   group that holds the member, so a disagreement is a `RollUpMismatch` finding.
   [ADR 0013](../docs/adr/0013-order-of-the-groups.md) records the order.
+- A failed group of a bank stops each closed group that shares a member with it (see "Lines of the
+  Bank").
 - The series key (`period_end`, `quarters`) does not tell a three-month value from a four-month
   value. If one concept has only a three-month value and another has only a four-month value,
   both enter one slot. The exact start tells them apart, so a group that holds both derives
@@ -2381,14 +2383,15 @@ the filer tags with its own concept or with a wrong one.
 two more rules:
 
 1. The order is `net-interest-income`, `bank-revenue`, `bank-pretax-income`.
-2. A closed group derives nothing if one of its members is also a member of another closed group
-   that only the template has and that fails its check. The rule holds in each pass, with the values
+2. If one of these groups fails its check, each closed group that shares a member with it derives
+   nothing. The rule holds in each pass, with the values
    derived so far. It stops a wrong `Revenue` from spreading. For example, Zions files a `Revenue`
    of 662 million USD, and `bank-revenue` fails. So `bank-pretax-income` derives nothing.
 
 Only the three groups above stop another group. They also stop `gross-profit`, which starts from
-the same `Revenue`. A failed `gross-profit` stops no group, because it says nothing about the lines
-of a bank. `failed_inputs` in `core/closed_group.rs` decides whether a group fails, for the
+the same `Revenue`. So the three groups run before `gross-profit` in each pass. A failed
+`gross-profit` stops no group
+([ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md), Amendment 1). `failed_inputs` in `core/closed_group.rs` decides whether a group fails, for the
 derivation and for `check_roll_ups`. So the group that stops another one also gets a
 `RollUpMismatch` finding.
 

@@ -67,7 +67,14 @@ Date: 2026-12-24. Decided by the agent of
 2. **A failed core group, such as `gross-profit`, stops no group.** It says nothing about the lines of a
    bank.
 
-Consequence: a bank with a gross profit and a failed `bank-revenue` gets no derived `CostOfRevenue`.
+3. **The groups of the template run before the core groups in each pass.** `gross-profit` can
+   otherwise derive a value before `bank-revenue` has the members that show its failure.
+
+Consequences:
+
+- A bank with a gross profit and a failed `bank-revenue` gets no derived `CostOfRevenue`.
+- If a bank files no `Revenue`, `bank-revenue` gives it before `gross-profit` can.
+- The order of [ADR 0013](0013-order-of-the-groups.md) holds for the core groups.
 
 ## Options Considered
 
