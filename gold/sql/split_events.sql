@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -372,7 +372,8 @@ WITH RECURSIVE
       filings.accepted,
       split.numerator,
       split.denominator,
-      MAX(previous.filed) AS previous_filed
+      MAX(previous.filed) AS previous_filed,
+      ARRAY_AGG(shown.period_end) AS dates
     FROM shown, UNNEST(shown.splits) AS split
     JOIN filings
       ON filings.cik = shown.cik
@@ -385,6 +386,29 @@ WITH RECURSIVE
     GROUP BY
       filings.cik, filings.filing_id, filings.filed, filings.accepted, split.numerator,
       split.denominator
+  ),
+  -- Two dates of one filing can show different ratios. The one with the latest earlier filing counts,
+  -- as in `average_splits`. With the same earlier filing, the smallest change counts: a larger one can
+  -- hold an older split that the earlier filing did not apply to all dates. A second ratio counts only
+  -- if one date shows both: `shown` divided the second one by the first, so they are two splits. If
+  -- one earlier filing gives ratios in both directions, the values of two dates are swapped, so these
+  -- ratios show no split.
+  filing_splits AS (
+    SELECT *
+    FROM (
+      SELECT
+        *,
+        FIRST_VALUE(dates) OVER (
+          PARTITION BY cik, filing_id
+          ORDER BY previous_filed DESC, ABS(LN(numerator / denominator)), numerator / denominator
+        ) AS first_dates,
+        COUNT(DISTINCT numerator > denominator) OVER (
+          PARTITION BY cik, filing_id, previous_filed
+        ) AS directions
+      FROM candidates
+    )
+    WHERE directions = 1
+      AND EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (
@@ -399,7 +423,7 @@ WITH RECURSIVE
         PARTITION BY cik, numerator, denominator
         ORDER BY filed, accepted, filing_id
       ) AS position
-    FROM candidates
+    FROM filing_splits
   ),
   -- For each event, the first later event of the same ratio filed nine or more months later.
   successors AS (
