@@ -47,8 +47,11 @@ const AXIS_RULES: [(SegmentAxisKind, &str); 3] = [
 /// The concept whose member values show that the members cover the company.
 const TESTED: CanonicalElementKind = BalanceSheetConcept::Assets.element();
 
-/// Sums the member values of each concept below `Assets` that has no value for the company, and
-/// returns one fact per filled slot, sorted by entity, date, unit, and concept.
+/// Sums the member values of each concept that the company reports only per member.
+///
+/// Returns one fact per filled slot, sorted by entity, date, unit, and concept. The concepts are those
+/// below `Assets` in the roll-up groups of every company. A concept of a template group, such as
+/// `LoansNet` in `bank-assets`, gets no sum.
 ///
 /// A slot is a concept, a date, and a unit, without dimensions. `candidates` holds the candidates of
 /// every filing of the entity, `series` the result of
@@ -62,8 +65,11 @@ const TESTED: CanonicalElementKind = BalanceSheetConcept::Assets.element();
 ///
 /// The newest filing that has a member value of the concept and one of `Assets` on one axis decides
 /// the slot. No older filing fills in. The members of an axis with a value of `Assets` **cover** the
-/// company if there are at least two, none of these values is blocked or negative, and they add up
-/// exactly to the consolidated `Assets` of the filing.
+/// company if all of these conditions hold:
+///
+/// - There are at least two of them.
+/// - None of their `Assets` values is blocked or negative.
+/// - These values add up exactly to the consolidated `Assets` of the filing.
 ///
 /// The sum needs a value of the concept from every covering member, and one scope for all of them.
 /// The consolidated `Assets` and each summed value must agree with the newest filing that reports the
@@ -72,6 +78,10 @@ const TESTED: CanonicalElementKind = BalanceSheetConcept::Assets.element();
 ///
 /// The fact has the confidence [`Confidence::Computed`] and the inputs of the summed values, sorted
 /// by member. It has `restated` if a summed value has it in `series`.
+///
+/// # Panics
+///
+/// Panics if a hardcoded rule ID breaks the form of [`RuleId`], which a unit test rules out.
 #[must_use]
 pub fn sum_segments(
     candidates: &[Candidate],
@@ -115,7 +125,7 @@ pub fn sum_segments(
     facts
 }
 
-/// Returns the concepts below `parent` in the roll-up tree, at any depth.
+/// Returns the concepts below `parent` in the groups of every company, at any depth.
 fn concepts_below(parent: CanonicalElementKind) -> BTreeSet<CanonicalElementKind> {
     let mut below = BTreeSet::new();
     let mut parents = vec![parent];
@@ -792,16 +802,76 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the `Assets` and the cash of a company and its two business segments. Each value of a
+    /// segment has the pair of its segment and `more_pairs`.
+    fn truck_and_finance(more_pairs: &[(&str, &str)]) -> Vec<Candidate> {
+        let truck = [&[("BusinessSegments", "Truck")], more_pairs].concat();
+        let finance = [&[("BusinessSegments", "FinancialServices")], more_pairs].concat();
+        vec![
+            value(&annual_report(), ASSETS, COMPANY, "300000000"),
+            value(&annual_report(), ASSETS, &truck, "200000000"),
+            value(&annual_report(), ASSETS, &finance, "100000000"),
+            value(&annual_report(), CASH, &truck, "20000000"),
+            value(&annual_report(), CASH, &finance, "10000000"),
+        ]
+    }
+
     #[test]
-    fn should_give_no_value_for_the_members_of_ford() {
-        let credit = &[("BusinessSegments", "FordCredit")];
-        let rest = &[("BusinessSegments", "CompanyExcludingFordCredit")];
-        let candidates = vec![
-            value(&annual_report(), ASSETS, COMPANY, "289160000000"),
-            value(&annual_report(), ASSETS, credit, "158000000000"),
-            value(&annual_report(), CASH, credit, "10000000000"),
-            value(&annual_report(), CASH, rest, "13000000000"),
-        ];
+    fn should_name_the_business_segment_rule_when_the_segments_cover_the_company() {
+        let candidates = truck_and_finance(&[]);
+
+        let expected_result = vec![summary(
+            CASH,
+            "30000000",
+            "core/segment-sum/business-segment@1",
+        )];
+
+        let result = sums_of(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_members_have_a_second_pair() {
+        let candidates = truck_and_finance(&[("ConsolidationItems", "OperatingSegments")]);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = sums_of(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_assets_of_a_member_are_blocked() {
+        let mut candidates = berkshire();
+        candidates[2].value = CandidateValue::Blocked;
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = sums_of(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_assets_of_the_company_are_blocked() {
+        let mut candidates = berkshire();
+        candidates[0].value = CandidateValue::Blocked;
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = sums_of(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_newest_assets_of_the_company_are_blocked() {
+        let mut newest = value(&later_report(), ASSETS, COMPANY, "1222176000000");
+        newest.value = CandidateValue::Blocked;
+        let mut candidates = berkshire();
+        candidates.push(newest);
 
         let expected_result: Vec<Summary> = Vec::new();
 

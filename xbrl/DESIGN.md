@@ -1567,7 +1567,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
-- **The segment sum**, which is not built, reads segment values and gives a consolidated value (see
+- **The segment sum** reads segment values and gives a consolidated value. No step runs it (see
   "Segment Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
 - `FactSet` and the statement output types take only values without dimensions. A segment value
@@ -1694,7 +1694,8 @@ fails. A member on the tested axis itself counts, whatever its name, such as `Co
 
 **Concepts.** The rule fills each concept below `Assets` in the roll-up tree, at any depth, and
 `TotalDebt`. `core` finds the first set from the placements, so a new concept below `Assets`
-joins without a change of the rule. It does not fill `Assets`, `Liabilities`,
+joins without a change of the rule. The set holds only the groups of every company. A concept of a
+template group, such as `LoansNet` in `bank-assets`, gets no sum. The rule does not fill `Assets`, `Liabilities`,
 another liability, equity, or a flow.
 
 **The value.** For one concept, the rule gives the sum over the covering members. Three
@@ -3528,7 +3529,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
   roles of the segment reconciliation (see "Segment Values").
 - `core/segment-sum/product@1`: the sum of the members of one axis that cover the company, by the kind
-  of the axis (see "Segment Sum"). No code uses this kind yet.
+  of the axis (see "Segment Sum"). No step runs it.
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 
