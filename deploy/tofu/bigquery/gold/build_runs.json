@@ -36,7 +36,7 @@
       "name": "as_of",
       "type": "DATE",
       "mode": "NULLABLE",
-      "description": "The date of the latest `written_at` among the current units of `standardized_facts`, `as_is_facts`, and `filings` in `unit_manifests`"
+      "description": "The date of the latest `written_at` among the current units of `standardized_facts`, `candidates`, and `filings` in `unit_manifests`"
     }
   ]
 }

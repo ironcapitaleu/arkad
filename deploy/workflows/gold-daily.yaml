@@ -2,7 +2,7 @@
 # `gold/design/daily_build.md`, "Daily Order", describes the steps.
 #
 # Argument, optional, as a map:
-#   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
+#   full: `true` makes `refresh_mirror` read every candidate unit and every as-is unit (mode `full`). Only a person sets it.
 #         Unset or `false` means mode `daily`: `refresh_mirror` reads the changed units only. Any
 #         other value fails the run before step 0.
 #   parent_execution: the execution ID of the `daily-run` that starts this run. Only `daily-run`

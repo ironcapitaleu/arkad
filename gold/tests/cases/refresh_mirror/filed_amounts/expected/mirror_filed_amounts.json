@@ -1,0 +1,41 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000040",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "period_start": "2026-02-01",
+    "period_end": "2026-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 22306000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000040",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquireIntangibleAssets",
+    "period_start": "2026-02-01",
+    "period_end": "2026-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 3100000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000040",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "period_start": "2026-02-01",
+    "period_end": "2026-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 22306000,
+    "copy_rank": 1,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

@@ -1,7 +1,8 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
--- It replaces the rows of the changed candidate units in `mirror_share_totals`,
--- `mirror_share_counts`, and `mirror_average_shares`, and writes one row of `build_runs`.
+-- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
+-- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
+-- `as_is_facts` in `mirror_filed_amounts`. It writes one row of `build_runs`.
 -- `gold/design/daily_build.md`, "Staging", describes each step.
 
 -- The tables have columns named `mode` and `build_id`. In a query, a column name wins over a
@@ -39,6 +40,42 @@ DECLARE share_concepts ARRAY<STRUCT<concept STRING, kind STRING, measure STRING>
   ('SharesBoughtBack', NULL, 'bought_back'),
   ('SharesBoughtAndRetired', NULL, 'bought_and_retired')
 ];
+-- Each US GAAP element that can give, or stop, a value of the operating cash flow or of the capital
+-- expenditures, and each child of the filed total of the capital expenditures. The test
+-- `filed_amount_list` of the crate `gold` compares the list with the crate `xbrl`.
+DECLARE amount_elements ARRAY<STRING> DEFAULT [
+  'CashAndCashEquivalentsPeriodIncreaseDecrease',
+  'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect',
+  'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect',
+  'CashPeriodIncreaseDecrease',
+  'CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations',
+  'CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations',
+  'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations',
+  'EffectOfExchangeRateOnCashAndCashEquivalents',
+  'EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations',
+  'EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations',
+  'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+  'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations',
+  'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations',
+  'NetCashProvidedByUsedInDiscontinuedOperations',
+  'NetCashProvidedByUsedInFinancingActivities',
+  'NetCashProvidedByUsedInFinancingActivitiesContinuingOperations',
+  'NetCashProvidedByUsedInInvestingActivities',
+  'NetCashProvidedByUsedInInvestingActivitiesContinuingOperations',
+  'NetCashProvidedByUsedInOperatingActivities',
+  'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
+  'PaymentForAcquisitionCryptoAsset',
+  'PaymentsForDelayedTaxExemptExchange',
+  'PaymentsForSoftware',
+  'PaymentsToAcquireEquipmentOnLease',
+  'PaymentsToAcquireIntangibleAssets',
+  'PaymentsToAcquireMineralRights',
+  'PaymentsToAcquireOtherProductiveAssets',
+  'PaymentsToAcquireProductiveAssets',
+  'PaymentsToAcquirePropertyPlantAndEquipment',
+  'PaymentsToAcquireSoftware',
+  'PaymentsToDevelopSoftware'
+];
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
   RAISE USING MESSAGE = FORMAT("[InvalidMode] The mode must be 'daily' or 'full', Reason: '%t'", run_mode);
@@ -54,18 +91,18 @@ CREATE OR REPLACE TEMP TABLE refresh_ledger AS
 SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, build_id, built_at
 FROM `${gold}.built_units`;
 
--- The current units of the three datasets that gold reads.
+-- The current units of the four datasets that gold reads.
 CREATE OR REPLACE TEMP TABLE refresh_current_units AS
 SELECT dataset, source, unit_kind, unit_key, execution_id, written_at, files
 FROM `${silver}.unit_manifests`
-WHERE dataset IN ('standardized_facts', 'candidates', 'filings');
+WHERE dataset IN ('standardized_facts', 'candidates', 'as_is_facts', 'filings');
 
--- Insert set: each current candidate unit with no ledger row of the same version. In the mode
--- `full`, every current candidate unit.
+-- Insert set: each current unit of `candidates` or `as_is_facts` with no ledger row of the same
+-- version. In the mode `full`, every such unit.
 CREATE OR REPLACE TEMP TABLE refresh_insert_set AS
 SELECT unit.*
 FROM refresh_current_units AS unit
-WHERE unit.dataset = 'candidates'
+WHERE unit.dataset IN ('candidates', 'as_is_facts')
   AND (
     run_mode = 'full'
     OR NOT EXISTS (
@@ -97,13 +134,22 @@ WHERE run_mode = 'full'
       AND unit.written_at = ledger.written_at
   );
 
+-- The units whose rows the transaction replaces. A replaced unit keeps its `source` and `unit_key`. The
+-- two datasets share their unit keys, so each `DELETE` also filters on `dataset`.
+CREATE OR REPLACE TEMP TABLE refresh_changed_units AS
+SELECT dataset, source, unit_key FROM refresh_delete_set
+UNION DISTINCT
+SELECT dataset, source, unit_key FROM refresh_insert_set;
+
 -- One statement sets every variable, because each statement that reads a table bills at least
 -- 10 MB. Only a filter on `unit_key` through a variable makes BigQuery skip the folders of the
 -- other units. A folder also holds the files of a replaced version or a failed attempt of its unit,
--- so the read keeps only the files that the manifests list.
+-- so the read keeps only the files that the manifests list. The keys cover both datasets, and the path of
+-- a file starts with its dataset, so a read skips a unit that changed only in the other dataset.
 SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths, changed_units) = (
   SELECT AS STRUCT
-    (SELECT DATE(MAX(written_at)) FROM refresh_current_units),
+    -- No file shows a filed amount, so `as_is_facts` does not move `as_of`.
+    (SELECT DATE(MAX(written_at)) FROM refresh_current_units WHERE dataset != 'as_is_facts'),
     (SELECT IFNULL(SUM(file.item.bytes), 0) FROM refresh_insert_set, UNNEST(files) AS file),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'instance'),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'notes'),
@@ -111,10 +157,10 @@ SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths, changed_u
     (SELECT COUNT(*) FROM refresh_insert_set) + (SELECT COUNT(*) FROM refresh_delete_set)
 );
 
--- Guard: a daily run reads at most 2 GB of Parquet files. It fails before it reads a candidate.
+-- Guard: a daily run reads at most 2 GB of Parquet files. It fails before it reads them.
 IF run_mode = 'daily' AND insert_bytes > 2000000000 THEN
   RAISE USING MESSAGE = FORMAT(
-    "[UnexpectedInsertSize] The changed candidate units hold more than 2 GB of files, run the mode 'full', Reason: '%d bytes'",
+    "[UnexpectedInsertSize] The changed units hold more than 2 GB of files, run the mode 'full', Reason: '%d bytes'",
     insert_bytes
   );
 END IF;
@@ -309,6 +355,39 @@ LEFT JOIN classes
   AND classes.unit_key = total.unit_key
 WHERE ARRAY_LENGTH(total.dimensions) = 0;
 
+-- Each filed amount of the listed elements for the whole company. A fact names its element without the
+-- year of the taxonomy. A rank above 0 is another copy of the fact in the same filing.
+CREATE OR REPLACE TEMP TABLE refresh_new_amounts AS
+SELECT
+  filing_id,
+  LPAD(entity_id, 10, '0') AS cik,
+  concept_name AS element,
+  period_start,
+  period_end,
+  quarters,
+  unit,
+  value_numeric AS value,
+  copy_rank,
+  source,
+  unit_key
+FROM (
+  SELECT *
+  FROM `${silver}.as_is_facts_all_units`
+  WHERE source = 'instance'
+    AND unit_key IN UNNEST(instance_keys)
+    AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
+  UNION ALL
+  SELECT *
+  FROM `${silver}.as_is_facts_all_units`
+  WHERE source = 'notes'
+    AND unit_key IN UNNEST(notes_keys)
+    AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
+)
+WHERE concept_family = 'us-gaap'
+  AND concept_name IN UNNEST(amount_elements)
+  AND ARRAY_LENGTH(dimensions) = 0
+  AND value_numeric IS NOT NULL;
+
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)
 SELECT run_id, run_started_at
@@ -352,19 +431,16 @@ BEGIN
     );
   END IF;
 
-  -- Replace the rows of each changed unit. A replaced unit keeps its `source` and `unit_key`. A
-  -- `DELETE` can bill the size of the whole table, so a run without a changed unit skips it.
+  -- Replace the rows of each changed unit. A `DELETE` can bill the size of the whole table, so a run
+  -- without a changed unit skips it.
   IF run_mode = 'full' OR changed_units > 0 THEN
     DELETE FROM `${gold}.mirror_share_totals` AS fact
     WHERE run_mode = 'full'
       OR EXISTS (
         SELECT 1
-        FROM (
-          SELECT source, unit_key FROM refresh_delete_set
-          UNION ALL
-          SELECT source, unit_key FROM refresh_insert_set
-        ) AS changed
-        WHERE changed.source = fact.source
+        FROM refresh_changed_units AS changed
+        WHERE changed.dataset = 'candidates'
+          AND changed.source = fact.source
           AND changed.unit_key = fact.unit_key
       );
 
@@ -381,12 +457,9 @@ BEGIN
     WHERE run_mode = 'full'
       OR EXISTS (
         SELECT 1
-        FROM (
-          SELECT source, unit_key FROM refresh_delete_set
-          UNION ALL
-          SELECT source, unit_key FROM refresh_insert_set
-        ) AS changed
-        WHERE changed.source = fact.source
+        FROM refresh_changed_units AS changed
+        WHERE changed.dataset = 'candidates'
+          AND changed.source = fact.source
           AND changed.unit_key = fact.unit_key
       );
 
@@ -403,12 +476,9 @@ BEGIN
     WHERE run_mode = 'full'
       OR EXISTS (
         SELECT 1
-        FROM (
-          SELECT source, unit_key FROM refresh_delete_set
-          UNION ALL
-          SELECT source, unit_key FROM refresh_insert_set
-        ) AS changed
-        WHERE changed.source = fact.source
+        FROM refresh_changed_units AS changed
+        WHERE changed.dataset = 'candidates'
+          AND changed.source = fact.source
           AND changed.unit_key = fact.unit_key
       );
 
@@ -420,6 +490,25 @@ BEGIN
       filing_id, cik, period_start, period_end, shares, earnings_per_share, filed, accepted, source,
       unit_key, net_income, net_income_to_parent, net_income_unit
     FROM refresh_new_averages;
+
+    DELETE FROM `${gold}.mirror_filed_amounts` AS fact
+    WHERE run_mode = 'full'
+      OR EXISTS (
+        SELECT 1
+        FROM refresh_changed_units AS changed
+        WHERE changed.dataset = 'as_is_facts'
+          AND changed.source = fact.source
+          AND changed.unit_key = fact.unit_key
+      );
+
+    INSERT INTO `${gold}.mirror_filed_amounts` (
+      filing_id, cik, element, period_start, period_end, quarters, unit, value, copy_rank, source,
+      unit_key
+    )
+    SELECT
+      filing_id, cik, element, period_start, period_end, quarters, unit, value, copy_rank, source,
+      unit_key
+    FROM refresh_new_amounts;
   END IF;
 
   DELETE FROM `${gold}.built_units` AS ledger

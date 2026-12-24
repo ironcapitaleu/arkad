@@ -1,0 +1,75 @@
+{
+  "clustering": [
+    "cik",
+    "element"
+  ],
+  "description": "One row per silver unit and filed amount of the whole company, for the elements behind the operating cash flow and the capital expenditures. A filing in an instance unit and in a Notes unit has each amount twice",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the fact"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "element",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The US GAAP element as filed, such as `PaymentsToAcquireIntangibleAssets`"
+    },
+    {
+      "name": "period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the period of the fact. Null if the source does not give it"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period of the fact"
+    },
+    {
+      "name": "quarters",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The length of the period in quarters"
+    },
+    {
+      "name": "unit",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The unit of the amount, such as `USD`"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The amount as filed"
+    },
+    {
+      "name": "copy_rank",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "The rank of the copy of the fact in its filing, 0 for the first"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the silver unit, such as `instance`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the silver unit that holds the fact"
+    }
+  ]
+}

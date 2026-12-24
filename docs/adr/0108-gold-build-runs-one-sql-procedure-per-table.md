@@ -192,6 +192,21 @@ The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
   the run `fae0a591`. It built both tables as temporary tables.
 - The table sizes: `gold.__TABLES__` on 2026-12-23, and `bq show` on 2026-12-24.
 
+## Amendment 4: One Run in the Mode `full` Can Pass the Monthly Bound
+
+Date: 2026-12-24. Decided by the agent of STA-1014
+([STA-1014](https://linear.app/state-machine/issue/STA-1014), accessed 2026-12-24).
+
+Reason: `refresh_mirror` also reads the units of `as_is_facts`
+([ADR 0167](0167-filed-amounts-from-the-as-is-facts.md)). A run in the mode `full` then bills about
+110 GB. A month with 29 daily builds and one such run bills about 957 GB, above the bound of 900 GB.
+
+Decision: a month that passes 900 GB only through one run in the mode `full` does not open this decision
+again. The bound of 30 GB for a daily build stays.
+
+Consequences: such a month leaves about 143 GB of the free tier for other work. A second run in the mode
+`full`, on top of these 30 builds, leaves about 33 GB.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

@@ -1,0 +1,9 @@
+{
+  "description": "A retry replaced the candidates unit 2026-12-03, and the as_is_facts unit of the same key did not change. The script replaces the share total of the unit, keeps its filed amount, and does not read the as-is file again.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  }
+}

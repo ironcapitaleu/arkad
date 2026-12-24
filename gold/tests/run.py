@@ -189,7 +189,12 @@ def run_case(case_dir, project, location):
             print(f"FAIL {name}: the script returned no rows of `{table}`")
             passed = False
             continue
-        passed &= compare(name, table, fields, rows, results[table])
+        ignored = case.get("ignore", {}).get(table, [])
+        rows, found = (
+            [{key: item for key, item in row.items() if key not in ignored} for row in table_rows]
+            for table_rows in (rows, results[table])
+        )
+        passed &= compare(name, table, fields, rows, found)
     if "_columns" in results:
         passed &= compare_columns(name, expected, results["_columns"])
     print(f"{'PASS' if passed else 'FAIL'} {name} (job {job_id}, {bytes_billed} bytes billed)")

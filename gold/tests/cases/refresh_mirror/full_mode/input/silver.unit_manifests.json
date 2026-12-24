@@ -46,5 +46,21 @@
         }
       }
     ]
+  },
+  {
+    "dataset": "as_is_facts",
+    "source": "notes",
+    "unit_kind": "notes_file",
+    "unit_key": "2025q4",
+    "execution_id": "exec-n",
+    "written_at": "2026-12-03T18:00:00Z",
+    "files": [
+      {
+        "item": {
+          "path": "as_is_facts/source=notes/unit_key=2025q4/v-n/part-0.parquet",
+          "bytes": 1000
+        }
+      }
+    ]
   }
 ]

@@ -1,0 +1,14 @@
+{
+  "description": "A retry replaced the as_is_facts unit 2026-12-03, and the candidates unit of the same key did not change. The script replaces the filed amounts of the unit and keeps the rows of the three share tables. A fact with dimensions, a fact of an element outside the list, a fact of another taxonomy, a fact without a number, and the file of the replaced version stay out. The as_is_facts unit is the newest, and as_of stays the date of the candidates unit.",
+  "sql": "refresh_mirror.sql",
+  "mode": "script",
+  "args": {
+    "mode": "daily",
+    "build_id": "build-1"
+  },
+  "ignore": {
+    "build_runs": [
+      "started_at"
+    ]
+  }
+}
