@@ -1,0 +1,6 @@
+{
+  "description": "The fourth quarter has a value of 42 and no trailing value. The TTM revenue is null.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

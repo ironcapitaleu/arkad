@@ -1,0 +1,80 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-10-01",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 28,
+    "rule": "core/roll-up/net-income-attribution@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 82,
+    "rule": "core/roll-up/net-income-attribution@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 90,
+    "rule": "core/roll-up/net-income-attribution@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 27,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-04-01",
+    "period_end": "2025-06-30",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 27,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2025-07-01",
+    "period_end": "2025-09-30",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 28,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

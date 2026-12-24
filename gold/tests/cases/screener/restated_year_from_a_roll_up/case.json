@@ -1,6 +1,0 @@
-{
-  "description": "Silver adds up NetIncome from the part of the parent and the noncontrolling interest. The newest year is 90, and the fourth quarter of 28 keeps the original year. The TTM is 90, not 110.",
-  "sql": "screener.sql",
-  "mode": "select",
-  "args": {}
-}

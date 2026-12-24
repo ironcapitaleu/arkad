@@ -58,7 +58,7 @@ flowchart TD
         se --> sh["Step 14<br/>build_shares<br/>in: mirror_share_totals, mirror_filings, split_events<br/>out: shares"]
         sh --> psl["Step 15<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 16<br/>build_metrics<br/>in: statement_lines, statement_periods, companies<br/>out: metrics"]
-        met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies,<br/>mirror_standardized_facts<br/>out: screener"]
+        met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> files["Step 20<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
@@ -108,7 +108,7 @@ is a UUID, so neither can hold a quote.
 | 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_filings`, `split_events` | `shares` | 5 GB |
 | 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 5 GB |
-| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies`, `mirror_standardized_facts` | `screener` | 5 GB |
+| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
 | 20 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
@@ -186,7 +186,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
-| `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed` | `financials.*.lines`, `financials.*.derived` |
+| `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value` | `financials.*.lines`, `financials.*.derived` |
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
 | `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
@@ -200,6 +200,11 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 `true`. The rule of [`../DESIGN.md`, "Derived Subtotals"](../DESIGN.md#derived-subtotals) applies
 to every company, in each block and period where `GrossProfit` or `OperatingExpenses` has no
 value. It fills both lines of Amazon, Meta, and Alphabet, and `OperatingExpenses` of Microsoft.
+`statement_lines.trailing_value` is what a flow of a quarter adds to a sum of four quarters. Only `screener`
+reads it. [`../DESIGN.md`, "`screener.json`"](../DESIGN.md#screenerjson) defines it. `statement_lines`
+holds it because that step already reads each fact
+([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
+
 `statement_lines.filed` is the filing date of the value. `per_share_lines` uses it to apply each
 split filed after the value. A row of `metrics` sets exactly one of `value` and `amount`. An amount
 metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share lines from
@@ -736,7 +741,8 @@ The sizes of the gold tables in development, from `bq show` on 2026-12-24:
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
 each step in the mode `daily`, from the workflow result of the run `fae0a591` on 2026-12-24. That run
-inserted 1 unit and deleted none, as `build_runs` says. Each value is rounded.
+inserted 1 unit and deleted none, as `build_runs` says. Step 17 has its own source. Each value is
+rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
@@ -757,33 +763,32 @@ inserted 1 unit and deleted none, as `build_runs` says. Each value is rounded.
 | 14. `build_shares` | 0.17 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
 | 16. `build_metrics` | 1.29 GB | | 5 GB |
-| 17. `build_screener` | 4.12 GB | It reads `mirror_standardized_facts` too, so its cost grows with that table | 5 GB |
+| 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
 | 18. `build_segments` | 2.34 GB | | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
 | 20. `build_files` | 1.87 GB | | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Of the steps with a cap of 5 GB, step 17 has the least room, 0.88 GB.
-If its input tables grow by about 20%, step 17 passes its cap, and the run fails before the export.
+Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, 1.64 GB.
+If its input tables grow by about 48%, step 12 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit. It billed 29.70 GB on
 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. A full silver replay changes
 every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 4 and fails. After a
 full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The daily run of 2026-12-24 billed 31.3 GB. So 30 daily runs bill about 940 GB, 85% of the free tier of
-1,100 GB. That leaves about 160 GB of each month for the other work in development. Each 100 GB above
+The steps of the table add up to 28.4 GB. So 30 daily runs bill about 850 GB, 77% of the free tier of
+1,100 GB. That leaves about 250 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 30 GB, or a month more than about 900 GB. The run of 2026-12-24 passes
-the first bound, and 30 such runs pass the second one. So the decision is open. STA-999 holds it, and
-the room of step 17 ([STA-999](https://linear.app/state-machine/issue/STA-999), accessed 2026-12-24).
+daily build bills more than about 30 GB, or a month more than about 900 GB. Both numbers are under these
+bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
 Runs in the mode `full` and replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
-of December 2026 up to 2026-12-23. Its usual month assumes daily builds
-of 25.8 GB, less than the 31.3 GB of 2026-12-24.
+of December 2026 up to 2026-12-23.
 
-The staging and output tables take 8.1 GB of the 10 GiB of free storage.
+On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
+10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
 
 ## Access
 

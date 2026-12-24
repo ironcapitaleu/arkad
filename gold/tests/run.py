@@ -409,9 +409,11 @@ def run_script(script, project, location, job_id):
     command = [
         "bq", "--quiet", f"--project_id={project}", f"--location={location}", "--format=json",
         "query", f"--job_id={job_id}", "--use_legacy_sql=false",
-        f"--maximum_bytes_billed={MAXIMUM_BYTES_BILLED}", script,
+        f"--maximum_bytes_billed={MAXIMUM_BYTES_BILLED}",
     ]
-    process = subprocess.run(command, capture_output=True, text=True)
+    # Linux limits one argument to 128 KiB, and the script of a fixture case can be longer. So `bq` reads
+    # the script from its standard input.
+    process = subprocess.run(command, input=script, capture_output=True, text=True)
     if process.returncode != 0:
         raise ScriptError(process.stdout + process.stderr, script)
     try:

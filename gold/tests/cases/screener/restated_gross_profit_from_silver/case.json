@@ -1,6 +1,0 @@
-{
-  "description": "Silver derives the fourth quarter of GrossProfit itself, and the value equals the revenue less the cost. A later filing sets the gross profit of the year to 198. The TTM takes that value, not the 216 of the revenue less the cost, so the margin is 0.55.",
-  "sql": "screener.sql",
-  "mode": "select",
-  "args": {}
-}

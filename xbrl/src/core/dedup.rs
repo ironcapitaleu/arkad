@@ -239,8 +239,7 @@ fn is_weaker(candidate: &Candidate) -> bool {
 
 /// Returns `true` if `rule` picks a narrow part or adds the lines of a total.
 ///
-/// `gold/sql/statement_lines.sql` and `gold/sql/screener.sql` compare the same two kinds. If you add a
-/// kind here, add it there too.
+/// `gold/sql/statement_lines.sql` compares the same two kinds. If you add a kind here, add it there too.
 pub(super) fn has_weaker_rule(rule: &RuleId) -> bool {
     [RuleId::NARROW_PART_KIND, RuleId::LINE_TOTAL_KIND].contains(&rule.kind())
 }

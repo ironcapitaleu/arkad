@@ -9,11 +9,11 @@ with `gold/tests/run.py`.
 
 The cases:
 
-- `metrics/fixture_<cik>/`: one case per company, because `bq` takes a script of at most
-  128 KiB. The input holds the lines that the metrics read, in both blocks.
+- `metrics/fixture_<cik>/`: one case per company, so a failed case names its company. The input holds
+  the lines that the metrics read, in both blocks.
 - `screener/fixture_companies/`: the lines that the screener reads, in the latest 8 quarters, and
   the latest 8 share counts of each company. The screener reads at most 8 quarters and the counts
-  of one year. `bq` takes a script of at most 128 KiB, so the case holds no other line.
+  of one year, so the case holds no other line.
 - `per_share_lines/fixture_companies/`: the per-share lines before the split adjustment. The
   fixtures hold the adjusted values. This script multiplies each by the splits filed after the
   filing of the value, and the case checks that the SQL divides them back. The splits come from
@@ -93,7 +93,11 @@ def write_screener_case(companies):
         for index in range(max(first, 0), len(quarterly["period_ends"])):
             period_end = quarterly["period_ends"][index]
             inputs["gold.statement_periods"].append({"cik": cik, "block": "quarterly", "period_end": period_end})
-            inputs["gold.statement_lines"].extend(line_rows(cik, "quarterly", quarterly, index, SCREENER_CONCEPTS))
+            # No fixture quarter comes from a restated year, so each quarter adds its own value.
+            inputs["gold.statement_lines"].extend(
+                {**line, "trailing_value": line["value"]}
+                for line in line_rows(cik, "quarterly", quarterly, index, SCREENER_CONCEPTS)
+            )
         shares = company["shares"]
         for index in range(max(len(shares["period_ends"]) - SCREENER_SHARE_COUNTS, 0), len(shares["period_ends"])):
             inputs["gold.shares"].append({

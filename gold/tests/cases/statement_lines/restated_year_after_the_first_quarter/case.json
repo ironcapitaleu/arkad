@@ -1,0 +1,6 @@
+{
+  "description": "A company sells a business in the fourth quarter of 2024. The 10-K of 2024 restates the year 2023 to 400, and silver keeps 180 for its fourth quarter. The value stays 180, and the trailing value is 400 less 540, so -140.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
