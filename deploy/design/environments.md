@@ -240,7 +240,8 @@ release combines it with the config
 
 `registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
 names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
-its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`.
+its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, `series`, `gold-export`,
+and `api`. No resource of the configuration runs the image `api`.
 
 On a push to `main` or a manual run, `cd.yaml` runs with the GitHub environment `development` and
 reads three of its variables:

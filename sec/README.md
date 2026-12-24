@@ -80,9 +80,9 @@ Each extract binary also builds an `SecClient` at startup. `ARKAD_SEC_USER_AGENT
 
 ### Container Images
 
-The `Dockerfile` at the repository root builds one image per binary: `backfill`, `daily_filings`, and `taxonomy_elements`. A shared build stage compiles every binary once, as static musl binaries with `cargo zigbuild`. Each final stage holds one binary on `gcr.io/distroless/static-debian13`, and its entrypoint runs that binary. No image holds an example. [Ingestion Paths](design/pipeline/ingestion_paths.md#deployment) describes the images.
+The `Dockerfile` at the repository root builds one image per binary, and its header lists every image. This section covers `backfill`, `daily_filings`, and `taxonomy_elements`. A shared build stage compiles every binary once, as static musl binaries with `cargo zigbuild`. Each final stage holds one binary on `gcr.io/distroless/static-debian13`, and its entrypoint runs that binary. No image holds an example. [Ingestion Paths](design/pipeline/ingestion_paths.md#deployment) describes the images.
 
-Build each image from the repository root:
+Build each of the three images from the repository root:
 
 ```sh
 docker build --target backfill -t arkad-backfill .
