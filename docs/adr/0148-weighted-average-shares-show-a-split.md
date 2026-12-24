@@ -278,6 +278,8 @@ The rule does not cover these cases:
   income check of Amendment 3 stops this for the averages only.
 - The ratio that does not count can hold an older split. If no other filing shows that split, gold
   misses it.
+- Rule 3 reads only the splits of the filing that the ratio compares with. If an older filing shows
+  the split, and more dates show the ratio that holds it, gold applies that split twice.
 - At 57 companies, a filing shows a split, and the next comparison shows its reverse. The two cancel
   each other out, except for the filings between them. No one has read them.
 

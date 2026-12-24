@@ -417,6 +417,7 @@ WITH RECURSIVE
       WHERE part.filing_id = ratio.filing_id
         AND part.previous_filed = ratio.previous_filed
         AND older.filed = ratio.previous_filed
+        AND older.filing_id != ratio.filing_id
         AND older.numerator * part.numerator * ratio.denominator
           = older.denominator * part.denominator * ratio.numerator
     )

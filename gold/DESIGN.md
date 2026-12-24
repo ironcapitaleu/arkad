@@ -637,6 +637,9 @@ Amendment 6):
    and 1 for 100. The 1 for 100 holds the 1 for 5.
 4. Of the other ratios, the one that more dates show counts, then the smallest change.
 
+Rule 3 reads only the splits of the filing that the ratio compares with. If an older filing shows the
+split, and more dates show the ratio that holds it, gold applies that split twice.
+
 If no other filing shows the older split, gold misses it. The filings before it then keep counts that
 are too large or too small by its ratio.
 
