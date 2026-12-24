@@ -79,12 +79,12 @@ variable "agent_members" {
 }
 
 variable "images" {
-  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`. Each value is `<repository>/<image name>@sha256:<digest>`."
+  description = "The image of each binary, by image name: `backfill`, `daily-filings`, `transform`, `series`, `gold-export`, and `api`. Each value is `<repository>/<image name>@sha256:<digest>`."
   type        = map(string)
 
   validation {
-    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series", "gold-export"])
-    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, `series`, and `gold-export`. Got '${join(", ", keys(var.images))}'."
+    condition     = toset(keys(var.images)) == toset(["backfill", "daily-filings", "transform", "series", "gold-export", "api"])
+    error_message = "The variable `images` must have exactly the keys `backfill`, `daily-filings`, `transform`, `series`, `gold-export`, and `api`. Got '${join(", ", keys(var.images))}'."
   }
 
   validation {

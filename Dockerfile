@@ -1,7 +1,8 @@
-# Container images for the binaries `backfill`, `daily_filings`, `gold-export`, `series`,
+# Container images for the binaries `api`, `backfill`, `daily_filings`, `gold-export`, `series`,
 # `taxonomy_elements`, and `transform`, one image per binary.
 #
 # Build from the repository root, one target per image:
+#   docker build --target api -t arkad-api .
 #   docker build --target backfill -t arkad-backfill .
 #   docker build --target daily-filings -t arkad-daily-filings .
 #   docker build --target gold-export -t arkad-gold-export .
@@ -36,13 +37,13 @@ RUN wheel_url="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIGLANG_VERSION}/js
     && rustup target add x86_64-unknown-linux-musl
 # The binaries to compile, separated by spaces. The default compiles every binary. CD passes only
 # the binaries of the images it builds, so one build compiles each crate once.
-ARG BINARIES="backfill daily_filings gold-export series taxonomy_elements transform"
+ARG BINARIES="api backfill daily_filings gold-export series taxonomy_elements transform"
 WORKDIR /arkad
 COPY . .
 # `--features` applies to each selected package that declares the feature, so only `sec` gets
-# `tracing-logging`. Both packages stay selected for any set of binaries, so cargo resolves the
+# `tracing-logging`. Every package stays selected for any set of binaries, so cargo resolves the
 # same features, and each binary is the same whichever others compile with it.
-RUN cargo zigbuild --release --locked -p sec -p gold --features tracing-logging \
+RUN cargo zigbuild --release --locked -p sec -p gold -p api --features tracing-logging \
         $(printf -- '--bin %s ' ${BINARIES}) \
         --target x86_64-unknown-linux-musl
 # An empty home directory to copy with its owner into the runtime stage.
@@ -59,6 +60,10 @@ COPY --from=build /out/etc/passwd /out/etc/group /etc/
 COPY --from=build --chown=10001:10001 /out/home/arkad /home/arkad
 USER 10001:10001
 WORKDIR /home/arkad
+
+FROM runtime AS api
+COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/api /usr/local/bin/api
+ENTRYPOINT ["/usr/local/bin/api"]
 
 FROM runtime AS backfill
 COPY --from=build /arkad/target/x86_64-unknown-linux-musl/release/backfill /usr/local/bin/backfill

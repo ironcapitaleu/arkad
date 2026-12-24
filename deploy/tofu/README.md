@@ -130,7 +130,7 @@ Run the commands in `deploy/tofu/`.
    `cd.yaml` pushes the images and lists their references in its job summary.
 
    ```bash
-   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>","gold-export":"<reference>"}'
+   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>","gold-export":"<reference>","api":"<reference>"}'
    ```
 
 3. Write the plan, and read it:
@@ -215,7 +215,8 @@ deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
 - A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
 
 The command that builds `TF_VAR_images` from the jobs in the state, after `run.sh` connected
-`deploy/tofu/` to the state of the environment:
+`deploy/tofu/` to the state of the environment. No job runs the image `api`, so the command finds
+none. Add the key `api` by hand, with the reference from the job summary of `cd.yaml`:
 
 ```bash
 export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job") | .values.template[0].template[0].containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"
