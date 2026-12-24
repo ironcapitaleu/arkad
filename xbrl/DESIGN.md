@@ -759,7 +759,8 @@ be the parent, the start, or a child. A child that is zero if absent counts as k
 - In each pass, the rule visits the closed groups of the template first. Then it visits the other
   groups in the order in which they first appear in the tables of "Roll-Up Tree". The first group that gives a value wins. The rule still checks every other
   group that holds the member, so a disagreement is a `RollUpMismatch` finding.
-  [ADR 0013](../docs/adr/0013-order-of-the-groups.md) records the order.
+  [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md), Amendment 1, puts the template
+  first. [ADR 0013](../docs/adr/0013-order-of-the-groups.md) records the order of the other groups.
 - A failed group of a bank stops each closed group that shares a member with it (see "Lines of the
   Bank").
 - The series key (`period_end`, `quarters`) does not tell a three-month value from a four-month
@@ -2428,7 +2429,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
-  fail. The derived members are then wrong, with no finding.
+  fail. The derived members are then wrong, with no finding. The same holds for a `Revenue` that
+  `gross-profit` derives from a filed `GrossProfit` and `CostOfRevenue`.
 - `Deposits` has no value for a filing that reports no total and splits its deposits into lines, such
   as `DepositsDomestic` next to `DepositsForeign`. The template rule adds these two lines, so the
   filing can still have the template `bank`.

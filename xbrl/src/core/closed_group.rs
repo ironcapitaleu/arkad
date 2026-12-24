@@ -1656,7 +1656,7 @@ mod tests {
     }
 
     #[test]
-    fn should_derive_no_line_of_a_bank_when_dedup_blocks_a_line_in_another_unit() {
+    fn should_stop_the_next_group_when_dedup_blocks_a_line_of_the_failed_group_in_another_unit() {
         let mut in_euro = income(IncomeStatementConcept::NoninterestIncome, "700");
         in_euro.unit = Unit::from_str("EUR")
             .expect("Given a hardcoded currency code, the parse should always succeed");
