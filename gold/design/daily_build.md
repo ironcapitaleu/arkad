@@ -47,7 +47,7 @@ flowchart TD
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: silver.unit_manifests, silver.standardized_facts_all_units,<br/>silver.findings_all_units_of_series<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
-        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares, built_units, build_lock, build_runs"]
+        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units,<br/>silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares,<br/>mirror_filed_amounts, built_units, build_lock, build_runs"]
         rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> mft["Step 7<br/>build_mirror_filing_templates<br/>in: silver.unit_manifests, silver.filing_templates_all_units<br/>out: mirror_filing_templates"]
@@ -218,7 +218,8 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 Six SQL files write the staging tables: `mirror_standardized_facts.sql`, `mirror_filings.sql`,
 `refresh_mirror.sql`, `mirror_member_labels.sql`, `mirror_segment_axes.sql`, and
 `mirror_filing_templates.sql`. All but `refresh_mirror.sql` read every current unit of their silver
-dataset each day. `refresh_mirror.sql` reads only the changed candidate units and as-is units, through the ledger.
+dataset each day. `refresh_mirror.sql` reads only the changed candidate units and as-is units, through
+the ledger.
 
 ### Full Reads of the Current Units
 
@@ -385,8 +386,8 @@ gives an income only in another currency, its column is null. Only `split_events
 table, so no file of gold holds an average.
 
 These three tables take their rows from one read of the candidate units. `mirror_filed_amounts` takes its
-rows from the as-is units. One ledger covers both datasets. A daily run
-fills the four tables only for the units that changed. A run in the mode `full` fills them for every unit.
+rows from the as-is units. One ledger covers both datasets. A daily run fills the four tables only for
+the units that changed. A run in the mode `full` fills them for every unit.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
 `written_at`, `build_id`, and `built_at`. Its key is all columns but `build_id` and `built_at`.
@@ -416,12 +417,14 @@ candidate units and as-is units of `silver.unit_manifests` with the snapshot:
    `build_id`.
 8. **Run.** Insert the row of `build_runs`.
 
-In the mode `full`, `refresh_mirror` empties `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, and the
-ledger. Every current candidate unit and as-is unit is in the insert set. The guard does not apply. Only a person starts the mode `full`,
-with the argument `full: true` of `gold-daily`. A run with a ledger that lacks one of the two datasets puts every
-unit of that dataset in the insert set. This read passes the cap of the mode `daily`, as "Cost" says, so it needs
-the mode `full`. The guard does not stop it, because the guard counts the bytes of the files, not the
-bytes billed.
+In the mode `full`, `refresh_mirror` empties the four staging tables and the ledger. Every current
+candidate unit and as-is unit is in the insert set. The guard does not apply. Only a person starts the
+mode `full`, with the argument `full: true` of `gold-daily`.
+
+A run with a ledger that lacks one of the two datasets puts every unit of that dataset in the insert set.
+This read needs the mode `full`. For `as_is_facts`, the guard stops the mode `daily`, because the files
+hold more than 2 GB. For `candidates`, the guard does not stop it, because the guard counts the bytes of
+the files, not the bytes billed. The read then passes the cap of the mode `daily`, as "Cost" says.
 
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
@@ -446,7 +449,7 @@ the filed total of the capital expenditures. Some children do not count, such as
 crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. No output table reads
-`mirror_filed_amounts` yet. STA-1008 (accessed 2026-12-24) writes the amounts into the company files.
+`mirror_filed_amounts`, so a new version of an as-is unit does not change `as_of`.
 
 ### The Lock and the Ledger Check
 
@@ -521,7 +524,7 @@ Without the filter, the read returns each row of the unit twice.
 
 `build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
 `inserted_units`, `deleted_units`, and `as_of`. `as_of` is the date of the latest `written_at`
-among the current units of `standardized_facts`, `candidates`, `as_is_facts`, and `filings` in
+among the current units of `standardized_facts`, `candidates`, and `filings` in
 `silver.unit_manifests`. `files.sql` writes it into each file.
 
 Only `daily-run` starts the job `gold-export`. A run of `gold-daily` that a person starts, such as
@@ -806,7 +809,7 @@ If its input tables grow by about 48%, step 12 passes its cap, and the run fails
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The candidate units
 alone billed 29.70 GB on 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. The as-is units
-add at most the 136 GB that "The Read of the Insert Set" gives. A full silver replay changes
+add about the 136 GB that "The Read of the Insert Set" gives. A full silver replay changes
 every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 4 and fails. After a
 full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 200 GB.
 
@@ -822,6 +825,10 @@ of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
 10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
+`mirror_filed_amounts` adds an estimate of 0.8 GB, from about 4.5 million rows of about 170 bytes. The
+`DELETE` of step 4 can bill that size on a day with a changed as-is unit. The read of the 45,226 facts of
+one filing day adds about 0.01 GB. So a daily build bills about 29.2 GB
+([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)).
 
 ## Access
 

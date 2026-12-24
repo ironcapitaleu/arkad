@@ -1,5 +1,5 @@
 {
-  "description": "The mode full empties mirror_share_totals and the ledger and reads every current candidate unit. The rows of a unit that left silver go too.",
+  "description": "The mode full empties the staging tables and the ledger, and reads every current unit of candidates and as_is_facts, also of the source notes. The rows of a unit that left silver go too.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

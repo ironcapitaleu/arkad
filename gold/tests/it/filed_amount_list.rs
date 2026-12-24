@@ -54,6 +54,7 @@ fn elements_of(aliases: &ConceptAliases) -> impl Iterator<Item = &ConceptName> {
             .chain(&parts.other_parts)
             .chain(parts.own_other_parts.iter().flat_map(|(_, others)| others))
             .chain(&parts.other_part_totals)
+            .chain(parts.parts_only_without.iter().flat_map(|(_, stops)| stops))
     });
     let lines = aliases.line_total.iter().flat_map(|total| {
         total

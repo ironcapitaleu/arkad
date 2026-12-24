@@ -192,6 +192,21 @@ The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
   the run `fae0a591`. It built both tables as temporary tables.
 - The table sizes: `gold.__TABLES__` on 2026-12-23, and `bq show` on 2026-12-24.
 
+## Amendment 4: The Cap of the Mode `full` Is 200 GB
+
+Date: 2026-12-24. Decided by the agent of STA-1014
+([STA-1014](https://linear.app/state-machine/issue/STA-1014), accessed 2026-12-24).
+
+Reason: `refresh_mirror` also reads the units of `as_is_facts`
+([ADR 0167](0167-filed-amounts-from-the-as-is-facts.md)). In the mode `full`, the candidates billed
+29.70 GB on 2026-12-24, and a read of all as-is units billed 136 GB on 2026-12-04. The sum of 166 GB passes
+the cap of 120 GB of part 5.
+
+Decision: `refresh_mirror` has a cap of 200 GB in the mode `full`. The other caps stay.
+
+Consequences: a run in the mode `full` bills about 200 GB, about US$1.60 above the free tier. The two
+bounds of "Consequences" stay in force.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

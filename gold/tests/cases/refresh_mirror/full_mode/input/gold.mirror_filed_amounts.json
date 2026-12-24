@@ -1,0 +1,15 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000040",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "period_start": "2026-02-01",
+    "period_end": "2026-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 1,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-11-30"
+  }
+]

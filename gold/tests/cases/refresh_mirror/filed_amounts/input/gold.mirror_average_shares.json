@@ -1,0 +1,14 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000040",
+    "cik": "0001640147",
+    "filed": "2026-12-03",
+    "accepted": "2026-12-03T21:30:00Z",
+    "source": "instance",
+    "unit_key": "2026-12-03",
+    "period_start": "2026-08-01",
+    "period_end": "2026-10-31",
+    "shares": 344000000,
+    "earnings_per_share": -0.9
+  }
+]
