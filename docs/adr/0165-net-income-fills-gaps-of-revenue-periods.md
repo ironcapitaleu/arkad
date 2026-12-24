@@ -44,12 +44,12 @@ quarters:
 | Option | Quarters added | Companies |
 | ------ | -------------- | --------- |
 | **A (chosen)** | 7,734 | 1,532 |
-| B: every end in a gap | 8,267 | not counted |
+| B: every end in a gap | 8,267 | 1,707 |
 | C: A without decision 3 | 7,817 | 1,534 |
 | D: every `NetIncome` period end | 60,185 | 5,868 |
 
-- **The limit of 75 days** separates two groups. The ends of option B lie 0 to 69 days from the nearest
-  `Revenue` period end (450 ends), or 80 days and more (7,817 ends). No end lies between 70 and 79 days.
+- **The limit of 75 days** separates two groups. The ends of option B lie 1 to 62 days from the nearest
+  `Revenue` period end (450 ends), or 80 days and more (7,817 ends). No end lies between 63 and 79 days.
 - **Option C** adds pairs such as 2021-12-30 and 2021-12-31, or a calendar quarter next to a fiscal
   quarter that ends one month later.
 - **Option D** also adds 42,819 quarters before the first revenue of a company, and it ends the wait for
