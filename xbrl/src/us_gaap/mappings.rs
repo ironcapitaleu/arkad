@@ -1200,7 +1200,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ConceptDefinition::new(
         CashFlowConcept::CapitalExpenditures.element(),
         // The payments for every productive asset, intangible assets and software included.
-        // `PaymentsToAcquirePropertyPlantAndEquipment` is a part. `PART_CONCEPTS` holds it.
+        // `PaymentsToAcquirePropertyPlantAndEquipment` is a line. `LINE_TOTAL_CONCEPTS` holds it.
         &["PaymentsToAcquireProductiveAssets"],
         CAPITAL_EXPENDITURES_RULE,
         false,
@@ -1633,8 +1633,6 @@ pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
 pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@2";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
 pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation-amortization@1";
-/// The ID of the part rule of [`CashFlowConcept::CapitalExpenditures`].
-pub const CAPITAL_EXPENDITURES_PART_RULE: &str = "us-gaap/part/capital-expenditures@1";
 /// The ID of the part rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_PART_RULE: &str = "us-gaap/part/dividends-paid@2";
 /// The ID of the part rule of [`CashFlowConcept::ShareRepurchases`].
@@ -2192,21 +2190,6 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         DEPRECIATION_AMORTIZATION_PART_RULE,
     ),
     PartDefinition::new(
-        CashFlowConcept::CapitalExpenditures.element(),
-        &["PaymentsToAcquirePropertyPlantAndEquipment"],
-        &[
-            "PaymentForAcquisitionCryptoAsset",
-            "PaymentsForDelayedTaxExemptExchange",
-            "PaymentsForSoftware",
-            "PaymentsToAcquireEquipmentOnLease",
-            "PaymentsToAcquireIntangibleAssets",
-            "PaymentsToAcquireMineralRights",
-            "PaymentsToAcquireOtherProductiveAssets",
-        ],
-        &[],
-        CAPITAL_EXPENDITURES_PART_RULE,
-    ),
-    PartDefinition::new(
         CashFlowConcept::DividendsPaid.element(),
         &["PaymentsOfOrdinaryDividends", "PaymentsOfDividendsCommonStock"],
         // The capital distributions are the sibling of `PaymentsOfOrdinaryDividends`. That part
@@ -2433,7 +2416,8 @@ impl LineTotalDefinition {
 
     /// Returns the definition with the replaced parts. Each entry names an upper line and its parts.
     /// If a filing reports the upper line with a value other than zero, the sum leaves out the parts.
-    /// The form needs [`NeededLines::AtLeastOne`], so that the parts count without the upper line.
+    /// The form does not work with [`NeededLines::Each`], because the parts must count without the
+    /// upper line.
     #[must_use]
     pub const fn with_replaced_parts(
         self,
@@ -2531,6 +2515,8 @@ pub const CASH_AND_EQUIVALENTS_TOTAL_RULE: &str = "us-gaap/total/cash-and-equiva
 pub const INTANGIBLE_ASSETS_TOTAL_RULE: &str = "us-gaap/total/intangible-assets@1";
 /// The ID of the line total rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_TOTAL_RULE: &str = "us-gaap/total/dividends-paid@1";
+/// The ID of the line total rule of [`CashFlowConcept::CapitalExpenditures`].
+pub const CAPITAL_EXPENDITURES_TOTAL_RULE: &str = "us-gaap/total/capital-expenditures@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentPurchases`].
 pub const INVESTMENT_PURCHASES_TOTAL_RULE: &str = "us-gaap/total/investment-purchases@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentProceeds`].
@@ -2598,6 +2584,30 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         ],
         &[],
     ),
+    // Property and equipment is the needed line. Without it, the filing often reports the capital
+    // expenditures with a concept outside the list, and the other lines alone are too low.
+    // `PaymentsToAcquireIntangibleAssets` and `PaymentForAcquisitionCryptoAsset` are children of the
+    // total in the calculation tree. They are no lines and no blocking lines. Filers buy crypto assets as
+    // an investment, and they report licenses, crypto assets, and whole businesses as intangible assets.
+    LineTotalDefinition::new(
+        CashFlowConcept::CapitalExpenditures.element(),
+        &[
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsForSoftware",
+            "PaymentsToDevelopSoftware",
+            "PaymentsToAcquireSoftware",
+            "PaymentsToAcquireEquipmentOnLease",
+            "PaymentsToAcquireMineralRights",
+            "PaymentsToAcquireOtherProductiveAssets",
+        ],
+        CAPITAL_EXPENDITURES_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::First)
+    .with_replaced_parts(&[(
+        "PaymentsForSoftware",
+        &["PaymentsToDevelopSoftware", "PaymentsToAcquireSoftware"],
+    )])
+    .with_blocking_lines(&["PaymentsForDelayedTaxExemptExchange"], &[]),
     // Filers split each of the next four flows over several concepts, and no filer reports all of
     // them. Some lines hold others in the calculation tree, such as `RepaymentsOfLongTermDebt`. The
     // sum still fits the filings better than the upper line alone, except for the replaced parts.

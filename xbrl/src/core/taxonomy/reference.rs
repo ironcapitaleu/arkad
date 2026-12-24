@@ -173,6 +173,8 @@ pub enum NeededLines {
     Each,
     /// At least one added line. The sum leaves out each line without a value.
     AtLeastOne,
+    /// The first added line. The sum leaves out each other line without a value.
+    First,
 }
 
 /// The place of a [`LineTotal`] in the order of the resolution.

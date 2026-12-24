@@ -425,6 +425,11 @@ pub struct FilingRows {
   `transform_version` 29 or later holds this scope. In a unit of version 27 or 28, the line has no
   scope. Such a line replaces the benefits of an older filing and wins over a newer combined line with
   the scope. The claims do not remove it. A full replay writes the unit again with the scope.
+- `StandardizeFiling` gives `CapitalExpenditures` from the sum of the filed lines if the filing reports no
+  total ([ADR 0166](../../../docs/adr/0166-sum-of-the-capital-expenditure-lines.md)). A unit of
+  `transform_version` 31 or later holds these values. In a unit of an older version, property and
+  equipment has the kind `part`. Silver derives no quarter from the two kinds, until a full replay
+  writes the unit again. The project lead starts the replay.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
