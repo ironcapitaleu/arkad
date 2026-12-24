@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates, gold.statement_lines. Tickets: STA-771, STA-824, STA-877, STA-1019.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -200,6 +200,25 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
+  -- The one-year `Revenue` of each company, in the unit of its latest value, as in `statement_lines`.
+  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
+  -- excess, so step 6 keeps more entries.
+  company_revenues AS (
+    SELECT cik, period_end, MAX(value) AS value
+    FROM (
+      SELECT
+        cik,
+        period_end,
+        quarters,
+        value,
+        unit,
+        FIRST_VALUE(unit) OVER (PARTITION BY cik ORDER BY period_end DESC, unit) AS currency
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+    ) AS revenue_facts
+    WHERE quarters = 4 AND unit = currency
+    GROUP BY cik, period_end
+  ),
   -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
   -- the company. `tolerance` is the rounding unit of the values: a million, a thousand, or one. A
   -- year with more than 12 entries stays as filed, because its subsets are too many to test.
@@ -217,10 +236,8 @@ WITH
       END AS tolerance,
       ARRAY_AGG(STRUCT(segments.member, segments.revenue) ORDER BY segments.revenue DESC, segments.member) AS entries
     FROM segments
-    JOIN `${gold}.statement_lines` AS revenue_lines
+    JOIN company_revenues AS revenue_lines
       ON revenue_lines.cik = segments.cik
-      AND revenue_lines.block = 'annual'
-      AND revenue_lines.concept = 'Revenue'
       AND revenue_lines.period_end = segments.fiscal_year_end
     WHERE segments.parent_key = ''
       AND segments.revenue > 0
@@ -267,7 +284,8 @@ WITH
       AND ABS(entry_subsets.subset_revenue - overlap_entries.revenue) <= overlap_entries.tolerance
   ),
   -- A total is an entry of `sum_entries`, or the only entry that is at least the revenue of the
-  -- company while the others cover 95 % of it.
+  -- company while two or more others add up to that revenue within 5 %. The entries must exceed the
+  -- revenue by half of the total or more, and the rest must cover 95 % of the revenue.
   total_entries AS (
     SELECT
       entries.*,
@@ -278,24 +296,32 @@ WITH
     FROM (
       SELECT
         *,
+        COUNT(*) OVER (PARTITION BY cik, axis, fiscal_year_end) AS entry_count,
         COUNTIF(revenue >= company_revenue) OVER (PARTITION BY cik, axis, fiscal_year_end) AS whole_count
       FROM overlap_entries
     ) AS entries
     LEFT JOIN sum_entries USING (cik, axis, fiscal_year_end, position)
-    WHERE sum_entries.cik IS NOT NULL
-      OR (
-        entries.whole_count = 1
-        AND entries.revenue >= entries.company_revenue
-        AND entries.total_revenue - entries.revenue >= 0.95 * entries.company_revenue
+    WHERE entries.total_revenue - entries.company_revenue >= 0.5 * entries.revenue
+      AND entries.total_revenue - entries.revenue >= 0.95 * entries.company_revenue
+      AND (
+        sum_entries.cik IS NOT NULL
+        OR (
+          entries.whole_count = 1
+          AND entries.entry_count >= 3
+          AND entries.revenue >= entries.company_revenue
+          AND entries.total_revenue - entries.revenue <= 1.05 * entries.company_revenue
+        )
       )
   ),
-  -- A total counts only if the entries exceed the revenue of the company by half of the total or
-  -- more, and the rest still covers 95 % of that revenue. Each larger total is out at that point.
+  -- The totals that go. Each total must pass the two limits again after each larger total is out. The
+  -- totals of a year stay if they explain less than half of the excess, because small entries can equal
+  -- a sum by chance.
   dropped_totals AS (
     SELECT cik, axis, fiscal_year_end, member
     FROM total_entries
     WHERE total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
       AND total_revenue - running_revenue >= 0.95 * company_revenue
+    QUALIFY SUM(revenue) OVER (PARTITION BY cik, axis, fiscal_year_end) >= 0.5 * (total_revenue - company_revenue)
   ),
   -- A year without a total can have entries inside another entry. Without these inner entries, the
   -- rest adds up to the revenue of the company. Exactly one other entry, the outer entry, is as

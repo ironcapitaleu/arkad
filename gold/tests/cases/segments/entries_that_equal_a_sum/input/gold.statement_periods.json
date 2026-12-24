@@ -1,0 +1,32 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  }
+]

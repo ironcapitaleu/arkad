@@ -1,0 +1,6 @@
+{
+  "description": "Checks the limits of step 6 with six made-up companies. Company 1: `Charlie` equals `Delta` plus `Echo` by chance and explains too little of the excess, so it stays. Company 2: `Production` sells to the other segments and exceeds the revenue of the company, and the others miss that revenue by 10 %, so it stays. Company 3: `Alpha` equals `Bravo` plus `Charlie` by chance and stays, and `Group` is the sum of `Delta` and `Echo`, so it is out. Company 4: a year with 13 entries keeps its total. Company 5: `Total` contains `Group`, and both are out. Company 6: the products of a business segment have a parent, so step 6 does not read them.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

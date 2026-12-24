@@ -831,19 +831,25 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    members, so one revenue counts twice. If the entries of an axis without a parent add up to more
    than 1.01 times the `Revenue` of the company, a year loses these entries
    ([ADR 0170](../docs/adr/0170-leave-out-a-segment-that-contains-others.md)):
-   - **Totals.** An entry that equals the sum of smaller entries, such as `TotalSegments` of
-     ConocoPhillips. Also the only entry that is at least the revenue of the company while the others
-     cover 95 % of it. A total stays if the entries exceed the revenue by less than half of the total, or
-     if the rest covers less than 95 % of the revenue.
-   - **Nested entries.** If a year has no total, some inner entries can sit inside one outer entry.
-     Without the inner entries, the rest adds up to the revenue, and they make up 90 % or more of the outer
-     entry. On the axis `business`, the outer entry goes, because the inner entries are the segments. So
-     Berkshire Hathaway keeps its insurance group and loses `InsuranceCorporateAndOther`. On another axis, the
-     inner entries go, so Meta Platforms keeps `USCanada` and loses `US`.
+   - **Totals.** An entry that equals one smaller entry, or the sum of several, is a total, such as
+     `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is also
+     a total, if two or more others add up to that revenue within 5 %. A total goes only if the entries
+     exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. The totals
+     of a year go only if they add up to half of the excess or more.
+   - **Nested entries.** If a year loses no total, some inner entries can sit inside one outer entry.
+     Without the inner entries, the rest adds up to the revenue. They make up 90 % or more of the outer
+     entry, and no other entry is as large as they are. If several sets of inner entries match, the one with
+     the fewest entries counts. On the axis `business`, the outer entry goes, because the inner entries are the
+     segments. So Berkshire Hathaway keeps its insurance group and loses `InsuranceCorporateAndOther`. On
+     another axis, the inner entries go, so Meta Platforms keeps `USCanada` and loses `US`.
 
    Two values are equal if they differ by at most the rounding unit of the filing: a million, a
-   thousand, or one. Segments that sell to each other also exceed the revenue. No entry contains
-   another there, so they all stay. A year with more than 12 entries keeps all of them.
+   thousand, or one. The limits of the rule:
+   - Segments that sell to each other also exceed the revenue. They stay, unless one entry equals others by
+     chance and explains half of the excess.
+   - A total that nets the sales between its parts stays, such as `TotalOptum` of UnitedHealth Group.
+   - A year with more than 12 entries keeps all of them.
+   - An entry with a parent stays, also if its parent goes. It keeps the `parent_member`.
 
 #### Segment Labels
 

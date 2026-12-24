@@ -242,16 +242,6 @@
       },
       {
         "axis": "geographic",
-        "member": "US",
-        "name": "United States",
-        "full_name": "United States",
-        "parent_member": null,
-        "template": null,
-        "revenue": [null, null, null, null, 49780000000, 59730000000, 74780000000],
-        "operating_income": [null, null, null, null, null, null, null]
-      },
-      {
-        "axis": "geographic",
         "member": "USCanada",
         "name": "US & Canada",
         "full_name": "US & Canada",
