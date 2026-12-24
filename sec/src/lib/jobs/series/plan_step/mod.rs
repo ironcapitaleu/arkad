@@ -21,9 +21,8 @@ use xbrl::core::filing::EntityId;
 use crate::datasets::implementations::UnitFile;
 use crate::datasets::series_plan::{SeriesMode, changed_units, run_tasks, series_mode, unit_keys};
 use crate::datasets::{
-    ArrowRow, CandidateRow, CurrentUnits, FilingRow, FilingTemplateRow, FindingRow, SourceKind,
-    StandardizedFactRow, UnitManifestRow, UnitReadError, current_units_without_inputs,
-    read_entities, series_units_without_inputs,
+    ArrowRow, CandidateRow, CurrentUnits, FilingRow, FilingTemplateRow, FindingRow, PlanUnits,
+    SourceKind, StandardizedFactRow, UnitManifestRow, read_entities, read_plan_units,
 };
 use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -32,6 +31,17 @@ use crate::shared::transform_version::TRANSFORM_VERSION;
 pub mod plan_step_error;
 
 pub use plan_step_error::{AfterLeaseError, FailedAfterLease, SeriesPlanStepError};
+
+/// The datasets whose current units of both sources the plan names in its `inputs`.
+const INPUT_DATASETS: [&str; 4] = [
+    CandidateRow::DATASET,
+    FilingRow::DATASET,
+    FilingTemplateRow::DATASET,
+    FindingRow::DATASET,
+];
+
+/// The datasets that a series run writes.
+const SERIES_DATASETS: [&str; 2] = [StandardizedFactRow::DATASET, FindingRow::DATASET];
 
 /// A plan that [`plan_series`] wrote, and the lease it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,10 +69,11 @@ struct PlanEntities {
 /// 1. It reads the system clock once. The time is the plan ID, the `computed_at` of the run, and
 ///    the start of the lease.
 /// 2. It reads the current `candidates`, `filings`, `filing_templates`, and `findings` units of
-///    both sources, and the units of the series runs that count. The `findings` units hold the `Conflict` rows that the
-///    tasks copy. It reads every unit with no `inputs`, which the plan does not name.
-/// 3. "Then" is the `candidates` and `filing_templates` units in the `inputs` of the plan of the latest run that counts.
-///    The plan ID of that plan is the `computed_at` of the run.
+///    both sources, and the units of the series runs that count, from one read of the list files.
+///    The `findings` units hold the `Conflict` rows that the tasks copy. It reads every unit with no
+///    `inputs`, which the plan does not name.
+/// 3. "Then" is the `candidates` and `filing_templates` units in the `inputs` of the plan of the
+///    latest run that counts. The plan ID of that plan is the `computed_at` of the run.
 /// 4. It reads the entities of each `candidates` unit of "now", and of each unit of "then" that is
 ///    not in "now". It keeps the entities of all current units, and those of the changed units.
 ///    It adds the entities of each `filing_templates` unit that is only in "now" or only in "then"
@@ -73,8 +84,9 @@ struct PlanEntities {
 ///    clock read of step 1. The reads of steps 2 to 4 come before the lease, because the expiry
 ///    depends on the task count.
 /// 7. It checks that the control store holds no plan at or after the new plan ID, and that the
-///    series runs that count are those of step 2.
-/// 8. It reads the current series units, including those of runs that do not count, and decides
+///    series runs that count are those of step 2. For this check and for step 8, it reads the list
+///    files a second time, once.
+/// 8. It takes the current series units, including those of runs that do not count, and decides
 ///    the unit keys. Under the lease no other series run writes units. Then it writes the
 ///    plan.
 ///
@@ -117,13 +129,14 @@ where
 {
     let plan_id = PlanId::at(Timestamp::now());
     let computed_at = plan_id.planned_at();
-    let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
-    let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
-    let templates = current_of_both_sources(data, FilingTemplateRow::DATASET).await?;
-    let findings = current_of_both_sources(data, FindingRow::DATASET).await?;
-    let counted = counted_series_units(data)
+    let units = read_plan_units(data, is_input)
         .await
         .map_err(SeriesPlanStepError::FailedUnitRead)?;
+    let candidates = current_of_both_sources(&units, CandidateRow::DATASET);
+    let filings = current_of_both_sources(&units, FilingRow::DATASET);
+    let templates = current_of_both_sources(&units, FilingTemplateRow::DATASET);
+    let findings = current_of_both_sources(&units, FindingRow::DATASET);
+    let counted = counted_series_units(&units);
     let then_inputs = then_units(control, kind, &counted).await?;
 
     let then_files = |dataset: &str| -> Vec<&[UnitFile]> {
@@ -172,16 +185,14 @@ where
             .await
             .map_err(AfterLeaseError::FailedPlanStorage)?
             .is_some_and(|latest| latest >= plan_id);
-        let counted_now = counted_series_units(data)
+        let units_now = read_plan_units(data, |row| row.source.is_none())
             .await
             .map_err(AfterLeaseError::FailedUnitRead)?;
-        if later_plan || counted_now != counted {
+        if later_plan || counted_series_units(&units_now) != counted {
             return Ok(None);
         }
 
-        let current = current_series_units(data)
-            .await
-            .map_err(AfterLeaseError::FailedUnitRead)?;
+        let current = current_series_units(&units_now);
         let plan = SeriesPlan {
             plan_id,
             computed_at,
@@ -190,10 +201,10 @@ where
             unit_keys: unit_keys(mode, &current, computed_at, run_tasks),
             transform_version: TRANSFORM_VERSION,
             inputs: candidates
-                .iter()
-                .chain(&filings)
-                .chain(&templates)
-                .chain(&findings)
+                .into_iter()
+                .chain(filings)
+                .chain(templates)
+                .chain(findings)
                 .chain(&counted)
                 .map(InputUnit::from)
                 .collect(),
@@ -217,52 +228,38 @@ where
     }
 }
 
+/// Returns whether the row is a unit of one of the [`INPUT_DATASETS`] with a source.
+fn is_input(row: &UnitManifestRow) -> bool {
+    row.source.is_some() && INPUT_DATASETS.contains(&row.dataset.as_str())
+}
+
 /// Returns the current units of the dataset, of the source Notes and then of the source instance.
-async fn current_of_both_sources<D>(
-    data: &D,
-    dataset: &str,
-) -> Result<Vec<UnitManifestRow>, SeriesPlanStepError>
-where
-    D: ReadRepository<Key = DocumentKey, Record = Blob>
-        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
-{
-    let mut units = Vec::new();
-    for source in [SourceKind::Notes, SourceKind::Instance] {
-        let current = current_units_without_inputs(data, dataset, Some(source))
-            .await
-            .map_err(SeriesPlanStepError::FailedUnitRead)?;
-        units.extend(current.into_values());
-    }
-    Ok(units)
+fn current_of_both_sources<'a>(units: &'a PlanUnits, dataset: &str) -> Vec<&'a UnitManifestRow> {
+    [SourceKind::Notes, SourceKind::Instance]
+        .into_iter()
+        .filter_map(|source| units.current_units(dataset, Some(source)))
+        .flat_map(CurrentUnits::values)
+        .collect()
 }
 
 /// Returns the units of the series runs that count, of `standardized_facts` and then of
 /// `findings`.
-async fn counted_series_units<D>(data: &D) -> Result<Vec<UnitManifestRow>, UnitReadError>
-where
-    D: ReadRepository<Key = DocumentKey, Record = Blob>
-        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
-{
-    let mut units = Vec::new();
-    for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        let counted = series_units_without_inputs(data, dataset).await?;
-        units.extend(counted);
-    }
-    Ok(units)
+fn counted_series_units(units: &PlanUnits) -> Vec<UnitManifestRow> {
+    SERIES_DATASETS
+        .into_iter()
+        .flat_map(|dataset| units.series_units(dataset))
+        .cloned()
+        .collect()
 }
 
 /// Returns the current units of `standardized_facts` and `findings`, including those of runs that
 /// do not count.
-async fn current_series_units<D>(data: &D) -> Result<CurrentUnits, UnitReadError>
-where
-    D: ReadRepository<Key = DocumentKey, Record = Blob>
-        + ListRepository<Key = DocumentKey, Filter = KeyPrefix>,
-{
-    let mut units = CurrentUnits::new();
-    for dataset in [StandardizedFactRow::DATASET, FindingRow::DATASET] {
-        units.extend(current_units_without_inputs(data, dataset, None).await?);
-    }
-    Ok(units)
+fn current_series_units(units: &PlanUnits) -> CurrentUnits {
+    SERIES_DATASETS
+        .into_iter()
+        .filter_map(|dataset| units.current_units(dataset, None))
+        .flat_map(CurrentUnits::clone)
+        .collect()
 }
 
 /// Returns the units in the `inputs` of the plan of the latest run that counts, or no unit if no
@@ -342,7 +339,7 @@ where
 }
 
 /// Returns the files of each unit.
-fn unit_files(units: &[UnitManifestRow]) -> Vec<&[UnitFile]> {
+fn unit_files<'a>(units: &[&'a UnitManifestRow]) -> Vec<&'a [UnitFile]> {
     units.iter().map(|unit| &unit.files[..]).collect()
 }
 
@@ -373,6 +370,7 @@ mod tests {
     use crate::datasets::unit_reader::fixtures::{
         cik, entity_part, notes_unit, series_unit, stored_part, time, write_units,
     };
+    use crate::tests::fixtures::sample_counting_store::CountingStore;
 
     /// The `computed_at` of the series run that counts in the tests.
     const COUNTED_AT: &str = "2026-11-02T00:00:00Z";
@@ -523,6 +521,32 @@ mod tests {
             .await
             .expect("Given a plan the step wrote, the read should always succeed")
             .map(|plan| (plan.mode, plan.run_tasks, plan.inputs, plan.entities));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_list_files_twice_when_a_run_counts() {
+        let stores = stores();
+        let candidates = write_candidates(&stores.data, "2024q1", 1, &["1"]).await;
+        write_counted_run(&stores.data).await;
+        write_counted_plan(&stores.control, &[candidates]).await;
+        let data = CountingStore::new(stores.data.clone());
+
+        // Two listings, and two reads of each of the two list files.
+        let expected_result = (2, 4);
+
+        plan_series(
+            &stores.control,
+            &data,
+            &stores.leases,
+            &series(),
+            terms(),
+            false,
+        )
+        .await
+        .expect("Given a free lease and readable stores, the step should always succeed");
+        let result = data.counts();
 
         assert_eq!(result, expected_result);
     }

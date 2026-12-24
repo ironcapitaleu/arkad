@@ -285,10 +285,10 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
 - Each of these calls reads the bytes of up to 16 list files at once. It decodes one list file at a
   time, in key order, and keeps only the rows it returns
   ([ADR 0147](../../../docs/adr/0147-sixteen-list-files-at-once.md)).
-  `current_units_without_inputs(dataset, source)` and `series_units_without_inputs(dataset)` work as
-  `current_units` and `series_units`, and empty the `inputs` of each row as they read it. A series
-  unit names every part that its task read, so the `inputs` of many series runs take tens of MiB.
-  The series plan step reads no `inputs` and reads through these calls.
+- `read_plan_units(keep)` serves the series plan step. From one read of the list files, it takes the
+  units of `series_units` of every dataset, and the current units whose rows `keep` accepts. It
+  empties the `inputs` of each row as it reads the row. A series unit names every part that its task
+  read, so the `inputs` of many series runs take tens of MiB.
 - `read_entities(files)` reads each part whole, checks its size and CRC32C against its entry, and
   decodes only the columns `entity_scheme` and `entity_id`. It returns the set of entities.
 - `read_rows::<R>(unit, filter)` reads each part whole through `ReadRepository`, checks its size
@@ -445,13 +445,13 @@ is the plan ID, the `computed_at` of the run, and the start of the lease. The st
 `unit_manifests` and the plan of the latest run that counts, takes the lease `series`, and writes
 the plan. It takes the lease after the reads, because the expiry depends on `run_tasks`. So
 another run can plan, run, and free the lease while the step reads. After `acquire`, the step
-lists the plans of `series` and reads the counted series units again. If a plan is at or after its
-plan ID, or the counted units differ, its reads are stale: it fails with `StaleSeriesPlan`, writes
-no plan, and returns the generation of the lease
-([ADR 0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). The step reads
-the units that decide `unit_keys` after that check, under the lease. If a read or the write of the
-plan fails after `acquire`, the step fails with `FailedAfterLease`, which holds the generation and
-the inner error. An error before `acquire` holds no generation, because the step holds no lease.
+lists the plans of `series` and reads the list files again, once. So the step reads the list files
+twice, and the second read gives the counted series units and the units that decide `unit_keys`. If
+a plan is at or after its plan ID, or the counted units differ, its reads are stale: it fails with
+`StaleSeriesPlan`, writes no plan, and returns the generation of the lease ([ADR
+0073](../../../docs/adr/0073-series-plan-step-reads-before-the-lease.md)). If a read or the write of
+the plan fails after `acquire`, the step fails with `FailedAfterLease`, which holds the generation
+and the inner error. An error before `acquire` holds no generation, because the step holds no lease.
 `SeriesPlanStepError::lease_generation` returns the generation of `StaleSeriesPlan` and
 `FailedAfterLease`, so the caller can delete the lease. The plan:
 
