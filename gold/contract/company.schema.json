@@ -106,6 +106,106 @@
         }
       }
     },
+    "provenance": {
+      "description": "The filed facts behind each value of the operating cash flow and of the capital expenditures. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
+      "type": "object",
+      "required": ["rules", "facts", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "description": "The rules that the entries of `values` name, each with its formula and its reason.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "formula", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": { "type": "string", "minLength": 1 },
+              "formula": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "facts": {
+          "description": "The filed facts, one per position. A fact has the currency of the company and covers the whole company.",
+          "type": "object",
+          "required": ["element", "value", "period_start", "period_end", "accession_number"],
+          "additionalProperties": false,
+          "properties": {
+            "element": {
+              "description": "The US GAAP element as filed.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/concept" }
+            },
+            "value": {
+              "description": "The amount as filed.",
+              "type": "array",
+              "items": { "type": "number" }
+            },
+            "period_start": {
+              "description": "The first day of the period, null where the source does not give it.",
+              "type": "array",
+              "items": { "$ref": "#/$defs/nullable_date" }
+            },
+            "period_end": { "$ref": "#/$defs/dates" },
+            "accession_number": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
+            }
+          }
+        },
+        "values": {
+          "description": "One entry per value with provenance. The facts of `add` less the facts of `subtract` give the value of the line in `financials`.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["concept", "block", "period_end", "rules", "add", "subtract", "left_out"],
+            "additionalProperties": false,
+            "properties": {
+              "concept": { "$ref": "#/$defs/concept" },
+              "block": { "enum": ["annual", "quarterly"] },
+              "period_end": { "$ref": "#/$defs/date" },
+              "rules": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "add": {
+                "description": "The positions of the facts that the value adds.",
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0 }
+              },
+              "subtract": {
+                "description": "The positions of the facts that the value subtracts.",
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0 }
+              },
+              "left_out": {
+                "description": "The facts of the same filings and periods that do not count, each with the reason.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["fact", "reason"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "fact": { "type": "integer", "minimum": 0 },
+                    "reason": {
+                      "enum": [
+                        "zero",
+                        "part_of_counted_fact",
+                        "not_capital_expenditure",
+                        "part_of_operating_cash_flow",
+                        "covers_other_flows"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "segments": {
       "type": "object",
       "required": ["fiscal_year_ends", "segments"],

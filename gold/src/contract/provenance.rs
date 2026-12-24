@@ -1,0 +1,219 @@
+//! # Provenance
+//!
+//! Provides [`check_provenance`], which recalculates each value of a company file from the filed
+//! facts that its provenance names.
+//!
+//! A user checks a value against the filings with these facts, so a wrong list of facts must never
+//! reach a release.
+
+use serde_json::Value;
+
+use super::{CheckFailure, FileCheck};
+
+/// The largest difference between a value and the sum of its facts. An amount has at most two
+/// decimals, and the sum of `f64` values can differ in the last bits.
+const MAX_DIFFERENCE: f64 = 0.001;
+
+/// Checks that the facts of each entry of `provenance.values` give the value of its line.
+///
+/// Run it on a body that passed its schema. A body without the key `provenance` passes.
+///
+/// # Errors
+///
+/// Returns a [`CheckFailure`] of [`FileCheck::Provenance`] that names the first entry whose facts do
+/// not add up to the value, whose line has no value, or that names a fact or a rule that the
+/// section does not hold.
+pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
+    let provenance = &body["provenance"];
+    array(&provenance["values"])
+        .iter()
+        .try_for_each(|entry| check_entry(entry, body, provenance))
+}
+
+/// Checks one entry of `provenance.values`.
+fn check_entry(entry: &Value, body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
+    let failure = |reason: &str| {
+        let name = |key: &str| entry[key].as_str().unwrap_or_default();
+        CheckFailure::new(
+            FileCheck::Provenance,
+            format!(
+                "The {} value of '{}' at '{}' {reason}",
+                name("block"),
+                name("concept"),
+                name("period_end")
+            ),
+        )
+    };
+    let has_rule = |rule: &Value| {
+        array(&provenance["rules"])
+            .iter()
+            .any(|entry| entry["rule"] == *rule)
+    };
+    if !array(&entry["rules"]).iter().all(has_rule) {
+        return Err(failure("names a rule that the file does not explain"));
+    }
+    let amount = |position: &Value| fact_value(provenance, position);
+    let left_out = array(&entry["left_out"]).iter().map(|fact| &fact["fact"]);
+    if left_out.map(amount).any(|value| value.is_none()) {
+        return Err(failure("names a fact that the file does not hold"));
+    }
+    let sum = |key: &str| array(&entry[key]).iter().map(amount).sum::<Option<f64>>();
+    let (Some(added), Some(subtracted)) = (sum("add"), sum("subtract")) else {
+        return Err(failure("names a fact that the file does not hold"));
+    };
+    let Some(value) = line_value(entry, body) else {
+        return Err(failure("has facts, but the line has no value"));
+    };
+    if (added - subtracted - value).abs() > MAX_DIFFERENCE {
+        return Err(failure(&format!(
+            "is {value}, but its facts give {}",
+            added - subtracted
+        )));
+    }
+    Ok(())
+}
+
+/// Returns the amount of the fact at the position, or `None` if the file holds no such fact.
+fn fact_value(provenance: &Value, position: &Value) -> Option<f64> {
+    let position = usize::try_from(position.as_u64()?).ok()?;
+    provenance["facts"]["value"].get(position)?.as_f64()
+}
+
+/// Returns the value of the line that the entry names, or `None` if the line has none.
+fn line_value(entry: &Value, body: &Value) -> Option<f64> {
+    let block = &body["financials"][entry["block"].as_str()?];
+    let position = array(&block["period_ends"])
+        .iter()
+        .position(|period_end| *period_end == entry["period_end"])?;
+    block["lines"][entry["concept"].as_str()?]
+        .get(position)?
+        .as_f64()
+}
+
+/// Returns the entries of an array, or none for a value that is not an array.
+fn array(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+
+    use super::*;
+
+    /// Returns a body with capital expenditures of 101.628 million USD from two filed facts, and one
+    /// fact that does not count.
+    fn body() -> Value {
+        json!({
+            "financials": {"annual": {
+                "period_ends": ["2025-01-31", "2026-01-31"],
+                "lines": {"CapitalExpenditures": [null, 101_628_000]}
+            }},
+            "provenance": {
+                "rules": [{"rule": "us-gaap/total/capital-expenditures@1"}],
+                "facts": {"value": [72_128_000, 29_500_000, 3_100_000]},
+                "values": [{
+                    "concept": "CapitalExpenditures",
+                    "block": "annual",
+                    "period_end": "2026-01-31",
+                    "rules": ["us-gaap/total/capital-expenditures@1"],
+                    "add": [0, 1],
+                    "subtract": [],
+                    "left_out": [{"fact": 2, "reason": "not_capital_expenditure"}]
+                }]
+            }
+        })
+    }
+
+    fn failure(reason: &str) -> Result<(), CheckFailure> {
+        Err(CheckFailure::new(
+            FileCheck::Provenance,
+            format!("The annual value of 'CapitalExpenditures' at '2026-01-31' {reason}"),
+        ))
+    }
+
+    #[test]
+    fn should_pass_when_the_facts_add_up_to_the_value() {
+        let body = body();
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_a_value_subtracts_a_fact() {
+        let mut body = body();
+        body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = json!(42_628_000);
+        body["provenance"]["values"][0]["add"] = json!([0]);
+        body["provenance"]["values"][0]["subtract"] = json!([1]);
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_the_file_has_no_provenance() {
+        let body = json!({"financials": {}});
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_facts_give_another_value() {
+        let mut body = body();
+        body["provenance"]["values"][0]["add"] = json!([0, 1, 2]);
+
+        let expected_result = failure("is 101628000, but its facts give 104728000");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_line_has_no_value() {
+        let mut body = body();
+        body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = Value::Null;
+
+        let expected_result = failure("has facts, but the line has no value");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_position_has_no_fact() {
+        let mut body = body();
+        body["provenance"]["values"][0]["left_out"][0]["fact"] = json!(3);
+
+        let expected_result = failure("names a fact that the file does not hold");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_file_does_not_explain_the_rule() {
+        let mut body = body();
+        body["provenance"]["rules"] = json!([]);
+
+        let expected_result = failure("names a rule that the file does not explain");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+}

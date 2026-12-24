@@ -42,9 +42,10 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key or a wider limit that an ADR names. Two keys are optional: `classes` of
-  `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
-  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
+  version, except an optional key or a wider limit that an ADR names. Three keys are optional: `classes` of
+  `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
+  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), and `provenance`
+  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -871,6 +872,43 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 | `filed` | The filing date |
 | `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY`, `Q1`, `Q2`, `Q3`, `Q4`, or `null`. A filed value outside this list, such as `CY`, gives `null`. This holds for every form, a 10-K too |
+
+### `provenance`
+
+The filed facts behind each value of `OperatingCashFlow` and `CapitalExpenditures`, so a user can check a
+value against the filings. The key is optional in the schema
+([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). `sql/files.sql` does not write it. The
+section holds two lists and one table:
+
+- **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and one sentence
+  for the `reason` of the rule.
+- **`facts`** has one row per filed fact: the US GAAP `element`, the `value` as filed, `period_start`,
+  `period_end`, and the `accession_number` of the filing. A fact is in the currency of the company.
+- **`values`** has one entry per value, sorted by concept, block, and period end:
+
+| Field | Value |
+| ----- | ----- |
+| `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1` |
+| `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
+| `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
+
+| `reason` | Why the fact does not count |
+| -------- | --------------------------- |
+| `zero` | Its amount is zero |
+| `part_of_counted_fact` | A fact that counts already holds its amount |
+| `not_capital_expenditure` | It is a purchase of intangible or crypto assets |
+| `part_of_operating_cash_flow` | It covers only a part of the operating cash flow |
+| `covers_other_flows` | It also covers investing and financing cash flows |
+
+- The sum of `add` less the sum of `subtract` is the value in `financials`. The export recalculates each
+  value and stops the release if one differs.
+- A value without an entry in `values` has no provenance. A reader shows that the origin is not known.
+- `free_cash_flow` is `OperatingCashFlow` less `CapitalExpenditures`, so its facts are the facts of both
+  ("`financials`").
+
+Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
+are in `left_out` with the reason `not_capital_expenditure`.
 
 ## US GAAP Names
 
