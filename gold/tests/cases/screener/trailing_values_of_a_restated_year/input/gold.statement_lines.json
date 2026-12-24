@@ -1,0 +1,110 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "CostOfRevenue",
+    "value": 40,
+    "derived": false,
+    "trailing_value": 40
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": true,
+    "trailing_value": 60
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "CostOfRevenue",
+    "value": 40,
+    "derived": false,
+    "trailing_value": 40
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": true,
+    "trailing_value": 60
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "CostOfRevenue",
+    "value": 40,
+    "derived": false,
+    "trailing_value": 40
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": true,
+    "trailing_value": 60
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": true,
+    "trailing_value": 60
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "CostOfRevenue",
+    "value": 40,
+    "derived": true,
+    "trailing_value": 24
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 60,
+    "derived": true,
+    "trailing_value": 36
+  }
+]

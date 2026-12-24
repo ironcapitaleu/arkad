@@ -7,7 +7,8 @@
     "value": 0.77,
     "derived": false,
     "filing_id": "sec:0001045810-25-000116",
-    "filed": "2025-05-28"
+    "filed": "2025-05-28",
+    "trailing_value": 0.77
   },
   {
     "cik": "0001045810",
@@ -17,7 +18,8 @@
     "value": 18775000000,
     "derived": false,
     "filing_id": "sec:0001045810-25-000116",
-    "filed": "2025-05-28"
+    "filed": "2025-05-28",
+    "trailing_value": 18775000000
   },
   {
     "cik": "0001045810",
@@ -27,6 +29,7 @@
     "value": 26422000000,
     "derived": true,
     "filing_id": "sec:0001045810-25-000209",
-    "filed": "2025-08-27"
+    "filed": "2025-08-27",
+    "trailing_value": 26422000000
   }
 ]

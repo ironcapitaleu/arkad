@@ -140,6 +140,48 @@ December over the bounds, not the usual daily build. The two bounds stay in forc
 Consequences: after each full replay of silver, a person starts a run in the mode `full`. Such a run
 billed 44.8 GB on 2026-12-22. A month with several replays can pass 900 GB again.
 
+## Amendment 3: One Step Computes Each Value From the Facts
+
+Date: 2026-12-24. Decided by the agent of STA-999
+([STA-999](https://linear.app/state-machine/issue/STA-999), accessed 2026-12-24).
+
+### Reason
+
+The daily build of 2026-12-24 billed 31.3 GB, above the bound of about 30 GB. Thirty such builds bill
+about 940 GB, above the bound of about 900 GB. A full replay of silver raised
+`mirror_standardized_facts` from 2.74 GB to 3.36 GB.
+[ADR 0160](0160-fourth-quarter-of-one-basis.md), decision 5, also made `build_screener` read that table.
+The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
+
+### Decision
+
+1. **`build_statement_lines` computes what a quarter adds to the trailing twelve months.** Its new
+   column `trailing_value` holds the result, and `build_screener` reads the column. The step already
+   reads each column of the facts that the value needs, and BigQuery bills a column once per query.
+2. **An output step does not read the facts for a value that `build_statement_lines` can compute.**
+3. **The caps and the two bounds stay as they are.** A higher cap hides the growth.
+
+### Consequences
+
+- On the tables of 2026-12-24, `build_screener` bills 1.19 GB, and `build_statement_lines` still bills
+  3.36 GB. The daily build then bills about 28.4 GB, and thirty builds about 850 GB. The new SQL gave the
+  same 15,312 rows of `screener` and the same 15,552,285 lines as the run of that day.
+- The room under the bound of 30 GB is about 1.6 GB. If the facts grow by about 10%, a daily build can
+  pass it again. The largest step is then `build_mirror_standardized_facts`, with 7.04 GB.
+- `build_statement_lines` has the least room under its cap, 1.64 GB of 5 GB.
+- The last item of "Consequences" in ADR 0160 no longer holds.
+- A `DELETE` can bill less than the size of the whole table. On 2026-12-24, `refresh_mirror` billed
+  0.43 GB with three `DELETE` statements on tables of 1.71 GB. The cause is unknown. The choice of
+  `TRUNCATE TABLE` stands, because it always bills 0 bytes.
+
+### Options Considered
+
+| Option | Bytes of a daily build | Why |
+| ------ | ---------------------- | --- |
+| **`trailing_value` in `statement_lines` (chosen)** | 28.4 GB | One more column, and no step reads more |
+| A cap of 10 GB for `build_screener` | 31.3 GB | The build stays over the bound |
+| A short column for the kind of the rule in `mirror_standardized_facts` | Not measured. `rule` takes 0.75 GB of the read of each of two steps | `build_screener` still reads eight other columns of the facts |
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

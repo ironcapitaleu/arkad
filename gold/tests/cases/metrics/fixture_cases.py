@@ -93,7 +93,11 @@ def write_screener_case(companies):
         for index in range(max(first, 0), len(quarterly["period_ends"])):
             period_end = quarterly["period_ends"][index]
             inputs["gold.statement_periods"].append({"cik": cik, "block": "quarterly", "period_end": period_end})
-            inputs["gold.statement_lines"].extend(line_rows(cik, "quarterly", quarterly, index, SCREENER_CONCEPTS))
+            # No fixture quarter comes from a restated year, so each quarter adds its own value.
+            inputs["gold.statement_lines"].extend(
+                {**line, "trailing_value": line["value"]}
+                for line in line_rows(cik, "quarterly", quarterly, index, SCREENER_CONCEPTS)
+            )
         shares = company["shares"]
         for index in range(max(len(shares["period_ends"]) - SCREENER_SHARE_COUNTS, 0), len(shares["period_ends"])):
             inputs["gold.shares"].append({

@@ -1,6 +1,8 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Ticket: STA-710.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
+-- `trailing_value` is what a quarter adds to a sum of four quarters. "`screener.json`" of the same file
+-- defines it. This query computes it for the screener, because it already reads each fact.
 WITH
   currencies AS (
     -- The unit of the Revenue value with the latest period end. If two units share that end, the
@@ -26,6 +28,7 @@ WITH
         facts.filing_id,
         filings.filed,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
+        IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- A narrow part or a line total can be lower than the total that a filing reports.
         IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
@@ -119,10 +122,59 @@ WITH
       ORDER BY later.quarters, later.period_start DESC
     ) = 1
   ),
+  -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
+  -- with a period identity or from a closed group of such quarters.
+  -- Silver can take the year as originally filed, so the two can differ. If only one of the newest two
+  -- values has a weaker rule, they are of two kinds. The difference is then NULL.
+  newest_year_differences AS (
+    SELECT
+      fourth.cik,
+      fourth.period_end,
+      fourth.concept,
+      IF(
+        year.by_weaker_rule = nine_months.by_weaker_rule,
+        year.value - nine_months.value - fourth.value,
+        NULL
+      ) AS difference
+    FROM facts AS fourth
+    JOIN facts AS nine_months
+      ON nine_months.cik = fourth.cik
+      AND nine_months.concept = fourth.concept
+      AND nine_months.quarters = 3
+      AND nine_months.period_end = DATE_SUB(fourth.period_start, INTERVAL 1 DAY)
+    JOIN facts AS year
+      ON year.cik = fourth.cik
+      AND year.concept = fourth.concept
+      AND year.quarters = 4
+      AND year.period_start = nine_months.period_start
+      AND year.period_end = fourth.period_end
+    WHERE fourth.quarters = 1
+      AND NOT fourth.per_share
+      AND (fourth.by_period_rule OR fourth.by_roll_up_rule)
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY fourth.cik, fourth.period_end, fourth.concept
+      ORDER BY fourth.computed_at DESC, fourth.period_start DESC, year.period_start DESC
+    ) = 1
+  ),
   reported_lines AS (
-    SELECT * FROM filed_lines
-    UNION ALL
-    SELECT * FROM year_to_date_lines
+    -- A quarterly line without a row in `newest_year_differences` keeps its value as the
+    -- `trailing_value`. A NULL difference makes it NULL. An annual line has none.
+    SELECT
+      line.*,
+      CASE
+        WHEN line.block = 'annual' THEN NULL
+        WHEN differences.cik IS NULL THEN line.value
+        ELSE line.value + differences.difference
+      END AS trailing_value
+    FROM (
+      SELECT * FROM filed_lines
+      UNION ALL
+      SELECT * FROM year_to_date_lines
+    ) AS line
+    LEFT JOIN newest_year_differences AS differences
+      ON differences.cik = line.cik
+      AND differences.period_end = line.period_end
+      AND differences.concept = line.concept
   ),
   gross_profit AS (
     -- GrossProfit is Revenue minus CostOfRevenue where the line has no value. The value takes the
@@ -135,7 +187,8 @@ WITH
       revenue.value - cost.value AS value,
       TRUE AS derived,
       source.filing_id,
-      source.filed
+      source.filed,
+      revenue.trailing_value - cost.trailing_value AS trailing_value
     FROM reported_lines AS revenue
     JOIN reported_lines AS cost
       ON cost.cik = revenue.cik
@@ -176,7 +229,8 @@ WITH
       gross.value - income.value AS value,
       TRUE AS derived,
       source.filing_id,
-      source.filed
+      source.filed,
+      gross.trailing_value - income.trailing_value AS trailing_value
     FROM with_gross_profit AS gross
     JOIN with_gross_profit AS income
       ON income.cik = gross.cik
@@ -201,8 +255,8 @@ WITH
     ]) AS source
     WHERE gross.concept = 'GrossProfit' AND reported.cik IS NULL
   )
-SELECT cik, block, period_end, concept, value, derived, filing_id, filed
+SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value
 FROM with_gross_profit
 UNION ALL
-SELECT cik, block, period_end, concept, value, derived, filing_id, filed
+SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value
 FROM operating_expenses

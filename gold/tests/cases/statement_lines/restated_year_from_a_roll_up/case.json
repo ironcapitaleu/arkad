@@ -1,0 +1,6 @@
+{
+  "description": "Silver adds up NetIncome from the part of the parent and the noncontrolling interest. The newest year is 90, and the fourth quarter of 28 keeps the original year. The trailing value is 90 less 82, so 8.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

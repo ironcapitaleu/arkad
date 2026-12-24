@@ -144,7 +144,8 @@ filed. The sum would then keep the old basis, and the growth would compare two b
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If only one of the newest two values
 has a rule of the kind `narrow-part` or `total`, the TTM is `null`, because its quarters can be of two
 kinds. The TTM does not compare the kinds of the other quarters. A gross profit that gold derives
-follows the revenue and the cost.
+follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
