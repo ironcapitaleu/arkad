@@ -640,8 +640,8 @@ Amendment 6):
 Rule 3 reads only the splits of the filing that the ratio compares with. If an older filing shows the
 split, and more dates show the ratio that holds it, gold applies that split twice.
 
-If no other filing shows the older split, gold misses it. The filings before it then keep counts that
-are too large or too small by its ratio.
+If the ratio that does not count holds an older split, and no other filing shows that split, gold
+misses it. The filings before it then keep counts that are too large or too small by its ratio.
 
 If one date shows two splits, both count. Example: the totals of a date grow by 3 since the last
 filing, and the classes of the same date grow by 12 since the filing before it. So a split of 4 for 1
