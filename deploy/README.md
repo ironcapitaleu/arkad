@@ -461,14 +461,11 @@ To replace a client secret:
 2. Run `cd.yaml` by hand on `main`.
 3. Read the log of the step "Push". If it does not list `auth.external.<provider>.secret [secret]`,
    stop. The push sent nothing, so correct the GitHub secret and repeat step 2.
-4. Disable the old secret at Google, or delete it at GitHub.
-5. Test the sign-in. A test before step 4 proves nothing, because the provider accepts both secrets.
-   Google stops a disabled secret only shortly after
-   ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24), so test again
-   after 10 minutes.
-6. If the sign-in fails, enable the old secret again at Google. At GitHub, create another secret.
-   Then correct the GitHub secret of the environment, and repeat from step 2.
-7. If the sign-in works, delete the disabled secret at Google.
+4. Test the sign-in. Supabase now sends the new secret, so a wrong value fails here. If it fails,
+   correct the GitHub secret of the environment, and repeat from step 2.
+5. At GitHub, delete the old secret. At Google, disable it, and delete it a day later if the sign-in
+   still works. A person can enable a disabled secret again
+   ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
 
 ### The Comparison on a Pull Request
 

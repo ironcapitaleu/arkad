@@ -128,7 +128,8 @@ jobs:
             missing=1
           fi
         done
-        # The next check reads a provider as on only if its switch is exactly `true`.
+        # Each switch must be exactly `true` or `false`. The provider check below reads any other value
+        # as off.
         for name in SUPABASE_AUTH_EMAIL_SMTP_ENABLED SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED \
             SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED; do
           case "${!name}" in
