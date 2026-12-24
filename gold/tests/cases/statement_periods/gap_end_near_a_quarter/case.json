@@ -1,5 +1,5 @@
 {
-  "description": "A NetIncome period end in a gap of the Revenue values counts only at least 75 days from the nearest Revenue period end on both sides. An end 75 days after a Revenue period end counts. An end 74 days after one, or 74 days before one, adds nothing. Two NetIncome period ends one day apart add nothing, and the quarter of 2024-06-30 in the same gap counts.",
+  "description": "A NetIncome period end in a gap of the Revenue values counts only at least 75 days from the nearest Revenue period end on both sides. An end 75 days after a Revenue period end counts. An end 74 days after one, or 74 days before one, adds nothing. Two NetIncome period ends 1 or 74 days apart add nothing, and two ends 75 days apart both count. A third end in the same gap, far from the pair, still counts.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

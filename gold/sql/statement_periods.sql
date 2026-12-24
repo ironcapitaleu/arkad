@@ -53,8 +53,8 @@ WITH
   gap_ends AS (
     -- The NetIncome period ends in a gap of the Revenue values: between two Revenue period ends, and
     -- at least 75 days from both. The shortest quarter spans 84 days, so a nearer end is no quarter
-    -- of its own. If two such ends lie less than 75 days apart, nothing tells which one is right,
-    -- so neither counts.
+    -- of its own. If two such ends lie less than 75 days apart, this query does not decide which one is
+    -- right, so neither counts.
     SELECT cik, block, period_end
     FROM neighbors
     WHERE concept = 'NetIncome'
@@ -65,12 +65,12 @@ WITH
       AND IFNULL(DATE_DIFF(LEAD(period_end) OVER ends, period_end, DAY) >= 75, TRUE)
     WINDOW ends AS (PARTITION BY cik, block ORDER BY period_end)
   )
--- The Revenue values set the period ends of a block. The NetIncome values add the period ends in the
--- gaps. They add the period ends after the latest Revenue period end if the company has no Revenue in
--- the block, or if its latest NetIncome period end lies more than 400 days after its latest Revenue
--- period end. Four quarters or one year span at most 371 days, and five quarters at least 455. So a
--- gap of five quarters or two years adds periods, and a shorter gap keeps the TTM values of a quarter
--- whose Revenue is late.
+-- The Revenue values set the period ends of a block, and the NetIncome values add the ends in the gaps.
+-- After the latest Revenue period end, the NetIncome values add period ends in two cases. The company
+-- has no Revenue in the block, or its latest NetIncome period end lies more than 400 days after its
+-- latest Revenue period end. Four quarters or one year span at most 371 days, and five quarters at
+-- least 455. So a gap of five quarters or two years adds periods, and a shorter gap keeps the TTM
+-- values of a quarter whose Revenue is late.
 SELECT cik, block, period_end
 FROM neighbors
 WHERE concept = 'Revenue'

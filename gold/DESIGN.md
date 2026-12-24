@@ -256,9 +256,9 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
       least 75 days from the nearest `Revenue` period end on both sides. If two such ends lie less than
       75 days apart, neither counts
       ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)).
-    - **After the latest `Revenue` period end**: if the company has no `Revenue` in the block, or if
-      its latest `NetIncome` period end lies more than 400 days after its latest `Revenue` period end:
-      five quarters or two years.
+    - **After the latest `Revenue` period end**, in two cases. The company has no `Revenue` in the
+      block, or its latest `NetIncome` period end lies more than 400 days after its latest `Revenue`
+      period end. That is five quarters or two years.
 
     A bank, a fund, or a company without sales reports net income but no revenue. Some companies stop
     tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their

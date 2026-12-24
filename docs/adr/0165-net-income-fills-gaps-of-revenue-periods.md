@@ -15,7 +15,7 @@ with a net income and no revenue, between two periods with revenue, had no colum
 A **gap** is such a place between two `Revenue` period ends of one company and one block. The gold build
 of 2026-12-24 lost 65 quarter columns of 17 companies this way, because
 [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) leaves some fourth quarters without a
-revenue. Older gaps hid far more columns.
+revenue. Older gaps hid 7,670 more quarter columns.
 
 `NetIncome` can also have a wrong period end, such as 2020-12-30 next to 2020-12-31. Such an end must not
 become a column.
@@ -32,7 +32,8 @@ become a column.
 1. **A `NetIncome` period end in a gap is a period end of the block.** This holds for quarters and for
    years.
 2. **It must lie at least 75 days from the nearest `Revenue` period end on both sides.**
-3. **If two such ends lie less than 75 days apart, neither counts.** Nothing tells which one is right.
+3. **If two such ends lie less than 75 days apart, neither counts.** The query does not decide
+   which one is right.
 4. **The rule after the latest `Revenue` period end stays**, with its limit of 400 days.
 
 ## Options Considered
@@ -56,6 +57,15 @@ quarters:
 
 For years, option A adds 742 columns of 360 companies.
 
+### Effect on the Segments
+
+`segments.sql` takes its fiscal years from the annual period ends. The part of the query that picks the
+values ran on DuckDB with the old and the new period ends. The labels and the templates stayed out.
+
+| Rows gained | Rows lost | Rows with another member or value |
+| ----------- | --------- | --------------------------------- |
+| 148, of 37 companies | 0 | 0 |
+
 ### Effect on the Screener
 
 The old and the new `statement_periods.sql` ran on DuckDB on the same values, followed by
@@ -74,17 +84,31 @@ Petroleum had no TTM net income.
 
 ## Consequences
 
-- No period end is lost. All 65 columns of the ticket are back.
+- No period end is lost. 64 of the 65 columns of the ticket are back. The other one is the quarter of
+  On Deck Capital that ends on 2019-12-31. It lies after the latest `Revenue` period end, so decision 4
+  covers it.
 - 926 of the added periods also get a `Revenue`: gold derives it from year-to-date values, and needs the
-  column to do so. 840 of them are zero, from year-to-date values that do not grow. 26 are negative, which
-  is the subject of STA-952.
+  column to do so. 840 of them are zero, from year-to-date values that do not grow.
+- 26 of them are negative, all of them quarters. Each one gives a margin with a negative divisor. 4 of
+  the 103 gained `revenue_ttm` values contain such a quarter, and one of the four is negative itself.
+  STA-952 is the ticket for negative quarters.
 - One line of one existing column changes: `OperatingExpenses` of FaZe Holdings at 2022-06-30, from
   13,064,000 to 136,250 USD. Gold now subtracts two year-to-date values, and both are from the
   filings of the shell company before the merger.
 - Four added quarters of two companies have no line, because their net income there is not in the
   currency of the company.
-- A wrong `NetIncome` period end can hide a real one within 75 days. This leaves out 83 quarters.
+- A wrong `NetIncome` period end can hide a real one within 75 days. This leaves out 83
+  period ends, the wrong ones included.
 
 ## Open Questions
 
 - Do the quarters before the first `Revenue` of a company belong on its page? No ticket asks for it.
+
+## Sources
+
+- The silver values of the replay `base-2026-12-24T003538.132Z` in dev, read on 2026-12-24. No one
+  committed the scripts.
+- The gold releases of the builds `cfec6a72-fabb-47f6-bb13-7a584cd4bb3f`,
+  `61d78260-1957-489c-9d75-18238935ef92`, and `fae0a591-f0b3-4d85-8fa7-b4df648f5a07`, read on 2026-12-24.
+- The filings of FaZe Holdings behind the line of 2022-06-30: `0001213900-22-027224` and
+  `0001213900-22-047561`.
