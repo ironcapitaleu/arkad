@@ -466,8 +466,9 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - No other value lies within 365 days. The check misses a wrong value.
    - Half of the values within 365 days are in the wrong scale. The check can drop the correct values
      and keep the wrong ones.
-   - A filing has a wrong scale and comes after a split. A split of 1 for 50 and a scale of 1,000 give
-     a gap of only 20. The check misses the wrong value, and the next step finds a false split.
+   - A split cancels a part of the wrong scale. For example, a filing after a split of 1 for 50 gives
+     counts 1,000 times too large. The gap is only 20, so the check misses the wrong value. The next
+     step then finds a false split of 20 for 1.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
    version, and the same members in `input_members`, so the totals of two components show no split.

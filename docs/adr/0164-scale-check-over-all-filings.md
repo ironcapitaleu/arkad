@@ -73,8 +73,8 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
   2018-09-30, because each filing for these dates has the wrong scale.
 - The rule loses correct counts too. The table "Cover Page Counts" holds the numbers. A date is lost if
   most filings near it have a wrong scale, or if they come from before large reverse splits.
-- In a test of `split_events` on the same data, 6 splits are new and 5 are gone. 5 more move to
-  another date. The two tables below compare the changed splits with the filed counts.
+- In a test of `split_events` on the same data, 7 splits are new and 5 are gone. 5 more move to
+  another date. The tables below compare them with the filed counts.
 - 693 companies still show a jump. Some are real, such as a new company. Others have a wrong scale in
   most filings.
 
@@ -86,6 +86,7 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
 | Creative Media & Community Trust | 908311 | 1 for 25 | Looks real |
 | American Rebel Holdings | 1648087 | 1 for 20 | Looks real |
 | CDT Equity | 1896212 | 1 for 8 | Looks real |
+| Bollinger Innovations | 1499961 | 1 for 100 | Looks real. Its date is 2025-01-24 |
 | Cloudweb | 1619227 | 1 for 100 | Not clear. The cover page keeps the old count |
 | Phunware | 1665300 | 20 for 1 | Wrong |
 
@@ -97,10 +98,24 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
 | Mind Solutions | 1136711 | 1 for 9 | Not clear |
 | Elbit Vision Systems | 1011664 | 100 for 1 | Wrong |
 
+| Moved split | CIK | Ratio | Old date | New date |
+| ----------- | --- | ----- | -------- | -------- |
+| AgEagle Aerial Systems | 8504 | 1 for 50 | 2025-03-31 | 2024-11-19 |
+| INVO Fertility | 1417926 | 1 for 40 | 2026-08-14 | 2026-06-02 |
+| Bollinger Innovations | 1499961 | 1 for 100 | 2024-08-12 | 2024-01-17 |
+| Aptevo Therapeutics | 1671584 | 1 for 18 | 2026-08-14 | 2026-03-26 |
+| Stratum Holdings | 1879403 | 1 for 99 | 2026-08-21 | 2026-06-04 |
+
+The balance sheet shows the new date for four of the five. AgEagle keeps the old count for the end of
+2023 in its 10-Q of 2024-11-19, and only its cover page has a lower count.
+
 Phunware shows a cost of the rule. Its 10-Q of 2024-05-13 is the second filing after a split of 1 for 50,
 and it gives old counts 1,000 times too large. The two factors give a gap of only 20, so the check
-accepts the counts. Gold then finds a split of 20 for 1, and each older count of Phunware is 20 times too
-large.
+accepts the counts. Gold then finds a split of 20 for 1, with three effects:
+
+- Each share count that was filed before this 10-Q is 20 times too large.
+- Each value of earnings per share that was filed before it is 20 times too small.
+- The company file lists the false split.
 
 ## Open Questions
 
