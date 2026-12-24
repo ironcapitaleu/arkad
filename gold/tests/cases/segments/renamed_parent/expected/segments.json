@@ -5,6 +5,7 @@
     "parent_member": null,
     "member": "Services",
     "name": "Services",
+    "full_name": "Services",
     "name_source": "rule",
     "fiscal_year_end": "2023-12-31",
     "revenue": 300
@@ -15,6 +16,7 @@
     "parent_member": null,
     "member": "Services",
     "name": "Services",
+    "full_name": "Services",
     "name_source": "rule",
     "fiscal_year_end": "2024-12-31",
     "revenue": 330
@@ -25,6 +27,7 @@
     "parent_member": "Services",
     "member": "Search",
     "name": "Search",
+    "full_name": "Search",
     "name_source": "rule",
     "fiscal_year_end": "2023-12-31",
     "revenue": 200
@@ -35,6 +38,7 @@
     "parent_member": "Services",
     "member": "Search",
     "name": "Search",
+    "full_name": "Search",
     "name_source": "rule",
     "fiscal_year_end": "2024-12-31",
     "revenue": 220

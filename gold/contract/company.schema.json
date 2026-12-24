@@ -222,6 +222,7 @@
               "axis": { "enum": ["business", "geographic", "product", "subsegment"] },
               "member": { "type": "string", "minLength": 1 },
               "name": { "description": "The label that the company filed for the member, else a name built from the member. gold/DESIGN.md, Segment Labels, gives both rules.", "type": "string", "minLength": 1, "maxLength": 24 },
+              "full_name": { "description": "The name before gold cuts it to 24 characters. Gold writes the key in each file. A file of an earlier build does not have the key.", "type": "string", "minLength": 1 },
               "parent_member": { "description": "The member of the business segment that holds the entry: set for each subsegment entry, and for a product entry that the company files inside one business segment. Null for the other entries.", "type": ["string", "null"], "minLength": 1 },
               "template": { "description": "The industry template of the segment. Null if no filing gives the member one, and for an entry with a parent.", "$ref": "#/$defs/template" },
               "revenue": { "$ref": "#/$defs/values" },

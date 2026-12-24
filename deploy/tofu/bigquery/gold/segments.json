@@ -35,6 +35,12 @@
       "description": "The display name of the segment, at most 24 characters: the label that the company filed for the member, else the name of the rule"
     },
     {
+      "name": "full_name",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The name of the segment before the cut to 24 characters"
+    },
+    {
       "name": "name_source",
       "type": "STRING",
       "mode": "NULLABLE",

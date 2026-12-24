@@ -5,6 +5,7 @@
     "parent_member": null,
     "member": "Europe",
     "name": "Europe",
+    "full_name": "Europe",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 300
@@ -15,6 +16,7 @@
     "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 200
@@ -25,6 +27,7 @@
     "parent_member": null,
     "member": "Phones",
     "name": "Phones",
+    "full_name": "Phones",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 150

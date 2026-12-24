@@ -4,6 +4,7 @@
     "axis": "geographic",
     "member": "US",
     "name": "United States",
+    "full_name": "United States",
     "name_source": "filed",
     "fiscal_year_end": "2024-12-31",
     "revenue": "700"
@@ -13,6 +14,7 @@
     "axis": "geographic",
     "member": "US",
     "name": "United States",
+    "full_name": "United States",
     "name_source": "filed",
     "fiscal_year_end": "2025-12-31",
     "revenue": "1100"
@@ -22,6 +24,7 @@
     "axis": "business",
     "member": "Hardware",
     "name": "Hardware",
+    "full_name": "Hardware",
     "name_source": "filed",
     "fiscal_year_end": "2024-12-31",
     "operating_income": "-10"
@@ -31,6 +34,7 @@
     "axis": "business",
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "filed",
     "fiscal_year_end": "2025-12-31",
     "revenue": "500.0",

@@ -4,7 +4,8 @@
     "axis": "subsegment",
     "parent_member": "Cloud",
     "member": "Video",
-    "name": "Video",
+    "name": "Video Streaming and…",
+    "full_name": "Video Streaming and Advertising",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "30"
@@ -15,6 +16,7 @@
     "parent_member": "Cloud",
     "member": "Search",
     "name": "Search",
+    "full_name": "Search",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "40"
@@ -25,6 +27,7 @@
     "parent_member": null,
     "member": "Search",
     "name": "Search",
+    "full_name": "Search",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "50"
@@ -35,6 +38,7 @@
     "parent_member": null,
     "member": "US",
     "name": "United States",
+    "full_name": "United States",
     "name_source": "rule",
     "fiscal_year_end": "2024-12-31",
     "revenue": "700"
@@ -45,6 +49,7 @@
     "parent_member": null,
     "member": "US",
     "name": "United States",
+    "full_name": "United States",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "1100"
@@ -55,6 +60,7 @@
     "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "500.0",
