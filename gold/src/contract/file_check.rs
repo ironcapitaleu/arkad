@@ -24,6 +24,8 @@ pub enum FileCheck {
     TableLengths,
     /// Each fiscal year end of the segments is an annual period end of the financials.
     SegmentYears,
+    /// The filed facts of each value with provenance give the value.
+    Provenance,
     /// The schema version of the row is the `schema_version` of the body.
     SchemaVersion,
     /// The body of a company file names the CIK of its row.
@@ -43,6 +45,7 @@ impl Display for FileCheck {
             Self::Schema => "schema",
             Self::TableLengths => "table_lengths",
             Self::SegmentYears => "segment_years",
+            Self::Provenance => "provenance",
             Self::SchemaVersion => "schema_version",
             Self::BodyCik => "body_cik",
             Self::CompanyListing => "company_listing",

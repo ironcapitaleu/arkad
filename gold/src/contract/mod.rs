@@ -4,13 +4,14 @@
 //!
 //! The frontend reads the files without a server in between, so a file that breaks the contract
 //! breaks a page. The contract is the JSON Schema of each kind, compiled into the binary, plus
-//! two checks that JSON Schema cannot express: the lengths of the arrays of a table, and the
-//! fiscal years of the segments.
+//! three checks that JSON Schema cannot express: the lengths of the arrays of a table, the
+//! fiscal years of the segments, and the sums of the provenance.
 //!
 //! ## Modules
 //!
 //! - [`file_check`]: The [`FileCheck`] that names a check, and the [`CheckFailure`] of a file.
 //! - [`file_kind`]: The [`FileKind`] of a file.
+//! - [`provenance`]: The check that the filed facts of a value give the value.
 //! - [`table_lengths`]: The check of the lengths of the arrays of each table.
 
 use std::collections::BTreeSet;
@@ -20,10 +21,12 @@ use serde_json::Value;
 
 pub mod file_check;
 pub mod file_kind;
+pub mod provenance;
 pub mod table_lengths;
 
 pub use file_check::{CheckFailure, FileCheck};
 pub use file_kind::FileKind;
+pub use provenance::check_provenance;
 pub use table_lengths::check_table_lengths;
 
 /// The JSON Schema of the list of companies.
@@ -72,12 +75,12 @@ impl Contract {
     }
 
     /// Checks the body against the schema of the kind, then the lengths of its tables, then, for
-    /// a company file, the fiscal years of its segments.
+    /// a company file, the fiscal years of its segments and its provenance.
     ///
     /// # Errors
     ///
     /// Returns the [`CheckFailure`] of the first check that fails: [`FileCheck::Schema`],
-    /// [`FileCheck::TableLengths`], or [`FileCheck::SegmentYears`].
+    /// [`FileCheck::TableLengths`], [`FileCheck::SegmentYears`], or [`FileCheck::Provenance`].
     pub fn check(&self, kind: FileKind, body: &Value) -> Result<(), CheckFailure> {
         let validator = match kind {
             FileKind::Companies => &self.companies,
@@ -98,6 +101,7 @@ impl Contract {
         check_table_lengths(kind, body)?;
         if kind == FileKind::Company {
             check_segment_years(body)?;
+            check_provenance(body)?;
         }
         Ok(())
     }
@@ -244,6 +248,64 @@ mod tests {
         let expected_result = Ok(());
 
         let result = check_segment_years(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the Apple fixture with an operating cash flow of 90, and a section `provenance` with the
+    /// filed amount.
+    fn body_with_provenance(filed: i64) -> Value {
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        let period_end = body["financials"]["annual"]["period_ends"][0].clone();
+        body["financials"]["annual"]["lines"]["OperatingCashFlow"][0] = json!(90);
+        body["provenance"] = json!({
+            "rules": [{"rule": "us-gaap/alias/operating-cash-flow@1", "formula": "As filed", "reason": "The filing reports it."}],
+            "facts": {
+                "element": ["NetCashProvidedByUsedInOperatingActivities", "PaymentsForPurchaseOfOtherAssets1"],
+                "value": [filed, 80],
+                "period_start": [null, null],
+                "period_end": [period_end, period_end],
+                "accession_number": ["0000320193-25-000079", "0000320193-25-000079"]
+            },
+            "values": [{
+                "concept": "OperatingCashFlow",
+                "block": "annual",
+                "period_end": period_end,
+                "rules": ["us-gaap/alias/operating-cash-flow@1"],
+                "add": [0],
+                "subtract": [],
+                "left_out": [{"fact": 1, "reason": "part_of_counted_fact"}]
+            }]
+        });
+        body
+    }
+
+    #[test]
+    fn should_pass_when_the_provenance_gives_the_value() {
+        let contract = Contract::new();
+        let body = body_with_provenance(90);
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_provenance_check_when_a_value_differs_from_its_facts() {
+        let contract = Contract::new();
+        let body = body_with_provenance(100);
+
+        let expected_result = Some(FileCheck::Provenance);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
 
         assert_eq!(result, expected_result);
     }
