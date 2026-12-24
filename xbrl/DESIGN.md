@@ -2173,8 +2173,8 @@ pub struct TemplateCheck {
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
 > "Lines of Every Template", of "Lines of the Bank", and of "Lines of the Insurer", and the required
-> concepts, the groups, and the checks of both templates. It does not hold the stop rule of
-> "Lines of the Bank" and the negative other check of `assets` and `liabilities` yet.
+> concepts, the groups, and the checks of both templates, and the stop rule of "Lines of the Bank".
+> It does not hold the negative other check of `assets` and `liabilities` yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2378,12 +2378,19 @@ A bold value is derived. Each derived value equals the amount on the statement o
 the filer tags with its own concept or with a wrong one.
 
 **Rules for the derivation.** The three groups derive as "Derivation From a Closed Group" says, with
-two more rules. The code holds the first one:
+two more rules:
 
 1. The order is `net-interest-income`, `bank-revenue`, `bank-pretax-income`.
-2. A closed group of a template derives nothing if one of its members is also a member of another
-   closed group of the template that fails its check. The rule holds in each pass, with the values
-   derived so far. It stops a wrong `Revenue` from spreading.
+2. A closed group derives nothing if one of its members is also a member of another closed group
+   that only the template has and that fails its check. The rule holds in each pass, with the values
+   derived so far. It stops a wrong `Revenue` from spreading. For example, Zions files a `Revenue`
+   of 662 million USD, and `bank-revenue` fails. So `bank-pretax-income` derives nothing.
+
+Only the three groups above stop another group. They also stop `gross-profit`, which starts from
+the same `Revenue`. A failed `gross-profit` stops no group, because it says nothing about the lines
+of a bank. `failed_inputs` in `core/closed_group.rs` decides whether a group fails, for the
+derivation and for `check_roll_ups`. So the group that stops another one also gets a
+`RollUpMismatch` finding.
 
 To test the groups, each filed value was removed and derived again. The result equals the filed value in 278 of 281 cases for `NoninterestIncome`, 304 of 306
 for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:

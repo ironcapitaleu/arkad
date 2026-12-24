@@ -78,8 +78,10 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never
-   derives `GrossProfit`. The rule repeats until no group gives a value, and the first group in
-   `Template::groups()` order wins. The groups of a period come from the template of its filing
+   derives `GrossProfit`. A group derives nothing if it shares a member with another closed group that
+   only the template has, such as `bank-revenue`, and that group fails its check. The rule repeats
+   until no group gives a value, and the first group in `Template::groups()` order wins. The groups
+   of a period come from the template of its filing
 4. Store with `confidence: Derived`, or the weakest level of an input
 
 ## Computation Rules (Tier 4)

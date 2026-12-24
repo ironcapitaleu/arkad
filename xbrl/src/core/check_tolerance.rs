@@ -12,6 +12,9 @@ use super::standardized::StandardizedFact;
 /// One basis point as a share: 1 in 10,000.
 pub(super) const BASIS_POINTS_DIVISOR: u32 = 10_000;
 
+/// The tolerance of a check of the roll-up tree in basis points of its base: 10, or 0.1%.
+pub(super) const ROLL_UP_TOLERANCE_BASIS_POINTS: u32 = 10;
+
 /// Returns `true` if `amount` lies outside `basis_points` of the largest absolute value of `facts`.
 pub(super) fn exceeds_tolerance(
     amount: &BigDecimal,

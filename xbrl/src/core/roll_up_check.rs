@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use bigdecimal::{BigDecimal, Signed, Zero};
 use jiff::civil::Date;
 
-use super::check_tolerance::{exceeds_tolerance, weakest};
-use super::closed_group::{members, mixed_scopes, roll_up_rule, signed};
+use super::check_tolerance::{ROLL_UP_TOLERANCE_BASIS_POINTS, exceeds_tolerance, weakest};
+use super::closed_group::{failed_inputs, members, mixed_scopes, roll_up_rule, signed};
 use super::dedup::Series;
 use super::elements::statement::balance_sheet::BalanceSheetGroup;
 use super::elements::statement::groups;
@@ -41,9 +41,6 @@ const NEGATIVE_OTHER_GROUPS: [GroupName; 5] = [
     BalanceSheetGroup::NonCurrentLiabilities.name(),
     IncomeStatementGroup::OperatingExpenses.name(),
 ];
-
-/// The tolerance of a check in basis points of its base: 10, or 0.1%.
-const TOLERANCE_BASIS_POINTS: u32 = 10;
 
 /// Runs the checks of the roll-up tree on the series of one entity, and returns a finding for each
 /// failed check.
@@ -325,29 +322,13 @@ impl<'a> Slot<'a> {
         if self.values.values().flatten().any(|fact| fact.rule == rule) {
             return None;
         }
-        if self.mixed_starts(group, groups).is_some()
-            || mixed_scopes(group, |concept| self.value(concept)).is_some()
-        {
-            return None;
-        }
-        let mut inputs = Vec::new();
-        for member in members(group) {
-            if self.blocked.contains(&member.concept) {
-                return None;
-            }
-            match self.value(member.concept) {
-                Some(fact) => inputs.push((member.sign, fact)),
-                None if member.zero_if_absent => {}
-                None => return None,
-            }
-        }
-        let difference: BigDecimal = inputs
-            .iter()
-            .map(|(sign, fact)| signed(*sign, &fact.value))
-            .sum();
-        let facts: Vec<&StandardizedFact> = inputs.into_iter().map(|(_, fact)| fact).collect();
-        exceeds_tolerance(&difference, &facts, TOLERANCE_BASIS_POINTS)
-            .then(|| self.mismatch(RollUpCheck::Group(group.name), &facts))
+        let facts = failed_inputs(
+            group,
+            groups,
+            |concept| self.values.get(&concept).cloned().unwrap_or_default(),
+            |concept| self.blocked.contains(&concept),
+        )?;
+        Some(self.mismatch(RollUpCheck::Group(group.name), &facts))
     }
 
     /// Checks the balance sheet identity, and returns a [`Finding::RollUpMismatch`] if it fails.
@@ -357,7 +338,7 @@ impl<'a> Slot<'a> {
             self.value(BalanceSheetConcept::LiabilitiesAndEquity.element())?;
         let difference = &assets.value - &liabilities_and_equity.value;
         let facts = [assets, liabilities_and_equity];
-        exceeds_tolerance(&difference, &facts, TOLERANCE_BASIS_POINTS)
+        exceeds_tolerance(&difference, &facts, ROLL_UP_TOLERANCE_BASIS_POINTS)
             .then(|| self.mismatch(RollUpCheck::BalanceSheet, &facts))
     }
 
@@ -382,7 +363,7 @@ impl<'a> Slot<'a> {
             Relation::Equal => true,
             Relation::AtMost => excess.is_positive(),
         };
-        (can_fail && exceeds_tolerance(&excess, &facts, TOLERANCE_BASIS_POINTS))
+        (can_fail && exceeds_tolerance(&excess, &facts, ROLL_UP_TOLERANCE_BASIS_POINTS))
             .then(|| self.mismatch(RollUpCheck::Template(check.name()), &facts))
     }
 
@@ -409,7 +390,9 @@ impl<'a> Slot<'a> {
                 continue;
             };
             let facts = self.parent_and_children(*group);
-            if value.is_negative() && exceeds_tolerance(value, &facts, TOLERANCE_BASIS_POINTS) {
+            if value.is_negative()
+                && exceeds_tolerance(value, &facts, ROLL_UP_TOLERANCE_BASIS_POINTS)
+            {
                 findings.push(Finding::NegativeOther {
                     entity: self.entity.clone(),
                     period: self.period,
@@ -453,7 +436,7 @@ impl<'a> Slot<'a> {
         let closing = balances.get((&self.entity, balance, change.period.end(), &self.unit))?;
         let difference = &opening.value + &change.value - &closing.value;
         let facts = [opening, change, closing];
-        exceeds_tolerance(&difference, &facts, TOLERANCE_BASIS_POINTS).then(|| {
+        exceeds_tolerance(&difference, &facts, ROLL_UP_TOLERANCE_BASIS_POINTS).then(|| {
             Finding::RollForwardMismatch {
                 entity: self.entity.clone(),
                 period: change.period,
