@@ -776,8 +776,8 @@ The daily run of 2026-12-24 billed 31.3 GB. So 30 daily runs bill about 940 GB, 
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB. The run of 2026-12-24 passes
-the first bound, and 30 such runs pass the second one. So the decision is open, and
-([STA-999](https://linear.app/state-machine/issue/STA-999), accessed 2026-12-24) holds it.
+the first bound, and 30 such runs pass the second one. So the decision is open. STA-999 holds it, and
+the room of step 17 ([STA-999](https://linear.app/state-machine/issue/STA-999), accessed 2026-12-24).
 
 Runs in the mode `full` and replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23. Its usual month assumes daily builds
