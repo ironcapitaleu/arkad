@@ -13,9 +13,9 @@ values set them. `NetIncome` added a period end only after the latest `Revenue` 
 with a net income and no revenue, between two periods with revenue, had no column.
 
 A **gap** is such a place between two `Revenue` period ends of one company and one block. The gold build
-of 2026-12-24 lost 65 quarter columns of 17 companies this way, because
+of 2026-12-24 lost 65 quarter columns of 17 companies, because
 [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) leaves some fourth quarters without a
-revenue. Older gaps hid 7,670 more quarter columns.
+revenue. 64 of them lie in a gap. Older gaps hid 7,670 more quarter columns.
 
 `NetIncome` can also have a wrong period end, such as 2020-12-30 next to 2020-12-31. Such an end must not
 become a column.
@@ -60,7 +60,8 @@ For years, option A adds 742 columns of 360 companies.
 ### Effect on the Segments
 
 `segments.sql` takes its fiscal years from the annual period ends. The part of the query that picks the
-values ran on DuckDB with the old and the new period ends. The labels and the templates stayed out.
+values ran on DuckDB with the old and the new period ends. The labels and the templates stayed out,
+so the effect on the columns `name`, `name_source`, and `template` of existing rows is not measured.
 
 | Rows gained | Rows lost | Rows with another member or value |
 | ----------- | --------- | --------------------------------- |
@@ -77,7 +78,15 @@ build `61d78260-1957-489c-9d75-18238935ef92`.
 | `net_income_ttm` | 531 | 0 | 0 |
 | `free_cash_flow_ttm` | 112 | 0 | 0 |
 | `revenue_ttm` | 103 | 0 | 0 |
+| `net_margin_ttm` | 79 | 0 | 0 |
 | `revenue_growth_ttm` | 73 | 0 | 0 |
+| `operating_margin_ttm` | 70 | 0 | 0 |
+| `gross_margin_ttm` | 44 | 0 | 0 |
+| `pretax_margin_ttm` | 37 | 0 | 0 |
+| `research_development_share_ttm` | 26 | 0 | 0 |
+| `free_cash_flow_margin_ttm` | 16 | 0 | 0 |
+
+No other column of the screener changes.
 
 A TTM value needs four quarters in a row. A missing column broke the row, so companies such as Marathon
 Petroleum had no TTM net income.
@@ -85,12 +94,13 @@ Petroleum had no TTM net income.
 ## Consequences
 
 - No period end is lost. 64 of the 65 columns of the ticket are back. The other one is the quarter of
-  On Deck Capital that ends on 2019-12-31. It lies after the latest `Revenue` period end, so decision 4
-  covers it.
+  On Deck Capital that ends on 2019-12-31. It lies after the latest `Revenue` period end and within the
+  limit of 400 days, so decision 4 leaves it out.
 - 926 of the added periods also get a `Revenue`: gold derives it from year-to-date values, and needs the
   column to do so. 840 of them are zero, from year-to-date values that do not grow.
 - 26 of them are negative, all of them quarters. Each one gives a margin with a negative divisor. 4 of
   the 103 gained `revenue_ttm` values contain such a quarter, and one of the four is negative itself.
+  So the company with the CIK 0001691906 gets margins with a negative TTM revenue.
   STA-952 is the ticket for negative quarters.
 - One line of one existing column changes: `OperatingExpenses` of FaZe Holdings at 2022-06-30, from
   13,064,000 to 136,250 USD. Gold now subtracts two year-to-date values, and both are from the
@@ -108,7 +118,10 @@ Petroleum had no TTM net income.
 
 - The silver values of the replay `base-2026-12-24T003538.132Z` in dev, read on 2026-12-24. No one
   committed the scripts.
-- The gold releases of the builds `cfec6a72-fabb-47f6-bb13-7a584cd4bb3f`,
-  `61d78260-1957-489c-9d75-18238935ef92`, and `fae0a591-f0b3-4d85-8fa7-b4df648f5a07`, read on 2026-12-24.
+- The gold release of build `61d78260-1957-489c-9d75-18238935ef92`, read on 2026-12-24: the 375,178 period
+  ends.
+- The gold releases of the builds `cfec6a72-fabb-47f6-bb13-7a584cd4bb3f` (2026-12-23) and
+  `fae0a591-f0b3-4d85-8fa7-b4df648f5a07` (2026-12-24), read on 2026-12-24: the comparison that gives the
+  65 lost columns.
 - The filings of FaZe Holdings behind the line of 2022-06-30: `0001213900-22-027224` and
   `0001213900-22-047561`.
