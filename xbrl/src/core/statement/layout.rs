@@ -5,7 +5,7 @@
 //!
 //! A [`Statement`](super::Statement) lays out the facts of one period by the groups of every
 //! company. A layout reads no fact: it says which rows a reader shows for a template, and how to
-//! compute each other line. `xbrl/DESIGN.md`, "Layout of a Template", holds the rules.
+//! compute each other line.
 
 use std::iter;
 
@@ -29,7 +29,7 @@ const CLOSED_WITH_OTHER_LINE: &[CanonicalElementKind] = &[
     BalanceSheetConcept::Liabilities.element(),
 ];
 
-/// The current and non-current subtotals, which a bank and an insurer do not report.
+/// The current and non-current subtotals, which the layout of a bank or an insurer leaves out.
 const CURRENT_SUBTOTALS: &[CanonicalElementKind] = &[
     BalanceSheetConcept::CurrentAssets.element(),
     BalanceSheetConcept::NonCurrentAssets.element(),
@@ -123,7 +123,7 @@ impl Term {
 ///
 /// The rows join the groups of every company with the groups of the template. A template without
 /// groups of its own has the layout of [`Template::Industrial`], and so has a company with no
-/// template. A parent can have two other lines: one for its step and one for its breakdown.
+/// template.
 ///
 /// # Examples
 ///
@@ -222,7 +222,11 @@ impl Builder {
         if !self.tree.places(start) {
             self.push(LayoutLine::Standard(start), Weight::Plus, depth);
         }
-        let items: Vec<_> = self.tree.children(group.name).collect();
+        let items: Vec<_> = self
+            .tree
+            .children(group.name)
+            .filter(|(item, _)| !self.left_out.contains(item))
+            .collect();
         for (item, weight) in &items {
             self.concept(*item, *weight, depth + 1);
         }
@@ -315,7 +319,8 @@ fn step_of(parent: CanonicalElementKind, tree: &Tree) -> Option<(Group, Canonica
 }
 
 /// Returns the subtotals of `tree` between the start and the parent of `group`, such as
-/// `OperatingIncome` and `GrossProfit` for `bank-pretax-income`. A breakdown spans none.
+/// `OperatingIncome` and `GrossProfit` for `bank-pretax-income`. A breakdown spans none. The steps
+/// of `tree` must lead from the start to the parent.
 fn spanned_subtotals(group: Group, tree: &Tree) -> Vec<CanonicalElementKind> {
     let GroupKind::Step { start } = group.kind else {
         return Vec::new();
@@ -331,14 +336,14 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::elements::{CashFlowConcept, GroupName};
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
 
     /// Writes one line per row: two spaces per depth, `-` for a negative weight, and the
     /// label of the concept, or `Other of` and the label of the parent.
-    fn outline(kind: StatementKind, template: Template) -> String {
-        statement_layout(kind, template)
-            .iter()
+    fn outline(rows: &[LayoutRow]) -> String {
+        rows.iter()
             .map(|row| {
                 let indent = "  ".repeat(usize::from(row.depth()));
                 let sign = sign(row.weight());
@@ -354,8 +359,7 @@ mod tests {
 
     /// Writes the terms of the last other line of `parent`: `*` marks a start, and brackets hold
     /// the children.
-    fn terms_of(kind: StatementKind, template: Template, parent: CanonicalElementKind) -> String {
-        let rows = statement_layout(kind, template);
+    fn terms_of(rows: &[LayoutRow], parent: CanonicalElementKind) -> String {
         let terms = rows.iter().rev().find_map(|row| match row.line() {
             LayoutLine::Other { parent: of, terms } if *of == parent => Some(terms),
             _ => None,
@@ -427,7 +431,8 @@ Net Income
 Comprehensive Income
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -458,7 +463,8 @@ Net Income
 Comprehensive Income
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -490,7 +496,8 @@ Net Income
 Comprehensive Income
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -540,7 +547,8 @@ Liabilities and Equity
     Noncontrolling Interest
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -592,7 +600,8 @@ Liabilities and Equity
     Noncontrolling Interest
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -643,7 +652,8 @@ Liabilities and Equity
     Noncontrolling Interest
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
 
         assert_eq!(result, expected_result);
     }
@@ -680,7 +690,79 @@ Net Change in Cash
 Cash and Restricted Cash
 ";
 
-        let result = outline(kind, template);
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_join_the_cash_flow_groups_for_insurer() {
+        let kind = StatementKind::CashFlow;
+        let template = Template::Insurer;
+
+        let expected_result = "\
+Net Change in Cash
+  Net Income
+    Depreciation & Amortization
+    Share-Based Compensation
+    Other of Operating Cash Flow
+  Operating Cash Flow
+  Investing Cash Flow
+    -Capital Expenditures
+    -Acquisitions
+    -Investment Purchases
+    Investment Proceeds
+    Other of Investing Cash Flow
+  Financing Cash Flow
+    Policyholder Deposits
+    -Policyholder Withdrawals
+    -Dividends Paid
+    -Share Repurchases
+    Debt Issued
+    -Debt Repaid
+    Debt Change
+    Stock Issued
+    Other of Financing Cash Flow
+  Exchange Rate Effect
+Cash and Restricted Cash
+";
+
+        let rows = statement_layout(kind, template);
+        let result = outline(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_start_the_other_line_of_operating_cash_flow_from_net_income_for_industrial_company() {
+        let kind = StatementKind::CashFlow;
+        let template = Template::Industrial;
+        let parent = CashFlowConcept::OperatingCashFlow.element();
+
+        let expected_result = "*Net Income; Depreciation & Amortization; Share-Based Compensation";
+
+        let rows = statement_layout(kind, template);
+        let result = terms_of(&rows, parent);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_span_revenue_for_every_step_of_a_template() {
+        let tree = Tree::of(StatementKind::IncomeStatement);
+        let revenue = IncomeStatementConcept::Revenue.element();
+        let steps = Template::ALL
+            .iter()
+            .flat_map(|template| template.own_groups())
+            .filter(|group| matches!(group.kind, GroupKind::Step { .. }));
+
+        let expected_result = Vec::<GroupName>::new();
+
+        let result: Vec<GroupName> = steps
+            .filter(|step| spanned_subtotals(**step, &tree).contains(&revenue))
+            .map(|step| step.name)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -688,6 +770,7 @@ Cash and Restricted Cash
     #[test]
     fn should_name_no_current_subtotal_in_the_other_line_of_assets_for_bank() {
         let kind = StatementKind::BalanceSheet;
+        let template = Template::Bank;
         let parent = BalanceSheetConcept::Assets.element();
 
         let expected_result = "Cash and Equivalents \
@@ -696,7 +779,8 @@ Cash and Restricted Cash
             Loans, Net of the Allowance; Short-Term Investments; Accounts Receivable; Inventory; \
             Property, Plant & Equipment; Goodwill; Intangible Assets; Operating Lease Assets";
 
-        let result = terms_of(kind, Template::Bank, parent);
+        let rows = statement_layout(kind, template);
+        let result = terms_of(&rows, parent);
 
         assert_eq!(result, expected_result);
     }
@@ -704,6 +788,7 @@ Cash and Restricted Cash
     #[test]
     fn should_name_no_short_term_investments_in_the_other_line_of_assets_for_insurer() {
         let kind = StatementKind::BalanceSheet;
+        let template = Template::Insurer;
         let parent = BalanceSheetConcept::Assets.element();
 
         let expected_result = "Cash and Equivalents; Total Investments; Premiums Receivable; \
@@ -711,7 +796,8 @@ Cash and Restricted Cash
             Accounts Receivable; Inventory; Property, Plant & Equipment; Goodwill; \
             Intangible Assets; Operating Lease Assets";
 
-        let result = terms_of(kind, Template::Insurer, parent);
+        let rows = statement_layout(kind, template);
+        let result = terms_of(&rows, parent);
 
         assert_eq!(result, expected_result);
     }
@@ -719,13 +805,15 @@ Cash and Restricted Cash
     #[test]
     fn should_give_each_current_subtotal_its_children_in_the_other_line_for_industrial_company() {
         let kind = StatementKind::BalanceSheet;
+        let template = Template::Industrial;
         let parent = BalanceSheetConcept::Assets.element();
 
         let expected_result = "Current Assets [Cash and Equivalents; Short-Term Investments; \
             Accounts Receivable; Inventory]; Non-Current Assets [Property, Plant & Equipment; \
             Goodwill; Intangible Assets; Operating Lease Assets]";
 
-        let result = terms_of(kind, Template::Industrial, parent);
+        let rows = statement_layout(kind, template);
+        let result = terms_of(&rows, parent);
 
         assert_eq!(result, expected_result);
     }
@@ -733,12 +821,14 @@ Cash and Restricted Cash
     #[test]
     fn should_mark_the_start_of_a_step_in_its_other_line_for_insurer() {
         let kind = StatementKind::IncomeStatement;
+        let template = Template::Insurer;
         let parent = IncomeStatementConcept::PretaxIncome.element();
 
         let expected_result = "*Revenue; -Benefits, Losses, and Expenses [Benefits and Claims; \
             Amortization of Policy Acquisition Costs; Interest Credited to Policyholders]";
 
-        let result = terms_of(kind, Template::Insurer, parent);
+        let rows = statement_layout(kind, template);
+        let result = terms_of(&rows, parent);
 
         assert_eq!(result, expected_result);
     }

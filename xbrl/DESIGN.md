@@ -2139,6 +2139,8 @@ impl Template {
     pub fn groups(self) -> impl Iterator<Item = &'static Group>;
     /// The checks between standard concepts that hold only for the template.
     pub const fn checks(self) -> &'static [TemplateCheck];
+    /// The concepts that the layout of the template leaves out by name.
+    pub const fn concepts_without_row(self) -> &'static [CanonicalElementKind];
 }
 
 /// A signed sum of standard concepts that equals another concept, or is at most that concept.
@@ -2155,7 +2157,7 @@ pub struct TemplateCheck {
   checks.
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
   concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
-  broker-dealer and real estate. Their three lists are empty. Metrics are part of gold.
+  broker-dealer and real estate. Their four lists are empty. Metrics are part of gold.
 - **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule.
   `Template::concepts_without_row` names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.

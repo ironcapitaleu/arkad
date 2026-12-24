@@ -112,9 +112,10 @@ impl Template {
             .chain(insurer.into_iter().flatten())
     }
 
-    /// Returns the concepts that are no row and no term of an other line in the layout of the
-    /// template, next to the subtotals that the layout replaces. Only an insurer has one. The
-    /// concept still resolves.
+    /// Returns the concepts that the layout of the template leaves out by name.
+    ///
+    /// Such a concept is no row and no term of an other line, but it still resolves. Only an
+    /// insurer has one. The subtotals that a step of the template replaces are not in the list.
     #[must_use]
     pub const fn concepts_without_row(self) -> &'static [CanonicalElementKind] {
         match self {
