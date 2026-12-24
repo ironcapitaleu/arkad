@@ -198,6 +198,9 @@ Consequences: the layout in gold and the derived lines in silver come from the s
 filing. Gold takes the Notes row that was loaded last, not that of the quarterly file. Both hold the
 same facts.
 
+The templates also turn on their own checks. In the sample, `RollUpMismatch` findings of banks rise
+from 403 to 959, and `MissingRequired` findings of insurers rise from 178 to 434.
+
 ## Options Considered
 
 ### Source of the Template
