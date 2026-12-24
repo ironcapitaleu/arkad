@@ -4,4 +4,5 @@
 //! `//!` docstring lists its external dependencies.
 
 mod filed_amount_list;
+mod provenance_rules;
 mod share_count_list;

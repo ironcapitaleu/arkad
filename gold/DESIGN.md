@@ -49,8 +49,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
-  latest `written_at` among the current units of `standardized_facts`, `candidates`, and
-  `filings` in the view `silver.unit_manifests`. `layouts.json` holds no data, so it has no `as_of`.
+  latest `written_at` among the current units of `standardized_facts`, `candidates`,
+  `as_is_facts`, and `filings` in the view `silver.unit_manifests`. `layouts.json` holds no data, so it
+  has no `as_of`.
 - **Columns, not rows.** A table is an object of arrays. Entry `i` of each array belongs to the
   same row. All arrays of one table have the same length. JSON Schema cannot check the lengths, so
   a reader checks them before it uses a table.
@@ -877,7 +878,7 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 The filed facts behind each value of `OperatingCashFlow` and `CapitalExpenditures`, so a user can check a
 value against the filings. The key is optional in the schema
-([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). `sql/files.sql` does not write it. The
+([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
 section holds two lists and one table:
 
 - **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and one sentence
@@ -889,7 +890,7 @@ section holds two lists and one table:
 | Field | Value |
 | ----- | ----- |
 | `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
-| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1` |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months |
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 
@@ -903,7 +904,8 @@ section holds two lists and one table:
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
-- A value without an entry in `values` has no provenance. A reader shows that the origin is not known.
+- A value without an entry in `values` has no provenance. Then its facts do not add up, a fact has
+  no amount, one fact appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
 - An entry names a fact at most once, and a value has at most one entry.
 - `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
@@ -911,9 +913,13 @@ section holds two lists and one table:
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
 are in `left_out` with the reason `not_capital_expenditure`.
 
+[`sql/files.sql`](sql/files.sql) holds the formulas and the reasons of the rules.
+
 ## US GAAP Names
 
-The files of `sql/` name no US GAAP element, axis, or member. They name only standard concepts,
+Three files of `sql/` name US GAAP elements: `refresh_mirror.sql`, `line_facts.sql`, and `files.sql`. They
+need them for the filed facts of "`provenance`", and a test compares each list with the crate `xbrl`. The
+other files name no US GAAP element, axis, or member. They name only standard concepts,
 such as `Revenue`, `EarningsPerShareBasic`, and `SharesOutstanding`. These names belong to the
 contract of the files. [ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md)
 records why gold reads standardized values from silver.

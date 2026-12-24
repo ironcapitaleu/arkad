@@ -25,10 +25,21 @@ const MAX_DIFFERENCE: f64 = 0.001;
 ///
 /// Returns a [`CheckFailure`] of [`FileCheck::Provenance`] that names the first entry whose facts do
 /// not add up to the value, whose line has no value, or that names a fact or a rule that the
-/// section does not hold. It also fails if an entry names no fact or one fact twice, or if a value has
-/// two entries.
+/// section does not hold. It also fails if an entry names no fact or one fact twice, if a value has two
+/// entries, or if a rule has two texts.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
+    let mut seen_rules = BTreeSet::new();
+    let repeated_rule = array(&provenance["rules"])
+        .iter()
+        .filter_map(|entry| entry["rule"].as_str())
+        .find(|rule| !seen_rules.insert(*rule));
+    if let Some(rule) = repeated_rule {
+        return Err(CheckFailure::new(
+            FileCheck::Provenance,
+            format!("The rule '{rule}' has more than one text"),
+        ));
+    }
     let mut seen_keys = BTreeSet::new();
     array(&provenance["values"]).iter().try_for_each(|entry| {
         let key = ["concept", "block", "period_end"].map(|part| entry[part].as_str());
@@ -297,6 +308,22 @@ mod tests {
         body["provenance"]["values"] = json!([entry, entry]);
 
         let expected_result = failed("has more than one entry");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_rule_has_two_texts() {
+        let mut body = body();
+        let rule = body["provenance"]["rules"][0].clone();
+        body["provenance"]["rules"] = json!([rule, rule]);
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::Provenance,
+            "The rule 'us-gaap/total/capital-expenditures@1' has more than one text",
+        ));
 
         let result = check_provenance(&body);
 

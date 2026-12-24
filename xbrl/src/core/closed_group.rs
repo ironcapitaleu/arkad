@@ -143,7 +143,12 @@ pub fn derive_from_closed_groups(
 
 /// Returns the ID of the rule that derives a member of `group`, such as
 /// `core/roll-up/liabilities@1`.
-pub(super) fn roll_up_rule(group: GroupName) -> RuleId {
+///
+/// # Panics
+///
+/// Never in practice: each group has a kebab-case name without whitespace, so the ID always parses.
+#[must_use]
+pub fn roll_up_rule(group: GroupName) -> RuleId {
     RuleId::from_str(&format!("core/roll-up/{group}@1"))
         .expect("Given a kebab-case group name without whitespace, the rule ID should always parse")
 }
