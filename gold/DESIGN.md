@@ -459,13 +459,15 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    for several dates in a row
    ([ADR 0164](../docs/adr/0164-scale-check-over-all-filings.md)). With an even number of values, the
    median is the mean of the two middle values. One split of the next step gives a gap of at most
-   100.5. The check fails in four cases:
-   - Two splits within 365 days multiply to 500 or more. The check drops correct values, for example
-     the values after the splits, because the filings before the splits count too.
+   100.5. The check fails in five cases:
+   - The filings for the dates within 365 days span splits that multiply to 500 or more. The check can
+     drop correct values, such as the values after the splits.
    - Most nearby values are in the wrong scale. The check drops correct values.
    - No other value lies within 365 days. The check misses a wrong value.
    - Half of the values within 365 days are in the wrong scale. The check can drop the correct values
      and keep the wrong ones.
+   - A filing has a wrong scale and comes after a split. A split of 1 for 50 and a scale of 1,000 give
+     a gap of only 20. The check misses the wrong value, and the next step finds a false split.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
    version, and the same members in `input_members`, so the totals of two components show no split.

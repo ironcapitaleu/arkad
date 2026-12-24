@@ -45,15 +45,11 @@ WITH
     FROM facts
     WHERE total IS NOT NULL
   ),
-  -- The total of the latest filing for each date.
-  latest AS (
-    SELECT cik, period_end, total
+  -- The dates with a total above zero.
+  total_dates AS (
+    SELECT DISTINCT cik, period_end
     FROM totals
     WHERE total > 0
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY cik, period_end
-      ORDER BY filed DESC, accepted DESC, filing_id DESC
-    ) = 1
   ),
   -- The median of the totals of all filings within 365 days before and after each date. A filing in a
   -- wrong scale can be the latest one for several dates in a row, so the latest totals are not enough.
@@ -63,7 +59,7 @@ WITH
       center.period_end,
       PERCENTILE_CONT(CAST(nearby.total AS FLOAT64), 0.5)
         OVER (PARTITION BY center.cik, center.period_end) AS median
-    FROM latest AS center
+    FROM total_dates AS center
     JOIN totals AS nearby
       ON nearby.cik = center.cik
       AND nearby.total > 0

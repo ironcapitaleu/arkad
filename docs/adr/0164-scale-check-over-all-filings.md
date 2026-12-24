@@ -12,9 +12,9 @@ A company can file a share count in a wrong scale, such as in thousands. Gold dr
 500 or more times smaller or larger than the median of the dates within a year. The median ran over
 the latest filing for each date.
 
-Zillow Group filed three 10-Qs in 2019 and 2020 with each count 1,000 times too large. One of them is
-the latest filing for three dates in a row, so the median was wrong too. Gold showed 190,115,148,000 shares for
-2017-12-31. The company has 190,115,148.
+Zillow Group filed three 10-Qs in 2019 and 2020 with each count 1,000 times too large. For
+each of three dates in a row, one of them is the latest filing, so the median was wrong too. Gold
+showed 190,115,148,000 shares for 2017-12-31. The company has 190,115,148.
 
 The check runs in `shares.sql` and in `split_events.sql`. Both must use one rule.
 
@@ -33,7 +33,7 @@ The check runs in `shares.sql` and in `split_events.sql`. Both must use one rule
 ## Options Considered
 
 Measured on 2026-12-23 on `gold.mirror_share_totals` and `gold.mirror_average_shares` in dev. A jump is
-a change of more than 300 times between two dates in a row.
+a change of more than 300 times between two dates in a row. Option E takes the lower middle value here.
 
 | Option | Companies with a jump | Jumps | Dates with a count | Zillow Group |
 | ------ | --------------------- | ----- | ------------------ | ------------ |
@@ -52,17 +52,18 @@ a change of more than 300 times between two dates in a row.
 ### Cover Page Counts
 
 The cover page of a filing gives the share count near the filing date. It is a second source for the
-scale. This test covers the 4,603 dates on which the rules of the table above differ or drop a count,
+scale. This test covers the 4,648 dates on which the rules of the table above differ or drop a count,
 and which have a cover page count up to 200 days later. A count is right if it lies within a factor of
 30 of the cover page count.
 
 | Option | Right | Wrong | No count |
 | ------ | ----- | ----- | -------- |
-| Latest filing per date | 3,492 | 837 | 274 |
-| **A (chosen)** | 3,630 | 648 | 325 |
-| C | 3,370 | 893 | 340 |
-| D | 667 | 316 | 3,620 |
-| E, with the mean of the two middle values | 2,904 | 301 | 1,398 |
+| Latest filing per date | 3,528 | 841 | 279 |
+| **A (chosen)** | 3,666 | 652 | 330 |
+| B | 3,591 | 685 | 372 |
+| C | 3,406 | 897 | 345 |
+| D | 703 | 320 | 3,625 |
+| E, with the mean of the two middle values | 2,940 | 305 | 1,403 |
 
 Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong counts.
 
@@ -73,11 +74,33 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
 - The rule loses correct counts too. The table "Cover Page Counts" holds the numbers. A date is lost if
   most filings near it have a wrong scale, or if they come from before large reverse splits.
 - In a test of `split_events` on the same data, 6 splits are new and 5 are gone. 5 more move to
-  another date. Of the 5, the splits of QDM International (10 for 1) and REAC Group (1 for 10) look
-  real. The one of Elbit Vision Systems (100 for 1) is wrong. The ones of Mind Solutions and iPower are
-  not clear.
+  another date. The two tables below compare the changed splits with the filed counts.
 - 693 companies still show a jump. Some are real, such as a new company. Others have a wrong scale in
   most filings.
+
+### New and Lost Splits
+
+| New split | CIK | Ratio | Result |
+| --------- | --- | ----- | ------ |
+| Tenax Therapeutics | 34956 | 1 for 80 | Looks real |
+| Creative Media & Community Trust | 908311 | 1 for 25 | Looks real |
+| American Rebel Holdings | 1648087 | 1 for 20 | Looks real |
+| CDT Equity | 1896212 | 1 for 8 | Looks real |
+| Cloudweb | 1619227 | 1 for 100 | Not clear. The cover page keeps the old count |
+| Phunware | 1665300 | 20 for 1 | Wrong |
+
+| Lost split | CIK | Ratio | Result |
+| ---------- | --- | ----- | ------ |
+| QDM International | 1094032 | 10 for 1 | Looks real |
+| REAC Group | 1520528 | 1 for 10 | Looks real |
+| iPower | 1830072 | 1 for 72 | Looks real |
+| Mind Solutions | 1136711 | 1 for 9 | Not clear |
+| Elbit Vision Systems | 1011664 | 100 for 1 | Wrong |
+
+Phunware shows a cost of the rule. Its 10-Q of 2024-05-13 is the second filing after a split of 1 for 50,
+and it gives old counts 1,000 times too large. The two factors give a gap of only 20, so the check
+accepts the counts. Gold then finds a split of 20 for 1, and each older count of Phunware is 20 times too
+large.
 
 ## Open Questions
 
