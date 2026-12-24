@@ -179,7 +179,8 @@ leaves the choice of the series step open.
   is one row, so the rank alone is enough.
 - On the sample below, A and B give the same template for each filing. 140 filings sit in both
   sources, and the instance unit of each filing with a Notes template has the same template. A and B
-  differ only if the instance unit has candidates of the filing and no template row for it.
+  differ only if the unit that gives the candidates has no template row for the filing, and another
+  unit has one.
 
 Measured on 2026-12-24 on the stored rows of `transform_version` 29, for about 3,300 companies of
 13 of the 64 buckets, and the 17 companies that lost a fourth quarter of `Revenue`. The numbers
