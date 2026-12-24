@@ -58,8 +58,9 @@ Of 3,520 filers with property and equipment and no total, 618 had no value.
   assets in its 10-K for fiscal year 2025. With it, the free cash flow of 1,349 million becomes -15,332
   million. Snowflake defines its free cash flow as the operating cash flow less property and equipment and
   capitalized software. T-Mobile US subtracts property and equipment, but no spectrum licenses.
-  Comcast also subtracts its intangible assets: its own free cash flow for 2025 is 19,235 million, and the
-  sum gives 21,893 million. The cost of the decision: 2,658 million of Comcast and 2,568 million of T-Mobile US do not count.
+  Comcast also subtracts its intangible assets. Its own free cash flow for 2025 is 19,235 million, and
+  ours is 21,893 million. The cost of the decision: 2,658 million of Comcast and 2,568 million of T-Mobile
+  US do not count.
 - **The lines do not overlap.** A random sample holds 209 pairs of property and equipment and another line in
   one filing. In 196 pairs, both have the same parent in the calculation linkbase of the filer. In 11
   pairs, the other line is in no sum. In 2, it is below the financing cash flow. In no pair is it below
