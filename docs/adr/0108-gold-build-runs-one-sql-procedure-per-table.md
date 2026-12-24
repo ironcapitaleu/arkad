@@ -258,6 +258,33 @@ A daily build then bills about 33.3 GB, above the bound of 30 GB.
   ([Amendment 1](0167-filed-amounts-from-the-as-is-facts.md)).
 - The quote of the project owner: the chat of 2026-12-24.
 
+## Amendment 6: A Month with One Full Run Can Pass the Free Tier by 40 GB
+
+Date: 2026-12-24. Decided by the agent of STA-1008
+([STA-1008](https://linear.app/state-machine/issue/STA-1008), accessed 2026-12-24).
+
+### Reason
+
+`build_files` reads `line_facts`, about 0.3 GB per daily build. A daily build then bills about 33.6 GB. A month
+of 30 days with one run in the mode `full` bills about 1,103 GB, so it no longer stays in the free tier.
+
+### Decision
+
+A month with one run in the mode `full` does not open the decision again if it passes the free tier by at most
+40 GB. This replaces the exception for a month of 31 days in Amendment 5. The bound of 36 GB for a daily build
+stays.
+
+### Consequences
+
+- A month of 30 days with one such run passes the free tier by about 3 GB. A month of 31 days passes it by about
+  36 GB, about US$0.29.
+- A second run in the mode `full` in one month of 30 days passes the free tier by about 130 GB, about US$1.00.
+
+### Sources
+
+- The 0.3 GB: the estimated size of `line_facts` in ADR 0167, Amendment 1. The step reads almost all columns.
+- The 33.3 GB and the 128 GB: Amendment 5.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

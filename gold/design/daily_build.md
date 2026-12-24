@@ -64,7 +64,7 @@ flowchart TD
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
-        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events<br/>out: files"]
+        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -115,7 +115,7 @@ is a UUID, so neither can hold a quote.
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
 | 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 5 GB |
-| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events` | `files` | 5 GB |
+| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -199,7 +199,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
-| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | None |
+| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -487,7 +487,7 @@ the filed total of the capital expenditures. Some children do not count, such as
 crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
-`mirror_filed_amounts`. No file shows its rows, so a new version of an as-is unit does not change `as_of`.
+`mirror_filed_amounts`.
 
 ### The Lock and the Ledger Check
 
@@ -562,7 +562,7 @@ Without the filter, the read returns each row of the unit twice.
 
 `build_runs` has the columns `build_id`, `mode` (`daily` or `full`), `started_at`,
 `inserted_units`, `deleted_units`, and `as_of`. `as_of` is the date of the latest `written_at`
-among the current units of `standardized_facts`, `candidates`, and `filings` in
+among the current units of `standardized_facts`, `candidates`, `as_is_facts`, and `filings` in
 `silver.unit_manifests`. `files.sql` writes it into each file.
 
 Only `daily-run` starts the job `gold-export`. A run of `gold-daily` that a person starts, such as
@@ -687,7 +687,7 @@ error names the file and the check:
    `financials.annual.period_ends`.
 8. `provenance`: the facts of each entry of `provenance.values` give the value of its line, and the file
    holds each fact and each rule that an entry names. An entry names at least one fact, and each fact once. A
-   value has at most one entry.
+   value has at most one entry, and a rule has one text.
 9. `schema_version`: the schema version of the row is the `schema_version` of the body.
 10. `body_cik`: the body of a company file names the CIK of its path.
 
@@ -844,7 +844,7 @@ rounded.
 | 18. `build_segments` | 2.34 GB | | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
 | 20. `build_line_facts` | About 1.9 GB | An estimate from the sizes of its input columns | 5 GB |
-| 21. `build_files` | 1.87 GB | | 5 GB |
+| 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, about 1.5 GB.
@@ -858,16 +858,17 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB, and
-`mirror_filed_amounts` adds an estimate of 0.8 GB. So a daily run bills about 33.3 GB, and 30 daily runs
-bill about 1,000 GB, 91% of the free tier of 1,100 GB. That leaves about 100 GB of each month for the other work in development. Each 100 GB above
+The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
+`mirror_filed_amounts` adds an estimate of 0.8 GB, and the read of `line_facts` for the files adds about
+0.3 GB. So a daily run bills about 33.6 GB, and 30 daily runs
+bill about 1,010 GB, 92% of the free tier of 1,100 GB. That leaves about 90 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 36 GB, or a month more than the free tier. The numbers of a month
 without a full run are under these bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other
-work. With 30 daily runs, it bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21.
+A month with 29 daily runs and one run in the mode `full` bills about 1,103 GB, about 3 GB above the
+free tier. With 30 daily runs, it bills about 1,136 GB, about 36 GB above the free tier, or about US$0.29.
 Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 

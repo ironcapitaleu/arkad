@@ -148,8 +148,7 @@ SELECT dataset, source, unit_key FROM refresh_insert_set;
 -- a file starts with its dataset, so a read skips a unit that changed only in the other dataset.
 SET (run_as_of, insert_bytes, instance_keys, notes_keys, insert_paths, changed_units) = (
   SELECT AS STRUCT
-    -- No file shows a filed amount, so `as_is_facts` does not move `as_of`.
-    (SELECT DATE(MAX(written_at)) FROM refresh_current_units WHERE dataset != 'as_is_facts'),
+    (SELECT DATE(MAX(written_at)) FROM refresh_current_units),
     (SELECT IFNULL(SUM(file.item.bytes), 0) FROM refresh_insert_set, UNNEST(files) AS file),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'instance'),
     (SELECT IFNULL(ARRAY_AGG(unit_key), []) FROM refresh_insert_set WHERE source = 'notes'),

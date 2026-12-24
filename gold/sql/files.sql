@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events. Tickets: STA-719, STA-848, STA-877, STA-898.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -429,6 +429,200 @@ segments AS (
   GROUP BY segment_arrays.cik
 ),
 
+-- Provenance -----------------------------------------------------------------------------------
+
+-- How each rule gives a value, in words for a user. A rule without a row leaves its values without
+-- provenance. The test `provenance_rules` of the crate `gold` compares the rules with the crate `xbrl`.
+rule_texts AS (
+  SELECT rule, formula, reason
+  FROM UNNEST([
+    STRUCT(
+      'us-gaap/alias/operating-cash-flow@1' AS rule,
+      'Operating cash flow as filed' AS formula,
+      'The filing reports the total, so the value needs no calculation.' AS reason
+    ),
+    STRUCT(
+      'us-gaap/part/operating-cash-flow@1',
+      'Operating cash flow of the continuing operations',
+      'The filing reports no total and no operating cash flow from discontinued operations, so the continuing operations are the whole flow.'
+    ),
+    STRUCT(
+      'us-gaap/alias/capital-expenditures@1',
+      'Payments for productive assets as filed',
+      'The filing reports one total, so the value needs no calculation. The total can include purchased intangible assets.'
+    ),
+    STRUCT(
+      'us-gaap/total/capital-expenditures@1',
+      'Payments for property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total, so its lines add up. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
+      'core/period/q4-from-fy@2',
+      'Full year - first nine months',
+      'Companies file no report for the fourth quarter alone.'
+    ),
+    STRUCT(
+      'core/roll-up/net-change-in-cash@1',
+      'Change in cash - investing cash flow - financing cash flow - effect of exchange rates',
+      'The filing reports no total, and these flows always add up to the change in cash.'
+    ),
+    STRUCT(
+      'gold/period/year-to-date-difference@1',
+      'Year to date - year to date at the end of the previous quarter',
+      'The filing reports its cash flows only for the year to date.'
+    )
+  ])
+),
+
+-- The rules of each value. A quarter from two year-to-date values also has the rule of gold.
+line_rules AS (
+  SELECT DISTINCT cik, block, period_end, concept, rule
+  FROM `${gold}.line_facts`
+  UNION DISTINCT
+  SELECT cik, block, period_end, concept, 'gold/period/year-to-date-difference@1' AS rule
+  FROM `${gold}.line_facts`
+  WHERE year_to_date_difference
+  UNION DISTINCT
+  -- A fourth quarter of silver names only its last rule. The filed element tells which rule gave the year
+  -- and the nine months.
+  SELECT
+    cik, block, period_end, concept,
+    CASE element
+      WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
+      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
+      WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
+      -- Any other element of the operating cash flow gives no rule, so its value stays without provenance.
+      ELSE IF(concept = 'CapitalExpenditures', 'us-gaap/total/capital-expenditures@1', NULL)
+    END AS rule
+  FROM `${gold}.line_facts`
+  WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
+  UNION DISTINCT
+  -- A roll-up of fourth quarters names only the roll-up. Its facts end at the year and at the nine months.
+  SELECT cik, block, period_end, concept, 'core/period/q4-from-fy@2' AS rule
+  FROM `${gold}.line_facts`
+  WHERE reason IS NULL AND rule LIKE 'core/roll-up/%' AND NOT year_to_date_difference
+  GROUP BY cik, block, period_end, concept
+  HAVING COUNT(DISTINCT fact_period_end) > 1
+),
+
+-- The values that the file shows, each with a text for each of its rules.
+explained_lines AS (
+  SELECT
+    line_rules.cik,
+    line_rules.block,
+    line_rules.period_end,
+    line_rules.concept,
+    STRING_AGG(TO_JSON_STRING(line_rules.rule), ',' ORDER BY line_rules.rule) AS rules_json
+  FROM line_rules
+  JOIN line_values USING (cik, block, period_end, concept)
+  JOIN periods USING (cik, block, period_end)
+  LEFT JOIN rule_texts ON rule_texts.rule = line_rules.rule
+  GROUP BY line_rules.cik, line_rules.block, line_rules.period_end, line_rules.concept
+  HAVING COUNTIF(rule_texts.rule IS NULL) = 0
+),
+
+line_facts AS (
+  SELECT facts.*, SUBSTR(facts.filing_id, 5) AS accession_number
+  FROM `${gold}.line_facts` AS facts
+  JOIN explained_lines USING (cik, block, period_end, concept)
+  -- The export refuses an entry that names one fact twice, so such a value stays without provenance.
+  QUALIFY COUNT(*) OVER line = COUNT(DISTINCT TO_JSON_STRING(STRUCT(
+    facts.filing_id, facts.element, facts.fact_period_start, facts.fact_period_end, facts.value
+  ))) OVER line
+  WINDOW line AS (PARTITION BY facts.cik, facts.block, facts.period_end, facts.concept)
+),
+
+-- Each fact once per company. An entry of `values` names a fact by its position, from 0.
+provenance_facts AS (
+  SELECT
+    cik, accession_number, fact_period_end, fact_period_start, element, value,
+    ROW_NUMBER() OVER (
+      PARTITION BY cik
+      ORDER BY fact_period_end, fact_period_start, element, accession_number, value
+    ) - 1 AS position
+  FROM line_facts
+  GROUP BY cik, accession_number, fact_period_end, fact_period_start, element, value
+),
+
+fact_lists AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"element":[', STRING_AGG(TO_JSON_STRING(element), ',' ORDER BY position),
+      '],"value":[', STRING_AGG(CAST(value AS STRING), ',' ORDER BY position),
+      '],"period_start":[', STRING_AGG(TO_JSON_STRING(fact_period_start), ',' ORDER BY position),
+      '],"period_end":[', STRING_AGG(TO_JSON_STRING(fact_period_end), ',' ORDER BY position),
+      '],"accession_number":[', STRING_AGG(TO_JSON_STRING(accession_number), ',' ORDER BY position),
+      ']}'
+    ) AS facts_json
+  FROM provenance_facts
+  GROUP BY cik
+),
+
+provenance_values AS (
+  SELECT
+    facts.cik,
+    facts.block,
+    facts.period_end,
+    facts.concept,
+    CONCAT(
+      '{"concept":', TO_JSON_STRING(facts.concept),
+      ',"block":', TO_JSON_STRING(facts.block),
+      ',"period_end":', TO_JSON_STRING(facts.period_end),
+      ',"rules":[', ANY_VALUE(explained_lines.rules_json),
+      '],"add":[', IFNULL(STRING_AGG(IF(facts.reason IS NULL AND facts.sign = 1, CAST(position AS STRING), NULL), ',' ORDER BY position), ''),
+      '],"subtract":[', IFNULL(STRING_AGG(IF(facts.reason IS NULL AND facts.sign = -1, CAST(position AS STRING), NULL), ',' ORDER BY position), ''),
+      '],"left_out":[', IFNULL(STRING_AGG(IF(facts.reason IS NOT NULL, CONCAT('{"fact":', CAST(position AS STRING), ',"reason":', TO_JSON_STRING(facts.reason), '}'), NULL), ',' ORDER BY position), ''),
+      ']}'
+    ) AS value_json
+  FROM line_facts AS facts
+  JOIN explained_lines USING (cik, block, period_end, concept)
+  JOIN provenance_facts
+    ON provenance_facts.cik = facts.cik
+    AND provenance_facts.accession_number = facts.accession_number
+    AND provenance_facts.fact_period_end = facts.fact_period_end
+    AND provenance_facts.fact_period_start IS NOT DISTINCT FROM facts.fact_period_start
+    AND provenance_facts.element = facts.element
+    AND provenance_facts.value = facts.value
+  GROUP BY facts.cik, facts.block, facts.period_end, facts.concept
+),
+
+value_lists AS (
+  SELECT cik, STRING_AGG(value_json, ',' ORDER BY concept, block, period_end) AS values_json
+  FROM provenance_values
+  GROUP BY cik
+),
+
+rule_lists AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      CONCAT('{"rule":', TO_JSON_STRING(rule), ',"formula":', TO_JSON_STRING(formula), ',"reason":', TO_JSON_STRING(reason), '}'),
+      ',' ORDER BY rule
+    ) AS rules_json
+  FROM (
+    SELECT DISTINCT line_rules.cik, line_rules.rule
+    FROM line_rules
+    JOIN provenance_values USING (cik, block, period_end, concept)
+  )
+  JOIN rule_texts USING (rule)
+  GROUP BY cik
+),
+
+provenance AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"rules":[', rules_json,
+      '],"facts":', facts_json,
+      ',"values":[', values_json,
+      ']}'
+    ) AS provenance_json
+  FROM fact_lists
+  JOIN value_lists USING (cik)
+  JOIN rule_lists USING (cik)
+),
+
 -- Filings run oldest first.
 filings AS (
   SELECT
@@ -473,6 +667,10 @@ company_files AS (
         filings.filings_json,
         '{"accession_number":[],"form":[],"filed":[],"period_of_report":[],"fiscal_year":[],"fiscal_period":[]}'
       ),
+      ',"provenance":', IFNULL(
+        provenance.provenance_json,
+        '{"rules":[],"facts":{"element":[],"value":[],"period_start":[],"period_end":[],"accession_number":[]},"values":[]}'
+      ),
       '}'
     ) AS body
   FROM `${gold}.companies` AS companies
@@ -483,6 +681,7 @@ company_files AS (
   LEFT JOIN split_lists USING (cik)
   LEFT JOIN segments USING (cik)
   LEFT JOIN filings USING (cik)
+  LEFT JOIN provenance USING (cik)
 ),
 
 -- The list files hold one entry per company, by CIK. The arrays come from an aggregate over the

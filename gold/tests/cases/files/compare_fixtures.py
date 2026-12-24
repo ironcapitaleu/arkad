@@ -32,6 +32,11 @@ RUNNER = ROOT / "gold" / "tests" / "run.py"
 AS_OF = "2026-12-04"
 PER_SHARE_CONCEPTS = {"EarningsPerShareBasic", "EarningsPerShareDiluted"}
 AMOUNT_METRICS = {"free_cash_flow", "shareholder_returns", "cash_and_investments"}
+NO_PROVENANCE = {
+    "rules": [],
+    "facts": {"element": [], "value": [], "period_start": [], "period_end": [], "accession_number": []},
+    "values": [],
+}
 SCREENER_SKIPPED = {"cik", "ticker", "name", "currency", "active", "latest_filed", "template"}
 
 
@@ -51,8 +56,9 @@ def main():
             }
         else:
             company = read_fixture(FIXTURES / "companies" / f"{cik}.json")
-            # The key is optional in the contract, and `files.sql` always writes it.
+            # The two keys are optional in the contract, and `files.sql` always writes them.
             company.setdefault("share_counts", {"counts": [], "splits": []})
+            company.setdefault("provenance", NO_PROVENANCE)
             inputs = company_inputs(company, screener)
             wanted = {f"companies/{cik}.json": company}
         label = cik or "lists"
