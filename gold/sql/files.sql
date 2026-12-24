@@ -468,7 +468,7 @@ rule_texts AS (
     STRUCT(
       'gold/period/year-to-date-difference@1',
       'Year to date - year to date at the end of the previous quarter',
-      'The filing reports the cash flow only for the year to date.'
+      'The filing reports its cash flows only for the year to date.'
     )
   ])
 ),
