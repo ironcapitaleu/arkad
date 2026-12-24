@@ -4,6 +4,7 @@
     "axis": "business",
     "member": "AllSegments",
     "name": "All Segments",
+    "full_name": "All Segments",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": "900"
