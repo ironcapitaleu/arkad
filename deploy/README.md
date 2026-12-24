@@ -397,7 +397,7 @@ OpenTofu creates the project and sets none of its settings
   change asks nothing and writes nothing.
 - **On a pull request** that changes `config.toml`, a template, or `supabase-config.yml`, the job
   runs only `supabase config diff` against `development`. Its log shows each setting that the merge
-  would change.
+  would change, except a secret.
 - **`production`** has no push yet. It follows with the deploy path of `production`
   ([STA-327](https://linear.app/state-machine/issue/STA-327), accessed 2026-12-21).
 
@@ -429,6 +429,8 @@ value with `env()`.
   are required too. If one of these is empty, the job fails and names it, before the CLI runs. The
   exceptions are `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_PASS`, `_ADMIN_EMAIL`, and
   `_SENDER_NAME`: the job does not check them.
+- The job also fails if `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` or a switch
+  `SUPABASE_AUTH_EXTERNAL_*_ENABLED` is not exactly `true` or `false`.
 - The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
   stay empty.
 - The project reports each secret only as a digest, and no log shows its value. The comparison
@@ -456,15 +458,17 @@ provider, with the callback URL `https://<project_ref>.supabase.co/auth/v1/callb
 To replace a client secret:
 
 1. Create a second secret in the app, and set the GitHub secret of the environment.
-2. Run `cd.yaml` by hand on `main`. The step "Push" lists `auth.external.<provider>.secret [secret]`
-   if it sends the new value.
-3. Take the old secret out of use, and test the sign-in at once. A sign-in before this step does not
-   test the new secret, because the provider accepts both.
-   - **Google:** disable the old secret. If the sign-in fails, enable it again
-     ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
-   - **GitHub:** delete the old secret. If the sign-in fails, the GitHub secret holds a wrong value.
-     Create another secret in the app, and repeat steps 1 and 2.
-4. At Google, delete the disabled secret after the sign-in works.
+2. Run `cd.yaml` by hand on `main`.
+3. Read the log of the step "Push". If it does not list `auth.external.<provider>.secret [secret]`,
+   stop. The push sent nothing, so correct the GitHub secret and repeat step 2.
+4. Disable the old secret at Google, or delete it at GitHub.
+5. Test the sign-in. A test before step 4 proves nothing, because the provider accepts both secrets.
+   Google stops a disabled secret only shortly after
+   ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24), so test again
+   after 10 minutes.
+6. If the sign-in fails, enable the old secret again at Google. At GitHub, create another secret.
+   Then correct the GitHub secret of the environment, and repeat from step 2.
+7. If the sign-in works, delete the disabled secret at Google.
 
 ### The Comparison on a Pull Request
 

@@ -128,14 +128,18 @@ jobs:
             missing=1
           fi
         done
+        # The next check reads a provider as on only if its switch is exactly `true`.
+        for name in SUPABASE_AUTH_EMAIL_SMTP_ENABLED SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED \
+            SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED; do
+          case "${!name}" in
+            true | false | "") ;;
+            *) echo "::error::${name} must be 'true' or 'false', got '${!name}'"; missing=1 ;;
+          esac
+        done
         # A provider that is on needs its client ID and its secret, or no one can sign in with it.
         for provider in GOOGLE GITHUB; do
           enabled="SUPABASE_AUTH_EXTERNAL_${provider}_ENABLED"
-          case "${!enabled}" in
-            true) ;;
-            false | "") continue ;;
-            *) echo "::error::${enabled} must be 'true' or 'false', got '${!enabled}'"; missing=1; continue ;;
-          esac
+          [ "${!enabled}" = true ] || continue
           for name in "SUPABASE_AUTH_EXTERNAL_${provider}_CLIENT_ID" "SUPABASE_AUTH_EXTERNAL_${provider}_SECRET"; do
             if [ -z "${!name}" ]; then
               echo "::error::${enabled} is true, but the GitHub environment '${ENVIRONMENT_NAME}' has no value for ${name}"
