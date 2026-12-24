@@ -253,7 +253,8 @@ A daily build then bills about 33.3 GB, above the bound of 30 GB.
 - The 1.9 GB: the size of the columns of `statement_lines` that the step reads, about 1.1 GB, and of
   `mirror_filed_amounts`, about 0.8 GB (ADR 0167).
 - The 124.0 GB: the workflow result of the run `31018254` in `arkad-dev-516509`, on 2026-12-24. The 95.0 GB of
-  its step `refresh_mirror` also replace the 78 GB of ADR 0167.
+  its step `refresh_mirror` also replace the 78 GB of ADR 0167
+  ([Amendment 1](0167-filed-amounts-from-the-as-is-facts.md)).
 - The quote of the project owner: the chat of 2026-12-24.
 
 ## Options Considered

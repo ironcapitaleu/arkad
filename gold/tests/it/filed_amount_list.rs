@@ -77,7 +77,7 @@ fn elements_of(aliases: &ConceptAliases) -> impl Iterator<Item = &ConceptName> {
     aliases.concepts.iter().chain(parts).chain(lines)
 }
 
-/// Returns each element of the flows and each child of `total`, without the elements of `without`, in
+/// Returns each element of the flows and each child of `total`, except the element `without`, in
 /// alphabetical order.
 fn mapped_elements(
     taxonomy: &UsGaap,

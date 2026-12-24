@@ -873,7 +873,7 @@ On 2026-12-24, without the column `trailing_value`, the staging and output table
 one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
-million values.
+million values. Together they take about 10.1 GB, so about 0.6 GB of the free storage stay.
 
 ## Access
 
