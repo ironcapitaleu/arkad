@@ -32,6 +32,31 @@ files, and the frontend.
 3. **The file of a bank holds no `GrossProfit` and no `OperatingIncome`.** Banks use these elements for
    other amounts, such as noninterest income.
 
+## Amendment 1: The Form of `layouts.json`
+
+Date: 2026-12-24. Decided by: the agent of
+[STA-961](https://linear.app/state-machine/issue/STA-961), accessed 2026-12-24. Reason: the first
+build of the file.
+
+1. **The job `gold-export` writes the file, and no SQL builds it.** The rows come from
+   `statement_layout` of the crate `xbrl`, which SQL cannot call. The file passes the checks of every
+   other file. So `gold` depends on `xbrl`, and a change to the code of `xbrl` builds a new
+   `gold-export` image.
+2. **Each term holds `start`.** It is `true` for the start of a step. A start without a value gives no
+   other line, and any other term without a value counts as its children or as 0. Without the field, a
+   reader shows a wrong other line for a company with no value of `NetIncome`.
+3. **The labels live in `gold`, with the words of the company page.** The labels of `xbrl` are names
+   of concepts, such as "Operating Interest Income". A row of a page reads "Interest income". The
+   `Revenue` of a bank reads "Net revenue".
+4. **The frontend accepts the file before gold writes it.** Its Pages build fails on a kind of file
+   that it does not know. The build of its branches `main` and `dev` must accept `layouts` first.
+
+| Option for the source of the file | Second copy of the rows | New image after a change to `xbrl` |
+| --------------------------------- | ----------------------- | ---------------------------------- |
+| **A (chosen): `gold-export` calls `xbrl`** | Only the fixture, which a test compares | Yes. The build of the 4 `sec` images grows from 281 s to 336 s with `gold-export` ([ADR 0141](0141-one-image-key-per-crate.md)) |
+| B: a generated file in the repository, compiled in | The file that readers get | Only after a change to the file |
+| C: a SQL file | The rows in SQL | No |
+
 ## Options Considered
 
 | Option | New line needs |

@@ -8,6 +8,9 @@ pub const COMPANIES_PATH: &str = "companies.json";
 /// The path of the screener.
 pub const SCREENER_PATH: &str = "screener.json";
 
+/// The path of the statement rows of each industry template.
+pub const LAYOUTS_PATH: &str = "layouts.json";
+
 /// The folder that holds each release, as `releases/<as_of>-<build_id>/`.
 pub const RELEASES_FOLDER: &str = "releases";
 

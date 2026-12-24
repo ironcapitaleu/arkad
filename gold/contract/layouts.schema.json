@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Statement layouts",
+  "description": "The rows of the three statements for each industry template, in their order. Served at layouts.json. The company page reads it. gold/DESIGN.md explains the fields.",
+  "type": "object",
+  "required": ["schema_version", "layouts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": 1 },
+    "layouts": {
+      "type": "object",
+      "required": ["industrial", "bank", "insurer", "broker_dealer", "real_estate"],
+      "additionalProperties": { "$ref": "#/$defs/layout" }
+    }
+  },
+  "$defs": {
+    "layout": {
+      "type": "object",
+      "required": ["income_statement", "balance_sheet", "cash_flow"],
+      "additionalProperties": false,
+      "properties": {
+        "income_statement": { "$ref": "#/$defs/rows" },
+        "balance_sheet": { "$ref": "#/$defs/rows" },
+        "cash_flow": { "$ref": "#/$defs/rows" }
+      }
+    },
+    "rows": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/row" } },
+    "row": {
+      "type": "object",
+      "required": ["kind", "concept", "label", "depth", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["concept", "other"] },
+        "concept": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "depth": { "type": "integer", "minimum": 0 },
+        "weight": { "enum": [1, -1] },
+        "terms": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/term" } }
+      },
+      "if": { "properties": { "kind": { "const": "other" } } },
+      "then": { "required": ["terms"] },
+      "else": { "properties": { "terms": false } }
+    },
+    "term": {
+      "type": "object",
+      "required": ["concept", "weight", "start", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "concept": { "type": "string", "minLength": 1 },
+        "weight": { "enum": [1, -1] },
+        "start": { "type": "boolean" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/term" } }
+      }
+    }
+  }
+}

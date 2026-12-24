@@ -361,9 +361,7 @@ totals.
 
 - **`kind` and `measure`** come from one list in `refresh_mirror.sql`, which names each standard
   concept of a share count. The test `gold/tests/it/share_count_list.rs` compares the list with
-  `ShareCountConcept`. `xbrl` is a dev-dependency of `gold`, so a change to either list runs the test,
-  and a change to the code of `xbrl` builds no new `gold-export`
-  ([ADR 0141, Amendment 1](../../docs/adr/0141-one-image-key-per-crate.md#amendment-1-the-key-leaves-out-dev-dependencies)).
+  `ShareCountConcept`. `gold` depends on `xbrl`, so a change to either list runs the test.
 - **`place`** is `company` for a candidate without dimensions, if its rule is no
   `core/share-total/` rule. Such a rule gives the count of a component, or that count less the
   treasury shares. The component has a row of its own, so the candidate enters only `mirror_share_totals`. A candidate with one pair is a
@@ -623,7 +621,8 @@ service account `gold-export`.
 
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
-computes no value. Each row holds the path and the JSON text of one file.
+computes no value. Each row holds the path and the JSON text of one file. The job adds one file that
+no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
 
@@ -636,7 +635,7 @@ The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body o
 The job runs these checks on each file, in this order. One failed check fails the job, and the
 error names the file and the check:
 
-1. `kind`: the kind of the row is `companies`, `screener`, or `company`.
+1. `kind`: the kind of the row is `companies`, `screener`, `company`, or `layouts`.
 2. `path`: the path fits the kind, with a CIK of 10 digits for a company file.
 3. `unique_path`: no other row has the same path.
 4. `json`: the body is JSON text.
@@ -678,7 +677,7 @@ reaches it at build time:
    `https://storage.googleapis.com/<bucket>/latest.json`.
 3. The script downloads the archive and checks its SHA-256 and each `schema_version`.
 4. The script unpacks the files into `public/data/`. The site serves `/data/companies.json`,
-   `/data/screener.json`, and `/data/companies/<cik>.json`.
+   `/data/screener.json`, `/data/layouts.json`, and `/data/companies/<cik>.json`.
 
 The script picks its source by the branch that Pages builds, from `CF_PAGES_BRANCH`:
 
@@ -744,7 +743,7 @@ The files cover every company with a 10-K or 10-Q in silver, as
 - On 2026-12-04, silver in development holds 15,298 such companies. Their first filing is from
   2009-04-15.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
-  files and the two list files.
+  files, the two list files, and `layouts.json`.
 
 ## Cost
 

@@ -24,11 +24,11 @@ from affected import (
     with_dependencies,
 )
 
-# The workspace graph: `gold` depends on `storage`, `api` on `storage` and `xbrl`, and `sec` on
-# `storage`, `xbrl`, and `state_maschine`.
+# The workspace graph: `api` and `gold` depend on `storage` and `xbrl`, and `sec` on `storage`,
+# `xbrl`, and `state_maschine`.
 WORKSPACE = [
     Crate("api", "api", frozenset({"storage", "xbrl"})),
-    Crate("gold", "gold", frozenset({"storage"})),
+    Crate("gold", "gold", frozenset({"storage", "xbrl"})),
     Crate("sec", "sec", frozenset({"storage", "xbrl", "state_maschine"})),
     Crate("state_maschine", "state_maschine", frozenset()),
     Crate("storage", "storage", frozenset()),
@@ -67,7 +67,7 @@ class SelectTest(unittest.TestCase):
     def test_should_select_xbrl_and_its_dependents_when_xbrl_changes(self):
         changed_files = ["xbrl/src/lib.rs"]
 
-        expected_result = ["api", "sec", "xbrl"]
+        expected_result = ["api", "gold", "sec", "xbrl"]
 
         result = select(changed_files, WORKSPACE)
 
@@ -542,7 +542,7 @@ FILES = [
 
 
 class ImageInputFilesTest(unittest.TestCase):
-    def test_should_keep_gold_and_storage_sources_and_the_other_manifests_for_gold(self):
+    def test_should_keep_the_sources_of_gold_and_its_dependencies_for_gold(self):
         package = "gold"
 
         expected_result = [
@@ -556,6 +556,7 @@ class ImageInputFilesTest(unittest.TestCase):
             ("sec/Cargo.toml", "o12"),
             ("storage/src/lib.rs", "o16"),
             ("xbrl/Cargo.toml", "o17"),
+            ("xbrl/src/lib.rs", "o18"),
         ]
 
         result = image_input_files(package, WORKSPACE, FILES)

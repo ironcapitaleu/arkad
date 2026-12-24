@@ -1,7 +1,7 @@
 //! # Export
 //!
-//! Provides [`export()`], which reads every file of the files table, checks it, and writes one
-//! release, and the [`Manifest`] of a release.
+//! Provides [`export()`], which reads every file of the files table, adds the statement layouts,
+//! checks each file, and writes one release, and the [`Manifest`] of a release.
 //!
 //! A release is three objects, written in this order:
 //!
@@ -27,11 +27,12 @@ use storage::shared::Sha256Digest;
 
 use crate::contract::{CheckFailure, Contract, FileCheck, FileKind};
 use crate::file_source::{FileRow, FileSource};
+use crate::layouts::layouts_row;
 use crate::release_store::{ReleaseObject, ReleaseStore};
 use crate::shared::BuildId;
 use constants::{
-    ARCHIVE_CONTENT_TYPE, ARCHIVE_NAME, COMPANIES_PATH, JSON_CONTENT_TYPE, MANIFEST_NAME,
-    POINTER_CACHE_CONTROL, POINTER_NAME, RELEASES_FOLDER, SCREENER_PATH,
+    ARCHIVE_CONTENT_TYPE, ARCHIVE_NAME, COMPANIES_PATH, JSON_CONTENT_TYPE, LAYOUTS_PATH,
+    MANIFEST_NAME, POINTER_CACHE_CONTROL, POINTER_NAME, RELEASES_FOLDER, SCREENER_PATH,
 };
 
 pub mod constants;
@@ -58,7 +59,8 @@ pub struct Manifest {
     pub files: usize,
 }
 
-/// Reads every row of the source, checks each file, and writes the release to the store.
+/// Reads every row of the source, adds `layouts.json`, checks each file, and writes the release to
+/// the store.
 ///
 /// The checks of each file, in this order: the kind, the path, a unique path, JSON text, the
 /// schema of the kind, the schema version of the row, the lengths of the arrays of each table,
@@ -81,8 +83,8 @@ pub struct Manifest {
 ///
 /// # Panics
 ///
-/// Does not panic: the manifest holds only strings, numbers, and a map with string keys, so its
-/// serialization to JSON always succeeds.
+/// Panics if [`layouts_row`] panics. The serialization of the manifest never panics, because the
+/// manifest holds only strings, numbers, and a map with string keys.
 pub async fn export<S, R>(
     source: &S,
     store: &R,
@@ -93,6 +95,7 @@ where
     R: ReleaseStore + ?Sized,
 {
     let mut files = ReleaseFiles::new();
+    files.add(&layouts_row())?;
     let mut page_token: Option<String> = None;
     loop {
         let page = source.page(page_token.as_deref()).await?;
@@ -179,7 +182,7 @@ impl ReleaseFiles {
             CheckFailure::new(
                 FileCheck::Kind,
                 format!(
-                    "The kind '{}' is not companies, screener, or company",
+                    "The kind '{}' is not companies, screener, company, or layouts",
                     row.kind
                 ),
             )
@@ -212,6 +215,7 @@ impl ReleaseFiles {
             FileKind::Companies => self.keep_listing(&body)?,
             FileKind::Screener => self.has_screener = true,
             FileKind::Company => self.keep_company(row, &body)?,
+            FileKind::Layouts => {}
         }
         Ok(())
     }
@@ -304,6 +308,7 @@ fn check_path(kind: FileKind, row: &FileRow) -> Result<(), CheckFailure> {
     let expected = match (kind, row.cik.as_deref()) {
         (FileKind::Companies, None) => Some(COMPANIES_PATH.to_owned()),
         (FileKind::Screener, None) => Some(SCREENER_PATH.to_owned()),
+        (FileKind::Layouts, None) => Some(LAYOUTS_PATH.to_owned()),
         (FileKind::Company, Some(cik))
             if cik.len() == 10 && cik.bytes().all(|byte| byte.is_ascii_digit()) =>
         {
@@ -380,12 +385,13 @@ mod tests {
             BTreeMap::from([
                 ("companies".to_owned(), 2),
                 ("company".to_owned(), 4),
+                ("layouts".to_owned(), 1),
                 ("screener".to_owned(), 4),
             ]),
             "2026-12-04".to_owned(),
             "run_1".to_owned(),
             "releases/2026-12-04-run_1/gold.tar.gz".to_owned(),
-            8,
+            9,
         );
 
         let manifest = export(&source, &store, &build_id()).await.expect(
@@ -720,6 +726,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_fail_when_a_row_of_the_table_has_the_path_of_the_layouts() {
+        let mut rows = fixture_rows();
+        rows.push(layouts_row());
+        let source = FakeFileSource::new(rows, 100);
+        let store = RecordingReleaseStore::new();
+
+        let expected_result = Err(ExportError::FailedFileCheck {
+            path: "layouts.json".to_owned(),
+            check: FileCheck::UniquePath,
+            reason: "Another row has the same path".to_owned(),
+        });
+
+        let result = export(&source, &store, &build_id()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_fail_when_the_kind_is_unknown() {
         let mut rows = fixture_rows();
         row_with_path(&mut rows, "screener.json").kind = "segments".to_owned();
@@ -729,7 +753,8 @@ mod tests {
         let expected_result = Err(ExportError::FailedFileCheck {
             path: "screener.json".to_owned(),
             check: FileCheck::Kind,
-            reason: "The kind 'segments' is not companies, screener, or company".to_owned(),
+            reason: "The kind 'segments' is not companies, screener, company, or layouts"
+                .to_owned(),
         });
 
         let result = export(&source, &store, &build_id()).await;
