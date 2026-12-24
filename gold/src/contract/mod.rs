@@ -264,7 +264,7 @@ mod tests {
         body["provenance"] = json!({
             "rules": [{"rule": "us-gaap/alias/operating-cash-flow@1", "formula": "As filed", "reason": "The filing reports it."}],
             "facts": {
-                "element": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
+                "element": ["NetCashProvidedByUsedInOperatingActivities", "PaymentsForPurchaseOfOtherAssets1"],
                 "value": [filed, 80],
                 "period_start": [null, null],
                 "period_end": [period_end, period_end],

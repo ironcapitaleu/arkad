@@ -14,7 +14,7 @@ use super::{CheckFailure, FileCheck};
 
 /// The largest difference between a value and the sum of its facts. The sum of whole amounts is exact
 /// in `f64`. The sum of amounts with decimals can differ in the last bits. Above about 8.8 * 10^12, such
-/// a difference can pass the limit, and the check then fails.
+/// a difference can exceed the limit, and the check then fails.
 const MAX_DIFFERENCE: f64 = 0.001;
 
 /// Checks that the facts of each entry of `provenance.values` give the value of its line.
@@ -29,10 +29,10 @@ const MAX_DIFFERENCE: f64 = 0.001;
 /// two entries.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
-    let mut values = BTreeSet::new();
+    let mut seen_keys = BTreeSet::new();
     array(&provenance["values"]).iter().try_for_each(|entry| {
-        let value = ["concept", "block", "period_end"].map(|key| entry[key].as_str());
-        if !values.insert(value) {
+        let key = ["concept", "block", "period_end"].map(|part| entry[part].as_str());
+        if !seen_keys.insert(key) {
             return Err(failure(entry, "has more than one entry"));
         }
         check_entry(entry, body, provenance)
@@ -245,6 +245,18 @@ mod tests {
     fn should_fail_when_an_added_position_has_no_fact() {
         let mut body = body();
         body["provenance"]["values"][0]["add"] = json!([0, 1, 3]);
+
+        let expected_result = failed("names a fact that the file does not hold");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_subtracted_position_has_no_fact() {
+        let mut body = body();
+        body["provenance"]["values"][0]["subtract"] = json!([3]);
 
         let expected_result = failed("names a fact that the file does not hold");
 
