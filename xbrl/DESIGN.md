@@ -2302,7 +2302,7 @@ cash flow total. The remaining filings of each row show no difference.
 
 **Sum of the capital expenditures.** `PaymentsToAcquireProductiveAssets` is the total. If the filing does
 not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the filing reports
-([ADR 0165](../docs/adr/0165-sum-of-the-capital-expenditure-lines.md)):
+([ADR 0166](../docs/adr/0166-sum-of-the-capital-expenditure-lines.md)):
 
 - **The needed line** is `PaymentsToAcquirePropertyPlantAndEquipment`. Without it, there is no value.
 - **The other lines** are `PaymentsToAcquireIntangibleAssets`, `PaymentsForSoftware`,
@@ -2314,7 +2314,9 @@ not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the fi
 - **Crypto assets.** The sum leaves out `PaymentForAcquisitionCryptoAsset`, although the calculation
   tree puts it below the total. The amount lands in the other line.
 - **One line alone** also gets this rule and `Computed`. So the year and the nine months are of one
-  kind, also if only the year reports a second line, and the fourth quarter gets a value.
+  kind, even if only the year reports a second line. The fourth quarter then gets a value.
+- **Known limit: fourth quarter.** If only the year reports a second line, the fourth quarter holds that
+  line for the whole year, so it is too high. The sum of the four quarters equals the year.
 - **Known limit: a line in a note.** If a filer reports a line only in a note, and property and
   equipment already holds the amount, the sum counts it twice.
 - **Known limit: segments.** The sum runs on each segment. A segment that reports only property and

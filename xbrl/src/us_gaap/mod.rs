@@ -7857,6 +7857,7 @@ mod tests {
     fn should_give_the_sum_of_every_line_as_capital_expenditures_when_the_filing_reports_no_total()
     {
         // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        // Another test covers `PaymentsForSoftware`, because it replaces two of these lines.
         let facts = facts_of(&[
             ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
             ("PaymentsToAcquireIntangibleAssets", "2"),
@@ -7874,6 +7875,28 @@ mod tests {
         )];
 
         let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_segment_capital_expenditures_when_only_the_company_reports_intangible_assets()
+     {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "100"),
+            ("PaymentsToAcquireIntangibleAssets", "5"),
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "60"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(105), BigDecimal::from(60)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
 
         assert_eq!(result, expected_result);
     }

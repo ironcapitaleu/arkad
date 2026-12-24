@@ -1,4 +1,4 @@
-# ADR 0165: The Capital Expenditures Are the Sum of the Filed Lines
+# ADR 0166: The Capital Expenditures Are the Sum of the Filed Lines
 
 | Field | Value |
 | ----- | ----- |
@@ -49,9 +49,9 @@ Measured on 2026-12-24 on the SEC frames for the calendar year 2025.
 | Property and equipment alone, with no blocking line | 618 get a value that is too low | One kind |
 | The part rule as it was | 0 | One kind |
 
-- **The lines do not overlap.** In a random sample of 254 pairs of property and equipment and another line in
-  one filing, 239 pairs have the same parent in the calculation linkbase of the filer. In 13 pairs, the
-  other line is in no sum. In 2, it is below the financing cash flow. In no pair is it below property and
+- **The lines do not overlap.** A random sample holds 254 pairs of property and equipment and another line in
+  one filing. In 239 pairs, both have the same parent in the calculation linkbase of the filer. In 13
+  pairs, the other line is in no sum. In 2, it is below the financing cash flow. In no pair is it below property and
   equipment.
 - **Two kinds.** Of the 618 filers, 397 also report property and equipment for the first calendar
   quarter of 2025. 102 of them report no other line there.
@@ -71,11 +71,18 @@ Measured on 2026-12-24 on the SEC frames for the calendar year 2025.
 - The free cash flow of a company that develops software falls by that software.
 - About 13 of 254 pairs name a line that is only in a note. If property and equipment holds that amount, the
   sum counts it twice.
+- In 2 of the 254 pairs, the filer puts the other line into the financing cash flow. The sum still
+  counts it.
+- If only the year reports a second line, the fourth quarter holds that line for the whole year, so it is
+  too high. The sum of the four quarters equals the year.
 - If a filer reports the total for the year and only the lines for the nine months, the fourth quarter has no
   value.
 - A newer sum below an older filed total gives way to it, as ADR 0161 says.
 - A segment gets the sum of its own lines, so the segments can add up to less than the company.
-- The stored values change only through a full replay.
+- The stored values change only through a full replay. Until then, a new filing has the kind of a line
+  total, and the stored filings of the same year have the kind of a filed total. So silver and gold
+  derive no quarter from the two, and the trailing free cash flow of the filer is `null`. The replay must
+  follow the merge.
 
 ## Open Questions
 
