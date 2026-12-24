@@ -10,6 +10,7 @@ use bigdecimal::BigDecimal;
 use jiff::civil::Date;
 
 use super::candidate::SeriesKey;
+use super::check_tolerance::{ROLL_UP_TOLERANCE_BASIS_POINTS, exceeds_tolerance};
 use super::confidence::Confidence;
 use super::dedup::Series;
 use super::elements::statement::{groups, placements};
@@ -25,6 +26,7 @@ use super::scope::Scope;
 use super::standardized::StandardizedFact;
 use super::statement::mixed_starts;
 use super::template::Template;
+use super::unit::Unit;
 
 /// The concepts that no group derives.
 ///
@@ -78,9 +80,14 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// `NetChangeInCash` with no scope and an `ExchangeRateEffect` with `ExcludesRestrictedCash`.
 /// [`check_roll_ups`](super::roll_up_check::check_roll_ups) reports such a group.
 ///
+/// If a closed group that only the template has, such as `bank-revenue`, fails its check, it stops
+/// each closed group that shares a member with it. A stopped group derives nothing for the period.
+/// So a filed `Revenue` that is not the net revenue of a bank gives no other line. The check reads
+/// the values derived so far. A failed group of [`groups`], such as `gross-profit`, stops no group.
+///
 /// The rule repeats until no group gives a new value, so a derived value can feed another group. In
-/// each pass, it visits the closed groups in the order of
-/// [`Template::groups`]. The first group that gives a value wins.
+/// each pass, it visits the closed groups that only a template has, then those of [`groups`]. The
+/// first group that gives a value wins.
 ///
 /// The fact takes the period, the unit, and the release of its first known member. The confidence
 /// is [`Confidence::Derived`], or the weakest confidence of an input. The fact has `restated` if an
@@ -92,9 +99,16 @@ pub fn derive_from_closed_groups(
     fourth_quarters: &[StandardizedFact],
     templates: &PeriodTemplates<'_>,
 ) -> Vec<StandardizedFact> {
-    let closed: Vec<(&Group, Vec<Member>)> = groups()
-        .chain(Template::ALL.into_iter().flat_map(Template::own_groups))
+    let own: Vec<&Group> = Template::ALL
+        .into_iter()
+        .flat_map(Template::own_groups)
         .filter(|group| group.closed)
+        .collect();
+    // The groups of a template run first, so a failed one stops a core group in the same pass.
+    let closed: Vec<(&Group, Vec<Member>)> = own
+        .iter()
+        .copied()
+        .chain(groups().filter(|group| group.closed))
         .map(|group| (group, members(*group)))
         .collect();
     let mut known = KnownValues::of(series, fourth_quarters);
@@ -112,7 +126,10 @@ pub fn derive_from_closed_groups(
         let before = derived.len();
         for (group, members) in &closed {
             for (slot, groups) in slots.iter().filter(|(_, groups)| groups.contains(group)) {
-                if let Some(fact) = known.derive(group, members, slot, groups) {
+                let fact = known
+                    .derive(group, members, slot, groups)
+                    .filter(|fact| !known.is_stopped(group, &own, slot, groups, &fact.unit));
+                if let Some(fact) = fact {
                     known.insert(slot.clone(), fact.clone());
                     derived.push(fact);
                 }
@@ -177,6 +194,14 @@ pub(super) fn members(group: Group) -> Vec<Member> {
         .collect()
 }
 
+/// Returns `true` if a concept is a member of both `left` and `right`.
+fn share_member(left: &Group, right: &Group) -> bool {
+    let others = members(*right);
+    members(*left)
+        .iter()
+        .any(|member| others.iter().any(|other| other.concept == member.concept))
+}
+
 const fn opposite(weight: Weight) -> Weight {
     match weight {
         Weight::Minus => Weight::Plus,
@@ -205,6 +230,41 @@ pub(super) fn mixed_scopes<'a>(
     scopes
         .any(|scope| scope != first)
         .then(|| facts.iter().map(|fact| fact.concept).collect())
+}
+
+/// Returns the members of the closed group `group` with a value, if the group fails its check: the
+/// start and the weighted children differ from the parent by more than the tolerance.
+///
+/// `facts_of` gives the facts of a concept in one period and unit, and `is_blocked` tells whether
+/// dedup blocks a concept there. `groups` holds the groups of the period. Returns `None` if the
+/// group holds or if it gets no check, as [`check_roll_ups`](super::roll_up_check::check_roll_ups)
+/// says.
+pub(super) fn failed_inputs<'a>(
+    group: Group,
+    groups: &[&Group],
+    facts_of: impl Fn(CanonicalElementKind) -> Vec<&'a StandardizedFact>,
+    is_blocked: impl Fn(CanonicalElementKind) -> bool,
+) -> Option<Vec<&'a StandardizedFact>> {
+    let value_of = |concept| facts_of(concept).first().copied();
+    if mixed_starts(group, groups, &facts_of).is_some() || mixed_scopes(group, value_of).is_some() {
+        return None;
+    }
+    let mut difference = BigDecimal::default();
+    let mut facts = Vec::new();
+    for member in members(group) {
+        if is_blocked(member.concept) {
+            return None;
+        }
+        match value_of(member.concept) {
+            Some(fact) => {
+                difference += signed(member.sign, &fact.value);
+                facts.push(fact);
+            }
+            None if member.zero_if_absent => {}
+            None => return None,
+        }
+    }
+    exceeds_tolerance(&difference, &facts, ROLL_UP_TOLERANCE_BASIS_POINTS).then_some(facts)
 }
 
 /// Returns the scope of a value of `concept` derived from `inputs`: the scope of the first input
@@ -249,11 +309,12 @@ impl Slot {
     }
 }
 
-/// The values of each slot by concept, and the concepts that dedup blocks in each slot.
+/// The values of each slot by concept, and the concepts that dedup blocks in each slot, with the
+/// unit of the conflict.
 #[derive(Debug)]
 struct KnownValues {
     values: BTreeMap<Slot, BTreeMap<CanonicalElementKind, Vec<StandardizedFact>>>,
-    blocked: BTreeMap<Slot, BTreeSet<CanonicalElementKind>>,
+    blocked: BTreeMap<Slot, BTreeSet<(CanonicalElementKind, Unit)>>,
 }
 
 impl KnownValues {
@@ -267,7 +328,7 @@ impl KnownValues {
             .iter()
             .filter(|key| key.dimensions.is_empty())
         {
-            let concept = key.concept;
+            let concept = (key.concept, key.unit.clone());
             known
                 .blocked
                 .entry(Slot::of(key.clone()))
@@ -326,7 +387,7 @@ impl KnownValues {
         let mut unknown = None;
         let mut inputs: Vec<(Weight, &StandardizedFact)> = Vec::new();
         for member in members {
-            if blocked.is_some_and(|concepts| concepts.contains(&member.concept)) {
+            if blocked.is_some_and(|keys| keys.iter().any(|(of, _)| *of == member.concept)) {
                 return None;
             }
             match values.get(&member.concept).map(Vec::as_slice) {
@@ -367,6 +428,38 @@ impl KnownValues {
             scope: derived_scope(unknown.concept, &facts),
         })
     }
+
+    /// Returns `true` if `group` shares a member with another group that fails its check in `slot`
+    /// and that is in `own`, the closed groups that only a template has.
+    ///
+    /// The check reads the values and the dedup conflicts in `unit`. `groups` holds the groups of the period.
+    fn is_stopped(
+        &self,
+        group: &Group,
+        own: &[&Group],
+        slot: &Slot,
+        groups: &[&Group],
+        unit: &Unit,
+    ) -> bool {
+        let facts_of = |concept| {
+            self.values
+                .get(slot)
+                .and_then(|values| values.get(&concept))
+                .into_iter()
+                .flatten()
+                .filter(|fact| fact.unit == *unit)
+                .collect()
+        };
+        let is_blocked = |concept| {
+            self.blocked
+                .get(slot)
+                .is_some_and(|keys| keys.contains(&(concept, unit.clone())))
+        };
+        groups
+            .iter()
+            .filter(|other| **other != group && own.contains(other) && share_member(group, other))
+            .any(|other| failed_inputs(**other, groups, facts_of, is_blocked).is_some())
+    }
 }
 
 #[cfg(test)]
@@ -378,7 +471,6 @@ mod tests {
     use crate::core::fact::FactKey;
     use crate::core::period::{Duration, Period};
     use crate::core::release::{Sha256, TaxonomyRelease};
-    use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, in_cloud_segment, standardized};
     use crate::tests::fixtures::sample_template::quarterly_report;
 
@@ -1376,6 +1468,235 @@ mod tests {
             income(IncomeStatementConcept::ProvisionForCreditLosses, "10"),
             income(IncomeStatementConcept::NoninterestExpense, "50"),
             income(IncomeStatementConcept::PretaxIncome, "30"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the income statement of a bank in million USD that lacks its noninterest expense.
+    ///
+    /// The net revenue is 3,385, as at Zions. Its split into two lines, the provision, and the
+    /// pretax income are made up.
+    fn bank_without_noninterest_expense(revenue: &str) -> Vec<StandardizedFact> {
+        vec![
+            income(IncomeStatementConcept::NetInterestIncome, "2600"),
+            income(IncomeStatementConcept::NoninterestIncome, "785"),
+            income(IncomeStatementConcept::Revenue, revenue),
+            income(IncomeStatementConcept::ProvisionForCreditLosses, "85"),
+            income(IncomeStatementConcept::PretaxIncome, "1200"),
+        ]
+    }
+
+    #[test]
+    fn should_derive_no_line_of_a_bank_when_the_filed_revenue_is_not_the_net_revenue() {
+        let facts = series(bank_without_noninterest_expense("662"));
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_noninterest_expense_when_the_filed_revenue_is_the_net_revenue() {
+        let facts = series(bank_without_noninterest_expense("3385"));
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![derived(
+            IncomeStatementConcept::NoninterestExpense.element(),
+            2_100,
+            "core/roll-up/bank-pretax-income@1",
+        )];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_stop_the_next_group_when_a_derived_value_makes_the_revenue_group_fail() {
+        let mut filed = bank_without_noninterest_expense("662");
+        filed.retain(|fact| fact.concept != IncomeStatementConcept::NetInterestIncome.element());
+        filed.push(income(
+            IncomeStatementConcept::OperatingInterestIncome,
+            "4000",
+        ));
+        filed.push(income(
+            IncomeStatementConcept::OperatingInterestExpense,
+            "1400",
+        ));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![derived(
+            IncomeStatementConcept::NetInterestIncome.element(),
+            2_600,
+            "core/roll-up/net-interest-income@1",
+        )];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_line_of_a_bank_when_the_revenue_group_fails_in_one_of_two_units() {
+        // The group holds with this value, so a check that mixes the units finds no failure.
+        let mut in_euro = income(IncomeStatementConcept::NoninterestIncome, "-1938");
+        in_euro.unit = Unit::from_str("EUR")
+            .expect("Given a hardcoded currency code, the parse should always succeed");
+        let mut filed = vec![in_euro];
+        filed.extend(bank_without_noninterest_expense("662"));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_cost_of_revenue_of_a_bank_when_the_revenue_group_fails() {
+        let mut filed = bank_without_noninterest_expense("662");
+        filed.push(income(IncomeStatementConcept::GrossProfit, "600"));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_noninterest_expense_when_only_the_gross_profit_group_fails() {
+        let mut filed = bank_without_noninterest_expense("3385");
+        filed.push(income(IncomeStatementConcept::CostOfRevenue, "10"));
+        filed.push(income(IncomeStatementConcept::GrossProfit, "600"));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![derived(
+            IncomeStatementConcept::NoninterestExpense.element(),
+            2_100,
+            "core/roll-up/bank-pretax-income@1",
+        )];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_cost_of_revenue_of_a_bank_when_a_derived_value_makes_the_revenue_group_fail()
+     {
+        let mut filed = bank_without_noninterest_expense("662");
+        filed.retain(|fact| fact.concept != IncomeStatementConcept::NetInterestIncome.element());
+        filed.push(income(
+            IncomeStatementConcept::OperatingInterestIncome,
+            "4000",
+        ));
+        filed.push(income(
+            IncomeStatementConcept::OperatingInterestExpense,
+            "1400",
+        ));
+        filed.push(income(IncomeStatementConcept::GrossProfit, "600"));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![derived(
+            IncomeStatementConcept::NetInterestIncome.element(),
+            2_600,
+            "core/roll-up/net-interest-income@1",
+        )];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_revenue_of_a_bank_from_its_two_lines_when_it_also_files_a_gross_profit() {
+        let facts = series(vec![
+            income(IncomeStatementConcept::NetInterestIncome, "2600"),
+            income(IncomeStatementConcept::NoninterestIncome, "785"),
+            income(IncomeStatementConcept::CostOfRevenue, "10"),
+            income(IncomeStatementConcept::GrossProfit, "600"),
+        ]);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![derived(
+            IncomeStatementConcept::Revenue.element(),
+            3_385,
+            "core/roll-up/bank-revenue@1",
+        )];
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_stop_the_next_group_when_dedup_blocks_a_line_of_the_failed_group_in_another_unit() {
+        let mut in_euro = income(IncomeStatementConcept::NoninterestIncome, "700");
+        in_euro.unit = Unit::from_str("EUR")
+            .expect("Given a hardcoded currency code, the parse should always succeed");
+        let facts = Series {
+            facts: bank_without_noninterest_expense("662"),
+            blocked: vec![in_euro.series_key()],
+        };
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_noninterest_income_when_the_pretax_income_group_fails() {
+        let mut filed = bank_without_noninterest_expense("3385");
+        filed.retain(|fact| fact.concept != IncomeStatementConcept::NoninterestIncome.element());
+        filed.push(income(IncomeStatementConcept::NoninterestExpense, "900"));
+        let facts = series(filed);
+        let (filings, assignments) = quarterly_report(Template::Bank, false);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(&facts, &[], &templates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_noninterest_income_when_the_net_interest_income_group_fails() {
+        let facts = series(vec![
+            income(IncomeStatementConcept::OperatingInterestIncome, "4000"),
+            income(IncomeStatementConcept::OperatingInterestExpense, "1000"),
+            income(IncomeStatementConcept::NetInterestIncome, "2600"),
+            income(IncomeStatementConcept::Revenue, "3385"),
         ]);
         let (filings, assignments) = quarterly_report(Template::Bank, false);
         let templates = PeriodTemplates::new(&filings, &assignments);

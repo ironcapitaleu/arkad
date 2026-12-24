@@ -56,6 +56,28 @@ The choice binds the `xbrl` crate, silver, and the bank metrics of gold.
    operating interest expense and for the total expenses of an insurer.
 6. **The insurer template has no closed group.** Its totals leave out lines that filers show apart.
 
+## Amendment 1: A Failed Bank Group Also Stops `gross-profit`
+
+Date: 2026-12-24. Decided by the agent of
+[STA-954](https://linear.app/state-machine/issue/STA-954), accessed 2026-12-24. Reason: the core group
+`gross-profit` also reads `Revenue`, so a wrong `Revenue` can give a bank a wrong `CostOfRevenue`.
+
+1. **A failed group of decision 1 stops each closed group of the period that shares a member with
+   it.** Next to the three groups of the bank, only `gross-profit` shares one.
+2. **A failed core group, such as `gross-profit`, stops no group.** It says nothing about the lines of a
+   bank.
+3. **The groups of the template run before the core groups in each pass.** `gross-profit` can
+   otherwise derive a value before `bank-revenue` has the members that show its failure.
+
+Consequences:
+
+- A bank with a gross profit and a failed `bank-revenue` gets no derived `CostOfRevenue`.
+- If a bank has both lines of `bank-revenue` but no `Revenue`, `bank-revenue` gives it before
+  `gross-profit` can, unless `net-interest-income` fails and stops it.
+- If neither `bank-revenue` nor `bank-pretax-income` can give `Revenue`, `gross-profit` still can.
+  If each of the two groups lacks another member, no check can fail.
+- The order of [ADR 0013](0013-order-of-the-groups.md) holds for the core groups.
+
 ## Options Considered
 
 Measured on 2026-12-23, on 331 10-Ks of banks for fiscal year 2025 and 107 of insurers:

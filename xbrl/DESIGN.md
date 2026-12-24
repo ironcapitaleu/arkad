@@ -756,10 +756,13 @@ be the parent, the start, or a child. A child that is zero if absent counts as k
 - `net-change-in-cash` derives and checks only values of one scope. A derived value takes the scope
   of the members that carry one. If `NetChangeInCash` and `ExchangeRateEffect` differ in scope, the
   group derives nothing (see "Checks the Tree Gives").
-- In each pass, the rule visits the groups in the order in which they first appear in the tables
-  of "Roll-Up Tree". The first group that gives a value wins. The rule still checks every other
+- In each pass, the rule visits the closed groups of the template first. Then it visits the other
+  groups in the order in which they first appear in the tables of "Roll-Up Tree". The first group that gives a value wins. The rule still checks every other
   group that holds the member, so a disagreement is a `RollUpMismatch` finding.
-  [ADR 0013](../docs/adr/0013-order-of-the-groups.md) records the order.
+  [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md), Amendment 1, puts the template
+  first. [ADR 0013](../docs/adr/0013-order-of-the-groups.md) records the order of the other groups.
+- A failed group of a bank stops each closed group that shares a member with it (see "Lines of the
+  Bank").
 - The series key (`period_end`, `quarters`) does not tell a three-month value from a four-month
   value. If one concept has only a three-month value and another has only a four-month value,
   both enter one slot. The exact start tells them apart, so a group that holds both derives
@@ -2173,8 +2176,8 @@ pub struct TemplateCheck {
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
 > [ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md). The code holds the concepts of
 > "Lines of Every Template", of "Lines of the Bank", and of "Lines of the Insurer", and the required
-> concepts, the groups, and the checks of both templates. It does not hold the stop rule of
-> "Lines of the Bank" and the negative other check of `assets` and `liabilities` yet.
+> concepts, the groups, and the checks of both templates, and the stop rule of "Lines of the Bank".
+> It does not hold the negative other check of `assets` and `liabilities` yet.
 
 A statement must name the lines that make up its totals, for every template. The measure is the
 **other share**: the part of a total that no named line holds. A new line is worth a concept if it
@@ -2378,12 +2381,20 @@ A bold value is derived. Each derived value equals the amount on the statement o
 the filer tags with its own concept or with a wrong one.
 
 **Rules for the derivation.** The three groups derive as "Derivation From a Closed Group" says, with
-two more rules. The code holds the first one:
+two more rules:
 
 1. The order is `net-interest-income`, `bank-revenue`, `bank-pretax-income`.
-2. A closed group of a template derives nothing if one of its members is also a member of another
-   closed group of the template that fails its check. The rule holds in each pass, with the values
-   derived so far. It stops a wrong `Revenue` from spreading.
+2. If one of these groups fails its check, each closed group that shares a member with it derives
+   nothing. The rule holds in each pass, with the values
+   derived so far. It stops a wrong `Revenue` from spreading. For example, Zions files a `Revenue`
+   of 662 million USD, and `bank-revenue` fails. So `bank-pretax-income` derives nothing.
+
+Only the three groups above stop another group. They also stop `gross-profit`, which starts from
+the same `Revenue`. So the three groups run before `gross-profit` in each pass. A failed
+`gross-profit` stops no group
+([ADR 0152](../docs/adr/0152-bank-income-groups-are-closed.md), Amendment 1). `failed_inputs` in `core/closed_group.rs` decides whether a group fails, for the
+derivation and for `check_roll_ups`. So the group that stops another one also gets a
+`RollUpMismatch` finding.
 
 To test the groups, each filed value was removed and derived again. The result equals the filed value in 278 of 281 cases for `NoninterestIncome`, 304 of 306
 for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:
@@ -2418,7 +2429,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
   `Assets`. The negative other check finds them.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
-  fail. The derived members are then wrong, with no finding.
+  fail. The derived members are then wrong, with no finding. The same holds for a `Revenue` that
+  `gross-profit` derives from a filed `GrossProfit` and `CostOfRevenue`.
 - `Deposits` has no value for a filing that reports no total and splits its deposits into lines, such
   as `DepositsDomestic` next to `DepositsForeign`. The template rule adds these two lines, so the
   filing can still have the template `bank`.
