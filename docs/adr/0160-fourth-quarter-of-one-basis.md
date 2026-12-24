@@ -63,6 +63,7 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 ## Amendment 2: `build_statement_lines` Computes the Value for the TTM
 
 - **Date:** 2026-12-24
+- **Decided by:** the agent of STA-999
 - **Reason:** `build_screener` read the facts only for decision 5, and billed 4.12 GB of its cap of 5 GB
   ([ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
 - **Decision:** `build_statement_lines` computes the newest year less the newest nine months, in the
