@@ -17,7 +17,9 @@ Snowflake filed 3.1 million USD of purchased intangible assets for the fiscal ye
 capital expenditures do not count them, and `standardized_facts` does not mention them.
 
 [ADR 0128](0128-share-total-as-a-standardized-fact.md), Amendment 2, rejected a read of `as_is_facts` for
-the share classes, because a candidate can hold them. No candidate holds a fact that a rule left out.
+the share classes. The read breaks a cap of `refresh_mirror` and adds about 47 GB to a full run, and a
+candidate per class needs no such read. No candidate holds a fact that a rule left out, so here gold
+accepts the cost.
 
 The dataset `as_is_facts` holds every filed fact with its amount. The decision binds each later line and
 metric whose files show filed facts.

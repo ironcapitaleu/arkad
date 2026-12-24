@@ -205,7 +205,7 @@ Decision: a month that passes 900 GB only through one run in the mode `full` doe
 again. The bound of 30 GB for a daily build stays.
 
 Consequences: such a month leaves about 143 GB of the free tier for other work. A second run in the mode
-`full` leaves about 33 GB.
+`full`, on top of these 30 builds, leaves about 33 GB.
 
 ## Options Considered
 
