@@ -13,6 +13,7 @@
 use pretty_assertions::assert_eq;
 use xbrl::core::finding::{Finding, MissingReason};
 use xbrl::core::series::standardize_series;
+use xbrl::core::taxonomy::registry::{Plugin, Registry};
 use xbrl::tests::fixtures::data::resolved::resolve_fixture_filings;
 use xbrl::us_gaap::UsGaap;
 
@@ -20,13 +21,17 @@ use xbrl::us_gaap::UsGaap;
 /// reason of each `MissingRequired` finding.
 fn missing_required(accession: &str) -> Vec<(&'static str, Option<MissingReason>)> {
     let resolved = resolve_fixture_filings(&[accession]);
-    let required = UsGaap::new().required_concepts();
+    let us_gaap = UsGaap::new();
+    let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+        .expect("Given one plug-in with distinct families, the registry should always start");
+    let required = us_gaap.required_concepts();
     standardize_series(
         &resolved.candidates,
         &resolved.filings,
         &[],
         Vec::new(),
         &required,
+        &registry,
     )
     .findings
     .iter()

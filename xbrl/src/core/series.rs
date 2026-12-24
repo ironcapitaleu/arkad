@@ -4,10 +4,10 @@
 //! its output [`SeriesOutcome`].
 //!
 //! The rules run in the order that [`standardize_series`] lists: [`newest_filing`], [`derive_q4`],
-//! [`derive_from_closed_groups`], the checks, the check of the required concepts, then
-//! chronology. Values with dimensions pass
-//! [`newest_filing`] and reach the output. The later rules read only values without dimensions. No rule here builds the
-//! segment reconciliation, so the output holds no line of it.
+//! [`derive_from_closed_groups`], [`sum_segments`], the checks, the check of the required concepts,
+//! then chronology. Values with dimensions pass [`newest_filing`] and reach the output. Of the later
+//! rules, only [`sum_segments`] reads values with dimensions. No rule here builds the segment
+//! reconciliation, so the output holds no line of it.
 
 use super::candidate::Candidate;
 use super::chronology::check_chronology;
@@ -20,23 +20,25 @@ use super::period_identity::derive_q4;
 use super::period_template::PeriodTemplates;
 use super::required_check::check_required;
 use super::roll_up_check::check_roll_ups;
+use super::segment_sum::sum_segments;
 use super::standardized::StandardizedFact;
 use super::sum_check::check_all_sums;
+use super::taxonomy::registry::Registry;
 use super::template::TemplateAssignment;
 
 /// The standardized facts and the findings of one entity after [`standardize_series`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeriesOutcome {
-    /// The facts of `core/dedup/newest-filing@1`, the fourth quarters, and the roll-up values,
-    /// sorted by series key, with the blocked series keys.
+    /// The facts of `core/dedup/newest-filing@1`, the fourth quarters, the roll-up values, and the
+    /// segment sums, sorted by series key, with the blocked series keys.
     pub series: Series,
     /// The findings of [`check_roll_ups`], then of [`check_all_sums`], then of
     /// [`check_required`], then of [`check_chronology`], which end with the conflicts.
     pub findings: Vec<Finding>,
 }
 
-/// Runs [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], the checks, and
-/// chronology on the candidates of one entity.
+/// Runs [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the
+/// checks, and chronology on the candidates of one entity.
 ///
 /// The function calls, in this order:
 ///
@@ -44,19 +46,22 @@ pub struct SeriesOutcome {
 /// 2. [`derive_q4`] on the series, with `candidates`, which gives the fourth quarters.
 /// 3. [`derive_from_closed_groups`] on the series and the fourth quarters, which gives the roll-up
 ///    values.
-/// 4. `added` is the fourth quarters, then the roll-up values.
-/// 5. [`check_roll_ups`] with `added`.
-/// 6. [`check_all_sums`] with the same `added`.
-/// 7. [`check_required`] with the same `added`, `candidates`, `filings`, and `required`.
-/// 8. [`check_chronology`] on the series with `added` merged in, with `candidates`, `filings`, and
+/// 4. [`sum_segments`] on `candidates`, with the series, the values of steps 2 and 3, and `registry`,
+///    which gives the segment sums. No rule derives a value from them.
+/// 5. `added` is the fourth quarters, then the roll-up values, then the segment sums.
+/// 6. [`check_roll_ups`] with `added`.
+/// 7. [`check_all_sums`] with the same `added`.
+/// 8. [`check_required`] with the same `added`, `candidates`, `filings`, and `required`.
+/// 9. [`check_chronology`] on the series with `added` merged in, with `candidates`, `filings`, and
 ///    `conflicts` as the findings of dedup.
 ///
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
 /// the entity, for the forms and the fiscal year end. `assignments` holds the industry templates of
-/// `filings`. Steps 3, 5, and 7 read them as [`PeriodTemplates`]. If it is empty, no period has a
+/// `filings`. Steps 3, 6, and 8 read them as [`PeriodTemplates`]. If it is empty, no period has a
 /// template. `conflicts` holds the
 /// [`Finding::Conflict`] findings of the filings of `candidates`. `required` holds the required
-/// standard concepts of the plug-in, such as [`UsGaap::required_concepts`].
+/// standard concepts of the plug-in, such as [`UsGaap::required_concepts`]. `registry` gives the kind of
+/// each segment axis. Without a plug-in that has segment axes, step 4 gives no value.
 ///
 /// [`UsGaap::required_concepts`]: crate::us_gaap::UsGaap::required_concepts
 #[must_use]
@@ -66,12 +71,15 @@ pub fn standardize_series(
     assignments: &[TemplateAssignment],
     conflicts: Vec<Finding>,
     required: &[CanonicalElementKind],
+    registry: &Registry<'_>,
 ) -> SeriesOutcome {
     let templates = PeriodTemplates::new(filings, assignments);
     let series = newest_filing(candidates);
     let mut added = derive_q4(&series, candidates);
     let roll_ups = derive_from_closed_groups(&series, &added, &templates);
     added.extend(roll_ups);
+    let segment_sums = sum_segments(candidates, &series, &added, registry);
+    added.extend(segment_sums);
     let mut findings = check_roll_ups(&series, &added, &templates);
     findings.extend(check_all_sums(&series, &added));
     findings.extend(check_required(
@@ -111,12 +119,35 @@ mod tests {
     use crate::core::period::{Duration, Period};
     use crate::core::rule::RuleId;
     use crate::core::segment::ReconciliationLine;
+    use crate::core::taxonomy::registry::Plugin;
     use crate::core::template::Template;
     use crate::tests::fixtures::sample_fact::{candidate, date, filing, source};
     use crate::tests::fixtures::sample_template::assignment;
+    use crate::us_gaap::UsGaap;
 
     /// The concept, the period, and the rule of a standardized fact.
     type Summary = (CanonicalElementKind, String, String);
+
+    /// Runs [`standardize_series`] with [`UsGaap`] and its segment axes.
+    fn outcome_of(
+        candidates: &[Candidate],
+        filings: &[Filing],
+        assignments: &[TemplateAssignment],
+        conflicts: Vec<Finding>,
+        required: &[CanonicalElementKind],
+    ) -> SeriesOutcome {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        standardize_series(
+            candidates,
+            filings,
+            assignments,
+            conflicts,
+            required,
+            &registry,
+        )
+    }
 
     /// Returns the filing `0000320193-24-000123`, filed on 2024-11-01.
     fn annual_report() -> FilingSource {
@@ -319,13 +350,7 @@ mod tests {
             ),
         ];
 
-        let result = derived_summaries(&standardize_series(
-            &candidates,
-            &filings,
-            &[],
-            conflicts,
-            &[],
-        ));
+        let result = derived_summaries(&outcome_of(&candidates, &filings, &[], conflicts, &[]));
 
         assert_eq!(result, expected_result);
     }
@@ -344,8 +369,7 @@ mod tests {
 
         let expected_result = vec!["RollUpMismatch", "SumMismatch"];
 
-        let result =
-            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
+        let result = kinds(&outcome_of(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -373,7 +397,7 @@ mod tests {
 
         let expected_result: Vec<String> = Vec::new();
 
-        let result: Vec<String> = standardize_series(&candidates, &filings, &[], conflicts, &[])
+        let result: Vec<String> = outcome_of(&candidates, &filings, &[], conflicts, &[])
             .series
             .facts
             .iter()
@@ -398,8 +422,7 @@ mod tests {
 
         let expected_result = vec!["Restatement", "Conflict"];
 
-        let result =
-            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
+        let result = kinds(&outcome_of(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -413,13 +436,12 @@ mod tests {
 
         let expected_result = vec![segment.dimensions];
 
-        let result: Vec<Dimensions> =
-            standardize_series(&candidates, &filings, &[], conflicts, &[])
-                .series
-                .facts
-                .into_iter()
-                .map(|fact| fact.dimensions)
-                .collect();
+        let result: Vec<Dimensions> = outcome_of(&candidates, &filings, &[], conflicts, &[])
+            .series
+            .facts
+            .into_iter()
+            .map(|fact| fact.dimensions)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -449,13 +471,7 @@ mod tests {
             ),
         ];
 
-        let result = derived_summaries(&standardize_series(
-            &candidates,
-            &filings,
-            &[],
-            conflicts,
-            &[],
-        ));
+        let result = derived_summaries(&outcome_of(&candidates, &filings, &[], conflicts, &[]));
 
         assert_eq!(result, expected_result);
     }
@@ -482,8 +498,7 @@ mod tests {
 
         let expected_result = vec!["RollUpMismatch"];
 
-        let result =
-            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &[]).findings);
+        let result = kinds(&outcome_of(&candidates, &filings, &[], conflicts, &[]).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -497,8 +512,7 @@ mod tests {
 
         let expected_result = vec!["MissingRequired", "Conflict"];
 
-        let result =
-            kinds(&standardize_series(&candidates, &filings, &[], conflicts, &required).findings);
+        let result = kinds(&outcome_of(&candidates, &filings, &[], conflicts, &required).findings);
 
         assert_eq!(result, expected_result);
     }
@@ -515,7 +529,7 @@ mod tests {
 
         let expected_result = vec![blocked.series_key()];
 
-        let result = standardize_series(&candidates, &filings, &[], conflicts, &[])
+        let result = outcome_of(&candidates, &filings, &[], conflicts, &[])
             .series
             .blocked;
 
@@ -543,7 +557,7 @@ mod tests {
             vec!["RollUpMismatch", "MissingRequired"],
         );
 
-        let outcome = standardize_series(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let outcome = outcome_of(&candidates, &filings, &assignments, Vec::new(), &[]);
         let result = (
             derived_summaries(&outcome)
                 .into_iter()
@@ -551,6 +565,70 @@ mod tests {
                 .collect::<Vec<_>>(),
             kinds(&outcome.findings),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the `Assets` of the company at [`year_end`], and the `Assets` and `concept` of the two
+    /// business segments that cover it. The segments report 70 and 50 of `concept`.
+    fn covering_segments(concept: BalanceSheetConcept) -> Vec<Candidate> {
+        let of_segment = |segment, concept: BalanceSheetConcept, amount| Candidate {
+            dimensions: Dimensions::new([("BusinessSegments", segment)]).expect(
+                "Given hardcoded axis and member pairs, the creation should always succeed",
+            ),
+            ..at_year_end(concept.element(), amount)
+        };
+        vec![
+            at_year_end(BalanceSheetConcept::Assets.element(), "300"),
+            of_segment("Truck", BalanceSheetConcept::Assets, "200"),
+            of_segment("FinancialServices", BalanceSheetConcept::Assets, "100"),
+            of_segment("Truck", concept, "70"),
+            of_segment("FinancialServices", concept, "50"),
+        ]
+    }
+
+    /// Returns the concept, the value, and the rule of each fact of the company, but not its `Assets`.
+    fn company_values(candidates: &[Candidate]) -> Vec<(CanonicalElementKind, String, String)> {
+        outcome_of(candidates, &[], &[], Vec::new(), &[])
+            .series
+            .facts
+            .into_iter()
+            .filter(|fact| {
+                fact.dimensions.is_empty() && fact.concept != BalanceSheetConcept::Assets.element()
+            })
+            .map(|fact| (fact.concept, fact.value.to_string(), fact.rule.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn should_derive_no_value_from_a_segment_sum_when_it_leaves_one_unknown_member_of_a_group() {
+        let candidates = covering_segments(BalanceSheetConcept::CurrentAssets);
+
+        let expected_result = vec![(
+            BalanceSheetConcept::CurrentAssets.element(),
+            "120".to_owned(),
+            "core/segment-sum/business-segment@1".to_owned(),
+        )];
+
+        let result = company_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_value_when_the_segments_cover_the_company() {
+        let cash = BalanceSheetConcept::CashAndEquivalents;
+        let filed = at_year_end(cash.element(), "125");
+        let mut candidates = covering_segments(cash);
+        candidates.push(filed);
+
+        let expected_result = vec![(
+            cash.element(),
+            "125".to_owned(),
+            "us-gaap/alias/revenue@1".to_owned(),
+        )];
+
+        let result = company_values(&candidates);
 
         assert_eq!(result, expected_result);
     }

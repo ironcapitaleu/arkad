@@ -1567,7 +1567,7 @@ segments. No standard concept holds them, so they stay as-is facts.
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
-- **The segment sum** reads segment values and gives a consolidated value. No step runs it (see
+- **The segment sum** reads segment values and gives a consolidated value (see
   "Segment Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
 - `FactSet` and the statement output types take only values without dimensions. A segment value
@@ -1659,8 +1659,8 @@ of the larger absolute value:
 
 #### Segment Sum
 
-> **Status:** `sum_segments` in `core/segment_sum.rs` holds the rule. `standardize_series` does not call
-> it, and `TotalDebt` is no concept.
+> **Status:** `sum_segments` in `core/segment_sum.rs` holds the rule, and `standardize_series` runs it.
+> `TotalDebt` is no concept, so it gets no value.
 > [ADR 0149](../docs/adr/0149-segment-sum-fills-a-missing-value.md) records the options and the
 > measurements.
 
@@ -1713,7 +1713,7 @@ If one condition fails, the rule gives no value.
 **Order.** The rule is the last one in `standardize_series` that gives a value, after
 `derive_from_closed_groups` and before the checks:
 
-- `standardize_series` takes the `Registry` as a new input, because the plug-in gives the kind of an
+- `standardize_series` takes the `Registry`, because the plug-in gives the kind of an
   axis. The state `StandardizeSeries` of `sec` passes it.
 - A slot is a concept, a date, and a unit, without dimensions. If the slot has a value from any
   filing or any other rule, the rule gives nothing. So a filed consolidated value always wins.
@@ -3529,7 +3529,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
   roles of the segment reconciliation (see "Segment Values").
 - `core/segment-sum/product@1`: the sum of the members of one axis that cover the company, by the kind
-  of the axis (see "Segment Sum"). No step runs it.
+  of the axis (see "Segment Sum").
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 
@@ -3562,7 +3562,7 @@ Each element has a tiered resolution chain:
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
 | 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
-| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (no step runs it, see "Segment Sum") |
+| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (see "Segment Sum") |
 
 ```
 Element: "Revenue"
@@ -3756,7 +3756,7 @@ and a length in quarters, as in the value key:
    gives the exception.
 4. Tiers 3 and 4 on the values that remain, only on values without dimensions (see "Segment
    Values").
-5. The segment sum, on the segment candidates (see "Segment Sum"). No step runs it.
+5. The segment sum, on the segment candidates (see "Segment Sum").
 
 **Conflict.** If a copy disagrees with rank 0, the ranks are two or more facts with one exact
 period.
