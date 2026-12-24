@@ -1464,5 +1464,138 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000012-26-000001",
     "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 1700000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Total"
+        }
+      }
+    ],
+    "value": 1705000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Alpha"
+        }
+      }
+    ],
+    "value": 1000000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Bravo"
+        }
+      }
+    ],
+    "value": 687000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Charlie"
+        }
+      }
+    ],
+    "value": 9000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Delta"
+        }
+      }
+    ],
+    "value": 7000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000000013",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Echo"
+        }
+      }
+    ],
+    "value": 2000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000013-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
   }
 ]

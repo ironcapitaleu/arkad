@@ -317,14 +317,19 @@ WITH
         )
       )
   ),
-  -- The totals that go. Each total must pass the two limits again without the larger entries of
-  -- `total_entries`. A larger entry that stays also counts there, so a smaller total can stay. Together
+  -- The totals that go. Without the larger entries of `total_entries`, the rest must still exceed 1.01
+  -- times the revenue, or it must equal the revenue once the total is out too. Each total must also pass
+  -- the two limits again. If a larger entry of `total_entries` stays, each smaller one stays too. Together
   -- with the smaller totals, a total must explain half of the excess that is left, because a small entry
   -- can equal a sum by chance.
   dropped_totals AS (
     SELECT cik, axis, fiscal_year_end, member
     FROM total_entries
-    WHERE total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
+    WHERE (
+        total_revenue - (running_revenue - revenue) > 1.01 * company_revenue
+        OR ABS(total_revenue - running_revenue - company_revenue) <= tolerance
+      )
+      AND total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
       AND total_revenue - running_revenue >= 0.95 * company_revenue
     QUALIFY SUM(revenue) OVER (
       PARTITION BY cik, axis, fiscal_year_end

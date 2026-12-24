@@ -36,7 +36,7 @@ The silver tables hold no link from a member to the member that contains it. The
 
 | Option | Effect |
 | ------ | ------ |
-| **A proof from the numbers (chosen)** | In the release, 5,607 values go in the three axes. The business excess stays in 367 companies |
+| **A proof from the numbers (chosen)** | In the release, 5,606 values go in the three axes. The business excess stays in 367 companies |
 | The same proof, but an entry must equal two or more others, as in [ADR 0120](0120-product-totals-by-their-values.md) | The business excess stays in 417 companies. A company often files a segment and its only part, and each counts. In 1,488 years the two proofs differ. Only the chosen one leaves the revenue of the company (within 0.1 %) in 947 of them, and only the other one in 0 |
 | A mark in the `xbrl` crate, as `mark_product_levels` of ADR 0120 | The crate sees one filing. The proof needs the revenue that the file shows for the year, and the members after steps 3 to 5 of `gold/DESIGN.md`. A new mark also needs a paid run over all of silver |
 | Drop members by name, such as `Total…` | Misses Berkshire Hathaway, Ford, and FedEx. Drops real segments with such a name |
@@ -46,7 +46,7 @@ The silver tables hold no link from a member to the member that contains it. The
 ## Consequences
 
 - A chance match can still take out a real segment. As a test, each value of the 10,699 years moved by a random
-  amount of up to 5 %, so no value contains another. The proof by equal values then matched in 77 years, against
+  amount of up to 5 %, so no value contains another. The proof by equal values then matched in 76 years, against
   4,346 years with the filed values. The moved values keep the rounding unit of the filing. The test does not
   cover a chance match next to a real total, because it moves the total too.
 - [ADR 0113](0113-gold-reads-standardized-values-from-silver.md), Amendment 1, places the rule in gold.
@@ -54,8 +54,8 @@ The silver tables hold no link from a member to the member that contains it. The
   UnitedHealth Group is one.
 - `build_segments` reads the unit of each fact, about 0.12 GB per daily build. The bounds of
   [ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md) hold. A month of 31 days with one full run
-  passes the free tier by about 39.7 GB, and its Amendment 6 allows 40 GB. So the next column that a step
-  reads opens that decision again.
+  passes the free tier by about 39.7 GB, and its Amendment 6 allows 40 GB. So a new column, or the
+  growth of the facts, opens that decision again.
 - The members of a year can differ from the members of the year before it, because each year needs its own proof.
 
 ## Sources

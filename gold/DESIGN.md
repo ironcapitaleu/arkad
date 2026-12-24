@@ -835,8 +835,10 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
      `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is also
      a total, if two or more others add up to that revenue within 5 %. A total goes only if the entries
      exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. A total
-     and the smaller totals after it must also add up to half of the excess that the larger totals leave. Of
-     two equal entries, the one without an operating income goes.
+     and the smaller totals after it must also add up to half of the excess that the larger totals leave. If
+     that excess is 1 % of the revenue or less, the total goes only if the rest then equals the revenue. Of
+     two entries with the same revenue, the one without an operating income goes. If they differ by the
+     rounding unit, the larger one goes.
    - **Nested entries.** If a year loses no total, some inner entries can sit inside one outer entry.
      Without the inner entries, the rest adds up to the revenue. They make up 90 % or more of the outer
      entry, and no other entry is as large as they are. If several sets of inner entries match, the one with
@@ -848,7 +850,10 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    thousand, or one. The limits of the rule:
    - Segments that sell to each other also exceed the revenue. They stay, unless one entry equals others by
      chance and explains half of the excess.
-   - An entry that equals the revenue of the company counts as a total, if one other entry makes up 90 % of it.
+   - An entry that is at least the revenue of the company looks like a total if the others add up to about that
+     revenue. So on the axis `business`, a segment that sells all its output to the others goes. If an entry
+     equals the revenue, the others need only 90 % of it. With less than 95 %, or with only one other entry,
+     the rule for nested entries decides, so on another axis the others go.
    - A small total stays if a larger entry equals a sum by chance and stays.
    - A total that nets the sales between its parts stays, such as `TotalOptum` of UnitedHealth Group.
    - A year with more than 12 entries keeps all of them.

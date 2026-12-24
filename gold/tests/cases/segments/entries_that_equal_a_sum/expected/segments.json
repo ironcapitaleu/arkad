@@ -658,5 +658,65 @@
     "fiscal_year_end": "2025-12-31",
     "revenue": 6000000,
     "operating_income": null
+  },
+  {
+    "cik": "0000000013",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Alpha",
+    "name": "Alpha",
+    "full_name": "Alpha",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 1000000000,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000013",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Bravo",
+    "name": "Bravo",
+    "full_name": "Bravo",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 687000000,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000013",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Charlie",
+    "name": "Charlie",
+    "full_name": "Charlie",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 9000000,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000013",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Delta",
+    "name": "Delta",
+    "full_name": "Delta",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 7000000,
+    "operating_income": null
+  },
+  {
+    "cik": "0000000013",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Echo",
+    "name": "Echo",
+    "full_name": "Echo",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 2000000,
+    "operating_income": null
   }
 ]
