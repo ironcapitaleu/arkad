@@ -13,6 +13,7 @@
 //! - [`balance_sheet`]: The view [`BalanceSheet`].
 //! - [`income_statement`]: The view [`IncomeStatement`].
 //! - [`cash_flow`]: The view [`CashFlowStatement`], with the starts from another statement.
+//! - [`layout`]: The rows of a statement for each industry template, without facts.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -106,6 +107,7 @@ macro_rules! statement_view {
 pub mod balance_sheet;
 pub mod cash_flow;
 pub mod income_statement;
+pub mod layout;
 
 pub use balance_sheet::BalanceSheet;
 pub use cash_flow::CashFlowStatement;
