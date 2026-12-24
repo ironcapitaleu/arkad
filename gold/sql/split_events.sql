@@ -363,13 +363,14 @@ WITH RECURSIVE
     )
   ),
   -- `previous_filed` is the date of the latest filing that a date compares the filing with. Each date
-  -- says that the split came after its own earlier filing, so the split came after all of them.
+  -- says that the split came after its own earlier filing, so the split came after all of them. Two
+  -- dates of one filing can come from two units, and only one of them can give `accepted`.
   candidates AS (
     SELECT
       filings.cik,
       filings.filing_id,
       filings.filed,
-      filings.accepted,
+      MAX(filings.accepted) AS accepted,
       split.numerator,
       split.denominator,
       MAX(previous.filed) AS previous_filed,
@@ -384,25 +385,45 @@ WITH RECURSIVE
       ON previous.cik = shown.cik
       AND previous.period_end = shown.period_end
       AND previous.position = split.previous_position
-    GROUP BY
-      filings.cik, filings.filing_id, filings.filed, filings.accepted, split.numerator,
-      split.denominator
+    GROUP BY filings.cik, filings.filing_id, filings.filed, split.numerator, split.denominator
   ),
   -- If one earlier filing gives a ratio and its reverse, such as 7 for 1 and 1 for 7, the values of
   -- two dates are swapped, so the two show no split.
   unswapped_candidates AS (
     SELECT *
     FROM candidates
-    QUALIFY COUNT(*) OVER (
+    QUALIFY COUNT(DISTINCT numerator > denominator) OVER (
         PARTITION BY
           cik, filing_id, previous_filed, GREATEST(numerator, denominator),
           LEAST(numerator, denominator)
       ) = 1
   ),
+  -- A ratio can hold a split of the earlier filing. Example: the earlier filing shows 1 for 5, but not
+  -- for all dates. So this filing shows 1 for 20 and 1 for 100, and 1 for 100 holds the 1 for 5. Such a
+  -- ratio does not count. The window reads `candidates` once, and a self-join computes it again.
+  single_splits AS (
+    SELECT * EXCEPT (company_ratios)
+    FROM (
+      SELECT
+        *,
+        ARRAY_AGG(STRUCT(filing_id, filed, previous_filed, numerator, denominator)) OVER (
+          PARTITION BY cik
+        ) AS company_ratios
+      FROM unswapped_candidates
+    ) AS ratio
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM UNNEST(ratio.company_ratios) AS part, UNNEST(ratio.company_ratios) AS older
+      WHERE part.filing_id = ratio.filing_id
+        AND part.previous_filed = ratio.previous_filed
+        AND older.filed = ratio.previous_filed
+        AND older.numerator * part.numerator * ratio.denominator
+          = older.denominator * part.denominator * ratio.numerator
+    )
+  ),
   -- Two dates of one filing can show different ratios. The one with the latest earlier filing counts,
   -- as in `average_splits`, then the one that more dates show, then the smallest change: a larger one
-  -- can hold an older split that the earlier filing did not apply to all dates. A second ratio counts
-  -- only if one date shows both: `shown` divided the second one by the first, so they are two splits.
+  -- can hold an older split that no filing shows. A second ratio counts only if one date shows both: `shown` divided the second one by the first, so they are two splits.
   filing_splits AS (
     SELECT *
     FROM (
@@ -416,7 +437,7 @@ WITH RECURSIVE
             ABS(LN(numerator / denominator)),
             numerator / denominator
         ) AS first_dates
-      FROM unswapped_candidates
+      FROM single_splits
     )
     WHERE EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),

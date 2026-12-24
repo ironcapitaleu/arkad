@@ -632,8 +632,10 @@ Amendment 6):
 1. If one earlier filing gives a ratio and its reverse, such as 7 for 1 and 1 for 7, the values of
    two dates are swapped. The two ratios do not count.
 2. The date with the latest earlier filing counts. A longer time can hold an older split too.
-3. If the earlier filing is the same, the ratio that more dates show counts, then the smallest
-   change. A larger change can hold an older split that the earlier filing did not apply to all dates.
+3. If the earlier filing is the same, a ratio that holds a split of that filing does not count.
+   Example: the earlier filing shows 1 for 5, but not for all dates. The next filing shows 1 for 20
+   and 1 for 100. The 1 for 100 holds the 1 for 5.
+4. Of the other ratios, the one that more dates show counts, then the smallest change.
 
 If no other filing shows the older split, gold misses it. The filings before it then keep counts that
 are too large or too small by its ratio.
