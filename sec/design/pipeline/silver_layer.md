@@ -86,8 +86,8 @@ flowchart LR
     AS -. replay .-> SF
     SF --> CA
     SF --> FT
-    FT -. planned .-> SE
-    FT -. planned .-> GB
+    FT -- "industry template" --> SE
+    FT --> GB
     SF -- "Conflict" --> FN
     CA --> SE
     FI -- "forms, fiscal year end" --> SE
@@ -133,7 +133,7 @@ store holds today.
 | `filings` | `Filing`, with the company attributes as filed | Notes `sub.tsv` and `txt.tsv`, or the instance and the source of its SIC | Parse filing |
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `filing_templates` | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
-| `standardized_facts` | `StandardizedFact` | `candidates` and `filings` | Standardize series |
+| `standardized_facts` | `StandardizedFact` | `candidates`, `filings`, and `filing_templates` | Standardize series |
 | `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `RoundedValue`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `ProductTotal`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
@@ -620,8 +620,8 @@ A unit is the smallest set of rows that one write adds, and that one replay writ
 | --------- | ---------- | ---- | ------ |
 | `notes_file` | The Notes period, for example `2024q1` | All filings of one Notes file | The Notes ZIP |
 | `filing_day` | The day of the daily index, for example `2026-11-06` | All filings that the daily index of one day lists | The instances that the daily index lists, their label files, the `submissions` files they used, and each Notes file that gives a SIC |
-| `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates` and `filings` units |
-| `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` units written since the latest series run that counts, the units they replaced, the current `filings` units, and the current series rows of their entities |
+| `series_base` | `base`, then the time of a new base, plus `-t<n>` for each task | The full series output of every entity | The current `candidates`, `filings`, and `filing_templates` units |
+| `series_delta` | The series run and the task, for example `2026-11-06T0600Z-t0` | The changed rows of one series run, for the buckets of one task | The `candidates` and `filing_templates` units written since the latest series run that counts, the units they replaced, the current `filings` and `filing_templates` units, and the current series rows of their entities |
 | `release` | The release ID with `-` for `/`, for example `us-gaap-2026` ([ADR 0066](../../../docs/adr/0066-unit-key-of-a-release-unit.md)) | The elements of one release, or its segment axes and member roles | The vendored release, with the release ID as the key and the release checksum as the SHA-256. The rows that the checksum does not cover: `<release ID>/removed` over the removed rows of `taxonomy_elements`, and `<release ID>/segment_axes` over every row of `segment_axes` |
 
 A unit of the daily path holds one day, not one filing. One filing per unit gives about 90 files a
@@ -718,9 +718,9 @@ Parquet file cannot grow. So an append writes a new file of changed rows next to
 - The first series run writes a `series_base` unit with every row, each with `change` = `new`. A
   new base writes each open finding again as a `new` row. The time a finding first opened is in
   the units before that base.
-- A later run recomputes the entities of every `candidates` and `filing_templates` unit with a `written_at` after the
-  latest `computed_at` in `unit_manifests` of a series run that counts. A unit written during a run
-  is new for the next run too.
+- A later run takes the latest `computed_at` in `unit_manifests` of a series run that counts. It
+  recomputes the entities of every `candidates` and `filing_templates` unit with a later
+  `written_at`. A unit written during a run is new for the next run too.
 - A series run is the units of one plan, so its units share one `computed_at`. Each task writes
   with its own `execution_id`. A run counts when `unit_manifests` holds `run_tasks` distinct
   `unit_key` values with its `computed_at`
@@ -1058,8 +1058,8 @@ Proposal: A. The states move rows as Rust types, and the writer writes them with
 | Checks | One unit or one bucket | A step over silver, before load |
 | Sector medians, screener tables, coverage filter | Many entities | Gold |
 
-The series step runs again for the entities of each `candidates` unit written since the start of
-the latest series run that counts. It also covers the entities of each unit that a new unit
+The series step runs again for the entities of each `candidates` and `filing_templates` unit written
+since the start of the latest series run that counts. It also covers the entities of each unit that a new unit
 replaced. It writes the changes as a delta, see [Series Deltas](#series-deltas).
 
 ### Schema From the Rust Types

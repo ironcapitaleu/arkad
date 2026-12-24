@@ -177,14 +177,19 @@ leaves the choice of the series step open.
 - Both units hold the facts of the same filing, and the same rules read them.
 - `candidates` needs one unit per filing, because two units give the same values twice. A template
   is one row, so the rank alone is enough.
+- On the sample below, A and B give the same template for each filing. 140 filings sit in both
+  sources, and the instance unit of each filing with a Notes template has the same template. A
+  matters only if an instance unit is missing.
 
 Measured on 2026-12-24 on the stored rows of `transform_version` 29, for about 3,300 companies of
-13 of the 64 buckets, and the 17 companies that lost a fourth quarter of `Revenue`:
+13 of the 64 buckets, and the 17 companies that lost a fourth quarter of `Revenue`. The numbers
+compare a run with templates to a run without them, not A to B:
 
 - 89 banks gain 2,339 values of a duration of one quarter or more, and lose none.
 - 60 of the 65 lost quarters of `Revenue` come back. Three banks file a wrong total for the nine
   months, and two companies have the industrial template.
-- 793 of 869 derived values of `PretaxIncome` lie within 1% of net income plus tax.
+- 793 of 869 derived values of `PretaxIncome` lie within 1% of net income plus tax. 57
+  differ by more than 5%. In some of them, net income holds a discontinued business.
 - Companies with an unclassified balance sheet lose 128 derived current and noncurrent subtotals,
   because their filings report no such split.
 

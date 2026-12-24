@@ -517,7 +517,7 @@ unit in "then" and not in "now". The second part covers a unit that a replay rep
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
 `entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`. It reads
 each `candidates` unit of "now" once, and each one of "then" that is not in "now". Of
-`filing_templates`, it reads only the units that are in one of the two sets, so a new template
+`filing_templates`, it reads only the units that are in exactly one of the two sets, so a new template
 marks its entity also if no candidate changed. It keeps two sets: the entities of all current
 `candidates` units, and the entities of the changed units. An entity is in many units,
 so the memory of the step grows with the count of entities, not with the count of units

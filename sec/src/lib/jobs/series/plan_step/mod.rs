@@ -139,14 +139,11 @@ where
         &then_files(CandidateRow::DATASET),
     )
     .await?;
-    delta.extend(
-        changed_entities(
-            data,
-            &unit_files(&templates),
-            &then_files(FilingTemplateRow::DATASET),
-        )
-        .await?,
-    );
+    // A new or replaced template marks its entities, also if no candidate changed.
+    let now_templates = unit_files(&templates);
+    let then_templates = then_files(FilingTemplateRow::DATASET);
+    delta.extend(entities_only_in(data, &now_templates, &then_templates).await?);
+    delta.extend(entities_only_in(data, &then_templates, &now_templates).await?);
 
     let mode = series_mode(
         &counted,
@@ -315,34 +312,25 @@ where
         }
         entities.current.extend(unit);
     }
-    for (files, changed) in then.iter().zip(changed_units(&then_paths, &now_paths)) {
-        if changed {
-            let unit = read_entities(data, files)
-                .await
-                .map_err(SeriesPlanStepError::FailedUnitRead)?;
-            entities.delta.extend(unit);
-        }
-    }
+    entities
+        .delta
+        .extend(entities_only_in(data, then, now).await?);
     Ok(entities)
 }
 
-/// Returns the entities of each unit that is only in `now` or only in `then`.
-///
-/// Reads no unit that is in both.
-async fn changed_entities<D>(
+/// Returns the entities of each unit of `units` that is not in `other`. Reads no other unit.
+async fn entities_only_in<D>(
     data: &D,
-    now: &[&[UnitFile]],
-    then: &[&[UnitFile]],
+    units: &[&[UnitFile]],
+    other: &[&[UnitFile]],
 ) -> Result<BTreeSet<EntityId>, SeriesPlanStepError>
 where
     D: ReadRepository<Key = DocumentKey, Record = Blob>,
 {
-    let now_paths: Vec<Vec<String>> = now.iter().map(|files| file_paths(files)).collect();
-    let then_paths: Vec<Vec<String>> = then.iter().map(|files| file_paths(files)).collect();
-    let added = now.iter().zip(changed_units(&now_paths, &then_paths));
-    let dropped = then.iter().zip(changed_units(&then_paths, &now_paths));
+    let unit_paths: Vec<Vec<String>> = units.iter().map(|files| file_paths(files)).collect();
+    let other_paths: Vec<Vec<String>> = other.iter().map(|files| file_paths(files)).collect();
     let mut entities = BTreeSet::new();
-    for (files, changed) in added.chain(dropped) {
+    for (files, changed) in units.iter().zip(changed_units(&unit_paths, &other_paths)) {
         if changed {
             let unit = read_entities(data, files)
                 .await

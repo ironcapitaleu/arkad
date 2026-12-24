@@ -2,8 +2,8 @@
 //!
 //! Provides [`current_filings_and_candidates()`], which keeps one unit per filing of the `filings`
 //! and `candidates` rows that a read takes. [`kept_units()`] returns the rank of the unit it keeps
-//! per filing, and [`UnitPreference`] is the rank. [`current_templates()`] keeps one row per filing of
-//! the `filing_templates` rows.
+//! per filing, and [`UnitPreference`] is the rank. [`current_templates()`] keeps one
+//! `filing_templates` row per filing and dimensions.
 //!
 //! A filing can sit in an instance unit and a Notes unit, and in a monthly and a quarterly Notes
 //! unit. The rule keeps the rows of the instance unit, else of the quarterly Notes unit, else of
@@ -241,6 +241,23 @@ mod tests {
                 vec![template_row(Template::Industrial)],
             ),
             (UnitPreference::Instance, vec![template_row(Template::Bank)]),
+        ];
+
+        let expected_result = vec![template_row(Template::Bank).assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_template_of_the_instance_unit_when_a_notes_unit_comes_later() {
+        let templates = vec![
+            (UnitPreference::Instance, vec![template_row(Template::Bank)]),
+            (
+                UnitPreference::QuarterlyNotes,
+                vec![template_row(Template::Industrial)],
+            ),
         ];
 
         let expected_result = vec![template_row(Template::Bank).assignment];
