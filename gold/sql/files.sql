@@ -490,7 +490,8 @@ line_rules AS (
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
-      ELSE IF(concept = 'CapitalExpenditures', 'us-gaap/total/capital-expenditures@1', 'core/roll-up/net-change-in-cash@1')
+      -- Any other element of the operating cash flow gives no rule, so its value stays without provenance.
+      ELSE IF(concept = 'CapitalExpenditures', 'us-gaap/total/capital-expenditures@1', NULL)
     END AS rule
   FROM `${gold}.line_facts`
   WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
@@ -500,7 +501,7 @@ line_rules AS (
   FROM `${gold}.line_facts`
   WHERE reason IS NULL AND rule LIKE 'core/roll-up/%' AND NOT year_to_date_difference
   GROUP BY cik, block, period_end, concept
-  HAVING DATE_DIFF(MAX(fact_period_end), MIN(fact_period_end), DAY) > 45
+  HAVING COUNT(DISTINCT fact_period_end) > 1
 ),
 
 -- The values that the file shows, each with a text for each of its rules.

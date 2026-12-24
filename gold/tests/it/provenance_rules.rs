@@ -15,6 +15,12 @@ use xbrl::us_gaap::UsGaap;
 
 const FILES: &str = include_str!("../../sql/files.sql");
 
+/// The lines with a section `provenance`.
+const LINES: [CashFlowConcept; 2] = [
+    CashFlowConcept::OperatingCashFlow,
+    CashFlowConcept::CapitalExpenditures,
+];
+
 /// The rule that `gold/sql/statement_lines.sql` applies to two year-to-date values.
 const YEAR_TO_DATE_RULE: &str = "gold/period/year-to-date-difference@1";
 
@@ -52,23 +58,29 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
 
 #[test]
 fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
-    let expected_result = BTreeSet::from(
-        [
-            (
-                "NetCashProvidedByUsedInOperatingActivities",
-                "us-gaap/alias/operating-cash-flow@1",
-            ),
-            (
-                "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
-                "us-gaap/part/operating-cash-flow@1",
-            ),
-            (
-                "PaymentsToAcquireProductiveAssets",
-                "us-gaap/alias/capital-expenditures@1",
-            ),
-        ]
-        .map(|(element, rule)| (element.to_owned(), rule.to_owned())),
-    );
+    let taxonomy = UsGaap::new();
+
+    let expected_result: BTreeSet<(String, String)> = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| {
+            LINES
+                .map(CashFlowConcept::element)
+                .contains(&aliases.element)
+        })
+        .flat_map(|aliases| {
+            let totals = aliases
+                .concepts
+                .iter()
+                .map(|concept| (concept, &aliases.rule));
+            let parts = aliases
+                .parts
+                .iter()
+                .flat_map(|parts| parts.parts.iter().map(|concept| (concept, &parts.rule)));
+            totals.chain(parts)
+        })
+        .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
+        .collect();
 
     let result = rules_of_elements();
 
@@ -77,15 +89,12 @@ fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
 
 #[test]
 fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
-    let lines = [
-        CashFlowConcept::OperatingCashFlow.element(),
-        CashFlowConcept::CapitalExpenditures.element(),
-    ];
     let taxonomy = UsGaap::new();
-    let aliases = taxonomy
-        .aliases()
-        .iter()
-        .filter(|aliases| lines.contains(&aliases.element));
+    let aliases = taxonomy.aliases().iter().filter(|aliases| {
+        LINES
+            .map(CashFlowConcept::element)
+            .contains(&aliases.element)
+    });
 
     let rules: BTreeSet<String> = aliases
         .flat_map(|aliases| {
