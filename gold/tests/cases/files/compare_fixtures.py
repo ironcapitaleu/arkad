@@ -238,7 +238,7 @@ def segment_rows(cik, segments):
             row = {"cik": cik, "axis": entry["axis"], "member": entry["member"], "name": entry["name"], "template": entry["template"]}
             # A person chose the names of the fixtures. `files.sql` does not export `name_source`, so
             # any of its values gives the same body.
-            row.update(name_source="filed", fiscal_year_end=end, revenue=revenue, operating_income=operating_income)
+            row.update(full_name=entry["full_name"], name_source="filed", fiscal_year_end=end, revenue=revenue, operating_income=operating_income)
             rows.append({key: value for key, value in row.items() if value is not None})
     return rows
 
