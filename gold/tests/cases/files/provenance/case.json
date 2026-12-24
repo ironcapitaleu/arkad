@@ -1,0 +1,6 @@
+{
+  "description": "The section provenance names the filed facts behind each value. The capital expenditures add two lines and leave two facts out. The third quarter of the operating cash flow subtracts the six months from the nine months, and also names the rule of gold. A value with a rule that has no text stays out.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "CapitalExpenditures",
+    "value": 101628000,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-10-31",
+    "concept": "OperatingCashFlow",
+    "value": 137000000,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000030",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "value": 101628000,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  }
+]
