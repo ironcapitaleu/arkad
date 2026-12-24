@@ -946,7 +946,8 @@ The changes are to comments and to the new lists.
 | `CostOfRevenue`, `GrossProfit`, `SellingGeneralAdmin`, `ResearchDevelopment` | stays |
 | `InterestExpense` | `InterestExpenseOperating` and `InterestExpenseDebt` join the parts, after `InterestExpenseNonoperating` ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)) |
 | `EarningsPerShareBasic`, `EarningsPerShareDiluted` | stays. The concepts belong to the disclosure `PerShare` |
-| `DepreciationAmortization`, `CapitalExpenditures`, `ShareBasedCompensation` | stays |
+| `DepreciationAmortization`, `ShareBasedCompensation` | stays |
+| `CapitalExpenditures` | `PaymentsToAcquirePropertyPlantAndEquipment` is a line of the line total, not a part (see "Lines of Every Template") |
 | `ShareRepurchases` | `TreasuryStockValueAcquiredCostMethod` joins the parts, after `PaymentsForRepurchaseOfCommonStock`, with the scope `CostOfTreasuryShares` ([ADR 0163](../docs/adr/0163-treasury-cost-as-share-repurchases.md)) |
 | `OtherComprehensiveIncome`, `ComprehensiveIncome` | stays |
 
@@ -2302,6 +2303,34 @@ cash flow total. The remaining filings of each row show no difference.
 - **Known limit: fourth quarter.** `core/period/q4-from-fy@2` subtracts nine months from the year. If
   the 10-K and the 10-Q report different lines, the two sums cover different lines.
 
+**Sum of the capital expenditures.** `PaymentsToAcquireProductiveAssets` is the total. If the filing does
+not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the filing reports
+([ADR 0166](../docs/adr/0166-sum-of-the-capital-expenditure-lines.md)):
+
+- **The needed line** is `PaymentsToAcquirePropertyPlantAndEquipment`. Without it, there is no value.
+- **The other lines** are `PaymentsForSoftware`,
+  `PaymentsToDevelopSoftware`, `PaymentsToAcquireSoftware`, `PaymentsToAcquireEquipmentOnLease`,
+  `PaymentsToAcquireMineralRights`, and `PaymentsToAcquireOtherProductiveAssets`.
+- **Replaced parts.** `PaymentsForSoftware` holds the software that the company develops and the
+  software that it buys. If it has a value other than zero, the sum leaves out these two lines.
+- **Blocking line.** `PaymentsForDelayedTaxExemptExchange` stops the sum.
+- **Intangible assets and crypto assets.** The sum leaves out `PaymentsToAcquireIntangibleAssets` and
+  `PaymentForAcquisitionCryptoAsset`, although the calculation tree puts them below the total. They do
+  not block the sum. The amounts land in the other line.
+- **Known limit: a filed total can hold intangible assets.** So the values of two companies can differ in
+  what they cover.
+- **Known limit: software inside the intangible assets.** If a filer reports its software as intangible
+  assets, the sum leaves that software out. Comcast is such a filer.
+- **One line alone** also gets this rule and `Computed`. So the year and the nine months are of one
+  kind, even if only the year reports a second line. The fourth quarter then gets a value.
+- **Known limit: fourth quarter.** If only the year reports a second line, the fourth quarter holds that
+  line for the whole year. It is too high if the filer paid a part of it in an earlier quarter. The sum of
+  the four quarters equals the year.
+- **Known limit: a line in a note.** If a filer reports a line only in a note, and property and
+  equipment already holds the amount, the sum counts it twice.
+- **Known limit: segments.** The sum runs on each segment. A segment that reports only property and
+  equipment gets that value, so the segments can add up to less than the company.
+
 #### Lines of the Bank
 
 A filing that reports a concept of this table gets its value, whatever its template.
@@ -3235,15 +3264,18 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-  Nine standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+  Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
-  (see "Lines of the Bank"), and the four sums of "Lines of Every Template".
+  (see "Lines of the Bank"), and `CapitalExpenditures` and the four sums of "Lines of Every Template".
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
     part blocks a part. `LINE_TOTAL_CONCEPTS` names the blocking lines
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). They are the siblings of the
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
-    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Eight totals
+    tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Nine totals
     differ:
+    - `CapitalExpenditures` adds most siblings as lines, and only `PaymentsForDelayedTaxExemptExchange`
+      blocks it. `PaymentsToAcquireIntangibleAssets` and `PaymentForAcquisitionCryptoAsset` do not count
+      and do not block.
     - `ProvisionForCreditLosses` has no blocking lines, because it is the difference of two subtotals.
     - The four sums of "Lines of Every Template" have no blocking lines. A line outside the list
       lands in the other line.
@@ -3548,25 +3580,26 @@ resolved value carries which tier produced it.
 
 **Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
 `us_gaap::mappings` names each form that differs from the default. The four sums of "Lines of Every
-Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts.
+Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts. `CapitalExpenditures`
+uses `First` and names replaced parts and a blocking line.
 `ProvisionForCreditLosses` subtracts a line and uses `BeforeAliases`. The other definitions use the
 defaults, and some also name blocking lines.
 
 | Field | Default | Other form |
 | ----- | ------- | ---------- |
 | `subtracted_lines` | None | The sum subtracts these lines, so each has the weight -1 |
-| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one |
+| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one. `First`: the first added line needs a value, and the sum leaves out each other line without one |
 | `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
 - A blocking line stops a line total in every form.
-- `replaced_parts` needs `AtLeastOne`. With `Each`, the upper line must have a value, so a filing that
+- `replaced_parts` needs `AtLeastOne` or `First`. With `Each`, the upper line must have a value, so a filing that
   reports only the parts gets no value.
-- A subtracted line alone gives no value, also with `AtLeastOne`.
+- A subtracted line alone gives no value in any form.
 - An upper line of zero does not replace its parts. The conflict of a replaced part does not block the
   sum, but the conflict of an upper line does.
-- If two lines of the sum have different start dates, there is no value, also with `AtLeastOne`.
+- If two lines of the sum have different start dates, there is no value in any form.
 - If a line total with `BeforeAliases` gives no value, the alias list and the parts run. A conflict on
   one of its lines blocks the candidate, as a conflict on the winning alias does.
 - [ADR 0158](../docs/adr/0158-forms-of-a-line-total.md) gives the reasons.

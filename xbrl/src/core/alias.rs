@@ -593,9 +593,12 @@ fn add_lines(
             .map(filed);
         match total.needed_lines {
             NeededLines::Each => values.collect(),
-            NeededLines::AtLeastOne => Some(values.flatten().collect()),
+            NeededLines::AtLeastOne | NeededLines::First => Some(values.flatten().collect()),
         }
     };
+    if total.needed_lines == NeededLines::First {
+        filed(total.lines.first()?)?;
+    }
     let added = filed_of(&total.lines)?;
     let subtracted = filed_of(&total.subtracted_lines)?;
     let first = added.first()?.first();
@@ -2681,6 +2684,44 @@ mod tests {
             "InterestIncomeExpenseAfterProvisionForLoanLoss",
             "81231000000",
         )]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_missing_line_when_the_line_total_needs_only_the_first_line() {
+        let plugin = line_total_plugin(LineTotal {
+            needed_lines: NeededLines::First,
+            ..repayments_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("RepaymentsOfDebt", "700000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(700_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_the_filing_reports_another_line_but_not_the_first_needed_line()
+    {
+        let plugin = line_total_plugin(LineTotal {
+            needed_lines: NeededLines::First,
+            ..repayments_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("RepaymentsOfNotesPayable", "20000000")]);
         let copies = more_precise(&facts);
 
         let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
