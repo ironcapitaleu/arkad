@@ -72,7 +72,7 @@ WITH
   ),
   counted AS (
     -- Each filed fact that counts. If a fact has no amount, or the facts of a value do not add up to it,
-    -- the value gets no row, so a row never claims a wrong origin.
+    -- the value gets no row, so the counted facts of a value always add up to it.
     SELECT
       inputs.*,
       inputs.period_sign * inputs.element_sign AS sign,
@@ -120,8 +120,10 @@ WITH
           FROM UNNEST(period.elements) AS element
           WHERE element IN ('NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquireProductiveAssets')
         ) THEN 'part_of_counted_fact'
-        WHEN amounts.element IN ('PaymentForAcquisitionCryptoAsset', 'PaymentsToAcquireIntangibleAssets')
-          THEN 'not_capital_expenditure'
+        WHEN amounts.element IN UNNEST([
+          'PaymentForAcquisitionCryptoAsset',
+          'PaymentsToAcquireIntangibleAssets'
+        ]) THEN 'not_capital_expenditure'
         WHEN period.concept = 'CapitalExpenditures' THEN 'part_of_counted_fact'
         ELSE 'part_of_operating_cash_flow'
       END AS reason,

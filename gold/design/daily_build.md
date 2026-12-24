@@ -238,7 +238,7 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 | Of the element | The rule is a roll-up, and the element is not the change in cash. The operating cash flow is the change in cash less the other flows |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
-the value gets no row. So the table never names a wrong origin.
+the value gets no row. So the counted facts of a value always add up to it.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -822,7 +822,7 @@ rounded.
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | | None |
-| 2. `build_mirror_standardized_facts` | 7.04 GB | The four columns of `inputs` that `line_facts` needs add about 2.1 GB, the difference that BigQuery named on 2026-12-24. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 2. `build_mirror_standardized_facts` | 7.04 GB, and about 9.1 GB with `inputs` | The four columns of `inputs` that `line_facts` needs add about 2.1 GB, the difference that BigQuery named on 2026-12-24. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.52 GB | | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 0.43 GB | The step billed less than the 1.71 GB of the three tables that its `DELETE` statements read. The cause is unknown. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares`. A run without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
 | 5. `build_mirror_member_labels` | 3.43 GB | | 20 GB |
@@ -847,9 +847,9 @@ rounded.
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, 1.64 GB.
 If its input tables grow by about 48%, step 12 passes its cap, and the run fails before the export.
 
-In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The candidate units
-alone billed 29.70 GB on 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. The as-is units
-add 48.6 GB, the bytes that BigQuery named on 2026-12-24. A full silver replay
+In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
+95.0 GB on 2026-12-24, in the run `31018254`, and the whole run billed 124.0 GB. With the 4.1 GB of
+`line_facts` and its inputs, such a run bills about 128 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
@@ -863,16 +863,17 @@ the free tier costs about US$0.80.
 daily build bills more than about 36 GB, or a month more than the free tier. Both numbers are under these
 bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,080 GB. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other work. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
 10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
-`mirror_filed_amounts` adds an estimate of 0.8 GB, from about 4.5 million rows of about 170 bytes. The
+`mirror_filed_amounts` adds 0.83 GB, for 4,730,888 rows. The
 `DELETE` of step 4 can bill that size on a day with a changed as-is unit. The read of the 45,226 facts of
 one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
-from about 1.5 million rows.
+from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
+million values.
 
 ## Access
 
