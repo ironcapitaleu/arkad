@@ -76,6 +76,18 @@ Questions".
 - The 10.1 GB: an estimate of 2026-12-24. It adds 8.6 GB for the other tables, 0.83 GB for
   `mirror_filed_amounts`, 0.3 GB for `line_facts`, and 0.4 GB for the columns `inputs` and `sources`.
 
+## Amendment 2: `as_of` Follows the As-Is Facts
+
+Date: 2026-12-24. Decided by the agent of STA-1008
+([STA-1008](https://linear.app/state-machine/issue/STA-1008), accessed 2026-12-24).
+
+The company files show filed amounts ([ADR 0168](0168-provenance-in-the-company-file.md)). So the date `as_of`
+of the files follows `as_is_facts` too. This replaces the consequence that it does not.
+
+### Sources
+
+- [ADR 0168](0168-provenance-in-the-company-file.md): the key `provenance` in the company file.
+
 ## Options Considered
 
 Measured on 2026-12-24 in development. BigQuery refused the read of option A under a low cap and named the

@@ -890,7 +890,7 @@ section holds two lists and one table:
 | Field | Value |
 | ----- | ----- |
 | `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
-| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1` |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months |
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 
@@ -904,8 +904,8 @@ section holds two lists and one table:
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
-- A value without an entry in `values` has no provenance. Then its facts do not add up, one fact
-  appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
+- A value without an entry in `values` has no provenance. Then its facts do not add up, a fact has
+  no amount, one fact appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
 - An entry names a fact at most once, and a value has at most one entry.
 - `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
@@ -917,7 +917,9 @@ are in `left_out` with the reason `not_capital_expenditure`.
 
 ## US GAAP Names
 
-The files of `sql/` name no US GAAP element, axis, or member. They name only standard concepts,
+Three files of `sql/` name US GAAP elements: `refresh_mirror.sql`, `line_facts.sql`, and `files.sql`. They
+need them for the filed facts of "`provenance`", and a test compares each list with the crate `xbrl`. The
+other files name no US GAAP element, axis, or member. They name only standard concepts,
 such as `Revenue`, `EarningsPerShareBasic`, and `SharesOutstanding`. These names belong to the
 contract of the files. [ADR 0113](../docs/adr/0113-gold-reads-standardized-values-from-silver.md)
 records why gold reads standardized values from silver.

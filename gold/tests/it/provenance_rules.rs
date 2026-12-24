@@ -6,16 +6,14 @@
 use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
+use xbrl::core::closed_group::roll_up_rule;
 use xbrl::core::elements::CashFlowConcept;
+use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::us_gaap::UsGaap;
 
 const FILES: &str = include_str!("../../sql/files.sql");
-
-/// The rule that derives the operating cash flow from the change in cash. `xbrl` builds the ID from the
-/// name of the closed group.
-const ROLL_UP_RULE: &str = "core/roll-up/net-change-in-cash@1";
 
 /// The rule that `gold/sql/statement_lines.sql` applies to two year-to-date values.
 const YEAR_TO_DATE_RULE: &str = "gold/period/year-to-date-difference@1";
@@ -37,6 +35,44 @@ fn explained_rules() -> Vec<String> {
         .collect();
     rules.sort();
     rules
+}
+
+/// Returns each pair of an element and a rule in the list that gives a fourth quarter its other rules.
+fn rules_of_elements() -> BTreeSet<(String, String)> {
+    FILES
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("WHEN '"))
+        .filter_map(|line| line.split_once("' THEN 'us-gaap/"))
+        .map(|(element, rule)| {
+            let rule = rule.trim_end_matches('\'');
+            (element.to_owned(), format!("us-gaap/{rule}"))
+        })
+        .collect()
+}
+
+#[test]
+fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
+    let expected_result = BTreeSet::from(
+        [
+            (
+                "NetCashProvidedByUsedInOperatingActivities",
+                "us-gaap/alias/operating-cash-flow@1",
+            ),
+            (
+                "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+                "us-gaap/part/operating-cash-flow@1",
+            ),
+            (
+                "PaymentsToAcquireProductiveAssets",
+                "us-gaap/alias/capital-expenditures@1",
+            ),
+        ]
+        .map(|(element, rule)| (element.to_owned(), rule.to_owned())),
+    );
+
+    let result = rules_of_elements();
+
+    assert_eq!(result, expected_result);
 }
 
 #[test]
@@ -62,7 +98,8 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
             [alias, part, total]
         })
         .flatten()
-        .chain([Q4_FROM_FY, ROLL_UP_RULE, YEAR_TO_DATE_RULE].map(str::to_owned))
+        .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE].map(str::to_owned))
+        .chain([roll_up_rule(CashFlowGroup::NetChangeInCash.name()).to_string()])
         .collect();
     let expected_result: Vec<String> = rules.into_iter().collect();
 

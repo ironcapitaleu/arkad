@@ -438,21 +438,21 @@ rule_texts AS (
     STRUCT(
       'us-gaap/alias/operating-cash-flow@1' AS rule,
       'Operating cash flow as filed' AS formula,
-      'The filing reports the total, so gold takes it without a calculation.' AS reason
+      'The filing reports the total, so the value needs no calculation.' AS reason
     ),
     STRUCT(
       'us-gaap/part/operating-cash-flow@1',
       'Operating cash flow of the continuing operations',
-      'The filing reports no total and no discontinued operations, so the continuing operations are the whole flow.'
+      'The filing reports no total and no operating cash flow from discontinued operations, so the continuing operations are the whole flow.'
     ),
     STRUCT(
       'us-gaap/alias/capital-expenditures@1',
       'Payments for productive assets as filed',
-      'The filing reports one total, so gold takes it without a calculation. The total can include purchased intangible assets.'
+      'The filing reports one total, so the value needs no calculation. The total can include purchased intangible assets.'
     ),
     STRUCT(
       'us-gaap/total/capital-expenditures@1',
-      'Payments for property, plant, and equipment + payments for software + payments for other productive assets',
+      'Payments for property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
       'The filing reports no total, so its lines add up. Purchased intangible assets and crypto assets do not count.'
     ),
     STRUCT(
@@ -481,6 +481,26 @@ line_rules AS (
   SELECT cik, block, period_end, concept, 'gold/period/year-to-date-difference@1' AS rule
   FROM `${gold}.line_facts`
   WHERE year_to_date_difference
+  UNION DISTINCT
+  -- A fourth quarter of silver names only its last rule. The filed element tells which rule gave the year
+  -- and the nine months.
+  SELECT
+    cik, block, period_end, concept,
+    CASE element
+      WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
+      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
+      WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
+      ELSE IF(concept = 'CapitalExpenditures', 'us-gaap/total/capital-expenditures@1', 'core/roll-up/net-change-in-cash@1')
+    END AS rule
+  FROM `${gold}.line_facts`
+  WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
+  UNION DISTINCT
+  -- A roll-up of fourth quarters names only the roll-up. Its facts end at the year and at the nine months.
+  SELECT cik, block, period_end, concept, 'core/period/q4-from-fy@2' AS rule
+  FROM `${gold}.line_facts`
+  WHERE reason IS NULL AND rule LIKE 'core/roll-up/%' AND NOT year_to_date_difference
+  GROUP BY cik, block, period_end, concept
+  HAVING DATE_DIFF(MAX(fact_period_end), MIN(fact_period_end), DAY) > 45
 ),
 
 -- The values that the file shows, each with a text for each of its rules.
@@ -503,6 +523,11 @@ line_facts AS (
   SELECT facts.*, SUBSTR(facts.filing_id, 5) AS accession_number
   FROM `${gold}.line_facts` AS facts
   JOIN explained_lines USING (cik, block, period_end, concept)
+  -- The export refuses an entry that names one fact twice, so such a value stays without provenance.
+  QUALIFY COUNT(*) OVER line = COUNT(DISTINCT TO_JSON_STRING(STRUCT(
+    facts.filing_id, facts.element, facts.fact_period_start, facts.fact_period_end, facts.value
+  ))) OVER line
+  WINDOW line AS (PARTITION BY facts.cik, facts.block, facts.period_end, facts.concept)
 ),
 
 -- Each fact once per company. An entry of `values` names a fact by its position, from 0.
@@ -558,8 +583,6 @@ provenance_values AS (
     AND provenance_facts.element = facts.element
     AND provenance_facts.value = facts.value
   GROUP BY facts.cik, facts.block, facts.period_end, facts.concept
-  -- The export refuses an entry that names one fact twice, so such a value stays without provenance.
-  HAVING COUNT(*) = COUNT(DISTINCT position)
 ),
 
 value_lists AS (
@@ -578,7 +601,7 @@ rule_lists AS (
   FROM (
     SELECT DISTINCT line_rules.cik, line_rules.rule
     FROM line_rules
-    JOIN explained_lines USING (cik, block, period_end, concept)
+    JOIN provenance_values USING (cik, block, period_end, concept)
   )
   JOIN rule_texts USING (rule)
   GROUP BY cik

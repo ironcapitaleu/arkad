@@ -844,7 +844,7 @@ rounded.
 | 18. `build_segments` | 2.34 GB | | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
 | 20. `build_line_facts` | About 1.9 GB | An estimate from the sizes of its input columns | 5 GB |
-| 21. `build_files` | 1.87 GB | | 5 GB |
+| 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, about 1.5 GB.
@@ -858,16 +858,17 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB, and
-`mirror_filed_amounts` adds an estimate of 0.8 GB. So a daily run bills about 33.3 GB, and 30 daily runs
-bill about 1,000 GB, 91% of the free tier of 1,100 GB. That leaves about 100 GB of each month for the other work in development. Each 100 GB above
+The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
+`mirror_filed_amounts` adds an estimate of 0.8 GB, and the read of `line_facts` for the files adds about
+0.3 GB. So a daily run bills about 33.6 GB, and 30 daily runs
+bill about 1,010 GB, 92% of the free tier of 1,100 GB. That leaves about 90 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 36 GB, or a month more than the free tier. The numbers of a month
 without a full run are under these bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other
-work. With 30 daily runs, it bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21.
+A month with 29 daily runs and one run in the mode `full` bills about 1,103 GB, about 3 GB above the
+free tier. With 30 daily runs, it bills about 1,136 GB, about 36 GB above the free tier, or about US$0.29.
 Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
