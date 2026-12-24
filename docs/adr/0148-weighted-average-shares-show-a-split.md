@@ -307,7 +307,8 @@ show three causes and a rest:
 2. A newest total can be wrong in one filing. Gold skips it if three facts hold. The totals before and
    after it differ by less than 10%. It differs from the total before it by a factor of 1.4 or more.
    The total after the next one does not lie closer to it than to the total before it. Without the
-   third fact, gold also skips a right total between two wrong ones, and moves or repeats a real split.
+   third fact, gold also skips the first total after a split if the next filing gives the old total
+   again. The split then moves to a later filing or counts twice.
 3. If there are no two totals to compare, the ratio counts.
 4. The rule covers the events of the totals and the classes. It does not cover the averages.
 
@@ -340,6 +341,12 @@ The rule does not cover these cases:
   gold drops both.
 - If a company sells many shares near a real split, and a wrong reverse follows, gold can drop the
   split. The sale hides the split in the newest total.
+- If a wrong filing follows a real split, and the split shows again within nine months, the two ratios
+  can cancel each other.
+- If the latest filing for a date gives a wrong total, that date keeps it. `shares` drops a total that
+  is too low, but not one that is too high. At the 64 companies, the dates with more than 1.4 times the
+  shares of both neighboring dates fall from 47 to 29. Seven of the 29 are new: their own value stays
+  the same, and the rule corrects the dates next to them.
 
 Source: as in Amendment 6.
 
